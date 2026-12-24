@@ -385,7 +385,8 @@
       },
       "errors": {
         "missingConfiguration": "This service has no saved configuration to convert. Refresh and try again.",
-        "failed": "Could not change how this service is measured."
+        "failed": "Could not change how this service is measured.",
+        "boundaryLoadFailed": "Could not load the effective boundary."
       },
       "effectiveFrom": "Measurement change effective from"
     },
@@ -1529,6 +1530,10 @@
     "prepaidBlock": {
       "setup": "Sell as a prepaid block",
       "blockNeutral": "{{hours}} h / {{price}} (in the client's currency)"
+    },
+    "recommendedServices": {
+      "title": "Recommended services",
+      "unnamed": "Unnamed service"
     }
   },
   "quickStart": {
@@ -2650,7 +2655,8 @@
     "diagnostics": {
       "title": "Simulation notes",
       "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
-      "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate."
+      "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
+      "unnamedLine": "Contract line"
     },
     "explanation": {
       "amount": "Amount",
@@ -2684,6 +2690,16 @@
         "month_other": "{{count}} months",
         "week_one": "{{count}} week",
         "week_other": "{{count}} weeks"
+      },
+      "chargeTypes": {
+        "fixed": "Fixed charge",
+        "hourly": "Hourly charge",
+        "usage": "Usage charge",
+        "bucketOverage": "Overage charge",
+        "product": "Product charge",
+        "license": "License charge",
+        "discount": "Discount",
+        "adjustment": "Adjustment"
       }
     },
     "loadFailed": "Failed to load the contract scenario.",
@@ -2849,7 +2865,9 @@
         "amount": "Amount",
         "rate": "Rate",
         "billingPeriod": "Billing period",
-        "timing": "Timing"
+        "timing": "Timing",
+        "minimum": "Minimum",
+        "maximum": "Maximum"
       }
     },
     "timeline": {
@@ -2908,7 +2926,9 @@
       "catchAllExists": "This line already has a catch-all pool.",
       "invalidAfterHoursRule": "Enter a valid after-hours rule.",
       "scheduleLoadFailed": "Unable to load business hours schedules.",
-      "scheduleRequired": "Select a business hours schedule before applying this rule."
+      "scheduleRequired": "Select a business hours schedule before applying this rule.",
+      "loadFailed": "Unable to load bucket pools",
+      "generic": "An error occurred"
     }
   },
   "wizardBucketPools": {

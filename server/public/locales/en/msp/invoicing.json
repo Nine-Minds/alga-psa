@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: recorded usage for {{periodStart}} to {{periodEnd}} could not be priced — fix the service pricing instead of recording more usage",
         "recordScopedUsage": "Record usage: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} to {{periodEnd}} — recorded usage could not be priced. Review this service’s pricing configuration.",
-        "reportedPeriodTotalsHeading": "Reported period counts"
+        "reportedPeriodTotalsHeading": "Reported period counts",
+        "usageAlreadyInvoiced": "{{service}}: already recorded and invoiced for {{periodStart}} to {{periodEnd}} — no further usage to report",
+        "usageReportedZero": "{{service}}: reported zero for {{periodStart}} to {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: reported zero for {{periodStart}} to {{periodEnd}} — the {{minimum}} minimum applies",
+        "usageOtherStatus": "{{service}}: {{status}} for {{periodStart}} to {{periodEnd}}"
       },
       "poOverage": {
         "title": "Purchase order limit overages",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
       "automatic": "Use the profile assigned to the selected work"
+    },
+    "chargeTagNames": {
+      "fixed": "Fixed fee",
+      "hourly": "Time & materials",
+      "usage": "Usage-based",
+      "bucket": "Bucket / retainer",
+      "prepaidBlock": "Prepaid block"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Recurring invoice window"
     }
   },
   "manualInvoices": {
@@ -892,7 +906,9 @@
         "reverseDraft": "reverse draft",
         "sendEmail": "send email",
         "unfinalize": "unfinalize invoice"
-      }
+      },
+      "unknown": "An unknown error occurred.",
+      "voidFailed": "Failed to void invoice."
     },
     "applyCreditDialog": {
       "title": "Apply credit"
@@ -952,7 +968,9 @@
       "acceptTaxRefused": "Tax was not changed. Check the invoice in {{provider}} and try again.",
       "acceptTaxRefusedPayments": "Tax was not changed: a payment has been recorded on this invoice.",
       "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
-      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes."
+      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes.",
+      "driftReexportFailed": "Re-export failed.",
+      "driftAcceptFailed": "Accept failed."
     },
     "paymentLink": {
       "copy": "Copy payment link",
@@ -1011,7 +1029,25 @@
       "payoutsLabel": "Linked payouts:",
       "byActor": "By:",
       "evidenceDueBy": "Evidence due:",
-      "refundQueued": "AlgaPay refund request submitted."
+      "refundQueued": "AlgaPay refund request submitted.",
+      "states": {
+        "provisioning": "Provisioning",
+        "active": "Active",
+        "partiallyPaid": "Partially paid",
+        "collectionInProgress": "Collection in progress",
+        "paid": "Paid",
+        "authorityExpired": "Authority expired",
+        "withdrawn": "Withdrawn"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Outside payment recorded while an AlgaPay collection attempt was active",
+        "overpayment": "Outside payment exceeded the remaining invoice balance",
+        "authorityExpired": "Outside payment recorded after AlgaPay collection authority expired",
+        "connectionUnavailable": "Outside payment recorded while AlgaPay connection was unavailable",
+        "alreadySettled": "Invoice was already settled or collecting in AlgaPay",
+        "amendBelowPaid": "Local balance dropped below the amount already collected by AlgaPay",
+        "other": "Local and AlgaPay balances require manual reconciliation"
+      }
     },
     "acceptTaxDialog": {
       "title": "Accept {{provider}} tax",
@@ -1912,7 +1948,16 @@
           "fitWithScale": "Fit ({{percent}}%)"
         },
         "pageCaption": "Page {{page}} of {{total}}",
-        "frameTitle": "Invoice preview"
+        "frameTitle": "Invoice preview",
+        "errors": {
+          "mapInvoice": "Could not map invoice details for preview.",
+          "loadInvoice": "Failed to load invoice details.",
+          "shape": "Shape failed.",
+          "render": "Render failed.",
+          "verification": "Verification failed.",
+          "pipeline": "Preview pipeline failed.",
+          "shaping": "Shaping failed."
+        }
       },
       "tabs": {
         "design": "Design",
@@ -2557,7 +2602,8 @@
       "insertionMarker": "The next block you add goes here",
       "emptyContainer": "Empty — select it and add blocks from the left panel",
       "localeChip": "Translated labels shown in {{language}} (Preview language)",
-      "badgeDragHint": "Drag to move this block"
+      "badgeDragHint": "Drag to move this block",
+      "emptyText": "Text"
     },
     "dragOverlay": {
       "component": "Component"
@@ -3229,6 +3275,9 @@
     "blocked": {
       "exported": "This invoice is synced to an accounting system. Void it or issue a separate credit instead of editing its lines.",
       "exporting": "An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice."
+    },
+    "errors": {
+      "load": "Failed to load adjustment data."
     }
   },
   "recordPayment": {

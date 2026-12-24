@@ -704,7 +704,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
       setQuoteSenders(result.senders);
       setQuoteEffectiveSenderAddress(result.effectiveSenderAddress);
       setQuoteSenderId(DEFAULT_SENDER_SELECTION);
-    }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Could not load sender addresses.'));
+    }).catch((reason) => setError(reason instanceof Error ? reason.message : t('quoteForm.errors.loadSenders', {
+      defaultValue: 'Could not load sender addresses.',
+    })));
   }, [isSendDialogOpen]);
 
   const handleReviseQuote = async () => {

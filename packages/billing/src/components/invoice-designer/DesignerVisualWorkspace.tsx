@@ -230,7 +230,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         }
         const mapped = mapDbInvoiceToWasmViewModel(invoice);
         if (!mapped) {
-          throw new Error('Could not map invoice details for preview.');
+          throw new Error(t('designer.workspace.preview.errors.mapInvoice', {
+            defaultValue: 'Could not map invoice details for preview.',
+          }));
         }
         dispatch({ type: 'detail-load-success', payload: mapped });
       })
@@ -238,7 +240,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         if (requestId !== detailRequestSequence.current) {
           return;
         }
-        const message = error instanceof Error ? error.message : 'Failed to load invoice details.';
+        const message = error instanceof Error ? error.message : t('designer.workspace.preview.errors.loadInvoice', {
+          defaultValue: 'Failed to load invoice details.',
+        });
         dispatch({ type: 'detail-load-error', error: message });
       });
   }, [previewState.selectedInvoiceId, previewState.sourceKind]);
@@ -280,13 +284,17 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         setAuthoritativePreview(result);
 
         if (result.compile.status === 'error') {
-          dispatch({ type: 'pipeline-phase-error', phase: 'shape', error: result.compile.error ?? 'Shape failed.' });
+          dispatch({ type: 'pipeline-phase-error', phase: 'shape', error: result.compile.error ?? t('designer.workspace.preview.errors.shape', {
+            defaultValue: 'Shape failed.',
+          }) });
         } else if (result.compile.status === 'success') {
           dispatch({ type: 'pipeline-phase-success', phase: 'shape' });
         }
 
         if (result.render.status === 'error') {
-          dispatch({ type: 'pipeline-phase-error', phase: 'render', error: result.render.error ?? 'Render failed.' });
+          dispatch({ type: 'pipeline-phase-error', phase: 'render', error: result.render.error ?? t('designer.workspace.preview.errors.render', {
+            defaultValue: 'Render failed.',
+          }) });
         } else if (result.render.status === 'success') {
           dispatch({ type: 'pipeline-phase-success', phase: 'render' });
         }
@@ -295,7 +303,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           dispatch({
             type: 'pipeline-phase-error',
             phase: 'verify',
-            error: result.verification.error ?? 'Verification failed.',
+            error: result.verification.error ?? t('designer.workspace.preview.errors.verification', {
+              defaultValue: 'Verification failed.',
+            }),
           });
         } else if (result.verification.status === 'pass' || result.verification.status === 'issues') {
           dispatch({ type: 'pipeline-phase-success', phase: 'verify' });
@@ -305,7 +315,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         if (requestId !== previewRunSequence.current) {
           return;
         }
-        const message = error instanceof Error ? error.message : 'Preview pipeline failed.';
+        const message = error instanceof Error ? error.message : t('designer.workspace.preview.errors.pipeline', {
+          defaultValue: 'Preview pipeline failed.',
+        });
         setAuthoritativePreview(null);
         dispatch({ type: 'pipeline-phase-error', phase: 'shape', error: message });
       });
@@ -519,7 +531,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
               className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-1"
               data-automation-id="invoice-designer-preview-shape-error"
             >
-              <p>{authoritativePreview.compile.error ?? 'Shaping failed.'}</p>
+              <p>{authoritativePreview.compile.error ?? t('designer.workspace.preview.errors.shaping', {
+                defaultValue: 'Shaping failed.',
+              })}</p>
               {authoritativePreview.compile.details && (
                 <p className="text-[11px] text-destructive">{authoritativePreview.compile.details}</p>
               )}

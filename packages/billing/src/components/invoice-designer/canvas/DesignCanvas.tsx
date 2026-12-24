@@ -1146,7 +1146,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       if (parts.length === 1) {
         if (content.length === 0) {
           return {
-            content: renderPlaceholderPreview('Text'),
+            content: renderPlaceholderPreview(t?.('designer.canvas.emptyText', { defaultValue: 'Text' }) ?? 'Text'),
             isPlaceholder: true,
           };
         }

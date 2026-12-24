@@ -525,7 +525,8 @@
     "loading": "Loading template preview...",
     "errorPrefix": "Error:",
     "empty": "Please select an invoice and a template to preview.",
-    "frameTitle": "Invoice preview"
+    "frameTitle": "Invoice preview",
+    "renderFailed": "Failed to render template using Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -1115,7 +1116,8 @@
         "failed": "Failed",
         "returned": "Returned",
         "disputed": "Disputed",
-        "refunded": "Refunded"
+        "refunded": "Refunded",
+        "ariaLabel": "Collection status filters"
       },
       "status": {
         "upcoming": "Upcoming",
@@ -1143,6 +1145,10 @@
       "actions": {
         "refund": "Refund",
         "withdraw": "Withdraw"
+      },
+      "methods": {
+        "achDebit": "ACH debit",
+        "card": "Card"
       }
     },
     "payouts": {
@@ -1198,14 +1204,24 @@
       "filters": {
         "open": "Open",
         "resolved": "Resolved",
-        "all": "All"
+        "all": "All",
+        "ariaLabel": "Review queue status filters"
       },
       "status": {
         "open": "Open",
         "resolved": "Resolved"
       },
       "kinds": {
-        "all": "All conflict types"
+        "all": "All conflict types",
+        "currency": "Currency mismatch",
+        "identity": "Identity mismatch",
+        "balance": "Balance conflict",
+        "overpayment": "Overpayment",
+        "non_payable_invoice": "Non-payable invoice",
+        "reversal_mismatch": "Reversal mismatch",
+        "payout_failed": "Payout failed",
+        "dispute_opened": "Dispute opened",
+        "other": "Other conflict"
       }
     },
     "refund": {

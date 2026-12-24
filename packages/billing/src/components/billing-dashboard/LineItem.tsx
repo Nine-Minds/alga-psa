@@ -806,7 +806,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           />
           {editState.isRemoved && (
             <p className="mt-1 text-xs text-muted-foreground">
-              This item will be removed when you save changes
+              {t('lineItem.hints.removed', { defaultValue: 'This item will be removed when you save changes' })}
             </p>
           )}
         </div>

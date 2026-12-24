@@ -1700,7 +1700,7 @@ const ContractTemplateDetail: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))] flex items-center gap-2">
               <ListChecks className="h-4 w-4 text-purple-600" />
-              Recommended services
+              {t("templateDetail.recommendedServices.title", { defaultValue: "Recommended services" })}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -1712,7 +1712,7 @@ const ContractTemplateDetail: React.FC = () => {
                 <p className="font-medium text-[rgb(var(--color-text-900))]">
                   {service.service_name ||
                     service.service_id ||
-                    "Unnamed service"}
+                    t("templateDetail.recommendedServices.unnamed", { defaultValue: "Unnamed service" })}
                 </p>
                 {service.notes && (
                   <p className="text-sm text-muted-foreground mt-1">

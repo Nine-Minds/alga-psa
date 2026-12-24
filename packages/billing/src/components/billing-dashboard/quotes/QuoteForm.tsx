@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -164,17 +165,23 @@ const toDateInputValue = (value?: string | Date | null): string => {
   return typeof value === 'string' ? value.slice(0, 10) : String(value).slice(0, 10);
 };
 
-const formatRelativeMinutes = (iso?: string | null): string | null => {
+const formatRelativeMinutes = (iso: string | null | undefined, t: TFunction): string | null => {
   if (!iso) return null;
   const when = new Date(iso);
   if (Number.isNaN(when.getTime())) return null;
   const mins = Math.max(0, Math.floor((Date.now() - when.getTime()) / 60000));
-  if (mins < 1) return 'just now';
-  if (mins === 1) return '1 min ago';
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return t('quoteForm.footer.justNow', { defaultValue: 'just now' });
+  if (mins < 60) return t('quoteForm.footer.minutesAgo', {
+    count: mins,
+    defaultValue_one: '{{count}} min ago',
+    defaultValue_other: '{{count}} min ago',
+  });
   const hrs = Math.floor(mins / 60);
-  if (hrs === 1) return '1 hr ago';
-  if (hrs < 24) return `${hrs} hr ago`;
+  if (hrs < 24) return t('quoteForm.footer.hoursAgo', {
+    count: hrs,
+    defaultValue_one: '{{count}} hr ago',
+    defaultValue_other: '{{count}} hr ago',
+  });
   return when.toLocaleString();
 };
 
@@ -1087,7 +1094,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setQuoteSenders(result.senders);
       setQuoteEffectiveSenderAddress(result.effectiveSenderAddress);
       setQuoteSenderId(DEFAULT_SENDER_SELECTION);
-    }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Could not load sender addresses.'));
+    }).catch((reason) => setError(reason instanceof Error ? reason.message : t('quoteForm.errors.loadSenders', {
+      defaultValue: 'Could not load sender addresses.',
+    })));
   }, [isSendDialogOpen]);
 
   const handleResendQuote = async () => {
@@ -2197,7 +2206,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                         allowClear
                         options={documentTemplates.map((dt) => ({
                           value: dt.template_id,
-                          label: `${dt.name}${dt.isStandard ? ' (Standard)' : ''}`,
+                          label: dt.isStandard
+                            ? `${dt.name} (${t('quoteForm.sidebar.standardLayout', { defaultValue: 'Standard' })})`
+                            : dt.name,
                         }))}
                         disabled={isReadOnly}
                       />
@@ -2214,7 +2225,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             <div className="flex flex-col gap-3 border-t border-border pt-4 md:flex-row md:items-center md:justify-between">
               <div className="text-xs text-muted-foreground" id="quote-form-autosave-indicator">
                 {lastSavedAt
-                  ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt) ?? '' })
+                  ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t) ?? '' })
                   : isSaving
                     ? t('common:actions.saving')
                     : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}

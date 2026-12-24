@@ -248,7 +248,8 @@
       "save": "Failed to save quote",
       "saveFailed": "Quote save failed",
       "workflowAction": "Failed to {{action}}",
-      "removeItem": "Failed to remove quote item"
+      "removeItem": "Failed to remove quote item",
+      "loadSenders": "Could not load sender addresses."
     },
     "loading": "Loading quote form...",
     "notices": {
@@ -362,7 +363,12 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "unsaved": "Unsaved changes"
+      "unsaved": "Unsaved changes",
+      "justNow": "just now",
+      "minutesAgo_one": "{{count}} min ago",
+      "minutesAgo_other": "{{count}} min ago",
+      "hoursAgo_one": "{{count}} hr ago",
+      "hoursAgo_other": "{{count}} hr ago"
     },
     "sidebar": {
       "quoteTotal": "Quote total",
@@ -553,7 +559,9 @@
       "service": "service",
       "setPrice": "Set price",
       "taxable": "Taxable",
-      "ungroupedItems": "Ungrouped items"
+      "ungroupedItems": "Ungrouped items",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items"
     },
     "placeholders": {
       "phaseSection": "e.g. Discovery, Rollout, Ongoing",

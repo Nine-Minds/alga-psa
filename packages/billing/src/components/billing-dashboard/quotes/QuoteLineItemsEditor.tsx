@@ -790,10 +790,18 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                   {section.label || t('quoteLineItems.labels.ungroupedItems', { defaultValue: 'Ungrouped items' })}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
+                  {t('quoteLineItems.labels.itemCount', {
+                    count: section.items.length,
+                    defaultValue_one: '{{count}} item',
+                    defaultValue_other: '{{count}} items',
+                  })}
                 </div>
               </div>
-              <span className="text-sm text-muted-foreground">{isCollapsed ? 'Expand' : 'Collapse'}</span>
+              <span className="text-sm text-muted-foreground">{isCollapsed ? t('quoteLineItems.actions.expand', {
+                defaultValue: 'Expand',
+              }) : t('quoteLineItems.actions.collapse', {
+                defaultValue: 'Collapse',
+              })}</span>
             </button>
 
             {!isCollapsed ? (

@@ -2510,6 +2510,69 @@
           "nonTaxable": "NON — non-taxable",
           "taxable": "TAX — taxable (Automated Sales Tax picks the rate)"
         }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Review and link your Alga clients to their QuickBooks counterparts. Exact matches can be accepted in bulk; fuzzy matches need individual confirmation; everything else can be linked manually or created in QuickBooks on demand."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Failed to load historical matches.",
+            "backfillFailed": "Backfill failed.",
+            "linkFailed": "Failed to link invoices."
+          },
+          "description": "Match historical QuickBooks invoices to Alga invoices by document number and total. Matched invoices are linked — not exported — so your books stay clean. Zero matches is a normal outcome if your Alga invoice numbers differ from QuickBooks.",
+          "windowStart": "History window start (optional)",
+          "load": "Load matches",
+          "reload": "Reload",
+          "confidentTitle": "Confident matches ({{count}})",
+          "linked_one": "Linked {{count}} invoice",
+          "linked_other": "Linked {{count}} invoices",
+          "linking": "Linking…",
+          "linkAll": "Link all {{count}}",
+          "noConfident": "No confident matches found. This is normal if invoice numbers differ between Alga and QuickBooks.",
+          "columns": {
+            "algaNumber": "Alga #",
+            "qboNumber": "QBO doc #",
+            "total": "Total",
+            "reason": "Reason"
+          },
+          "backfillLabel": "Backfill payment status for linked invoices (recommended)",
+          "backfilling": "Backfilling payment status…",
+          "backfillComplete_one": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} error.",
+          "backfillComplete_other": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} errors.",
+          "reviewTitle": "Needs review ({{count}}) — not auto-linked",
+          "reviewDescription": "These candidates have ambiguous matches. Review them manually in QuickBooks."
+        },
+        "goLive": {
+          "completeFailed": "Failed to complete wizard.",
+          "description": "Set a go-live cutoff date. Only invoices finalized on or after this date will be automatically exported to QuickBooks. Earlier invoices remain manual-only.",
+          "startDate": "Auto-sync start date",
+          "startDateHelp": "Only invoices finalized on or after this date will auto-export.",
+          "enableAutoSync": "Enable automatic sync",
+          "enableAutoSyncHelp": "When enabled, invoices, payments, and credits sync with QuickBooks every 15 minutes starting now. Leave off to review settings first — you can turn it on any time from the QuickBooks settings panel.",
+          "complete": "Complete setup"
+        },
+        "done": {
+          "title": "Setup complete",
+          "description": "Your QuickBooks integration is configured. Customer mappings, historical invoice links, and your go-live cutoff are all set.",
+          "rerun": "Re-run wizard"
+        },
+        "steps": {
+          "customers": "Customers",
+          "history": "History",
+          "items": "Products & services",
+          "goLive": "Go-live"
+        },
+        "title": "QuickBooks reconciliation wizard",
+        "description": "Map customers, link historical invoices, and set your go-live cutoff.",
+        "entry": {
+          "title": "Run the reconciliation wizard",
+          "description": "Map customers, link historical invoices, and set your go-live cutoff before your first sync.",
+          "run": "Run setup wizard",
+          "completed": "Reconciliation wizard completed {{date}}",
+          "rerun": "Re-run reconciliation wizard"
+        }
       }
     },
     "rmm": {

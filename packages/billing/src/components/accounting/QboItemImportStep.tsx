@@ -33,13 +33,6 @@ type BillingMethod = 'fixed' | 'hourly' | 'usage';
 
 const DEFAULT_IMPORT_UNIT = labelForUnitCode('C62');
 
-const ACTION_LABELS: Record<QboItemImportPreviewRow['action'], string> = {
-  create: 'Will create',
-  update: 'Will update',
-  link: 'Will link',
-  skip: 'Skipped',
-};
-
 function centsToDisplay(value: unknown): string {
   if (typeof value !== 'number') return String(value ?? '—');
   return (value / 100).toFixed(2);

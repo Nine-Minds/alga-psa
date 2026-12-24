@@ -412,6 +412,12 @@
           "validateDeletion": "Failed to validate deletion. Please try again.",
           "delete": "Failed to delete tax rate."
         }
+      },
+      "validation": {
+        "codeRequired": "Region code is required",
+        "codeMax": "Region code max 10 chars",
+        "nameRequired": "Region name is required",
+        "nameMax": "Region name max 100 chars"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Failed to create tax bracket.",
         "update": "Failed to update tax bracket.",
         "delete": "Failed to delete tax bracket."
+      },
+      "validation": {
+        "rateMin": "Rate must be 0 or greater",
+        "rateMax": "Rate cannot exceed 100%",
+        "minAmountMin": "Min amount must be 0 or greater",
+        "maxAboveMin": "Max amount must be greater than min amount"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Failed to create tax component.",
         "update": "Failed to update tax component.",
         "delete": "Failed to delete tax component."
+      },
+      "validation": {
+        "rateMin": "Rate must be 0 or greater",
+        "rateMax": "Rate cannot exceed 100%",
+        "nameRequired": "Name is required",
+        "nameMax": "Name max 100 characters",
+        "sequenceMin": "Sequence must be at least 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Failed to create tax holiday.",
         "update": "Failed to update tax holiday.",
         "delete": "Failed to delete tax holiday."
+      },
+      "validation": {
+        "startDateRequired": "Start date is required",
+        "endDateRequired": "End date is required",
+        "descriptionMax": "Description max 255 characters",
+        "endAfterStart": "End date must be after start date"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Failed to create product",
       "update": "Failed to update product"
+    },
+    "inventory": {
+      "settingsFailed": "Failed to update inventory settings",
+      "trackingEnabled": "Inventory tracking enabled",
+      "trackingFailed": "Failed to update inventory tracking",
+      "serializationFailed": "Failed to update serialization",
+      "kitFailed": "Failed to update kit flag",
+      "createdWithError": "Product created, but {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Vendor offers",
+      "preferred": "Preferred"
     }
   },
   "clientTaxSettings": {
