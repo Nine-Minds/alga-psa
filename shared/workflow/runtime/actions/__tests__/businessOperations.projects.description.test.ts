@@ -38,6 +38,7 @@ vi.mock('../businessOperations/shared', async () => {
   return {
     uuidSchema: z.string().uuid(), isoDateTimeSchema: z.string(), actionProvidedKey: () => 'key',
     withTenantTransaction: (_ctx: unknown, fn: any) => fn({ tenantId: 'tenant', actorUserId: 'actor', trx: query }),
+    workflowProvenance: () => ({ workflowRunId: 'run', workflowLineage: ['workflow'] }),
     requirePermission: async () => {}, writeRunAudit: (...args: any[]) => state.audit(...args),
     throwActionError: (_ctx: unknown, error: unknown) => { throw error; },
     rethrowAsStandardError: (_ctx: unknown, error: unknown) => { throw error; },

@@ -15,6 +15,7 @@ import {
   ProjectTaskWriteError,
   updateProjectTask,
   type NewProjectTask,
+  type ProjectTaskActor,
 } from '../../../../lib/projects/projectTaskWriteCore';
 import {
   BuiltinAuthorizationKernelProvider,
@@ -26,19 +27,24 @@ import {
 } from '@alga-psa/authorization/kernel';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
-import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
 import { assertHumanWorkAssignee } from '../../../../lib/humanWork/assertHumanWorkAssignee';
 import {
   uuidSchema,
   isoDateTimeSchema,
   actionProvidedKey,
   withTenantTransaction,
+  workflowProvenance,
   requirePermission,
   writeRunAudit,
   throwActionError,
   rethrowAsStandardError,
   type TenantTxContext,
 } from './shared';
+
+function taskActor(ctx: ActionContext, tx: TenantTxContext): ProjectTaskActor {
+  return { userId: tx.actorUserId, workflow: workflowProvenance(ctx, tx) };
+}
 
 const nullableUuidSchema = z.union([uuidSchema, z.null()]);
 
@@ -1292,7 +1298,7 @@ export function registerProjectActions(): void {
         statusId = (defaultStatus?.status_id as string | undefined) ?? null;
       }
 
-      const task = await createProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+      const task = await createProjectTask(tx.trx, tx.tenantId, taskActor(ctx, tx), {
         phaseId,
         data: {
           task_name: input.title,
@@ -2092,7 +2098,7 @@ export function registerProjectActions(): void {
         const nowIso = new Date().toISOString();
 
         if (changedFields.length > 0) {
-          await updateProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, { taskId: input.task_id, patch });
+          await updateProjectTask(tx.trx, tx.tenantId, taskActor(ctx, tx), { taskId: input.task_id, patch });
 
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:projects.update_task',
@@ -2184,7 +2190,7 @@ export function registerProjectActions(): void {
           orderKey = input.before_task_id ? generateKeyBetween(null, neighbourKey) : generateKeyBetween(neighbourKey, null);
         }
 
-        await moveProjectTaskToPhase(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+        await moveProjectTaskToPhase(tx.trx, tx.tenantId, taskActor(ctx, tx), {
           taskId: input.task_id,
           phaseId: input.target_phase_id,
           statusMappingId: targetProjectStatusMappingId as string,
@@ -2285,7 +2291,7 @@ export function registerProjectActions(): void {
           });
         }
 
-        await assignProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+        await assignProjectTask(tx.trx, tx.tenantId, taskActor(ctx, tx), {
           taskId: input.task_id,
           userId: resolvedUsers.primaryUserId,
           teamId: null,
@@ -2395,7 +2401,7 @@ export function registerProjectActions(): void {
           : null;
         // The copy gets its own place: the next WBS code of the phase, last in its column.
         const { wbs_code: _wbsCode, order_key: _orderKey, ...sourceFields } = sourceTaskRow;
-        const copiedTask = await createProjectTask(tx.trx, tx.tenantId, { userId: tx.actorUserId }, {
+        const copiedTask = await createProjectTask(tx.trx, tx.tenantId, taskActor(ctx, tx), {
           phaseId: input.target_phase_id,
           data: {
             ...sourceFields,
@@ -2576,7 +2582,7 @@ export function registerProjectActions(): void {
         };
         const deletedTicketLinks = await countForTask('project_ticket_links');
         const deletedChecklistItems = await countForTask('task_checklist_items');
-        await deleteProjectTasks(tx.trx, tx.tenantId, { userId: tx.actorUserId }, [input.task_id]);
+        await deleteProjectTasks(tx.trx, tx.tenantId, taskActor(ctx, tx), [input.task_id]);
 
         await writeRunAudit(ctx, tx, {
           operation: 'workflow_action:projects.delete_task',
@@ -2625,7 +2631,7 @@ export function registerProjectActions(): void {
           .where('phase_id', input.phase_id)
           .pluck<string[]>('task_id');
 
-        await deleteProjectTasks(tx.trx, tx.tenantId, { userId: tx.actorUserId }, taskIds, {
+        await deleteProjectTasks(tx.trx, tx.tenantId, taskActor(ctx, tx), taskIds, {
           timeEntriesMessage: (count) => `Cannot delete phase: ${count} associated task time entries exist.`,
         });
 
@@ -2708,7 +2714,7 @@ export function registerProjectActions(): void {
 
         try {
           // Refuses before it writes anything, so the refusal can be returned instead of thrown.
-          await deleteProjectTasks(tx.trx, tx.tenantId, { userId: tx.actorUserId }, taskIds, {
+          await deleteProjectTasks(tx.trx, tx.tenantId, taskActor(ctx, tx), taskIds, {
             timeEntriesMessage: (count) => `Cannot delete project: ${count} associated task time entries exist.`,
           });
         } catch (error) {

@@ -1,5 +1,5 @@
 /** Workflow task actions announce the same things as the web app, naming the workflow's acting user. */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { withTransaction } from '@alga-psa/db';
@@ -13,18 +13,25 @@ import {
 } from '../../../../../server/src/test/helpers/projectTaskEventWorld';
 import { grantPermissions } from '../../../../../server/src/test/integration/stopwatch/stopwatchTestSeed';
 
-const state = vi.hoisted(() => ({ db: null as Knex | null, tenantId: '', actorUserId: '', failAudit: false }));
+const state = vi.hoisted(() => ({
+  db: null as Knex | null, tenantId: '', actorUserId: '', failAudit: false,
+  runId: '00000000-0000-4000-8000-0000000000cc',
+  workflowId: '00000000-0000-4000-8000-0000000000aa',
+  lineage: ['00000000-0000-4000-8000-0000000000bb'],
+}));
 const events = vi.hoisted(() => [] as RecordedTaskEvent[]);
+/** Every event of a test; `events` is emptied between its steps. */
+const announced = vi.hoisted(() => [] as RecordedTaskEvent[]);
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
-  publishEvent: vi.fn(async (event: any) => { events.push(event); }),
-  publishWorkflowEvent: vi.fn(async (event: any) => { events.push(event); }),
+  publishEvent: vi.fn(async (event: any) => { events.push(event); announced.push(event); }),
+  publishWorkflowEvent: vi.fn(async (event: any) => { events.push(event); announced.push(event); }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: async () => [] }));
 vi.mock('../businessOperations/shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../businessOperations/shared')>()),
   withTenantTransaction: async (_ctx: unknown, fn: any) =>
-    withTransaction(state.db!, (trx) => fn({ tenantId: state.tenantId, actorUserId: state.actorUserId, trx })),
+    withTransaction(state.db!, (trx) => fn({ ...state, trx })),
   requirePermission: async () => {},
   // The audit row is every action's last write, so failing it rolls a finished change back.
   writeRunAudit: async () => { if (state.failAudit) throw new Error('audit failed'); },
@@ -32,7 +39,7 @@ vi.mock('../businessOperations/shared', async (importOriginal) => ({
 
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { registerProjectActions } from '../businessOperations/projects';
-import { createWorkflowTimeEntry } from '../businessOperations/timeDomain';
+import { createWorkflowTimeEntry, updateWorkflowTimeEntry } from '../businessOperations/timeDomain';
 
 describe('project task events from workflow actions', () => {
   let db: Knex;
@@ -43,7 +50,7 @@ describe('project task events from workflow actions', () => {
   const run = (actionId: string, input: Record<string, unknown>): Promise<any> => {
     const action = getActionRegistryV2().get(actionId, 1)!;
     return action.handler(action.inputSchema.parse(input), {
-      runId: uuidv4(), stepPath: 'steps.task', idempotencyKey: uuidv4(), attempt: 1, nowIso: () => new Date().toISOString(), env: {}, tenantId: world.tenant,
+      runId: state.runId, stepPath: 'steps.task', idempotencyKey: uuidv4(), attempt: 1, nowIso: () => new Date().toISOString(), env: {}, tenantId: world.tenant,
     } as any) as Promise<any>;
   };
 
@@ -61,6 +68,16 @@ describe('project task events from workflow actions', () => {
     state.actorUserId = world.alice;
     state.failAudit = false;
     events.length = 0;
+    announced.length = 0;
+  });
+
+  // The worker refuses to start a workflow named in an event's lineage; an event without it can restart its own workflow forever.
+  afterEach(() => {
+    for (const event of announced) {
+      expect(event.payload, event.eventType).toMatchObject({
+        workflowRunId: state.runId, workflowLineage: [...state.lineage, state.workflowId],
+      });
+    }
   });
 
   it('create_task announces the task and its assignee, last in its column with the next free WBS code', async () => {
@@ -155,7 +172,7 @@ describe('project task events from workflow actions', () => {
     expect(events).toEqual([]);
   });
 
-  it('announces a task taken over by a workflow time entry', async () => {
+  it('announces a task taken over by a workflow time entry, new or moved', async () => {
     const serviceId = uuidv4();
     const serviceTypeId = uuidv4();
     await db('time_periods').insert({ tenant: world.tenant, period_id: uuidv4(), start_date: '2026-12-01', end_date: '2027-01-01' });
@@ -164,8 +181,10 @@ describe('project task events from workflow actions', () => {
       tenant: world.tenant, service_id: serviceId, service_name: 'Gardening', billing_method: 'hourly', custom_service_type_id: serviceTypeId,
       default_rate: 0, unit_of_measure: 'hour',
     });
+    const workflow = { workflowRunId: state.runId, workflowLineage: [...state.lineage, state.workflowId] };
     const logBobsTime = (taskId: string, actorUserId: string) => withTransaction(db, (trx) => createWorkflowTimeEntry({
       trx, tenantId: world.tenant, actorUserId,
+      workflow,
       input: {
         user_id: world.bob, start: '2026-12-01T09:00:00.000Z', duration_minutes: 30, service_id: serviceId, billable: true,
         link: { type: 'project_task', id: taskId },
@@ -174,7 +193,7 @@ describe('project task events from workflow actions', () => {
     // Only an approver who may see everybody's time can log it for somebody else.
     await grantPermissions(db, world.tenant, world.alice, [{ resource: 'time_sheet', action: 'approve' }, { resource: 'time_sheet', action: 'read_all' }]);
     const byAlice = await seedProjectTask(db, world);
-    await logBobsTime(byAlice, world.alice);
+    const entry = await logBobsTime(byAlice, world.alice);
     expect((await stored(byAlice)).assigned_to).toBe(world.bob);
     expect(types()).toEqual(['PROJECT_TASK_UPDATED', 'PROJECT_TASK_ASSIGNED']);
     events.length = 0;
@@ -183,6 +202,15 @@ describe('project task events from workflow actions', () => {
     await logBobsTime(byBob, world.bob);
     expect((await stored(byBob)).assigned_to).toBe(world.bob);
     expect(types()).toEqual(['PROJECT_TASK_UPDATED']);
+    events.length = 0;
+    // Moving a logged entry to another task takes that task over too.
+    const relinked = await seedProjectTask(db, world);
+    await withTransaction(db, (trx) => updateWorkflowTimeEntry({
+      trx, tenantId: world.tenant, actorUserId: world.alice, workflow,
+      input: { entry_id: entry.entry_id, link: { type: 'project_task', id: relinked } } as any,
+    }));
+    expect((await stored(relinked)).assigned_to).toBe(world.bob);
+    expect(types()).toEqual(['PROJECT_TASK_UPDATED', 'PROJECT_TASK_ASSIGNED']);
   });
 
   it('announces nothing when the action fails after its write', async () => {

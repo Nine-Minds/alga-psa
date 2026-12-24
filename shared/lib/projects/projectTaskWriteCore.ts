@@ -12,9 +12,10 @@ import {
   type AssignmentNotice,
   type ProjectTaskActor,
   type ProjectTaskStatusInfo,
+  type WorkflowProvenance,
 } from './projectTaskEvents';
 
-export type { AssignmentNotice, ProjectTaskActor };
+export type { AssignmentNotice, ProjectTaskActor, WorkflowProvenance };
 
 /**
  * The one writer of `project_tasks`. Web actions, REST, workflow actions, inbound webhooks and side effects all write

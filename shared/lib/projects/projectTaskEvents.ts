@@ -19,8 +19,14 @@ import { buildProjectTaskWebhookChanges, TRACKED_PROJECT_TASK_FIELDS } from './p
  * the write, so what is announced is what was stored. Every publish waits for the owning transaction to commit.
  */
 
-/** Who made the change; null for writes with no user of this workspace behind them (inbound webhooks, side effects). */
-export type ProjectTaskActor = { userId: string; name?: string } | null;
+/** The workflow run that made a change and the workflows that led to it, oldest first. */
+export type WorkflowProvenance = { workflowRunId: string; workflowLineage: string[] };
+
+/**
+ * Who made the change; null for writes with no user of this workspace behind them (inbound webhooks, side effects).
+ * Workflow actions must set `workflow`: without it a workflow that reacts to task events can start itself forever.
+ */
+export type ProjectTaskActor = { userId: string; name?: string; workflow?: WorkflowProvenance } | null;
 
 /** 'none' keeps assignment notices quiet when the task is a by-product (template apply, removing a user). */
 export type AssignmentNotice = 'publish' | 'none';
@@ -50,6 +56,11 @@ function ctxFor(tenant: string, occurredAt: string, actor: ProjectTaskActor) {
   };
 }
 
+/** Names the workflow run behind the change, which the worker's trigger loop guard reads from the payload. */
+function withProvenance<P extends object>(actor: ProjectTaskActor, payload: P): P {
+  return { ...payload, ...actor?.workflow };
+}
+
 function isoOf(value: unknown): string {
   const date = value ? new Date(value as string | Date) : new Date();
   return (Number.isNaN(date.getTime()) ? new Date() : date).toISOString();
@@ -69,7 +80,7 @@ function queueAssigned(
     () =>
       publishWorkflowEvent({
         eventType: 'PROJECT_TASK_ASSIGNED',
-        payload: buildProjectTaskAssignedPayload({
+        payload: withProvenance(actor, buildProjectTaskAssignedPayload({
           projectId,
           taskId,
           assignedToId: assignee.id,
@@ -77,7 +88,7 @@ function queueAssigned(
           assignedByUserId: actor?.userId,
           assignedByName: actor?.name,
           assignedAt: occurredAt,
-        }),
+        })),
         ctx: ctxFor(tenant, occurredAt, actor),
       }),
     `PROJECT_TASK_ASSIGNED task=${taskId}`,
@@ -98,7 +109,7 @@ export function queueTaskCreated(
     () =>
       publishWorkflowEvent({
         eventType: 'PROJECT_TASK_CREATED',
-        payload: buildProjectTaskCreatedPayload({
+        payload: withProvenance(actor, buildProjectTaskCreatedPayload({
           projectId,
           taskId: task.task_id,
           title: task.task_name,
@@ -106,7 +117,7 @@ export function queueTaskCreated(
           status: status.name,
           createdByUserId: actor?.userId,
           createdAt: occurredAt,
-        }),
+        })),
         ctx: ctxFor(tenant, occurredAt, actor),
       }),
     `PROJECT_TASK_CREATED task=${task.task_id}`,
@@ -148,14 +159,14 @@ export function queueTaskChanged(
     () =>
       publishWorkflowEvent({
         eventType: 'PROJECT_TASK_UPDATED',
-        payload: buildProjectTaskUpdatedPayload({
+        payload: withProvenance(actor, buildProjectTaskUpdatedPayload({
           projectId,
           phaseId: after.phase_id,
           taskId,
           userId: actor?.userId,
           updatedAt: occurredAt,
           changes,
-        }),
+        })),
         ctx,
       }),
     `PROJECT_TASK_UPDATED task=${taskId}`,
@@ -172,14 +183,14 @@ export function queueTaskChanged(
         () =>
           publishWorkflowEvent({
             eventType: 'PROJECT_TASK_UNASSIGNED',
-            payload: buildProjectTaskUnassignedPayload({
+            payload: withProvenance(actor, buildProjectTaskUnassignedPayload({
               projectId,
               taskId,
               previousAssignedToId: previous.id,
               previousAssignedToType: previous.type,
               unassignedByUserId: actor?.userId,
               unassignedAt: occurredAt,
-            }),
+            })),
             ctx,
           }),
         `PROJECT_TASK_UNASSIGNED task=${taskId}`,
@@ -197,13 +208,13 @@ export function queueTaskChanged(
     () =>
       publishWorkflowEvent({
         eventType: 'PROJECT_TASK_STATUS_CHANGED',
-        payload: buildProjectTaskStatusChangedPayload({
+        payload: withProvenance(actor, buildProjectTaskStatusChangedPayload({
           projectId,
           taskId,
           previousStatus: statusBefore.name,
           newStatus: statusAfter.name,
           changedAt: occurredAt,
-        }),
+        })),
         ctx,
       }),
     `PROJECT_TASK_STATUS_CHANGED task=${taskId}`,
@@ -215,12 +226,12 @@ export function queueTaskChanged(
       () =>
         publishWorkflowEvent({
           eventType: 'PROJECT_TASK_COMPLETED',
-          payload: buildProjectTaskCompletedPayload({
+          payload: withProvenance(actor, buildProjectTaskCompletedPayload({
             projectId,
             taskId,
             completedByUserId: actor?.userId,
             completedAt: occurredAt,
-          }),
+          })),
           ctx,
         }),
       `PROJECT_TASK_COMPLETED task=${taskId}`,
@@ -235,7 +246,7 @@ export function queueTaskDeleted(
   snapshot: ProjectTaskDeletedSnapshot,
   actor: ProjectTaskActor,
 ): void {
-  const payload = buildProjectTaskDeletedPayload({ tenantId: tenant, task: snapshot, deletedByUserId: actor?.userId });
+  const payload = withProvenance(actor, buildProjectTaskDeletedPayload({ tenantId: tenant, task: snapshot, deletedByUserId: actor?.userId }));
   registerAfterCommit(
     trx,
     () => publishEvent({ eventType: 'PROJECT_TASK_DELETED', payload }),

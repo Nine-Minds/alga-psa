@@ -148,6 +148,43 @@ describe('project task change events', () => {
   });
 });
 
+describe('the workflow run behind a change', () => {
+  const workflow = {
+    workflowRunId: '6f3a1f4e-8a2f-4c53-9d0a-1f5d5e1f2a11',
+    workflowLineage: ['0c5b8a52-1c1e-4f0e-8a38-6a6b2a7a9b01', '4be0a0f5-9e0c-4d5f-b7a4-2f4a0a3b8c02'],
+  };
+  const snapshot = {
+    taskId: TASK, taskName: 'Paint the roses', description: null, wbsCode: '1.1.1', projectId: PROJECT, projectName: 'Garden',
+    clientId: null, clientName: null, phaseId: null, phaseName: null, statusId: null, statusName: 'To Do', isClosed: false,
+    assignedTo: null, assignedToName: null, assignedTeamId: null, estimatedHours: 60, actualHours: 0, startDate: null, dueDate: null,
+    priorityId: null, priorityName: null,
+  };
+  function queueEveryEvent(by: typeof actor & { workflow?: typeof workflow }) {
+    queueTaskCreated(trx, TENANT, { ...base, assigned_to: USER_B }, PROJECT, by, { status: open, assignment: 'publish' });
+    change({ assigned_to: null, project_status_mapping_id: 'done' }, { actor: by, statusAfter: done }, { assigned_to: USER_B });
+    queueTaskDeleted(trx, TENANT, snapshot, by);
+  }
+  const everyType = [
+    'PROJECT_TASK_CREATED', 'PROJECT_TASK_ASSIGNED', 'PROJECT_TASK_UPDATED', 'PROJECT_TASK_UNASSIGNED',
+    'PROJECT_TASK_STATUS_CHANGED', 'PROJECT_TASK_COMPLETED', 'PROJECT_TASK_DELETED',
+  ];
+
+  it('is named on every event, so the trigger loop guard can stop a workflow already in the chain', async () => {
+    queueEveryEvent({ ...actor, workflow });
+    expect(await commit()).toEqual(everyType);
+    for (const event of published) expect(event.payload).toMatchObject(workflow);
+  });
+
+  it('is left out when a person made the change', async () => {
+    queueEveryEvent(actor);
+    expect(await commit()).toEqual(everyType);
+    for (const event of published) {
+      expect(event.payload).not.toHaveProperty('workflowRunId');
+      expect(event.payload).not.toHaveProperty('workflowLineage');
+    }
+  });
+});
+
 describe('project task created and deleted events', () => {
   it('announces a created task and its assignee', async () => {
     queueTaskCreated(trx, TENANT, { ...base, assigned_to: USER_B }, PROJECT, actor, { status: open, assignment: 'publish' });

@@ -17,7 +17,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock('@shared/workflow/runtime/actions/businessOperations/shared', async original => ({
   ...await original<any>(),
-  withTenantTransaction: async (_ctx: unknown, fn: any) => withTransaction(auth.db, trx => fn({ tenantId: auth.tenant, actorUserId: auth.user.user_id, trx })),
+  withTenantTransaction: async (_ctx: unknown, fn: any) => withTransaction(auth.db, trx => fn({ tenantId: auth.tenant, actorUserId: auth.user.user_id, workflowId: randomUUID(), lineage: [], trx })),
   requirePermission: async () => {}, writeRunAudit: async () => {},
   rethrowAsStandardError: (_ctx: unknown, error: unknown) => { throw error; },
 }));
