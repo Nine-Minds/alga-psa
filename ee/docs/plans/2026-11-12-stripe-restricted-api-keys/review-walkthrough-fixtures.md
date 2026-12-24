@@ -12,7 +12,9 @@ Use one app tenant named `Stripe restricted-key walkthrough` and three clients. 
 
 ## In-place restricted-key replacement recording
 
-Start with the tenant connected using a standard key. Record the endpoint ID and saved payment settings from Settings, then use **Update API keys** to submit a restricted key for the same Stripe account. Capture connected status, the unchanged endpoint ID and unchanged settings. Deliver a post-swap event to the original endpoint and show successful signature verification using the original signing secret, then show the payment confirmation on its invoice. Keep all key and signing-secret values out of the recording and logs. If Prepare Human Review cannot establish that both keys are for the same account, leave this criterion open rather than rotating the fixture.
+Replay against PR #4450's pushed repair revision, in the isolated review environment `stripe_review_09bdab13` with the Stripe emulator at `127.0.0.1:26446` and control plane at `127.0.0.1:26447`. Link the exact PR SHA, tenant ID, fixture invoice ID, Checkout session ID, payment ID and webhook endpoint ID in each recording. Use invoice `INV-STRIPE-4450` for the standard-key Checkout and signed webhook settlement, and keep the adoption customer ID `cus_rk_walk_adopt_01` unchanged. Save-card and auto-pay chapters must record their generated customer, method, consent, invoice and PaymentIntent IDs. Keep historical recordings labeled with their original revision and outcome.
+
+Connect now refuses restricted-key activation while `checkout_session_write` or `customer_write` is unverified. No authorized live restricted test key or safe verified discriminator is available in this implementation run, so the review owner must first record the key's environment and permission evidence. If either required write remains unverified, record the Update API keys attempt as blocked and verify the prior standard key, endpoint ID, signing secret and settings remain intact; do not claim a successful restricted swap or a restricted-key Checkout payment. The existing standard-key fixture can still record Checkout payment and signed webhook settlement of that same invoice. A successful restricted swap and subsequent payment must remain open until safe core-write verification is available and the activation gate can establish both writes. Never describe Stripe emulator evidence as live Stripe T012 evidence.
 
 ## Reset and repeat
 
@@ -23,7 +25,9 @@ Start with the tenant connected using a standard key. Record the endpoint ID and
 
 ## Recording checklist for Prepare Human Review
 
-- Save a card: **unrecorded**. Show saved method on `RK-WALK-SAVE-CARD`; requires Stripe test mode unless the emulator adds SetupIntent support.
-- Run off-session auto-pay: **unrecorded**. Show the charge and paid invoice on `RK-WALK-AUTOPAY`; requires Stripe test mode unless the emulator adds off-session PaymentIntent support.
-- Adopt an existing customer: **unrecorded**. Show the client mapping to `cus_rk_walk_adopt_01`.
+- Standard-key Checkout plus webhook settlement: **unrecorded on the repair revision**. Use `INV-STRIPE-4450` and capture tenant, invoice, Checkout session, payment, retained endpoint and successful signature verification of the event that settles that invoice.
+- Standard-to-restricted update: **restricted activation blocked pending verified core writes**. Capture the attempted update and confirm old endpoint ID, signing secret and payment preferences remain intact. Do not label this as a successful swap.
+- Save a card: **unrecorded**. Show saved method on `RK-WALK-SAVE-CARD`; record generated Stripe customer and payment-method IDs. Requires Stripe test mode unless the emulator adds SetupIntent support.
+- Run off-session auto-pay: **unrecorded**. First capture saved method and explicit consent; only then make exactly one off-session attempt. Capture invoice, method, consent, PaymentIntent/payment IDs and linked portal invoice showing **Paid** and **$0.00** with no Pay Now action. Requires Stripe test mode unless the emulator adds off-session PaymentIntent support.
+- Adopt an existing customer: **unrecorded**. Show the client mapping to `cus_rk_walk_adopt_01` and include the application client ID.
 - Live Stripe restricted-key checks in T012: **outstanding**. No authorized Stripe test-mode restricted key was available for this implementation run. The emulator can verify application response handling, but not Stripe’s permission-before-resource-existence ordering.

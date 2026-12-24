@@ -56,7 +56,7 @@ This creates 6 tables:
 
 For tenant invoice payments, AlgaPSA accepts standard secret keys (`sk_live_`, `sk_test_`) and restricted secret keys (`rk_live_`, `rk_test_`). Never enter a publishable `pk_` key in the secret-key field. To create a restricted key, open **Stripe Dashboard → Developers → API keys**, choose **Create restricted key**, select the tenant payment permissions below, and copy the key. Stripe can show the secret only when it is created.
 
-The permission names below were checked against Stripe's API permissions reference on **2026-11-12**. Write access implies read access. The probe status column distinguishes permissions checked during connection from permissions checked on first use. Test Connection explicitly reports permissions it cannot verify safely.
+The permission names below were checked against Stripe's API permissions reference on **2026-11-12**. Write access implies read access. The probe status column distinguishes permissions checked during connection from permissions checked on first use. Test Connection explicitly reports permissions it cannot verify safely. Stripe's permission-before-resource-existence behavior has not been verified with authorized restricted test keys for `checkout_session_write` or `customer_write`; because both are required for core payments, a restricted key is not activated while either remains unverified. A denied permission and an unverified permission are reported separately. Standard `sk_` keys retain their existing behavior.
 
 | Capability | Permission | Access | Covered operations | Probe status |
 | --- | --- | --- | --- | --- |

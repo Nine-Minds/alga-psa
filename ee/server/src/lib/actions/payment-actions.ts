@@ -99,11 +99,10 @@ function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'd
 }
 
 function requiredStripePermissionUnknowns(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
-  // Only an active probe that failed inconclusively blocks activation.
-  // Deliberately deferred first-use writes remain unchecked and visible.
-  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities, probe }) =>
-    probe.kind !== 'first-use'
-      && statuses[id] === 'unchecked'
+  // Core write access must be established before a restricted credential can
+  // replace an active connection. A first-use denial would otherwise strand it.
+  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities }) =>
+    statuses[id] === 'unchecked'
       && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
 }
 
@@ -253,12 +252,8 @@ export const connectStripeAction = withAuth(async (
     const permissionStatuses = await checkStripePermissions(stripe, credentials.secretKey);
     const requiredDenials = requiredStripePermissionDenials(permissionStatuses);
     if (requiredDenials.length) return { success: false, error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') };
-    // Webhook writes performed below are real setup operations. Their success
-    // verifies access without an extra endpoint mutation; other required
-    // writes have no safe preflight; retain their unchecked status in the
-    // response rather than blocking activation solely because they are deferred.
-    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses).filter(({ id }) => id !== 'webhook_write');
-    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.` };
+    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses);
+    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These permissions are unverified, so the connection was not changed.` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
     // required manifest list read above validates access; account id is optional.
     try {
@@ -659,9 +654,10 @@ export const retryStripeWebhookConfigurationAction = withAuth(async (user, { ten
   try {
     const { knex } = await createTenantKnex();
     const secretProvider = await getSecretProviderInstance();
-
-    // Get existing config
-    const { config, secretKey } = await readStripeCredentials(knex, tenant);
+    return await withLockedStripeConfig(knex, tenant, async (trx, config) => {
+    const secretKey = config && await secretProvider.getTenantSecret(tenant,
+      config.credentials_vault_path?.endsWith('/stripe_payment_secret_key_alternate')
+        ? 'stripe_payment_secret_key_alternate' : 'stripe_payment_secret_key');
 
     if (!config || !config.is_enabled) {
       return { success: false, error: 'Stripe not configured. Please connect Stripe first.' };
@@ -733,7 +729,7 @@ export const retryStripeWebhookConfigurationAction = withAuth(async (user, { ten
 
     // Update the config with webhook info
     const configuration = config.configuration as any;
-    await tenantDb(knex, tenant).table('payment_provider_configs')
+    await tenantDb(trx, tenant).table('payment_provider_configs')
       .where({ config_id: config.config_id })
       .update({
         configuration: {
@@ -752,6 +748,7 @@ export const retryStripeWebhookConfigurationAction = withAuth(async (user, { ten
     });
 
     return { success: true, data: { webhookConfigured: true } };
+    });
   } catch (error: any) {
     logger.error('[PaymentActions] Failed to retry webhook configuration', { error });
 

@@ -55,7 +55,7 @@
   },
   {
     "id": "T007",
-    "description": "Reconnect regression: Update API keys on a connected tenant keeps webhook endpoint id, signing secret and every saved payment setting (extend connectStripeAction.reconnect.test.ts)",
+    "description": "Reconnect regression: standard key update preserves webhook endpoint id, signing secret and saved payment settings; restricted replacement with unverified core writes leaves the active connection and vault unchanged",
     "featureIds": [
       "F017",
       "F018"
@@ -106,5 +106,22 @@
       "F009"
     ],
     "implemented": false
+  },
+  {
+    "id": "T013",
+    "description": "PostgreSQL deterministic race suite covers Retry Configuration first and second against Update API keys and Disconnect; checks final config, vault, endpoint absence/presence and retained endpoint signature",
+    "featureIds": [
+      "F018"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T014",
+    "description": "Restricted-key core write gate blocks initial activation and replacement before candidate vault storage or webhook changes when checkout_session_write or customer_write cannot be safely verified",
+    "featureIds": [
+      "F009",
+      "F011"
+    ],
+    "implemented": true
   }
 ]

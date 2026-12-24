@@ -181,26 +181,29 @@ describe('connectStripeAction settings preservation', () => {
     expect(store.row!.configuration.publishable_key).toBe('pk_test_x');
   });
 
-  it('connects a fully scoped restricted key while leaving unsafe writes visibly unchecked', async () => {
+  it('blocks a restricted key while required core writes remain unverified', async () => {
     store.row = null;
     vaultValues.clear();
     const restrictedResult = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_x' });
-    expect(vaultValues.get('tenant-1|' + store.row!.credentials_vault_path.split('/').pop())).toBe('rk_test_x');
-    expect(restrictedResult.success).toBe(true);
-    expect(restrictedResult.data.unavailableCapabilities).toContainEqual({ capability: 'saved-cards-auto-pay', permissionId: 'payment_intent_write', status: 'unchecked' });
+    expect(restrictedResult.success).toBe(false);
+    expect(restrictedResult.error).toContain('checkout_session_write');
+    expect(restrictedResult.error).toContain('customer_write');
+    expect(store.row).toBeNull();
+    expect(vaultValues.has('tenant-1|stripe_payment_secret_key')).toBe(false);
     expect(stripeMocks.checkoutSessionExpire).not.toHaveBeenCalled();
   });
 
-  it('replaces sk_ with rk_ and preserves endpoint, signing secret, and settings', async () => {
+  it('does not replace sk_ with rk_ while required writes remain unverified', async () => {
     store.row!.webhook_secret_vault_path = 'tenant/tenant-1/stripe_payment_webhook_secret';
+    const prior = structuredClone(store.row);
     const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_replacement' });
-    expect(result.success).toBe(true);
-    expect(store.row!.configuration.webhook_endpoint_id).toBe('we_old');
-    expect(store.row!.webhook_secret_vault_path).toBe('tenant/tenant-1/stripe_payment_webhook_secret');
-    expect(store.row!.settings).toEqual({ ...DEFAULT_PAYMENT_SETTINGS, ...customised });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('checkout_session_write');
+    expect(result.error).toContain('customer_write');
+    expect(store.row).toEqual(prior);
     expect(vaultValues.get('tenant-1|stripe_payment_webhook_secret')).toBe('whsec_test_stored');
-    expect(vaultValues.get('tenant-1|stripe_payment_secret_key_alternate')).toBe('rk_test_replacement');
-    expect(stripeMocks.webhookUpdate).toHaveBeenCalledWith('we_old', expect.anything());
+    expect(vaultValues.has('tenant-1|stripe_payment_secret_key_alternate')).toBe(false);
+    expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
   });
 
   it('replaces the key in place while retaining the endpoint, signing secret, and settings', async () => {
@@ -252,17 +255,35 @@ describe('connectStripeAction settings preservation', () => {
     expect(store.row!.configuration.publishable_key).toBe('pk_old');
   });
 
-  it('exposes deferred core writes on Connect and Test Connection after successful reads', async () => {
+  it('blocks initial setup and replacement when restricted core writes are unverified', async () => {
     store.row = null;
     const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_deferred' });
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('checkout_session_write');
+    expect(result.error).toContain('customer_write');
+    expect(result.error).toContain('unverified');
+    expect(store.row).toBeNull();
+    expect(secretMocks.set).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookCreate).not.toHaveBeenCalled();
+    store.row = { config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true, configuration: { publishable_key: 'pk_old' }, settings: { ...customised } };
+    vaultValues.set('tenant-1|stripe_payment_secret_key', 'rk_test_stored');
     const tested = await (testStripeConnectionAction as any)();
     for (const permissionId of ['customer_write', 'checkout_session_write']) {
-      expect(result.data.unavailableCapabilities).toContainEqual({ capability: 'core-payments', permissionId, status: 'unchecked' });
       expect(tested.data.permissions[permissionId]).toBe('unchecked');
     }
     expect(tested.success).toBe(false);
     expect(stripeMocks.checkoutSessionExpire).not.toHaveBeenCalled();
+  });
+
+  it('preserves an existing connection when restricted core writes are unverified', async () => {
+    const prior = structuredClone(store.row);
+    const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_replacementunverified' });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('checkout_session_write');
+    expect(result.error).toContain('customer_write');
+    expect(store.row).toEqual(prior);
+    expect(secretMocks.set).not.toHaveBeenCalled();
+    expect(stripeMocks.webhookUpdate).not.toHaveBeenCalled();
   });
 
   it('keeps the original credential usable after a restricted replacement is denied at webhook update', async () => {
@@ -302,12 +323,13 @@ describe('connectStripeAction settings preservation', () => {
     expect(result.data.unavailableCapabilities).toContainEqual({ capability: 'saved-cards-auto-pay', permissionId: 'setup_intent_read', status: 'denied' });
   });
 
-  it('reports payment_intent_write unchecked after successful restricted-key reads without creating a PaymentIntent', async () => {
+  it('reports payment_intent_write unchecked in Test Connection without creating a PaymentIntent', async () => {
+    vaultValues.set('tenant-1|stripe_payment_secret_key', 'rk_test_stored');
     const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_piunverified' });
-    expect(result.success).toBe(true);
-    expect(result.data.unavailableCapabilities).toContainEqual({
-      capability: 'saved-cards-auto-pay', permissionId: 'payment_intent_write', status: 'unchecked',
-    });
+    expect(result.success).toBe(false);
+    const tested = await (testStripeConnectionAction as any)();
+    expect(tested.data.permissions.payment_intent_write).toBe('unchecked');
+    expect(tested.data.capabilities.find((item: any) => item.capability === 'saved-cards-auto-pay').uncheckedPermissions).toContain('payment_intent_write');
     expect(stripeMocks.paymentIntentCreate).not.toHaveBeenCalled();
   });
 

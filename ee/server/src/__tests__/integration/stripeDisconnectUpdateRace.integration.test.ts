@@ -7,7 +7,7 @@ import { createTestDbConnection } from '@main-test-utils/dbConfig';
 
 const fixture = vi.hoisted(() => ({
   endpoint: null as null | { id: string; url: string },
-  gateOperation: null as null | 'update' | 'delete',
+  gateOperation: null as null | 'update' | 'delete' | 'create',
   gate: null as null | { started: () => void; hold: Promise<void> },
   started: null as null | (() => void),
   webhookDeleteFails: false,
@@ -36,7 +36,7 @@ vi.mock('stripe', () => ({ default: function Stripe() { return {
   webhookEndpoints: {
     list: async () => ({ data: fixture.endpoint ? [fixture.endpoint] : [] }),
     retrieve: async (id: string) => fixture.endpoint?.id === id ? fixture.endpoint : { id, url: 'https://payments.example.test/api/webhooks/stripe/payments/00000000-0000-4000-8000-000000000000' },
-    create: async (params: { url: string }) => { fixture.endpoint = { id: 'we_created', url: params.url }; return { ...fixture.endpoint, secret: 'whsec_created' }; },
+    create: async (params: { url: string }) => { if (fixture.gateOperation === 'create') { fixture.started?.(); await fixture.gate?.hold; } fixture.endpoint = { id: 'we_created', url: params.url }; return { ...fixture.endpoint, secret: 'whsec_created' }; },
     update: async () => { if (fixture.gateOperation === 'update') { fixture.gate?.started(); await fixture.gate?.hold; } return {}; },
     del: async () => { if (fixture.gateOperation === 'delete') { fixture.gate?.started(); await fixture.gate?.hold; } if (fixture.webhookDeleteFails) throw new Error('Stripe cleanup interrupted'); fixture.endpoint = null; return {}; },
   },
@@ -48,7 +48,7 @@ vi.mock('stripe', () => ({ default: function Stripe() { return {
   } },
 }; } }));
 
-import { connectStripeAction, disconnectStripeAction } from '../../lib/actions/payment-actions';
+import { connectStripeAction, disconnectStripeAction, retryStripeWebhookConfigurationAction } from '../../lib/actions/payment-actions';
 
 describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
   let db: Knex;
@@ -75,17 +75,20 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     });
   }
 
-  async function runRace(first: 'update' | 'disconnect') {
+  async function runRace(first: 'update' | 'disconnect' | 'retry', second: 'update' | 'disconnect' | 'retry') {
     await prepare();
     let started!: () => void; let release!: () => void;
     const operationStarted = new Promise<void>((resolve) => { started = resolve; });
     const operationHold = new Promise<void>((resolve) => { release = resolve; });
-    fixture.gateOperation = first === 'update' ? 'update' : 'delete';
+    fixture.gateOperation = first === 'update' ? 'update' : first === 'disconnect' ? 'delete' : 'create';
     fixture.started = started;
     fixture.gate = { started, hold: operationHold };
-    const firstAction = first === 'update'
-      ? (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' })
-      : (disconnectStripeAction as any)();
+    const actions = {
+      update: () => (connectStripeAction as any)({ secretKey: 'sk_test_replacement', publishableKey: 'pk_test_replacement' }),
+      disconnect: () => (disconnectStripeAction as any)(),
+      retry: () => (retryStripeWebhookConfigurationAction as any)(),
+    };
+    const firstAction = actions[first]();
     const gateResult = await Promise.race([
       operationStarted.then(() => ({ kind: 'gate' as const })),
       firstAction.then((result) => ({ kind: 'early-result' as const, result }), (error) => ({ kind: 'early-error' as const, error })),
@@ -94,7 +97,7 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     if (gateResult.kind === 'early-result') throw new Error(`First action completed before reaching Stripe gate: ${JSON.stringify(gateResult.result)}`);
     if (gateResult.kind === 'early-error') throw gateResult.error;
     if (gateResult.kind === 'timeout') throw new Error('First action did not reach the Stripe gate within 5 seconds');
-    const secondAction = first === 'update' ? (disconnectStripeAction as any)() : (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' });
+    const secondAction = actions[second]();
     // Ensure the other action reached PostgreSQL and is waiting on the tenant lock.
     let waiting = false;
     try {
@@ -148,7 +151,7 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
   });
 
   it('replacement acquires first, then disconnect leaves disabled config and removes endpoint and signing secret', async () => {
-    const result = await runRace('update');
+    const result = await runRace('update', 'disconnect');
     expect(result.firstResult.success).toBe(true);
     expect(result.secondResult.success).toBe(true);
     expect(result.row.is_enabled).toBe(false);
@@ -158,7 +161,7 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
   });
 
   it('disconnect acquires first, then replacement matches a sequential update and keeps a verifiable webhook', async () => {
-    const result = await runRace('disconnect');
+    const result = await runRace('disconnect', 'update');
     expect(result.firstResult.success).toBe(true);
     expect(result.secondResult.success).toBe(true);
     expect(result.row.is_enabled).toBe(true);
@@ -169,11 +172,49 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
 
     await prepare();
     expect((await (disconnectStripeAction as any)()).success).toBe(true);
-    expect((await (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' })).success).toBe(true);
+    expect((await (connectStripeAction as any)({ secretKey: 'sk_test_replacement', publishableKey: 'pk_test_replacement' })).success).toBe(true);
     const sequential = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
     expect(sequential).toMatchObject({ is_enabled: result.row.is_enabled, configuration: result.row.configuration, settings: result.row.settings });
     expect(fixture.endpoint).toMatchObject({ id: sequential.configuration.webhook_endpoint_id });
     expectEndpointSecretVerifiesEventSignature(vault.get(`${testTenant}:stripe_payment_webhook_secret`)!);
+  });
+
+  it('retry acquires first, then update retains the retry endpoint and matching signing secret', async () => {
+    const result = await runRace('retry', 'update');
+    expect(result.firstResult.success).toBe(true);
+    expect(result.secondResult.success).toBe(true);
+    expect(result.row.is_enabled).toBe(true);
+    expect(result.row.configuration.webhook_endpoint_id).toBe('we_created');
+    expect(fixture.endpoint?.id).toBe('we_created');
+    expectEndpointSecretVerifiesEventSignature(vault.get(`${testTenant}:stripe_payment_webhook_secret`)!);
+  });
+
+  it('update acquires first, then retry observes the updated active key under the lock', async () => {
+    const result = await runRace('update', 'retry');
+    expect(result.firstResult.success).toBe(true);
+    expect(result.secondResult.success).toBe(true);
+    expect(result.row.is_enabled).toBe(true);
+    expect(result.row.configuration.webhook_endpoint_id).toBe('we_created');
+    expect(fixture.endpoint?.id).toBe('we_created');
+    expectEndpointSecretVerifiesEventSignature(vault.get(`${testTenant}:stripe_payment_webhook_secret`)!);
+  });
+
+  it('retry acquires first, then disconnect removes its endpoint and secret', async () => {
+    const result = await runRace('retry', 'disconnect');
+    expect(result.firstResult.success).toBe(true);
+    expect(result.secondResult.success).toBe(true);
+    expect(result.row.is_enabled).toBe(false);
+    expect(fixture.endpoint).toBeNull();
+    expect(vault.has(`${testTenant}:stripe_payment_webhook_secret`)).toBe(false);
+  });
+
+  it('disconnect acquires first, then retry observes the disabled connection and creates no endpoint', async () => {
+    const result = await runRace('disconnect', 'retry');
+    expect(result.firstResult.success).toBe(true);
+    expect(result.secondResult.success).toBe(false);
+    expect(result.row.is_enabled).toBe(false);
+    expect(fixture.endpoint).toBeNull();
+    expect(vault.has(`${testTenant}:stripe_payment_webhook_secret`)).toBe(false);
   });
 
   it('keeps the original webhook verifiable when the disablement transaction fails at commit', async () => {
@@ -213,7 +254,7 @@ describe('Stripe Disconnect / Update API keys race (PostgreSQL)', () => {
     expect(vault.get(`${testTenant}:stripe_payment_webhook_secret`)).toBe('whsec_existing');
 
     fixture.webhookDeleteFails = false;
-    const update = await (connectStripeAction as any)({ secretKey: 'rk_test_replacement', publishableKey: 'pk_test_replacement' });
+    const update = await (connectStripeAction as any)({ secretKey: 'sk_test_replacement', publishableKey: 'pk_test_replacement' });
     expect(update.success).toBe(true);
     row = await db('payment_provider_configs').where({ tenant: testTenant, provider_type: 'stripe' }).first();
     expect(row.is_enabled).toBe(true);
