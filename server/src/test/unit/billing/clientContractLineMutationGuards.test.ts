@@ -37,12 +37,17 @@ function createCanonicalDetailBuilder(servicePeriodEnd: string) {
   const builder: any = {
     join: vi.fn(() => builder),
     where: vi.fn(() => builder),
-    andWhere: vi.fn(() => builder),
+    whereIn: vi.fn(() => builder),
     whereNotNull: vi.fn(() => builder),
     orderBy: vi.fn(() => builder),
     first: vi.fn(async () => ({ service_period_end: servicePeriodEnd })),
   };
 
+  return builder;
+}
+
+function createConfigBuilder() {
+  const builder: any = { where: vi.fn(() => builder), pluck: vi.fn(async () => ['config-1']) };
   return builder;
 }
 
@@ -70,8 +75,12 @@ describe('client contract line mutation guards', () => {
 
   it('T202: removeClientContractLine uses canonical recurring detail periods when enforcing billed-through deactivation guards', async () => {
     const detailBuilder = createCanonicalDetailBuilder('2099-01-31');
+    const configBuilder = createConfigBuilder();
     const knex = vi.fn((table: string) => {
-      if (table === 'invoice_charge_details as iid') {
+      if (table === 'contract_line_service_configuration') {
+        return configBuilder;
+      }
+      if (table === 'invoice_charge_details') {
         return detailBuilder;
       }
       if (table === 'contract_lines as cl') {
@@ -93,17 +102,21 @@ describe('client contract line mutation guards', () => {
       actionError: 'Cannot deactivate contract line assignment before 2099-01-31 as it has been invoiced through that date.',
     });
 
-    expect(knex).toHaveBeenCalledWith('invoice_charge_details as iid');
+    expect(knex).toHaveBeenCalledWith('invoice_charge_details');
     // The column is a uuid: binding the composite id fails on a real database.
-    expect(detailBuilder.andWhere).toHaveBeenCalledWith('clsc.contract_line_id', CONTRACT_LINE_ID);
-    expect(detailBuilder.first).toHaveBeenCalledWith({ service_period_end: 'iid.service_period_end' });
+    expect(configBuilder.where).toHaveBeenCalledWith({ contract_line_id: CONTRACT_LINE_ID });
+    expect(detailBuilder.whereIn).toHaveBeenCalledWith('config_id', [CONTRACT_LINE_ID, 'config-1']);
     expect(lockTenantBilling).toHaveBeenCalledBefore(knex);
   });
 
   it('T202: editClientContractLine blocks replacement when canonical recurring detail periods already exist', async () => {
     const detailBuilder = createCanonicalDetailBuilder('2025-01-31');
+    const configBuilder = createConfigBuilder();
     const knex = vi.fn((table: string) => {
-      if (table === 'invoice_charge_details as iid') {
+      if (table === 'contract_line_service_configuration') {
+        return configBuilder;
+      }
+      if (table === 'invoice_charge_details') {
         return detailBuilder;
       }
 
@@ -121,8 +134,8 @@ describe('client contract line mutation guards', () => {
       actionError: 'Cannot replace contract line assignment after it has authoritative recurring detail periods through 2025-01-31. End the current line and add a new contract line instead.',
     });
 
-    expect(knex).toHaveBeenCalledWith('invoice_charge_details as iid');
+    expect(knex).toHaveBeenCalledWith('invoice_charge_details');
     expect(lockTenantBilling).toHaveBeenCalledBefore(knex);
-    expect(knex).toHaveBeenCalledTimes(1);
+    expect(knex).toHaveBeenCalledTimes(2);
   });
 });

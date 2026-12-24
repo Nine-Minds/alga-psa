@@ -524,6 +524,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
   'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
   'server/src/test/integration/api/clientContractLineUnassign.routes.integration.test.ts',
+  'server/src/test/integration/removedContractLineBilling.integration.test.ts',
   'server/test-utils/contractLineFixtures.ts',
   'shared/billingClients/contractLineDeactivationGuard.ts',
 ]);

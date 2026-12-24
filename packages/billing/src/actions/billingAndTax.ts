@@ -420,6 +420,8 @@ async function fetchPersistedRecurringDueWorkDbRows(
         },
     });
     contractLineRowsQuery
+        // Deleting a draft reopens its periods, also when the line was deactivated meanwhile.
+        .where('cl.is_active', true)
         .where((builder) =>
             builder.whereNull('ct.is_system_managed_default').orWhere('ct.is_system_managed_default', false),
         )

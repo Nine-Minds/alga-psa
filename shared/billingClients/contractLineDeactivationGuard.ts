@@ -3,10 +3,10 @@
  * shared by `DELETE /api/v1/client-contract-lines/{id}` and the
  * `removeClientContractLine` server action.
  *
- * `invoices` has no contract-line column. A line reaches an invoice through its
- * service configurations: `invoice_charge_details.config_id` ->
- * `contract_line_service_configuration.contract_line_id`. Deleting a draft
- * deletes its details, so the line is free again.
+ * `invoices` has no contract-line column. A line reaches an invoice through
+ * `invoice_charge_details.config_id`: one of its service configurations, or the
+ * line id itself for a prepaid block issued every billing period. Deleting a
+ * draft deletes its details, so the line is free again.
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -26,13 +26,14 @@ export async function getLatestInvoicedServicePeriodEnd(
   contractLineId: string,
 ): Promise<string | null> {
   const db = tenantDb(conn, tenant);
-  const query = db.table('invoice_charge_details as iid');
-  db.tenantJoin(query, 'contract_line_service_configuration as clsc', 'iid.config_id', 'clsc.config_id');
-  const detail = await query
-    .andWhere('clsc.contract_line_id', contractLineId)
-    .whereNotNull('iid.service_period_end')
-    .orderBy('iid.service_period_end', 'desc')
-    .first({ service_period_end: 'iid.service_period_end' });
+  const configIds: string[] = await db.table('contract_line_service_configuration')
+    .where({ contract_line_id: contractLineId })
+    .pluck('config_id');
+  const detail = await db.table('invoice_charge_details')
+    .whereIn('config_id', [contractLineId, ...configIds])
+    .whereNotNull('service_period_end')
+    .orderBy('service_period_end', 'desc')
+    .first('service_period_end');
   return detail?.service_period_end ? toDateOnly(detail.service_period_end) : null;
 }
 

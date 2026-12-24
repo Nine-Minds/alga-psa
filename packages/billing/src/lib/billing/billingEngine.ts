@@ -3712,6 +3712,7 @@ export class BillingEngine {
     );
     const issuances = await query
       .where("cbi.client_id", clientId)
+      .where("cl.is_active", true)
       .whereIn("cbi.issuance_id", issuanceIds)
       .orderBy("cbi.due_date", "asc")
       .orderBy("cbi.issuance_id", "asc")
@@ -3737,7 +3738,7 @@ export class BillingEngine {
     const missing = issuanceIds.filter((id) => !found.has(id));
     if (missing.length > 0) {
       throw new Error(
-        `Prepaid block issuance ${missing.join(", ")} was not found for this client, or its line no longer has a prepaid block configuration.`,
+        `Prepaid block issuance ${missing.join(", ")} was not found for this client, or its line is inactive or no longer has a prepaid block configuration.`,
       );
     }
 

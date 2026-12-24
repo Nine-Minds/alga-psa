@@ -293,6 +293,15 @@ describe.runIf(enabled)('Prepaid Block usage-triggered follow-on', () => {
     expect(await db('invoices').where({ tenant })).toHaveLength(allDeclined ? 0 : 1);
   });
 
+  it('drafts nothing for a line that was deactivated', async () => {
+    const w = await setup();
+    await evaluate(w);
+    await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({ is_active: false });
+    expect(await replenish(w)).toMatchObject({ created: 0, skipped: 1 });
+    expect(await db('invoices').where({ tenant })).toHaveLength(0);
+    expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(0);
+  });
+
   it('refuses when an open scheduled issuance exists, and supersedes only a pending expiry issuance', async () => {
     const w = await setup();
     await db('contract_line_block_issuances').insert({
@@ -322,5 +331,13 @@ describe.runIf(enabled)('issueNextPrepaidBlock', () => {
     const again = await (issueNextPrepaidBlock as any)(w.lineId);
     expect(again.message ?? again.error ?? JSON.stringify(again)).toMatch(/already scheduled/);
     expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(1);
+  });
+
+  it('refuses a line that was deactivated', async () => {
+    const w = await setup({ remaining: 500 });
+    await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({ is_active: false });
+    const { issueNextPrepaidBlock } = await import('@alga-psa/billing/actions/prepaidBlockActions');
+    expect(await (issueNextPrepaidBlock as any)(w.lineId)).toEqual({ actionError: 'Cannot issue a block: the contract line is not active' });
+    expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(0);
   });
 });

@@ -407,15 +407,18 @@ export const issueNextPrepaidBlock = withAuth(async (
 
       const today = new Date().toISOString().slice(0, 10);
       const contractQuery = db.table('client_contracts as cc')
-        .select('cc.client_contract_id', 'cc.client_id')
+        .select('cc.client_contract_id', 'cc.client_id', 'cl.is_active as line_is_active')
         .where({ 'cc.is_active': true })
         .where((b) => b.whereNull('cc.start_date').orWhere('cc.start_date', '<=', today))
         .where((b) => b.whereNull('cc.end_date').orWhere('cc.end_date', '>=', today));
       db.tenantJoin(contractQuery, 'contract_lines as cl', 'cl.contract_id', 'cc.contract_id');
       contractQuery.where('cl.contract_line_id', contractLineId);
-      const [clientContract] = await contractQuery as Array<{ client_contract_id: string; client_id: string }>;
+      const [clientContract] = await contractQuery as Array<{ client_contract_id: string; client_id: string; line_is_active: boolean }>;
       if (!clientContract) {
         throw new Error('Cannot issue a block: the contract line has no active client contract');
+      }
+      if (clientContract.line_is_active === false) {
+        throw new Error('Cannot issue a block: the contract line is not active');
       }
 
       const open = await db.table('contract_line_block_issuances')

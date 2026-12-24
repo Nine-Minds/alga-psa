@@ -33,7 +33,7 @@ describe('recurring service period sync wiring', () => {
     expect(syncSource).toContain('regenerateClientCadenceServicePeriodsForScheduleChange');
     expect(syncSource).toContain('retireFutureClientCadenceRowsForLine');
     expect(syncSource).toContain('await materializeContractCadenceServicePeriodsForContractLine(trx, {');
-    expect(syncSource).toContain("if (line.cadence_owner === 'client' && line.owner_client_id) {");
+    expect(syncSource).toContain("if (line.is_active && line.cadence_owner === 'client' && line.owner_client_id) {");
     expect(syncSource).toContain('await regenerateClientCadenceRowsForOwner(trx, {');
     expect(syncSource).toContain('await retireFutureClientCadenceRowsForLine(trx, {');
 

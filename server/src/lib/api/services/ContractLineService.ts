@@ -76,6 +76,7 @@ import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import { getContractLineDeactivationRefusal } from '@shared/billingClients/contractLineDeactivationGuard';
+import { retireContractLineBilling } from '@shared/billingClients/contractLineBillingRetirement';
 import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
@@ -2264,6 +2265,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       await tenantDb(trx, context.tenant).table('contract_lines')
         .where('contract_line_id', clientContractLineId)
         .update(await this.filterAuditFields(trx, updateData));
+      await retireContractLineBilling(trx, context.tenant, clientContractLineId);
     });
   }
 
@@ -2284,6 +2286,8 @@ export class ContractLineService extends BaseService<IContractLine> {
     return withTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, context.tenant);
       const plan = await this.getExistingPlan(planId, context, trx);
+      // Rescheduling the line reads and writes its client's invoicing schedule.
+      await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
       
       // Validate deactivation is safe
       if (!data.is_active) {
@@ -2303,7 +2307,14 @@ export class ContractLineService extends BaseService<IContractLine> {
         .where('contract_line_id', planId)
         .update(await this.filterAuditFields(trx, updateData))
         .returning('*');
-      
+
+      await syncRecurringServicePeriodsForContractLine(trx, {
+        tenant: context.tenant,
+        contractLineId: planId,
+        sourceRunPrefix: 'api_contract_line_activation',
+      });
+      await syncPrepaidBlockIssuancesForContractLine(trx, context.tenant, planId);
+
       return addHateoasLinks(
         normalizeContractLineCompatibility(updatedPlan),
         this.generatePlanLinks(planId, context),

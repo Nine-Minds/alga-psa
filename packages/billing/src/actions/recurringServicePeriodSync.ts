@@ -12,6 +12,7 @@ import {
 type LiveContractLineCadenceRow = {
   contract_line_id: string;
   cadence_owner: 'client' | 'contract' | null;
+  is_active: boolean;
   owner_client_id: string | null;
 };
 
@@ -28,6 +29,7 @@ async function loadLiveContractLineCadenceRow(
     .first(
       'cl.contract_line_id as contract_line_id',
       'cl.cadence_owner as cadence_owner',
+      'cl.is_active as is_active',
       'ct.owner_client_id as owner_client_id',
     ) as LiveContractLineCadenceRow | undefined;
 
@@ -38,6 +40,7 @@ async function loadLiveContractLineCadenceRow(
   return {
     contract_line_id: row.contract_line_id,
     cadence_owner: row.cadence_owner ?? 'client',
+    is_active: row.is_active !== false,
     owner_client_id: row.owner_client_id ?? null,
   };
 }
@@ -78,7 +81,8 @@ export async function syncRecurringServicePeriodsForContractLine(
     sourceRunPrefix: params.sourceRunPrefix,
   });
 
-  if (line.cadence_owner === 'client' && line.owner_client_id) {
+  // Regeneration covers active lines only, so an inactive line's rows are retired below.
+  if (line.is_active && line.cadence_owner === 'client' && line.owner_client_id) {
     await regenerateClientCadenceRowsForOwner(trx, {
       tenant: params.tenant,
       clientId: line.owner_client_id,

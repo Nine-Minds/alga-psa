@@ -27,6 +27,7 @@ import {
   getContractLineDeactivationRefusal,
   getLatestInvoicedServicePeriodEnd,
 } from '@alga-psa/shared/billingClients/contractLineDeactivationGuard';
+import { retireContractLineBilling } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import {
   legacyCloneAmountReader,
   resolveTemplateAmountsForContract,
@@ -536,11 +537,15 @@ export const updateClientContractLine = withAuth(async (
         delete validUpdates.billing_frequency;
       }
 
-      return await tenantDb(trx, tenant).table('contract_lines')
+      const updated = await tenantDb(trx, tenant).table('contract_lines')
         .where({
           contract_line_id: identity.contractLineId,
         })
         .update(validUpdates);
+      if (updates.is_active === false) {
+        await retireContractLineBilling(trx, tenant, identity.contractLineId);
+      }
+      return updated;
     });
 
     if (result === 0) {
@@ -717,11 +722,13 @@ export const removeClientContractLine = withAuth(async (
       await assertContractLineClientScope(trx, tenant, _user, identity.contractLineId);
       if (!await needsLineDeactivation(trx, tenant, identity)) return;
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
-      return await tenantDb(trx, tenant).table('contract_lines')
+      const updated = await tenantDb(trx, tenant).table('contract_lines')
         .where({
           contract_line_id: identity.contractLineId,
         })
         .update({ is_active: false }); // end_date removed as it's not on contract_lines
+      await retireContractLineBilling(trx, tenant, identity.contractLineId);
+      return updated;
     });
 
     if (result === 0) {
@@ -801,11 +808,15 @@ export const editClientContractLine = withAuth(async (
         delete validUpdates.billing_frequency;
       }
 
-      return await tenantDb(trx, tenant).table('contract_lines')
+      const updated = await tenantDb(trx, tenant).table('contract_lines')
         .where({
           contract_line_id: identity.contractLineId,
         })
         .update(validUpdates);
+      if (updates.is_active === false) {
+        await retireContractLineBilling(trx, tenant, identity.contractLineId);
+      }
+      return updated;
     });
 
     if (result === 0) {

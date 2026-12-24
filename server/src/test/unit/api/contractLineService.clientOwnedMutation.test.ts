@@ -286,9 +286,13 @@ describe('ContractLineService client-owned mutation paths', () => {
       }
 
       // The removal rule: assignments of the contract, then invoiced periods and bucket usage of the line.
-      if (['client_contracts', 'invoice_charge_details as iid', 'bucket_usage as bu'].includes(table)) {
-        const builder: any = { first: async () => undefined };
-        for (const method of ['join', 'where', 'andWhere', 'whereNotNull', 'orderBy', 'count']) {
+      // After it, the line's unbilled periods and scheduled prepaid block are retired.
+      if ([
+        'client_contracts', 'contract_line_service_configuration', 'invoice_charge_details', 'bucket_usage as bu',
+        'recurring_service_periods', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+      ].includes(table)) {
+        const builder: any = { first: async () => undefined, pluck: async () => [], update: async () => 0 };
+        for (const method of ['join', 'where', 'whereNot', 'whereIn', 'whereNotIn', 'whereNotNull', 'orderBy', 'count', 'forUpdate']) {
           builder[method] = () => builder;
         }
         return builder;
@@ -329,7 +333,9 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     await service.unassignPlanFromClient('live-line-1', context);
 
-    expect(observedTables).toEqual(expect.arrayContaining(['invoice_charge_details as iid', 'bucket_usage as bu']));
+    expect(observedTables).toEqual(expect.arrayContaining([
+      'invoice_charge_details', 'bucket_usage as bu', 'recurring_service_periods', 'contract_line_block_issuances',
+    ]));
     expect(observedTables).not.toContain('invoices');
     expect(updatePayload).toMatchObject({ is_active: false });
     expect(observedTables).not.toContain('client_contract_lines');
