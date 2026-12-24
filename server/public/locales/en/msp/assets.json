@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Unassigned"
-    },
-    "assetTypes": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network device",
-      "mobile_device": "Mobile device",
-      "printer": "Printer",
-      "unknown": "Unknown"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Client: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Source ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network device",
-      "mobile_device": "Mobile device",
-      "printer": "Printer"
     },
     "columns": {
       "select": "select",
@@ -1039,13 +1024,6 @@
       "assetTag": "Asset tag",
       "type": "Type",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network device",
-      "mobile_device": "Mobile device",
-      "printer": "Printer"
     },
     "relationshipTypes": {
       "affected": "Affected",

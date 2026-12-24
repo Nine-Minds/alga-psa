@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Não atribuído"
-    },
-    "assetTypes": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora",
-      "unknown": "Desconhecido"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Cliente: {{value}}",
       "agent": "Agente: {{value}}",
       "sourceId": "ID de origem: {{value}}"
-    },
-    "types": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora"
     },
     "columns": {
       "select": "selecione",
@@ -1039,13 +1024,6 @@
       "assetTag": "Etiqueta de ativo",
       "type": "Tipo",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora"
     },
     "relationshipTypes": {
       "affected": "Afetado",

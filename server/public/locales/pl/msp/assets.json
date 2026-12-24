@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Nieprzypisany"
-    },
-    "assetTypes": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka",
-      "unknown": "Nieznany"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Klient: {{value}}",
       "agent": "Agent monitorujący: {{value}}",
       "sourceId": "Identyfikator źródłowy: {{value}}"
-    },
-    "types": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka"
     },
     "columns": {
       "select": "wybierz",
@@ -1039,13 +1024,6 @@
       "assetTag": "Etykieta zasobu",
       "type": "Typ",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Stacja robocza",
-      "server": "Serwer",
-      "network_device": "Urządzenie sieciowe",
-      "mobile_device": "Urządzenie mobilne",
-      "printer": "Drukarka"
     },
     "relationshipTypes": {
       "affected": "Dotknięty",

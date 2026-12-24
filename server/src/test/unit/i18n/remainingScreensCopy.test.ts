@@ -47,7 +47,7 @@ describe('keys built from a stored value have a text to translate', () => {
     ['msp/schedule', 'calendar.toolbar.views', ['month', 'week', 'day', 'agenda', 'work_week']],
     ['msp/settings', 'notifications.emailTemplatesUi.languages', ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af']],
     ['msp/admin', 'email.senderIdentities.status', ['unverified', 'verified', 'failed']],
-    ['msp/assets', 'assetCommandPalette.assetTypes', ['workstation', 'server', 'network_device', 'mobile_device', 'printer', 'unknown']],
+    ['msp/assets', 'quickAddAsset.assetTypes', ['workstation', 'server', 'network_device', 'mobile_device', 'printer', 'unknown']],
     ['msp/keyboard-shortcuts', 'profiles', ['default', 'vim', 'emacs']],
     ['msp/licensing', 'coManaged.delegation.fields',
       ['board_name', 'description', 'enable_live_ticket_timer', 'first_name', 'last_name', 'timezone']],

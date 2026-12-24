@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Non assegnato"
-    },
-    "assetTypes": {
-      "workstation": "Stazione di lavoro",
-      "server": "Server",
-      "network_device": "Dispositivo di rete",
-      "mobile_device": "Dispositivo mobile",
-      "printer": "Stampante",
-      "unknown": "Sconosciuto"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Cliente: {{value}}",
       "agent": "Agente: {{value}}",
       "sourceId": "ID di origine: {{value}}"
-    },
-    "types": {
-      "workstation": "Stazione di lavoro",
-      "server": "Server",
-      "network_device": "Dispositivo di rete",
-      "mobile_device": "Dispositivo mobile",
-      "printer": "Stampante"
     },
     "columns": {
       "select": "selezionare",
@@ -1039,13 +1024,6 @@
       "assetTag": "Tag asset",
       "type": "Tipo",
       "status": "Stato"
-    },
-    "assetTypes": {
-      "workstation": "Stazione di lavoro",
-      "server": "Server",
-      "network_device": "Dispositivo di rete",
-      "mobile_device": "Dispositivo mobile",
-      "printer": "Stampante"
     },
     "relationshipTypes": {
       "affected": "Interessato",

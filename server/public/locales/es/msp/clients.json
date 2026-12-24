@@ -1887,7 +1887,7 @@
         "networkDevice": "Dispositivo de red",
         "printer": "Impresora",
         "server": "Servidor",
-        "workstation": "Estación de trabajo"
+        "workstation": "Puesto de trabajo"
       },
       "loadError": "No se pueden cargar los activos en este momento.",
       "retry": "Reintentar",

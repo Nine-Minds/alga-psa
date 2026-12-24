@@ -42,8 +42,7 @@ import {
 import { listAssets } from '../../actions/assetActions';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { getAssetTypes } from '../../actions/assetTypeRegistryActions';
-import { fallbackAssetTypeLabel, resolveAssetTypeLabel } from '../../lib/assetTypeDisplay';
-import { isBuiltinAssetTypeSlug } from '../../lib/assetTypeAttributes';
+import { assetTypeLabel } from '../shared/useAssetTypeOptions';
 import { useAssetStatusLabel } from '../../lib/assetStatus';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
 import { useAssetCrossFeature } from '../../context/AssetCrossFeatureContext';
@@ -210,19 +209,8 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     [mutate, t],
   );
 
-  /**
-   * Built-ins keep their i18n labels, a custom slug resolves through the tenant
-   * registry — the same ladder the asset list and the client Assets tab use, so
-   * the raw slug never reaches the table.
-   */
-  const assetTypeLabel = useCallback(
-    (slug: string | null | undefined) => {
-      if (!slug) return '—';
-      if (isBuiltinAssetTypeSlug(slug)) {
-        return t(`assetDashboardClient.types.${slug}`, { defaultValue: fallbackAssetTypeLabel(slug) });
-      }
-      return resolveAssetTypeLabel(assetTypes, slug);
-    },
+  const typeLabel = useCallback(
+    (slug: string | null | undefined) => (slug ? assetTypeLabel(t, slug, assetTypes) : '—'),
     [assetTypes, t],
   );
 
@@ -242,7 +230,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     ];
     const rows = visibleItems.map((item) => [
       item.asset_name,
-      assetTypeLabel(item.asset_type),
+      typeLabel(item.asset_type),
       [item.serial_number, item.asset_tag].filter(Boolean).join(' / '),
       auditResultLabel(t, item.result),
       item.method ? auditMethodLabel(t, item.method) : '',
@@ -264,7 +252,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     toast.success(t('assetAudits.detail.exportStarted', { defaultValue: 'CSV export started.' }));
-  }, [visibleItems, assetTypeLabel, t, i18n?.language, auditId]);
+  }, [visibleItems, typeLabel, t, i18n?.language, auditId]);
 
   const loadAssetOptions = useCallback(
     async ({ search: term, page, limit }: { search: string; page: number; limit: number }) => {
@@ -310,7 +298,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         title: t('assetAudits.items.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'asset_type',
         minWidth: '110px',
-        render: (value: unknown) => assetTypeLabel(value as string | null),
+        render: (value: unknown) => typeLabel(value as string | null),
       },
       {
         title: t('assetAudits.items.columns.serial', { defaultValue: 'Serial / tag' }),
@@ -403,7 +391,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         ),
       },
     ],
-    [t, i18n?.language, assetTypeLabel, mayAct, busyAssetId, runAction, auditId, id, router],
+    [t, i18n?.language, typeLabel, mayAct, busyAssetId, runAction, auditId, id, router],
   );
 
   if (error) {

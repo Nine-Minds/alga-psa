@@ -60,6 +60,7 @@ import {
 } from '../lib/assetSignals';
 import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from './shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { formatCustodyPlace } from '../lib/custodyDisplay';
@@ -125,6 +126,7 @@ export function AssetBentoLayout({
   onFocusChange: (viewId: string | null) => void;
 }) {
   const { t } = useTranslation('msp/assets');
+  const typeLabel = useAssetTypeLabel([asset.asset_type]);
   const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
   // Treat both loading and disabled as off so unfinished/gated checkout UI never flickers.
   const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
@@ -321,7 +323,7 @@ export function AssetBentoLayout({
                 <BentoToneDot tone={agentTone} />
                 <h1 className="text-lg font-bold text-[rgb(var(--color-text-900))] truncate">{asset.name}</h1>
                 {isRmmManaged ? <BentoChip tone={agentTone === 'good' ? 'success' : agentTone === 'bad' ? 'danger' : agentTone === 'warn' ? 'warning' : 'neutral'}>{t(`assetCells.agentStatus.${asset.agent_status ?? 'unknown'}`, { defaultValue: asset.agent_status ?? 'unknown' })}</BentoChip> : null}
-                <BentoChip>{t(`assetCommandPalette.assetTypes.${asset.asset_type}`, { defaultValue: asset.asset_type })}</BentoChip>
+                <BentoChip>{typeLabel(asset.asset_type)}</BentoChip>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))] min-w-0">
                 <span className="font-mono">{asset.asset_tag}</span>

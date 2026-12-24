@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Nicht zugewiesen"
-    },
-    "assetTypes": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker",
-      "unknown": "Unbekannt"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Kunde: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Quell-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
     },
     "columns": {
       "select": "wählen",
@@ -1039,13 +1024,6 @@
       "assetTag": "Asset-Tag",
       "type": "Typ",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
     },
     "relationshipTypes": {
       "affected": "Betroffen",

@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Niet toegewezen"
-    },
-    "assetTypes": {
-      "workstation": "Werkstation",
-      "server": "Server",
-      "network_device": "Netwerkapparaat",
-      "mobile_device": "Mobiel apparaat",
-      "printer": "Printer",
-      "unknown": "Onbekend"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Klant: {{value}}",
       "agent": "Medewerker: {{value}}",
       "sourceId": "Bron-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Werkstation",
-      "server": "Server",
-      "network_device": "Netwerkapparaat",
-      "mobile_device": "Mobiel apparaat",
-      "printer": "Printer"
     },
     "columns": {
       "select": "selecteren",
@@ -1039,13 +1024,6 @@
       "assetTag": "Itemtag",
       "type": "Type",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Werkstation",
-      "server": "Server",
-      "network_device": "Netwerkapparaat",
-      "mobile_device": "Mobiel apparaat",
-      "printer": "Printer"
     },
     "relationshipTypes": {
       "affected": "Aangetast",

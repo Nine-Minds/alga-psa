@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Ej tilldelad"
-    },
-    "assetTypes": {
-      "workstation": "Arbetsstation",
-      "server": "Server",
-      "network_device": "Nätverksenhet",
-      "mobile_device": "Mobil enhet",
-      "printer": "Skrivare",
-      "unknown": "Okänd"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Kund: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Käll-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Arbetsstation",
-      "server": "Server",
-      "network_device": "Nätverksenhet",
-      "mobile_device": "Mobil enhet",
-      "printer": "Skrivare"
     },
     "columns": {
       "select": "Markering",
@@ -1039,13 +1024,6 @@
       "assetTag": "Inventarienummer",
       "type": "Typ",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Arbetsstation",
-      "server": "Server",
-      "network_device": "Nätverksenhet",
-      "mobile_device": "Mobil enhet",
-      "printer": "Skrivare"
     },
     "relationshipTypes": {
       "affected": "Berörd",

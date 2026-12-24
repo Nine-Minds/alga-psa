@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Nie toegewys nie"
-    },
-    "assetTypes": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker",
-      "unknown": "Onbekend"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Kliënt: {{value}}",
       "agent": "Agent: {{value}}",
       "sourceId": "Bron-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker"
     },
     "columns": {
       "select": "kies",
@@ -1039,13 +1024,6 @@
       "assetTag": "Bate-etiket",
       "type": "Tipe",
       "status": "Status"
-    },
-    "assetTypes": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker"
     },
     "relationshipTypes": {
       "affected": "Geraak",

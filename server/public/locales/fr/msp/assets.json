@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "Non attribué"
-    },
-    "assetTypes": {
-      "workstation": "Poste de travail",
-      "server": "Serveur",
-      "network_device": "Périphérique réseau",
-      "mobile_device": "Appareil mobile",
-      "printer": "Imprimante",
-      "unknown": "Inconnu"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "Client : {{value}}",
       "agent": "Agent : {{value}}",
       "sourceId": "Identifiant source : {{value}}"
-    },
-    "types": {
-      "workstation": "Poste de travail",
-      "server": "Serveur",
-      "network_device": "Périphérique réseau",
-      "mobile_device": "Appareil mobile",
-      "printer": "Imprimante"
     },
     "columns": {
       "select": "sélectionner",
@@ -1039,13 +1024,6 @@
       "assetTag": "Étiquette d'actif",
       "type": "Taper",
       "status": "Statut"
-    },
-    "assetTypes": {
-      "workstation": "Poste de travail",
-      "server": "Serveur",
-      "network_device": "Périphérique réseau",
-      "mobile_device": "Appareil mobile",
-      "printer": "Imprimante"
     },
     "relationshipTypes": {
       "affected": "Affecté",

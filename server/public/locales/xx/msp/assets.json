@@ -108,14 +108,6 @@
     },
     "values": {
       "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧"
-    },
-    "assetTypes": {
-      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
-      "server": "⟦Şḗřṽḗř⟧",
-      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
-      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
-      "printer": "⟦Ƥřīƞŧḗř⟧",
-      "unknown": "⟦Ŭƞķƞȯẇƞ⟧"
     }
   },
   "assetDashboard": {
@@ -261,13 +253,6 @@
       "client": "⟦Ƈŀīḗƞŧ: {{value}}⟧",
       "agent": "⟦Ȧɠḗƞŧ: {{value}}⟧",
       "sourceId": "⟦Şȯŭřƈḗ ĪḒ: {{value}}⟧"
-    },
-    "types": {
-      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
-      "server": "⟦Şḗřṽḗř⟧",
-      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
-      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
-      "printer": "⟦Ƥřīƞŧḗř⟧"
     },
     "columns": {
       "select": "⟦şḗŀḗƈŧ⟧",
@@ -1039,13 +1024,6 @@
       "assetTag": "⟦Ȧşşḗŧ ŧȧɠ⟧",
       "type": "⟦Ŧẏƥḗ⟧",
       "status": "⟦Şŧȧŧŭş⟧"
-    },
-    "assetTypes": {
-      "workstation": "⟦Ẇȯřķşŧȧŧīȯƞ⟧",
-      "server": "⟦Şḗřṽḗř⟧",
-      "network_device": "⟦Ƞḗŧẇȯřķ ḓḗṽīƈḗ⟧",
-      "mobile_device": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
-      "printer": "⟦Ƥřīƞŧḗř⟧"
     },
     "relationshipTypes": {
       "affected": "⟦Ȧƒƒḗƈŧḗḓ⟧",
