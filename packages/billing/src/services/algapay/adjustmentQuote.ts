@@ -79,11 +79,36 @@ function addRefundId(byConnection: Map<string, string[]>, connectionId: string, 
 type SettlementEvidence = {
   connection_id: string;
   paymentIds: string[];
+  localPaymentIds: string[];
   transactionIds: string[];
   allocationIds: string[];
   refundIds: string[];
   disputeIds: string[];
 };
+
+// Legacy reverseExternalPayment writes a billing transaction without a cash
+// effect. Use the same exact posting pair for local and cross-invoice reads.
+function billingRefundPostings(db: ReturnType<typeof tenantDb>) {
+  const query = db.table('transactions as billing')
+    .where({ 'billing.type': 'payment_reversal', 'billing.status': 'completed', 'posting.transaction_kind': 'refund' })
+    .whereNotNull('posting.applied_at').whereNotNull('allocation.applied_at')
+    .whereRaw("billing.metadata->>'algapay_refund_id' IS NOT NULL")
+    .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
+    .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
+    .whereRaw("billing.metadata->>'algapay_allocation_id' = allocation.allocation_id")
+    .whereRaw('billing.client_id = invoice.client_id AND billing.currency_code = invoice.currency_code')
+    .whereRaw('billing.currency_code = posting.currency_code AND billing.currency_code = allocation.currency_code')
+    .whereRaw('billing.amount = -posting.amount_minor AND billing.amount = -allocation.amount_minor')
+    .whereRaw('billing.amount = payment.amount AND payment.invoice_id = billing.invoice_id')
+    .where({ 'payment.payment_method': ALGAPAY_PROVIDER, 'payment.status': 'reversed' });
+  db.tenantJoin(query, 'invoices as invoice', 'billing.invoice_id', 'invoice.invoice_id');
+  db.tenantJoin(query, 'algapay_allocation_identities as allocation', 'billing.invoice_id', 'allocation.invoice_id');
+  db.tenantJoin(query, 'algapay_transaction_identities as posting', 'allocation.transaction_id', 'posting.transaction_id', {
+    on: join => join.andOn('allocation.connection_id', '=', 'posting.connection_id'),
+  });
+  db.tenantJoin(query, 'invoice_payments as payment', 'allocation.alga_payment_id', 'payment.payment_id');
+  return query;
+}
 
 async function requireUniqueOwnership(
   db: ReturnType<typeof tenantDb>,
@@ -107,6 +132,19 @@ async function requireUniqueOwnership(
       }
     }).first('command_id');
   requireEvidence(!command, 'Reconcile conflicting ownership of an AlgaPay refund command.');
+
+  const refundEvidence = evidence.filter(row => row.refundIds.length);
+  if (refundEvidence.length) {
+    const duplicate = await billingRefundPostings(db)
+      .whereNotIn(['posting.connection_id', 'posting.transaction_id'], verifiedTransactions)
+      .andWhere(query => {
+        for (const { connection_id, refundIds } of refundEvidence) {
+          query.orWhere(match => match.where('posting.connection_id', connection_id)
+            .andWhere(ids => addRefundReferenceMatches(ids, 'billing.metadata', refundIds, ['algapay_refund_id'])));
+        }
+      }).first('billing.transaction_id');
+    requireEvidence(!duplicate, 'Reconcile conflicting ownership of a billing refund.');
+  }
 
   // Openings and wins can claim remote IDs without a negative payment or
   // allocation posting. Exclude only the disputes verified on this connection.
@@ -138,7 +176,7 @@ async function requireUniqueOwnership(
   db.tenantJoin(claims, 'transactions as billing', 'effect.transaction_id', 'billing.transaction_id', { type: 'left' });
 
   const conflict = await claims.andWhere(query => {
-    for (const { connection_id, paymentIds, transactionIds, allocationIds, refundIds, disputeIds } of evidence) {
+    for (const { connection_id, paymentIds, localPaymentIds, transactionIds, allocationIds, refundIds, disputeIds } of evidence) {
       query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
         ids.whereIn('posting.transaction_id', transactionIds)
           .orWhereIn('posting.original_transaction_id', transactionIds);
@@ -153,6 +191,10 @@ async function requireUniqueOwnership(
             .orWhereRaw("posting.metadata->>'dispute_id' = ANY(?::text[])", [disputeIds])
             .orWhereRaw("posting.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds])
             .orWhereRaw("payment.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds]);
+          remote.orWhere(reversal => reversal.whereIn('posting.transaction_kind', [...REVERSALS])
+            .andWhere(local => local
+              .whereRaw("posting.metadata->>'original_alga_payment_id' = ANY(?::text[])", [localPaymentIds])
+              .orWhereRaw("payment.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds])));
           addRefundReferenceMatches(remote, 'payment.metadata', refundIds);
           remote.orWhere(billing => billing.where('posting.transaction_kind', 'refund')
             .where('effect.effect_kind', 'cash_reversal')
@@ -629,13 +671,26 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && row.resolution_transaction_id === transaction_id && row.resolution_allocation_id === allocation_id),
     'Reconcile a dispute that claims another posting on this invoice.');
   }
-  requireEvidence(delegations.every(row => !row.coordination_state?.reconciliation_required
-    || !row.coordination_state.blocked_reason && !row.coordination_state.outside_settlement_mismatches?.length
-      && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
-        || [...reversals.values()].some(reversal => reversal.kind === 'payment_return'
-          && matchingTxn(reversal.source.connectionId, reversal.transactionId)?.delegation_id === row.delegation_id))),
-  'Reconcile conflicting settlement or reversal evidence on the invoice.');
-
+  if (refundPostings.size) {
+    const billingRows = await billingRefundPostings(db).where('billing.invoice_id', invoiceId)
+      .select('billing.metadata', 'allocation.alga_payment_id');
+    for (const { metadata, alga_payment_id } of billingRows) {
+      const reversal = reversals.get(alga_payment_id);
+      if (!reversal || reversal.kind !== 'refund') continue;
+      const { source } = reversal;
+      const txn = matchingTxn(source.connectionId, reversal.transactionId);
+      const posting = txn && refundPostings.get(txn);
+      requireEvidence(posting && metadata.algapay_connection_id === source.connectionId
+        && metadata.algapay_transaction_id === reversal.transactionId && metadata.algapay_allocation_id === reversal.allocationId
+        && (metadata.algapay_original_transaction_id == null || metadata.algapay_original_transaction_id === source.transactionId)
+        && (metadata.algapay_original_payment_id == null || metadata.algapay_original_payment_id === source.paymentId)
+        && (metadata.algapay_payment_id == null || metadata.algapay_payment_id === source.remotePaymentId)
+        && (metadata.algapay_delegation_id == null || metadata.algapay_delegation_id === source.delegationId)
+        && (metadata.correction_kind == null || metadata.correction_kind === reversal.kind),
+      'Reconcile the billing refund with its original settlement.');
+      posting.references.push(...refundReferences({ algapay_refund_id: metadata.algapay_refund_id }));
+    }
+  }
   const postedRefundIds = new Map<AlgapayTransactionIdentityRow, string>();
   for (const [txn, { paymentId, references }] of refundPostings) {
     const ids = [...references, ...refundReferences({ algapay_refund_id: ledger.billingRefundIds.get(paymentId) })];
@@ -711,6 +766,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     evidenceByConnection.push({
       connection_id,
       paymentIds: settlements.map(row => row.remotePaymentId),
+      localPaymentIds: settlements.map(row => row.paymentId),
       transactionIds: onConnection(evidenceTransactionKeys),
       allocationIds: onConnection(evidenceAllocationKeys),
       refundIds: [
@@ -747,6 +803,26 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     });
   requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
     || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
+
+  // Staff resolution leaves the currency block on the delegation. Only the
+  // quarantined payment's own resolution can explain that retained state.
+  requireEvidence(delegations.every(row => {
+    const state = row.coordination_state;
+    if (!state?.reconciliation_required) return true;
+    if (state.outside_settlement_mismatches?.length) return false;
+    if (state.blocked_reason === 'currency_mismatch') {
+      return transactions.some(txn => txn.connection_id === row.connection_id && txn.delegation_id === row.delegation_id
+        && txn.transaction_kind === 'payment_quarantined' && !txn.applied_at && txn.first_event_id
+        && txn.metadata?.quarantine_reason === 'currency_mismatch'
+        && discrepancies.some(issue => issue.connection_id === txn.connection_id && issue.status === 'resolved'
+          && issue.conflict_kind === 'currency' && issue.event_id === txn.first_event_id
+          && issue.transaction_id === txn.transaction_id && issue.delegation_id === row.delegation_id));
+    }
+    return !state.blocked_reason
+      && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)
+        || [...reversals.values()].some(reversal => reversal.kind === 'payment_return'
+          && matchingTxn(reversal.source.connectionId, reversal.transactionId)?.delegation_id === row.delegation_id));
+  }), 'Reconcile conflicting settlement or reversal evidence on the invoice.');
 
   const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
   const publishedReferences = pay.commandOutbox()
