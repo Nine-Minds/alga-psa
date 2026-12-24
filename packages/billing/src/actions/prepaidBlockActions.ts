@@ -196,6 +196,8 @@ export type ContractLinePrepaidBlockSummary = {
    * issuing and shows the "contract ended" state.
    */
   assignment_ended: boolean;
+  /** False once the line was removed or deactivated; the panel then disables issuing. */
+  line_is_active: boolean;
   config: IContractLinePrepaidBlock | null;
   /** contracts.currency_code of the line's contract (never defaulted). */
   currency_code: string | null;
@@ -267,7 +269,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
 
       const line = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId })
-        .first('contract_line_id', 'contract_id', 'contract_line_type');
+        .first('contract_line_id', 'contract_id', 'contract_line_type', 'is_active');
       if (!line) throw new Error('Cannot load prepaid block summary: contract line not found');
       const contract = await db.table('contracts').where({ contract_id: line.contract_id }).first('currency_code');
       const config = await db.table('contract_line_prepaid_blocks')
@@ -340,6 +342,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
       return {
         contract_line_id: contractLineId,
         assignment_ended: assignmentEnded,
+        line_is_active: line.is_active !== false,
         display_kind: displayKinds.get(contractLineId) ?? line.contract_line_type,
         config: config ?? null,
         currency_code: contract?.currency_code ?? null,

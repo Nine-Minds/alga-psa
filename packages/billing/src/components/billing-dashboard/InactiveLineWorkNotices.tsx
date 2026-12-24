@@ -66,7 +66,7 @@ export function InactiveLineWorkNotices({ notices }: InactiveLineWorkNoticesProp
                   title: t('automaticInvoices.inactiveLineWork.columns.quantity', { defaultValue: 'Quantity' }),
                   dataIndex: 'quantity',
                   render: (value, record: IInactiveLineWorkNotice) => record.kind === 'time'
-                    ? t('automaticInvoices.inactiveLineWork.hours', { defaultValue: '{{hours}} h', hours: (Number(value) / 60).toFixed(2) })
+                    ? t('automaticInvoices.inactiveLineWork.hours', { defaultValue: '{{hours}} h', hours: formatNumber(Number(value) / 60, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
                     : [formatNumber(Number(value)), record.unitOfMeasure].filter(Boolean).join(' '),
                 },
               ]}

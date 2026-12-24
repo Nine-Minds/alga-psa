@@ -12,7 +12,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     t: (_key: string, options: Record<string, unknown> = {}) =>
       String(options.defaultValue).replace(/{{(\w+)}}/g, (_match, name) => String(options[name])),
   }),
-  useFormatters: () => ({ formatDate: (value: string) => value, formatNumber: (value: number) => String(value) }),
+  useFormatters: () => ({
+    formatDate: (value: string) => value,
+    formatNumber: (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat('de', options).format(value),
+  }),
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => (
@@ -40,16 +43,18 @@ describe('InactiveLineWorkNotices', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows time in hours and usage in its own unit', () => {
+  it('shows time in hours and usage in its own unit, both in the number format of the locale', () => {
     render(<InactiveLineWorkNotices notices={[
       time,
-      { ...time, kind: 'usage', recordId: 'usage-1', serviceName: 'Backup storage', workItemLabel: null, technicianName: null, quantity: 5, unitOfMeasure: 'GB' },
+      { ...time, recordId: 'entry-2', quantity: 100 },
+      { ...time, kind: 'usage', recordId: 'usage-1', serviceName: 'Backup storage', workItemLabel: null, technicianName: null, quantity: 5.5, unitOfMeasure: 'GB' },
     ]} />);
     expect(screen.getByText(/^Not billed/)).toBeTruthy();
     const cells = screen.getAllByRole('row').map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent));
     expect(cells).toEqual([
-      ['Acme Corp', 'Hourly Support', 'Remote Support · #T-100 Printer down', 'Ada Lovelace', '2024-12-20', '1.50 h'],
-      ['Acme Corp', 'Hourly Support', 'Backup storage', '', '2024-12-20', '5 GB'],
+      ['Acme Corp', 'Hourly Support', 'Remote Support · #T-100 Printer down', 'Ada Lovelace', '2024-12-20', '1,50 h'],
+      ['Acme Corp', 'Hourly Support', 'Remote Support · #T-100 Printer down', 'Ada Lovelace', '2024-12-20', '1,67 h'],
+      ['Acme Corp', 'Hourly Support', 'Backup storage', '', '2024-12-20', '5,5 GB'],
     ]);
   });
 });

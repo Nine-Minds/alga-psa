@@ -335,10 +335,12 @@ describe.runIf(enabled)('issueNextPrepaidBlock', () => {
     expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(1);
   });
 
-  it('refuses a line that was deactivated', async () => {
+  it('refuses a line that was deactivated and reports it as inactive to the panel', async () => {
     const w = await setup({ remaining: 500 });
+    const { getContractLinePrepaidBlockSummary, issueNextPrepaidBlock } = await import('@alga-psa/billing/actions/prepaidBlockActions');
+    expect(await (getContractLinePrepaidBlockSummary as any)(w.lineId)).toMatchObject({ line_is_active: true });
     await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({ is_active: false });
-    const { issueNextPrepaidBlock } = await import('@alga-psa/billing/actions/prepaidBlockActions');
+    expect(await (getContractLinePrepaidBlockSummary as any)(w.lineId)).toMatchObject({ line_is_active: false });
     expect(await (issueNextPrepaidBlock as any)(w.lineId)).toEqual({ actionError: 'Cannot issue a block: the contract line is not active' });
     expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(0);
   });
