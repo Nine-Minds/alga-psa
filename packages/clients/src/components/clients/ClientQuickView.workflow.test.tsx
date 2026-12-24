@@ -235,6 +235,60 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(industry).toBeDisabled();
   });
 
+  it('retains both client drafts when Industry becomes hidden and saves a permitted edit after reload', async () => {
+    vi.mocked(toast.success).mockClear();
+    const stored = { client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: { industry: 'Manufacturing' } };
+    let hideIndustry = false;
+    const load = () => ({
+      ...stored,
+      properties: { industry: hideIndustry ? null : stored.properties.industry },
+      quickViewAccess: {
+        redactedFields: hideIndustry ? ['properties.industry'] : [], writeRestrictedFields: [],
+        canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true,
+      },
+    });
+    const message = 'You do not have permission to change properties.industry. Reload to refresh your editing permissions.';
+    actions.loadClient.mockImplementation(async () => load() as any);
+    actions.updateClientQuickView.mockImplementation(async (_id, patch) => {
+      if (hideIndustry && Object.hasOwn(patch.properties ?? {}, 'industry')) return { actionError: message };
+      Object.assign(stored, patch);
+      return load();
+    });
+
+    const drawer = <ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />;
+    const view = render(drawer);
+    const industry = await screen.findByDisplayValue('Manufacturing');
+    expect(industry).toBeEnabled();
+    hideIndustry = true;
+    fireEvent.change(industry, { target: { value: 'Retail' } });
+    fireEvent.blur(industry);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(actions.updateClientQuickView).toHaveBeenCalledExactlyOnceWith('client-1', {
+      client_name: 'Changed name', properties: { industry: 'Retail' },
+    }, 'project-1');
+    expect(industry).toHaveValue('Retail');
+    expect(document.getElementById('client-name-field-input')).toHaveValue('Changed name');
+    expect(actions.loadClient).toHaveBeenCalledOnce();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(stored).toMatchObject({ client_name: 'Acme', properties: { industry: 'Manufacturing' } });
+
+    view.unmount();
+    render(drawer);
+    await screen.findByDisplayValue('Acme');
+    const hiddenIndustry = document.getElementById('industry-field-input');
+    expect(hiddenIndustry).toBeDisabled();
+    expect(hiddenIndustry).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(actions.updateClientQuickView).toHaveBeenLastCalledWith('client-1', { client_name: 'Changed name' }, 'project-1');
+    expect(stored).toMatchObject({ client_name: 'Changed name', properties: { industry: 'Manufacturing' } });
+    expect(hiddenIndustry).toHaveValue('');
+  });
+
   it.each([0, 1])('creates a location with a restricted optional name and %i existing rows', async (existingCount) => {
     actions.toast.mockClear();
     actions.loadClient.mockResolvedValue({
@@ -315,6 +369,59 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(manager.queryByRole('button', { name: /contact/i })).toBeNull();
     fireEvent.click(await manager.findByRole('button', { name: 'Edit location' }));
     expect(manager.getByDisplayValue('New notes')).toBeEnabled();
+  });
+
+  it('retains both location drafts when Location Name becomes hidden and saves a city edit after reload', async () => {
+    actions.toast.mockClear();
+    const [location] = await actions.loadClientQuickViewLocations();
+    const stored = { ...location, city: 'Seattle', address_line1: '1 Main St', country_code: 'US', country_name: 'United States' };
+    const message = 'You do not have permission to change location_name. Reload to refresh your editing permissions.';
+    let hideName = false;
+    actions.loadClientQuickViewLocations.mockClear().mockImplementation(async () => [{
+      ...stored, location_name: hideName ? null : stored.location_name, redactedFields: hideName ? ['location_name'] : [],
+    }]);
+    actions.updateClientQuickViewLocation.mockImplementation(async (...args: unknown[]) => {
+      const patch = args[2] as Partial<ClientLocationView>;
+      if (hideName && Object.hasOwn(patch, 'location_name')) return { actionError: message } as any;
+      Object.assign(stored, patch);
+    });
+
+    const drawer = <ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" initialPanel="locations" />;
+    const view = render(drawer);
+    const manager = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    fireEvent.click(await manager.findByRole('button', { name: 'Edit location' }));
+    const name = manager.getByLabelText('Location Name');
+    const city = manager.getByLabelText(/City/);
+    expect(name).toBeEnabled();
+    expect(name).toHaveValue('HQ');
+    const loadsBeforeSave = actions.loadClientQuickViewLocations.mock.calls.length;
+    hideName = true;
+    fireEvent.change(name, { target: { value: 'West Office' } });
+    fireEvent.change(city, { target: { value: 'Tacoma' } });
+    fireEvent.click(manager.getByRole('button', { name: 'Save Location' }));
+
+    expect(await manager.findByText(message)).toBeTruthy();
+    expect(actions.updateClientQuickViewLocation).toHaveBeenCalledExactlyOnceWith('client-1', 'location-1', {
+      location_name: 'West Office', city: 'Tacoma',
+    }, 'project-1');
+    expect(name).toHaveValue('West Office');
+    expect(city).toHaveValue('Tacoma');
+    expect(actions.loadClientQuickViewLocations).toHaveBeenCalledTimes(loadsBeforeSave);
+    const success = expect.objectContaining({ description: 'Location updated successfully' });
+    expect(actions.toast).not.toHaveBeenCalledWith(success);
+    expect(stored).toMatchObject({ location_name: 'HQ', city: 'Seattle' });
+
+    view.unmount();
+    render(drawer);
+    const reloaded = within(await screen.findByRole('region', { name: 'Manage Locations' }));
+    fireEvent.click(await reloaded.findByRole('button', { name: 'Edit location' }));
+    expect(reloaded.getByLabelText('Location Name')).toBeDisabled();
+    fireEvent.change(reloaded.getByLabelText(/City/), { target: { value: 'Tacoma' } });
+    fireEvent.click(reloaded.getByRole('button', { name: 'Save Location' }));
+    await waitFor(() => expect(actions.toast).toHaveBeenCalledWith(success));
+    expect(actions.updateClientQuickViewLocation).toHaveBeenLastCalledWith('client-1', 'location-1', { city: 'Tacoma' }, 'project-1');
+    expect(stored).toMatchObject({ location_name: 'HQ', city: 'Tacoma' });
+    expect(await reloaded.findByText(/Tacoma/)).toBeTruthy();
   });
 
   it('hydrates picker IDs securely and keeps authorized editing, location management, and ticket creation wired', async () => {

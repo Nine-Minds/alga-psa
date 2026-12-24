@@ -102,10 +102,6 @@ const CLIENT_LOCATION_READ_ONLY_FIELDS = new Set([
   'location_id', 'client_id', 'tenant', 'created_at', 'updated_at', 'redactedFields', 'writeRestrictedFields', 'quickViewResources',
 ]);
 
-function isLocationWriteFieldHidden(fields: readonly string[], field: string): boolean {
-  return CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) || isClientLocationFieldWriteRestricted(fields, field);
-}
-
 const PRIMARY_CONTACT_FIELDS = ['properties.primary_contact_id', 'properties.primary_contact_name'] as const;
 
 function filterQuickViewProperties(
@@ -127,14 +123,14 @@ function filterQuickViewProperties(
   }));
 }
 
-/** Check the submitted paths before the read-mask compatibility filter merges stored siblings. */
+/** Check submitted paths before merging the patch with stored siblings. */
 function findRestrictedClientPatchField(
   patch: Record<string, unknown>, stored: Record<string, unknown>, fields: readonly string[], parent?: string,
 ): string | undefined {
   for (const [key, value] of Object.entries(patch)) {
     const path = parent ? `${parent}.${key}` : key;
     const current = Object.hasOwn(stored, key) ? stored[key] : undefined;
-    if (isClientQuickViewFieldHidden(fields, path, false)) return path;
+    if (isClientQuickViewFieldHidden(fields, path, !parent && key !== 'properties')) return path;
     if (parent || key === 'properties') {
       if (isClientPropertyObject(value)) {
         if (Array.isArray(current) && hasHiddenClientProperty(current, fields, path)) return path;
@@ -952,7 +948,7 @@ export const getProjectClientLocationsQuickView = withAuth(async (
         redactedFields: hiddenFields,
         writeRestrictedFields: updateDecision?.allowed
           ? Object.keys(location).filter((field) => !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field)
-            && isLocationWriteFieldHidden(updateDecision.redactedFields, field))
+            && isClientLocationFieldWriteRestricted(updateDecision.redactedFields, field))
           : [],
         quickViewResources: { canReadEquipment },
       } as ClientLocationView;
@@ -1019,23 +1015,17 @@ export const updateProjectClientLocationQuickView = withAuth(async (
     const location = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
       .where({ client_id: clientId, location_id: locationId, is_active: true })
       .first();
-    return location ? { redactedFields, writeRestrictedFields: decision.redactedFields } : null;
+    return location ? fields : null;
   });
   if (!authorization) return actionError('Location not found');
 
   const restricted = Object.keys(updateData).find((field) =>
-    !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) && isLocationWriteFieldHidden(authorization.writeRestrictedFields, field),
+    !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) && isClientLocationFieldWriteRestricted(authorization, field),
   );
   if (restricted) return restrictedQuickViewFieldError(restricted);
 
-  const safePatch = { ...updateData } as Record<string, unknown>;
-  for (const field of Object.keys(safePatch)) {
-    if (isLocationWriteFieldHidden(authorization.redactedFields, field)) {
-      delete safePatch[field];
-    }
-  }
-
-  const result = await updateClientLocation(locationId, safePatch as Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>);
+  const safePatch = Object.fromEntries(Object.entries(updateData).filter(([field]) => !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field)));
+  const result = await updateClientLocation(locationId, safePatch);
   if (isActionMessageError(result) || isActionPermissionError(result)) {
     return result as ActionMessageError | ActionPermissionError;
   }
@@ -1054,7 +1044,7 @@ export const mutateProjectClientLocationQuickView = withAuth(async (
   if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
     throw new Error('Permission denied: Cannot read project');
   }
-  const authorization = await withTransaction(knex, async (trx: Knex.Transaction) => {
+  const fields = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const redactions = await authorizeProjectClientQuickView(trx, tenant, user as IUserWithRoles, clientId, sourceProjectId);
     if (!redactions) throw new Error('Client not found');
     const decide = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
@@ -1068,20 +1058,16 @@ export const mutateProjectClientLocationQuickView = withAuth(async (
         .where({ client_id: clientId, location_id: mutation.locationId, is_active: true }).first('location_id');
       if (!row) throw new Error('Location not found');
     }
-    return { fields, writeRestrictedFields: decision.redactedFields };
+    return fields;
   });
-  const { fields, writeRestrictedFields } = authorization;
   let result;
   switch (mutation.kind) {
     case 'create': {
       const restricted = Object.keys(mutation.data).find((field) =>
-        !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) && isLocationWriteFieldHidden(writeRestrictedFields, field),
+        !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) && isClientLocationFieldWriteRestricted(fields, field),
       );
       if (restricted) return restrictedQuickViewFieldError(restricted);
-      const safeData = { ...mutation.data } as Record<string, unknown>;
-      for (const field of Object.keys(safeData)) {
-        if (isLocationWriteFieldHidden(fields, field)) delete safeData[field];
-      }
+      const safeData = Object.fromEntries(Object.entries(mutation.data).filter(([field]) => !CLIENT_LOCATION_READ_ONLY_FIELDS.has(field)));
       result = await createClientLocation(clientId, { ...safeData, client_id: clientId } as Parameters<typeof createClientLocation>[1]);
       break;
     }
@@ -1131,7 +1117,7 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
       );
     if (!current) return null;
 
-    const restricted = findRestrictedClientPatchField(updateData, current, update.redactedFields);
+    const restricted = findRestrictedClientPatchField(updateData, current, fields);
     if (restricted) return { kind: 'restricted', field: restricted } as const;
 
     const safePatch = { ...updateData } as Record<string, unknown>;
@@ -1160,7 +1146,7 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
       }
       if (Object.keys(properties).length) safePatch.properties = properties;
     }
-    return { kind: 'patch', redactedFields: fields, billingFields: current, safePatch } as const;
+    return { kind: 'patch', billingFields: current, safePatch } as const;
   }).catch((error: unknown) => {
     if (error instanceof QuickViewAccessDenied) return error;
     throw error;
@@ -1171,12 +1157,7 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
   if (authorized.kind === 'invalidContact') return actionError('Select an active contact you can access for this client.');
 
   const { safePatch } = authorized;
-  for (const field of Object.keys(safePatch)) {
-    if (field === 'properties') continue;
-    if (CLIENT_QUICK_VIEW_READ_ONLY_FIELDS.has(field) || isClientQuickViewFieldHidden(authorized.redactedFields, field)) {
-      delete safePatch[field];
-    }
-  }
+  for (const field of CLIENT_QUICK_VIEW_READ_ONLY_FIELDS) delete safePatch[field];
   // updateClient historically treats omitted billing values as clears. This boundary
   // supplies the stored values so omitted or redacted billing fields stay unchanged.
   if (!Object.prototype.hasOwnProperty.call(safePatch, 'billing_contact_id')) {
@@ -2870,10 +2851,9 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
         );
 
         // Fetch data that doesn't need to be in a transaction
-        const [statuses, users, clients] = await Promise.all([
+        const [statuses, users] = await Promise.all([
             getProjectTaskStatusesInternal2(tenant, projectId, user),
             getAllUsers(),
-            getAllClientsForProjectsInternal(tenant, user as IUserWithRoles)
         ]);
 
         // Fetch project-specific data within a transaction
@@ -2906,12 +2886,13 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
             contact = contactData;
         }
 
+        const detail = readableProjectDetail(project, contact, assignedUser, projectRedactions);
         return {
-            ...readableProjectDetail(project, contact, assignedUser, projectRedactions),
+            ...detail,
             phases,
             statuses,
             users,
-            clients: project.client_id ? clients : [],
+            clients: await loadProjectDetailClient(knex, tenant, user, detail.project),
         };
     } catch (error) {
         console.error('Error getting project metadata:', error);
@@ -2923,10 +2904,13 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
     }
 });
 
-// Internal helper for getAllClientsForProjects
-async function getAllClientsForProjectsInternal(tenant: string, user: IUserWithRoles): Promise<ClientPickerOption[]> {
-    const { knex: db } = await createTenantKnex();
-    const clients = await withTransaction(db, (trx: Knex.Transaction) => getAuthorizedProjectPickerClients(trx, tenant, user));
+async function loadProjectDetailClient(
+    knex: Knex, tenant: string, user: IUserWithRoles, project: IProject,
+): Promise<ClientPickerOption[]> {
+    const { client_id, client_name } = project;
+    if (!client_id || !client_name) return [];
+    const clients = await withTransaction(knex, (trx: Knex.Transaction) =>
+        getAuthorizedProjectPickerClients(trx, tenant, user, [client_id]));
     return clients.map(({ client }) => client);
 }
 
@@ -3083,10 +3067,9 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
         );
 
         // Fetch data that doesn't need to be in a transaction
-        const [statuses, users, clients] = await Promise.all([
+        const [statuses, users] = await Promise.all([
             getProjectTaskStatusesInternal2(tenant, projectId, user),
             getAllUsers(),
-            getAllClientsForProjectsInternal(tenant, user as IUserWithRoles)
         ]);
 
         // Fetch project-specific data within a transaction
@@ -3137,14 +3120,15 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
             full_name: project.contact_name
         } : undefined;
 
+        const detail = readableProjectDetail(project, contact, project.assigned_user || null, projectRedactions);
         return {
-            ...readableProjectDetail(project, contact, project.assigned_user || null, projectRedactions),
+            ...detail,
             phases,
             tasks,
             ticketLinks: authorizedTicketLinks,
             statuses,
             users,
-            clients: project.client_id ? clients : [],
+            clients: await loadProjectDetailClient(knex, tenant, user, detail.project),
         };
     } catch (error) {
         console.error('Error fetching project details:', error);

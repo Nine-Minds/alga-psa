@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   phase: { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' } as any,
   getMaskedByIds: vi.fn(),
   queryTable: vi.fn(),
+  pickerWhereIn: vi.fn(),
   logoUrls: vi.fn(async (..._args: any[]) => new Map()),
 }));
 
@@ -103,6 +104,7 @@ function pickerQuery(rows: any[], predicates: Array<(row: any) => boolean> = [],
       return query;
     },
     whereIn: (field: string, values: string[] | { matchingIds: () => string[] }) => {
+      state.pickerWhereIn(field, values);
       const ids = new Set(Array.isArray(values) ? values : values.matchingIds());
       predicates.push((row) => ids.has(row[field.split('.').at(-1)!]));
       return query;
@@ -263,6 +265,13 @@ vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.f
 import { getAllClientsForProjects, searchProjectClientsForPicker, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, mutateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
+function largeClientDirectory() {
+  return Array.from({ length: 205 }, (_, index) => ({
+    client_id: `c-${index}`, client_name: `Branch ${String(index).padStart(3, '0')}`,
+    tenant: 't1', client_type: 'company', is_inactive: false,
+  }));
+}
+
 describe('project action authorization boundaries', () => {
   beforeEach(() => {
     state.projectRows = [];
@@ -293,6 +302,7 @@ describe('project action authorization boundaries', () => {
     state.getPhases.mockClear();
     state.getMaskedByIds.mockReset();
     state.queryTable.mockReset();
+    state.pickerWhereIn.mockClear();
     state.logoUrls.mockReset().mockResolvedValue(new Map());
     state.user = { user_id: 'u1', user_type: 'internal', roles: [] };
   });
@@ -386,9 +396,8 @@ describe('project action authorization boundaries', () => {
 
   it('pages and filters a directory of more than 200 authorized clients before fetching page logos', async () => {
     state.usePickerQuery = true;
-    const visible = Array.from({ length: 205 }, (_, index) => ({
-      client_id: `c-${index}`, client_name: `Branch ${String(index).padStart(3, '0')}`, tenant: 't1',
-      client_type: 'company', is_inactive: false, tags: index % 10 === 0 ? ['Priority'] : [],
+    const visible = largeClientDirectory().map((client, index) => ({
+      ...client, tags: index % 10 === 0 ? ['Priority'] : [],
       default_currency_code: 'USD', lifecycle_status: 'active',
     }));
     const extra = ['denied', 'hidden', 'out-of-scope', 'other-tenant'].map((client_id) => ({
@@ -425,6 +434,61 @@ describe('project action authorization boundaries', () => {
     expect(saved.total).toBe(1);
     expect(saved.clients.map(({ client_id }) => client_id)).toEqual(['c-204']);
     for (const { client_id } of extra) expect(state.logoUrls.mock.calls.flatMap(([ids]) => ids)).not.toContain(client_id);
+  });
+
+  it('looks up only the projected client on detail loads and the metadata refresh after a single save', async () => {
+    state.usePickerQuery = true;
+    state.clientRows = largeClientDirectory();
+    for (const row of state.clientRows) state.clientDecisions.set(row.client_id, { allowed: true, redactedFields: [] });
+    const linked = state.clientRows[204];
+    const { tenant: _tenant, ...option } = linked;
+    const project = { project_id: 'p1', client_id: linked.client_id, client_name: linked.client_name, status: 'open' };
+    state.projectRows = [project];
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: [] });
+    state.getById.mockResolvedValue(project);
+    state.getByIds.mockResolvedValue([project]);
+    state.getMaskedByIds.mockResolvedValue([project]);
+    state.updateProject.mockImplementation(async (_trx, _tenant, _id, patch) => Object.assign(project, patch));
+
+    const loadWithBoundClientLookup = async (load: typeof getProjectMetadata | typeof getProjectDetails) => {
+      state.queryTable.mockClear();
+      state.pickerWhereIn.mockClear();
+      const result = await load('p1');
+      expect(state.queryTable.mock.calls.filter(([table]) => table === 'clients as c')).toHaveLength(1);
+      expect(state.pickerWhereIn).toHaveBeenCalledExactlyOnceWith('c.client_id', [linked.client_id]);
+      return result;
+    };
+    for (const load of [getProjectMetadata, getProjectDetails]) {
+      expect(await loadWithBoundClientLookup(load)).toMatchObject({ clients: [option] });
+    }
+
+    await expect(updateProject('p1', { status: 'in-progress' })).resolves.toMatchObject({ status: 'in-progress' });
+    expect(state.updateProject).toHaveBeenCalledExactlyOnceWith(expect.anything(), 't1', 'p1', { status: 'in-progress' });
+    expect(await loadWithBoundClientLookup(getProjectMetadata)).toMatchObject({
+      project: { status: 'in-progress' }, clients: [option],
+    });
+
+    state.clientDecisions.set(linked.client_id, { allowed: false, redactedFields: [] });
+    for (const load of [getProjectMetadata, getProjectDetails]) {
+      expect(await loadWithBoundClientLookup(load)).toMatchObject({ clients: [] });
+    }
+  });
+
+  it.each(['client_name', 'client_id', null])('skips client lookup when the projected relationship is hidden or absent (%s)', async (field) => {
+    state.usePickerQuery = true;
+    state.clientRows = largeClientDirectory();
+    const linked = state.clientRows[204];
+    state.clientDecisions.set(linked.client_id, { allowed: true, redactedFields: [] });
+    const project = { project_id: 'p1', client_id: field ? linked.client_id : null, client_name: field ? linked.client_name : null };
+    state.projectRows = [project];
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: field ? [field] : [] });
+    state.getById.mockResolvedValue(project);
+    state.getByIds.mockResolvedValue([project]);
+    state.getMaskedByIds.mockResolvedValue([project]);
+    for (const load of [getProjectMetadata, getProjectDetails]) {
+      await expect(load('p1')).resolves.toMatchObject({ project: { client_id: null, client_name: null }, clients: [] });
+    }
+    expect(state.queryTable).not.toHaveBeenCalledWith('clients as c');
   });
 
   it('getAllClientsForProjects denies coarse permission and record access at the exported boundary', async () => {
@@ -628,14 +692,77 @@ describe('project action authorization boundaries', () => {
     expect(state.clientRows[0].properties.website).toBe('https://private.example');
   });
 
-  it('supplies creation restrictions without location rows and rejects a submitted restricted optional field', async () => {
+  it('rejects the whole client patch when Industry becomes read-restricted after opening Quick View', async () => {
+    const stored = { client_id: 'c1', client_name: 'Acme', properties: { industry: 'Manufacturing' } };
+    state.clientRows = [stored];
+    const project = { project_id: 'p1', client_id: 'c1', client_name: 'Acme' };
+    state.projectRows = [project];
+    state.getByIds.mockResolvedValue([project]);
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: [] });
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.clientUpdates.set('c1', { allowed: true, redactedFields: [] });
+    state.getQuickViewClient.mockImplementation(async () => stored);
+    state.updateQuickViewClient.mockImplementation(async (_id, patch) => Object.assign(stored, patch));
+
+    expect(await getProjectClientQuickView('c1', 'p1')).toMatchObject({
+      properties: { industry: 'Manufacturing' }, quickViewAccess: { canUpdate: true },
+    });
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['properties.industry'] });
+    state.getQuickViewClient.mockClear();
+    await expect(updateProjectClientQuickView('c1', {
+      client_name: 'Renamed', properties: { industry: 'Retail' },
+    }, 'p1')).resolves.toHaveProperty('actionError', expect.stringMatching(/properties\.industry.*Reload/));
+    expect(state.updateQuickViewClient).not.toHaveBeenCalled();
+    expect(state.getQuickViewClient).not.toHaveBeenCalled();
+    expect(stored).toMatchObject({ client_name: 'Acme', properties: { industry: 'Manufacturing' } });
+
+    expect(await getProjectClientQuickView('c1', 'p1')).toMatchObject({
+      properties: { industry: null }, quickViewAccess: { canUpdate: true, writeRestrictedFields: [] },
+    });
+    expect(await updateProjectClientQuickView('c1', { client_name: 'Renamed' }, 'p1')).toMatchObject({
+      client_name: 'Renamed', properties: { industry: null },
+    });
+    expect(state.updateQuickViewClient).toHaveBeenCalledOnce();
+    expect(stored.properties.industry).toBe('Manufacturing');
+  });
+
+  it('rejects the whole location patch when Location Name becomes read-restricted after opening Quick View', async () => {
+    const stored = { location_id: 'l1', client_id: 'c1', location_name: 'HQ', city: 'Seattle', is_active: true };
+    state.locationRows = [stored];
+    state.clientRows = [{ client_id: 'c1' }];
+    const project = { project_id: 'p1', client_id: 'c1', client_name: 'Acme' };
+    state.projectRows = [project];
+    state.getByIds.mockResolvedValue([project]);
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: [] });
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.clientUpdates.set('c1', { allowed: true, redactedFields: [] });
+    state.updateQuickViewLocation.mockImplementation(async (_id, patch) => Object.assign(stored, patch));
+
+    expect(await getProjectClientLocationsQuickView('c1', 'p1')).toMatchObject([{ location_name: 'HQ', city: 'Seattle' }]);
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['client_locations.location_name'] });
+    await expect(updateProjectClientLocationQuickView('c1', 'l1', {
+      location_name: 'West Office', city: 'Tacoma',
+    }, 'p1')).resolves.toHaveProperty('actionError', expect.stringMatching(/location_name.*Reload/));
+    expect(state.updateQuickViewLocation).not.toHaveBeenCalled();
+    expect(stored).toMatchObject({ location_name: 'HQ', city: 'Seattle' });
+
+    expect(await getProjectClientLocationsQuickView('c1', 'p1')).toMatchObject([{
+      location_name: null, city: 'Seattle', redactedFields: ['location_name'], writeRestrictedFields: [],
+    }]);
+    await expect(updateProjectClientLocationQuickView('c1', 'l1', { city: 'Tacoma' }, 'p1')).resolves.toBeUndefined();
+    expect(state.updateQuickViewLocation).toHaveBeenCalledExactlyOnceWith('l1', { city: 'Tacoma' });
+    expect(stored).toMatchObject({ location_name: 'HQ', city: 'Tacoma' });
+  });
+
+  it.each(['read', 'update'])('supplies %s creation restrictions without location rows and rejects a submitted restricted optional field', async (restriction) => {
     const data = {
       client_id: 'c1', address_line1: '99 New St', city: 'Tacoma',
       country_code: 'US', country_name: 'United States', is_default: true,
     };
     state.clientRows = [{ client_id: 'c1' }];
-    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
-    state.clientUpdates.set('c1', { allowed: true, redactedFields: ['fields.client_locations.location_name'] });
+    const fields = ['fields.client_locations.location_name'];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: restriction === 'read' ? fields : [] });
+    state.clientUpdates.set('c1', { allowed: true, redactedFields: restriction === 'update' ? fields : [] });
     state.getQuickViewClient.mockResolvedValue({ client_id: 'c1', client_name: 'Acme' });
     state.createQuickViewLocation.mockImplementation(async (_id, patch) => {
       const location = { ...patch, location_id: 'new-location', is_active: true };
@@ -645,7 +772,7 @@ describe('project action authorization boundaries', () => {
 
     expect(await getProjectClientLocationsQuickView('c1')).toEqual([]);
     expect(await getProjectClientQuickView('c1')).toMatchObject({
-      quickViewAccess: { canManageLocations: true, writeRestrictedFields: ['fields.client_locations.location_name'] },
+      quickViewAccess: { canManageLocations: true, [restriction === 'read' ? 'redactedFields' : 'writeRestrictedFields']: fields },
     });
     expect(await mutateProjectClientLocationQuickView('c1', { kind: 'create', data: { ...data, location_name: '' } }))
       .toMatchObject({ actionError: expect.stringContaining('location_name') });
@@ -696,9 +823,12 @@ describe('project action authorization boundaries', () => {
       client_id: 'c1', client_name: 'Changed name', tax_id_number: 'SECRET-TAX', billing_email: 'SECRET-BILLING',
     });
 
-    const result = await updateProjectClientQuickView('c1', {
+    await expect(updateProjectClientQuickView('c1', {
       client_name: 'Changed name', tax_id_number: null, billing_email: null,
-    });
+    })).resolves.toHaveProperty('actionError', expect.stringContaining('tax_id_number'));
+    expect(state.updateQuickViewClient).not.toHaveBeenCalled();
+
+    const result = await updateProjectClientQuickView('c1', { client_name: 'Changed name' });
 
     expect(state.updateQuickViewClient).toHaveBeenCalledWith('c1', expect.objectContaining({
       client_name: 'Changed name',
@@ -762,10 +892,14 @@ describe('project action authorization boundaries', () => {
     const initial = await getProjectClientQuickView('c1');
     expect(initial?.properties).toEqual({ website: null, industry: 'Old industry', notes: 'keep me' });
 
-    const saved = await updateProjectClientQuickView('c1', {
+    await expect(updateProjectClientQuickView('c1', {
       url: 'https://attacker-url.example',
       properties: { website: 'https://attacker.example', industry: 'Updated industry' },
-    } as any);
+    })).resolves.toHaveProperty('actionError', expect.stringContaining('url'));
+    expect(state.updateQuickViewClient).not.toHaveBeenCalled();
+    expect(state.clientRows[0].properties).toEqual(stored);
+
+    const saved = await updateProjectClientQuickView('c1', { properties: { industry: 'Updated industry' } });
 
     expect(state.updateQuickViewClient).toHaveBeenCalledWith('c1', expect.objectContaining({
       properties: { industry: 'Updated industry' },
@@ -800,11 +934,10 @@ describe('project action authorization boundaries', () => {
     expect(read?.properties).toEqual({ website: null, industry: null, notes: null });
     expect(read?.url).toBeNull();
 
-    await updateProjectClientQuickView('c1', {
-      url: 'https://attacker-url.example',
+    await expect(updateProjectClientQuickView('c1', {
       properties: { website: 'https://attacker.example', industry: 'Forged industry', notes: 'forged' },
-    } as any);
-    expect(state.updateQuickViewClient).not.toHaveBeenCalledWith('c1', expect.objectContaining({ properties: expect.anything() }));
+    })).resolves.toHaveProperty('actionError', expect.stringContaining('properties'));
+    expect(state.updateQuickViewClient).not.toHaveBeenCalled();
     expect(state.clientRows[0].properties).toEqual(stored);
     expect(state.clientRows[0].url).toBe('https://stored.example');
   });
@@ -971,7 +1104,10 @@ describe('project action authorization boundaries', () => {
     const rows = await getProjectClientLocationsQuickView('c1');
     expect(rows?.[0]).toMatchObject({ [field]: null, redactedFields: expect.arrayContaining([field]) });
 
-    await updateProjectClientLocationQuickView('c1', 'l1', { location_name: 'Renamed', [field]: '' });
+    await expect(updateProjectClientLocationQuickView('c1', 'l1', { location_name: 'Renamed', [field]: '' }))
+      .resolves.toHaveProperty('actionError', expect.stringContaining(field));
+    expect(state.updateQuickViewLocation).not.toHaveBeenCalled();
+    await updateProjectClientLocationQuickView('c1', 'l1', { location_name: 'Renamed' });
     expect(state.updateQuickViewLocation).toHaveBeenCalledWith('l1', { location_name: 'Renamed' });
   });
 
@@ -1037,7 +1173,9 @@ describe('project action authorization boundaries', () => {
 
     await expect(updateProjectClientLocationQuickView('c1', 'l1', {
       location_name: 'HQ Updated', email: '', phone: '', address_line1: '', city: '',
-    }, 'p1')).resolves.toBeUndefined();
+    }, 'p1')).resolves.toHaveProperty('actionError', expect.stringContaining('email'));
+    expect(state.updateQuickViewLocation).not.toHaveBeenCalled();
+    await expect(updateProjectClientLocationQuickView('c1', 'l1', { location_name: 'HQ Updated' }, 'p1')).resolves.toBeUndefined();
     expect(state.updateQuickViewLocation).toHaveBeenCalledWith('l1', { location_name: 'HQ Updated' });
   });
 
@@ -1362,18 +1500,24 @@ describe('project action authorization boundaries', () => {
     state.updateQuickViewLocation.mockImplementation(async (_id, patch) =>
       Object.assign(state.locationRows[0], patch));
     const before = await getProjectClientQuickView('c1');
-    const updated = await updateProjectClientQuickView('c1', {
+    await expect(updateProjectClientQuickView('c1', {
       properties: { support: { public: 'Updated', secret: 'Forged' } },
+    })).resolves.toHaveProperty('actionError', expect.stringContaining('properties.support.secret'));
+    expect(state.updateQuickViewClient).not.toHaveBeenCalled();
+    const updated = await updateProjectClientQuickView('c1', {
+      properties: { support: { public: 'Updated' } },
     });
-    const locationResponse = await updateProjectClientLocationQuickView('c1', 'l1', {
-      location_name: 'New', phone_extension: 'Forged', phone: '+12025550123 ext 999',
-    });
+    await expect(updateProjectClientLocationQuickView('c1', 'l1', {
+      location_name: 'New', phone: '+12025550123 ext 999',
+    })).resolves.toHaveProperty('actionError', expect.stringContaining('phone'));
+    expect(state.updateQuickViewLocation).not.toHaveBeenCalled();
+    await updateProjectClientLocationQuickView('c1', 'l1', { location_name: 'New' });
     expect(state.clientRows[0].properties.support).toEqual({ public: 'Updated', secret: 'JSON canary' });
     expect(state.updateQuickViewLocation).toHaveBeenCalledWith('l1', { location_name: 'New' });
     expect(state.locationRows[0]).toMatchObject({ location_name: 'New', phone_extension: 'Phone canary' });
     const locations = await getProjectClientLocationsQuickView('c1');
     expect(locations?.[0]).toMatchObject({ location_name: 'New', redactedFields: ['phone_extension'] });
-    expect(JSON.stringify([before, updated, locationResponse, locations])).not.toMatch(/JSON canary|Phone canary|Forged/);
+    expect(JSON.stringify([before, updated, locations])).not.toMatch(/JSON canary|Phone canary|Forged/);
     expect(JSON.stringify(updated)).toContain('Updated');
   });
 

@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('react-hot-toast', () => ({ toast: { success: state.success, error: state.error } }));
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string) => fallback ?? key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, fallback?: string | { defaultValue?: string }) =>
+    (typeof fallback === 'string' ? fallback : fallback?.defaultValue) ?? key }),
+}));
 vi.mock('../actions/projectActions', () => ({
   updateProject: state.update,
   searchProjectClientsForPicker: state.searchClients,
@@ -45,17 +48,6 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
     {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select>,
 }));
-vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ selectedClientId, searchClients }: {
-    selectedClientId: string; searchClients: typeof state.searchClients;
-  }) => {
-    const [name, setName] = React.useState('');
-    React.useEffect(() => {
-      void searchClients({ ids: [selectedClientId] }).then(({ clients }) => setName(clients[0]?.client_name ?? ''));
-    }, [searchClients, selectedClientId]);
-    return <button type="button" aria-label="Project client picker">{name}</button>;
-  },
-}));
 
 const clients = [{
   client_id: 'client-1', client_name: 'Independently visible client', logoUrl: '/client-logo',
@@ -69,6 +61,7 @@ const hiddenProject = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it('keeps a masked client out of the editor and submits only the changed status', async () => {
@@ -78,7 +71,7 @@ it('keeps a masked client out of the editor and submits only the changed status'
   const onSave = vi.fn();
   const props = { onSave, onCancel: vi.fn() };
   const view = render(<ProjectDetailsEdit initialProject={hiddenProject} {...props} />);
-  expect(screen.queryByRole('button', { name: 'Project client picker' })).toBeNull();
+  expect(document.getElementById('client-picker-trigger')).toBeNull();
   expect(screen.queryByText(clients[0].client_name)).toBeNull();
   expect(screen.queryByRole('img', { name: 'Client logo' })).toBeNull();
   expect(state.contacts).not.toHaveBeenCalled();
@@ -109,6 +102,46 @@ it('keeps the authorized client picker and ordinary title editing', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
   await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith('project-1', { project_name: 'Renamed', description: 'New description' }));
+});
+
+it('searches and pages through the authorized client picker with a linked client beyond the first page', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  Element.prototype.scrollIntoView ??= () => {};
+  const clients = Array.from({ length: 205 }, (_, index) => ({
+    client_id: `client-${index}`, client_name: `Branch ${String(index).padStart(3, '0')}`,
+    client_type: 'company' as const, is_inactive: false, logoUrl: null,
+  }));
+  const linked = clients[204];
+  state.editAccess.mockResolvedValue({ restrictedFields: [] });
+  state.searchClients.mockImplementation(async ({ ids, page = 0, pageSize = 25, search = '' } = {}) => {
+    const matches = ids ? clients.filter(({ client_id }) => ids.includes(client_id))
+      : clients.filter(({ client_name }) => client_name.includes(search));
+    return { clients: matches.slice(page * pageSize, (page + 1) * pageSize), total: matches.length };
+  });
+
+  render(<ProjectDetailsEdit
+    initialProject={{ ...hiddenProject, client_id: linked.client_id, client_name: linked.client_name }}
+    onSave={vi.fn()} onCancel={vi.fn()}
+  />);
+  await screen.findByText(linked.client_name);
+  fireEvent.click(document.getElementById('client-picker-trigger')!);
+  fireEvent.change(await screen.findByPlaceholderText('Search clients...'), { target: { value: 'Branch 1' } });
+  await screen.findByText('Branch 100');
+  expect(state.searchClients).toHaveBeenCalledWith(expect.objectContaining({ search: 'Branch 1', page: 0 }));
+  const list = screen.getByRole('listbox');
+  Object.defineProperties(list, {
+    scrollHeight: { value: 1000 }, clientHeight: { value: 300 }, scrollTop: { value: 700 },
+  });
+  fireEvent.scroll(list);
+  await waitFor(() => expect(state.searchClients).toHaveBeenCalledWith(expect.objectContaining({ search: 'Branch 1', page: 1 })));
+  const [secondPage] = state.searchClients.mock.calls.find(([params]) => params?.search === 'Branch 1' && params.page === 1)!;
+  const next = clients[100 + secondPage!.pageSize!];
+  fireEvent.click(await screen.findByText(next.client_name));
+  await waitFor(() => expect(state.contacts).toHaveBeenCalledWith(next.client_id));
 });
 
 it('keeps the editor open and reports a stale field restriction after save', async () => {
