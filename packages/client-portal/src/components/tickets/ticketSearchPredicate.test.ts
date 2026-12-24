@@ -28,21 +28,24 @@ const ticketAlgaNumber = {
 describe('buildTicketSearchPredicate', () => {
   it.each([
     [['ALGA-2026-0002826'], ['TICKET 2026 0002826', 'TICKET-2026-0002826', 'TICKET20260002826'], []],
-    [['ALGA-2026-0002826'], ['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'], ['alga']],
-    [['ALGA-2026-0002826', 'TICKET-2026-0002826'], ['TICKET 2026 0002826', 'TICKET-2026-0002826', 'TICKET20260002826'], ['ticket']],
+    [['ALGA-2026-0002826'], ['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'], ['ALGA-2026-0002826']],
+    [['ALGA-2026-0002826', 'TICKET-2026-0002826'], ['TICKET 2026 0002826', 'TICKET-2026-0002826', 'TICKET20260002826'], ['TICKET-2026-0002826']],
     [['ALGA-2026-00028260'], ['ALGA-2026-0002826', 'ALGA 2026 0002826', 'ALGA20260002826'], []],
-    [['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['ALGA-2026-0002826', 'ALGA 2026 0002826', 'ALGA20260002826'], ['alga']],
-    [['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['2826'], ['alga', 'long-alga']],
-  ])('resolves full and partial ticket identities for number set %j', (numbers, queries, expectedIds) => {
+    [['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['ALGA-2026-0002826', 'ALGA 2026 0002826', 'ALGA20260002826'], ['ALGA-2026-0002826']],
+    [['ALGA-2026-0002826', 'ALGA-2026-00028260'], ['2826'], ['ALGA-2026-0002826', 'ALGA-2026-00028260']],
+    [['ALGA-2026-00028260'], ['TICKET 2026 00028260', 'TICKET-2026-00028260', 'TICKET202600028260'], []],
+    [['ALGA-2026-00028260', 'TICKET-2026-00028260'], ['TICKET 2026 00028260', 'TICKET-2026-00028260', 'TICKET202600028260'], ['TICKET-2026-00028260']],
+    [['ALGA-2026-000282600'], ['ALGA-2026-00028260', 'ALGA 2026 00028260', 'ALGA202600028260'], []],
+    [['ALGA-2026-00028260', 'ALGA-2026-000282600'], ['ALGA-2026-00028260', 'ALGA 2026 00028260', 'ALGA202600028260'], ['ALGA-2026-00028260']],
+  ])('resolves full and partial ticket identities for number set %j', (numbers, queries, expectedNumbers) => {
     const rows = numbers.map((ticket_number, index) => ({
-      id: ticket_number.endsWith('60') ? 'long-alga' : ticket_number.startsWith('TICKET') ? 'ticket' : 'alga',
       title: `Unrelated title ${index}`,
       ticket_number,
       status_name: `Unrelated status ${index}`,
       priority_name: `Unrelated priority ${index}`,
     }));
     for (const query of queries) {
-      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(expectedIds);
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ ticket_number }) => ticket_number)).toEqual(expectedNumbers);
     }
   });
 

@@ -28,7 +28,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const text = rawQuery.trim();
   const cleaned = cleanSearchIdentifierQuery(text);
   const compactCleaned = compactTicketReference(cleaned);
-  const isLiteralTicketIdentifier = /^ticket\d{11}$/i.test(compactCleaned);
+  const isLiteralTicketIdentifier = /^ticket\d{4}\d{7,}$/i.test(compactCleaned);
   const emailReferenceText = text.replace(/^ticket\s*#\s*/i, '');
   const hashIntroducedText = text.replace(/^#\s*/, '');
   const labelText = /^ticket\s*#/i.test(text)
@@ -40,7 +40,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const literalText = /^ticket\s*#/i.test(text) ? emailReferenceText : cleaned;
   const literalReference = compactTicketReference(cleanSearchIdentifierQuery(literalText));
   const isExplicitLabel = /^(?:ticket\s*)?#/i.test(text);
-  const isCompleteReference = /^(?:[a-z]+\d{11}|tic\d{7})$/i.test(reference);
+  const isCompleteReference = /^(?:[a-z]+\d{4}\d{7,}|tic\d{7})$/i.test(reference);
   return { text, reference, literalReference, isExplicitLabel, isCompleteReference };
 }
 
