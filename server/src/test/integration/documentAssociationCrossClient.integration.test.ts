@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createClient, createUser } from '../../../test-utils/testDataFactory';
 import { createMockUser, setMockUser, setupCommonMocks } from '../../../test-utils/testMocks';
@@ -231,7 +232,7 @@ describe('document association cross-client authorization', () => {
     ]);
     await table('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: visibilityGroupId, client_id: clientAId, name: 'Association ticket board scope' });
     await table('client_portal_visibility_group_boards').insert({ tenant: tenantId, group_id: visibilityGroupId, board_id: visibleBoardId });
-    await table('contacts').where({ contact_name_id: clientAContactId }).update({ portal_visibility_group_id: visibilityGroupId });
+    await setContactGroups(db, tenantId, clientAContactId, visibilityGroupId);
     const makeTicket = async (title: string, boardId: string) => {
       const ticketId = uuidv4();
       await table('tickets').insert({

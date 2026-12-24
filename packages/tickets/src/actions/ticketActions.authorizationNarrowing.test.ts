@@ -303,7 +303,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-allow'],
     });
   });
@@ -552,7 +552,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
   });
   it.each([false, true])('uses the real kernel for contact narrowing on list/detail (admin=%s)', async (admin) => {
     currentUser = { user_id: 'client-user-1', user_type: 'client', tenant: 'tenant-1', clientId: 'client-1', contact_id: 'contact-1', roles: [] };
-    getClientContactVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-allow'] });
+    getClientContactVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-allow'] });
     const own = makeTicket({ ticket_id: 'own', board_id: 'board-allow', client_id: 'client-1', contact_name_id: 'contact-1' });
     const sibling = makeTicket({ ticket_id: 'sibling', board_id: 'board-allow', client_id: 'client-1', contact_name_id: 'contact-2' });
     const unassigned = makeTicket({ ticket_id: 'null', board_id: 'board-allow', client_id: 'client-1', contact_name_id: null });
@@ -570,7 +570,7 @@ describe('ticket authorization narrowing for migrated list/detail paths', () => 
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'g',
+      visibilityGroupIds: ['g'],
       visibleBoardIds: ['board-allow'],
       grantedTicketProfileIds: ['profile-north'],
       defaultBillingProfileId: 'profile-default',

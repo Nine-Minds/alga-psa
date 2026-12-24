@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import {
@@ -213,7 +214,7 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: contactOnlyId, actorUserId: adminId });
       const group = uuidv4();
       await db('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: clients.b, name: 'Bravo group' });
-      await db('contacts').where({ tenant, contact_name_id: contacts.b1 }).update({ portal_visibility_group_id: group });
+      await setContactGroups(db, tenant, contacts.b1, group);
 
       const hidden = { members: [], hiddenMemberCount: 1 };
       asUser(contactOnlyId);

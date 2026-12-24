@@ -11,6 +11,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -88,9 +89,10 @@ describe('commentActions contact-scoped visibility (real authorization kernel)',
     await db('client_portal_visibility_groups').insert({ tenant, group_id: ids.group, client_id: ids.client, name: `Own tickets ${mark}`, ticket_scope: 'contact' });
     await db('client_portal_visibility_group_boards').insert({ tenant, group_id: ids.group, board_id: ids.board });
     await db('contacts').insert([
-      { tenant, contact_name_id: ids.contactA, full_name: 'Contact A', email: `a-${mark}@example.com`, client_id: ids.client, portal_visibility_group_id: ids.group, is_client_admin: false },
+      { tenant, contact_name_id: ids.contactA, full_name: 'Contact A', email: `a-${mark}@example.com`, client_id: ids.client, is_client_admin: false },
       { tenant, contact_name_id: ids.contactB, full_name: 'Contact B', email: `b-${mark}@example.com`, client_id: ids.client },
     ]);
+    await setContactGroups(db, tenant, ids.contactA, ids.group);
     ids.portalUserA = await createUser(db, tenant, { user_type: 'client', contact_id: ids.contactA, first_name: 'Contact', last_name: 'A' });
 
     for (const [ticketId, contactId, label] of [[ids.ticketA, ids.contactA, 'A'], [ids.ticketB, ids.contactB, 'B']] as const) {

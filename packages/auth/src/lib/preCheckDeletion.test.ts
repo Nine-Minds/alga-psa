@@ -10,7 +10,7 @@ const gateFixtures = vi.hoisted(() => ({ ticket: null as any, bundleRules: [] as
 const resolveBundleRulesMock = vi.hoisted(() => vi.fn(async () => gateFixtures.bundleRules));
 const getVisibilityMock = vi.hoisted(() => vi.fn(async () => ({
   effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-  visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupId: null,
+  visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupIds: [],
 })));
 const clientPrincipal = {
   user_id: 'client-u', tenant: 't1', user_type: 'client', contact_id: 'contact-1', clientId: 'client-1',

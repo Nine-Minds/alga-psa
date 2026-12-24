@@ -121,6 +121,12 @@ function createClientPortalTrx(overrides: {
         };
       }
 
+      // The contact is in no contact group.
+      if (table === 'client_portal_visibility_group_contacts as cvgc') {
+        const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+        return query;
+      }
+
       if (table === 'contacts') {
         return {
           where: vi.fn().mockReturnValue({

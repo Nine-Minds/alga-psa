@@ -1,10 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import {
-  type ContactVisibilityContext,
-  VISIBILITY_GROUP_MISMATCH_ERROR,
-  VISIBILITY_GROUP_MISSING_ERROR,
-} from './visibility';
+import type { ContactVisibilityContext, PortalVisibilityScope } from './visibility';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
@@ -208,6 +204,71 @@ export function groupLimitsPortalVisibility(group: { limits_portal_visibility?: 
   return group.limits_portal_visibility !== false;
 }
 
+interface ContactGroupGrant {
+  group_id: string;
+  ticket_scope: PortalVisibilityScope;
+  asset_scope: PortalVisibilityScope;
+  project_scope: PortalVisibilityScope;
+  limits_portal_visibility: boolean | null;
+}
+
+const isScope = (value: unknown): value is PortalVisibilityScope => value === 'client' || value === 'contact';
+
+/**
+ * The groups the contact is in, joined on the contact's own client: a membership left behind in another
+ * client's group grants nothing and restricts nothing.
+ */
+async function loadContactGroups(
+  trx: Knex.Transaction,
+  tenant: string,
+  contactId: string,
+  clientId: string
+): Promise<ContactGroupGrant[]> {
+  const rows: ContactGroupGrant[] = await tenantDb(trx, tenant)
+    .tenantJoin(
+      tenantScopedTable(trx, 'client_portal_visibility_group_contacts as cvgc', tenant) as Knex.QueryBuilder,
+      'client_portal_visibility_groups as cvg',
+      'cvg.group_id',
+      'cvgc.group_id'
+    )
+    .where({ 'cvgc.contact_name_id': contactId, 'cvg.client_id': clientId })
+    .select('cvg.group_id', 'cvg.ticket_scope', 'cvg.asset_scope', 'cvg.project_scope', 'cvg.limits_portal_visibility')
+    .orderBy('cvg.group_id');
+  // The columns are NOT NULL DEFAULT 'client'; a row that arrives without them
+  // is a pre-migration read and has the default's meaning.
+  return rows.map((row) => ({ ...row, asset_scope: row.asset_scope ?? 'client', project_scope: row.project_scope ?? 'client' }));
+}
+
+/** The boards each ticket scope reaches through the limiting groups. A board can be in both lists. */
+async function resolveGroupBoards(
+  trx: Knex.Transaction,
+  tenant: string,
+  groups: ContactGroupGrant[]
+): Promise<Record<PortalVisibilityScope, string[]>> {
+  const rows: Array<{ group_id: string; board_id: string }> = await tenantDb(trx, tenant)
+    .tenantJoin(
+      tenantScopedTable(trx, 'client_portal_visibility_group_boards as cvgb', tenant) as Knex.QueryBuilder,
+      'boards as b',
+      'b.board_id',
+      'cvgb.board_id'
+    )
+    .whereIn('cvgb.group_id', groups.map((group) => group.group_id))
+    .select('cvgb.group_id', 'cvgb.board_id');
+
+  const boardsOf = (scope: PortalVisibilityScope): string[] => {
+    const groupIds = new Set(groups.filter((group) => group.ticket_scope === scope).map((group) => group.group_id));
+    return [...new Set(rows.filter((row) => groupIds.has(row.group_id)).map((row) => row.board_id))];
+  };
+  return { client: boardsOf('client'), contact: boardsOf('contact') };
+}
+
+/**
+ * What a contact may read in the portal, from all the contact groups it is in.
+ *
+ * Only groups that limit take part. Each one grants its own boards with its own ticket scope and the
+ * grants add up: a contact with "all tickets" on board 1 and "own tickets" on board 2 gets exactly
+ * that. Devices and projects have no board, so the widest scope wins there.
+ */
 export async function getClientContactVisibilityContext(
   trx: Knex.Transaction,
   tenant: string,
@@ -216,99 +277,67 @@ export async function getClientContactVisibilityContext(
   const contact = await tenantScopedTable<{
     contact_name_id: string;
     client_id: string | null;
-    portal_visibility_group_id: string | null;
     is_client_admin: boolean | null;
   }>(trx, 'contacts', tenant)
     .where({
       contact_name_id: contactId
     })
-    .first('contact_name_id', 'client_id', 'portal_visibility_group_id', 'is_client_admin');
+    .first('contact_name_id', 'client_id', 'is_client_admin');
 
   if (!contact || !contact.client_id) {
     throw new Error('Contact not associated with a client');
   }
 
-  const unrestrictedContext = async (visibilityGroupId: string | null): Promise<ContactVisibilityContext> => ({
-    ticketScope: 'client',
-    effectiveTicketScope: 'client',
-    isClientAdmin: contact.is_client_admin ?? false,
-    contactId,
-    clientId: contact.client_id!,
-    visibilityGroupId,
-    visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, null),
-    // Client scope already sees every ticket of the client, so a profile
-    // grant could only ever be a no-op here.
-    grantedTicketProfileIds: [],
-    defaultBillingProfileId: null,
-    assetScope: 'client',
-    effectiveAssetScope: 'client',
-    projectScope: 'client',
-    effectiveProjectScope: 'client',
-  });
-
-  if (!contact.portal_visibility_group_id) {
-    return unrestrictedContext(null);
-  }
-
-  const group = await tenantScopedTable<{
-    group_id: string;
-    client_id: string;
-    ticket_scope: 'client' | 'contact';
-    asset_scope: 'client' | 'contact' | null;
-    project_scope: 'client' | 'contact' | null;
-    limits_portal_visibility: boolean | null;
-  }>(trx, 'client_portal_visibility_groups', tenant)
-    .where({
-      group_id: contact.portal_visibility_group_id
-    })
-    .first('group_id', 'client_id', 'ticket_scope', 'asset_scope', 'project_scope', 'limits_portal_visibility');
-
-  if (!group) {
-    throw new Error(VISIBILITY_GROUP_MISSING_ERROR);
-  }
-
-  if (group.client_id !== contact.client_id) {
-    throw new Error(VISIBILITY_GROUP_MISMATCH_ERROR);
-  }
-
+  const isClientAdmin = contact.is_client_admin ?? false;
+  const groups = await loadContactGroups(trx, tenant, contactId, contact.client_id);
+  const visibilityGroupIds = groups.map((group) => group.group_id);
   // A non-limiting group is dropped from the restrictions; it is never a grant,
-  // so it cannot widen what another restriction allows.
-  if (!groupLimitsPortalVisibility(group)) {
-    return unrestrictedContext(group.group_id);
+  // so it cannot widen what another group allows.
+  const limiting = groups.filter(groupLimitsPortalVisibility);
+
+  if (limiting.length === 0) {
+    return {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin,
+      contactId,
+      clientId: contact.client_id,
+      visibilityGroupIds,
+      visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, null),
+      // Client scope already sees every ticket of the client, so a profile
+      // grant could only ever be a no-op here.
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      assetScope: 'client',
+      effectiveAssetScope: 'client',
+      projectScope: 'client',
+      effectiveProjectScope: 'client',
+    };
   }
 
-  if (group.ticket_scope !== 'client' && group.ticket_scope !== 'contact') {
-    throw new Error('Assigned visibility group has an invalid ticket scope');
+  if (!limiting.every((group) => isScope(group.ticket_scope) && isScope(group.asset_scope) && isScope(group.project_scope))) {
+    throw new Error('Assigned visibility group has an invalid ticket, asset or project scope');
   }
 
-  // The columns are NOT NULL DEFAULT 'client'; a row that arrives without them
-  // is a pre-migration read and has the default's meaning.
-  const assetScope = group.asset_scope ?? 'client';
-  const projectScope = group.project_scope ?? 'client';
-  if ((assetScope !== 'client' && assetScope !== 'contact') || (projectScope !== 'client' && projectScope !== 'contact')) {
-    throw new Error('Assigned visibility group has an invalid asset or project scope');
-  }
+  const groupBoards = await resolveGroupBoards(trx, tenant, limiting);
+  const visibleBoardIds = await resolveVisibleBoardIds(
+    trx,
+    tenant,
+    [...new Set([...groupBoards.client, ...groupBoards.contact])]
+  ) as string[];
+  const wholeClientBoards = new Set(groupBoards.client);
+  const hasOwnTicketsBoard = visibleBoardIds.some((boardId) => !wholeClientBoards.has(boardId));
+  const ticketScope: PortalVisibilityScope =
+    hasOwnTicketsBoard || limiting.every((group) => group.ticket_scope === 'contact') ? 'contact' : 'client';
+  const assetScope: PortalVisibilityScope = limiting.some((group) => group.asset_scope === 'client') ? 'client' : 'contact';
+  const projectScope: PortalVisibilityScope = limiting.some((group) => group.project_scope === 'client') ? 'client' : 'contact';
 
-  const boardIds = await tenantDb(trx, tenant)
-    .tenantJoin(
-      tenantScopedTable<{ board_id: string }>(
-        trx,
-        'client_portal_visibility_group_boards as cvgb',
-        tenant
-      ),
-      'boards as b',
-      'b.board_id',
-      'cvgb.board_id'
-    )
-    .where({
-      'cvgb.group_id': contact.portal_visibility_group_id
-    })
-    .select('cvgb.board_id')
-    .then((rows: Array<{ board_id: string }>) => rows.map((row) => row.board_id));
-
-  const effectiveTicketScope = contact.is_client_admin ? 'client' : group.ticket_scope;
-  const effectiveAssetScope = contact.is_client_admin ? 'client' : assetScope;
-  const effectiveProjectScope = contact.is_client_admin ? 'client' : projectScope;
+  const effectiveTicketScope = isClientAdmin ? 'client' : ticketScope;
+  const effectiveAssetScope = isClientAdmin ? 'client' : assetScope;
+  const effectiveProjectScope = isClientAdmin ? 'client' : projectScope;
+  const wholeClientBoardIds = effectiveTicketScope === 'contact'
+    ? visibleBoardIds.filter((boardId) => wholeClientBoards.has(boardId))
+    : [];
   // Profile and watcher grants only exist under contact ticket scope. A
   // client-scoped user (and a client admin, whose scope is forced to 'client')
   // already sees every ticket of the client.
@@ -340,13 +369,14 @@ export async function getClientContactVisibilityContext(
   };
 
   return {
-    ticketScope: group.ticket_scope,
+    ticketScope,
     effectiveTicketScope,
-    isClientAdmin: contact.is_client_admin ?? false,
+    isClientAdmin,
     contactId,
     clientId: contact.client_id,
-    visibilityGroupId: contact.portal_visibility_group_id,
-    visibleBoardIds: await resolveVisibleBoardIds(trx, tenant, boardIds),
+    visibilityGroupIds,
+    visibleBoardIds,
+    ...(wholeClientBoardIds.length > 0 ? { wholeClientBoardIds } : {}),
     assetScope,
     effectiveAssetScope,
     projectScope,

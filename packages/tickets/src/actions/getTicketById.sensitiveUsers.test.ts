@@ -285,7 +285,7 @@ describe('getTicketById never serializes credential-bearing user rows', () => {
       isClientAdmin: false,
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-allow'],
     });
     withTransactionMock.mockImplementation(

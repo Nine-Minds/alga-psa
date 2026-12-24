@@ -17,6 +17,7 @@ import {
   loadPortalEquipment,
   PortalEquipmentError,
 } from '../../../../packages/client-portal/src/lib/portalEquipment';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
 const HOOK_TIMEOUT = 180_000;
@@ -98,16 +99,17 @@ async function seed() {
   await table(tenant, 'client_portal_visibility_groups').insert({
     tenant, group_id: contactGroupId, client_id: clientId, name: 'Contact scoped', ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'contact',
   });
-  const contact = async (name: string, client: string, extra: Record<string, unknown> = {}) => {
+  const contact = async (name: string, client: string, { groupId, ...extra }: { groupId?: string; manager_contact_id?: string } = {}) => {
     const id = randomUUID();
     await table(tenant, 'contacts').insert({
       tenant, contact_name_id: id, client_id: client, full_name: name, email: `${name.replace(/\W/g, '').toLowerCase()}.${id.slice(0, 6)}@example.com`, ...extra,
     });
+    if (groupId) await setContactGroups(db, tenant, id, groupId);
     return id;
   };
-  const jane = await contact('Jane Doe', clientId, { portal_visibility_group_id: contactGroupId });
-  const bob = await contact('Bob Report', clientId, { portal_visibility_group_id: contactGroupId, manager_contact_id: jane });
-  const pat = await contact('Pat Peer', clientId, { portal_visibility_group_id: contactGroupId });
+  const jane = await contact('Jane Doe', clientId, { groupId: contactGroupId });
+  const bob = await contact('Bob Report', clientId, { groupId: contactGroupId, manager_contact_id: jane });
+  const pat = await contact('Pat Peer', clientId, { groupId: contactGroupId });
   const cleo = await contact('Cleo Client', clientId); // no group => client scope
   const gary = await contact('Gary Globex', otherClientId);
 

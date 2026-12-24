@@ -9,6 +9,7 @@ import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ti
 import { COMMENT_UPLOAD_URL_PATTERN, admitCommentAudienceReader, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader } from './commentAudience';
 import { retainedCommentAuthorLabel } from './tickets/retainedCommentAuthor';
 import { isContentAudienceVisible } from './contentAudience';
+import { resolveContactBoardRestriction } from '../models/contactGroupMembership';
 
 type Connection = Knex | Knex.Transaction;
 
@@ -102,8 +103,22 @@ export async function dispatchCommentPublication(conn: Connection, tenant: strin
     .whereNull('scheduled_publish_dispatched_at').update({ scheduled_publish_dispatched_at: conn.fn.now() });
 }
 
-/** Apply before DISTINCT, pagination and counts; other document associations cannot bypass this gate. */
-export function applyPublicCommentAttachmentFilter(query: Knex.QueryBuilder, conn: Connection, tenant: string, userId: string, alias = 'd') {
+/** The boards a portal user's contact groups limit them to; null = not limited, empty = no board. */
+export async function resolvePortalUserBoardRestriction(conn: Connection, tenant: string, userId: string): Promise<string[] | null> {
+  const db = tenantDb(conn, tenant);
+  const query = db.table('users as u');
+  db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'u.contact_id');
+  const contact = await query.where('u.user_id', userId).first('c.contact_name_id', 'c.client_id') as
+    { contact_name_id: string; client_id: string | null } | undefined;
+  return contact ? resolveContactBoardRestriction(conn, tenant, contact) : [];
+}
+
+/**
+ * Apply before DISTINCT, pagination and counts; other document associations cannot bypass this gate.
+ * `boardIds` comes from `resolvePortalUserBoardRestriction`: resolved up front so the filter carries a
+ * literal list instead of one more correlated subquery for Citus to push down.
+ */
+export function applyPublicCommentAttachmentFilter(query: Knex.QueryBuilder, conn: Connection, tenant: string, userId: string, boardIds: string[] | null, alias = 'd') {
   const db = tenantDb(conn, tenant);
   const managed = db.table('ticket_comment_attachments as ca').select('ca.attachment_id')
     .whereRaw('?? = ??', ['ca.document_id', `${alias}.document_id`]);
@@ -116,13 +131,7 @@ export function applyPublicCommentAttachmentFilter(query: Knex.QueryBuilder, con
   publicRows.whereRaw('?? = ??', ['cc.ticket_id', 'ca.ticket_id']).whereRaw('?? = ??', ['ct.ticket_id', 'ca.ticket_id'])
     .where({ 'cc.publish_state': 'published', 'cc.is_internal': false, 'ct.is_internal': false,
       'cu.user_id': userId, 'cu.user_type': 'client', 'cu.is_inactive': false }).whereNull('cc.deleted_at');
-  const boards = db.table('client_portal_visibility_groups as vg').select('vg.group_id')
-    .whereRaw('?? = ??', ['vg.group_id', 'cp.portal_visibility_group_id']).whereRaw('?? = ??', ['vg.client_id', 'cp.client_id']);
-  db.tenantJoin(boards, 'client_portal_visibility_group_boards as vb', 'vb.group_id', 'vg.group_id');
-  boards.whereRaw('?? = ??', ['vb.board_id', 'tk.board_id']);
-  const nonLimiting = db.table('client_portal_visibility_groups as vgn').select('vgn.group_id').where('vgn.limits_portal_visibility', false)
-    .whereRaw('?? = ??', ['vgn.group_id', 'cp.portal_visibility_group_id']).whereRaw('?? = ??', ['vgn.client_id', 'cp.client_id']);
-  publicRows.where(builder => builder.whereNull('cp.portal_visibility_group_id').orWhereExists(nonLimiting).orWhereExists(boards));
+  if (boardIds !== null) publicRows.whereIn('tk.board_id', boardIds);
   return query.where(builder => builder.whereNotExists(managed).orWhereExists(publicRows));
 }
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';

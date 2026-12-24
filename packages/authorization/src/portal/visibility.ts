@@ -26,6 +26,14 @@ export interface TicketVisibilityScope {
   /** null = every board of the tenant that the portal exposes. */
   visibleBoardIds: string[] | null;
   /**
+   * Boards of `visibleBoardIds` on which this contact reads every ticket of the
+   * client although the scope is 'contact': a contact group grants its own
+   * boards with its own scope, so a contact in one group with scope 'client'
+   * and another with scope 'contact' is unrestricted on the first group's
+   * boards only. Only consulted under contact scope. Absent or empty narrows.
+   */
+  wholeClientBoardIds?: string[];
+  /**
    * Billing profiles this contact may see *every* ticket of, from
    * `billing_profile_contacts.can_view_profile_tickets`. Empty for almost
    * everyone: it is an explicit per-contact grant, not something a manager
@@ -62,12 +70,14 @@ export interface TicketVisibilityScope {
 export interface ContactVisibilityContext extends TicketVisibilityScope, ContactOwnedVisibilityScope {
   ticketScope: PortalVisibilityScope;
   isClientAdmin: boolean;
-  visibilityGroupId: string | null;
+  /** Every contact group of the contact's own client it is in, limiting or not. */
+  visibilityGroupIds: string[];
   /**
    * Devices and projects are scoped independently of tickets
    * (`client_portal_visibility_groups.asset_scope` / `project_scope`). The
    * effective value is forced to 'client' for client admins and for contacts
-   * with no group, exactly like `effectiveTicketScope`. Absent = the producer
+   * with no limiting group, exactly like `effectiveTicketScope`. They have no
+   * board to split by, so with several groups the widest scope wins. Absent = the producer
    * predates the grant, which the filters below read as 'contact' (narrow).
    */
   assetScope?: PortalVisibilityScope;
@@ -95,11 +105,6 @@ export interface ContactOwnedVisibilityScope {
    */
   workspaceProjectIds?: string[];
 }
-
-export const VISIBILITY_GROUP_MISMATCH_ERROR =
-  'Assigned visibility group does not match contact client';
-export const VISIBILITY_GROUP_MISSING_ERROR =
-  'Assigned visibility group is missing or inaccessible';
 
 /** A ticket as the in-memory predicate sees it. Missing fields never widen. */
 export interface TicketVisibilityRecord {
@@ -197,8 +202,10 @@ export function applyTicketVisibilityFilter(
     const useProfiles = Boolean(billingProfileColumn) && grantedProfileIds.length > 0;
     const useWatch = Boolean(watchListColumn) && visibility.watchGrant === true;
     const useWorkspace = Boolean(sharedWorkspaceTickets) && workspaceTicketIds.length > 0;
+    const wholeClientBoardIds = visibility.wholeClientBoardIds ?? [];
+    const useWholeClientBoards = wholeClientBoardIds.length > 0;
 
-    if (!useProfiles && !useWatch && !useWorkspace) {
+    if (!useProfiles && !useWatch && !useWorkspace && !useWholeClientBoards) {
       // Draft OQ1 policy: NULL contacts do not satisfy equality. Admins resolve
       // to client scope, while retaining the same board restriction above.
       if (contactIds.length === 1) {
@@ -214,6 +221,9 @@ export function applyTicketVisibilityFilter(
         builder.where(contactColumn, contactIds[0]);
       } else {
         builder.whereIn(contactColumn, contactIds);
+      }
+      if (useWholeClientBoards) {
+        builder.orWhereIn(boardColumn, wholeClientBoardIds);
       }
       if (useProfiles) {
         builder.orWhereIn(billingProfileColumn as string, grantedProfileIds);
@@ -261,6 +271,8 @@ export function ticketMatchesVisibility(
 
   if (scope.effectiveTicketScope === 'client') return true;
   if (scope.effectiveTicketScope !== 'contact' || !scope.contactId) return false;
+
+  if (record.boardId && scope.wholeClientBoardIds?.includes(record.boardId)) return true;
 
   if (record.contactId && resolveVisibleContactIds(scope).includes(record.contactId)) {
     return true;

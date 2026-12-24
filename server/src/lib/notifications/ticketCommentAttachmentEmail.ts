@@ -8,6 +8,7 @@ import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import { listAudienceCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { resolveContactBoardRestriction } from '@shared/models/contactGroupMembership';
 import { providerAttachmentBudget } from './providerAttachmentBudget';
 import { resolveCommentEmailAudience, type CommentEmailAudienceDecision } from './ticketCommentEmailAudience';
 import { attachmentEmailProse } from './ticketCommentAttachmentProse';
@@ -54,10 +55,8 @@ async function recipientMeetsClientFilePolicy(db: Knex, tenant: string, ticketId
   if (users.length) return false;
   const contact = await scoped.table('contacts').where({ client_id: ticket.client_id }).whereRaw('lower(email) = ?', [recipient.toLowerCase()]).first();
   if (contact) {
-    if (!contact.portal_visibility_group_id) return true;
-    const group = await scoped.table('client_portal_visibility_groups').where({ group_id: contact.portal_visibility_group_id, client_id: ticket.client_id }).first();
-    if (group?.limits_portal_visibility === false) return true;
-    return Boolean(group && await scoped.table('client_portal_visibility_group_boards').where({ group_id: group.group_id, board_id: ticket.board_id }).first());
+    const boardIds = await resolveContactBoardRestriction(db, tenant, contact);
+    return boardIds === null || boardIds.includes(ticket.board_id);
   }
   // Ticket notifications use the default active location when no contact is set.
   const location = await scoped.table('client_locations')

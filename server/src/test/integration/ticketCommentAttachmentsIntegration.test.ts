@@ -21,10 +21,11 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 }));
 vi.mock('@alga-psa/authorization/rbac', async () => import('@alga-psa/auth/rbac'));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => routeSession.permitted }));
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   canReadCommentAttachment, canWriteAttachmentTicket, canAccessAttachmentTicket, reconcileCommentAttachments, expireCommentAttachmentDrafts,
-  applyPublicCommentAttachmentFilter, listPublishedCommentAttachments, filterReadableCommentAttachments, dispatchCommentPublication, persistCommentPublication,
+  applyPublicCommentAttachmentFilter, resolvePortalUserBoardRestriction, listPublishedCommentAttachments, filterReadableCommentAttachments, dispatchCommentPublication, persistCommentPublication,
 } from '@shared/lib/ticketCommentAttachments';
 import { signAttachmentLink, verifyAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import {
@@ -465,7 +466,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       const group = randomUUID();
       await table('client_portal_visibility_groups').insert({tenant,group_id:group,client_id:client,name:'Restricted'});
       const u = await table('users').where({user_id:clientUser}).first();
-      await table('contacts').where({contact_name_id:u.contact_id}).update({portal_visibility_group_id:group});
+      await setContactGroups(trx, tenant, u.contact_id, group);
     }
     // A direct/shared association must never bypass the attachment policy.
     await table('document_associations').insert({tenant,document_id:hidden.document,entity_type:'client',entity_id:client});
@@ -530,8 +531,10 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
         watcher = 'restricted-watcher@example.test';
         const group = randomUUID();
         await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'No boards' });
-        await table('contacts').insert({ tenant, contact_name_id: randomUUID(), client_id: client,
-          full_name: 'Restricted watcher', email: watcher, portal_visibility_group_id: group });
+        const watcherContact = randomUUID();
+        await table('contacts').insert({ tenant, contact_name_id: watcherContact, client_id: client,
+          full_name: 'Restricted watcher', email: watcher });
+        await setContactGroups(trx, tenant, watcherContact, group);
       }
       await setWatchList([{ email: watcher }]);
       const prepared = await prepareFor(watcher);
@@ -813,7 +816,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
         if (mode === 'blocked-child-board') {
           const group = randomUUID();
           await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'No boards' });
-          await table('contacts').where({ contact_name_id: childContact.contact_name_id }).update({ portal_visibility_group_id: group });
+          await setContactGroups(trx, tenant, childContact.contact_name_id, group);
         }
         if (mode === 'retry-revoked') {
           const reject = vi.spyOn(service, 'sendEmail').mockResolvedValueOnce({ success: false, error: 'Rate limited', providerId: 'bundle-test', providerType: 'smtp',
@@ -1494,7 +1497,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       ]);
       await table('client_portal_visibility_groups').insert({tenant,group_id:group,client_id:client,name:'Own tickets',ticket_scope:'contact'});
       await table('client_portal_visibility_group_boards').insert({tenant,group_id:group,board_id:board});
-      await table('contacts').where({contact_name_id:ownContact}).update({portal_visibility_group_id:group});
+      await setContactGroups(trx, tenant, ownContact, group);
       ownUser = await mkUser(ownContact);
       ownTicket = await mkTicket(ownContact); siblingTicket = await mkTicket(siblingContact);
     });
@@ -1517,7 +1520,8 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       // client-scoped contact sees the sibling ticket
       const clientScopedContact = randomUUID();
       await table('client_portal_visibility_groups').where({group_id:group}).update({ticket_scope:'client'});
-      await table('contacts').insert({tenant,contact_name_id:clientScopedContact,client_id:client,full_name:'CS',email:'cs@example.test',portal_visibility_group_id:group});
+      await table('contacts').insert({tenant,contact_name_id:clientScopedContact,client_id:client,full_name:'CS',email:'cs@example.test'});
+      await setContactGroups(trx, tenant, clientScopedContact, group);
       const csUser = await mkUser(clientScopedContact);
       expect(await canReadCommentAttachment(trx,tenant,csUser,sibling.document)).toBe(true);
       await table('client_portal_visibility_groups').where({group_id:group}).update({ticket_scope:'contact'});
@@ -1545,11 +1549,13 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     it('a group that does not limit the portal gates neither the portal listing nor emailed files', async () => {
       const other = randomUUID(), guest = randomUUID();
       await table('boards').insert({tenant,board_id:other,board_name:'Not on the group'});
-      await table('contacts').insert({tenant,contact_name_id:guest,client_id:client,full_name:'Guest',email:'guest-group@example.test',portal_visibility_group_id:group});
+      await table('contacts').insert({tenant,contact_name_id:guest,client_id:client,full_name:'Guest',email:'guest-group@example.test'});
+      await setContactGroups(trx, tenant, guest, group);
       const offBoard = await publicAttachment(await mkTicket(ownContact, { board_id: other }));
       const ticketId = (await table('ticket_comment_attachments').where({document_id:offBoard.document}).first()).ticket_id;
       const listed = async () => (await applyPublicCommentAttachmentFilter(
-        table('documents as d').where('d.document_id', offBoard.document).select('d.document_id'), trx, tenant, ownUser)).length;
+        table('documents as d').where('d.document_id', offBoard.document).select('d.document_id'), trx, tenant, ownUser,
+        await resolvePortalUserBoardRestriction(trx, tenant, ownUser))).length;
 
       expect(await listed()).toBe(0);
       expect(await recipientCanReceiveCommentFiles(trx,tenant,ticketId,'guest-group@example.test')).toBe(false);

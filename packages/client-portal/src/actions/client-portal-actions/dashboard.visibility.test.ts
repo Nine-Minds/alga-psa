@@ -114,7 +114,7 @@ describe('client portal dashboard visibility enforcement', () => {
     getVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
     });
 
@@ -149,7 +149,7 @@ describe('client portal dashboard visibility enforcement', () => {
     getVisibilityContextMock.mockResolvedValue({
       contactId: 'contact-1',
       clientId: 'client-1',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
     });
 
@@ -264,7 +264,7 @@ function buildPortalTrx(): string[] {
   getVisibilityContextMock.mockResolvedValue({
     contactId: 'contact-1',
     clientId: 'client-1',
-    visibilityGroupId: 'group-1',
+    visibilityGroupIds: ['group-1'],
     visibleBoardIds: ['board-1'],
   });
 
@@ -281,7 +281,7 @@ it('service request activity never selects or surfaces the raw execution error t
   getVisibilityContextMock.mockResolvedValue({
     contactId: 'contact-1',
     clientId: 'client-1',
-    visibilityGroupId: null,
+    visibilityGroupIds: [],
     visibleBoardIds: [],
   });
   let serviceRequestQuery: any;
@@ -321,7 +321,7 @@ it.each([false, true])('dashboard count and activity exclude sibling/NULL ticket
   hasBillingReadPermissionMock.mockImplementation(async () => true);
   const { applyTicketVisibilityFilter } = await import('../../../../tickets/src/lib/clientPortalVisibility');
   applyTicketVisibilityFilterMock.mockImplementation(applyTicketVisibilityFilter as any);
-  getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupId: 'g', visibleBoardIds: ['board-1'] });
+  getVisibilityContextMock.mockResolvedValue({ ticketScope: 'contact', effectiveTicketScope: admin ? 'client' : 'contact', isClientAdmin: admin, contactId: 'contact-1', clientId: 'client-1', visibilityGroupIds: ['g'], visibleBoardIds: ['board-1'] });
   withTransactionMock.mockImplementation(async (_db, callback) => callback(Object.assign((table: string) => {
     if (table === 'contacts') return chain([{ client_id: 'client-1', contact_name_id: 'contact-1' }]);
     if (table === 'tickets') return chain([

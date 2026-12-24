@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { TicketService } from '@/lib/api/services/TicketService';
@@ -187,7 +188,6 @@ async function createFixture(): Promise<AbacFixture> {
       client_id: clientAId,
       full_name: 'Contact A',
       email: 'contact-a@example.com',
-      portal_visibility_group_id: groupVisibleId,
     },
     {
       tenant: tenantId,
@@ -195,9 +195,9 @@ async function createFixture(): Promise<AbacFixture> {
       client_id: clientBId,
       full_name: 'Contact B',
       email: 'contact-b@example.com',
-      portal_visibility_group_id: null,
     },
   ]);
+  await setContactGroups(db, tenantId, contactAId, groupVisibleId);
 
   await db('users').insert([
     {
@@ -852,7 +852,7 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     const { applyTicketVisibilityFilter } = await import('@alga-psa/tickets/lib');
     const { compileRelationshipTemplateSql, evaluateRelationshipTemplate } = await import('@alga-psa/authorization/kernel');
     const { createTicketRelationshipSqlAdapter } = await import('@alga-psa/tickets/lib/ticketAuthorizationSql');
-    const scope = { ticketScope: 'contact' as const, effectiveTicketScope: 'contact' as const, isClientAdmin: false, contactId: fixture.contactAId, clientId: fixture.clientAId, visibilityGroupId: fixture.groupVisibleId, visibleBoardIds: [fixture.boardVisibleId] };
+    const scope = { ticketScope: 'contact' as const, effectiveTicketScope: 'contact' as const, isClientAdmin: false, contactId: fixture.contactAId, clientId: fixture.clientAId, visibilityGroupIds: [fixture.groupVisibleId], visibleBoardIds: [fixture.boardVisibleId] };
     for (const alias of ['t', 'tickets']) {
       const query = db(alias === 't' ? 'tickets as t' : 'tickets').where({ [`${alias}.tenant`]: fixture.tenantId, [`${alias}.client_id`]: fixture.clientAId });
       applyTicketVisibilityFilter(query, scope, { boardColumn: `${alias}.board_id`, contactColumn: `${alias}.contact_name_id` });
@@ -1009,7 +1009,6 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
       client_id: cId,
       full_name: 'NG Contact',
       email: 'ng@example.com',
-      portal_visibility_group_id: null,
     });
     await db('users').insert({
       tenant: noGroupTenantId,
@@ -1086,9 +1085,7 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
       client_id: fixture.clientAId,
       name: 'Empty group',
     });
-    await db('contacts').where({ tenant: fixture.tenantId, contact_name_id: fixture.contactAId }).update({
-      portal_visibility_group_id: emptyGroupId,
-    });
+    await setContactGroups(db, fixture.tenantId, fixture.contactAId, emptyGroupId);
 
     const service = createService();
     const result = await service.list({ page: 1, limit: 10 }, clientContext(fixture, clientA()));
@@ -1097,14 +1094,12 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     expect(result.data).toHaveLength(0);
 
     // Restore the original group for subsequent tests.
-    await db('contacts').where({ tenant: fixture.tenantId, contact_name_id: fixture.contactAId }).update({
-      portal_visibility_group_id: fixture.groupVisibleId,
-    });
+    await setContactGroups(db, fixture.tenantId, fixture.contactAId, fixture.groupVisibleId);
   });
 
   it('a member of a group that does not limit the portal sees the same tickets as a contact with no group', async () => {
     const namedGroupId = uuidv4();
-    const contactRow = () => db('contacts').where({ tenant: fixture.tenantId, contact_name_id: fixture.contactAId });
+    const setGroups = (...groupIds: string[]) => setContactGroups(db, fixture.tenantId, fixture.contactAId, ...groupIds);
     const listIds = async () => ((await createService().list({ page: 1, limit: 50 }, clientContext(fixture, clientA()))).data as any[])
       .map((ticket) => ticket.ticket_id).sort();
     await db('client_portal_visibility_groups').insert({
@@ -1112,15 +1107,129 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
       ticket_scope: 'contact', limits_portal_visibility: false,
     });
     try {
-      await contactRow().update({ portal_visibility_group_id: null });
+      await setGroups();
       const withoutGroup = await listIds();
       expect(withoutGroup).toContain(fixture.ticketHiddenBoardId);
-      await contactRow().update({ portal_visibility_group_id: namedGroupId });
+      await setGroups(namedGroupId);
       expect(await listIds()).toEqual(withoutGroup);
     } finally {
-      await contactRow().update({ portal_visibility_group_id: fixture.groupVisibleId });
+      await setGroups(fixture.groupVisibleId);
       await db('client_portal_visibility_groups').where({ tenant: fixture.tenantId, group_id: namedGroupId }).del();
     }
+  });
+
+  describe('a contact in several groups', () => {
+    const extraGroups: string[] = [];
+    const extraTickets: string[] = [];
+    let siblingId: string;
+    const siblingTickets = { visible: '', hidden: '' };
+
+    type Group = { boards?: string[]; clientId?: string; ticket_scope?: string; asset_scope?: string; project_scope?: string; limits_portal_visibility?: boolean };
+    const createGroup = async ({ boards = [], clientId = fixture.clientAId, ...row }: Group) => {
+      const group_id = uuidv4();
+      await db('client_portal_visibility_groups').insert({ tenant: fixture.tenantId, group_id, client_id: clientId, name: `Group ${group_id}`, ...row });
+      if (boards.length) await db('client_portal_visibility_group_boards').insert(boards.map((board_id) => ({ tenant: fixture.tenantId, group_id, board_id })));
+      extraGroups.push(group_id);
+      return group_id;
+    };
+    const setGroups = async (...groups: Group[]) => {
+      const ids: string[] = [];
+      for (const group of groups) ids.push(await createGroup(group));
+      await setContactGroups(db, fixture.tenantId, fixture.contactAId, ...ids);
+      return ids;
+    };
+    const context = async () => {
+      const { getClientContactVisibilityContext } = await import('@alga-psa/authorization/portal/visibility.server');
+      return db.transaction((trx) => getClientContactVisibilityContext(trx, fixture.tenantId, fixture.contactAId));
+    };
+    /** Ids of client A's tickets the contact reads: REST list, REST detail and the in-memory twin must agree. */
+    const visibleTickets = async () => {
+      const { ticketMatchesVisibility } = await import('@alga-psa/authorization/portal/visibility');
+      const ctx = clientContext(fixture, clientA());
+      const service = createService();
+      const listed = ((await service.list({ page: 1, limit: 50 }, ctx)).data as any[]).map((ticket) => ticket.ticket_id).sort();
+      const scope = await context();
+      const rows = await tenantRows('tickets', fixture.tenantId);
+      expect(rows.filter((row) => ticketMatchesVisibility(
+        { clientId: row.client_id, boardId: row.board_id, contactId: row.contact_name_id }, scope
+      )).map((row) => row.ticket_id).sort()).toEqual(listed);
+      for (const row of rows) expect(Boolean(await service.getById(row.ticket_id, ctx))).toBe(listed.includes(row.ticket_id));
+      return listed;
+    };
+
+    beforeAll(async () => {
+      siblingId = uuidv4();
+      await db('contacts').insert({ tenant: fixture.tenantId, contact_name_id: siblingId, client_id: fixture.clientAId, full_name: 'Group sibling', email: 'group-sibling@example.com' });
+      for (const [key, board_id, status_id] of [['visible', fixture.boardVisibleId, fixture.statusId], ['hidden', fixture.boardHiddenId, fixture.statusHiddenId]] as const) {
+        const ticket = await db.transaction((trx) => TicketModel.createTicket({
+          title: `Sibling ${key}`, description: key, client_id: fixture.clientAId, contact_id: siblingId, board_id, status_id,
+          priority_id: fixture.priorityId, entered_by: fixture.internalUserId,
+        }, fixture.tenantId, trx, {}, silentTicketCreation('test fixture')));
+        siblingTickets[key] = ticket.ticket_id!;
+        extraTickets.push(ticket.ticket_id!);
+      }
+    });
+
+    afterEach(async () => {
+      const groupIds = extraGroups.splice(0);
+      await tenantRows('client_portal_visibility_group_boards', fixture.tenantId).whereIn('group_id', groupIds).del();
+      await tenantRows('client_portal_visibility_groups', fixture.tenantId).whereIn('group_id', groupIds).del();
+      await setContactGroups(db, fixture.tenantId, fixture.contactAId, fixture.groupVisibleId);
+    });
+
+    afterAll(async () => {
+      await tenantRows('tickets', fixture.tenantId).whereIn('ticket_id', extraTickets).del();
+      await tenantRows('contacts', fixture.tenantId).where({ contact_name_id: siblingId }).del();
+    });
+
+    const own = () => [fixture.ticketVisibleId, fixture.ticketHiddenBoardId];
+
+    it('sees every ticket of one board and only its own on the other', async () => {
+      await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'client' }, { boards: [fixture.boardHiddenId], ticket_scope: 'contact' });
+      expect(await visibleTickets()).toEqual([...own(), siblingTickets.visible].sort());
+      expect(await context()).toMatchObject({ effectiveTicketScope: 'contact', wholeClientBoardIds: [fixture.boardVisibleId] });
+    });
+
+    it('sees every ticket of a board that is in both groups', async () => {
+      await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'client' }, { boards: [fixture.boardVisibleId, fixture.boardHiddenId], ticket_scope: 'contact' });
+      expect(await visibleTickets()).toEqual([...own(), siblingTickets.visible].sort());
+    });
+
+    it('adds up the boards of groups with the same scope', async () => {
+      await setGroups({ boards: [fixture.boardVisibleId] }, { boards: [fixture.boardHiddenId] });
+      expect(await visibleTickets()).toEqual([...own(), siblingTickets.visible, siblingTickets.hidden].sort());
+      await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' }, { boards: [fixture.boardHiddenId], ticket_scope: 'contact' });
+      expect(await visibleTickets()).toEqual(own().sort());
+    });
+
+    it('is not widened by a limiting group without boards or by a group that does not limit', async () => {
+      await setGroups({ boards: [fixture.boardVisibleId] }, { ticket_scope: 'contact' }, { limits_portal_visibility: false });
+      expect(await visibleTickets()).toEqual([fixture.ticketVisibleId, siblingTickets.visible].sort());
+    });
+
+    it('ignores a membership in a group of another client', async () => {
+      const [kept] = await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' }, { boards: [fixture.boardHiddenId], clientId: fixture.clientBId });
+      expect(await visibleTickets()).toEqual([fixture.ticketVisibleId]);
+      expect((await context()).visibilityGroupIds).toEqual([kept]);
+    });
+
+    it('takes the widest device and project scope', async () => {
+      await setGroups({ asset_scope: 'contact', project_scope: 'contact' }, { asset_scope: 'client', project_scope: 'contact' });
+      expect(await context()).toMatchObject({ effectiveAssetScope: 'client', effectiveProjectScope: 'contact' });
+      await setGroups({ asset_scope: 'contact', project_scope: 'client' }, { asset_scope: 'contact', project_scope: 'contact' });
+      expect(await context()).toMatchObject({ effectiveAssetScope: 'contact', effectiveProjectScope: 'client' });
+    });
+
+    it('gives a client admin every ticket of the boards of all groups', async () => {
+      await setGroups({ boards: [fixture.boardVisibleId], ticket_scope: 'contact' }, { boards: [fixture.boardHiddenId], ticket_scope: 'contact' });
+      const contact = tenantRows('contacts', fixture.tenantId).where({ contact_name_id: fixture.contactAId });
+      await contact.clone().update({ is_client_admin: true });
+      try {
+        expect(await visibleTickets()).toEqual([...own(), siblingTickets.visible, siblingTickets.hidden].sort());
+      } finally {
+        await contact.clone().update({ is_client_admin: false });
+      }
+    });
   });
 
   it('a client context with an unresolvable or mismatched client scope fails closed', async () => {

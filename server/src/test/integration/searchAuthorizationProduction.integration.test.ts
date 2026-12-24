@@ -11,6 +11,7 @@ import {
 import { authorizeTicketRecordAccess } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
 import { resolveSearchAclPrincipal } from '@alga-psa/search/acl';
 import { runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { TestContext } from '../../../test-utils/testContext';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { createCloseRulesFixture, insertTicket, insertResolutionComment } from './helpers/closeRulesFixture';
@@ -195,7 +196,8 @@ describe('production ticket search authorization on PostgreSQL', () => {
         tenant: ctx.tenantId, group_id: groupId, board_id: fixture.boardId,
       });
       await tenantDb(db, ctx.tenantId).table('contacts').where({ contact_name_id: fixture.contactId })
-        .update({ portal_visibility_group_id: groupId, is_client_admin: false });
+        .update({ is_client_admin: false });
+      await setContactGroups(db, ctx.tenantId, fixture.contactId, groupId);
       const assertVisible = async (expectedIds: string[]) => {
         const input = { query: 'needle', types: ['ticket', 'ticket_comment'] as const };
         const results = await Promise.all([

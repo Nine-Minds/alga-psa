@@ -63,11 +63,16 @@ function buildTrx(invoiceRows: any[]) {
         return { select: async () => [] };
       }
 
+      // The contact is in no contact group.
+      if (table === 'client_portal_visibility_group_contacts as cvgc') {
+        const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+        return query;
+      }
+
       if (table === 'contacts') {
         const contactRow = {
           contact_name_id: 'contact-1',
           client_id: 'client-1',
-          portal_visibility_group_id: null,
         };
         return {
           where: vi.fn(() => ({

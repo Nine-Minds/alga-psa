@@ -16,6 +16,7 @@ import type { Knex } from 'knex';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { tenantDb } from '@alga-psa/db';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
 const h = vi.hoisted(() => ({
@@ -111,8 +112,8 @@ async function seed(): Promise<Fixture> {
       tenant: tenantId, contact_name_id: id, client_id: client, full_name: name,
       email: `${id.slice(0, 8)}@example.com`,
       ...(contactColumns.contact_kind ? { contact_kind: 'person' } : {}),
-      ...(group ? { portal_visibility_group_id: group } : {}),
     });
+    if (group) await setContactGroups(db, tenantId, id, group);
   }
 
   const ids: Record<string, string> = {};

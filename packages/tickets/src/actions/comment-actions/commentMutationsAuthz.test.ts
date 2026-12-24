@@ -111,7 +111,7 @@ vi.mock('../../lib/liveUpdates', () => ({ publishTicketUpdate: vi.fn(async () =>
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: async () => ({
     effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-    visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupId: 'g',
+    visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupIds: ['g'],
   }),
 }));
 vi.mock('@alga-psa/shared/lib/tickets/responseState', () => ({

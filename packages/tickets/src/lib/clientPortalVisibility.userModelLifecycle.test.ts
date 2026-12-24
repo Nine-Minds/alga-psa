@@ -51,7 +51,6 @@ type UserModelState = {
     tenant: string;
     contact_name_id: string;
     client_id: string;
-    portal_visibility_group_id: string | null;
     is_client_admin: boolean;
     contact_kind?: 'person' | 'shared_mailbox';
   }>;
@@ -64,6 +63,7 @@ type UserModelState = {
   }>;
   users: Array<Record<string, any>>;
   userRoles: Array<Record<string, any>>;
+  memberships: Array<{ tenant: string; group_id: string; contact_name_id: string }>;
   groups: Array<{
     tenant: string;
     group_id: string;
@@ -164,15 +164,21 @@ function createUserModelTrx(state: UserModelState) {
       };
     }
 
-    if (table === 'client_portal_visibility_groups') {
-      return {
+    if (table === 'client_portal_visibility_group_contacts as cvgc') {
+      let rows: UserModelState['groups'] = [];
+      const query: any = {
+        join: () => query,
         where: (filters: Record<string, any>) => {
-          const matches = state.groups.filter((row) => matchesFilters(row, filters));
-          return {
-            first: async (...columns: string[]) => pickFields(matches[0], columns),
-          };
+          const memberOf = state.memberships
+            .filter((row) => row.contact_name_id === filters['cvgc.contact_name_id'])
+            .map((row) => row.group_id);
+          rows = state.groups.filter((row) => memberOf.includes(row.group_id) && row.client_id === filters['cvg.client_id']);
+          return query;
         },
+        select: () => query,
+        orderBy: async () => rows,
       };
+      return query;
     }
 
     if (table === 'boards') {
@@ -198,23 +204,15 @@ function createUserModelTrx(state: UserModelState) {
     }
 
     if (table === 'client_portal_visibility_group_boards as cvgb') {
-      return {
-        join: () => ({
-          where: (filters: Record<string, any>) => ({
-            select: async () =>
-              state.groupBoards
-                .filter((row) => {
-                  const board = state.boards.find((candidate) => candidate.board_id === row.board_id);
-                  return (
-                    (!filters['cvgb.tenant'] || row.tenant === filters['cvgb.tenant']) &&
-                    row.group_id === filters['cvgb.group_id'] &&
-                    (!filters['cvgb.tenant'] || board?.tenant === filters['cvgb.tenant'])
-                  );
-                })
-                .map((row) => ({ board_id: row.board_id })),
-          }),
+      const query: any = {
+        join: () => query,
+        whereIn: (_column: string, groupIds: string[]) => ({
+          select: async () => state.groupBoards
+            .filter((row) => groupIds.includes(row.group_id) && state.boards.some((board) => board.board_id === row.board_id))
+            .map(({ group_id, board_id }) => ({ group_id, board_id })),
         }),
       };
+      return query;
     }
 
     throw new Error(`Unexpected table: ${table}`);
@@ -246,6 +244,7 @@ describe('portal user creation preserves client portal visibility assignments', 
       ],
       users: [],
       userRoles: [],
+      memberships: [{ tenant: 'tenant-1', group_id: 'group-1', contact_name_id: 'contact-1' }],
       groups: [
         {
           tenant: 'tenant-1',
@@ -290,7 +289,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-1',
       client_id: 'client-a',
-      portal_visibility_group_id: 'group-1',
       is_client_admin: isClientAdmin,
     });
 
@@ -321,7 +319,7 @@ describe('portal user creation preserves client portal visibility assignments', 
       isClientAdmin,
       contactId: 'contact-1',
       clientId: 'client-a',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
       // A brand-new portal user holds no billing-profile ticket grants.
       grantedTicketProfileIds: [],
@@ -350,7 +348,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-1',
       client_id: 'client-a',
-      portal_visibility_group_id: 'group-1',
       is_client_admin: true,
     });
 
@@ -376,7 +373,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-2',
       client_id: 'client-a',
-      portal_visibility_group_id: null,
       is_client_admin: false,
     });
 
@@ -392,7 +388,7 @@ describe('portal user creation preserves client portal visibility assignments', 
     expect(result.success).toBe(true);
 
     const visibility = await getClientContactVisibilityContext(trx, 'tenant-1', 'contact-2');
-    expect(visibility.visibilityGroupId).toBeNull();
+    expect(visibility.visibilityGroupIds).toEqual([]);
     expect(visibility.visibleBoardIds).toBeNull();
     expect(visibility.ticketScope).toBe('client');
     expect(visibility.effectiveTicketScope).toBe('client');
@@ -403,7 +399,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-shared',
       client_id: 'client-a',
-      portal_visibility_group_id: null,
       is_client_admin: false,
       contact_kind: 'shared_mailbox',
     });

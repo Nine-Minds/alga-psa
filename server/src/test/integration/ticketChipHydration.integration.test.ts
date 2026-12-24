@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import pg from 'pg';
 
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { TICKET_STATUS_FILTER_ALL } from '@alga-psa/tickets/lib';
@@ -865,8 +866,7 @@ describeDb('ticket chip tag hydration (DB)', () => {
       tenant: ids.tenant, group_id: groupId, client_id: ids.c1, name: 'Own tickets', ticket_scope: 'contact',
     });
     await db('client_portal_visibility_group_boards').insert({ tenant: ids.tenant, group_id: groupId, board_id });
-    await db('contacts').where({ tenant: ids.tenant, contact_name_id: ids.k1 })
-      .update({ portal_visibility_group_id: groupId });
+    await setContactGroups(db, ids.tenant, ids.k1, groupId);
     await db('users').insert({
       tenant: ids.tenant, user_id: portalUser, username: `portal-${portalUser.slice(0, 8)}`, hashed_password: 'not-used',
       email: `portal-${portalUser.slice(0, 8)}@example.com`, first_name: 'Portal', last_name: 'User', user_type: 'client', is_inactive: false, contact_id: ids.k1,
@@ -902,8 +902,7 @@ describeDb('ticket chip tag hydration (DB)', () => {
       expect(clientChips.contact).toEqual([]);
     } finally {
       await db('tag_display_rules').where({ tenant: ids.tenant, audience: 'client' }).del();
-      await db('contacts').where({ tenant: ids.tenant, contact_name_id: ids.k1 })
-        .update({ portal_visibility_group_id: null });
+      await setContactGroups(db, ids.tenant, ids.k1);
       await db('client_portal_visibility_group_boards').where({ tenant: ids.tenant, group_id: groupId }).del();
       await db('client_portal_visibility_groups').where({ tenant: ids.tenant, group_id: groupId }).del();
       authMocks.user = { user_id: ids.actor, user_type: 'internal', tenant: ids.tenant };
