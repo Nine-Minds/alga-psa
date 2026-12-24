@@ -1,7 +1,7 @@
 # Records imports
 
 A records import is a CSV import that a user starts from the screen of the records themselves: Clients, Contacts,
-Tickets or a project. It runs as a job of the migration engine: the same tables, job names, runners and ledger as an import on the
+Tickets, a project or Stock. It runs as a job of the migration engine: the same tables, job names, runners and ledger as an import on the
 Migrations screen. Only these points differ from an ordinary migration:
 
 | | Ordinary migration | Records import |
@@ -182,4 +182,28 @@ The import writes tasks with `ProjectTaskModel`, so that model has to load in th
 the project model are in `packages/projects/src/models/projectStructure.ts`, which imports no server action.
 `verify-migration-build.mjs` fails the worker build if that changes.
 
-Opening stock balances follow the same list of files.
+### Third example: opening stock balances
+
+The files are in `packages/inventory/src/lib/recordsImport`, and the dialog is
+`packages/inventory/src/components/ImportOpeningBalances.tsx`. What differs from the other two:
+
+- **The file carries names.** The columns are fixed, so the dialog has no mapping step and sends the cells as typed. The product
+  and the location are matched when the row is written. The preview uses the same lookups
+  (`openingBalanceReferences.ts`), for the same user, so it says what the import will say.
+- **A repeat must not add stock again.** The engine saves the stock of a row and its outcome in one transaction, so a job that is
+  delivered twice writes each row once. A second import of the same file is a new job, so the record type itself recognises what
+  is already in:
+
+  | Row | Counts as already in when | Then |
+  |---|---|---|
+  | Without a serial number | A receipt of this product at this location has the same batch label. The label is in the movement's `reason`, `opening_balance_import: <label>`, and case does not matter | Skipped |
+  | With a serial number | The product has a unit with this serial number, at any location and with any status | Skipped |
+
+  This needs no table of its own. It also covers another user, a changed file, and files imported before the background import,
+  which wrote the same reason. A second batch of the same products needs another label. The row importer locks the product's
+  inventory settings before it looks, so two imports of one product take turns.
+- **Locations have rules of their own.** A location at a client outside the user's scope and a van of another technician get the same
+  answer as a location that does not exist, in the preview too. A van is open to its technician and its manager, as on the
+  other stock screens (`isLocationWritableBy` in `packages/inventory/src/lib/scope.ts`).
+- **The average cost** of a product moves with every row that has a cost, as it does when stock is received by hand. Quantities that
+  the batch adds without a cost are left out of it, so the order of the rows does not matter.

@@ -31,7 +31,7 @@ history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own ru
 | Card | Delivers | Waits for | Status | PR |
 |---|---|---|---|---|
 | 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | converted with PR 2, which is stacked on PR 1. Both are in review | Branches `feature/csv_imports_background_jobs` and `feature/client_contact_import_dialogs` |
-| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | Tickets converted, in review and stacked on card 1. Project tasks converted, stacked on tickets. Stock balances are open | Branches `feature/tickets_csv_background_import` and `feature/project_tasks_csv_import` |
+| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | Tickets converted, in review and stacked on card 1. Project tasks converted, stacked on tickets. Stock balances converted, stacked on project tasks | Branches `feature/tickets_csv_background_import`, `feature/project_tasks_csv_import` and `feature/opening_stock_records_import` |
 | 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
 | 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
 | 5. Jobs that still run in the web process | Invoice ZIP and email, Hudu and the co-managed export made native; operator dump streamed; tenant export verified | Card 3, `feature/amp_export` | open | |
@@ -48,7 +48,7 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 | Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | The dialog starts a records import. `importContactsFromCSV` is gone. At most 100,000 rows | 1 | converted | PR 2 of card 1 |
 | Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | The dialog starts a records import. `importTickets` is gone. At most 100,000 rows instead of 5,000. The preview still loads every client and contact of the tenant for matching | 2 | converted | Tickets PR of card 2 (number follows when it opens) |
 | Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | The dialog starts a records import. `importPhasesAndTasks` is gone. At most 100,000 rows, 500 new phases and 200 new statuses. Assignees are told only when the user asks for it | 2 | converted | Project tasks PR of card 2 (number follows when it opens) |
-| Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
+| Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction, 5,000 rows | Web request | The dialog starts a records import. `applyOpeningBalanceImport` is gone. At most 100,000 rows. A repeat of the same batch label or serial number is skipped. The preview still runs in the web request: 0.4 seconds for 20,000 rows | 2 | converted | Stock balances PR of card 2 (number follows when it opens) |
 | CSV tax import, validate and rollback (`ApiCSVAccountingController.ts:265, 384, 481`) | Route limit, one transaction | Web request | Convert | 4 | open | |
 | Xero CSV clients and taxes (`xeroCsvActions.ts:209, 319`) | 26 MB; the client import is one transaction | Web request | Convert | 4 | open | |
 | External tax batch (`externalTaxImportActions.ts:38`) | Every pending invoice, one provider call at a time | Web request | Convert | 4 | open | |
@@ -219,3 +219,36 @@ module in it.
 migrations. That run used 1,000 rows for the case above.
 
 **Not run.** Emails: the browser runs had email turned off.
+
+## Card 2, opening stock balances evidence
+
+The dialog starts a records import. The engine, the progress view, the upload and the server actions are unchanged. Everything
+below was measured on 2026-12-24, on a laptop that other work kept busy, with containers that belonged to this card alone.
+
+**20,000 rows against the file, twice.** `RECORDS_IMPORT_MEASURE_ROWS=20000` and `openingStockRecordsImport.integration.test.ts`.
+The case takes a CSV through the preview and the dialog's own functions, then through upload, preparation and apply to a
+PostgreSQL database. The test delivers both jobs itself. Half of the rows are quantities of 50 products on 200 shelves, half are
+units of 20 products with serial numbers. Of every 1,000 rows one names no known product. The preview lists it, and it is not
+sent.
+
+| Run | Rows in the CSV | Sent | Created | Updated | Skipped | Failed | Seconds |
+|---|---|---|---|---|---|---|---|
+| First | 20,000 | 19,980 | 19,980 | 0 | 0 | 0 | 173 |
+| Same file again | 20,000 | 19,980 | 0 | 0 | 19,980 | 0 | 102 |
+
+After each run the quantities on hand equal the sum of the file's quantities, the units equal its serial numbers, there is one
+movement per row sent, and the average cost of every product equals the cost in the file.
+
+**Nothing is added twice.** The same suite covers the file imported again by the same and by another user, both writing at once,
+the job delivered again after its end, an interruption in the middle of a row, a lost permission followed by a new run, and a
+balance that the old import wrote.
+
+**Enterprise worker.** It builds with the inventory code, and `verify-migration-build.mjs` finds no server action and no Next.js
+module in it.
+
+**Citus.** The new suite passes on a single-node Citus 12.1 with the combined Community and Enterprise migrations and the stock
+tables distributed. That run used 1,000 rows for the case above.
+
+**Not run.** The dialog in a browser, and 20,000 rows under pg-boss and in the Temporal worker: this card had no running app. The
+spec for all of it is `opening-stock-import-dialog.playwright.test.ts`; `RECORDS_IMPORT_ROWS=20000` makes its last case the
+large one. It has not been executed yet.
