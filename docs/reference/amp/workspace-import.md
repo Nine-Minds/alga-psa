@@ -154,7 +154,9 @@ quote. A document link whose record was deleted at the source is dropped without
 statement. So is the id of a deleted record that vendors, stock, orders, materials or layouts still
 hold, for example the material behind a stock movement, and the ones buckets, discounts and quantity changes hold: the
 worker log counts them. A layout assignment of a deleted client is left out whole, because nothing uses it any more. So is
-the assignment of a discount or of portal access when one of its sides is gone. The co-managed profile still leaves out every billing
+the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
+usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
+that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
 document, product detail and everything AMP 2.8 and 2.9 added.
 
 **Artifacts.** One repeatable-read snapshot feeds every requested format, so the counts in both
@@ -572,8 +574,9 @@ difference:
 
 The result shows them under **Included and prepaid hours, usage and discounts**. A bucket period that its time and usage
 entries do not add up to is copied as it is and counted there (`periodsOffHistory`). `calculateBucketUsageRecord` finds
-them with the calculation the product itself uses, without writing. The product calculates such a period again when one of
-its entries changes.
+them with the calculation the product itself uses, without writing. A past period stays as it was copied: an entry that
+changes later only adds or takes away its own minutes. The current period of each bucket is calculated again from its
+entries every night once the tenant is active (`reconcile-bucket-usage`), so its minutes and overage can change then.
 
 Packages before 2.9 do not say which purchase brought the prepaid hours of a contract, and the database takes no such
 block without one. The import keeps the balance and adds a finished purchase with the block's own numbers.

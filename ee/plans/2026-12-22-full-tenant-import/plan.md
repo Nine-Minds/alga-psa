@@ -56,6 +56,18 @@ The areas outside billing (`ACCEPTABLE_AREAS`) are a card of their own and come 
   stopped when another profile came first; default profiles are written first now.
 - Deleting a contract line or a discount leaves `contract_line_discounts` behind, and a deleted portal user its
   billing profiles. Such rows are left out like the layout assignments of part 1.
+- Deleting a contract, a contract line or a client's assignment leaves dated prices, their history, adjustments and
+  usage behind. They are left out too, or a tenant that deleted a contract would read that money is missing. Two
+  kinds stay declared: what an invoice was made from, and an adjustment or usage total that lost only its
+  configuration, because billing finds those by their line. An adjustment without its assignment must not travel:
+  with the link cleared, it would be billed to whichever client uses the line.
+- Removing a line from a contract (`removeContractLine` in `contractLineRepository.ts`) keeps its services and
+  configurations. They travel since 2.7 and are still named as missing then, with the usage prices of such a
+  configuration. Not changed here.
+- `billing_profile_contacts` and `client_portal_user_billing_profiles` have no matching rule. Clients, contacts and
+  billing profiles of a package are always created new, so none of their rows, nor their one manager, can be there before.
+- Only the bucket period that is running is recalculated, every night. An entry that changes adds or takes away its own
+  minutes, so a past period that was off at the source stays off.
 - `csvTaxImportService` writes `external_tax_imports` without an invoice, which the column refuses. Not fixed here.
 
 ## Found while building part 1
