@@ -132,14 +132,16 @@ async function requireUniqueOwnership(
     }).first('command_id');
   requireEvidence(!command, 'Reconcile conflicting ownership of an AlgaPay refund command.');
 
-  // A billing reversal can claim another local payment independently of
+  // A billing reversal can claim another settlement independently of
   // whether either settlement has a provider refund ID.
   const billingConflict = await billingRefundPostings(db)
     .whereNotIn(['posting.connection_id', 'posting.transaction_id'], verifiedTransactions)
     .andWhere(query => {
-      for (const { connection_id, localPaymentIds, refundIds } of evidence) {
+      for (const { connection_id, localPaymentIds, transactionIds, paymentIds, refundIds } of evidence) {
         query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
-          ids.whereRaw("billing.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds]);
+          ids.whereRaw("billing.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds])
+            .orWhereRaw("billing.metadata->>'algapay_original_transaction_id' = ANY(?::text[])", [transactionIds])
+            .orWhereRaw("billing.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds]);
           addRefundReferenceMatches(ids, 'billing.metadata', refundIds, ['algapay_refund_id']);
         }));
       }

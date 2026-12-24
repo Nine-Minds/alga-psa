@@ -814,7 +814,11 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await quote())).toEqual(before);
   });
 
-  it('blocks both invoices when a legacy billing refund claims another local payment', async () => {
+  it.each([
+    { field: 'algapay_original_payment_id', identity: 'paymentId' },
+    { field: 'algapay_original_transaction_id', identity: 'transactionId' },
+    { field: 'algapay_payment_id', identity: 'remotePaymentId' },
+  ] as const)('blocks both invoices when a legacy billing refund claims another settlement via $field', async ({ field, identity }) => {
     const a = await fixture();
     const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
     const refund = await b.settle(3000, 'refund', b.ids);
@@ -827,26 +831,27 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(beforeA.capacity.payment.remaining).toBe(50000);
     expect(beforeB.capacity.payment.remaining).toBe(47000);
 
-    const conflict = { ...metadata, algapay_original_payment_id: a.ids.paymentId };
-    await billing.clone().update({ metadata: conflict });
-    expectUnresolvedEvidence(await quote(a));
-    expectUnresolvedEvidence(await quote(b));
-    await billing.clone().update({ metadata: { ...conflict, algapay_refund_id: undefined } });
-    expectUnresolvedEvidence(await quote(a));
-    expectUnresolvedEvidence(await quote(b));
-    await billing.clone().update({ metadata: { ...conflict, algapay_allocation_id: randomUUID() } });
-    expect(success(await quote(a))).toEqual(beforeA);
-    expect(success(await quote(b))).toEqual(beforeB);
-
-    for (const other of [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)]) {
-      const isolated = success(await quote(other));
-      await billing.clone().update({ metadata: { ...metadata, algapay_original_payment_id: other.ids.paymentId } });
-      expect(success(await quote(other))).toEqual(isolated);
+    const separate = [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)];
+    for (const algapay_refund_id of [metadata.algapay_refund_id, undefined]) {
+      const original = { ...metadata, algapay_refund_id };
+      const conflict = { ...original, [field]: a.ids[identity] };
+      await billing.clone().update({ metadata: conflict });
+      expectUnresolvedEvidence(await quote(a));
+      expectUnresolvedEvidence(await quote(b));
+      await billing.clone().update({ metadata: { ...conflict, algapay_allocation_id: randomUUID() } });
       expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+
+      for (const other of separate) {
+        const isolated = success(await quote(other));
+        await billing.clone().update({ metadata: { ...original, [field]: other.ids[identity] } });
+        expect(success(await quote(other))).toEqual(isolated);
+        expect(success(await quote(a))).toEqual(beforeA);
+      }
+      await billing.clone().update({ metadata: original });
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
     }
-    await billing.update({ metadata });
-    expect(success(await quote(a))).toEqual(beforeA);
-    expect(success(await quote(b))).toEqual(beforeB);
   });
 
   it('checks billing-only refund ownership across invoices only for a matching completed reversal', async () => {
