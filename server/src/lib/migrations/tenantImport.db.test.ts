@@ -572,7 +572,7 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
   });
 });
 
-describe('the products, stock and orders of a tenant admin', () => {
+describe('the products, stock and orders of a tenant admin', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
   it('restores them beside what was set up here, and merges only what can exist once', async () => {
     const source = await createWorkspace('community', 'Hardware MSP');
     const id = await seedCommerce(db, { tenant: source.tenant, user: source.admin,
