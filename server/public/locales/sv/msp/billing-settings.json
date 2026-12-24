@@ -1687,6 +1687,7 @@
         "permissionHelp": "Använder du en begränsad nyckel? Nödvändiga behörigheter",
         "checkedOnFirstUse": "kontrolleras första gången den används",
         "optionalPermissionsMissing": "Ansluten. Status för Stripe-behörigheter: {{warnings}}",
+        "autoPayUnverified": "Automatisk betalning utanför sessionen har inte verifierats (payment_intent_write).",
         "autoPayUnavailable": "Automatisk betalning utanför sessionen är inte tillgänglig förrän payment_intent_write har kontrollerats."
       },
       "empty": {

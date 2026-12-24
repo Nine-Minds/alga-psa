@@ -187,6 +187,7 @@ describe('connectStripeAction settings preservation', () => {
     const restrictedResult = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_x' });
     expect(restrictedResult.success).toBe(false);
     expect(restrictedResult.error).toContain('checkout_session_write');
+    expect(restrictedResult.error).toContain('Off-session auto-pay is unverified');
     expect(restrictedResult.error).toContain('customer_write');
     expect(store.row).toBeNull();
     expect(vaultValues.has('tenant-1|stripe_payment_secret_key')).toBe(false);
@@ -371,6 +372,7 @@ describe('connectStripeAction settings preservation', () => {
     const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_piunverified' });
     expect(result.success).toBe(false);
     const tested = await (testStripeConnectionAction as any)();
+    expect(tested.error).toContain('Off-session auto-pay is unverified');
     expect(tested.data.permissions.payment_intent_write).toBe('unchecked');
     expect(tested.data.capabilities.find((item: any) => item.capability === 'saved-cards-auto-pay').uncheckedPermissions).toContain('payment_intent_write');
     expect(stripeMocks.paymentIntentCreate).not.toHaveBeenCalled();

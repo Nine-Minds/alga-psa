@@ -190,7 +190,7 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
         error instanceof PaymentLinkError ? error.code : 'payment_link_creation_failed';
       const cause = error instanceof PaymentLinkError ? error.cause as (Error & { stripePermissionId?: unknown; stripeCapability?: unknown }) | undefined : undefined;
       const stripePermission = cause?.stripePermissionId === 'checkout_session_write' || cause?.stripePermissionId === 'customer_write'
-        ? { permissionId: cause.stripePermissionId, capability: 'core-payments' as const }
+        ? { permissionId: cause.stripePermissionId, capability: 'core-payments' } as const
         : undefined;
       logger.error('[ClientPayment] Failed to get payment link', {
         error,

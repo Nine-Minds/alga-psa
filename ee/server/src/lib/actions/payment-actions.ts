@@ -98,6 +98,9 @@ function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'd
     && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
 }
 
+const autoPayNotice = (status: string) => status === 'unchecked'
+  ? ' Off-session auto-pay is unverified because payment_intent_write is checked on first use.' : '';
+
 function requiredStripePermissionUnknowns(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
   // Core write access must be established before a restricted credential can
   // replace an active connection. A first-use denial would otherwise strand it.
@@ -251,11 +254,13 @@ export const connectStripeAction = withAuth(async (
 
     const permissionStatuses = await checkStripePermissions(stripe, credentials.secretKey);
     const requiredDenials = requiredStripePermissionDenials(permissionStatuses);
-    if (requiredDenials.length) return { success: false, error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') };
+    if (requiredDenials.length) {
+      return { success: false, error: `${requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ')}${autoPayNotice(permissionStatuses.payment_intent_write)}` };
+    }
     // webhook_write is first-use in the manifest. Core writes gate activation;
     // a successful real endpoint operation below establishes webhook access.
     const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses).filter(({ id }) => id !== 'webhook_write');
-    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These permissions are unverified, so the connection was not changed.` };
+    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These permissions are unverified, so the connection was not changed.${autoPayNotice(permissionStatuses.payment_intent_write)}` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
     // required manifest list read above validates access; account id is optional.
     try {
@@ -527,7 +532,7 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     if (requiredDenials.length) {
       return {
         success: false,
-        error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' '),
+        error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') + autoPayNotice(permissions.payment_intent_write),
         data: {
           status: 'Permission check failed',
           permissions,
@@ -539,7 +544,7 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     const requiredUnknowns = requiredStripePermissionUnknowns(permissions);
     if (requiredUnknowns.length) return {
       success: false,
-      error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.`,
+      error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.${autoPayNotice(permissions.payment_intent_write)}`,
       data: { status: 'Permission check inconclusive', permissions, capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) },
     };
     // webhook_write is intentionally checked on first use because Stripe's

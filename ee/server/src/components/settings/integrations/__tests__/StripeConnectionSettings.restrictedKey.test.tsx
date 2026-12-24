@@ -4,14 +4,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
-  getPaymentConfigAction: vi.fn(), retryStripeWebhookConfigurationAction: vi.fn(),
+  connectStripeAction: vi.fn(), getPaymentConfigAction: vi.fn(), retryStripeWebhookConfigurationAction: vi.fn(),
   testStripeConnectionAction: vi.fn(), updatePaymentSettingsAction: vi.fn(),
 }));
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@ee/lib/actions/payment-actions', () => ({
   updatePaymentSettingsAction: actions.updatePaymentSettingsAction,
   getPaymentConfigAction: actions.getPaymentConfigAction,
-  connectStripeAction: vi.fn(), disconnectStripeAction: vi.fn(), testStripeConnectionAction: actions.testStripeConnectionAction,
+  connectStripeAction: actions.connectStripeAction, disconnectStripeAction: vi.fn(), testStripeConnectionAction: actions.testStripeConnectionAction,
   retryStripeWebhookConfigurationAction: actions.retryStripeWebhookConfigurationAction,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -101,7 +101,18 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     expect(within(help!).getAllByText(/checked on first use/).length).toBeGreaterThan(0);
   });
 
-  it('shows the explicit webhook write verification outcome from Test Connection', async () => {
+  it.each([StripeConnectionSettings, BillingPayments])('shows the core and auto-pay outcome on key replacement', async (Settings) => {
+    const error = 'Could not verify customer_write and checkout_session_write. Off-session auto-pay is unverified (payment_intent_write).';
+    actions.connectStripeAction.mockResolvedValueOnce({ success: false, error });
+    const { container } = render(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Update API keys' }));
+    fireEvent.change(container.querySelector('#secretKey')!, { target: { value: 'rk_test_example' } });
+    fireEvent.change(container.querySelector('#publishableKey')!, { target: { value: 'pk_test_example' } });
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(error));
+  });
+
+  it.each([StripeConnectionSettings, BillingPayments])('shows unchecked auto-pay and webhook access on Test Connection', async (Settings) => {
     actions.testStripeConnectionAction.mockResolvedValue({
       success: false,
       error: 'Could not verify webhook write permission (webhook_write) for the webhooks capability. It will be checked on first use.',
@@ -110,11 +121,11 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
         capabilities: [{ capability: 'webhooks', status: 'unchecked', missingPermissions: [], uncheckedPermissions: ['webhook_write'] }],
       },
     });
-    render(<StripeConnectionSettings />);
+    render(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhook_write')));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhooks'));
-    expect(toastMocks.error).not.toHaveBeenCalledWith(expect.stringContaining('Off-session auto-pay is unavailable'));
+    expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('Off-session auto-pay is unverified (payment_intent_write)'));
   });
 
   it('shows a healthy standard-key Test Connection success in Integrations → Stripe', async () => {

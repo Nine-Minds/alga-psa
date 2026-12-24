@@ -4398,6 +4398,7 @@
         "dashboardLink": "Stripe-dashboard → API-sleutels",
         "permissionHelp": "Beperkte sleutel? Vereiste machtigingen",
         "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
+        "autoPayUnverified": "Automatisch betalen buiten de sessie is niet geverifieerd (payment_intent_write).",
         "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd."
       },
       "webhook": {

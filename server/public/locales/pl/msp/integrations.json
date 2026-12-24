@@ -4406,6 +4406,7 @@
         "dashboardLink": "Pulpit Stripe → Klucze API",
         "permissionHelp": "Klucz z ograniczeniami? Wymagane uprawnienia",
         "checkedOnFirstUse": "sprawdzane przy pierwszym użyciu",
+        "autoPayUnverified": "Płatności automatyczne poza sesją nie zostały zweryfikowane (payment_intent_write).",
         "autoPayUnavailable": "Automatyczne płatności poza sesją są niedostępne do czasu sprawdzenia payment_intent_write."
       },
       "webhook": {

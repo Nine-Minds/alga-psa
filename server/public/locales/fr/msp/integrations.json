@@ -4398,6 +4398,7 @@
         "dashboardLink": "Tableau de bord Stripe → Clés API",
         "permissionHelp": "Clé restreinte ? Autorisations requises",
         "checkedOnFirstUse": "vérifiée lors de la première utilisation",
+        "autoPayUnverified": "Le paiement automatique hors session reste à vérifier (payment_intent_write).",
         "autoPayUnavailable": "Le paiement automatique hors session est indisponible tant que payment_intent_write n’a pas été vérifié."
       },
       "webhook": {

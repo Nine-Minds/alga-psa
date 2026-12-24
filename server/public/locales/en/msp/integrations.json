@@ -4421,6 +4421,7 @@
         "dashboardLink": "Stripe Dashboard → API Keys",
         "permissionHelp": "Using a restricted key? Required permissions",
         "checkedOnFirstUse": "checked on first use",
+        "autoPayUnverified": "Off-session auto-pay is unverified (payment_intent_write).",
         "autoPayUnavailable": "Off-session auto-pay is unavailable until payment_intent_write is verified."
       },
       "webhook": {

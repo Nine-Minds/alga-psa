@@ -1,3 +1,4 @@
+import { withStripePermissionErrors } from '../../../../ee/server/src/lib/payments/stripePermissionManifest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -142,15 +143,15 @@ describe('getClientPortalInvoicePaymentLink — offline payment methods', () => 
   });
 
   it('carries an ID-less customer write denial to the payer without offering retry', async () => {
-    const cause = Object.assign(new Error('Permission denied.'), {
-      type: 'StripePermissionError',
-      statusCode: 403,
-      stripePermissionId: 'customer_write',
-      stripeCapability: 'core-payments',
+    const stripe = withStripePermissionErrors({
+      customers: { create: async () => {
+        throw Object.assign(new Error('Permission denied.'), { type: 'StripePermissionError', statusCode: 403 });
+      } },
     });
-    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValueOnce(
-      new PaymentLinkError('payment_link_creation_failed', 'Customer update failed', { cause }),
-    );
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockImplementationOnce(async () => {
+      try { return await stripe.customers.create(); }
+      catch (cause) { throw new PaymentLinkError('payment_link_creation_failed', 'Customer update failed', { cause }); }
+    });
 
     const result = await getClientPortalInvoicePaymentLink('invoice-1');
     expect(result).toMatchObject({

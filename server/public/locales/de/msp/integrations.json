@@ -4398,6 +4398,7 @@
         "dashboardLink": "Stripe-Dashboard → API-Schlüssel",
         "permissionHelp": "Eingeschränkter Schlüssel? Erforderliche Berechtigungen",
         "checkedOnFirstUse": "bei erster Verwendung geprüft",
+        "autoPayUnverified": "Automatische Zahlungen ohne Sitzung sind ungeprüft (payment_intent_write).",
         "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde."
       },
       "webhook": {

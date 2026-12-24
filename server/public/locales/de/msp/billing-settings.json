@@ -1687,6 +1687,7 @@
         "permissionHelp": "Eingeschränkter Schlüssel? Erforderliche Berechtigungen",
         "checkedOnFirstUse": "bei erster Verwendung geprüft",
         "optionalPermissionsMissing": "Verbunden. Status der Stripe-Berechtigungen: {{warnings}}",
+        "autoPayUnverified": "Automatische Zahlungen ohne Sitzung sind ungeprüft (payment_intent_write).",
         "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde."
       },
       "empty": {

@@ -175,6 +175,11 @@ interface PaymentConfigDisplay {
 
 export const PaymentSettings: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
+  const autoPayMessage = (status?: string) => {
+    if (status === 'unchecked') return t('payment.stripe.connectForm.autoPayUnverified', { defaultValue: 'Off-session auto-pay is unverified (payment_intent_write).' });
+    if (status === 'denied') return t('payment.stripe.connectForm.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' });
+    return '';
+  };
   const [config, setConfig] = useState<PaymentConfigDisplay | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -252,9 +257,8 @@ export const PaymentSettings: React.FC = () => {
       if (result.success && result.data) {
         if (result.data.unavailableCapabilities?.length) {
           const warnings = result.data.unavailableCapabilities.map((item) => `${item.capability}: ${item.permissionId}${item.status === 'unchecked' ? ` (${t('payment.stripe.connectForm.checkedOnFirstUse', { defaultValue: 'checked on first use' })})` : ''}`).join(', ');
-          const autoPay = result.data.unavailableCapabilities.some((item) => item.permissionId === 'payment_intent_write' && item.status === 'denied')
-            ? ` ${t('payment.stripe.connectForm.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' })}` : '';
-          toast.error(`${t('payment.stripe.connectForm.optionalPermissionsMissing', { defaultValue: 'Connected. Stripe permission status: {{warnings}}', warnings })}${autoPay}`);
+          const autoPay = autoPayMessage(result.data.unavailableCapabilities.find((item) => item.permissionId === 'payment_intent_write')?.status);
+          toast.error(`${t('payment.stripe.connectForm.optionalPermissionsMissing', { defaultValue: 'Connected. Stripe permission status: {{warnings}}', warnings })} ${autoPay}`);
         } else if (result.data.webhookConfigured) {
           toast.success(t('payment.messages.connectSuccess'));
         } else {
@@ -302,15 +306,13 @@ export const PaymentSettings: React.FC = () => {
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
           `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`,
         ).join('; ');
-        const autoPay = result.data?.permissions?.payment_intent_write === 'denied'
-          ? t('payment.stripe.connectForm.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' }) : '';
+        const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
         toast.success([result.data?.status || t('payment.messages.connectionSuccess'), capabilities, autoPay].filter(Boolean).join(' — '));
       } else {
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
           `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`
         ).join('; ');
-        const autoPay = result.data?.permissions?.payment_intent_write === 'denied'
-          ? t('payment.stripe.connectForm.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' }) : '';
+        const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
         toast.error([result.error || t('payment.messages.connectionTestFailed'), capabilities, autoPay].filter(Boolean).join(' — '));
       }
     } catch (error) {

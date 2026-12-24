@@ -1687,6 +1687,7 @@
         "permissionHelp": "¿Usas una clave restringida? Permisos necesarios",
         "checkedOnFirstUse": "se comprueba al usarla por primera vez",
         "optionalPermissionsMissing": "Conectado. Estado de los permisos de Stripe: {{warnings}}",
+        "autoPayUnverified": "El pago automático fuera de sesión no está verificado (payment_intent_write).",
         "autoPayUnavailable": "El cobro automático fuera de sesión no está disponible hasta que se verifique payment_intent_write."
       },
       "empty": {

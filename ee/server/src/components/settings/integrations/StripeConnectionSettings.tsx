@@ -49,6 +49,11 @@ interface PaymentConfigDisplay {
 
 export const StripeConnectionSettings: React.FC = () => {
   const { t } = useTranslation('msp/integrations');
+  const autoPayMessage = (status?: string) => {
+    if (status === 'unchecked') return t('integrations.stripe.form.autoPayUnverified', { defaultValue: 'Off-session auto-pay is unverified (payment_intent_write).' });
+    if (status === 'denied') return t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' });
+    return '';
+  };
   const [config, setConfig] = useState<PaymentConfigDisplay | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -118,9 +123,8 @@ export const StripeConnectionSettings: React.FC = () => {
       if (result.success && result.data) {
         if (result.data.unavailableCapabilities?.length) {
           const warnings = result.data.unavailableCapabilities.map((item) => `${item.capability}: ${item.permissionId}${item.status === 'unchecked' ? ` (${t('integrations.stripe.form.checkedOnFirstUse', { defaultValue: 'checked on first use' })})` : ''}`).join(', ');
-          const autoPay = result.data.unavailableCapabilities.some((item) => item.permissionId === 'payment_intent_write' && item.status === 'denied')
-            ? ` ${t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' })}` : '';
-          toast.error(`${t('integrations.stripe.toasts.optionalPermissionsMissing', { defaultValue: 'Connected. Stripe permission status: {{warnings}}', warnings })}${autoPay}`);
+          const autoPay = autoPayMessage(result.data.unavailableCapabilities.find((item) => item.permissionId === 'payment_intent_write')?.status);
+          toast.error(`${t('integrations.stripe.toasts.optionalPermissionsMissing', { defaultValue: 'Connected. Stripe permission status: {{warnings}}', warnings })} ${autoPay}`);
         } else if (result.data.webhookConfigured) {
           toast.success(t('integrations.stripe.toasts.connectedWithWebhook', { defaultValue: 'Stripe connected and webhooks configured automatically!' }));
         } else {
@@ -174,16 +178,14 @@ export const StripeConnectionSettings: React.FC = () => {
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
           `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`,
         ).join('; ');
-        const autoPay = result.data?.permissions?.payment_intent_write === 'denied'
-          ? t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' }) : '';
+        const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
         toast.success([result.data?.status || t('integrations.stripe.toasts.connectionSuccess', { defaultValue: 'Connection successful!' }), capabilities, autoPay].filter(Boolean).join(' — '));
       } else {
         console.error('Stripe test failed:', result.error);
         const capabilities = result.data?.capabilities?.map(({ capability, status, missingPermissions, uncheckedPermissions }) =>
           `${capability}: ${status}${missingPermissions.length ? ` (${missingPermissions.join(', ')})` : ''}${uncheckedPermissions.length ? ` (checked on first use: ${uncheckedPermissions.join(', ')})` : ''}`
         ).join('; ');
-        const autoPay = result.data?.permissions?.payment_intent_write === 'denied'
-          ? t('integrations.stripe.form.autoPayUnavailable', { defaultValue: 'Off-session auto-pay is unavailable until payment_intent_write is verified.' }) : '';
+        const autoPay = autoPayMessage(result.data?.permissions?.payment_intent_write);
         toast.error([result.error || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }), capabilities, autoPay].filter(Boolean).join(' — '));
       }
     } catch (error) {
