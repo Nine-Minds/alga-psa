@@ -1,12 +1,12 @@
 
  RUN  v4.1.12 /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/server
-      Running tests with seed "1798142799558"
+      Running tests with seed "1798147710964"
 
 Environment file path: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/.env.localtest
 Environment file path: /home/robert/alga-copies/feature-client-portal-ticket-search-a-pasted-ticket-numb/.env.localtest
- ✓ |node| src/test/unit/searchIdentifier.test.ts (6 tests) 8ms 14 MB heap used
+ ✓ |node| src/test/unit/searchIdentifier.test.ts (6 tests) 4ms 14 MB heap used
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  20:06:45
-   Duration  210ms (transform 54ms, setup 89ms, import 16ms, tests 8ms, environment 0ms)
+   Start at  21:28:36
+   Duration  203ms (transform 52ms, setup 89ms, import 11ms, tests 4ms, environment 0ms)

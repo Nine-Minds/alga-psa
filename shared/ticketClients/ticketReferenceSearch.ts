@@ -24,52 +24,52 @@ export function compactTicketReference(value: string): string {
 export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const text = rawQuery.trim();
   const normalized = text.replace(/\s*-\s*/g, '-');
-  const hasLeadingHash = normalized.startsWith('#');
   const ticketHash = /^ticket\s*#\s*/i;
-  // Keep this label boundary narrow: "Ticket North-..." can be a literal ID.
-  const namedTicketLabel = /^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i;
-  const bareNumericLabel = /^ticket\s+([\d\s-]+)$/i;
-  const isLiteralTicketNo = /^ticket\s+no[\s-]+\d/i.test(normalized);
-  const namedLabelMatch = isLiteralTicketNo ? null : normalized.match(namedTicketLabel);
-  const isTicketHash = ticketHash.test(normalized);
-  const isHashAfterNamedLabel = Boolean(namedLabelMatch && /^\s*#/.test(normalized.slice(namedLabelMatch[0].length)));
-  const isEmailLabel = isTicketHash || Boolean(namedLabelMatch);
-  const bareNumericMatch = normalized.match(bareNumericLabel);
-  const isLiteralTicketYearSerial = Boolean(bareNumericMatch && /^\d{11,}$/.test(compactTicketReference(bareNumericMatch[1])));
-  const isBareNumericLabel = Boolean(bareNumericMatch && !isLiteralTicketYearSerial);
+  const namedLabel = /^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i;
+  const bareTicket = /^ticket\s+(.+)$/i;
+  let payload = normalized;
+  let label: 'hash' | 'ticket-hash' | 'named' | 'bare-numeric' | 'none' = 'none';
 
-  // A bare Ticket word is a label only for numeric fragments. Before alphabetic
-  // identifiers, TICKET can be part of the actual stored number.
-  let identifierText = normalized;
-  if (isEmailLabel) identifierText = cleanSearchIdentifierQuery(normalized.replace(ticketHash, '').replace(namedTicketLabel, ''));
-  else if (hasLeadingHash) identifierText = cleanSearchIdentifierQuery(normalized);
-  else if (isBareNumericLabel) identifierText = normalized.replace(/^ticket\s+/i, '');
+  // The branches are exclusive: consume no more than one leading label.
+  if (ticketHash.test(normalized)) {
+    label = 'ticket-hash';
+    payload = normalized.replace(ticketHash, '');
+  } else if (normalized.startsWith('#')) {
+    label = 'hash';
+    payload = normalized.slice(1);
+  } else if (namedLabel.test(normalized)) {
+    // "Ticket No 2026-..." is a stored literal ticket number, while a hash
+    // after the named label marks the payload explicitly.
+    const namedPayload = normalized.replace(namedLabel, '');
+    if (/^ticket\s+(?:no|number)[\s-]+\d/i.test(normalized) && !/^[\s-]*#/i.test(namedPayload)) {
+      payload = normalized;
+    } else {
+      label = 'named';
+      payload = namedPayload;
+    }
+  } else if (bareTicket.test(normalized)) {
+    const barePayload = normalized.replace(/^ticket\s+/i, '');
+    if (/^\d[\d\s-]*$/.test(barePayload) && compactTicketReference(barePayload).length < 11) {
+      label = 'bare-numeric';
+      payload = barePayload;
+    }
+  }
 
-  const reference = compactTicketReference(identifierText);
-  // Preserve the whole unmarked input while also allowing the whitespace form
-  // "Ticket ALGA…" to resolve as an email-style label when no literal exists.
-  const literalReference = !hasLeadingHash
-    ? compactTicketReference(normalized)
-    : reference;
-  const bareTicketAlpha = !hasLeadingHash && !isEmailLabel && /^ticket\s+(alga[\s-]*\d)/i.exec(normalized);
-  const candidateReference = bareTicketAlpha
+  payload = cleanSearchIdentifierQuery(payload);
+  const reference = compactTicketReference(payload);
+  const isBareWhitespaceIdentifier = label === 'none' && /^ticket\s+.+$/i.test(normalized) && /[a-z]/i.test(normalized.replace(/^ticket\s+/i, ''));
+  const literalReference = isBareWhitespaceIdentifier ? compactTicketReference(normalized) : reference;
+  const candidateReference = isBareWhitespaceIdentifier
     ? compactTicketReference(normalized.replace(/^ticket\s+/i, ''))
     : reference;
-  const isHashMarked = hasLeadingHash || isTicketHash || isHashAfterNamedLabel;
-  const hashPayload = hasLeadingHash
-    ? normalized.slice(1)
-    : isTicketHash
-      ? normalized.replace(ticketHash, '')
-      : isHashAfterNamedLabel && namedLabelMatch
-        ? normalized.slice(namedLabelMatch[0].length).replace(/^\s*#\s*/, '')
-        : '';
-  const isHashMarkedNumeric = isHashMarked && /^\d[\d\s-]*$/.test(cleanSearchIdentifierQuery(hashPayload));
-  const isCompleteReference = /^(?:alga\d{11,}|(?!alga\d)[a-z]+\d+)$/i.test(candidateReference);
+  const isHashMarked = label === 'hash' || label === 'ticket-hash' || (label === 'named' && /^\s*#/.test(normalized.replace(namedLabel, '')));
+  const isHashMarkedNumeric = isHashMarked && /^\d+$/.test(reference);
+  const isCompleteReference = /[a-z]/i.test(candidateReference) && /\d/.test(candidateReference);
   return {
     text,
     reference: candidateReference,
     literalReference,
-    isExplicitLabel: hasLeadingHash || isEmailLabel || isBareNumericLabel,
+    isExplicitLabel: label !== 'none',
     isCompleteReference,
     isHashMarkedNumeric,
     isHashMarked,
@@ -99,7 +99,7 @@ export function resolveTicketNumberMatches(
   }
 
   const isIncompleteAlgaReference = /^alga\d{1,10}$/i.test(reference);
-  if (query.isCompleteReference || (query.isHashMarkedNumeric && !isIncompleteAlgaReference) || (query.isHashMarked && !isIncompleteAlgaReference)) {
+  if (query.isCompleteReference && !isIncompleteAlgaReference || query.isHashMarkedNumeric || (query.isHashMarked && !isIncompleteAlgaReference)) {
     return numbers.includes(reference) ? new Set([reference]) : new Set();
   }
   // Incomplete ALGA and numeric fragments stay incremental, including labeled forms.

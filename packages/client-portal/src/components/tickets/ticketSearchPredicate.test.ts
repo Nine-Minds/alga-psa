@@ -328,6 +328,46 @@ describe('buildTicketSearchPredicate', () => {
     }
   });
 
+  it('returns ABC123 identity for bare Ticket references across separators and rejects longer identities', () => {
+    const rows = [
+      { id: 'abc-short', title: 'Unrelated printer', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'abc-long', title: 'Unrelated VPN', ticket_number: 'ABC1234', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    for (const query of ['Ticket ABC123', 'Ticket ABC-123', 'Ticket ABC 123']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['abc-short']);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+  });
+
+  it('keeps explicit Ticket hash exact for short mixed references', () => {
+    const rows = [
+      { id: 'abc-short', title: 'Unrelated printer', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'abc-long', title: 'Unrelated VPN', ticket_number: 'ABC1234', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('Ticket #ABC123', rows)).map(({ id }) => id)).toEqual(['abc-short']);
+    expect(rows.slice(1).filter(buildTicketSearchPredicate('Ticket #ABC123', rows.slice(1))).map(({ id }) => id)).toEqual([]);
+  });
+
+  it('matches the named Ticket Number hash paste to the ALGA row by identity', () => {
+    const rows = [
+      { id: 'alga', title: 'Unrelated printer', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'lookalike', title: 'Unrelated VPN', ticket_number: 'ALGA-2026-00028260', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    expect(rows.filter(buildTicketSearchPredicate('Ticket Number #ALGA-2026-0002826', rows)).map(({ id }) => id)).toEqual(['alga']);
+  });
+
+  it('matches suffix-letter identifiers exactly while numeric fragments remain incremental', () => {
+    const rows = [
+      { id: 'suffix-a', title: 'Unrelated printer', ticket_number: 'TIC0002826-A', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'suffix-ab', title: 'Unrelated VPN', ticket_number: 'TIC0002826-AB', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    for (const query of ['TIC0002826-A', 'TIC0002826 A', 'TIC0002826A']) {
+      expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['suffix-a']);
+      expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+    expect(rows.filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['suffix-a', 'suffix-ab']);
+  });
+
   it('keeps TICKET NO complete references literal instead of matching numeric lookalikes', () => {
     const rows = [
       { id: 'literal', title: 'Unrelated printer', ticket_number: 'TICKET-NO-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
@@ -336,6 +376,29 @@ describe('buildTicketSearchPredicate', () => {
     for (const query of ['TICKET NO-2026-0002826', 'TICKET NO 2026 0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
       expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['literal']);
       expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+    }
+  });
+
+  it('keeps TICKET NO and TICKET NUMBER payloads bound to their literal identities', () => {
+    const cases = [
+      {
+        literal: 'TICKET-NO-2026-0002826',
+        queries: ['Ticket #TICKET NO-2026-0002826', 'Ticket #TICKET-NO-2026-0002826', 'Ticket #TICKETNO20260002826'],
+      },
+      {
+        literal: 'TICKET-NUMBER-2026-0002826',
+        queries: ['TICKET NUMBER-2026-0002826', 'TICKET-NUMBER-2026-0002826', 'TICKETNUMBER20260002826'],
+      },
+    ];
+    for (const { literal, queries } of cases) {
+      const rows = [
+        { id: 'literal', title: 'Unrelated printer', ticket_number: literal, status_name: 'Waiting', priority_name: 'Low' },
+        { id: 'numeric', title: 'Unrelated VPN', ticket_number: '2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
+      ];
+      for (const query of queries) {
+        expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['literal']);
+        expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
+      }
     }
   });
 
@@ -354,7 +417,7 @@ describe('buildTicketSearchPredicate', () => {
   it.each([
     ['Ticket 28A', '28A'],
     ['Ticket ABC123', 'ABC123'],
-  ])('does not treat %j as a label for a standalone ticket number', (query, ticket_number) => {
+  ])('resolves %j against its stripped candidate when no literal prefixed row exists', (query, ticket_number) => {
     const rows = [{
       id: 'unrelated',
       title: 'Different subject',
@@ -362,7 +425,7 @@ describe('buildTicketSearchPredicate', () => {
       status_name: 'Different status',
       priority_name: 'Different priority',
     }];
-    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual([]);
+    expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['unrelated']);
   });
 
   it.each([
@@ -464,6 +527,24 @@ describe('buildTicketSearchPredicate', () => {
     ];
     expect(rows.filter(buildTicketSearchPredicate('2826', rows)).map(({ id }) => id)).toEqual(['numeric', 'alga']);
     expect(rows.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', rows)).map(({ id }) => id)).toEqual(['alga']);
+  });
+
+  it('applies the full numeric overlap matrix through the portal predicate', () => {
+    const alga = { id: 'alga', title: 'Unrelated printer', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' };
+    const numeric = { id: 'numeric', title: 'Unrelated VPN', ticket_number: '2826', status_name: 'Escalated', priority_name: 'Urgent' };
+    const forms = ['', 'Ticket ', 'Ticket #'];
+    const spellings = ['2826', '28 26', '28-26'];
+    for (const prefix of forms) {
+      for (const digits of spellings) {
+        const query = `${prefix}${digits}`;
+        const oneRow = [alga];
+        const twoRows = [alga, numeric];
+        const expectedWithAlgaOnly = prefix === 'Ticket #' ? [] : ['alga'];
+        const expectedWithBoth = prefix === 'Ticket #' ? ['numeric'] : ['alga', 'numeric'];
+        expect(oneRow.filter(buildTicketSearchPredicate(query, oneRow)).map(({ id }) => id)).toEqual(expectedWithAlgaOnly);
+        expect(twoRows.filter(buildTicketSearchPredicate(query, twoRows)).map(({ id }) => id)).toEqual(expectedWithBoth);
+      }
+    }
   });
 
   it('uses exact matching for explicitly labeled numeric references', () => {
