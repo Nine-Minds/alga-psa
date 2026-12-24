@@ -1876,6 +1876,18 @@
       "moderate": "⟦Ḿȯḓḗřȧŧḗ⟧",
       "minor": "⟦Ḿīƞȯř⟧",
       "none": "⟦Ƞȯƞḗ⟧"
+    },
+    "activityTypes": {
+      "condition": "⟦Ƈȯƞḓīŧīȯƞ ȧŀḗřŧ⟧",
+      "deviceOffline": "⟦Ḓḗṽīƈḗ ȯƒƒŀīƞḗ⟧",
+      "monitor": "⟦Ḿȯƞīŧȯř ȧŀḗřŧ⟧",
+      "dattoAlert": "⟦Ḓȧŧŧȯ ȧŀḗřŧ⟧",
+      "tacticalRmmAlert": "⟦Ŧȧƈŧīƈȧŀ ŘḾḾ ȧŀḗřŧ⟧",
+      "levelAlert": "⟦Ȧŀḗřŧ ƒřȯḿ Ŀḗṽḗŀ.īȯ⟧",
+      "endpointOffline": "⟦Ḗƞḓƥȯīƞŧ ȯƒƒŀīƞḗ⟧",
+      "rebootRequired": "⟦Řḗƀȯȯŧ řḗʠŭīřḗḓ⟧",
+      "missingCriticalUpdates": "⟦Ḿīşşīƞɠ ƈřīŧīƈȧŀ ŭƥḓȧŧḗş⟧",
+      "criticalVulnerabilities": "⟦Ƈřīŧīƈȧŀ ṽŭŀƞḗřȧƀīŀīŧīḗş⟧"
     }
   },
   "actions": {

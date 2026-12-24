@@ -43,6 +43,11 @@ const automationId = (id: string) => ({ 'data-automation-id': id });
 
 export default function ExtensionSettings() {
   const { t } = useTranslation('msp/extensions');
+  const scheduleStatusLabels: Record<string, string> = {
+    success: t('settings.schedules.statuses.success'),
+    error: t('settings.schedules.statuses.error'),
+    skipped: t('settings.schedules.statuses.skipped'),
+  };
   const params = useParams();
   const extensionId = params?.id as string;
 
@@ -1004,7 +1009,7 @@ export default function ExtensionSettings() {
                                 {s.endpoint_method} {s.endpoint_path}
                               </div>
                               <div className="text-xs text-gray-500 truncate">
-                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: s.last_run_status }) : ''}
+                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: scheduleStatusLabels[s.last_run_status] ?? s.last_run_status }) : ''}
                               </div>
                             </>
                           )}

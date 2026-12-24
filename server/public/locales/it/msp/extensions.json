@@ -75,7 +75,12 @@
       "edit": "Modifica",
       "runNow": "Esegui ora",
       "delete": "Elimina",
-      "confirmDelete": "Eliminare questa pianificazione?"
+      "confirmDelete": "Eliminare questa pianificazione?",
+      "statuses": {
+        "success": "Riuscito",
+        "error": "Errore",
+        "skipped": "Ignorato"
+      }
     },
     "secrets": {
       "title": "Valori segreti",

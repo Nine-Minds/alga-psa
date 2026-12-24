@@ -75,7 +75,12 @@
       "edit": "Modifier",
       "runNow": "Exécuter maintenant",
       "delete": "Supprimer",
-      "confirmDelete": "Supprimer ce planning ?"
+      "confirmDelete": "Supprimer ce planning ?",
+      "statuses": {
+        "success": "Succès",
+        "error": "Erreur",
+        "skipped": "Ignoré"
+      }
     },
     "secrets": {
       "title": "Valeurs des secrets",

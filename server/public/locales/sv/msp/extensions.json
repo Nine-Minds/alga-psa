@@ -75,7 +75,12 @@
       "edit": "Redigera",
       "runNow": "Kör nu",
       "delete": "Radera",
-      "confirmDelete": "Radera det här schemat?"
+      "confirmDelete": "Radera det här schemat?",
+      "statuses": {
+        "success": "Lyckades",
+        "error": "Fel",
+        "skipped": "Överhoppad"
+      }
     },
     "secrets": {
       "title": "Hemliga värden",

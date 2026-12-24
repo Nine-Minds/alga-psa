@@ -67,6 +67,34 @@ function getSeverityClasses(severity: string): string {
 /**
  * Providers normalize into five stored severities; anything else is shown as received.
  */
+// The codes our own integrations write; other types come from the RMM vendor and are shown as sent.
+function getActivityTypeLabel(activityType: string | null | undefined, t: TFunction): string | undefined {
+  switch (activityType) {
+    case 'CONDITION':
+      return t('alerts.activityTypes.condition', { defaultValue: 'Condition alert' });
+    case 'DEVICE_OFFLINE':
+      return t('alerts.activityTypes.deviceOffline', { defaultValue: 'Device offline' });
+    case 'monitor':
+      return t('alerts.activityTypes.monitor', { defaultValue: 'Monitor alert' });
+    case 'datto_alert':
+      return t('alerts.activityTypes.dattoAlert', { defaultValue: 'Datto alert' });
+    case 'tacticalrmm_alert':
+      return t('alerts.activityTypes.tacticalRmmAlert', { defaultValue: 'Tactical RMM alert' });
+    case 'levelio_webhook':
+      return t('alerts.activityTypes.levelAlert', { defaultValue: 'Alert from Level.io' });
+    case 'ENDPOINT_OFFLINE':
+      return t('alerts.activityTypes.endpointOffline', { defaultValue: 'Endpoint offline' });
+    case 'REBOOT_REQUIRED':
+      return t('alerts.activityTypes.rebootRequired', { defaultValue: 'Reboot required' });
+    case 'MISSING_CRITICAL_UPDATES':
+      return t('alerts.activityTypes.missingCriticalUpdates', { defaultValue: 'Missing critical updates' });
+    case 'CRITICAL_VULNERABILITIES':
+      return t('alerts.activityTypes.criticalVulnerabilities', { defaultValue: 'Critical vulnerabilities' });
+    default:
+      return activityType?.replace(/_/g, ' ');
+  }
+}
+
 function getSeverityLabel(severity: string, t: TFunction): string {
   switch (severity?.toUpperCase()) {
     case 'CRITICAL':
@@ -250,7 +278,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         )}
                       </div>
                       <p className="text-sm font-medium text-gray-900 truncate">
-                        {alert.activity_type?.replace(/_/g, ' ')}
+                        {getActivityTypeLabel(alert.activity_type, t)}
                       </p>
                       {alert.message && (
                         <p className="text-sm text-gray-600 mt-1 line-clamp-2">

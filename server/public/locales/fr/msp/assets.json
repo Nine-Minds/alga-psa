@@ -1876,6 +1876,18 @@
       "moderate": "Modérée",
       "minor": "Mineure",
       "none": "Aucune"
+    },
+    "activityTypes": {
+      "condition": "Alerte de condition",
+      "deviceOffline": "Appareil hors ligne",
+      "monitor": "Alerte de surveillance",
+      "dattoAlert": "Alerte Datto",
+      "tacticalRmmAlert": "Alerte Tactical RMM",
+      "levelAlert": "Alerte de Level.io",
+      "endpointOffline": "Endpoint hors ligne",
+      "rebootRequired": "Redémarrage requis",
+      "missingCriticalUpdates": "Mises à jour critiques manquantes",
+      "criticalVulnerabilities": "Vulnérabilités critiques"
     }
   },
   "actions": {

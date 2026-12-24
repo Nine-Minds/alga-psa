@@ -1878,6 +1878,18 @@
       "moderate": "Średni",
       "minor": "Niski",
       "none": "Brak"
+    },
+    "activityTypes": {
+      "condition": "Alert warunku",
+      "deviceOffline": "Urządzenie offline",
+      "monitor": "Alert monitora",
+      "dattoAlert": "Alert Datto",
+      "tacticalRmmAlert": "Alert Tactical RMM",
+      "levelAlert": "Alert z Level.io",
+      "endpointOffline": "Punkt końcowy offline",
+      "rebootRequired": "Wymagany restart",
+      "missingCriticalUpdates": "Brakujące aktualizacje krytyczne",
+      "criticalVulnerabilities": "Podatności krytyczne"
     }
   },
   "actions": {

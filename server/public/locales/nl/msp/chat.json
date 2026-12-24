@@ -168,7 +168,15 @@
       "asset": "Assets",
       "user": "Gebruikers"
     },
-    "searching": "Zoeken..."
+    "searching": "Zoeken...",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Klant",
+      "contact": "Contact",
+      "project": "Project",
+      "asset": "Asset",
+      "user": "Gebruiker"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} AI-credits resterend",

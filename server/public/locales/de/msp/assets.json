@@ -1876,6 +1876,18 @@
       "moderate": "Mittel",
       "minor": "Gering",
       "none": "Keiner"
+    },
+    "activityTypes": {
+      "condition": "Zustandswarnung",
+      "deviceOffline": "Gerät offline",
+      "monitor": "Überwachungswarnung",
+      "dattoAlert": "Datto-Warnung",
+      "tacticalRmmAlert": "Tactical-RMM-Warnung",
+      "levelAlert": "Warnung von Level.io",
+      "endpointOffline": "Endpunkt offline",
+      "rebootRequired": "Neustart erforderlich",
+      "missingCriticalUpdates": "Fehlende kritische Updates",
+      "criticalVulnerabilities": "Kritische Schwachstellen"
     }
   },
   "actions": {

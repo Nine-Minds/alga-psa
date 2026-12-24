@@ -168,7 +168,15 @@
       "asset": "Bates",
       "user": "Gebruikers"
     },
-    "searching": "Soek tans…"
+    "searching": "Soek tans…",
+    "types": {
+      "ticket": "Ondersteuningskaartjie",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "project": "Projek",
+      "asset": "Bate",
+      "user": "Gebruiker"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "Oorblywende AI-krediete: {{credits}}",

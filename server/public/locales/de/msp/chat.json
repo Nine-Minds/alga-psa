@@ -168,7 +168,15 @@
       "asset": "Assets",
       "user": "Benutzer"
     },
-    "searching": "Suche..."
+    "searching": "Suche...",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Kunde",
+      "contact": "Kontakt",
+      "project": "Projekt",
+      "asset": "Asset",
+      "user": "Benutzer"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} KI-Credits verbleibend",

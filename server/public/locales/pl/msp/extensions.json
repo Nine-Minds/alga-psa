@@ -75,7 +75,12 @@
       "edit": "Edytuj",
       "runNow": "Uruchom teraz",
       "delete": "Usuń",
-      "confirmDelete": "Usunąć ten harmonogram?"
+      "confirmDelete": "Usunąć ten harmonogram?",
+      "statuses": {
+        "success": "Sukces",
+        "error": "Błąd",
+        "skipped": "Pominięto"
+      }
     },
     "secrets": {
       "title": "Wartości sekretów",

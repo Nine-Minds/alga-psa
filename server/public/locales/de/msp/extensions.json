@@ -75,7 +75,12 @@
       "edit": "Bearbeiten",
       "runNow": "Jetzt ausführen",
       "delete": "Löschen",
-      "confirmDelete": "Diesen Zeitplan löschen?"
+      "confirmDelete": "Diesen Zeitplan löschen?",
+      "statuses": {
+        "success": "Erfolgreich",
+        "error": "Fehler",
+        "skipped": "Übersprungen"
+      }
     },
     "secrets": {
       "title": "Geheime Werte",

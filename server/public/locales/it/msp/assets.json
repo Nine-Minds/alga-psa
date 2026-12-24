@@ -1876,6 +1876,18 @@
       "moderate": "Moderata",
       "minor": "Bassa",
       "none": "Nessuna"
+    },
+    "activityTypes": {
+      "condition": "Avviso di condizione",
+      "deviceOffline": "Dispositivo offline",
+      "monitor": "Avviso di monitoraggio",
+      "dattoAlert": "Avviso Datto",
+      "tacticalRmmAlert": "Avviso Tactical RMM",
+      "levelAlert": "Avviso da Level.io",
+      "endpointOffline": "Endpoint disconnesso",
+      "rebootRequired": "Riavvio necessario",
+      "missingCriticalUpdates": "Aggiornamenti critici mancanti",
+      "criticalVulnerabilities": "Vulnerabilità critiche"
     }
   },
   "actions": {

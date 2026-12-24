@@ -211,7 +211,14 @@
     "paidOn": "Pago em {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Ver PDF",
-    "noInvoices": "Nenhuma fatura encontrada"
+    "noInvoices": "Nenhuma fatura encontrada",
+    "statuses": {
+      "draft": "Rascunho",
+      "open": "Aberta",
+      "paid": "Paga",
+      "uncollectible": "Incobrável",
+      "void": "Anulada"
+    }
   },
   "dangerZone": {
     "title": "Zona de perigo",
@@ -327,7 +334,18 @@
     "retrying": "Tentando novamente...",
     "close": "Fechar",
     "previewFailed": "Falha ao carregar os detalhes da atualização",
-    "startFailed": "Falha ao iniciar a atualização"
+    "startFailed": "Falha ao iniciar a atualização",
+    "steps": {
+      "preflight": "Verificando o espaço de trabalho",
+      "backfillSeeds": "Adicionando dados padrão",
+      "rbacDelta": "Atualizando papéis e permissões",
+      "clientBackfill": "Atualizando clientes",
+      "slaParity": "Configurando os SLAs",
+      "coManaged": "Configurando o acesso cogerenciado",
+      "stripeSwap": "Atualizando a assinatura",
+      "flip": "Mudando para o AlgaPSA",
+      "verify": "Executando as verificações finais"
+    }
   },
   "downgradeDialog": {
     "title": "Downgrade para Solo",

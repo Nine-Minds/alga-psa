@@ -75,7 +75,12 @@
       "edit": "Editar",
       "runNow": "Corra agora",
       "delete": "Excluir",
-      "confirmDelete": "Excluir esta programação?"
+      "confirmDelete": "Excluir esta programação?",
+      "statuses": {
+        "success": "Sucesso",
+        "error": "Erro",
+        "skipped": "Ignorado"
+      }
     },
     "secrets": {
       "title": "Valores secretos",

@@ -88,6 +88,26 @@ type AccountManagementProps = {
 export default function AccountManagement({ selectedAddOn }: AccountManagementProps) {
   const { t } = useTranslation('msp/account');
   const { t: tLicensing } = useTranslation('msp/licensing');
+  // Keyed by Stripe's invoice statuses.
+  const invoiceStatusLabels: Record<string, string> = {
+    draft: t('invoices.statuses.draft'),
+    open: t('invoices.statuses.open'),
+    paid: t('invoices.statuses.paid'),
+    uncollectible: t('invoices.statuses.uncollectible'),
+    void: t('invoices.statuses.void'),
+  };
+  // Keyed by the upgrade workflows' step names.
+  const productUpgradeStepLabels: Record<string, string> = {
+    product_upgrade_preflight: t('productUpgrade.steps.preflight'),
+    product_upgrade_backfill_seeds: t('productUpgrade.steps.backfillSeeds'),
+    product_upgrade_rbac_delta: t('productUpgrade.steps.rbacDelta'),
+    product_upgrade_client_backfill: t('productUpgrade.steps.clientBackfill'),
+    product_upgrade_sla_parity: t('productUpgrade.steps.slaParity'),
+    product_upgrade_co_managed: t('productUpgrade.steps.coManaged'),
+    product_upgrade_stripe_swap: t('productUpgrade.steps.stripeSwap'),
+    product_upgrade_flip: t('productUpgrade.steps.flip'),
+    product_upgrade_verify: t('productUpgrade.steps.verify'),
+  };
   const formatAddOnDescription = useFormatAddOnDescription();
   const [loading, setLoading] = useState(true);
   const [licenseInfo, setLicenseInfo] = useState<ILicenseInfo | null>(null);
@@ -1638,7 +1658,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                       <p className="text-xs text-muted-foreground">
                         {invoice.paid_at
                           ? t('invoices.paidOn', { date: new Date(invoice.paid_at).toLocaleDateString() })
-                          : t('invoices.statusLine', { status: invoice.status })}
+                          : t('invoices.statusLine', { status: invoiceStatusLabels[invoice.status] ?? invoice.status })}
                       </p>
                     </div>
                     <div className="text-right">
@@ -2067,7 +2087,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <span className="text-muted-foreground">{t('productUpgrade.currentStepLabel')}</span>
                 <span className="font-medium">
                   {productUpgradeStatus.currentStep
-                    ? productUpgradeStatus.currentStep.replace(/^product_upgrade_/, '').replace(/_/g, ' ')
+                    ? productUpgradeStepLabels[productUpgradeStatus.currentStep] ?? t('productUpgrade.preparingStep')
                     : t('productUpgrade.preparingStep')}
                 </span>
               </div>

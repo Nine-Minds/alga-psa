@@ -211,7 +211,14 @@
     "paidOn": "Opłacono {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Wyświetl PDF",
-    "noInvoices": "Nie znaleziono faktur"
+    "noInvoices": "Nie znaleziono faktur",
+    "statuses": {
+      "draft": "Wersja robocza",
+      "open": "Otwarta",
+      "paid": "Opłacona",
+      "uncollectible": "Nieściągalna",
+      "void": "Unieważniona"
+    }
   },
   "dangerZone": {
     "title": "Strefa niebezpieczna",
@@ -327,7 +334,18 @@
     "retrying": "Ponawianie próby...",
     "close": "Zamknij",
     "previewFailed": "Nie udało się załadować szczegółów aktualizacji",
-    "startFailed": "Nie udało się rozpocząć aktualizacji"
+    "startFailed": "Nie udało się rozpocząć aktualizacji",
+    "steps": {
+      "preflight": "Sprawdzanie obszaru roboczego",
+      "backfillSeeds": "Dodawanie danych domyślnych",
+      "rbacDelta": "Aktualizowanie ról i uprawnień",
+      "clientBackfill": "Aktualizowanie klientów",
+      "slaParity": "Konfigurowanie umów SLA",
+      "coManaged": "Konfigurowanie dostępu współzarządzanego",
+      "stripeSwap": "Aktualizowanie subskrypcji",
+      "flip": "Przełączanie na AlgaPSA",
+      "verify": "Trwa końcowa weryfikacja"
+    }
   },
   "downgradeDialog": {
     "title": "Obniż do Solo",

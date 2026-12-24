@@ -211,7 +211,14 @@
     "paidOn": "Paid on {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "View PDF",
-    "noInvoices": "No invoices found"
+    "noInvoices": "No invoices found",
+    "statuses": {
+      "draft": "Draft",
+      "open": "Open",
+      "paid": "Paid",
+      "uncollectible": "Uncollectible",
+      "void": "Void"
+    }
   },
   "dangerZone": {
     "title": "Danger zone",
@@ -327,7 +334,18 @@
     "retrying": "Retrying...",
     "close": "Close",
     "previewFailed": "Failed to load upgrade details",
-    "startFailed": "Failed to start the upgrade"
+    "startFailed": "Failed to start the upgrade",
+    "steps": {
+      "preflight": "Checking the workspace",
+      "backfillSeeds": "Adding default data",
+      "rbacDelta": "Updating roles and permissions",
+      "clientBackfill": "Updating clients",
+      "slaParity": "Setting up SLAs",
+      "coManaged": "Setting up co-managed access",
+      "stripeSwap": "Updating the subscription",
+      "flip": "Switching to AlgaPSA",
+      "verify": "Running final checks"
+    }
   },
   "downgradeDialog": {
     "title": "Downgrade to Solo",

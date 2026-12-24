@@ -8,7 +8,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Search } from 'lucide-react';
 import { Chat } from './Chat';
 import { ChatMentionChip, type ChatMention } from './ChatMentionChip';
-import { ChatMentionPopup, type ChatMentionPopupHandle } from './ChatMentionPopup';
+import { ChatMentionPopup, MENTION_QUERY_PATTERN, mentionTypeLabel, type ChatMentionPopupHandle } from './ChatMentionPopup';
 import type { MentionableEntity } from '../../lib/chat-actions/searchEntitiesForMention';
 
 type QuickAskOverlayProps = {
@@ -101,11 +101,9 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
     const value = e.target.value;
     setDraft(value);
 
-    // Detect @mention query — allow spaces so ticket titles / client names work.
-    // Negative lookahead excludes already-confirmed mentions like "@Ticket: …".
     const cursorPos = e.target.selectionStart ?? value.length;
     const textBeforeCursor = value.slice(0, cursorPos);
-    const mentionMatch = textBeforeCursor.match(/(?:^|\s)@(?!\w+:\s)([^\n@]{0,60})$/);
+    const mentionMatch = textBeforeCursor.match(MENTION_QUERY_PATTERN);
     setMentionQuery(mentionMatch ? mentionMatch[1] : null);
   };
 
@@ -127,8 +125,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
         return;
       }
 
-      const typeLabel = entity.type.charAt(0).toUpperCase() + entity.type.slice(1);
-      const displayText = `@${typeLabel}: ${entity.displayName}`;
+      const displayText = `@${mentionTypeLabel(entity.type, t)}: ${entity.displayName}`;
 
       setMentions((prev) => [
         ...prev,
@@ -159,7 +156,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
 
       setMentionQuery(null);
     },
-    [mentions, draft],
+    [mentions, draft, t],
   );
 
   const handleMentionRemove = useCallback((mention: ChatMention) => {

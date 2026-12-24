@@ -1876,6 +1876,18 @@
       "moderate": "Gemiddeld",
       "minor": "Laag",
       "none": "Geen"
+    },
+    "activityTypes": {
+      "condition": "Conditiemelding",
+      "deviceOffline": "Apparaat offline",
+      "monitor": "Bewakingsmelding",
+      "dattoAlert": "Datto-melding",
+      "tacticalRmmAlert": "Tactical RMM-melding",
+      "levelAlert": "Melding van Level.io",
+      "endpointOffline": "Endpoint is offline",
+      "rebootRequired": "Herstart vereist",
+      "missingCriticalUpdates": "Ontbrekende kritieke updates",
+      "criticalVulnerabilities": "Kritieke kwetsbaarheden"
     }
   },
   "actions": {

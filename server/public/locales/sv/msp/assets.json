@@ -1876,6 +1876,18 @@
       "moderate": "Måttlig",
       "minor": "Mindre allvarlig",
       "none": "Ingen"
+    },
+    "activityTypes": {
+      "condition": "Villkorslarm",
+      "deviceOffline": "Enheten är offline",
+      "monitor": "Övervakningslarm",
+      "dattoAlert": "Datto-larm",
+      "tacticalRmmAlert": "Tactical RMM-larm",
+      "levelAlert": "Larm från Level.io",
+      "endpointOffline": "Slutpunkt offline",
+      "rebootRequired": "Omstart krävs",
+      "missingCriticalUpdates": "Saknade kritiska uppdateringar",
+      "criticalVulnerabilities": "Kritiska sårbarheter"
     }
   },
   "actions": {

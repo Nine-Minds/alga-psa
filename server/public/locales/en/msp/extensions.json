@@ -75,7 +75,12 @@
       "edit": "Edit",
       "runNow": "Run now",
       "delete": "Delete",
-      "confirmDelete": "Delete this schedule?"
+      "confirmDelete": "Delete this schedule?",
+      "statuses": {
+        "success": "Success",
+        "error": "Error",
+        "skipped": "Skipped"
+      }
     },
     "secrets": {
       "title": "Secret values",

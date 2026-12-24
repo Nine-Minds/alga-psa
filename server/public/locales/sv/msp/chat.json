@@ -168,7 +168,15 @@
       "asset": "Tillgångar",
       "user": "Användare"
     },
-    "searching": "Söker…"
+    "searching": "Söker…",
+    "types": {
+      "ticket": "Ärende",
+      "client": "Kund",
+      "contact": "Kontakt",
+      "project": "Projekt",
+      "asset": "Tillgång",
+      "user": "Användare"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} AI-krediter kvar",

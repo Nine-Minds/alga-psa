@@ -75,7 +75,12 @@
       "edit": "Bewerken",
       "runNow": "Nu uitvoeren",
       "delete": "Verwijderen",
-      "confirmDelete": "Dit schema verwijderen?"
+      "confirmDelete": "Dit schema verwijderen?",
+      "statuses": {
+        "success": "Geslaagd",
+        "error": "Fout",
+        "skipped": "Overgeslagen"
+      }
     },
     "secrets": {
       "title": "Geheime waarden",

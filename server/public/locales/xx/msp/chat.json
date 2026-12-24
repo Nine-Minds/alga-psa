@@ -168,7 +168,15 @@
       "asset": "⟦Ȧşşḗŧş⟧",
       "user": "⟦Ŭşḗřş⟧"
     },
-    "searching": "⟦Şḗȧřƈħīƞɠ…⟧"
+    "searching": "⟦Şḗȧřƈħīƞɠ…⟧",
+    "types": {
+      "ticket": "⟦Ŧīƈķḗŧ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
+      "project": "⟦Ƥřȯĵḗƈŧ⟧",
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "user": "⟦Ŭşḗř⟧"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "⟦{{credits}} ȦĪ ƈřḗḓīŧş řḗḿȧīƞīƞɠ⟧",

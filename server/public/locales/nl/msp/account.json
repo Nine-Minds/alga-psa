@@ -211,7 +211,14 @@
     "paidOn": "Betaald op {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "PDF bekijken",
-    "noInvoices": "Geen facturen gevonden"
+    "noInvoices": "Geen facturen gevonden",
+    "statuses": {
+      "draft": "Concept",
+      "open": "Open",
+      "paid": "Betaald",
+      "uncollectible": "Oninbaar",
+      "void": "Gestorneerd"
+    }
   },
   "dangerZone": {
     "title": "Gevarenzone",
@@ -327,7 +334,18 @@
     "retrying": "Opnieuw proberen...",
     "close": "Sluiten",
     "previewFailed": "Upgradedetails konden niet worden geladen",
-    "startFailed": "Upgrade kon niet worden gestart"
+    "startFailed": "Upgrade kon niet worden gestart",
+    "steps": {
+      "preflight": "Werkruimte controleren",
+      "backfillSeeds": "Standaardgegevens toevoegen",
+      "rbacDelta": "Rollen en machtigingen bijwerken",
+      "clientBackfill": "Klanten bijwerken",
+      "slaParity": "SLA’s instellen",
+      "coManaged": "Toegang voor gezamenlijk beheer instellen",
+      "stripeSwap": "Abonnement bijwerken",
+      "flip": "Overschakelen naar AlgaPSA",
+      "verify": "Laatste controles uitvoeren"
+    }
   },
   "downgradeDialog": {
     "title": "Downgraden naar Solo",

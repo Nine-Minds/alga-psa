@@ -75,7 +75,12 @@
       "edit": "Wysig",
       "runNow": "Voer nou uit",
       "delete": "Skrap",
-      "confirmDelete": "Wil u hierdie skedule skrap?"
+      "confirmDelete": "Wil u hierdie skedule skrap?",
+      "statuses": {
+        "success": "Sukses",
+        "error": "Fout",
+        "skipped": "Oorgeslaan"
+      }
     },
     "secrets": {
       "title": "Geheime waardes",

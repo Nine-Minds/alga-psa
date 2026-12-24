@@ -211,7 +211,14 @@
     "paidOn": "Betaal op {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Bekyk PDF",
-    "noInvoices": "Geen fakture gevind nie"
+    "noInvoices": "Geen fakture gevind nie",
+    "statuses": {
+      "draft": "Konsep",
+      "open": "Oop",
+      "paid": "Betaal",
+      "uncollectible": "Oninbaar",
+      "void": "Ongeldig"
+    }
   },
   "dangerZone": {
     "title": "Gevaarsone",
@@ -327,7 +334,18 @@
     "retrying": "Probeer tans weer...",
     "close": "Sluit",
     "previewFailed": "Die opgraderingsbesonderhede kon nie gelaai word nie.",
-    "startFailed": "Die opgradering kon nie begin word nie."
+    "startFailed": "Die opgradering kon nie begin word nie.",
+    "steps": {
+      "preflight": "Werkruimte word nagegaan",
+      "backfillSeeds": "Verstekdata word bygevoeg",
+      "rbacDelta": "Rolle en toestemmings word bygewerk",
+      "clientBackfill": "Kliënte word bygewerk",
+      "slaParity": "SLA’s word opgestel",
+      "coManaged": "Toegang vir gesamentlike bestuur word opgestel",
+      "stripeSwap": "Intekening word bygewerk",
+      "flip": "Skakel oor na AlgaPSA",
+      "verify": "Finale kontroles word uitgevoer"
+    }
   },
   "downgradeDialog": {
     "title": "Gradeer na Solo af",

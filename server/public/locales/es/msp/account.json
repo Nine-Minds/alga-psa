@@ -211,7 +211,14 @@
     "paidOn": "Pagado el {{date}}",
     "statusLine": "Estado: {{status}}",
     "viewPdf": "Ver PDF",
-    "noInvoices": "No se encontraron facturas"
+    "noInvoices": "No se encontraron facturas",
+    "statuses": {
+      "draft": "Borrador",
+      "open": "Abierta",
+      "paid": "Pagada",
+      "uncollectible": "Incobrable",
+      "void": "Anulada"
+    }
   },
   "dangerZone": {
     "title": "Zona de peligro",
@@ -327,7 +334,18 @@
     "retrying": "Volviendo a intentar...",
     "close": "Cerrar",
     "previewFailed": "Error al cargar los detalles de la mejora",
-    "startFailed": "Error al iniciar la mejora"
+    "startFailed": "Error al iniciar la mejora",
+    "steps": {
+      "preflight": "Verificando el espacio de trabajo",
+      "backfillSeeds": "Agregando datos predeterminados",
+      "rbacDelta": "Actualizando roles y permisos",
+      "clientBackfill": "Actualizando clientes",
+      "slaParity": "Configurando los SLA",
+      "coManaged": "Configurando el acceso cogestionado",
+      "stripeSwap": "Actualizando la suscripción",
+      "flip": "Cambiando a AlgaPSA",
+      "verify": "Realizando las verificaciones finales"
+    }
   },
   "downgradeDialog": {
     "title": "Degradar a Solo",

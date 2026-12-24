@@ -172,7 +172,15 @@
       "asset": "Zasoby",
       "user": "Użytkownicy"
     },
-    "searching": "Wyszukiwanie..."
+    "searching": "Wyszukiwanie...",
+    "types": {
+      "ticket": "Zgłoszenie",
+      "client": "Klient",
+      "contact": "Kontakt",
+      "project": "Projekt",
+      "asset": "Zasób",
+      "user": "Użytkownik"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "Pozostało {{credits}} kredytów AI",

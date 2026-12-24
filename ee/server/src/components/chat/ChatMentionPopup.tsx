@@ -13,6 +13,7 @@ import {
   type MentionableEntityType,
   type MentionSearchResults,
 } from '../../lib/chat-actions/searchEntitiesForMention';
+import type { TFunction } from 'i18next';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const typeIcons: Record<MentionableEntityType, React.ElementType> = {
@@ -43,6 +44,30 @@ interface ChatMentionPopupProps {
   onDismiss: () => void;
   placement?: 'above' | 'below';
 }
+
+/** The word a confirmed mention starts with ("@Ticket: …"). One word each: MENTION_QUERY_PATTERN relies on it. */
+export function mentionTypeLabel(type: MentionableEntityType, t: TFunction): string {
+  switch (type) {
+    case 'ticket':
+      return t('mention.types.ticket', { defaultValue: 'Ticket' });
+    case 'client':
+      return t('mention.types.client', { defaultValue: 'Client' });
+    case 'contact':
+      return t('mention.types.contact', { defaultValue: 'Contact' });
+    case 'project':
+      return t('mention.types.project', { defaultValue: 'Project' });
+    case 'asset':
+      return t('mention.types.asset', { defaultValue: 'Asset' });
+    case 'user':
+      return t('mention.types.user', { defaultValue: 'User' });
+  }
+}
+
+/**
+ * The @query before the cursor. Spaces are allowed so ticket titles and client names work; the
+ * negative lookahead leaves out already confirmed mentions like "@Ticket: …" in any language.
+ */
+export const MENTION_QUERY_PATTERN = /(?:^|\s)@(?![\p{L}\p{N}_]+:\s)([^\n@]{0,60})$/u;
 
 export const ChatMentionPopup = forwardRef<ChatMentionPopupHandle, ChatMentionPopupProps>(
   function ChatMentionPopup({ query, onSelect, onDismiss, placement = 'above' }, ref) {

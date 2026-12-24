@@ -1876,6 +1876,18 @@
       "moderate": "Moderate",
       "minor": "Minor",
       "none": "None"
+    },
+    "activityTypes": {
+      "condition": "Condition alert",
+      "deviceOffline": "Device offline",
+      "monitor": "Monitor alert",
+      "dattoAlert": "Datto alert",
+      "tacticalRmmAlert": "Tactical RMM alert",
+      "levelAlert": "Alert from Level.io",
+      "endpointOffline": "Endpoint offline",
+      "rebootRequired": "Reboot required",
+      "missingCriticalUpdates": "Missing critical updates",
+      "criticalVulnerabilities": "Critical vulnerabilities"
     }
   },
   "actions": {

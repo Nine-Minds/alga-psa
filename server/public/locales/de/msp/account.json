@@ -211,7 +211,14 @@
     "paidOn": "Bezahlt am {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "PDF anzeigen",
-    "noInvoices": "Keine Rechnungen gefunden"
+    "noInvoices": "Keine Rechnungen gefunden",
+    "statuses": {
+      "draft": "Entwurf",
+      "open": "Offen",
+      "paid": "Bezahlt",
+      "uncollectible": "Uneinbringlich",
+      "void": "Storniert"
+    }
   },
   "dangerZone": {
     "title": "Gefahrenzone",
@@ -327,7 +334,18 @@
     "retrying": "Erneuter Versuch...",
     "close": "Schließen",
     "previewFailed": "Upgrade-Details konnten nicht geladen werden",
-    "startFailed": "Upgrade konnte nicht gestartet werden"
+    "startFailed": "Upgrade konnte nicht gestartet werden",
+    "steps": {
+      "preflight": "Arbeitsbereich wird geprüft",
+      "backfillSeeds": "Standarddaten werden hinzugefügt",
+      "rbacDelta": "Rollen und Berechtigungen werden aktualisiert",
+      "clientBackfill": "Kunden werden aktualisiert",
+      "slaParity": "SLAs werden eingerichtet",
+      "coManaged": "Co-Managed-Zugriff wird eingerichtet",
+      "stripeSwap": "Abonnement wird aktualisiert",
+      "flip": "Umstellung auf AlgaPSA",
+      "verify": "Abschließende Prüfungen laufen"
+    }
   },
   "downgradeDialog": {
     "title": "Auf Solo herabstufen",

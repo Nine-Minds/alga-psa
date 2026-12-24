@@ -22,10 +22,10 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 
 import { AssetAlertsSection } from '../../components/assets/AssetAlertsSection';
 
-const alert = (alert_id: string, severity: string) => ({
+const alert = (alert_id: string, severity: string, activity_type = 'CONDITION_TRIGGERED') => ({
   alert_id,
   severity,
-  activity_type: 'CONDITION_TRIGGERED',
+  activity_type,
   status: 'active',
   triggered_at: '2026-12-01T00:00:00.000Z',
 });
@@ -43,5 +43,17 @@ describe('AssetAlertsSection severity labels', () => {
     expect(await screen.findByText('Kritisch')).toBeTruthy();
     expect(screen.getByText('Schwerwiegend')).toBeTruthy();
     expect(screen.getByText('vendor-level')).toBeTruthy();
+  });
+
+  it('translates the alert types our integrations write and keeps a vendor type readable', async () => {
+    getAssetAlerts.mockResolvedValue({
+      success: true,
+      alerts: [alert('1', 'minor', 'DEVICE_OFFLINE'), alert('2', 'minor', 'datto_alert'), alert('3', 'minor', 'VENDOR_TYPE')],
+    });
+    render(<AssetAlertsSection asset={{ asset_id: 'a', rmm_provider: 'ninjaone', rmm_device_id: 'd' } as any} />);
+
+    expect(await screen.findByText('Gerät offline')).toBeTruthy();
+    expect(screen.getByText('Datto-Warnung')).toBeTruthy();
+    expect(screen.getByText('VENDOR TYPE')).toBeTruthy();
   });
 });

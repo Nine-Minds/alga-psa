@@ -211,7 +211,14 @@
     "paidOn": "Payée le {{date}}",
     "statusLine": "Statut : {{status}}",
     "viewPdf": "Voir le PDF",
-    "noInvoices": "Aucune facture trouvée"
+    "noInvoices": "Aucune facture trouvée",
+    "statuses": {
+      "draft": "Brouillon",
+      "open": "Ouverte",
+      "paid": "Payée",
+      "uncollectible": "Irrécouvrable",
+      "void": "Annulée"
+    }
   },
   "dangerZone": {
     "title": "Zone de danger",
@@ -327,7 +334,18 @@
     "retrying": "Nouvelle tentative...",
     "close": "Fermer",
     "previewFailed": "Échec du chargement des détails de la mise à niveau",
-    "startFailed": "Échec du démarrage de la mise à niveau"
+    "startFailed": "Échec du démarrage de la mise à niveau",
+    "steps": {
+      "preflight": "Vérification de l’espace de travail",
+      "backfillSeeds": "Ajout des données par défaut",
+      "rbacDelta": "Mise à jour des rôles et des autorisations",
+      "clientBackfill": "Mise à jour des clients",
+      "slaParity": "Configuration des SLA",
+      "coManaged": "Configuration de l’accès cogéré",
+      "stripeSwap": "Mise à jour de l’abonnement",
+      "flip": "Passage à AlgaPSA",
+      "verify": "Vérifications finales en cours"
+    }
   },
   "downgradeDialog": {
     "title": "Rétrograder vers Solo",

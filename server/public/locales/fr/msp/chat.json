@@ -168,7 +168,15 @@
       "asset": "Actifs",
       "user": "Utilisateurs"
     },
-    "searching": "Recherche..."
+    "searching": "Recherche...",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "contact": "Contact",
+      "project": "Projet",
+      "asset": "Actif",
+      "user": "Utilisateur"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} crédits IA restants",

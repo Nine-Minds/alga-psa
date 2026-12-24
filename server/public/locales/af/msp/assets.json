@@ -1876,6 +1876,18 @@
       "moderate": "Matig",
       "minor": "Gering",
       "none": "Geen"
+    },
+    "activityTypes": {
+      "condition": "Toestandwaarskuwing",
+      "deviceOffline": "Toestel vanlyn",
+      "monitor": "Monitorwaarskuwing",
+      "dattoAlert": "Datto-waarskuwing",
+      "tacticalRmmAlert": "Tactical RMM-waarskuwing",
+      "levelAlert": "Waarskuwing van Level.io",
+      "endpointOffline": "Eindpunt vanlyn",
+      "rebootRequired": "Herbegin vereis",
+      "missingCriticalUpdates": "Kritieke bywerkings ontbreek",
+      "criticalVulnerabilities": "Kritieke kwesbaarhede"
     }
   },
   "actions": {
