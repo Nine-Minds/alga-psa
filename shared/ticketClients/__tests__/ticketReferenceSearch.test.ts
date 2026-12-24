@@ -24,6 +24,15 @@ describe('ticketReferenceSearch', () => {
     expect([...resolveTicketNumberMatches(['ALGA-2026-0002826', 'TICKET-NO-ALGA-2026-0002826'], parseTicketSearchQuery('Ticket No. #ALGA-2026-0002826'))]).toEqual(['alga20260002826']);
   });
 
+  it('prefers only undotted named labels over their stripped payload', () => {
+    const rows = ['ABC123', 'TICKET-NO-ABC123'];
+    expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery('Ticket No ABC123'))]).toEqual(['ticketnoabc123']);
+    expect([...resolveTicketNumberMatches(['ABC123'], parseTicketSearchQuery('Ticket No ABC123'))]).toEqual(['abc123']);
+    for (const query of ['Ticket No. ABC123', 'Ticket Number. ABC123', 'Ticket: ABC123']) {
+      expect([...resolveTicketNumberMatches(rows, parseTicketSearchQuery(query))]).toEqual(['abc123']);
+    }
+  });
+
   it.each(['TICKET NORTH-2026-0002826', 'TICKET-NORTH-2026-0002826', 'TICKETNORTH20260002826'])(
     'keeps literal TICKET NORTH identity for %j', (queryText) => {
       const query = parseTicketSearchQuery(queryText);

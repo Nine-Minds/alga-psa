@@ -48,6 +48,19 @@ describe('buildTicketSearchPredicate', () => {
     expect(run([standalone, literal], 'Ticket No. #ALGA-2026-0002826')).toEqual(['alga']);
   });
 
+  it('prefers literal only for undotted Ticket No and Number labels', () => {
+    const rows = [
+      { id: 'payload', title: 'Printer', ticket_number: 'ABC123', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'literal', title: 'VPN', ticket_number: 'TICKET-NO-ABC123', status_name: 'Open', priority_name: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows, query: string) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
+    expect(run(rows, 'Ticket No ABC123')).toEqual(['literal']);
+    expect(run([rows[0]], 'Ticket No ABC123')).toEqual(['payload']);
+    for (const query of ['Ticket No. ABC123', 'Ticket Number. ABC123', 'Ticket: ABC123']) {
+      expect(run(rows, query)).toEqual(['payload']);
+    }
+  });
+
   it.each(['TICKET NORTH-2026-0002826', 'TICKET-NORTH-2026-0002826', 'TICKETNORTH20260002826'])(
     'selects literal TICKET NORTH row identity for %j', (query) => {
       const rows = [

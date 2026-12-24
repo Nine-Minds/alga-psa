@@ -62,7 +62,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   payload = cleanSearchIdentifierQuery(payload);
   const reference = compactTicketReference(payload);
   const isBareWhitespaceIdentifier = label === 'none' && /^ticket\s+.+$/i.test(normalized) && /[a-z]/i.test(normalized.replace(/^ticket\s+/i, ''));
-  const isUnhashedNamedLabel = label === 'named' && !/^\s*#/.test(normalized.replace(namedLabel, ''));
+  const isUnhashedNamedLabel = label === 'named' && /^ticket\s+(?:no|number)\s+\S/i.test(normalized) && !/^\s*#/.test(normalized.replace(namedLabel, ''));
   const literalReference = isBareWhitespaceIdentifier || isUnhashedNamedLabel ? compactTicketReference(normalized) : reference;
   const candidateReference = isBareWhitespaceIdentifier
     ? compactTicketReference(normalized.replace(/^ticket\s+/i, ''))
