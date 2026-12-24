@@ -800,7 +800,8 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   }
 
   const billingCases = (['payment', 'return', 'dispute', 'legacy', 'cash'] as const).flatMap(kind => [
-    'amount', 'status', 'currency_code', 'invoice_id', 'client_id', 'type', 'currency', 'correction_kind', 'algapay_delegation_id',
+    'amount', 'status', 'currency_code', 'invoice_id', 'client_id', 'billing_profile_id', 'type', 'currency',
+    'correction_kind', 'algapay_delegation_id',
     'algapay_payment_id', 'algapay_transaction_id', 'algapay_allocation_id',
     ...(kind === 'payment' ? ['gross_amount_minor'] : ['algapay_original_payment_id', 'algapay_original_transaction_id']),
     ...(kind === 'dispute' ? ['algapay_dispute_id', 'dispute_outcome'] : []),
@@ -820,6 +821,11 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       if (kind === 'cash') await linkRepayment(f, refund, 4000, command);
       else await recordRefundBillingTransaction(f, refund, f.ids, 4000);
     }
+    const [otherProfile] = field === 'billing_profile_id'
+      ? await f.db.table('client_billing_profiles').insert({
+        tenant: f.tenant, client_id: f.clientId, name: 'Another profile for the same client',
+      }).returning('billing_profile_id')
+      : [];
     const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
     const before = success(await quote());
     expect(before.capacity.payment.remaining).toBe(payment ? 50000 : 46000);
@@ -831,6 +837,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     if (payment) expect(row.metadata.gross_amount_minor).toBe(50000);
     const billing = f.db.table('transactions').where({ transaction_id: row.transaction_id });
     const columns: Record<string, unknown> = {
+      billing_profile_id: otherProfile?.billing_profile_id,
       invoice_id: field === 'invoice_id' ? (await addInvoiceOnConnection(f)).otherInvoice : undefined,
       client_id: field === 'client_id' ? await createClient(trx, f.tenant, 'Different client') : undefined,
       amount: payment ? 40000 : -2000, status: 'failed', currency_code: 'EUR',
@@ -844,6 +851,11 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const value = columns[field] ?? { ...row.metadata, [field]: metadata[field] ?? randomUUID() };
     expect(await billing.clone().update({ [column]: value })).toBe(1);
     expectUnresolvedEvidence(await quote());
+    if (field === 'billing_profile_id') {
+      // Both an omitted historical profile and an explicit match are valid.
+      await billing.clone().update({ billing_profile_id: row.billing_profile_id === null ? f.profile : null });
+      expect(success(await quote())).toEqual(before);
+    }
     await billing.update({ [column]: row[column] });
     expect(success(await quote())).toEqual(before);
   });

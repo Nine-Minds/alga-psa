@@ -181,6 +181,7 @@ interface BillingRecord {
   transaction_id: string;
   invoice_id: string;
   client_id: string;
+  billing_profile_id: string | null;
   currency_code: string;
   type: string;
   status: string;
@@ -202,14 +203,14 @@ async function billingCandidates(
 ): Promise<BillingRecord[]> {
   const rows = await db.table('transactions')
     .where(query => query.where({ invoice_id: invoiceId }).orWhereIn('transaction_id', [...cashTransactions.keys()]))
-    .select('tenant', 'transaction_id', 'invoice_id', 'client_id', 'currency_code', 'type', 'status', 'amount', 'metadata');
+    .select('tenant', 'transaction_id', 'invoice_id', 'client_id', 'billing_profile_id', 'currency_code', 'type', 'status', 'amount', 'metadata');
   requireEvidence([...cashTransactions.keys()].every(id => rows.some(row => row.transaction_id === id)),
     'Reconcile a missing cash reversal transaction.');
   return rows;
 }
 
 function validateBillingPosting(
-  row: BillingRecord, posting: BillingPosting, clientId: string, currency: string, direct: boolean,
+  row: BillingRecord, posting: BillingPosting, clientId: string, profileId: string, currency: string, direct: boolean,
 ) {
   const { source, reversal, transaction, refundIds } = posting;
   const metadata = row.metadata;
@@ -233,6 +234,7 @@ function validateBillingPosting(
   const exactPair = metadata?.algapay_transaction_id === applied.transactionId
     && metadata.algapay_allocation_id === applied.allocationId;
   requireEvidence(row.tenant === transaction.tenant && row.invoice_id === source.invoiceId && row.client_id === clientId
+    && (row.billing_profile_id === null || row.billing_profile_id === profileId)
     && row.currency_code === currency && row.type === (reversal ? 'payment_reversal' : 'payment')
     && row.status === 'completed' && minor(row.amount, 'billing posting', amount) === amount
     && metadata?.algapay_connection_id === source.connectionId && (!direct || exactPair)
@@ -251,7 +253,7 @@ function validateBillingPosting(
 
 function reconcileBillingPostings(
   rows: readonly BillingRecord[], postings: readonly BillingPosting[], cashTransactions: ReadonlyMap<string, PostedReversal>,
-  ownership: Ownership, clientId: string, currency: string,
+  ownership: Ownership, clientId: string, profileId: string, currency: string,
 ) {
   const unmatched: SettlementEvidence[] = [];
   const refundClaims = new Map<AlgapayTransactionIdentityRow, { id: string; exactPair: boolean }>();
@@ -284,7 +286,7 @@ function reconcileBillingPostings(
     requireEvidence(owners.every(owner => owner.source === original) && matches.length === 1,
       'Reconcile conflicting or ambiguous billing posting identities.');
     const [posting] = matches;
-    const claim = validateBillingPosting(row, posting, clientId, currency, !!direct);
+    const claim = validateBillingPosting(row, posting, clientId, profileId, currency, !!direct);
     if (claim) {
       const prior = refundClaims.get(posting.transaction);
       requireEvidence(!prior || prior.id === claim.id, 'Reconcile conflicting billing refund identities.');
@@ -898,7 +900,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   ]);
   const billing = await billingCandidates(db, invoiceId, ledger.cashTransactions);
   const { unmatched, refundClaims } = reconcileBillingPostings(
-    billing, billingPostings, ledger.cashTransactions, ownership, clientId, currency,
+    billing, billingPostings, ledger.cashTransactions, ownership, clientId, profileId, currency,
   );
   const postedRefundIds = new Map<AlgapayTransactionIdentityRow, string>();
   for (const { transaction: txn, refundIds: ids } of billingPostings) {
