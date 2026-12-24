@@ -248,7 +248,7 @@ export function InvoiceCopyRecipientsField({
         </div>
       )}
 
-      {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
 
       {adding ? (
         <div className="flex gap-2">

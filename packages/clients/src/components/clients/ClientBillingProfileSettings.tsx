@@ -399,7 +399,7 @@ export function ClientBillingProfileSettings({
               <Label htmlFor="profile-no-invoice-copies">
                 {t('clientBillingProfileSettings.noInvoiceCopies', { defaultValue: 'Do not send copies for this profile' })}
               </Label>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('clientBillingProfileSettings.noInvoiceCopiesHint', {
                   defaultValue: 'Invoices on this profile go only to their main recipient. Saving clears the list for this profile.',
                 })}
