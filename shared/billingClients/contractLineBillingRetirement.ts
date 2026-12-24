@@ -5,6 +5,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { lockTenantBilling } from './billingMutationLock';
 
 /** `cancel_reason` that lets a reactivated line take its scheduled block back. */
 export const CONTRACT_LINE_DEACTIVATED_REASON = 'Contract line deactivated';
@@ -33,14 +34,15 @@ export async function cancelScheduledIssuances(
 }
 
 /**
- * Call after writing `is_active = false`, in the same transaction and under the
- * billing lock. Billed periods and issued blocks are history and stay.
+ * Call after writing `is_active = false`, in the same transaction. Billed
+ * periods and issued blocks are history and stay.
  */
 export async function retireContractLineBilling(
   trx: Knex.Transaction,
   tenant: string,
   contractLineId: string,
 ): Promise<void> {
+  await lockTenantBilling(trx, tenant);
   const db = tenantDb(trx, tenant);
   await db.table('recurring_service_periods')
     .where({ obligation_id: contractLineId })

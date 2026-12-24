@@ -178,7 +178,11 @@ const dbMocks = vi.hoisted(() => {
       throw new Error(`relation "${normalizedTableName}" does not exist`);
     }
 
-    return createQueryBuilder(rowsByTable[normalizedTableName] ?? []);
+    const rows = rowsByTable[normalizedTableName] ?? [];
+    // These rows stand for periods joined to their contract line, which is active unless a test says otherwise.
+    return createQueryBuilder(normalizedTableName === 'recurring_service_periods'
+      ? rows.map((row) => ({ is_active: true, ...row }))
+      : rows);
   }) as any;
   trx.raw = vi.fn((sql: string) => sql);
 
