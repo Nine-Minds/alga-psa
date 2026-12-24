@@ -33,6 +33,7 @@ export async function isPeriodAlreadyInvoiced(
   tenant: string,
   contractLineId: string,
   period: InvoicedPeriod,
+  clientId?: string | null,
 ): Promise<boolean> {
   if (!contractLineId || !period?.start || !period?.end) {
     return false;
@@ -40,16 +41,27 @@ export async function isPeriodAlreadyInvoiced(
 
   const db = tenantDb(trx, tenant);
 
-  const recurringRow = await db
+  const recurringQuery = db
     .table("recurring_service_periods")
     .whereNotNull("invoice_id")
     // A cadence prepaid block fee is its own advance stream of the line: its invoiced period says
     // nothing about the line's hourly time, which a price change still reprices.
     .whereNot("charge_family", "prepaid_block")
     .where("service_period_start", "<", period.end)
-    .where("service_period_end", ">=", period.start)
-    .where("obligation_id", contractLineId)
-    .first();
+    .where("service_period_end", ">", period.start)
+    .where("obligation_id", contractLineId);
+  // A contract may serve more than one client. An invoice for one assignment
+  // must not make the other assignment's period look already billed.
+  if (clientId) {
+    recurringQuery.whereExists(function invoicedForClient() {
+      this.select(1)
+        .from("invoices as inv")
+        .whereRaw("inv.invoice_id = recurring_service_periods.invoice_id")
+        .whereRaw("inv.tenant = recurring_service_periods.tenant")
+        .where("inv.client_id", clientId);
+    });
+  }
+  const recurringRow = await recurringQuery.first();
 
   if (recurringRow) {
     return true;
@@ -66,11 +78,23 @@ export async function isPeriodAlreadyInvoiced(
     "iid.config_id",
     "clsc.config_id",
   );
-  const chargeDetail = await chargeDetailQuery
+  chargeDetailQuery
     .where("clsc.contract_line_id", contractLineId)
     .where("iid.service_period_start", "<", period.end)
-    .where("iid.service_period_end", ">", period.start)
-    .first("iid.item_detail_id");
+    .where("iid.service_period_end", ">", period.start);
+  if (clientId) {
+    chargeDetailQuery.whereExists(function chargeInvoicedForClient() {
+      this.select(1)
+        .from("invoice_charges as ic")
+        .join("invoices as inv", function joinInvoice() {
+          this.on("inv.invoice_id", "=", "ic.invoice_id").andOn("inv.tenant", "=", "ic.tenant");
+        })
+        .whereRaw("ic.item_id = iid.item_id")
+        .whereRaw("ic.tenant = iid.tenant")
+        .where("inv.client_id", clientId);
+    });
+  }
+  const chargeDetail = await chargeDetailQuery.first("iid.item_detail_id");
 
   if (chargeDetail) {
     return true;
@@ -98,6 +122,7 @@ export async function isPeriodAlreadyInvoiced(
     .where("cl.contract_line_id", contractLineId)
     .where("cbc.period_start_date", "<", period.end)
     .where("cbc.period_end_date", ">", period.start)
+    .modify((query) => { if (clientId) query.where("cc.client_id", clientId); })
     .first("i.invoice_id");
 
   return Boolean(cycleInvoice);

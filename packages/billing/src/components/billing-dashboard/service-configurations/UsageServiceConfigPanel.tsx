@@ -263,7 +263,7 @@ export function UsageServiceConfigPanel({
     <Card className={`p-4 ${className}`}>
       <div className="space-y-4">
         <h3 className="text-md font-medium">
-          {t('usageConfig.title', { defaultValue: 'Usage-Based Configuration' })}
+          {t('usageConfig.title', { defaultValue: 'Usage-based configuration' })}
         </h3>
         <p
           className="text-sm text-muted-foreground"
@@ -271,7 +271,7 @@ export function UsageServiceConfigPanel({
         >
           {t('usageConfig.recordDrivenNote', {
             defaultValue:
-              'Usage services bill from usage recorded in Usage Tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
+              'Usage services bill from usage recorded in Usage tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
           })}
         </p>
         <div className="grid gap-4">
@@ -325,7 +325,7 @@ export function UsageServiceConfigPanel({
 
           <div>
             <Label htmlFor={`${idPrefix}usage-unit-of-measure`}>
-              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of Measure' })}
+              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of measure' })}
             </Label>
             <UnitOfMeasureInput
               id={`${idPrefix}usage-unit-of-measure`}
@@ -395,7 +395,7 @@ export function UsageServiceConfigPanel({
             />
             <Label htmlFor={`${idPrefix}enable-tiered-pricing`} className="cursor-pointer">
               {t('usageConfig.fields.enableTieredPricing', {
-                defaultValue: 'Enable Tiered Pricing',
+                defaultValue: 'Enable tiered pricing',
               })}
             </Label>
           </div>
@@ -404,7 +404,7 @@ export function UsageServiceConfigPanel({
             <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
               <div className="mb-2 flex justify-between items-center">
                 <h4 className="font-medium">
-                  {t('usageConfig.tiers.title', { defaultValue: 'Pricing Tiers' })}
+                  {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
                 </h4>
                 <Button
                   id={`${idPrefix}add-tier-button`}
@@ -415,7 +415,7 @@ export function UsageServiceConfigPanel({
                   disabled={disabled || !onRateTiersChange}
                   className="flex items-center gap-1"
                 >
-                  <Plus className="h-4 w-4" /> {t('usageConfig.tiers.addTier', { defaultValue: 'Add Tier' })}
+                  <Plus className="h-4 w-4" /> {t('usageConfig.tiers.addTier', { defaultValue: 'Add tier' })}
                 </Button>
               </div>
               

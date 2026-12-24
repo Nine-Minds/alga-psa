@@ -84,6 +84,17 @@ const BUILT_IN_CATALOG_SEEDS: BuiltInCatalogSeed[] = [
     actionIds: ['assets.find_associated_tickets']
   },
   {
+    groupKey: 'asset',
+    label: 'Asset',
+    iconToken: 'asset',
+    tileKind: 'core-object',
+    description: 'Select the devices matching a condition, such as pending patches or a stale check-in.',
+    defaultActionId: 'assets.find',
+    // Listed one by one, not `modules: ['assets']`: the maintenance actions and
+    // the ticket lookup stay in the groups they already belong to.
+    actionIds: ['assets.find'],
+  },
+  {
     groupKey: 'maintenance',
     label: 'Maintenance',
     iconToken: 'maintenance',
@@ -171,8 +182,17 @@ const BUILT_IN_CATALOG_SEEDS: BuiltInCatalogSeed[] = [
     modules: ['activities']
   },
   {
+    groupKey: 'tags',
+    label: 'Tags',
+    iconToken: 'tags',
+    tileKind: 'core-object',
+    description: 'Add or remove tags on tickets, clients, contacts, and other taggable records.',
+    defaultActionId: 'tags.add',
+    modules: ['tags']
+  },
+  {
     groupKey: 'data-store',
-    label: 'Data Store',
+    label: 'Data store',
     iconToken: 'data-store',
     tileKind: 'core-object',
     description: 'Read and write durable workflow state across runs.',

@@ -26,6 +26,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { createTicketColumns } from '@alga-psa/tickets/lib';
+import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 import { getTicketingDisplaySettings, type TicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { ITag } from '@alga-psa/types';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
@@ -230,7 +231,10 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
           initialCategories={ticketData.categories}
           initialLocations={ticketData.locations}
           currentUser={currentUser}
-        />
+        />,
+        undefined,
+        undefined,
+        TICKET_DRAWER_WIDTH
       );
     } catch (error) {
       handleError(error, t('clientTabs.tickets.toasts.openTicketFailed', { defaultValue: 'Failed to open ticket' }));
@@ -427,7 +431,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
             onClick={() => router.push(buildCreateTicketHref({ client: { id: clientId, name: clientName } }))}
             className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors"
           >
-            {t('clientTabs.tickets.addTicket', { defaultValue: 'Add Ticket' })}
+            {t('clientTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
           </Button>
         </div>
 
@@ -563,7 +567,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               disabled={isLoading}
               variant="outline"
             >
-              {isLoading ? t('clientTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('clientTabs.tickets.loadMore.label', { defaultValue: 'Load More Tickets' })}
+              {isLoading ? t('clientTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('clientTabs.tickets.loadMore.label', { defaultValue: 'Load more tickets' })}
             </Button>
           </div>
         )}

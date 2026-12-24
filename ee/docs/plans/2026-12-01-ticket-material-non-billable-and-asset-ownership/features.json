@@ -69,7 +69,7 @@
     "id": "F012",
     "description": "Extend REST API POST/GET /api/v1/tickets/{id}/materials (TicketService, ApiTicketController, Zod schemas, OpenAPI definitions) to support billing_mode, contract_id, asset_ownership, and rate >= 0",
     "prdRefs": ["Architecture & Data Model > 3. Canonical Core, Billing Exclusion & Server Actions"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F013",

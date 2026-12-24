@@ -5,7 +5,7 @@ import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 // OSS stub implementation for Extensions feature
 export const metadata = {
-  title: 'Extensions - Pro Feature'
+  title: 'Extensions - Pro feature'
 };
 
 export async function generateMetadata(): Promise<Metadata> {

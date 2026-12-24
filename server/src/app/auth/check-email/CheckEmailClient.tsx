@@ -22,6 +22,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
   const router = useRouter();
   const email = searchParams.get('email');
   const portal = searchParams.get('portal') || 'msp'; // Default to MSP if not specified
+  const tenantSlug = searchParams.get('tenant')?.trim() || undefined; // scoped MSP sign-in
   const { t } = useTranslation();
 
   const handleResend = async () => {
@@ -29,7 +30,19 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
 
     setIsResending(true);
     try {
-      await recoverPassword(email, portal as 'msp' | 'client', portal === 'client' ? portalDomain : undefined);
+      const result = await recoverPassword(
+        email,
+        portal as 'msp' | 'client',
+        portal === 'client' ? { portalDomain } : { tenantSlug }
+      );
+      if (result.status === 'rate_limited') {
+        toast.error(t('auth.checkEmail.rateLimited', {
+          count: result.retryAfterMinutes,
+          defaultValue_one: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.',
+          defaultValue_other: 'Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.',
+        }));
+        return;
+      }
       toast.success(t('auth.checkEmail.resendSuccess', 'Email sent! Please check your inbox.'));
     } catch {
       toast.error(t('auth.checkEmail.resendFailed', 'Failed to resend email. Please try again.'));
@@ -39,7 +52,9 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
   };
 
   const handleBackToSignIn = () => {
-    const signinHref = portal === 'client' ? '/auth/client-portal/signin' : '/auth/msp/signin';
+    const signinHref = portal === 'client'
+      ? '/auth/client-portal/signin'
+      : tenantSlug ? `/auth/msp/signin?tenant=${encodeURIComponent(tenantSlug)}` : '/auth/msp/signin';
     router.push(portal === 'client' ? appendPortalDomain(signinHref, portalDomain) : signinHref);
   };
 
@@ -77,7 +92,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
           {/* Title */}
           <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-2 flex items-center justify-center gap-2">
             <Mail className="w-6 h-6" />
-            Check Your Email
+            Check your email
           </h2>
           <p className="text-[rgb(var(--color-text-600))] text-center mb-6">
             We've sent you a password reset link
@@ -127,7 +142,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               disabled={isResending}
               className="w-full"
             >
-              {isResending ? 'Sending...' : 'Request Another Link'}
+              {isResending ? 'Sending...' : 'Request another link'}
             </Button>
 
             <Button
@@ -136,7 +151,7 @@ const CheckEmailClient: React.FC<CheckEmailClientProps> = ({ branding, portalDom
               onClick={handleBackToSignIn}
               className="w-full"
             >
-              Back to Sign In
+              Back to sign in
             </Button>
           </div>
         </div>

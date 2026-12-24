@@ -24,9 +24,11 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => {
       tenantScopeSpy(t, tenant);
-      // Folder documents here carry no entity associations; authorization's
-      // association lookups must not receive the documents' own rows.
-      return t === 'document_associations' ? createQueryBuilder() : conn(t);
+      // These folder documents have no associations, template owners or upload sessions.
+      if (['document_associations', 'project_template_task_images', 'project_task_description_upload_sessions'].includes(t)) {
+        return createQueryBuilder();
+      }
+      return conn(t);
     },
     unscoped: (t: string) => conn(t),
     tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>

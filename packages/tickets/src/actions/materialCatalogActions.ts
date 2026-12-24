@@ -224,7 +224,7 @@ export const addTicketMaterial = withAuth(async (
     /** Serialized: ownership for the created asset; omit to use the product default. */
     asset_ownership?: AssetOwnership | null;
   }
-): Promise<ITicketMaterial | TicketMaterialActionError | StockConflictResult> => {
+): Promise<(ITicketMaterial & { warnings?: string[] }) | TicketMaterialActionError | StockConflictResult> => {
   if (!isMspPrincipalUserType(user.user_type)) {
     return permissionError('Permission denied: MSP ticket access required');
   }
@@ -233,15 +233,20 @@ export const addTicketMaterial = withAuth(async (
   }
   try {
     const { knex: db } = await createTenantKnex();
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Asset-link problems of a delivered serialized unit are recorded by an after-commit hook, which has run
+    // by the time withTransaction resolves; return them with the material so the technician hears about them.
+    const assetWarnings: string[] = [];
+    const material = await withTransaction(db, async (trx: Knex.Transaction) => {
       await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: input.ticket_id, action: 'update' });
       return (await addMaterial(
         trx,
         tenant,
         { ...input, parent_type: 'ticket', parent_id: input.ticket_id },
         (user as any)?.user_id ?? null,
+        { assetWarnings },
       )) as ITicketMaterial;
     });
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals travel as a structured, serializable result so the dialog can
     // show the refusal or the override prompt (thrown messages do not cross the boundary).

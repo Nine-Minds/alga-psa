@@ -1,0 +1,180 @@
+{
+  "sidebar": {
+    "title": "Klets",
+    "subtitleHistory": "U onlangse AI-sessies",
+    "subtitleDefault": "Klets met AI en bestuur gestoorde sessies",
+    "showHistory": "Wys kletsgeskiedenis",
+    "hideHistory": "Versteek kletsgeskiedenis",
+    "showHistoryTooltip": "Wys geskiedenis",
+    "hideHistoryTooltip": "Versteek geskiedenis",
+    "startNewChat": "Begin nuwe gesprek",
+    "hideSidebar": "Versteek kletssybalk",
+    "hideSidebarTooltip": "Versteek klets",
+    "introMessage": "Klets met AI – vra gerus enigiets!",
+    "loadingChatConversation": "Gesprek word gelaai",
+    "history": {
+      "searchResults": "Soekresultate",
+      "recentChats": "Onlangse gesprekke",
+      "loading": "Laai tans…",
+      "searchAriaLabel": "Deursoek kletsgeskiedenis",
+      "searchPlaceholder": "Deursoek gestoorde gesprekke",
+      "typeAtLeastNChars": "Tik minstens {{count}} karakters om gestoorde gesprekke te deursoek.",
+      "emptyInitial": "Gestoorde gesprekke sal hier verskyn nadat u ’n boodskap gestuur het.",
+      "emptySearch": "Geen ooreenstemmende gesprekke gevind nie.",
+      "untitled": "Gesprek sonder titel",
+      "noMessagesYet": "Nog geen boodskappe nie",
+      "loadingConversation": "Gesprek word gelaai…",
+      "chatActionsFor": "Aksies vir die gesprek “{{title}}”",
+      "rename": "Hernoem",
+      "delete": "Skrap",
+      "unableToLoadRecent": "Onlangse gesprekke kon nie gelaai word nie.",
+      "unableToLoadSearch": "Soekresultate kon nie gelaai word nie."
+    },
+    "timestamp": {
+      "recently": "Onlangs",
+      "justNow": "Nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "hoursAgo": "{{count}} h gelede",
+      "daysAgo": "{{count}} d gelede"
+    },
+    "newChatConfirm": {
+      "title": "Begin ’n nuwe gesprek?",
+      "message": "U huidige gesprek verdwyn uit die sybalk. Gestoorde boodskappe bly in die kletsgeskiedenis.",
+      "confirmLabel": "Begin nuwe gesprek",
+      "cancelLabel": "Behou huidige gesprek"
+    },
+    "deleteConfirm": {
+      "title": "Skrap hierdie gesprek?",
+      "messageWithTitle": "Skrap “{{title}}” uit u AI-geskiedenis? Dit kan nie ongedaan gemaak word nie.",
+      "fallbackTitle": "hierdie gesprek",
+      "confirmLabel": "Skrap gesprek",
+      "cancelLabel": "Kanselleer"
+    },
+    "rename": {
+      "dialogTitle": "Hernoem gesprek",
+      "inputLabel": "Gesprekstitel",
+      "inputPlaceholder": "Voer die gesprekstitel in"
+    }
+  },
+  "chat": {
+    "greeting": "Ek is Alga, u gunsteling-AI-assistent! Vra my ’n vraag.",
+    "avatarAlt": "Alga",
+    "defaultFunctionName": "Funksieoproep",
+    "resultTruncated": "Die resultaat was te groot en is verkort.",
+    "inputPlaceholder": "Stuur ’n boodskap",
+    "inputPlaceholderGenerating": "Teks word gegenereer…",
+    "inputAriaLabel": "Stuur ’n boodskap aan Alga",
+    "thinking": "Dink tans…",
+    "hintMultiline": "Meerreëlmodus: Enter voeg ’n nuwe reël by. Ctrl+Enter of ⌘+Enter stuur die boodskap.",
+    "hintSingleLine": "Druk Enter om te stuur. Shift+Enter skakel oor na meerreëlmodus.",
+    "editingNotice": "U wysig die gekose boodskap. Wanneer u dit stuur, word die oorspronklike boodskap vervang. Alga genereer dan die res van die gesprek opnuut.",
+    "cancelEdit": "Kanselleer wysiging",
+    "stop": "STOP",
+    "send": "STUUR",
+    "viewDetails": "Bekyk besonderhede",
+    "viewFullValue": "Bekyk volledige waarde",
+    "parameters": "Parameters",
+    "plan": "Plan",
+    "playbooks": "Draaiboeke",
+    "validation": {
+      "dialogTitle": "Boodskap vereis",
+      "ok": "OK",
+      "enterMessage": "Tik eers ’n boodskap."
+    },
+    "errors": {
+      "userNotIdentified": "Die boodskap kon nie gestuur word nie omdat die gebruiker nie geïdentifiseer is nie.",
+      "unableToSave": "Hierdie boodskap kon nie gestoor word nie. Die gesprek gaan vir eers voort sonder dat boodskappe gestoor word.",
+      "requestFailedStatus": "Die versoek het met status {{status}} misluk.",
+      "unexpectedResponse": "Onverwagte antwoord van die assistent.",
+      "unexpectedError": "’n Onverwagte fout het voorgekom.",
+      "generationError": "’n Fout het voorgekom terwyl die antwoord gegenereer is.",
+      "connectionInterrupted": "Die verbinding is onderbreek. Slegs ’n deel van die antwoord word gewys.",
+      "connectionInterruptedWithReason": "Verbinding onderbreek — {{reason}}"
+    },
+    "function": {
+      "approveAriaLabel": "Keur funksieoproep goed",
+      "declineAriaLabel": "Wys funksieoproep af",
+      "approve": "Keur goed",
+      "approving": "Word goedgekeur…",
+      "deny": "Wys af",
+      "processing": "Word verwerk…",
+      "autoApproveLabel": "Keur toekomstige {{method}}-versoeke outomaties goed",
+      "executingRequest": "Versoek word uitgevoer…",
+      "continuingWithoutCall": "Alga gaan voort sonder om die funksie op te roep…",
+      "autoApprovalEnabled": "Outomatiese goedkeuring is vir {{method}}-versoeke geaktiveer.",
+      "reviewAndApprove": "Gaan die versoek na en keur dit goed wanneer u gereed is.",
+      "completedNoDetails": "Die aksie is sonder bykomende besonderhede voltooi.",
+      "emDash": "—"
+    },
+    "continuation": {
+      "badge": "GAAN VOORT",
+      "endpoint": "Reeks soektogte en hulpmiddeloproepe",
+      "title": "Gaan voort om resultate in te samel?",
+      "description": "Alga het die staplimiet vir hulpmiddels bereik terwyl dit inligting ingesamel het.",
+      "status": "Alga het die soektogte en leesalleenoproepe hierbo voltooi. Gaan hier verder om meer inligting in te samel of die antwoord af te rond.",
+      "continue": "Gaan voort",
+      "continueAriaLabel": "Hervat die AI-antwoord waar die staplimiet vir hulpmiddels bereik is",
+      "defaultPrompt": "Gaan voort"
+    }
+  },
+  "quickAsk": {
+    "title": "Vinnige vraag",
+    "yoloLabel": "YOLO",
+    "yoloAriaLabel": "YOLO-modus (keur HTTP-aksies outomaties goed)",
+    "openInSidebar": "Maak in sybalk oop",
+    "close": "Sluit",
+    "ask": "Vra",
+    "inputPlaceholder": "Vra ’n vinnige vraag…",
+    "inputAriaLabel": "Invoerveld vir ’n vinnige vraag",
+    "followUpNotice": "Vra opvolgvrae hieronder. Hierdie gesprek word net soos gesprekke in die sybalk gestoor.",
+    "startingSession": "Sessie begin…",
+    "session": "Sessie: {{chatId}}",
+    "hint": "Esc om te sluit • Enter om te vra • Shift+Enter vir ’n nuwe reël • {{modifier}}+↑ om weer oop te maak"
+  },
+  "message": {
+    "authorAlga": "Alga",
+    "authorYou": "U",
+    "authorSystem": "Stelsel",
+    "avatarAlt": "Alga se avatar",
+    "draftingResponse": "Antwoord word opgestel…",
+    "interrupted": "Onderbreek",
+    "interruptionDetail": "Die verbinding is onderbreek. Slegs ’n deel van die antwoord word gewys.",
+    "showAssistantReasoning": "Wys die assistent se redenasie",
+    "editAriaLabel": "Wysig hierdie boodskap",
+    "editTooltip": "Wysig hierdie boodskap",
+    "regenerateAriaLabel": "Genereer die gesprek opnuut vanaf hierdie boodskap",
+    "regenerateTooltip": "Genereer die gesprek opnuut vanaf hierdie boodskap",
+    "functionStatus": {
+      "success": "Funksie uitgevoer",
+      "declined": "Funksieoproep afgewys",
+      "pending": "Funksieoproep op die waglys",
+      "error": "Funksiefout"
+    },
+    "executedCalls": "Uitgevoerde oproepe",
+    "bundleMore": "+{{remaining}} meer"
+  },
+  "mention": {
+    "noResultsFound": "Geen resultate gevind nie"
+  },
+  "aiCredits": {
+    "indicatorTooltip": "Oorblywende AI-krediete: {{credits}}",
+    "noSubscription": {
+      "title": "AI is ’n betaalde byvoeging",
+      "body": "Teken in op die AI-byvoeging om Alga AI te gebruik. U ontvang elke maand krediete as deel van u plan.",
+      "cta": "Bekyk instellings vir AI-verbruik"
+    },
+    "outOfCredits": {
+      "title": "Geen AI-krediete oor nie",
+      "body": "Vul u kredietsaldo aan om Alga AI te bly gebruik.",
+      "bodyWithBalance": "U kredietsaldo is {{balance}}. Vul dit aan om Alga AI te bly gebruik.",
+      "cta": "Koop bykomende krediete"
+    },
+    "consentRequired": {
+      "title": "Toestemming vir datadeling vereis",
+      "body": "Voordat u AI kan gebruik, moet ’n administrateur op hierdie toestel die voorwaardes vir die deel van data met AI aanvaar."
+    }
+  },
+  "mentions": {
+    "removeChip": "Verwyder {{mention}}"
+  }
+}

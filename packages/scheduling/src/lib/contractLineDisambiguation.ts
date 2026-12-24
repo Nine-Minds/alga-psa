@@ -290,7 +290,7 @@ export async function getEligibleContractLinesForUI(
 
       return {
         client_contract_line_id: contractLine.client_contract_line_id,
-        contract_line_name: contractLine.contract_line_name || 'Unnamed Contract Line',
+        contract_line_name: contractLine.contract_line_name || 'Unnamed contract line',
         contract_line_type: contractLine.contract_line_type,
         contract_name: contractLine.contract_name,
         start_date: contractLine.start_date,

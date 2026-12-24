@@ -4,7 +4,7 @@
 
 AMP v1 reads SQLite with Node's built-in `node:sqlite` `DatabaseSync` API. The reader opens the uploaded file from a sandboxed temporary location with `readOnly: true` and `allowExtension: false`. It uses parameterized `SELECT` queries against an allowlisted table and column set after checking the exact schema and supported format version. The file is never attached to Postgres, executed, or modified.
 
-This keeps untrusted package content inside a narrow reader boundary. Uploaded SQL, triggers, views, indexes, functions, and `PRAGMA`s are not executed. `sqlite_master` is read only to verify the schema. The reader also enforces the plan's package limits: 250 MB, 500,000 rows per entity, 2,000,000 rows total, 64 KiB text values, and bounded extension JSON.
+This keeps untrusted package content inside a narrow reader boundary. Uploaded SQL, triggers, views, indexes, functions, and `PRAGMA`s are not executed. `sqlite_master` is read only to verify the schema. The reader also enforces the format's package limits: 1 GiB, 5,000,000 rows per entity, 20,000,000 rows total, 64 KiB text values, and bounded extension JSON. Stored imports are additionally bounded by the storage upload policy (500 MiB by default); workspace export retains its independent 500,000-row per-entity memory bound.
 
 `better-sqlite3` was rejected because it adds a native module build to every container without adding a needed AMP capability. `sql.js` and other JavaScript/WASM readers were rejected because Node already provides the required local, read-only SQLite interface. `node:sqlite` still produces an experimental warning, so AMP keeps it behind an `AmpSqliteReader` seam. The test image uses Node 22, and the root runtime range is `>=22 <27`.
 
@@ -91,7 +91,9 @@ six-entity roster above.
    (`created_target`, `target_policies`) can claim these policies; editable configuration cannot. A package is
    admitted only into a target it created, or into that same target on retry (package hash and target UUID bind
    the job). Cross-tenant and native identifiers are never trusted: references resolve through the target's
-   identity ledger only.
+   identity ledger only. Since 2026-12-21 a second admission lets the admin of an existing new tenant restore a
+   tenant-owner export into it from Settings (`existingTarget` with `admission: 'tenant_admin'`, suspension
+   reason `amp_tenant_import`); there, packaged settings are matched to the ones tenant creation made.
 9. **Neutral extended entities.** About a hundred workspace entities travel as opaque package identities with
    typed business fields. `AMP_WORKSPACE_FIELDS` and the conformance fixture are the semantic catalog; the
    Alga-schema mapping lives on the Alga side. Consumers without a native domain report the limitation instead

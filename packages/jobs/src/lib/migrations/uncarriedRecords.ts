@@ -1,0 +1,176 @@
+/**
+ * What a tenant's own export leaves behind, in the words an admin knows it by.
+ * Data only: the exporter reads the tables, the Exports screen the labels.
+ *
+ * `workspaceTableCoverage.test.ts` fails when a tenant table is neither
+ * carried, named here, nor reviewed as holding no business data.
+ */
+export interface UncarriedArea {
+  label: string;
+  tables: readonly string[];
+}
+
+/** Money AMP cannot express. A tenant that uses one of these is refused by the transfer preflight. */
+export const BLOCKING_AREAS = {
+  contract_pricing: { label: 'Contract buckets, block schedules and unit pricing', tables: [
+    'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+    'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
+    'contract_recurring_unit_adjustments', 'contract_assignment_unit_pricing_revisions', 'contract_recurring_unit_adjustment_segments',
+    'service_rate_tiers', 'catalog_price_book_staged_prices'] },
+  // The feeds behind these are reconnected at the destination; the prices, quantities and billing holds decided from them are not.
+  marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', tables: [
+    'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
+    'marketplace_pricing_decisions', 'marketplace_pricing_publications', 'marketplace_pricing_review_issues',
+    'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
+    'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
+    'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
+  discounts: { label: 'Discounts', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
+  contract_templates: { label: 'Contract templates and presets', tables: [
+    'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
+    'contract_template_line_service_configuration', 'contract_template_line_service_fixed_config',
+    'contract_template_line_service_hourly_config', 'contract_template_line_service_usage_config',
+    'contract_template_line_service_bucket_config', 'contract_template_line_fixed_config', 'contract_template_line_buckets',
+    'contract_template_line_bucket_services', 'contract_template_line_prepaid_blocks', 'contract_template_line_defaults',
+    'contract_template_services', 'contract_template_pricing_schedules', 'contract_template_price_sets',
+    'contract_template_prices', 'contract_template_discount_copies',
+    'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks'] },
+  materials: { label: 'Ticket and project materials', tables: ['ticket_materials', 'project_materials'] },
+  sales_orders: { label: 'Sales orders', tables: ['sales_orders', 'sales_order_lines'] },
+  billing_layouts: { label: 'Invoice and quote layouts', tables: [
+    'invoice_templates', 'invoice_template_assignments', 'template_sections', 'layout_blocks', 'conditional_display_rules',
+    'quote_document_templates', 'quote_document_template_assignments'] },
+  billing_access: { label: 'Portal access to billing profiles', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
+  external_tax: { label: 'Imported external tax records', tables: ['external_tax_imports'] },
+  // These have no tenant column: the tenant is the rate's. See UNCARRIED_PARENT_SCOPED_TABLES.
+  special_tax_rules: { label: 'Tax holidays, thresholds and composite rates', tables: ['tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings'] },
+  usage_totals: { label: 'Usage totals and bucket usage', tables: ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage'] },
+  purchasing: { label: 'Purchase orders and vendor bills', tables: [
+    'purchase_orders', 'purchase_order_lines', 'po_landed_costs', 'vendor_bills', 'vendor_bill_lines'] },
+  stock: { label: 'Stock, stock movements and returns', tables: [
+    'stock_levels', 'stock_movements', 'stock_transfers', 'stock_transfer_lines', 'stock_units', 'count_sessions', 'count_lines',
+    'kit_components', 'rma_cases', 'rma_events', 'staging_containers', 'staging_container_members', 'project_staging_lines'] },
+} as const satisfies Record<string, UncarriedArea>;
+
+/** Business records outside billing. Each is declared, and a transfer goes ahead only once the operator accepts doing without it. */
+export const ACCEPTABLE_AREAS = {
+  tags: { label: 'Tags', tables: ['tag_definitions', 'tag_mappings', 'tag_references', 'tag_display_rules'] },
+  opportunities: { label: 'Opportunities', tables: [
+    'opportunities', 'opportunity_commitments', 'opportunity_evidence', 'opportunity_evidence_citations', 'opportunity_meeting_reviews',
+    'opportunity_meeting_sessions', 'opportunity_qbr_triggers', 'opportunity_settings', 'opportunity_step_templates',
+    'opportunity_steps', 'opportunity_suggestions'] },
+  project_templates: { label: 'Project templates and task types', tables: [
+    'project_templates', 'project_template_phases', 'project_template_tasks', 'project_template_checklist_items',
+    'project_template_dependencies', 'project_template_status_mappings', 'project_template_task_images',
+    'project_template_task_resources', 'custom_task_types'] },
+  ticket_templates: { label: 'Ticket templates', tables: ['ticket_templates', 'ticket_template_checklist_items', 'ticket_template_links'] },
+  recurring_tickets: { label: 'Recurring tickets', tables: [
+    'recurring_ticket_definitions', 'recurring_ticket_definition_clients', 'recurring_ticket_client_assets', 'recurring_ticket_occurrences'] },
+  ticket_followers: { label: 'Ticket watchers, links and bundles', tables: [
+    'ticket_watchers', 'board_default_watchers', 'ticket_entity_links', 'ticket_bundle_settings', 'ticket_bundle_mirrors'] },
+  // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
+  comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
+  board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
+    'board_auto_close_rules', 'board_close_rules', 'board_notification_rules', 'board_notification_rule_escalations',
+    'board_notification_rule_recipients', 'board_notification_rule_statuses', 'escalation_managers', 'status_sla_pause_config'] },
+  canned_responses: { label: 'Canned responses', tables: ['canned_responses'] },
+  surveys: { label: 'Surveys and responses', tables: [
+    'survey_templates', 'survey_form_versions', 'survey_triggers', 'survey_invitations', 'survey_responses'] },
+  service_requests: { label: 'Service request forms and submissions', tables: [
+    'service_request_definitions', 'service_request_definition_versions', 'service_request_answer_mappings',
+    'service_request_answer_mapping_versions', 'service_request_submissions', 'service_request_submission_attachments',
+    'service_request_submission_applications', 'service_request_submission_application_results'] },
+  client_relationships: { label: 'Contact locations, account portfolios and client aliases', tables: [
+    'contact_locations', 'user_client_portfolios', 'client_name_aliases', 'client_inbound_email_domains'] },
+  portal_content: { label: 'Client portal visibility groups and notices', tables: [
+    'client_portal_visibility_groups', 'client_portal_visibility_group_boards', 'client_portal_notices', 'client_portal_notice_targets'] },
+  asset_tracking: { label: 'Asset assignments, check-outs, groups and audits', tables: [
+    'asset_assignments', 'checkouts', 'asset_custody', 'asset_custody_events', 'asset_groups', 'asset_group_members',
+    'asset_group_contacts', 'asset_audits', 'asset_audit_items', 'asset_checkout_settings', 'asset_statuses',
+    'acceptance_requests', 'acceptance_decisions'] },
+  software_licenses: { label: 'Software licenses', tables: ['software_licenses'] },
+  custom_fields: { label: 'Custom field definitions', tables: ['custom_fields', 'attribute_definitions'] },
+  suppliers: { label: 'Vendors and stock locations', tables: ['vendors', 'stock_locations', 'product_inventory_settings'] },
+  marketing: { label: 'Marketing campaigns and social posts', tables: [
+    'marketing_campaigns', 'marketing_capture_forms', 'marketing_channels', 'marketing_contact_state', 'marketing_content',
+    'marketing_engagements', 'marketing_sequences', 'marketing_sequence_steps', 'marketing_sequence_enrollments',
+    'marketing_sequence_sends', 'marketing_suppressions', 'social_posts', 'social_post_targets'] },
+  call_records: { label: 'Phone call and chat records', tables: ['telephony_call_records', 'telephony_call_artifacts', 'telephony_chat_records'] },
+  assistant_chats: { label: 'AI Assistant conversations', tables: ['chats', 'messages'] },
+  saved_views: { label: 'Custom reports and saved views', tables: ['custom_reports', 'list_views'] },
+  report_schedules: { label: 'Scheduled reports', tables: ['report_schedules', 'report_schedule_runs'] },
+  email_setup: { label: 'Email templates and inbound email rules', tables: [
+    'tenant_email_templates', 'inbound_email_rules', 'inbound_ticket_defaults', 'email_sender_routes', 'email_sender_addresses'] },
+  notification_settings: { label: 'Notification settings', tables: [
+    'notification_settings', 'tenant_notification_category_settings', 'tenant_notification_subtype_settings',
+    'tenant_internal_notification_category_settings', 'tenant_internal_notification_subtype_settings'] },
+  document_templates: { label: 'Document templates', tables: ['document_templates', 'document_template_assignments'] },
+  access_policies: { label: 'Access policies and approval levels', tables: [
+    'policies', 'authorization_bundles', 'authorization_bundle_assignments', 'authorization_bundle_revisions',
+    'authorization_bundle_rules', 'approval_levels', 'approval_thresholds'] },
+  time_sheet_notes: { label: 'Time sheet notes', tables: ['time_sheet_notes'] },
+  shared_calendars: { label: 'Calendars and calendar sharing', tables: ['calendars', 'calendar_shares'] },
+  technician_capacity: { label: 'Technician skills and capacity', tables: ['resources'] },
+  workflow_data: { label: 'Workflow schedules and stored data', tables: ['tenant_workflow_schedule', 'workflow_data_store'] },
+  extensions: { label: 'Installed extensions and their data', tables: [
+    'tenant_extension_install', 'tenant_extension_schedule', 'extension_storage', 'ext_storage_records', 'storage_records'] },
+  monitoring_alerts: { label: 'Monitoring alerts and alert rules', tables: ['rmm_alerts', 'rmm_alert_rules', 'rmm_maintenance_windows'] },
+  marketplace_renewals: { label: 'Marketplace renewal window rules', tables: ['marketplace_renewal_window_rules'] },
+  webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
+} as const satisfies Record<string, UncarriedArea>;
+
+export type UncarriedAreaKey = keyof typeof BLOCKING_AREAS | keyof typeof ACCEPTABLE_AREAS;
+
+const AREAS: Readonly<Record<string, UncarriedArea>> = { ...BLOCKING_AREAS, ...ACCEPTABLE_AREAS };
+
+/** The area an exclusion names, or the one holding the table an older export row names. */
+export function uncarriedArea(name: string): { key: string; label: string } | undefined {
+  const key = Object.hasOwn(AREAS, name) ? name : Object.keys(AREAS).find(area => AREAS[area].tables.includes(name));
+  return key ? { key, label: AREAS[key].label } : undefined;
+}
+
+/** The same for billing records, whose missing details an admin reads among the money. */
+const BILLING_DETAIL_LABELS = {
+  billing_layout: 'chosen layout',
+  contract_template: 'source contract template',
+  refund_origin: 'link to the online refund',
+  prepaid_origin: 'link to the prepaid hours purchase',
+  pricing_snapshot: 'stored price calculation',
+  adjustment_source: 'link to the adjusted charge',
+  sales_order_line: 'link to the sales order',
+  custom_field_values: 'custom field values',
+  line_images: 'pictures',
+  catalog_information: 'manufacturer, vendor, barcode and license information',
+  record_links: 'some links to other records',
+} as const;
+export type BillingDetail = keyof typeof BILLING_DETAIL_LABELS;
+
+/** Fields a carried record travels without, grouped the way a person would name them. */
+export const UNCARRIED_DETAIL_LABELS = {
+  ...BILLING_DETAIL_LABELS,
+  notes: 'notes',
+  account_manager: 'account manager',
+  profile: 'profile details',
+  automatic_invoicing: 'automatic invoicing',
+  routing: 'service policy and inbound ticket defaults',
+  due_date: 'due date',
+  start_date: 'start date',
+  team: 'assigned team',
+  classification: 'subcategory, severity, urgency and impact',
+  escalation: 'escalation',
+  service_timers: 'service level timers',
+  bundle: 'bundled and duplicated tickets',
+  response_state: 'response state',
+  opened_closed_by: 'who opened and closed it',
+  resolution: 'resolution mark',
+  scheduled_publication: 'scheduled publication (comments not published yet arrive cancelled)',
+  purchase: 'purchase cost and order',
+  holder: 'ownership, holder and audit dates',
+  number: 'project number',
+  portal: 'client portal settings',
+  settings: 'display settings and defaults',
+  conditions: 'conditions',
+  opportunity: 'linked opportunity',
+  work_link: 'link to the interaction, appointment request or opportunity step they belong to',
+  additional_fields: 'additional fields',
+} as const;
+export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

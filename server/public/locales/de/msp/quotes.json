@@ -19,7 +19,6 @@
       "requestChanges": "Änderungen anfordern",
       "resend": "Erneut senden",
       "revise": "Überarbeiten",
-      "save": "Speichern",
       "saveQuote": "Angebot speichern",
       "saveTemplate": "Vorlage speichern",
       "send": "Schicken",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generieren...",
       "loading": "Laden...",
-      "saving": "Speichern...",
       "sending": "Senden..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Genehmigungswarteschlange",
       "closed": "Geschlossen ({{count}})",
       "sent": "Gesendet ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktiv",
+      "sent": "Gesendet",
+      "closed": "Geschlossen"
     },
     "filters": {
       "allClients": "Alle Kunden",
@@ -140,7 +143,6 @@
       "convertToInvoice": "In Rechnung umwandeln",
       "createNewRevision": "Neue Revision erstellen",
       "sendQuote": "Angebot senden",
-      "saving": "Wird gespeichert…",
       "saveTemplate": "Vorlage speichern",
       "saveQuote": "Angebot speichern",
       "requestApproval": "Genehmigung anfordern",
@@ -156,8 +158,6 @@
       "moreActions": "Weitere Aktionen",
       "cancel": "Abbrechen",
       "previewPdf": "PDF-Vorschau",
-      "backToQuotes": "Zurück zu den Angeboten",
-      "backToTemplates": "Zurück zu den Angebotsvorlagen",
       "convertToSalesOrder": "In Kundenauftrag umwandeln",
       "convert": "Umwandeln in…",
       "markAccepted": "Als angenommen markieren"
@@ -262,12 +262,14 @@
       "resent": "Angebot erneut gesendet.",
       "sent": "Angebot an den Kunden gesendet.",
       "submittedForApproval": "Angebot zur internen Genehmigung eingereicht.",
-      "markedAccepted": "Angebot als angenommen markiert."
+      "markedAccepted": "Angebot als angenommen markiert.",
+      "imagesLeftOut": "Das Angebot wurde ohne Bild gesendet für: {{lines}}"
     },
     "readOnlyNotice": "Dieses Angebot ist schreibgeschützt. Um Änderungen vorzunehmen, erstellen Sie eine neue Revision.",
     "validation": {
       "clientRequired": "Kunde ist erforderlich",
-      "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt"
+      "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt",
+      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist."
     },
     "header": {
       "editTemplate": "Angebotsvorlage bearbeiten",
@@ -278,10 +280,8 @@
       "quoteTotalLabel": "Angebotsgesamtbetrag"
     },
     "breadcrumb": {
-      "billing": "Abrechnung",
-      "quoteTemplates": "Angebotsvorlagen",
-      "quotes": "Angebote",
-      "newQuote": "Neues Angebot"
+      "newQuote": "Neues Angebot",
+      "newQuoteTemplate": "Neue Angebotsvorlage"
     },
     "subtitle": {
       "template": "Vorlage · {{description}}",
@@ -362,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "saving": "Wird gespeichert…",
       "unsaved": "Nicht gespeicherte Änderungen"
     },
     "sidebar": {
@@ -406,7 +405,6 @@
       "openConvertedInvoice": "Öffnen Sie die umgewandelte Rechnung",
       "preview": "Vorschau",
       "saveAsTemplate": "Als Vorlage speichern",
-      "back": "Zurück",
       "openConvertedSalesOrder": "Umgewandelt in {{number}}"
     },
     "sections": {
@@ -606,6 +604,11 @@
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
+    },
+    "image": {
+      "afterSave": "Nach dem Speichern wird das aktuelle Produktbild verwendet.",
+      "none": "Kein Bild",
+      "useProduct": "Aktuelles Produktbild verwenden"
     }
   },
   "quoteRecipients": {
@@ -713,9 +716,6 @@
   "quoteApproval": {
     "title": "Angebotsfreigaben",
     "description": "Überprüfen Sie Angebote, die auf die Genehmigung durch den Manager warten, bevor sie an Kunden gesendet werden können.",
-    "actions": {
-      "backToQuotes": "Zurück zu den Angeboten"
-    },
     "settings": {
       "label": "Vor dem Versand ist eine Genehmigung erforderlich",
       "enabled": "Angebotsentwürfe müssen vor dem Absenden genehmigt werden.",
@@ -796,7 +796,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Zurück zu Angebotslayouts",
       "rerun": "Wiederholung",
       "saveLayout": "Layout speichern"
     },
@@ -921,7 +920,8 @@
       "missingField": "Erforderliches Angebotsfeld fehlt.",
       "missingFieldNamed": "Erforderliches Angebotsfeld fehlt: {{field}}.",
       "templateCannotBeAccepted": "Angebotsvorlagen können nicht als angenommen markiert werden",
-      "onlySentCanBeAccepted": "Nur gesendete Angebote können als angenommen markiert werden"
+      "onlySentCanBeAccepted": "Nur gesendete Angebote können als angenommen markiert werden",
+      "priceRequired": "Geben Sie vor dem Speichern einen ausdrücklichen Artikelpreis in der Angebotswährung ein. Geben Sie 0 ein, wenn der Preis bewusst null sein soll."
     },
     "emailLinkReview": {
       "invalidLifetime": "Die Link-Gültigkeit muss eine ganze Zahl von Stunden zwischen 24 und 2160 sein"
@@ -931,12 +931,18 @@
     "accepted": {
       "emailLink": "Angenommen von {{signer}} per E-Mail-Link, {{date}}",
       "portal": "Angenommen von {{signer}} über das Kundenportal, {{date}}",
-      "mspMarked": "Vom MSP im Namen des Kunden als angenommen markiert, {{date}}"
+      "mspMarked": "Vom MSP im Namen des Kunden als angenommen markiert, {{date}}",
+      "external": "Bestellt von {{signer}} in einem externen Angebotstool, {{date}}"
     },
     "rejected": {
       "emailLink": "Abgelehnt von {{signer}} per E-Mail-Link, {{date}}",
       "portal": "Abgelehnt von {{signer}} über das Kundenportal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Bestellt in {{source}}, Nr. {{number}}",
+    "ordered": "Bestellt in {{source}}",
+    "open": "In {{source}} öffnen"
   }
 }

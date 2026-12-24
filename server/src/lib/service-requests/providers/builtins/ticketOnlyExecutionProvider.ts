@@ -1,10 +1,12 @@
 import { SERVICE_REQUEST_EXECUTION_MODES } from '../../domain';
 import { WorkflowEventPublisher } from '@shared/workflow/adapters/workflowEventPublisher';
 import type { ServiceRequestExecutionProvider } from '../contracts';
+import { TICKET_ORIGINS } from '@alga-psa/types';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { TicketModel } from '@shared/models/ticketModel';
 import { ticketCreatedPublishedByCaller } from '@shared/lib/tickets/ticketLifecycleEvents';
 import type { Knex } from 'knex';
+import { parseEquipmentRef } from '@alga-psa/ui/form-fields';
 import { resolveTicketPriorityFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -15,9 +17,13 @@ import {
 } from '../../ticketTextTemplate';
 import {
   describeFormAnswer,
+  readEquipmentNames,
+  EQUIPMENT_NAMES_PAYLOAD_KEY,
   getFieldElementKind,
   groupFormElementsBySection,
 } from '../../formSchema';
+import { getFieldType } from '@alga-psa/ui/form-fields';
+import { resolveLookupLabels } from '../../lookupFields';
 
 function getStringConfig(config: Record<string, unknown>, key: string): string | undefined {
   const value = config[key];
@@ -57,23 +63,51 @@ export function buildTicketTitle(
     }
   }
 
+  // An Equipment answer is an item reference (`asset:<id>`); a subject only ever shows its name.
+  // A lookup answer is an id: it reads as its resolved label as a configured subject field, and is
+  // never the "first answer" fallback, whatever its position in the payload.
+  const itemNames = readEquipmentNames(payload);
+  const fieldByKey = new Map<string, FormFieldSnapshot>(
+    (Array.isArray(text.formSchema?.fields) ? (text.formSchema.fields as FormFieldSnapshot[]) : [])
+      .filter((field) => typeof field?.key === 'string')
+      .map((field) => [field.key as string, field])
+  );
+  const subjectFor = (key: string, value: unknown, allowReference: boolean): string => {
+    if (key === EQUIPMENT_NAMES_PAYLOAD_KEY) {
+      return '';
+    }
+    const field = fieldByKey.get(key);
+    if (getFieldType(field?.type)?.valueIsReference) {
+      return allowReference ? normalizeTicketSubject(text.format.referenceLabels?.[key] ?? '') : '';
+    }
+    if (typeof value !== 'string') {
+      return '';
+    }
+    const trimmed = value.trim();
+    if (field?.type === 'equipment') {
+      return normalizeTicketSubject(itemNames[trimmed] ?? '');
+    }
+    // Outside an Equipment field, only a well-formed reference with a recorded name counts as equipment;
+    // anything else is free text and is titled exactly as before.
+    const recordedName = itemNames[trimmed];
+    if (parseEquipmentRef(value) && typeof recordedName === 'string' && recordedName.trim().length > 0) {
+      return normalizeTicketSubject(recordedName);
+    }
+    return normalizeTicketSubject(value);
+  };
+
   const configuredFieldKey = getStringConfig(config, 'titleFieldKey');
   if (configuredFieldKey) {
-    const configuredValue = payload[configuredFieldKey];
-    if (typeof configuredValue === 'string') {
-      const normalized = normalizeTicketSubject(configuredValue);
-      if (normalized.length > 0) {
-        return normalized;
-      }
+    const configured = subjectFor(configuredFieldKey, payload[configuredFieldKey], true);
+    if (configured.length > 0) {
+      return configured;
     }
   }
 
-  for (const value of Object.values(payload)) {
-    if (typeof value === 'string') {
-      const normalized = normalizeTicketSubject(value);
-      if (normalized.length > 0) {
-        return normalized;
-      }
+  for (const [key, value] of Object.entries(payload)) {
+    const subject = subjectFor(key, value, false);
+    if (subject.length > 0) {
+      return subject;
     }
   }
 
@@ -157,7 +191,9 @@ export function buildTicketDescription(
   }
 
   // Answers the schema does not describe (a key removed from a later draft) still show up.
-  const undescribedKeys = Object.keys(payload).filter((key) => !fieldByKey.has(key));
+  const undescribedKeys = Object.keys(payload).filter(
+    (key) => !fieldByKey.has(key) && key !== EQUIPMENT_NAMES_PAYLOAD_KEY
+  );
   if (undescribedKeys.length > 0) {
     const last = tables[tables.length - 1];
     if (last && last.label === undefined) {
@@ -183,7 +219,14 @@ export function buildTicketDescription(
         rows: table.keys.map((key) => {
           const field = fieldByKey.get(key);
           const label = typeof field?.label === 'string' && field.label.trim() ? field.label.trim() : key;
-          return { cells: [textCell(label, true), textCell(describeAnswer(field, payload[key], text.format))] };
+          return {
+            cells: [
+              textCell(label, true),
+              textCell(
+                describeAnswer(field, payload[key], { ...text.format, itemNames: readEquipmentNames(payload) })
+              ),
+            ],
+          };
         }),
       },
     });
@@ -223,7 +266,7 @@ function validateTicketOnlyExecutionConfig(config: Record<string, unknown>) {
 
 export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'ticket-only',
-  displayName: 'Ticket Only',
+  displayName: 'Ticket only',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.TICKET_ONLY,
   validateConfig: validateTicketOnlyExecutionConfig,
   async execute(context) {
@@ -234,6 +277,20 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
       // hooks are only run by the transaction-owning frame, never for a savepoint, so
       // TICKET_CREATED is registered on the outer transaction once the savepoint has succeeded.
       // With a plain Knex there is no outer transaction: withTransaction owns the commit.
+      // The acting user is the submitter when staff filed on the requester's behalf, else the
+      // requester. The contact (context.contactId) stays the ticket's contact either way, and
+      // origin follows the door: staff-entered submissions are INTERNAL/msp, portal ones are
+      // CLIENT_PORTAL.
+      const actorUserId = context.submittedByUserId ?? context.requesterUserId;
+      if (!actorUserId) {
+        return {
+          status: 'failed',
+          errorSummary: 'Ticket execution requires a requester or submitting user.',
+        } as const;
+      }
+      const ticketSource = context.submittedByUserId ? 'msp' : 'client_portal';
+      const ticketOrigin = context.submittedByUserId ? TICKET_ORIGINS.INTERNAL : TICKET_ORIGINS.CLIENT_PORTAL;
+
       const outerIsTransaction = typeof (context.knex as unknown as { commit?: unknown }).commit === 'function';
       let outerTrx: Knex.Transaction | undefined = outerIsTransaction
         ? (context.knex as unknown as Knex.Transaction)
@@ -317,7 +374,16 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
         const text: TicketTextContext = {
           formSchema: context.formSchema,
           payload: context.payload,
-          format: { locale, yes: t('yes', { defaultValue: 'Yes' }), no: t('no', { defaultValue: 'No' }) },
+          format: {
+            locale,
+            yes: t('yes', { defaultValue: 'Yes' }),
+            no: t('no', { defaultValue: 'No' }),
+            // Snapshot at execution time: the ticket keeps saying "Manager: Jane Doe" even if Jane is renamed.
+            referenceLabels: await resolveLookupLabels(trx, context.tenant, context.formSchema?.fields, context.payload, {
+              clientId: context.clientId,
+              contactId: context.contactId ?? null,
+            }),
+          },
         };
         const title = buildTicketTitle(text, context.definitionId, context.config);
         const description = buildTicketDescription(text, context.config);
@@ -338,9 +404,9 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
             contact_id: context.contactId ?? undefined,
             itil_impact: configuredItilImpact ?? undefined,
             itil_urgency: configuredItilUrgency ?? undefined,
-            entered_by: context.requesterUserId,
-            source: 'client_portal',
-            ticket_origin: 'client_portal',
+            entered_by: actorUserId,
+            source: ticketSource,
+            ticket_origin: ticketOrigin,
           },
           context.tenant,
           trx,
@@ -350,7 +416,7 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
           { boardFieldPolicy: 'fallback' },
           ticketCreatedPublishedByCaller('published on the owning transaction after the savepoint succeeds'),
           undefined,
-          context.requesterUserId,
+          actorUserId,
           1,
           { serviceRequestSubmissionId: context.submissionId }
         );
@@ -358,9 +424,9 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
         await new WorkflowEventPublisher({ transaction: outerTrx! }).publishTicketCreated({
           tenantId: context.tenant,
           ticketId: ticket.ticket_id,
-          userId: context.requesterUserId,
+          userId: actorUserId,
           metadata: {
-            source: 'client_portal',
+            source: ticketSource,
             board_id: boardId,
             priority_id: priorityId,
             client_id: context.clientId,

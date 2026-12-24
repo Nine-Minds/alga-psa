@@ -40,7 +40,8 @@
     "sessionDetails": "Dettagli della sessione (per il supporto)",
     "sessionId": "ID sessione:",
     "goToAccountManagement": "Vai a Gestione account",
-    "enterpriseOnly": "Questa funzionalità è disponibile solo in Pro."
+    "enterpriseOnly": "Questa funzionalità è disponibile solo in Pro.",
+    "backToUsers": "Torna a Utenti"
   },
   "subscriptionForm": {
     "title": "Gestisci abbonamento licenze",
@@ -173,7 +174,7 @@
     "unavailable": "Il designer di workflow richiede Pro. Esegua l'upgrade per accedere a questa funzionalità."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio non è disponibile in questa edizione. (runId: {{runId}})"
+    "unavailable": "Workflow run studio non è disponibile in questa edizione. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Condivisione dei dati IA",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licenza",
-    "eyebrow": "Gestione delle licenze dell’appliance",
     "title": "Licenza",
     "subtitle": "Gestisci il livello di funzionalità di questa appliance ospitata autonomamente.",
     "notSelfHost": {
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Questa richiesta è già stata inviata con dettagli diversi. Aggiorna e ricomincia.",
         "trialClaimUnavailable": "Questa prova è già in uso o è stata avviata per un altro cliente. Aggiorna e riprova.",
-        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova Seat. Controlla il piano e lo stato di fatturazione dell’account.",
+        "trialSponsorNotEligible": "Questo spazio di lavoro non è idoneo a una prova seat. Controlla il piano e lo stato di fatturazione dell’account.",
         "invalidSeats": "Inserisci un numero intero di postazioni, almeno 1.",
         "invalidInvitation": "Scegli un contatto da invitare.",
         "contactNotFound": "Questo contatto non è più disponibile. Scegli un altro contatto.",
@@ -464,7 +464,7 @@
         "contactHasSeat": "Questo contatto ha già un posto o un invito in sospeso.",
         "emailInUse": "Questa email appartiene già a un account utente. Usa un altro indirizzo.",
         "emailInvited": "Questa email ha già un invito in sospeso.",
-        "seatLimit": "Tutte le postazioni sono in uso. Aggiungi postazioni o ritira prima un invito.",
+        "seatLimit": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista prima altri posti co-managed o ritira un invito.",
         "poolLimit": "Il pool non ha così tante postazioni disponibili.",
         "allocationConflict": "Le postazioni sono cambiate durante la modifica. Aggiorna e riprova.",
         "board": "Una bacheca selezionata non è più disponibile. Aggiorna e scegli di nuovo.",
@@ -530,7 +530,10 @@
         "revoke": "Revoca posto",
         "revokeTitle": "Revoca posto",
         "revokeMessage": "Revocare il posto di {{email}}? La sessione viene chiusa, l’account viene disattivato e il posto torna a questo accordo.",
-        "revoked": "Posto revocato."
+        "revoked": "Posto revocato.",
+        "drawsFromPool": "Tutti i {{count}} posti di questo cliente sono in uso. Con l'invito, a questo cliente viene assegnato uno dei {{available}} posti liberi del tuo pool.",
+        "trialFull": "La prova copre un tecnico. Convertila in un posto a pagamento per invitarne altri.",
+        "poolFull": "Tutti i posti sono in uso e il tuo pool non ne ha di liberi. Acquista altri posti co-managed per invitare un altro tecnico."
       },
       "panel": {
         "title": "Accordo di postazioni",
@@ -915,7 +918,6 @@
       "role": "Ruolo",
       "saved": "Salvato.",
       "saveError": "Impossibile salvare. Ricarica e riprova.",
-      "save": "Salva",
       "search": "Cerca",
       "shareTitle": "Cosa condividi",
       "team": "team",
@@ -953,7 +955,6 @@
       "due": "Scadenza",
       "unassigned": "Non assegnata",
       "projectHeading": "Attività del progetto condiviso",
-      "back": "Torna ad Attività condivise",
       "search": "Cerca progetti condivisi",
       "searchSubmit": "Cerca",
       "resultCount": "{{count}} risultati",
@@ -983,7 +984,6 @@
       "reloadLatest": "Ricarica l'ultima versione",
       "rejected": "Impossibile salvare questa attività.",
       "saved": "Salvato.",
-      "save": "Salva",
       "projectNotFound": "Questo progetto non è disponibile. Potrebbe non essere più condiviso con te."
     },
     "sla": {
@@ -1020,7 +1020,6 @@
       "note": "Nota di passaggio",
       "noteAudience": "Visibile al personale IT autorizzato di entrambe le organizzazioni. Questa nota non viene inviata ai richiedenti.",
       "uncertain": "Impossibile confermare il risultato. Riprova la stessa richiesta o ricarica lo stato attuale prima di altre modifiche.",
-      "saving": "Salvataggio…",
       "retry": "Riprova",
       "reload": "Ricarica stato attuale",
       "cancel": "Annulla",
@@ -1328,11 +1327,13 @@
       "label": "Chi ha bisogno di una postazione?",
       "answer": "Solo i tecnici dei tuoi clienti. Chi si limita a inviare ticket è gratuito e i tuoi tecnici sono coperti dalle tue licenze AlgaPSA."
     },
-    "backToOverview": "IT in co-gestione",
     "trialSeatsNote": "La postazione della prova gratuita è aggiuntiva e non viene conteggiata qui."
   },
   "common": {
-    "cancel": "Annulla",
-    "save": "Salva"
+    "cancel": "Annulla"
+  },
+  "billingErrors": {
+    "customerUnverified": "Non è stato possibile verificare l'account di fatturazione di questo spazio di lavoro, quindi le modifiche alla fatturazione sono sospese. Riprovare non servirà: il nostro team di assistenza deve verificare e collegare l'account.",
+    "contactSupport": "Contatta l'assistenza Nine Minds"
   }
 }

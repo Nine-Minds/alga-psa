@@ -50,7 +50,11 @@ function LayoutShell({
     hasAccountAccess: false,
     hasProjectAccess: false,
     hasDocumentAccess: false,
+    hasWarrantyReportAccess: false,
+    hasAuditReportAccess: false,
+    hasServiceSummaryReportAccess: false,
     isLicenseDistributor: false,
+    hasClientAssetScope: false,
   });
   const [permissionsLoaded, setPermissionsLoaded] = useState(false);
   const { branding } = useBranding();
@@ -90,7 +94,11 @@ function LayoutShell({
             hasAccountAccess: perms.hasAccountAccess,
             hasProjectAccess: perms.hasProjectAccess,
             hasDocumentAccess: perms.hasDocumentAccess,
+            hasWarrantyReportAccess: perms.hasWarrantyReportAccess,
+            hasAuditReportAccess: perms.hasAuditReportAccess,
+            hasServiceSummaryReportAccess: perms.hasServiceSummaryReportAccess,
             isLicenseDistributor: perms.isLicenseDistributor,
+            hasClientAssetScope: perms.hasClientAssetScope,
           });
         }
       } finally {
@@ -122,7 +130,11 @@ function LayoutShell({
           hasVisibilityGroupAccess: permissions.hasVisibilityGroupAccess,
           hasProjectAccess: permissions.hasProjectAccess,
           hasDocumentAccess: permissions.hasDocumentAccess,
+          hasWarrantyReportAccess: permissions.hasWarrantyReportAccess,
+          hasAuditReportAccess: permissions.hasAuditReportAccess,
+          hasServiceSummaryReportAccess: permissions.hasServiceSummaryReportAccess,
           isLicenseDistributor: permissions.isLicenseDistributor,
+          hasClientAssetScope: permissions.hasClientAssetScope,
         }}
         permissionsLoaded={permissionsLoaded}
         appointmentsEnabled={appointmentsEnabled}

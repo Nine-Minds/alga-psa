@@ -13,8 +13,8 @@
     "introMessage": "Chat with AI - Ask anything!",
     "loadingChatConversation": "Loading chat conversation",
     "history": {
-      "searchResults": "Search Results",
-      "recentChats": "Recent Chats",
+      "searchResults": "Search results",
+      "recentChats": "Recent chats",
       "loading": "Loading…",
       "searchAriaLabel": "Search chat history",
       "searchPlaceholder": "Search saved chats",
@@ -40,22 +40,20 @@
     "newChatConfirm": {
       "title": "Start a new chat?",
       "message": "Your current chat will be cleared from the sidebar. Saved messages remain in chat history.",
-      "confirmLabel": "Start New Chat",
-      "cancelLabel": "Keep Current Chat"
+      "confirmLabel": "Start new chat",
+      "cancelLabel": "Keep current chat"
     },
     "deleteConfirm": {
       "title": "Delete this chat?",
       "messageWithTitle": "Delete \"{{title}}\" from your AI history? This cannot be undone.",
       "fallbackTitle": "this chat",
-      "confirmLabel": "Delete Chat",
+      "confirmLabel": "Delete chat",
       "cancelLabel": "Cancel"
     },
     "rename": {
       "dialogTitle": "Rename chat",
       "inputLabel": "Chat title",
-      "inputPlaceholder": "Enter chat title",
-      "cancel": "Cancel",
-      "save": "Save"
+      "inputPlaceholder": "Enter chat title"
     }
   },
   "chat": {
@@ -79,7 +77,7 @@
     "plan": "Plan",
     "playbooks": "Playbooks",
     "validation": {
-      "dialogTitle": "Message Required",
+      "dialogTitle": "Message required",
       "ok": "OK",
       "enterMessage": "Please enter a message before sending."
     },
@@ -120,14 +118,14 @@
     }
   },
   "quickAsk": {
-    "title": "Quick Ask",
+    "title": "Quick ask",
     "yoloLabel": "YOLO",
     "yoloAriaLabel": "YOLO mode (auto-approve HTTP actions)",
     "openInSidebar": "Open in sidebar",
     "close": "Close",
     "ask": "Ask",
     "inputPlaceholder": "Ask a quick question…",
-    "inputAriaLabel": "Quick Ask input",
+    "inputAriaLabel": "Quick ask input",
     "followUpNotice": "Ask follow-ups below. This chat will be saved like sidebar chat.",
     "startingSession": "Starting session…",
     "session": "Session: {{chatId}}",
@@ -163,7 +161,7 @@
     "noSubscription": {
       "title": "AI is a paid add-on",
       "body": "Subscribe to the AI add-on to use Alga AI. Your plan includes a monthly credit allotment.",
-      "cta": "View AI Usage settings"
+      "cta": "View AI usage settings"
     },
     "outOfCredits": {
       "title": "Out of AI credits",

@@ -188,6 +188,12 @@ describe('client billing actions', () => {
       invoiceId: 'invoice-1',
       invoiceNumber: 'INV-001',
       userId: 'user-1',
+      actor: {
+        user_id: 'user-1',
+        tenant: 'tenant-1',
+        user_type: 'client',
+        contact_id: 'contact-1',
+      },
       logLabel: '[downloadClientInvoicePdf]',
     });
     // A freshly filed invoice document is is_client_visible=false, which the

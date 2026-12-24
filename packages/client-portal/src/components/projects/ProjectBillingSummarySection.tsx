@@ -51,12 +51,12 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {summary.total_price !== null && (
             <div>
-              <p className="text-sm text-gray-600">{t('billing.totalPrice', 'Total Price')}</p>
+              <p className="text-sm text-gray-600">{t('billing.totalPrice', 'Total price')}</p>
               <p className="font-medium">{money(summary.total_price, currency)}</p>
             </div>
           )}
           <div>
-            <p className="text-sm text-gray-600">{t('billing.invoicedToDate', 'Invoiced to Date')}</p>
+            <p className="text-sm text-gray-600">{t('billing.invoicedToDate', 'Invoiced to date')}</p>
             <p className="font-medium">{money(summary.invoiced_to_date, currency)}</p>
           </div>
         </div>
@@ -65,7 +65,7 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
         {summary.entries.length > 0 && (
           <div>
             <p className="text-sm font-medium text-gray-700 mb-2">
-              {t('billing.paymentSchedule', 'Payment Schedule')}
+              {t('billing.paymentSchedule', 'Payment schedule')}
             </p>
             <ul className="divide-y divide-gray-100 border border-gray-100 rounded-md">
               {summary.entries.map((entry, index) => (

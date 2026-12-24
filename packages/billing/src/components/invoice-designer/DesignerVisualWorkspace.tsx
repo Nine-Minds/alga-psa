@@ -94,7 +94,8 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
   const activeSampleId = previewState.selectedSampleId ?? DEFAULT_PREVIEW_SAMPLE_ID;
   const activeSample = useMemo(() => getPreviewSampleScenarioById(activeSampleId), [activeSampleId]);
   // Sample scenarios ship a synthetic issuer; show the tenant's real branding so the preview matches
-  // the document a client receives. Existing invoices already carry real branding.
+  // the document a client receives. Existing invoices take the same Settings > Branding logo
+  // from the tenant party the invoice view model already carries; that path does not use this state.
   const [tenantBranding, setTenantBranding] = useState<TenantParty | null>(null);
   const [previewZoomMode, setPreviewZoomMode] = useState<PreviewZoomMode>('fit');
   const [previewScale, setPreviewScale] = useState<number | null>(null);
@@ -379,7 +380,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           {previewState.sourceKind === 'sample' ? (
             <div className="space-y-1">
               <label htmlFor="preview-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample Scenario' })}
+                {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample scenario' })}
               </label>
               <div className="w-fit">
                 <CustomSelect
@@ -417,7 +418,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                 searchPlaceholder={t('designer.workspace.preview.searchInvoicesHint', { defaultValue: 'Search by number or client...' })}
                 emptyMessage={t('designer.workspace.preview.noInvoicesFound', { defaultValue: 'No invoices found.' })}
                 dropdownMode="overlay"
-                label={t('designer.workspace.preview.selectInvoice', { defaultValue: 'Select Invoice' })}
+                label={t('designer.workspace.preview.selectInvoice', { defaultValue: 'Select invoice' })}
               />
             </div>
           )}

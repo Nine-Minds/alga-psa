@@ -85,7 +85,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
         console.error('CategoryPicker: categories prop is not an array:', categories);
       }
       return [{
-        label: t('categoryPicker.noCategory', 'No Category'),
+        label: t('categoryPicker.noCategory', 'No category'),
         value: 'no-category',
         type: 'parent' as CategoryType,
         selected: Array.isArray(selectedCategories) ? selectedCategories.includes('no-category') : false,
@@ -144,7 +144,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
     // Add "No Category" option at the beginning
     return [
       {
-        label: t('categoryPicker.noCategory', 'No Category'),
+        label: t('categoryPicker.noCategory', 'No category'),
         value: 'no-category',
         type: 'parent' as CategoryType,
         selected: selectedCategories.includes('no-category'),
@@ -228,7 +228,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       if (selectedCategories.length === 1) {
         const selectedId = selectedCategories[0];
         if (selectedId === 'no-category') {
-          parts.push(t('categoryPicker.noCategory', 'No Category'));
+          parts.push(t('categoryPicker.noCategory', 'No category'));
         } else {
           const selectedCategory = categories.find(c => c.category_id === selectedId);
           if (selectedCategory) {
@@ -257,7 +257,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       if (excludedCategories.length === 1) {
         const excludedId = excludedCategories[0];
         if (excludedId === 'no-category') {
-          parts.push(t('categoryPicker.excludingNoCategory', 'excluding No Category'));
+          parts.push(t('categoryPicker.excludingNoCategory', 'excluding No category'));
         } else {
           const excludedCategory = categories.find(c => c.category_id === excludedId);
           if (excludedCategory) {
@@ -296,7 +296,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
   const resolvedPlaceholder = placeholder || t('categoryPicker.placeholder', 'Select categories...');
 
   return (
-    <ReflectionContainer id={id} label={t('categoryPicker.title', 'Category Picker')}>
+    <ReflectionContainer id={id} label={t('categoryPicker.title', 'Category picker')}>
       <div {...containerProps}>
         <TreeSelect
           // {...selectProps}

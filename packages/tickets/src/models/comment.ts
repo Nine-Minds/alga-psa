@@ -1,3 +1,4 @@
+import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { reconcileCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import type { Knex } from 'knex';
 import type { IComment } from '@alga-psa/types';
@@ -98,6 +99,9 @@ const Comment = {
       // are tenant-co-located via tenantJoin.
       const commentsQuery = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant).select(
         'comments.*',
+        // Keep PostgreSQL microseconds for conversation and Grid timeline ordering.
+        // A distinct alias avoids duplicating `created_at` alongside `comments.*` under Citus.
+        knexOrTrx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at_iso']),
         'bm.source_comment_id as bundle_mirror_source_comment_id',
         'mt.ticket_id as bundle_source_ticket_id',
         'mt.ticket_number as bundle_source_ticket_number'
@@ -109,11 +113,17 @@ const Comment = {
 
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
-      const comments = await commentsQuery
+      const rows = await commentsQuery
         .where('comments.ticket_id', ticket_id)
         .orderBy('comments.created_at', 'asc');
 
+      const comments = await resolveVoicemailComments(knexOrTrx, tenant, rows);
       return (comments as Array<Record<string, unknown>>).map((comment) => {
+        const createdAtIso = comment.created_at_iso;
+        delete comment.created_at_iso;
+        if (createdAtIso !== undefined) {
+          comment.created_at = createdAtIso;
+        }
         const sourceCommentId = comment.bundle_mirror_source_comment_id as string | null | undefined;
         const masterTicketId = (comment.bundle_source_ticket_id as string | null) ?? null;
         const masterTicketNumber = (comment.bundle_source_ticket_number as string | null) ?? null;
@@ -144,7 +154,7 @@ const Comment = {
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) query.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const comment = await query.first();
-      return comment;
+      return comment && (await resolveVoicemailComments(knexOrTrx, tenant, [comment]))[0];
     } catch (error) {
       console.error(`Error getting comment with id ${id}:`, error);
       throw error;

@@ -1,7 +1,9 @@
+import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 
 export type ContractWizardActionError = ActionMessageError | ActionPermissionError;
 
@@ -85,6 +87,10 @@ export function fixedLineNoServiceMessage(lineName: string): string {
 export function contractWizardActionErrorFrom(error: unknown): ContractWizardActionError | null {
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
+  }
+
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
   }
 
   // Finalizing a resumed renewal draft completes the renewal; its refusals are the

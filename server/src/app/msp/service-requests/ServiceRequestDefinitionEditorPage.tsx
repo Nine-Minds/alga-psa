@@ -7,6 +7,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { Eye, PencilRuler, Trash2 } from 'lucide-react';
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
 import {
+  cancelServiceRequestDefinitionSubmissionAction,
+  deleteServiceRequestDefinitionSubmissionAction,
   getServiceRequestDefinitionSubmissionDetailAction,
   getServiceRequestDefinitionEditorDataAction,
   getServiceRequestTicketRoutingBoardDataAction,
@@ -25,8 +27,10 @@ import {
   updateServiceRequestVisibilityProviderAction,
   validateServiceRequestDefinitionForPublishAction,
 } from './actions';
+import { AdvancedFormBehaviorHelp } from './AdvancedFormBehaviorHelp';
 import { DeleteServiceRequestDefinitionDialog } from './DeleteServiceRequestDefinitionDialog';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -45,6 +49,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TFunction } from 'i18next';
 import { ServiceRequestCard } from '../../client-portal/request-services/ServiceRequestCard';
 import { ServiceRequestFormRenderer } from '../../../components/service-requests/ServiceRequestFormRenderer';
+import {
+  SubmissionAnswerList,
+  type SubmissionAnswerAttachment,
+} from '../../../components/service-requests/SubmissionAnswerList';
 import { ServiceRequestIconPicker } from './ServiceRequestIconPicker';
 import { AnswerMappingSection } from './AnswerMappingSection';
 import {
@@ -66,6 +74,7 @@ import { calculateItilPriority, ItilLabels } from '@alga-psa/tickets/lib/itilUti
 import type { IBoard, IPriority, ITicketCategory, ITicketStatus, IUser } from '@alga-psa/types';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
 import { TemplateTokenInput } from '@alga-psa/ui/components/TemplateTokenInput';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   buildTicketRoutingExecutionConfig,
   getServiceRequestDraftLifecycleLabel,
@@ -75,6 +84,7 @@ import {
   normalizeBasicFormSchema,
   type BasicFormField,
 } from '../../../lib/service-requests/formSchema';
+import type { ServiceRequestSubmissionDeleteBlockedReasonCode } from '../../../lib/service-requests/providers/contracts';
 import {
   findUnknownServiceRequestTemplateTokens,
   getServiceRequestTemplateFields,
@@ -141,7 +151,7 @@ interface DefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: string | Date;
@@ -166,6 +176,10 @@ interface DefinitionSubmissionDetail extends DefinitionSubmissionRow {
   client_name: string | null;
   contact_name: string | null;
   created_ticket_display: string | null;
+  form_schema_snapshot: Record<string, unknown> | null;
+  /** Names for lookup answers, keyed by field key; the payload holds the ids. */
+  lookup_labels: Record<string, string>;
+  attachments: SubmissionAnswerAttachment[];
   audit_events: DefinitionSubmissionAuditEvent[];
 }
 
@@ -263,6 +277,36 @@ function translateValidationError(error: string, t: TFunction): string {
   return error;
 }
 
+/**
+ * A provider's refusal to lose a submission arrives as a code plus English prose. The map is
+ * a total Record over the union, so a new refusal cannot ship without a translated message;
+ * the server's English only shows if a locale file is missing the key.
+ */
+const SUBMISSION_DELETE_BLOCKED_KEY_MAP: Record<ServiceRequestSubmissionDeleteBlockedReasonCode, string> = {
+  LICENSE_ORDER_CHECKOUT_IN_FLIGHT: 'licenseOrderCheckoutInFlight',
+  LICENSE_ORDER_LICENSE_ISSUED: 'licenseOrderLicenseIssued',
+};
+
+function translateSubmissionDeleteBlocked(
+  result: { blockedReasonCode?: ServiceRequestSubmissionDeleteBlockedReasonCode; blockedReason?: string },
+  t: TFunction
+): string | null {
+  const mapped = result.blockedReasonCode
+    ? SUBMISSION_DELETE_BLOCKED_KEY_MAP[result.blockedReasonCode]
+    : undefined;
+  if (mapped) {
+    return t(`editor.submissions.deleteBlockedReasons.${mapped}`, {
+      defaultValue: result.blockedReason ?? '',
+    });
+  }
+  return result.blockedReason ?? null;
+}
+
+/** The submission's execution status in the reader's language; an unknown value reads as itself. */
+function submissionStatusLabel(status: string, t: TFunction): string {
+  return t(`editor.submissions.statuses.${status}`, { defaultValue: status });
+}
+
 function buildItilImpactOptions(t: TFunction): SelectOption[] {
   return ['1', '2', '3', '4', '5'].map((value) => ({
     value,
@@ -279,7 +323,8 @@ function buildItilUrgencyOptions(t: TFunction): SelectOption[] {
 
 export default function ServiceRequestDefinitionEditorPage() {
   const { t } = useTranslation('msp/service-requests');
-  const { formatDate } = useFormatters();
+  const { t: tCommon } = useTranslation('common');
+  const { formatDate, locale } = useFormatters();
   const router = useRouter();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const params = useParams();
@@ -290,6 +335,7 @@ export default function ServiceRequestDefinitionEditorPage() {
   const [loading, setLoading] = useState(true);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [mappingRefreshKey, setMappingRefreshKey] = useState(0);
   // The questions are authored in the builder; the read-back list opens on request.
   const [isFormSummaryCollapsed, setIsFormSummaryCollapsed] = useState(true);
   const [linkedServiceQuery, setLinkedServiceQuery] = useState('');
@@ -299,6 +345,9 @@ export default function ServiceRequestDefinitionEditorPage() {
   const [submissions, setSubmissions] = useState<DefinitionSubmissionRow[]>([]);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [selectedSubmissionDetail, setSelectedSubmissionDetail] = useState<DefinitionSubmissionDetail | null>(null);
+  // The submission whose lifecycle mutation is in flight, so only its own buttons go quiet.
+  const [submissionActionId, setSubmissionActionId] = useState<string | null>(null);
+  const [submissionPendingDelete, setSubmissionPendingDelete] = useState<DefinitionSubmissionRow | null>(null);
   const [workflowIdInput, setWorkflowIdInput] = useState('');
   const [workflowInputMappingText, setWorkflowInputMappingText] = useState('{}');
   const [basicsInput, setBasicsInput] = useState({
@@ -500,6 +549,61 @@ export default function ServiceRequestDefinitionEditorPage() {
         );
         setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
       }
+    }
+  };
+
+  const refreshSubmissionsList = async () => {
+    const definitionSubmissions = await listServiceRequestDefinitionSubmissionsAction(definitionId);
+    setSubmissions(definitionSubmissions as DefinitionSubmissionRow[]);
+  };
+
+  const handleCancelSubmission = async (submissionId: string) => {
+    setSubmissionActionId(submissionId);
+    try {
+      await cancelServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
+      toast.success(t('messages.success.submissionCancelled'));
+      await refreshSubmissionsList();
+      if (selectedSubmissionId === submissionId) {
+        const detail = await getServiceRequestDefinitionSubmissionDetailAction(
+          definitionId,
+          submissionId
+        );
+        setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
+      }
+    } catch (error) {
+      console.error('Failed to cancel service request submission', error);
+      toast.error(t('messages.error.submissionCancelFailed'));
+    } finally {
+      setSubmissionActionId(null);
+    }
+  };
+
+  const handleDeleteSubmission = async (submissionId: string) => {
+    setSubmissionActionId(submissionId);
+    try {
+      const result = await deleteServiceRequestDefinitionSubmissionAction(definitionId, submissionId);
+      if (!result.deleted) {
+        // The provider that executed it refuses to lose the row, or it is already gone.
+        toast.error(
+          translateSubmissionDeleteBlocked(result, t) ?? t('messages.error.submissionDeleteFailed')
+        );
+        setSubmissionPendingDelete(null);
+        await refreshSubmissionsList();
+        return;
+      }
+      toast.success(t('messages.success.submissionDeleted'));
+      setSubmissionPendingDelete(null);
+      // The detail panel describes a row that no longer exists; drop it before reloading.
+      if (selectedSubmissionId === submissionId) {
+        setSelectedSubmissionDetail(null);
+        setSelectedSubmissionId(null);
+      }
+      await refreshSubmissionsList();
+    } catch (error) {
+      console.error('Failed to delete service request submission', error);
+      toast.error(t('messages.error.submissionDeleteFailed'));
+    } finally {
+      setSubmissionActionId(null);
     }
   };
 
@@ -820,86 +924,84 @@ export default function ServiceRequestDefinitionEditorPage() {
 
   return (
     <div className="p-6 space-y-4">
-      <div>
-        <div className="mb-3">
-          <BackNav href="/msp/service-requests">{t('editor.backNav')}</BackNav>
-        </div>
-        <h1 className="text-2xl font-semibold">{data.basics.name}</h1>
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('editor.currentState', { state: draftLifecycleLabel })}
-        </p>
-        <div className="mt-3 flex gap-2">
-          <Button
-            id="service-request-editor-save-draft"
-            variant="outline"
-            onClick={async () => {
-              if (data.lifecycleState === 'published') {
-                try {
-                  await saveServiceRequestDefinitionDraftAction(data.definitionId);
-                  toast.success(t('messages.success.draftSaved'));
-                } catch (error) {
-                  console.error('Failed to create draft', error);
-                  toast.error(t('messages.error.saveDraftFailed'));
-                }
-                return;
-              }
-              try {
-                await handleSaveAll();
-              } catch (error) {
-                console.error('Failed to save draft', error);
-                toast.error(t('messages.error.saveDraftFailed'));
-              }
-            }}
-          >
-            {data.lifecycleState === 'published' ? t('editor.createDraft') : t('editor.saveDraft')}
-          </Button>
-          <Button
-            id="service-request-editor-publish"
-            disabled={isPublishing}
-            onClick={async () => {
-              console.log('[publish] clicked', { definitionId: data.definitionId });
-              setIsPublishing(true);
-              try {
-                const preCheck = await validateServiceRequestDefinitionForPublishAction(data.definitionId);
-                const preCheckErrors = preCheck.errors ?? [];
-                console.log('[publish] pre-check result', preCheck);
-                setValidationErrors(preCheckErrors);
-                if (preCheckErrors.length > 0) {
-                  toast.error(
-                    t('messages.error.publishBlockedByValidation', { count: preCheckErrors.length })
-                  );
+      <PageHeader
+        back={<BackNav href="/msp/service-requests" backTo="serviceRequests" />}
+        title={data.basics.name}
+        subtitle={t('editor.currentState', { state: draftLifecycleLabel })}
+        actions={
+          <>
+            <Button
+              id="service-request-editor-delete"
+              variant="outline"
+              className="text-[rgb(var(--color-destructive))]"
+              onClick={() => setIsDeleteDialogOpen(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              {t('editor.delete')}
+            </Button>
+            <Button
+              id="service-request-editor-save-draft"
+              variant="outline"
+              onClick={async () => {
+                if (data.lifecycleState === 'published') {
+                  try {
+                    await saveServiceRequestDefinitionDraftAction(data.definitionId);
+                    toast.success(t('messages.success.draftSaved'));
+                  } catch (error) {
+                    console.error('Failed to create draft', error);
+                    toast.error(t('messages.error.saveDraftFailed'));
+                  }
                   return;
                 }
+                try {
+                  await handleSaveAll();
+                } catch (error) {
+                  console.error('Failed to save draft', error);
+                  toast.error(t('messages.error.saveDraftFailed'));
+                }
+              }}
+            >
+              {data.lifecycleState === 'published' ? t('editor.createDraft') : t('editor.saveDraft')}
+            </Button>
+            <Button
+              id="service-request-editor-publish"
+              disabled={isPublishing}
+              onClick={async () => {
+                console.log('[publish] clicked', { definitionId: data.definitionId });
+                setIsPublishing(true);
+                try {
+                  const preCheck = await validateServiceRequestDefinitionForPublishAction(data.definitionId);
+                  const preCheckErrors = preCheck.errors ?? [];
+                  console.log('[publish] pre-check result', preCheck);
+                  setValidationErrors(preCheckErrors);
+                  if (preCheckErrors.length > 0) {
+                    toast.error(
+                      t('messages.error.publishBlockedByValidation', { count: preCheckErrors.length })
+                    );
+                    return;
+                  }
 
-                const published = await publishServiceRequestDefinitionAction(data.definitionId);
-                console.log('[publish] server action returned', published);
-                toast.success(t('messages.success.definitionPublished'), { duration: 4000 });
-                await reloadDefinitionEditorState(data.definitionId, true);
-              } catch (error) {
-                console.error('[publish] failed', error);
-                const rawMessage = error instanceof Error ? error.message : '';
-                const friendlyMessage = rawMessage.startsWith('Publish validation failed:')
-                  ? t('messages.error.publishBlockedByValidation', { count: validationErrors.length || 1 })
-                  : rawMessage || t('messages.error.publishFailed');
-                toast.error(friendlyMessage, { duration: 5000 });
-              } finally {
-                setIsPublishing(false);
-              }
-            }}
-          >
-            {isPublishing ? t('editor.publishing') : t('editor.publish')}
-          </Button>
-          <Button
-            id="service-request-editor-delete"
-            variant="outline"
-            className="text-[rgb(var(--color-destructive))]"
-            onClick={() => setIsDeleteDialogOpen(true)}
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t('editor.delete')}
-          </Button>
-        </div>
-      </div>
+                  const published = await publishServiceRequestDefinitionAction(data.definitionId);
+                  console.log('[publish] server action returned', published);
+                  toast.success(t('messages.success.definitionPublished'), { duration: 4000 });
+                  await reloadDefinitionEditorState(data.definitionId, true);
+                } catch (error) {
+                  console.error('[publish] failed', error);
+                  const rawMessage = error instanceof Error ? error.message : '';
+                  const friendlyMessage = rawMessage.startsWith('Publish validation failed:')
+                    ? t('messages.error.publishBlockedByValidation', { count: validationErrors.length || 1 })
+                    : rawMessage || t('messages.error.publishFailed');
+                  toast.error(friendlyMessage, { duration: 5000 });
+                } finally {
+                  setIsPublishing(false);
+                }
+              }}
+            >
+              {isPublishing ? t('editor.publishing') : t('editor.publish')}
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
@@ -1470,6 +1572,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         {data.execution.showAdvancedFormBehaviorConfigPanel && (
           <div className="space-y-3 rounded border p-3 bg-[rgb(var(--color-border-100))]">
             <div className="text-sm font-semibold">{t('editor.execution.advanced.title')}</div>
+            <AdvancedFormBehaviorHelp />
             <details id="service-request-form-behavior-config-advanced">
               <summary className="cursor-pointer text-sm">
                 {t('editor.form.visibility.advancedJson')}
@@ -1526,6 +1629,9 @@ export default function ServiceRequestDefinitionEditorPage() {
         )}
         <div className="space-y-3 rounded border p-3 bg-[rgb(var(--color-border-100))]">
           <div className="text-sm font-semibold">{t('editor.execution.visibility.title')}</div>
+          <p className="text-xs text-[rgb(var(--color-text-600))]">
+            {t('editor.execution.visibility.description')}
+          </p>
           <ServiceRequestAudienceEditor
             definitionId={data.definitionId}
             initialAudience={data.execution.audience}
@@ -1551,6 +1657,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           }))}
         t={t}
         formatDate={formatDate}
+        onPublished={() => setMappingRefreshKey((key) => key + 1)}
       />
 
       <Card id="service-request-editor-publish" className="p-4 space-y-3">
@@ -1603,32 +1710,79 @@ export default function ServiceRequestDefinitionEditorPage() {
                   <div className="text-[rgb(var(--color-text-600))]">
                     {t('editor.submissions.submittedAtStatus', {
                       date: formatDate(new Date(submission.submitted_at), { dateStyle: 'medium', timeStyle: 'short' }),
-                      status: submission.execution_status,
+                      status: submissionStatusLabel(submission.execution_status, t),
                     })}
                   </div>
                 </div>
-                <Button
-                  id={`service-request-submission-detail-${submission.submission_id}`}
-                  variant="outline"
-                  onClick={async () => {
-                    const detail = await getServiceRequestDefinitionSubmissionDetailAction(
-                      definitionId,
-                      submission.submission_id
-                    );
-                    setSelectedSubmissionId(submission.submission_id);
-                    setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
-                  }}
-                >
-                  {t('editor.submissions.viewDetail')}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    id={`service-request-submission-detail-${submission.submission_id}`}
+                    variant="outline"
+                    onClick={async () => {
+                      const detail = await getServiceRequestDefinitionSubmissionDetailAction(
+                        definitionId,
+                        submission.submission_id
+                      );
+                      setSelectedSubmissionId(submission.submission_id);
+                      setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
+                    }}
+                  >
+                    {t('editor.submissions.viewDetail')}
+                  </Button>
+                  {submission.execution_status !== 'cancelled' && (
+                    <Button
+                      id={`service-request-submission-cancel-${submission.submission_id}`}
+                      variant="outline"
+                      disabled={submissionActionId === submission.submission_id}
+                      onClick={() => handleCancelSubmission(submission.submission_id)}
+                    >
+                      {t('editor.submissions.cancel')}
+                    </Button>
+                  )}
+                  <Button
+                    id={`service-request-submission-delete-${submission.submission_id}`}
+                    variant="destructive"
+                    disabled={submissionActionId === submission.submission_id}
+                    onClick={() => setSubmissionPendingDelete(submission)}
+                  >
+                    {t('editor.submissions.delete')}
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
         )}
         {selectedSubmissionDetail && (
           <div className="rounded border p-3 bg-[rgb(var(--color-border-100))] space-y-2">
-            <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
-            <FieldRow label={t('editor.submissions.submissionId')} value={selectedSubmissionDetail.submission_id} />
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
+              <div className="flex items-center gap-2">
+                {selectedSubmissionDetail.execution_status !== 'cancelled' && (
+                  <Button
+                    id={`service-request-submission-cancel-detail-${selectedSubmissionDetail.submission_id}`}
+                    variant="outline"
+                    size="sm"
+                    disabled={submissionActionId === selectedSubmissionDetail.submission_id}
+                    onClick={() => handleCancelSubmission(selectedSubmissionDetail.submission_id)}
+                  >
+                    {t('editor.submissions.cancel')}
+                  </Button>
+                )}
+                <Button
+                  id={`service-request-submission-delete-detail-${selectedSubmissionDetail.submission_id}`}
+                  variant="destructive"
+                  size="sm"
+                  disabled={submissionActionId === selectedSubmissionDetail.submission_id}
+                  onClick={() => setSubmissionPendingDelete(selectedSubmissionDetail)}
+                >
+                  {t('editor.submissions.delete')}
+                </Button>
+              </div>
+            </div>
+            <FieldRow
+              label={t('editor.submissions.status')}
+              value={submissionStatusLabel(selectedSubmissionDetail.execution_status, t)}
+            />
             <FieldRow
               label={t('editor.submissions.formVersion')}
               value={t('editor.submissions.formVersionValue', {
@@ -1638,18 +1792,16 @@ export default function ServiceRequestDefinitionEditorPage() {
             <FieldRow
               label={t('editor.submissions.requesterUser')}
               value={
-                selectedSubmissionDetail.requester_user_name ??
-                selectedSubmissionDetail.requester_user_id ??
-                '-'
+                selectedSubmissionDetail.requester_user_name ?? '-'
               }
             />
             <FieldRow
               label={t('editor.submissions.client')}
-              value={selectedSubmissionDetail.client_name ?? selectedSubmissionDetail.client_id ?? '-'}
+              value={selectedSubmissionDetail.client_name ?? '-'}
             />
             <FieldRow
               label={t('editor.submissions.contact')}
-              value={selectedSubmissionDetail.contact_name ?? selectedSubmissionDetail.contact_id ?? '-'}
+              value={selectedSubmissionDetail.contact_name ?? '-'}
             />
             <FieldRow
               label={t('editor.submissions.ticketReference')}
@@ -1676,6 +1828,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             />
             <SubmissionMappingPanel
               definitionId={definitionId}
+              mappingRefreshKey={mappingRefreshKey}
               submissionId={selectedSubmissionDetail.submission_id}
               questionLabel={(key) => {
                 if (!key) return t('editor.submissions.mapping.emptyValue');
@@ -1719,9 +1872,27 @@ export default function ServiceRequestDefinitionEditorPage() {
                 </ol>
               )}
             </div>
-            <pre className="text-xs bg-white p-2 rounded overflow-auto">
-              {JSON.stringify(selectedSubmissionDetail.submitted_payload, null, 2)}
-            </pre>
+            <div id="service-request-submission-answers" className="pt-2 space-y-2">
+              <div className="text-sm font-semibold">{t('editor.submissions.answersTitle')}</div>
+              {/* The answers as the requester gave them, read like the ticket reads them: a lookup
+                  answer shows the person's name, never the stored id. */}
+              <SubmissionAnswerList
+                formSchemaSnapshot={selectedSubmissionDetail.form_schema_snapshot}
+                payload={selectedSubmissionDetail.submitted_payload}
+                attachments={selectedSubmissionDetail.attachments ?? []}
+                format={{
+                  locale,
+                  yes: tCommon('yes', { defaultValue: 'Yes' }),
+                  no: tCommon('no', { defaultValue: 'No' }),
+                  referenceLabels: selectedSubmissionDetail.lookup_labels,
+                  unresolved: t('editor.submissions.lookupUnavailable'),
+                }}
+                labels={{
+                  noResponse: t('editor.submissions.noResponse'),
+                  unnamedAttachment: t('editor.submissions.unnamedAttachment'),
+                }}
+              />
+            </div>
           </div>
         )}
       </Card>
@@ -1808,6 +1979,24 @@ export default function ServiceRequestDefinitionEditorPage() {
         onClose={() => setIsDeleteDialogOpen(false)}
         onDeleted={() => router.push('/msp/service-requests')}
         onArchived={() => reloadDefinitionEditorState(data.definitionId)}
+      />
+      <ConfirmationDialog
+        id="service-request-submission-delete-dialog"
+        isOpen={submissionPendingDelete !== null}
+        onClose={() => setSubmissionPendingDelete(null)}
+        onConfirm={() => {
+          if (!submissionPendingDelete) return;
+          return handleDeleteSubmission(submissionPendingDelete.submission_id);
+        }}
+        title={t('editor.submissions.deleteDialog.title')}
+        message={t('editor.submissions.deleteDialog.message', {
+          name: submissionPendingDelete?.request_name ?? '',
+        })}
+        confirmLabel={t('editor.submissions.deleteDialog.confirm')}
+        isConfirming={
+          submissionPendingDelete !== null &&
+          submissionActionId === submissionPendingDelete.submission_id
+        }
       />
     </div>
   );

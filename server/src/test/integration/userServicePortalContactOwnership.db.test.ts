@@ -113,6 +113,10 @@ describeDb('API portal contact ownership', () => {
     await db.schema.createTable('roles', (table) => {
       table.text('tenant'); table.text('role_id'); table.text('role_name');
       table.boolean('client'); table.boolean('msp');
+      // The managed-role ownership guard reads the owner marker on every role-table write.
+      table.text('managed_by');
+      // The last-admin floor identifies the MSP Admin role by this key (alga-2026-0003730).
+      table.text('system_role_key');
       table.primary(['tenant', 'role_id']);
     });
     await db.schema.createTable('co_managed_seat_assignments', (table) => {

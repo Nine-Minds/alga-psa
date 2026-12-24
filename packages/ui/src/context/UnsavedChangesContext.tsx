@@ -190,9 +190,9 @@ export function UnsavedChangesProvider({
         isOpen={showDialog}
         onClose={handleClose}
         onConfirm={handleConfirm}
-        title={dialogTitle ?? t('dialogs.unsavedChanges.title', 'Unsaved Changes')}
+        title={dialogTitle ?? t('dialogs.unsavedChanges.title', 'Unsaved changes')}
         message={dialogMessage ?? t('dialogs.unsavedChanges.message', 'You have unsaved changes. Are you sure you want to leave? Your changes will be lost.')}
-        confirmLabel={dialogConfirmLabel ?? t('dialogs.unsavedChanges.confirm', 'Leave Without Saving')}
+        confirmLabel={dialogConfirmLabel ?? t('dialogs.unsavedChanges.confirm', 'Leave without saving')}
         cancelLabel={dialogCancelLabel ?? t('dialogs.unsavedChanges.cancel', 'Stay')}
       />
     </UnsavedChangesContext>

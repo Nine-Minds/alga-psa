@@ -1,11 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import CoManagedCheckout from '@enterprise/components/co-managed/CoManagedCheckout';
+const CoManagedCheckout = dynamic(() => import('@enterprise/components/co-managed/CoManagedCheckout'), { ssr: false });
 import type { useCoManagedPurchaseController } from './useCoManagedPurchaseController';
 
 type Controller = ReturnType<typeof useCoManagedPurchaseController>;
@@ -15,7 +16,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export function coManagedPurchaseErrorMessage(error: string | null, t: Translate): string | null {
   const blockedMessages: Record<string, { key: string; fallback: string }> = {
     customer_unverified: { key: 'billingCustomerUnlinked', fallback: 'We could not verify a Stripe billing account for this workspace. Contact support to have it linked.' },
-    no_current_pro: { key: 'proSubscriptionRequired', fallback: 'Co-managed seats require a current Pro subscription. Check your subscription in Account Management.' },
+    no_current_pro: { key: 'proSubscriptionRequired', fallback: 'Co-managed seats require a current Pro subscription. Check your subscription in Account management.' },
     offer_paused: { key: 'offerPaused', fallback: 'New seat purchases are paused. Contact your account manager for an update.' },
     offer_changed: { key: 'termsChanged', fallback: 'The price changed after you reviewed it. Review the updated terms before confirming.' },
     misconfigured: { key: 'offerMisconfigured', fallback: 'The co-managed seat offer is not configured correctly. Contact support for help.' },
@@ -25,12 +26,12 @@ export function coManagedPurchaseErrorMessage(error: string | null, t: Translate
     const { key, fallback } = blockedMessages[error];
     return t(`coManaged.${key}`, { defaultValue: fallback });
   }
-  return error === 'expired' ? t('coManaged.checkoutExpired', { defaultValue: 'The checkout session expired. Review the purchase again.' })
+  return error === 'expired' ? t('msp/licensing:coManaged.checkoutExpired', { defaultValue: 'This checkout expired. Start a new purchase to continue.' })
     : error === 'checkoutUnavailable' ? t('coManaged.checkoutUnavailable', { defaultValue: 'Embedded checkout is unavailable. Retry after the payment setup is repaired.' })
       : error === 'termsChanged' ? t('coManaged.termsChanged', { defaultValue: 'The price changed after you reviewed it. Review the updated terms before confirming.' })
       : error === 'offerUnavailable' ? t('coManaged.offerUnavailable', { defaultValue: 'New seat purchases are temporarily unavailable. Nothing was charged.' })
       : error === 'preview' ? t('coManaged.previewError', { defaultValue: 'Could not price this change. Refresh and try again.' })
-        : error === 'purchase' ? t('coManaged.purchaseError', { defaultValue: 'The purchase could not be completed. Recover the same operation.' })
+        : error === 'purchase' ? t('msp/licensing:coManaged.purchaseError', { defaultValue: 'Could not complete the seat purchase. You can resume it safely.' })
           : error;
 }
 

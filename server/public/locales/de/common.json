@@ -117,7 +117,7 @@
     "duplicate": "Duplizieren",
     "openMenu": "Menü öffnen",
     "confirmDeletion": "Löschung bestätigen",
-    "saving": "Speichern...",
+    "saving": "Wird gespeichert…",
     "print": "Drucken",
     "printSelected_one": "Auswahl drucken ({{count}})",
     "printSelected_other": "Auswahl drucken ({{count}})",
@@ -139,7 +139,8 @@
     "more": "Mehr",
     "closeDialog": "Dialog schließen",
     "insertField": "Feld einfügen",
-    "clearSearch": "Suche löschen"
+    "clearSearch": "Suche löschen",
+    "exportCsv": "CSV exportieren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -147,7 +148,6 @@
   },
   "status": {
     "loading": "Wird geladen...",
-    "saving": "Wird gespeichert...",
     "success": "Erfolg",
     "error": "Fehler",
     "warning": "Warnung",
@@ -550,6 +550,8 @@
     "totalItems": "{{count}} {{itemLabel}} insgesamt",
     "totalRecordsInline": "({{count}} Gesamteinträge)",
     "pageOf": "Seite {{current}} von {{total}}",
+    "pageNumber": "Seite {{current}}",
+    "totalCountIncomplete": "Gesamtzahl unvollständig",
     "itemsLabel_one": "Eintrag",
     "itemsLabel_other": "Einträge",
     "itemsLabel_few": "Einträge",
@@ -735,7 +737,6 @@
       "searchPlaceholder": "Dokumente durchsuchen...",
       "foldersLabel": "Ordner",
       "folderHint": "im Ordner \"{{folder}}\"",
-      "saving": "Wird gespeichert...",
       "selectDocument": "Dokument auswählen",
       "associateSelected": "Auswahl verknüpfen",
       "errors": {
@@ -863,9 +864,7 @@
       "edit": "Bearbeiten",
       "upload": "Hochladen",
       "closePreview": "Vorschau schließen",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert..."
+      "cancel": "Abbrechen"
     },
     "viewMode": {
       "grid": "Raster",
@@ -876,6 +875,12 @@
       "message": "Möchten Sie wirklich abbrechen? Alle ungespeicherten Änderungen gehen verloren.",
       "confirm": "Änderungen verwerfen",
       "cancel": "Weiter bearbeiten"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden. Angebote, die dieses Bild bereits verwenden, zeigen es weiterhin an.",
+      "use": "Als Produktbild verwenden",
+      "setFailed": "Das Produktbild konnte nicht festgelegt werden"
     }
   },
   "fields": {
@@ -933,6 +938,8 @@
     "checkEmail": {
       "resendSuccess": "E-Mail gesendet! Bitte überprüfen Sie Ihren Posteingang.",
       "resendFailed": "E-Mail konnte nicht erneut gesendet werden. Bitte versuche es erneut.",
+      "rateLimited_one": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut.",
       "whatsNext": "Was kommt als Nächstes?",
       "didntReceive": "E-Mail nicht erhalten?"
     },
@@ -1065,7 +1072,6 @@
         },
         "actions": {
           "create": "Vorlage erstellen",
-          "save": "Änderungen speichern",
           "delete": "Vorlage löschen"
         }
       },
@@ -1127,7 +1133,6 @@
         },
         "actions": {
           "create": "Auslöser erstellen",
-          "save": "Änderungen speichern",
           "delete": "Auslöser löschen"
         },
         "triggerTypes": {
@@ -1375,7 +1380,6 @@
     "inactive": "Inaktiv",
     "loading": "Wird geladen...",
     "error": "Ein Fehler ist aufgetreten",
-    "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "edit": "Bearbeiten",
@@ -1414,8 +1418,7 @@
     "deleteCommentConfirmation": "Möchten Sie diesen Kommentar wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "update": "Aktualisieren",
     "create": "Erstellen",
-    "replyComment": "Auf Kommentar antworten",
-    "saving": "Wird gespeichert..."
+    "replyComment": "Auf Kommentar antworten"
   },
   "enums": {
     "locale": {
@@ -1692,16 +1695,45 @@
       "skipFailures": "Diese überspringen und den Rest drucken",
       "skipped_one": "{{count}} Datensatz wurde übersprungen, weil er nicht geöffnet werden konnte.",
       "skipped_other": "{{count}} Datensätze wurden übersprungen, weil sie nicht geöffnet werden konnten.",
+      "missingImages_one": "{{count}} Bild in den Ticketbeschreibungen konnte nicht eingefügt werden. Es ist auf dem Arbeitsblatt markiert.",
+      "missingImages_other": "{{count}} Bilder in den Ticketbeschreibungen konnten nicht eingefügt werden. Sie sind auf den Arbeitsblättern markiert.",
+      "unavailableImages_one": "{{count}} Bild in den Ticketbeschreibungen konnte nicht aus dem Speicher gelesen werden. Es ist auf dem Arbeitsblatt markiert; versuchen Sie den Druck später erneut.",
+      "unavailableImages_other": "{{count}} Bilder in den Ticketbeschreibungen konnten nicht aus dem Speicher gelesen werden. Sie sind auf den Arbeitsblättern markiert; versuchen Sie den Druck später erneut.",
       "template": "Vorlage",
       "ticketTitle": "Arbeitsetiketten drucken",
       "tooMany": "Sie können höchstens {{max}} Etiketten auf einmal drucken.",
       "unnamedAsset": "Unbenanntes Asset",
       "useTemplate": "{{template}} verwenden",
       "copiesPerAsset": "Exemplare pro Asset",
-      "adjacentCopies": "Die Exemplare jedes Assets werden zusammen gedruckt."
+      "adjacentCopies": "Die Exemplare jedes Assets werden zusammen gedruckt.",
+      "productTitle": "Produktetiketten drucken",
+      "quantityPerProduct": "Etiketten pro Produkt",
+      "quantityPerRow": "Oder eine Menge pro Produkt festlegen",
+      "adjacentQuantities": "Die Etiketten jedes Produkts werden zusammen gedruckt.",
+      "batches": "{{total}} Etiketten werden als {{batches}} Stapel mit höchstens {{max}} Stück gedruckt, je ein PDF, in dieser Reihenfolge.",
+      "confirmLargeJob": "Ja, alle {{total}} Etiketten drucken",
+      "openEachBatch": "Jeder Stapel ist ein eigenes PDF, und nur das erste wurde automatisch geöffnet. Öffnen Sie die anderen, um sie zu drucken.",
+      "openBatch": "Stapel {{index}} von {{total}} öffnen",
+      "templatePaperWarning": "Diese Vorlage wird auf ein ganzes Blatt gedruckt. Wählen Sie „Vorlagengröße verwenden“ (oder ein Ganzseiten-Layout), sonst passt der Inhalt nicht auf das Etikett.",
+      "paperMismatchWarning": "Dieses Vorlagenformat ist für {{template}} ausgelegt, aber das gewählte Layout druckt auf {{layout}}. Wählen Sie „Vorlagengröße verwenden“ oder das passende Layout für volle Bögen, sonst passt der Inhalt nicht.",
+      "smallerThanLayoutWarning": "Diese Vorlage ist für Etiketten im Format {{template}} ausgelegt, aber das gewählte Layout druckt Etiketten im Format {{layout}}. Jedes Etikett würde in der Ecke seines Felds gedruckt und würde zu keinem Etikett auf dem Material passen. Wählen Sie „Vorlagengröße verwenden“, um in der Originalgröße der Vorlage zu drucken.",
+      "worksheetPageSizeError": "Das Arbeitsblatt passt nicht zum gewählten Drucklayout. Verwenden Sie „Vorlagengröße verwenden“ oder ein Layout mit demselben Papier wie die Vorlage.",
+      "worksheetTextOverflowError": "Dieses Arbeitsblatt enthält Text, der nicht hineinpasst. Passen Sie das Layout an oder kürzen Sie den Inhalt vor dem Drucken.",
+      "worksheetMixedBatchError": "Kundenarbeitsblätter können nicht zusammen mit anderen Etiketten gedruckt werden. Drucken Sie sie separat."
     },
     "layout": {
-      "template-preferred": "Vorlagengröße verwenden"
+      "template-preferred": "Vorlagengröße verwenden",
+      "roll-4x2": "Eines pro Etikett (4 × 2 in Rolle)",
+      "letter-2x5": "Letter-Blatt, 2 × 5 (Avery-5163-Stil)",
+      "a4-2x7": "A4-Blatt, 2 × 7 (99,1 × 38,1 mm-Stil)",
+      "a4-full": "A4-Blatt, eines pro Seite",
+      "letter-full": "Letter-Blatt, eines pro Seite"
+    },
+    "paper": {
+      "a4": "A4-Blatt",
+      "letter": "Letter-Blatt",
+      "legal": "Legal-Blatt",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1764,6 +1796,12 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
+    "toastOpen": "Öffnen",
+    "unreadDot": "Ungelesene Benachrichtigungen",
+    "reconnecting": "Verbindung wird wiederhergestellt...",
+    "unreadCount_one": "{{count}} ungelesene Benachrichtigung",
+    "unreadCount_other": "{{count}} ungelesene Benachrichtigungen",
     "needsAttention": "Erfordert Aufmerksamkeit ({{count}})",
     "lowPriority": "Niedrige Priorität ({{count}})",
     "detail": {
@@ -1913,9 +1951,16 @@
   },
   "callLink": {
     "teamsCall": "In Microsoft Teams anrufen",
+    "zoomPhoneCall": "Über Zoom Phone anrufen",
     "threecxCall": "Über 3CX anrufen",
     "threecxDialing": "Wählvorgang von Ihrer 3CX-Nebenstelle",
-    "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen"
+    "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "yeastarCall": "Über Yeastar anrufen",
+    "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
+    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "callMenu": "Diese Nummer anrufen",
+    "notFiled": "Dieser Anruf wird dem Ticket nicht hinzugefügt",
+    "notFiledOtherClient": "Die Nummer gehört zu einem anderen Kunden."
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",
@@ -1971,7 +2016,6 @@
       "setDefault": "Als meinen Standard festlegen",
       "clearDefault": "Meinen Standard entfernen",
       "copyLink": "Link kopieren",
-      "saveChanges": "Änderungen speichern",
       "saveChangesTo": "Änderungen in „{{name}}“ speichern",
       "saveAsNew": "Als neue Ansicht speichern…",
       "discardChanges": "Änderungen verwerfen"
@@ -1984,7 +2028,17 @@
       "visibilityLabel": "Wer sie sehen kann",
       "privateHint": "Nur Sie können diese Ansicht sehen.",
       "sharedHint": "Alle, die diese Liste öffnen können, können sie sehen und anwenden.",
-      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen."
+      "sharedDisabledHint": "Sie haben keine Berechtigung, Ansichten zu teilen.",
+      "keepsTitle": "Diese Ansicht speichert",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sortierreihenfolge",
+        "pageSize": "Seitengröße",
+        "columnWidths": "Spaltenbreiten",
+        "columns": "Angezeigte Spalten und ihre Reihenfolge",
+        "density": "Zeilendichte"
+      },
+      "searchNotSaved": "Ihre Suche „{{search}}“ wird nicht gespeichert. Ansichten speichern nie den Suchtext; verwenden Sie einen Filter, um diese Eingrenzung beizubehalten."
     },
     "deleteDialog": {
       "title": "Ansicht löschen",
@@ -2014,7 +2068,8 @@
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
       "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
-    }
+    },
+    "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2313,5 +2368,124 @@
       "enter": "Fokusmodus",
       "exit": "Fokusmodus beenden"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "Diese Zeile konnte wegen eines unerwarteten Fehlers nicht importiert werden.",
+    "rowNotPermitted": "Sie sind nicht berechtigt, diese Zeile zu importieren.",
+    "rowNotProcessed": "Nicht importiert: Der Import endete vor dieser Zeile.",
+    "tagsNotPermitted": "Sie sind nicht berechtigt, diese Tags zu ändern. Die Zeile wurde nicht importiert.",
+    "tagsNotSaved": "Die Tags konnten nicht gespeichert werden.",
+    "startFailed": "Der Import konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+    "stopFailed": "Der Import konnte nicht gestoppt werden. Bitte versuchen Sie es erneut.",
+    "statusUnavailable": "Der Fortschritt konnte nicht geladen werden. Der Import selbst ist davon nicht betroffen.",
+    "resultsUnavailable": "Die Ergebnisse konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "uploading": "Datei wird hochgeladen...",
+    "uploadingHint": "Lassen Sie diese Seite geöffnet, bis die Datei hochgeladen ist.",
+    "preparing": "Datei wird gelesen...",
+    "queued": "Wartet auf den Start: {{total}} Zeilen",
+    "running": "Import läuft: {{done}} von {{total}} Zeilen",
+    "stopping": "Wird gestoppt...",
+    "backgroundHint": "Sie können dieses Fenster schließen oder die Seite verlassen. Der Import läuft weiter, und beim erneuten Öffnen dieses Fensters sehen Sie den Fortschritt.",
+    "stop": "Import stoppen",
+    "completed": "Import abgeschlossen",
+    "completedWithErrors": "Import mit Fehlern abgeschlossen",
+    "cancelled": "Import gestoppt",
+    "failed": "Der Import konnte nicht abgeschlossen werden",
+    "summary": "{{created}} erstellt, {{updated}} aktualisiert, {{skipped}} bereits vorhanden, {{failed}} fehlgeschlagen",
+    "notProcessed": "Nicht verarbeitete Zeilen: {{rows}}",
+    "skippedHint": "Bereits vorhandene Datensätze wurden nicht geändert. Um sie zu ändern, importieren Sie die Datei erneut und aktivieren Sie die Aktualisierung vorhandener Datensätze.",
+    "resultsExpired": "Die Zeilendetails dieses Imports sind nicht mehr gespeichert.",
+    "another": "Weitere Datei importieren",
+    "showPrevious": "Ergebnisse des letzten Imports anzeigen",
+    "onlyProblems": "Nur Zeilen anzeigen, die Aufmerksamkeit erfordern",
+    "noRows": "Keine Zeilen vorhanden.",
+    "failure": {
+      "requester_unavailable": "Der Benutzer, der ihn gestartet hat, ist nicht mehr aktiv.",
+      "permission_denied": "Der Benutzer, der ihn gestartet hat, darf diese Datensätze nicht mehr importieren.",
+      "interrupted": "Er wurde zu oft unterbrochen. Importieren Sie die verbleibenden Zeilen erneut.",
+      "unsupported": "Diese Art von Import wird nicht unterstützt.",
+      "file_unreadable": "Die Datei konnte nicht gelesen werden.",
+      "too_many_rows": "Eine Datei darf höchstens 100.000 Zeilen enthalten.",
+      "row_too_large": "Eine Zeile in dieser Datei ist zu groß für den Import."
+    },
+    "errors": {
+      "permission": "Sie sind nicht berechtigt, diese Datensätze zu importieren.",
+      "not_found": "Dieser Import ist nicht mehr vorhanden.",
+      "already_running": "Ein anderer Import dieser Art läuft noch. Bitte warten Sie, bis er abgeschlossen ist.",
+      "file_too_large": "Diese Datei ist für den Import zu groß. Teilen Sie sie in kleinere Dateien auf."
+    },
+    "table": {
+      "row": "Zeile",
+      "status": "Status",
+      "imported": "Importiert",
+      "notImported": "Nicht importiert",
+      "message": "Meldung"
+    }
+  },
+  "backTo": {
+    "previous": "Zurück",
+    "tickets": "Zurück zu den Tickets",
+    "cannedResponses": "Zurück zu den Textbausteinen",
+    "ticketTemplates": "Zurück zu den Ticket-Vorlagen",
+    "recurringTickets": "Zurück zu den wiederkehrenden Tickets",
+    "customerTickets": "Zurück zu den Kundentickets",
+    "boards": "Zurück zu den Boards",
+    "clients": "Zurück zu den Kunden",
+    "contacts": "Zurück zu den Kontakten",
+    "assets": "Zurück zu den Vermögenswerten",
+    "siteAudits": "Zurück zu den Standortinventuren",
+    "licenses": "Zurück zu den Lizenzen",
+    "projects": "Zurück zu den Projekten",
+    "project": "Zurück zum Projekt",
+    "sharedTasks": "Zurück zu den geteilten Aufgaben",
+    "projectTemplates": "Zurück zu den Projektvorlagen",
+    "contracts": "Zurück zu den Verträgen",
+    "contractTemplates": "Zurück zu den Vertragsvorlagen",
+    "contractLinePresets": "Zurück zu den Voreinstellungen für Vertragszeilen",
+    "invoiceLayouts": "Zurück zu den Rechnungslayouts",
+    "quoteLayouts": "Zurück zu den Angebotslayouts",
+    "salesOrderLayouts": "Zurück zu den Verkaufsauftragslayouts",
+    "packingSlipLayouts": "Zurück zu den Lieferscheinlayouts",
+    "pickListLayouts": "Zurück zu den Kommissionierlistenlayouts",
+    "workTagLayouts": "Zurück zu den Arbeitsetikettenlayouts",
+    "rmaReturnSlipLayouts": "Zurück zu den RMA-Rücksendescheinlayouts",
+    "packingManifestLayouts": "Zurück zu den Packlistenlayouts",
+    "documentLayouts": "Zurück zu den Dokumentlayouts",
+    "quotes": "Zurück zu den Angeboten",
+    "portalQuotes": "Zurück zu den Angeboten",
+    "quoteTemplates": "Zurück zu den Angebotsvorlagen",
+    "quoteApprovals": "Zurück zu den Angebotsfreigaben",
+    "taxRates": "Zurück zu den Steuersätzen",
+    "quickBooksSettings": "Zurück zu den QuickBooks-Einstellungen",
+    "serviceRequests": "Zurück zu den Serviceanfragen",
+    "myRequests": "Zurück zu Meine Anfragen",
+    "knowledgeBase": "Zurück zur Wissensdatenbank",
+    "articles": "Zurück zu den Artikeln",
+    "appointments": "Zurück zu den Terminen",
+    "appointmentRequests": "Zurück zu den Terminanfragen",
+    "timeEntry": "Zurück zur Zeiterfassung",
+    "opportunities": "Zurück zu den Verkaufschancen",
+    "opportunity": "Zurück zur Verkaufschance",
+    "notification": "Zurück zur Benachrichtigung",
+    "dashboard": "Zurück zum Dashboard",
+    "integrations": "Zurück zu den Integrationen",
+    "rmmIntegrations": "Zurück zu den RMM-Integrationen",
+    "emailSettings": "Zurück zu den E-Mail-Einstellungen",
+    "extensions": "Zurück zu den Erweiterungen",
+    "extension": "Zurück zur Erweiterung",
+    "credentials": "Zurück zu den Passwörtern",
+    "authorizationBundles": "Zurück zu den Autorisierungspaketen",
+    "slaPolicies": "Zurück zu den SLA-Richtlinien",
+    "webhooks": "Zurück zu den Webhooks",
+    "inboundWebhooks": "Zurück zu den eingehenden Webhooks",
+    "migrations": "Zurück zu den Migrationen",
+    "exports": "Zurück zu den Exporten",
+    "coManaged": "Zurück zur gemeinsam verwalteten IT",
+    "archives": "Zurück zu den Archiven",
+    "workflows": "Zurück zu den Workflows",
+    "workflow": "Zurück zum Workflow",
+    "workflowEvents": "Zurück zu den Ereignissen",
+    "deadLetter": "Zurück zur Dead-Letter-Liste",
+    "tasks": "Zurück zu den Aufgaben"
   }
 }

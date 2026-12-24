@@ -381,7 +381,6 @@
       "addCharge": "Gebühr hinzufügen",
       "addDiscount": "Rabatt hinzufügen",
       "generate": "Rechnung erstellen",
-      "saveChanges": "Änderungen speichern",
       "processing": "Wird verarbeitet...",
       "generateSalesOrderInvoice": "Kundenauftragsrechnung erstellen",
       "clearSalesOrderSource": "Kundenauftrag als Quelle entfernen",
@@ -417,8 +416,10 @@
       "CLIENT_NOT_FOUND": "Der ausgewählte Kunde wurde nicht gefunden. Aktualisiere die Seite und versuche es erneut.",
       "SERVICE_NOT_FOUND": "Der Dienst {{serviceId}} wurde nicht gefunden. Aktualisiere die Seite und versuche es erneut.",
       "INVALID_QUANTITY": "Die Menge muss größer als null sein.",
+      "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein.",
       "NO_TAX_RATE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",
+      "INVALID_PAYMENT_TERM": "Diese Zahlungsbedingung ist nicht verfügbar. Aktualisieren Sie die Seite und wählen Sie eine aktive Zahlungsbedingung.",
       "INVOICE_NUMBER_CONFLICT": "Diese Rechnungsnummer wird bereits verwendet.",
       "PERMISSION_DENIED": "Sie haben keine Berechtigung, diese Rechnung zu erstellen oder zu aktualisieren.",
       "UNEXPECTED": "Beim Generieren der Rechnung ist ein Fehler aufgetreten. Gib bei der Kontaktaufnahme mit dem Support die Referenz {{ref}} an.",
@@ -535,7 +536,8 @@
       "dueDate": "Fälligkeitsdatum",
       "status": "Status",
       "actions": "Aktionen",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Abschließen",
@@ -607,6 +609,7 @@
       "status": "Status",
       "actions": "Aktionen",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatische Zahlung"
     },
     "actions": {
@@ -620,7 +623,8 @@
       "viewPayments": "Zahlungen"
     },
     "status": {
-      "finalized": "Finalisiert"
+      "finalized": "Finalisiert",
+      "voided": "Storniert"
     },
     "empty": {
       "title": "Keine abgeschlossenen Rechnungen",
@@ -864,13 +868,14 @@
       "unfinalize": "Abschließen aufheben",
       "viewSourceQuote": "Quellzitat anzeigen",
       "applyCredit": "Guthaben anwenden",
-      "driftAccept": "QuickBooks-Version übernehmen",
-      "driftReexport": "Erneut nach QuickBooks exportieren",
-      "syncNow": "Mit QuickBooks synchronisieren",
+      "driftAccept": "{{provider}}-Version übernehmen",
+      "driftReexport": "Erneut nach {{provider}} exportieren",
+      "syncNow": "Mit {{provider}} synchronisieren",
       "viewInQbo": "In QuickBooks anzeigen",
       "voidInvoice": "Rechnung stornieren",
       "delegateTax": "Steuer aus dem Buchhaltungssystem verwenden",
-      "viewInXero": "In Xero anzeigen"
+      "viewInXero": "In Xero anzeigen",
+      "driftAcceptTax": "{{provider}}-Steuer übernehmen"
     },
     "loading": "Vorschau wird geladen...",
     "empty": "Wählen Sie eine Rechnung zur Vorschau aus",
@@ -917,10 +922,13 @@
       "ops": {
         "invoice_finalized": "Abgeschlossen",
         "invoice_unfinalized": "Wieder geöffnet",
-        "invoice_deleted": "Gelöscht"
+        "invoice_deleted": "Gelöscht",
+        "invoice_tax_refreshed_external": "Steuer aktualisiert"
       },
       "change": "{{from}} → {{to}}",
-      "none": "keine"
+      "none": "keine",
+      "taxUpdated": "Steuer aus {{provider}} aktualisiert: {{from}} → {{to}}",
+      "accountingSystem": "Buchhaltungssystem"
     },
     "syncFeedback": {
       "synced": "Rechnung mit {{provider}} synchronisiert.",
@@ -937,15 +945,83 @@
       "refusedPaid": "Bezahlte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "refusedCancelled": "Stornierte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "cycleFailed": "{{provider}}-Synchronisierung fehlgeschlagen: {{reason}} Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
-      "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht."
+      "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
+      "driftReexportQueued": "Erneuter Export nach {{provider}} in die Warteschlange gestellt.",
+      "driftAccepted": "{{provider}}-Version übernommen.",
+      "acceptTaxApplied": "{{provider}}-Steuer auf diese Rechnung angewendet.",
+      "acceptTaxRefused": "Die Steuer wurde nicht geändert. Prüfen Sie die Rechnung in {{provider}} und versuchen Sie es erneut.",
+      "acceptTaxRefusedPayments": "Die Steuer wurde nicht geändert: Für diese Rechnung ist eine Zahlung erfasst.",
+      "acceptTaxRefusedCredit": "Die Steuer wurde nicht geändert: Auf diese Rechnung wurde Guthaben angewendet.",
+      "acceptTaxRefusedExport": "Die Steuer wurde nicht geändert: Ein Buchhaltungsexport dieser Rechnung läuft. Versuchen Sie es nach dessen Abschluss erneut."
+    },
+    "paymentLink": {
+      "copy": "Zahlungslink kopieren",
+      "copied": "Zahlungslink kopiert",
+      "manualCopy": "Ihr Browser hat das Kopieren blockiert. Kopieren Sie den Zahlungslink von hier:",
+      "reasons": {
+        "invoice-not-found": "Diese Rechnung wurde nicht gefunden.",
+        "invoice-voided": "Diese Rechnung wurde storniert und hat daher keinen Zahlungslink.",
+        "invoice-paid": "Diese Rechnung ist bereits bezahlt und hat daher keinen Zahlungslink.",
+        "invoice-not-finalized": "Diese Rechnung wurde noch nicht finalisiert und hat daher keinen Zahlungslink.",
+        "credit-note": "Für eine Gutschrift ist nichts zu zahlen, daher gibt es keinen Zahlungslink.",
+        "nothing-due": "Diese Rechnung hat keinen offenen Betrag und daher keinen Zahlungslink.",
+        "offline-payment-method": "Diese Rechnung wird nicht über eine Online-Zahlungsart abgerechnet und hat daher keinen Zahlungslink.",
+        "online-payments-off": "Online-Zahlungen sind für dieses Konto nicht aktiviert, daher gibt es keinen Zahlungslink.",
+        "no-public-origin": "Für das Kundenportal ist keine öffentliche Webadresse konfiguriert, daher kann kein Zahlungslink erstellt werden.",
+        "link-unavailable": "Der Zahlungslink konnte gerade nicht erstellt werden. Bitte versuchen Sie es erneut.",
+        "algapay-provisioning-pending": "Der AlgaPay-Zahlungslink wird noch vorbereitet. Bitte versuchen Sie es gleich erneut."
+      },
+      "retry": "Erneut versuchen"
+    },
+    "algapay": {
+      "title": "AlgaPay-Einzug",
+      "effectiveBalance": "Effektiver Saldo (AlgaPay):",
+      "pendingBalance": "Ausstehender Saldo (AlgaPSA):",
+      "awaitingConfirmation": "Wartet auf Bestätigung",
+      "activeReservation": "Ein AlgaPay-Einzugsversuch läuft derzeit. Gutschriften, Stornierungen, Bearbeitungen und Rückzüge sind blockiert, bis der Versuch abgeschlossen und abgestimmt ist. Externe Zahlungen können weiterhin erfasst werden und werden zur Prüfung markiert.",
+      "reconciliationRequired": "Vor der Verlängerung der Einzugsberechtigung ist eine Abstimmung erforderlich.",
+      "authorityExpired": "Die AlgaPay-Einzugsberechtigung ist abgelaufen. Neue Einzüge und Saldoänderungen sind pausiert; bis zur Abstimmung und Verlängerung sind nur Statusprüfungen und laufende Abschlüsse zulässig.",
+      "withdrawPending": "Der Rückzug aus AlgaPay wartet auf Bestätigung. Lokale Aktionen, die einen abgeschlossenen Widerruf erfordern, bleiben pausiert, bis AlgaPay bestätigt.",
+      "amendPending": "Eine Saldoaktualisierung ist zur Synchronisierung mit AlgaPay eingereiht. Der effektive Saldo zeigt den aktuellen AlgaPay-Stand bis zum Abschluss der Synchronisierung.",
+      "authorityUpdatePending": "Der lokale Saldo wurde geändert, während die Einzugsberechtigung abgelaufen oder nicht verfügbar war. Ziehen Sie den Einzug zurück oder gleichen Sie ihn an, bevor Sie die Berechtigung verlängern.",
+      "refreshStatus": "Status aktualisieren",
+      "refreshing": "Aktualisiere...",
+      "statusRefreshed": "AlgaPay-Statusaktualisierung wurde eingereiht.",
+      "markReconciled": "Als abgestimmt markieren",
+      "reconciled": "AlgaPay-Abweichung wurde als abgestimmt markiert.",
+      "renewAuthority": "Berechtigung verlängern",
+      "renewing": "Verlängere...",
+      "renewQueued": "Verlängerung der AlgaPay-Einzugsberechtigung wurde eingereiht.",
+      "withdraw": "Aus AlgaPay zurückziehen",
+      "withdrawing": "Ziehe zurück...",
+      "withdrawQueued": "AlgaPay-Rückzug wurde eingereiht.",
+      "withdrawDialogTitle": "Rechnung aus AlgaPay zurückziehen",
+      "withdrawDialogBody": "Durch den Rückzug wird der AlgaPay-Einzug für diese Rechnung beendet. Die Rechnung verbleibt für den manuellen oder alternativen Einzug in AlgaPSA.",
+      "withdrawReasonLabel": "Grund",
+      "withdrawReasonPlaceholder": "z. B. Kunde zahlt per Banküberweisung",
+      "confirmWithdraw": "Rückzug bestätigen",
+      "reconcileDialogTitle": "AlgaPay-Abweichung als abgestimmt markieren",
+      "reconcileDialogBody": "Bestätigen Sie, dass externe Zahlungen und AlgaPay-Datensätze geprüft und abgestimmt wurden. Dadurch wird die Verlängerungssperre ohne automatische Erstattungen oder Abschreibungen aufgehoben.",
+      "reconcileNoteLabel": "Lösungsnotiz",
+      "reconcileNotePlaceholder": "z. B. Scheckzahlung mit dem AlgaPay-Kontobuch abgeglichen",
+      "confirmReconcile": "Abstimmung bestätigen",
+      "timelineTitle": "AlgaPay-Zahlungsaktivität & Zeitachse",
+      "feesLabel": "AlgaPay-Gebühren:",
+      "issueRefund": "Erstattung ausstellen",
+      "payoutsLabel": "Verknüpfte Auszahlungen:",
+      "byActor": "Von:",
+      "evidenceDueBy": "Nachweis fällig:",
+      "refundQueued": "AlgaPay-Erstattungsanfrage übermittelt."
+    },
+    "acceptTaxDialog": {
+      "title": "{{provider}}-Steuer übernehmen",
+      "message": "{{provider}} hat für diese Rechnung {{tax}} Steuer berechnet. Der Kunde hat die Rechnung bereits erhalten, daher ändert sich durch die Übernahme der Rechnungsbetrag. Die Änderung wird im Rechnungsverlauf festgehalten.",
+      "confirm": "{{provider}}-Steuer anwenden"
     }
   },
   "templateEditor": {
     "actions": {
-      "back": "Zurück zu Rechnungslayouts",
-      "cancel": "Abbrechen",
       "save": "Vorlage speichern",
-      "saving": "Wird gespeichert...",
       "close": "Schließen"
     },
     "titles": {
@@ -1194,6 +1270,31 @@
       "loadRecipients": "Empfängerinformationen konnten nicht geladen werden",
       "sendFailed": "E-Mails konnten nicht gesendet werden",
       "scheduleFailed": "Rechnungs-E-Mail konnte nicht geplant werden"
+    },
+    "invoiceCancelledRefusal": "Diese Rechnung wurde storniert und kann daher nicht per E-Mail versendet werden.",
+    "paidReceiptNotice": "Diese Rechnung ist bezahlt – die E-Mail wird als Zahlungsbeleg versendet.",
+    "deliveryMode": {
+      "label": "Zustellmethode",
+      "automatic": "Automatisch (lokalen Absender bevorzugen)",
+      "local": "Lokaler E-Mail-Absender",
+      "delegated": "Delegierte AlgaPay-Zustellung",
+      "nonpayment": "Lokale E-Mail ohne Zahlungslink"
+    },
+    "resend": {
+      "label": "Als absichtlichen erneuten Versand senden (erstellt eine neue Zustellung)",
+      "hint": "Lassen Sie diese Option deaktiviert, um sicher einen neuen Versuch ohne Duplizierung einer bereits gesendeten Rechnung durchzuführen.",
+      "previousDelivery": "Vorheriger Zustellstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Für diesen Mandanten ist kein konfigurierter lokaler E-Mail-Absender verfügbar. Konfigurieren Sie die Einstellungen für ausgehende E-Mails oder wählen Sie die delegierte AlgaPay-Zustellung.",
+      "connectionUnusable": "Die delegierte AlgaPay-Zustellung ist nicht verfügbar, da die AlgaPay-Verbindung nicht aktiv und bereit ist.",
+      "missingDeliveryGrants": "Die delegierte AlgaPay-Zustellung erfordert die Berechtigungen deliveries:write und deliveries:read für die AlgaPay-Verbindung.",
+      "delegatedDeliveryUnsupported": "Die delegierte AlgaPay-Zustellung ist für diese Händlerverbindung nicht aktiviert.",
+      "delegationNotPublished": "Diese Rechnung wird in AlgaPay noch bereitgestellt. Warten Sie, bis die Veröffentlichung abgeschlossen ist, wiederholen Sie die Synchronisierung oder wählen Sie die lokale Zustellung bzw. die Zustellung ohne Zahlungslink.",
+      "delegationNotFound": "Die delegierte AlgaPay-Zustellung erfordert eine aktive AlgaPay-Delegierung für diese Rechnung.",
+      "pdfTransferProhibited": "Die delegierte AlgaPay-Zustellung kann das Rechnungs-PDF nicht anhängen, da die Einwilligung zur PDF-Freigabe oder die Funktion pdf_transfer deaktiviert ist.",
+      "contactSharingProhibited": "Die delegierte AlgaPay-Zustellung erfordert vor dem Versand die Einwilligung zur Weitergabe der Empfänger-Kontaktdaten.",
+      "communicationOwnerConflict": "Diese Rechnungskommunikation gehört bereits einem anderen Zustellkanal und kann den Eigentümer nicht wechseln."
     }
   },
   "generateTab": {
@@ -1340,7 +1441,6 @@
       "openMenu": "Menü öffnen",
       "refresh": "Aktualisieren",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
       "search": "Suchen"
     },
     "labels": {
@@ -1412,7 +1512,9 @@
           "quote-totals": "Angebotssummen",
           "invoice": "Rechnung",
           "customer": "Kunde",
-          "tenant": "Mandant"
+          "tenant": "Mandant",
+          "work-tag": "Arbeitsetikett",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "Keine Felder gefunden.",
@@ -1471,6 +1573,11 @@
       "insertDataField": "+ Datenfeld einfügen…",
       "searchDataFields": "Datenfelder suchen…",
       "dataFields": "Datenfelder",
+      "bindingPathHint": "Geben Sie einen Bindungspfad ein, wenn das gewünschte Feld nicht aufgeführt ist.",
+      "useFieldPicker": "Feldauswahl verwenden",
+      "currentField": "Aktuell",
+      "unbound": "Nicht zugeordnet",
+      "useCustomPath": "Benutzerdefinierten Pfad verwenden",
       "box": {
         "top": "Oben",
         "right": "Rechts",
@@ -2338,6 +2445,98 @@
       "tenantClient_address": {
         "label": "Mandantenadresse",
         "description": "Die Adresse Ihres Unternehmens."
+      },
+      "label_recordUrl": {
+        "label": "Link zum Datensatz",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Kennung",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcodewert",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Kundenname",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / Grund",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Sekundäre Kennung",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Seriennummern-Endung",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Vollständige Asset-Seriennummer",
+        "description": "Vollständige Seriennummer des ausgewählten Assets, nur auf Kunden-Arbeitsblättern mit Hochformatseiten von mindestens 210 mm Breite verfügbar."
+      },
+      "label_ticketDescription": {
+        "label": "Ticketbeschreibung",
+        "description": "Ticketbeschreibung als Klartext, nur auf Kunden-Arbeitsblättern mit Hochformatseiten von mindestens 210 mm Breite verfügbar."
+      },
+      "label_contactName": {
+        "label": "Name des Kontakts",
+        "description": "Name des Kontakts, der dem Ticket zugeordnet ist."
+      },
+      "label_contactPhone": {
+        "label": "Telefon des Kontakts",
+        "description": "Primäre Telefonnummer des Kontakts, der dem Ticket zugeordnet ist."
+      },
+      "label_contactEmail": {
+        "label": "E-Mail des Kontakts",
+        "description": "E-Mail-Adresse des Kontakts, der dem Ticket zugeordnet ist."
+      },
+      "label_custodyLocation": {
+        "label": "Aufbewahrungsort",
+        "description": "Datenpfad: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Nächste Aktion",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Asset-Name",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Asset-Hersteller",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Asset-Modell",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Asset-Betriebssystem",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Asset-CPU",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Asset-RAM",
+        "description": "Datenpfad: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Asset-Speicher",
+        "description": "Datenpfad: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Firmenname ohne Logo",
+        "description": "Datenpfad: {{path}}"
       }
     },
     "canvas": {
@@ -2794,9 +2993,6 @@
     "sessionExpired": "Ihre Sitzung ist beim Laden der Rechnungsdetails abgelaufen. Melden Sie sich erneut an und laden Sie die Details erneut.",
     "title": "Rechnungsdetails",
     "description": "Bearbeiten Sie vor dem Abschluss die Metadaten des Rechnungsentwurfs.",
-    "actions": {
-      "saving": "Wird gespeichert..."
-    },
     "errors": {
       "invoiceNumberRequired": "Die Rechnungsnummer ist erforderlich.",
       "invoiceDateRequired": "Das Rechnungsdatum ist erforderlich."
@@ -2852,6 +3048,8 @@
         "labelClass": "Etikettenklasse",
         "labelFields": "Auf dem Etikett angezeigte Felder",
         "labelFieldsHint": "Der Datensatzlink (QR-Code) und die Kennung werden immer angezeigt.",
+        "worksheetPageHint": "Ein Ticket-Etikett mit einer Hochformatseite von mindestens 210 mm Breite (A4, Letter, Legal oder geeignetes benutzerdefiniertes Papier) wird als kundenbezogenes Arbeitsblatt auf einem ganzen Blatt gedruckt; dadurch kommen die Felder für vollständige Seriennummer und Ticketbeschreibung hinzu. Kleinere Seiten werden als Etiketten gedruckt.",
+        "worksheetFieldsHint": "Das Ausblenden der Seriennummern-Endung blendet auch die vollständige Nummer aus; das Ausblenden des Details auch die Ticketbeschreibung.",
         "notSaved": "Noch nicht gespeichert",
         "savedAt": "Gespeichert {{time}}",
         "version": "Version"
@@ -2860,7 +3058,6 @@
         "templateName": "Vorlage für {{type}}"
       },
       "actions": {
-        "back": "Zurück zu {{type}}-Layouts",
         "labelSettings": "Etiketteneinstellungen",
         "save": "Layout speichern"
       },
@@ -2892,6 +3089,34 @@
       "workTag": "Arbeitsetikett / Label",
       "stagingManifest": "Packliste",
       "rmaReturnSlip": "RMA-Rücksendeschein"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticket-Arbeitsetikett",
+      "asset-identity": "Asset-Etikett",
+      "stock-unit-identity": "Lagereinheiten-Etikett",
+      "staging-container": "Bereitstellungskarton-Etikett",
+      "rma-work-tag": "RMA-Etikett",
+      "product-identity": "Produktetikett"
+    },
+    "labelFields": {
+      "clientName": "Kundenname",
+      "title": "Titel",
+      "detail": "Detail / Grund",
+      "secondaryIdentifier": "Sekundäre Kennung",
+      "serialSuffix": "Seriennummern-Endung",
+      "assetSerialNumber": "Vollständige Asset-Seriennummer",
+      "ticketDescription": "Ticketbeschreibung",
+      "custodyLocation": "Aufbewahrungsort",
+      "nextAction": "Nächste Aktion",
+      "tenantLogo": "Firmenlogo",
+      "tenantName": "Firmenname",
+      "productPrice": "Preis",
+      "productStorageLocation": "Lagerort",
+      "productForLine": "Für (Kunde / Auftrag)",
+      "productManufacturerBarcode": "Hersteller-Barcode",
+      "productVendor": "Lieferant",
+      "productCategory": "Produktkategorie",
+      "productUnitOfMeasure": "Maßeinheit"
     }
   },
   "errors": {
@@ -2994,9 +3219,7 @@
     "correct": "Gemeldete Menge von {{quantity}} für {{service}} korrigieren ({{periodStart}} bis {{periodEnd}})",
     "report": "Zeitraummenge für {{service}} melden ({{periodStart}} bis {{periodEnd}})",
     "quantityLabel": "Zeitraummenge für {{service}}",
-    "saving": "Wird gespeichert …",
-    "saveCorrection": "Korrektur speichern",
-    "save": "Speichern"
+    "saveCorrection": "Korrektur speichern"
   },
   "draftInvoiceAdjustments": {
     "sessionExpired": "Ihre Sitzung ist beim Laden der Rechnungsanpassungen abgelaufen. Melden Sie sich erneut an und laden Sie diese Rechnung anschließend erneut.",

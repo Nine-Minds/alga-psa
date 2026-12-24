@@ -11,10 +11,6 @@
       "refresh": "Vernieuwen",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Redden",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "view": "Weergave",
       "openMenu": "Menu openen"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Kan contract niet laden",
     "invoicesLoadFailed": "Kan facturen voor deze contracttoewijzing niet laden.",
     "deleteFailed": "Kan contract niet verwijderen",
-    "backToContracts": "Terug naar contracten",
     "viewSourceQuote": "Oorspronkelijke offerte bekijken",
     "clientDrawer": {
       "loading": "Laden…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annuleren",
         "confirm": "Contract verwijderen",
         "deleting": "Bezig met verwijderen…",
         "description": "Weet u zeker dat u dit contract wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -325,7 +319,8 @@
       "terminated": "Beëindigd"
     },
     "values": {
-      "ongoing": "Lopend"
+      "ongoing": "Lopend",
+      "mixedFrequency": "Gemengd"
     }
   },
   "contractOverview": {
@@ -486,7 +481,7 @@
       "clientLabel": "Klant *",
       "clientPlaceholder": "Selecteer een klant",
       "contractNameLabel": "Contractnaam *",
-      "contractNamePlaceholder": "bijv. Standard MSP Services",
+      "contractNamePlaceholder": "bijv. Standard MSP services",
       "currencyHint": "Valuta is gebaseerd op de standaardvaluta-instelling van de klant.",
       "descriptionLabel": "Beschrijving (optioneel)",
       "descriptionPlaceholder": "Voeg eventuele aanvullende notities over dit contract toe...",
@@ -505,7 +500,8 @@
       "useTenantDefaultsLabel": "Standaardverlengingswaarden tenant gebruiken",
       "billingProfileLabel": "Facturatieprofiel",
       "billingProfileNone": "Standaardprofiel van de klant gebruiken",
-      "billingProfileHint": "Kosten uit dit contract worden aan dit profiel toegerekend."
+      "billingProfileHint": "Kosten uit dit contract worden aan dit profiel toegerekend.",
+      "contractCadencePresetsKeepFrequency": "Geselecteerde regels op het eigen schema van het contract ({{lineCount}}) houden hun eigen frequentie."
     },
     "po": {
       "amountLabel": "PO-bedrag (optioneel)",
@@ -571,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToUpdateContract": "Contract bijwerken is mislukt"
     },
@@ -658,7 +650,8 @@
       "endDate": "Einddatum",
       "inheritsContract": "Contractstart",
       "inheritsContractEnd": "Contracteinde",
-      "billedEditExplanation": "Na facturering blijven factuurtekst en regeldatums bewerkbaar. Datums mogen al gefactureerde of geclaimde serviceperioden niet uitsluiten; tarieven en aantallen worden prospectief gewijzigd."
+      "billedEditExplanation": "Na facturering blijven factuurtekst en regeldatums bewerkbaar. Datums mogen al gefactureerde of geclaimde serviceperioden niet uitsluiten; tarieven en aantallen worden prospectief gewijzigd.",
+      "billingFrequency": "Facturatiefrequentie"
     },
     "customRate": "Aangepast",
     "description": {
@@ -682,6 +675,7 @@
       "failedToResetRate": "Kan het regeltarief niet opnieuw instellen",
       "protectedStartDate": "De startdatum moet op of vóór {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
       "protectedEndDate": "De einddatum moet op of na {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
+      "protectedCadenceOwner": "Deze contractregel is al gefactureerd of vastgezet, dus het schema waarop deze factureert kan niet wijzigen. De facturatiefrequentie kan nog wel worden bevestigd als de facturatieperiode van de klant.",
       "cannotEditWithInvoices": "Kan contractregel niet bewerken: dit contract heeft bijbehorende facturen. Contractregels kunnen niet worden bewerkt zodra facturen zijn gegenereerd.",
       "reloadLatest": "Laatste versie laden"
     },
@@ -803,14 +797,13 @@
     },
     "invoiceText": {
       "subtitleLabel": "Factuurondertitel"
+    },
+    "frequencyMismatch": "Ingevoerd als {{frequency}} — factureert per {{cycle}} periode",
+    "marketplaceBinding": {
+      "openPanel": "Marketplace-koppeling, prijsregels & impactvoorbeeld"
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annuleren",
-      "saveChanges": "Wijzigingen opslaan",
-      "saving": "Bezig met opslaan..."
-    },
     "errors": {
       "failedToSaveChanges": "Wijzigingen opslaan is mislukt"
     },
@@ -858,8 +851,8 @@
   },
   "addLines": {
     "actions": {
-      "addPlural": "({{count}}) Presets toevoegen",
-      "addSingle": "({{count}}) Preset toevoegen",
+      "addPlural": "({{count}}) presets toevoegen",
+      "addSingle": "({{count}}) preset toevoegen",
       "adding": "Bezig met toevoegen..."
     },
     "empty": {
@@ -958,7 +951,7 @@
     "chooseBillingModel": "Kies een factureermodel *",
     "chooseBillingModelDescription": "Selecteer het facturatiegedrag dat bij dit aanbod past.",
     "contractLineNameLabel": "Contractregelnaam *",
-    "contractLineNamePlaceholder": "bijv. Managed Support - Gold",
+    "contractLineNamePlaceholder": "bijv. Managed support - Gold",
     "create": "Contractregel aanmaken",
     "creating": "Bezig met aanmaken...",
     "defaultUnit": "eenheid",
@@ -1078,7 +1071,6 @@
       "actions": {
         "addSchedule": "Schema toevoegen",
         "cancel": "Annuleren",
-        "saving": "Bezig met opslaan...",
         "updateSchedule": "Schema bijwerken"
       },
       "durationUnits": {
@@ -1147,7 +1139,7 @@
       "quickAdd": "Snel toevoegen",
       "resume": "Hervatten",
       "restore": "Herstellen",
-      "setToActive": "Op Actief zetten",
+      "setToActive": "Op actief zetten",
       "terminate": "Beëindigen"
     },
     "columns": {
@@ -1343,6 +1335,9 @@
         "next90": "Volgende 90 dagen"
       },
       "windowPlaceholder": "Selecteer verlengingsvenster"
+    },
+    "values": {
+      "mixedFrequency": "Gemengd"
     }
   },
   "templatesTab": {
@@ -1397,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Terug naar sjablonen",
-    "backToTemplatesArrow": "← Terug naar sjablonen",
     "composition": {
       "addContractLinesBeforeManaging": "Voeg contractregels toe aan dit sjabloon voordat u services beheert.",
       "additionalPlans": "Aanvullende plannen",
@@ -1445,7 +1438,7 @@
       "recommendedBillingFrequencyLabel": "Aanbevolen factureerfrequentie *",
       "recommendedBillingFrequencyPlaceholder": "Selecteer facturatiecadans",
       "templateNameLabel": "Sjabloonnaam *",
-      "templateNamePlaceholder": "Managed Services Starter, Premium Support Bundle, enz."
+      "templateNamePlaceholder": "Managed services starter, Premium support bundle, enz."
     },
     "guidance": {
       "noCadenceProvided": "Geen aanbevolen cadans opgegeven.",
@@ -1550,7 +1543,7 @@
     },
     "bestPractices": {
       "items": {
-        "clearNames": "Gebruik duidelijke, beschrijvende contractnamen (bijv. \"Acme Corp - MSP Services Q4 2024\")",
+        "clearNames": "Gebruik duidelijke, beschrijvende contractnamen (bijv. \"Acme Corp - MSP services Q4 2024\")",
         "endDates": "Stel einddatums in voor fixed-term-contracten om verlengingsdatums te volgen",
         "partialPeriodAdjustment": "Gebruik aanpassing voor gedeeltelijke periode wanneer contractdatums slechts een deel van een serviceperiode bestrijken",
         "poNumbers": "Voeg PO-nummers toe wanneer dit door het inkoopbeleid van de klant wordt vereist"
@@ -1696,7 +1689,9 @@
       "recurringUnitRateRequired": "Voer een eenheidstarief in voor elke terugkerende dienst.",
       "recurringQuantityWholeNumber": "De terugkerende hoeveelheid moet een geheel getal zijn.",
       "fixedQuantityInvalid": "De hoeveelheid moet nul of hoger zijn.",
-      "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt."
+      "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt.",
+      "productPricingMissing": "Geen {{currency}}-catalogusprijs of aangepaste prijs per eenheid voor {{products}}. Voer een aangepaste prijs per eenheid in voordat u doorgaat.",
+      "productPricingUnknown": "Catalogusprijzen in {{currency}} worden nog geladen of konden niet worden geverifieerd voor {{products}}. Wacht tot de prijzen zijn geladen of voer een aangepaste prijs per eenheid in voordat u doorgaat."
     },
     "nav": {
       "back": "Terug",
@@ -1704,7 +1699,6 @@
       "skip": "Overslaan",
       "finish": "Installatie voltooien",
       "saveDraft": "Opslaan als concept",
-      "saving": "Opslaan...",
       "completing": "Voltooien..."
     },
     "simulation": {
@@ -1774,7 +1768,7 @@
     "contractName": {
       "hint": "Geef dit contract een beschrijvende naam.",
       "label": "Contractnaam",
-      "placeholder": "bijv. Standard MSP Services, Premium Support Package"
+      "placeholder": "bijv. Standard MSP services, Premium support package"
     },
     "currency": {
       "hint": "Valuta voor dit contract. Standaard de voorkeursvaluta van de klant.",
@@ -1954,7 +1948,7 @@
       "addHourlyService": "Uurservice toevoegen"
     },
     "alternateFrequencyLabel": "Alternatieve factureerfrequentie (optioneel)",
-    "description": "Configureer services die worden gefactureerd op basis van geregistreerde tijd. Perfect voor T&M-werk (Time & Materials).",
+    "description": "Configureer services die worden gefactureerd op basis van geregistreerde tijd. Perfect voor T&M-werk (time & materials).",
     "emptyState": "Nog geen uurservices toegevoegd. Klik hierboven op “Uurservice toevoegen” of op “Overslaan” als u geen T&M-facturatie nodig heeft.",
     "explainer": {
       "description": "Deze services worden gefactureerd op basis van werkelijk geregistreerde tijd. Elke tijdregistratie wordt vermenigvuldigd met het uurtarief om het factuurbedrag te berekenen.",
@@ -2127,7 +2121,7 @@
         "one": "{{count}} dienst",
         "other": "{{count}} diensten"
       },
-      "monthlyBaseRate": "Maandelijks basistarief:",
+      "baseRate": "Terugkerend basistarief:",
       "partialPeriodAdjustment": "Aanpassing gedeeltelijke periode:",
       "recurringUnitRow": "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}"
     },
@@ -2303,7 +2297,7 @@
       "recommendedBillingFrequency": "Aanbevolen factureerfrequentie *"
     },
     "placeholders": {
-      "templateName": "Managed Services Starter, Premium Support Bundle, enz.",
+      "templateName": "Managed services starter, Premium support bundle, enz.",
       "internalNotes": "Beschrijf waar dit sjabloon van toepassing is, onboardingtips of goedkeuringsvereisten.",
       "billingFrequency": "Selecteer facturatiecadans"
     },
@@ -2311,7 +2305,9 @@
       "templateName": "Gebruik een beschrijvende naam zodat teams snel het juiste sjabloon kunnen identificeren.",
       "internalNotes": "Deze notities blijven bij het sjabloon om context te bieden wanneer teamleden het gebruiken.",
       "billingFrequency": "Bepaalt de standaardcadans wanneer het sjabloon wordt toegepast. Deze kan per klant nog worden aangepast.",
-      "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend."
+      "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend.",
+      "billingFrequencyFollowsClient": "Regels die op het facturatieschema van de klant worden gefactureerd, volgen in plaats daarvan de facturatiecyclus van die klant; hun tarief wordt eenmaal per facturatieperiode van de klant in rekening gebracht.",
+      "billingFrequencyContractCadence": "Geldt wanneer regels op de eigen cadans van het contract worden gefactureerd."
     }
   },
   "templateFixed": {
@@ -2554,7 +2550,8 @@
       },
       "client": {
         "label": "Facturatieschema klant",
-        "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant."
+        "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant.",
+        "summaryWithCycle": "Serviceperioden en factuurvensters volgen het facturatieschema van de klant ({{cycle}}); het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht."
       }
     },
     "billingTiming": {
@@ -2649,7 +2646,11 @@
       "invalidReplayRange": "Het afspeelbereik is ongeldig. Kies een bereik dat eindigt na het begin en niet meer dan 120 factureringsperiodes beslaat.",
       "scenarioInvalid": "Dit scenario kan niet worden gesimuleerd omdat de opzet onvolledig is. Laad de pagina opnieuw en probeer het opnieuw.",
       "scenarioReferenceInvalid": "Dit scenario verwijst naar iets dat niet meer beschikbaar is, zoals een contractregel, dienst, belastingtarief of klantlocatie. Laad de pagina opnieuw om met het huidige contract te beginnen.",
-      "unexpected": "De simulator kon niet worden uitgevoerd vanwege een onverwachte fout. Probeer het opnieuw; neem contact op met support als het blijft gebeuren."
+      "horizonTooLong": "Een simulatie kan maximaal {{maxPeriods}} volledige factureringsperioden beslaan. Kies een kortere horizon.",
+      "unexpected": "De simulator kon niet worden uitgevoerd vanwege een onverwachte fout. Probeer het opnieuw; neem contact op met support als het blijft gebeuren.",
+      "permissionDenied": "U hebt geen toegang tot de contractsimulator. Vraag een beheerder om toegang als u die nodig hebt.",
+      "tierRequired": "De contractsimulator is niet inbegrepen in uw huidige abonnement.",
+      "genericFailure": "De simulator kon dit verzoek niet voltooien. Probeer het opnieuw; neem contact op met support als het blijft gebeuren."
     },
     "explanation": {
       "amount": "Bedrag",
@@ -2677,7 +2678,13 @@
       "subtotal": "Subtotaal",
       "tax": "Btw",
       "title": "Gesimuleerde factuur {{period}}",
-      "total": "Totaal"
+      "total": "Totaal",
+      "quantityPeriod": {
+        "month_one": "{{count}} maand",
+        "month_other": "{{count}} maanden",
+        "week_one": "{{count}} week",
+        "week_other": "{{count}} weken"
+      }
     },
     "loadFailed": "Het contractscenario kon niet worden geladen.",
     "loadingSnapshot": "Scenario laden…",
@@ -2922,6 +2929,7 @@
       "missingField": "Er ontbreekt een verplicht contractveld.",
       "missingFieldNamed": "Er ontbreekt een verplicht contractveld: {{field}}.",
       "deleteFailed": "Er is iets misgegaan bij het verwijderen van dit contract. Vermeld referentie {{ref}} als u contact opneemt met support.",
+      "lineClientScopeDenied": "Toegang geweigerd: De contractregel valt buiten uw klantbereik.",
       "clientScopeDenied": "Toegang geweigerd: contracten van deze klant kunnen niet worden bijgewerkt"
     },
     "wizard": {
@@ -3006,7 +3014,7 @@
     },
     "client": {
       "arrears": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt.",
-      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt. Omdat de startdatum midden in die periode valt, dekt deze {{periodStart}} – {{periodEnd}}.",
+      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat ({{cycleStart}} – {{cycleEnd}}) eindigt. Omdat de startdatum midden in die periode valt, dekt de eerste factuur alleen {{periodStart}} – {{periodEnd}}.",
       "advance": "Vooraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar vanaf {{date}}, het begin van de factureringsperiode van de klant waarin de contractstartdatum valt."
     }
   },
@@ -3048,9 +3056,7 @@
       "detach": "Loskoppelen van dit contract",
       "toggleActive": "Kortingsstatus wijzigen",
       "add": "Korting toevoegen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan…"
+      "cancel": "Annuleren"
     },
     "attachment": {
       "shared": "Contractkoppeling",
@@ -3131,8 +3137,6 @@
     "actions": {
       "edit": "Bewerken",
       "remove": "Blokconfiguratie verwijderen",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
       "issueNext": "Volgend blok uitgeven"
     },
     "warnings": {
@@ -3242,5 +3246,98 @@
   "arrearsFirstInvoiceHint": {
     "message": "Eerste factuur: de factuur van {{invoiceDate}} dekt {{periodStart}} – {{periodEnd}} (achteraf gefactureerd). Kies Vooraf om het te factureren op de factuur voor de periode die begint op {{advanceInvoiceDate}}.",
     "billInAdvance": "Vooraf factureren"
+  },
+  "clientCadenceFrequency": {
+    "scheduleUnavailableEditing": "Het facturatieschema van de klant is niet beschikbaar. Dit schema is nodig om de facturatiecadans te wijzigen en frequentieverschillen te controleren; u kunt andere velden nog steeds bewerken.",
+    "scheduleUnavailable": "Facturatieschema van de klant niet beschikbaar",
+    "followsClientSchedule": "Regels volgen het facturatieschema van de klant ({{cycle}}).",
+    "pointer": "Kies hieronder \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerCadenceAbove": "Stel hierboven \"Cadanseigenaar\" in op \"Contractverjaardag\" om op een andere frequentie te factureren.",
+    "pointerCadenceField": "Stel \"{{field}}\" in op \"{{option}}\" om op een andere frequentie te factureren.",
+    "pointerContractLines": "Om met een andere frequentie te factureren, opent u het tabblad Contractregels, zet u de regel op \"Contractverjaardag\" en kiest u daar de frequentie.",
+    "pointerContractWizard": "Maak het contract aan in de contractwizard en kies \"Factureren op contractverjaardag\" om op een andere frequentie te factureren.",
+    "unknownCycle": "het facturatieschema van de klant",
+    "cycleUnavailable": "Het facturatieschema van deze klant kon niet worden gelezen, waardoor regels die het volgen hier niet kunnen worden opgeslagen. Hiervoor zijn leesrechten voor de facturatie van deze klant nodig — vraag een beheerder hierom en probeer het daarna opnieuw.",
+    "clientUnassigned": "Deze regel volgt het facturatieschema van de klant, maar er is nog geen klant aan dit contract toegewezen, dus er is geen schema om op te factureren. Wijs een klant toe of stel \"Cadanseigenaar\" in op \"Contractverjaardag\" om een factuurfrequentie voor deze regel te kiezen.",
+    "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
+    "perClientPeriod": "per facturatieperiode van de klant",
+    "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode van de klant ({{cycle}}) gefactureerd.",
+    "confirmOnlyOption": "Bevestig het tarief per klantperiode om deze markering te verwijderen.",
+    "contractCadenceLockedByHistory": "Deze regel is al gefactureerd en kan daarom niet overgaan naar het eigen schema van het contract — dat zou veranderen hoe toekomstige periodes worden gefactureerd.",
+    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode van de klant ({{cycle}}) geldt",
+    "intent": {
+      "choiceRequired": "Deze regel wordt gefactureerd volgens het factuurschema van de klant ({{cycle}}), dus het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht en een frequentie van {{frequency}} zou worden genegeerd. Prijs de regel per {{cycle}} periode of zet hem op het eigen schema van het contract om {{frequency}} te factureren.",
+      "unsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen {{supported}}. Prijs de regel per {{cycle}} periode of wijzig het factuurschema van de klant."
+    },
+    "contractCadenceFrequencyHint": "De regel wordt met deze frequentie gefactureerd volgens het eigen schema van het contract.",
+    "draftFrequencyPrompt": "Dit concept is opgeslagen met {{frequency}} regels, maar {{client}} factureert {{cycle}}. Kies wat deze regels factureren voordat u afrondt.",
+    "draftFollowClientSchedule": "Elke {{cycle}} periode factureren volgens het factuurschema van de klant",
+    "draftKeepOwnFrequency": "{{frequency}} facturering volgens het eigen schema van het contract behouden",
+    "draftFrequencyUnanswered": "Kies wat de {{frequency}} regels factureren op het factuurschema van de klant ({{cycle}}).",
+    "draftClientFallback": "deze klant",
+    "followsClientScheduleUnknownCycle": "Regels volgen het facturatieschema van de klant.",
+    "selectFrequencyPlaceholder": "Selecteer de factuurfrequentie",
+    "contractCadenceFrequencyRequired": "Kies de frequentie waarmee deze regel op het eigen schema van het contract wordt gefactureerd.",
+    "contractCadenceFrequencyUnsupported": "Het eigen schema van het contract kan {{frequency}} niet factureren. Kies een ondersteunde frequentie voordat u opslaat, of zet Cadanse-eigenaar terug op het schema van de klant.",
+    "contractCadenceNotSchedulable": "Het eigen schema van het contract kan {{frequency}} niet factureren; het ondersteunt alleen {{supported}}. Kies een ondersteunde frequentie voor deze regel.",
+    "contractCadenceLinesBill": "Regels worden {{frequency}} gefactureerd volgens het eigen schema van het contract.",
+    "contractCadenceLinesMixed": "Regels worden gefactureerd volgens hun eigen schema's, die per regel worden ingesteld.",
+    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in."
+  },
+  "divergentPresetFrequency": {
+    "contractCadenceWithRate": "Factureer het pakket van {{rate}} {{frequency}} volgens het eigen contractschema",
+    "contractCadence": "{{frequency}} factureren op het eigen schema van het contract",
+    "clientPeriodWithRate": "Factureer het pakket van {{rate}} elke {{cycle}} (klantschema)",
+    "clientPeriod": "Per {{cycle}} periode factureren (klantschema)",
+    "bundleRateScope": "Pakkettarieven zijn exclusief diensten met een eenheidsprijs. Deze diensten worden afzonderlijk gefactureerd volgens het gekozen schema."
+  },
+  "marketplaceBinding": {
+    "title": "Marketplace-hoeveelheidskoppeling & prijsregels",
+    "subtitle": "Strikt beperkt tot deze klantcontracttoewijzing ({{currency}}). Hoeveelheidsautoriteit en prijsbeleid worden onafhankelijk ingesteld.",
+    "loading": "Marketplace-koppeling en prijsinstellingen laden...",
+    "errors": {
+      "subjectRequired": "Selecteer een gekoppelde pool- of abonnementstoewijzing voor ingekochte/toegewezen hoeveelheidsautoriteit.",
+      "policyRequired": "Selecteer een herbruikbaar prijsbeleid voor de afwijking op het contractitem.",
+      "fixedPriceRequired": "Voer een niet-negatieve vaste eenheidsprijs in.",
+      "applyBlocked": "Contractprijs-publicatie geblokkeerd door een beoordelingsconflict."
+    },
+    "toast": {
+      "bindingSaved": "Koppeling voor hoeveelheidsautoriteit opgeslagen voor dit klantcontractitem.",
+      "pricingSaved": "Prijsregel voor contractitem bijgewerkt.",
+      "alreadyApplied": "Contractprijswijziging was al toegepast (idempotente no-op).",
+      "applied": "Contractprijswijziging ingepland voor de in aanmerking komende serviceperiode."
+    },
+    "quantitySection": {
+      "title": "1. Koppeling hoeveelheidsautoriteit",
+      "unbound": "Niet gekoppeld",
+      "authority": "Hoeveelheidsautoriteit",
+      "subject": "Gekoppelde pool / abonnement",
+      "offer": "Kostenbasis leveranciersaanbieding",
+      "measure": "Meetgrootheid",
+      "unit": "Meeteenheid",
+      "staleHours": "Verouderingsdrempel (uur)",
+      "effectiveStart": "Ingangsdatum",
+      "effectiveEnd": "Einddatum (optioneel)",
+      "save": "Koppeling opslaan"
+    },
+    "pricingSection": {
+      "title": "2. Prijsbeleidsbeheer (onafhankelijk van hoeveelheid)",
+      "mode": "Prijsbron",
+      "policy": "Prijsbeleid",
+      "timing": "Herprijzingstiming overschrijven",
+      "offer": "Kostenbasis leveranciersaanbieding",
+      "costAuthority": "Kostenautoriteit overschrijven",
+      "fixedRate": "Afgesproken vaste eenheidsprijs",
+      "currency": "Contractvaluta",
+      "save": "Prijsregel opslaan"
+    },
+    "previewSection": {
+      "periodStart": "Begin eerste in aanmerking komende periode",
+      "periodEnd": "Einde periode",
+      "runPreview": "Impact voor eerste geldige periode bekijken",
+      "quantityHeading": "Hoeveelheidsreconciliatie",
+      "pricingHeading": "Impact op eenheidsprijs",
+      "apply": "Activeren en toepassen op geldige periode"
+    }
   }
 }

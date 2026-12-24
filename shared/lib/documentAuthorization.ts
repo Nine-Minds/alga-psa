@@ -5,8 +5,15 @@ import type { IDocument, IUser } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { canReadPublishedKnowledgeBase } from '@alga-psa/authorization/knowledgeBasePermissions';
+import {
+  applyKbArticleClientScopeSql,
+  kbRestrictedArticleDocuments,
+} from '@alga-psa/authorization/knowledgeBaseClientScope';
 import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authorization/assetReadAuthorization';
+import { callClient, joinCallClient, loadMergedClients, type MergedClients } from './callClients';
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
+import { deniedTaskDocuments } from './taskDocumentAuthorization';
+import { deniedTaskDescriptionDrafts } from './taskDescriptionDraftAuthorization';
 import {
   BuiltinAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
@@ -118,7 +125,12 @@ async function resolveDocumentAuthorizationRecords(
   tenant: string,
   user: IUser,
   documents: DocumentAuthorizationInput[],
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides: Map<string, DocumentAssociationRow[]> | undefined,
+  /** The clients this subject stands for; empty for a subject with none (MSP staff). */
+  readerClientIds: string[],
+  deniedDocuments: Set<string>,
+  readableTicketIds: Set<string>,
+  callInteractionClientId?: string,
 ): Promise<Map<string, AuthorizationRecord>> {
   const documentIds = documents.map((doc) => doc.document_id);
   const records = new Map<string, AuthorizationRecord>();
@@ -176,13 +188,21 @@ async function resolveDocumentAuthorizationRecords(
     }
   }
 
-  // Parents that are a published KB article readable by clients: their children (embedded images) are too.
+  // Parents that are a published KB article readable by clients: their children (embedded images) are too —
+  // but only when the article's own client restriction admits this subject, otherwise an embedded image is a
+  // readable copy of a restricted article's content.
   const publishedParentRows = parentDocumentIds.size > 0
-    ? await tenantScopedTable(trx, 'kb_articles', tenant)
-        .where({ status: 'published' })
-        .whereIn('audience', ['client', 'public'])
-        .whereIn('document_id', Array.from(parentDocumentIds))
-        .select<{ document_id: string }[]>('document_id')
+    ? await (() => {
+        const query = tenantScopedTable(trx, 'kb_articles as ka', tenant)
+          .where({ 'ka.status': 'published' })
+          .whereIn('ka.audience', ['client', 'public'])
+          .whereIn('ka.document_id', Array.from(parentDocumentIds))
+          .select<{ document_id: string }[]>('ka.document_id');
+        if (readerClientIds.length > 0) {
+          applyKbArticleClientScopeSql(query, { articleAlias: 'ka', clientIds: readerClientIds, tenant });
+        }
+        return query;
+      })()
     : [];
   const publishedParentIds = new Set(publishedParentRows.map((row) => row.document_id));
 
@@ -236,6 +256,20 @@ async function resolveDocumentAuthorizationRecords(
       : Promise.resolve([]),
   ]);
 
+  // A contact or ticket can move after a call was filed. Neither the
+  // existing contact nor the ticket may expand the call's client scope.
+  const callClients = new Map<string, string | null>();
+  if (!associationOverrides && (contactIds.size || ticketIds.size)) {
+    const media = scopedDb.table('telephony_call_artifacts as a').whereIn('a.document_id', documentIds);
+    scopedDb.tenantJoin(media, 'telephony_call_records as c', 'a.call_record_id', 'c.call_record_id');
+    scopedDb.tenantJoin(media, 'interactions as i', 'c.interaction_id', 'i.interaction_id', { type: 'left' });
+    scopedDb.tenantJoin(media, 'contacts as p', 'c.matched_contact_id', 'p.contact_name_id', { type: 'left' });
+    const calls = await media.select('a.document_id', 'c.matched_client_id',
+      'i.client_id as interaction_client_id', 'p.client_id as contact_client_id');
+    const merged = calls.length ? await loadMergedClients(scopedDb) : new Map();
+    for (const row of calls) callClients.set(row.document_id, callClient(row, merged));
+  }
+
   const contactClientById = new Map<string, string | null>();
   for (const row of contactClientRows) {
     contactClientById.set(row.contact_name_id, row.client_id ?? null);
@@ -278,8 +312,18 @@ async function resolveDocumentAuthorizationRecords(
     const directClientAssociations = documentAssociations.filter((association) => association.entity_type === 'client');
     const userAssociations = documentAssociations.filter((association) => association.entity_type === 'user');
     const teamAssociations = documentAssociations.filter((association) => association.entity_type === 'team');
-    const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact');
+    const callClient = callClients.get(document.document_id);
+    const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact'
+      && (callClient === undefined || (callClient && contactClientById.get(association.entity_id) === callClient)));
     const ticketAssociations = documentAssociations.filter((association) => association.entity_type === 'ticket');
+    // Even an unrestricted document grant must not turn access to a
+    // transferred ticket into access to the previous client's voicemail.
+    // The call's own interaction does not depend on where the ticket went.
+    if (!callInteractionClientId && callClient !== undefined && ticketAssociations.length
+      && !ticketAssociations.some(link => callClient && ticketClientById.get(link.entity_id) === callClient
+        && readableTicketIds.has(link.entity_id))) {
+      deniedDocuments.add(document.document_id);
+    }
     const projectTaskAssociations = documentAssociations.filter((association) => association.entity_type === 'project_task');
     const contractAssociations = documentAssociations.filter((association) => association.entity_type === 'contract');
     const quoteAssociations = documentAssociations.filter((association) => association.entity_type === 'quote');
@@ -333,6 +377,14 @@ async function resolveDocumentAuthorizationRecords(
       if (clientId) candidateClientIds.add(clientId);
     }
 
+    if (callClient !== undefined) {
+      for (const id of candidateClientIds) if (id !== callClient) candidateClientIds.delete(id);
+    }
+    if (callInteractionClientId) {
+      candidateClientIds.clear();
+      candidateClientIds.add(callInteractionClientId);
+    }
+
     const clientId = user.clientId && candidateClientIds.has(user.clientId)
       ? user.clientId
       : (candidateClientIds.values().next().value ?? null);
@@ -352,9 +404,14 @@ async function resolveDocumentAuthorizationRecords(
       ),
       // The tickets the document is attached to, for the seat resolver's record guards. A ticket that no longer
       // exists is not listed, as the SQL facet (`applyAttachedTickets`) joins to tickets.
-      attachedTickets: ticketAssociations.flatMap((association) => ticketClientById.has(association.entity_id)
-        ? [{ clientId: ticketClientById.get(association.entity_id) ?? null, boardId: ticketBoardById.get(association.entity_id) ?? null }]
-        : []),
+      attachedTickets: ticketAssociations.flatMap(({ entity_id }) => {
+        const ticketClient = ticketClientById.get(entity_id);
+        if (ticketClient === undefined) return [];
+        return [{
+          clientId: callClient === undefined || ticketClient === callClient ? ticketClient : null,
+          boardId: ticketBoardById.get(entity_id) ?? null,
+        }];
+      }),
     });
   }
 
@@ -383,6 +440,10 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
  * read checks (asset links, client visibility, comment attachments). `update` and `delete` are then
  * decided by the kernel's mutation path, which itself refuses a record the subject's read rules do not
  * allow before it evaluates the write rules. Coarse document RBAC stays with the caller.
+ *
+ * `callInteractionClientId` is for call media reached through the call's own interaction. The caller
+ * must have checked that the user can read that interaction and that it is still on the call's client. It
+ * replaces ticket access for a read only; every other document rule applies, against that client.
  */
 export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   trx: Knex.Transaction,
@@ -391,7 +452,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   documents: T[],
   action: DocumentAuthorizationAction,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  callInteractionClientId?: string
 ): Promise<T[]> {
   if (documents.length === 0) {
     return [];
@@ -415,6 +477,17 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     for (const asset of await filterReadableAssets(trx, tenant, context, assets)) readableAssetIds.add(asset.asset_id);
   }
   const deniedDocuments = new Set(assetLinks.filter(link => !readableAssetIds.has(link.entity_id)).map(link => link.document_id));
+  const readableTicketIds = new Set<string>();
+  const interactionClientId = action === 'read' ? callInteractionClientId : undefined;
+  const ticketAccessSubstitute = interactionClientId ? async () => true : verifiedRecipientLifecycleAccess;
+  for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
+    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds)) deniedDocuments.add(id);
+  // Uncommitted task-description images belong to their editor's uploader.
+  // This narrows the normal document policy; it never grants document access.
+  for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
+    deniedDocuments.add(id);
+  }
+
 
   const requestCache = new RequestLocalAuthorizationCache();
   // A failed lookup propagates: a subject that cannot be resolved gets no decision, hence no access.
@@ -432,6 +505,10 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     bundleProvider: createBundleNarrowingProvider(trx),
     rbacEvaluator: async () => true,
   });
+  // A client-portal subject stands for its own client. Nothing else narrows a document by a KB restriction:
+  // MSP staff read every article, and a seat technician's articles are bounded by the kernel guard
+  // (knowledgeBaseReadAuthorization), not by the document tables.
+  const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
   const authorizationRecords = await resolveDocumentAuthorizationRecords(
     trx,
     tenant,
@@ -441,8 +518,19 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       created_by: document.created_by,
       is_client_visible: document.is_client_visible,
     })),
-    associationOverrides
+    associationOverrides,
+    readerClientIds,
+    deniedDocuments,
+    readableTicketIds,
+    interactionClientId,
   );
+
+  // The article's OWN document carries the body, so a direct document or file URL must be refused too —
+  // and a `document_associations` row naming this client (the Hudu KB import writes one) must not bypass a
+  // restriction to somebody else.
+  const restrictedByArticle = readerClientIds.length > 0
+    ? await kbRestrictedArticleDocuments(trx, tenant, documents.map((document) => document.document_id), readerClientIds)
+    : new Set<string>();
 
   const decisions = await Promise.all(
     documents.map(async (document) => {
@@ -500,7 +588,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       const isOwnedBySubject = record.ownerUserId === authorizationSubject.userId;
       const deniedByClientVisibility =
         user.user_type === 'client' && !isOwnedBySubject && !isClientVisible;
-      const allowed = decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) && !deniedByClientVisibility &&
+      const allowed = decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) &&
+        !restrictedByArticle.has(document.document_id) && !deniedByClientVisibility &&
         await (verifiedRecipientLifecycleAccess ? verifiedRecipientLifecycleAccess(document.document_id) : canReadCommentAttachment(trx, tenant, user, document.document_id));
 
       return {
@@ -593,6 +682,11 @@ export interface DocumentSqlAdapterOptions {
   /** The subject's contact, for the contact-match ownership of a client-portal user. */
   contactId?: string | null;
   /**
+   * The clients the subject stands for, for the KB client restriction. Empty for a subject with none
+   * (MSP staff), which reads every article.
+   */
+  readerClientIds?: string[];
+  /**
    * The tenant being read. When given, every subquery also pins its own relations to it as a constant, besides
    * correlating on `${documentAlias}.tenant`. Citus plans a query on one shard only when it can see every relation
    * restricted to the same tenant value, and it does not carry the correlation into a subquery that sits under an
@@ -601,10 +695,13 @@ export interface DocumentSqlAdapterOptions {
    * co-located and joined on their distribution columns".
    */
   tenant?: string;
+  /** From `loadMergedClients`, so calls made before a client merge stay readable after it. */
+  mergedClients?: MergedClients;
 }
 
 export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapterOptions): RelationshipSqlAdapter {
   const { documentAlias: d, tenant } = options;
+  const readerClientIds = options.readerClientIds ?? [];
   const pinTenant = (builder: Knex.QueryBuilder, ...aliases: string[]) => {
     if (tenant) for (const alias of aliases) builder.where(`${alias}.tenant`, tenant);
   };
@@ -618,6 +715,23 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         .whereIn(`${alias}.entity_id`, entityIds);
       pinTenant(this, alias);
     });
+  // SQL counterpart of the call-client check above, including lists and
+  // counts computed before per-document authorization.
+  const excludeForeignCalls = (builder: Knex.QueryBuilder, clientIds: string[] | Knex.QueryBuilder) =>
+    builder.whereNotExists(function foreignCall(this: Knex.QueryBuilder) {
+      this.select(this.client.raw('1')).from('telephony_call_artifacts as scope_media')
+        .join('telephony_call_records as scope_call', function callJoin(this: Knex.JoinClause) {
+          this.on('scope_call.tenant', 'scope_media.tenant').andOn('scope_call.call_record_id', 'scope_media.call_record_id');
+        })
+        .whereRaw('?? = ??', ['scope_media.tenant', `${d}.tenant`])
+        .whereRaw('?? = ??', ['scope_media.document_id', `${d}.document_id`]);
+      const client = joinCallClient(this, 'scope_call', options.mergedClients ?? new Map(), tenant);
+      // One raw clause: whereNotIn binds its values before those of a raw column.
+      const inScope = Array.isArray(clientIds) ? '= any(?::uuid[])' : 'in ?';
+      this.whereRaw(`(${client.sql} ${inScope}) is not true`, [...client.bindings, clientIds] as Knex.RawBinding[]);
+      pinTenant(this, 'scope_media', 'scope_call');
+    });
+
   const denyUnless = (builder: Knex.QueryBuilder, ids: string[], apply: (nonEmpty: string[]) => void) => {
     const nonEmpty = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
     if (nonEmpty.length === 0) builder.whereRaw('1 = 0');
@@ -643,6 +757,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
             .where('scope_dt.entity_type', 'ticket')
             .whereRaw(negate ? `not ${inScope}` : inScope, params);
           pinTenant(this, 'scope_dt', 't');
+          if (!negate) excludeForeignCalls(this, scope.clientIds);
         };
         if (negate) this_.whereNotExists(attached);
         else this_.whereExists(attached);
@@ -663,13 +778,20 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
           .where('scope_kb.status', 'published')
           .whereIn('scope_kb.audience', ['client', 'public'])
           .where(`${d}.is_client_visible`, true);
+        // The parent article's own client restriction, same predicate as the record facet.
+        if (readerClientIds.length > 0) {
+          applyKbArticleClientScopeSql(this, { articleAlias: 'scope_kb', clientIds: readerClientIds, tenant });
+        }
         pinTenant(this, 'scope_parent', 'scope_kb');
       });
     },
-    applyClients: parentVisibleViaChildClients(
-      { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
-      { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
-    ),
+    applyClients(builder, clientIds) {
+      parentVisibleViaChildClients(
+        { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
+        { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
+      )(builder, clientIds);
+      excludeForeignCalls(builder, clientIds);
+    },
     applyAssignedUsers(builder, userIds) {
       denyUnless(builder, userIds, (ids) => associationOfType(builder, 'user', ids, 'scope_assigned'));
     },
@@ -700,6 +822,11 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
                     .where('scope_contact.entity_type', 'contact')
                     .where('scope_contact.entity_id', options.contactId as string);
                   pinTenant(this, 'scope_contact');
+                  const client = this.client.queryBuilder().from('contacts as owner_contact').select('client_id')
+                    .whereRaw('owner_contact.tenant = scope_contact.tenant')
+                    .whereRaw('owner_contact.contact_name_id = scope_contact.entity_id').whereNotNull('client_id');
+                  pinTenant(client, 'owner_contact');
+                  excludeForeignCalls(this, client);
                 }).orWhereIn(`${d}.created_by`, ids);
               } else {
                 this.whereIn(`${d}.created_by`, ids);
@@ -724,9 +851,42 @@ export interface DocumentReadScope {
 }
 
 /**
+ * A KB article's own document carries the body, so a list, a folder tree or a direct document/file URL
+ * must not reach one restricted to other clients. Same predicate as the record facet, correlated here:
+ * NOT EXISTS of "restricted AND not mine", so an unrestricted article is untouched.
+ */
+function excludeRestrictedKbArticleDocuments(
+  query: Knex.QueryBuilder,
+  documentAlias: string,
+  tenant: string,
+  readerClientIds: string[]
+): void {
+  if (readerClientIds.length === 0) return;
+  query.whereNotExists(function restrictedArticle(this: Knex.QueryBuilder) {
+    this.select(this.client.raw('1'))
+      .from('kb_articles as scope_restricted')
+      .whereRaw('?? = ??', ['scope_restricted.tenant', `${documentAlias}.tenant`])
+      .whereRaw('?? = ??', ['scope_restricted.document_id', `${documentAlias}.document_id`])
+      .where('scope_restricted.client_scope', 'restricted')
+      .where('scope_restricted.tenant', tenant)
+      .whereNotExists(function allowedForReader(this: Knex.QueryBuilder) {
+        this.select(this.client.raw('1'))
+          .from('kb_article_clients as scope_restricted_kac')
+          .whereRaw('?? = ??', ['scope_restricted_kac.tenant', 'scope_restricted.tenant'])
+          .whereRaw('?? = ??', ['scope_restricted_kac.article_id', 'scope_restricted.article_id'])
+          .whereIn('scope_restricted_kac.client_id', readerClientIds)
+          .where('scope_restricted_kac.tenant', tenant);
+      });
+  });
+}
+
+/**
  * The subject's document read scope, or null when nothing narrows it: add no clause, and no
- * query beyond the S2 tenant probe has been made. A client-portal subject with no bundle rule
- * for documents is also null: the record check alone governs it, exactly as before.
+ * query beyond the S2 tenant probe has been made.
+ *
+ * A CLIENT-PORTAL subject is always narrowed now, even with no bundle rule for documents: the KB
+ * client restriction bounds it on its own. Returning null there would have left a list, a folder tree
+ * or a count showing a restricted article's document, with only the per-record check behind it.
  */
 export async function resolveDocumentReadScope(
   conn: Knex | Knex.Transaction,
@@ -738,16 +898,36 @@ export async function resolveDocumentReadScope(
     user,
     resourceType: 'document',
   });
-  if (!scope) return null;
+  const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
+  if (!scope) {
+    if (readerClientIds.length === 0) return null;
+    // Nothing else narrows this portal subject, so the restriction is the whole clause.
+    return {
+      apply(query, documentAlias) {
+        excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+      },
+      applyToEntityFolders() {
+        // A folder is not an article; the restriction says nothing about one.
+      },
+    };
+  }
 
   const builtinRules = await getDocumentBuiltinRelationshipRules(user, conn);
+  const mergedClients = await loadMergedClients(tenantDb(conn, tenant));
   return {
     apply(query, documentAlias) {
       applyReadScope(query, scope, {
         resourceType: 'document',
         builtinRules,
-        adapter: createDocumentRelationshipSqlAdapter({ documentAlias, contactId: user.contact_id, tenant }),
+        adapter: createDocumentRelationshipSqlAdapter({
+          documentAlias,
+          contactId: user.contact_id,
+          tenant,
+          readerClientIds,
+          mergedClients,
+        }),
       });
+      excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
     },
     applyToEntityFolders(query, folderAlias) {
       const folderAdapter: RelationshipSqlAdapter = {

@@ -97,7 +97,10 @@ vi.mock('./FolderTreeView', () => ({
   default: (props: { selectedFolder: string | null; entityId?: string; entityType?: string }) => mockFolderTreeView(props),
 }));
 vi.mock('./FolderManager', () => ({ default: () => null }));
-vi.mock('./FolderSelectorModal', () => ({ default: () => null }));
+vi.mock('./FolderSelectorModal', () => ({
+  default: ({ isOpen, onSelectFolder }: { isOpen: boolean; onSelectFolder: (folderPath: string | null) => void }) =>
+    isOpen ? <button onClick={() => onSelectFolder(null)}>Confirm folder</button> : null,
+}));
 vi.mock('./DocumentsPagination', () => ({ default: () => null }));
 vi.mock('./DocumentListView', () => ({ default: () => null }));
 vi.mock('./DocumentsPageSkeleton', () => ({ DocumentsGridSkeleton: () => null }));
@@ -153,7 +156,7 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Alert: ({ children, ...props }: { children: React.ReactNode; [key: string]: unknown }) => <div role="alert" {...props}>{children}</div>,
   AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
@@ -307,11 +310,11 @@ describe('Documents drawer', () => {
       entityId="ticket-1" entityType="ticket" drawerOnly documentToOpen={document}
       onDocumentClosed={onDocumentClosed} />);
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
-    expect(screen.getByText('Edit Document')).toBeInTheDocument();
+    expect(screen.getByText('Edit document')).toBeInTheDocument();
     expect(screen.getByText('PDF')).toBeInTheDocument();
     expect(screen.getByText('Markdown')).toBeInTheDocument();
     expect(screen.getByText('Print')).toBeInTheDocument();
-    expect(screen.getByText('Save')).toBeInTheDocument();
+    expect(screen.getByText('Save changes')).toBeInTheDocument();
     expect(screen.queryByTestId('doc-card')).not.toBeInTheDocument();
     expect(onDocumentClosed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Cancel'));
@@ -380,7 +383,7 @@ describe('Documents drawer', () => {
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(syncCollabSnapshot).toHaveBeenCalledWith('doc-1');
@@ -513,7 +516,7 @@ describe('Documents drawer', () => {
     });
 
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await act(async () => {
       await Promise.resolve();
@@ -552,7 +555,7 @@ describe('Documents drawer', () => {
     fireEvent.click(screen.getByTestId('doc-card'));
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await act(async () => { await Promise.resolve(); });
 
     expect(screen.getByText('Permission denied: Cannot update redacted document content')).toBeInTheDocument();
@@ -621,6 +624,32 @@ describe('Documents drawer', () => {
       expect(createBlockDocument).toHaveBeenCalled();
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
     });
+  });
+
+  it('announces a creation denial in the parent interface while keeping the editor closed', async () => {
+    (createBlockDocument as unknown as { mockResolvedValueOnce: (value: unknown) => void }).mockResolvedValueOnce({
+      permissionError: 'Permission denied: Cannot associate documents',
+    });
+
+    render(
+      <Documents
+        id="documents"
+        documents={[]}
+        gridColumns={3}
+        userId="user-1"
+        entityId="client-1"
+        entityType="client"
+        isLoading={false}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add document' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm folder' }));
+
+    const denial = await screen.findByRole('alert');
+    expect(denial).toHaveTextContent('Permission denied: Cannot associate documents');
+    expect(screen.queryByTestId('drawer')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
   });
 
   it('renders read-only viewer when document is not editable', async () => {
@@ -722,7 +751,7 @@ describe('Documents drawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved Changes');
+    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved changes');
 
     vi.useRealTimers();
   });

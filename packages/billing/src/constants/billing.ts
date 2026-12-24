@@ -45,7 +45,7 @@ export const isValidQuoteValidityDays = (value: unknown): value is number =>
 export const CONTRACT_LINE_TYPE_LABEL_DEFAULTS: Record<ContractLineType, string> = {
   Fixed: 'Fixed',
   Hourly: 'Hourly',
-  Usage: 'Usage Based',
+  Usage: 'Usage based',
 };
 
 /**
@@ -67,6 +67,7 @@ export const BILLING_FREQUENCY_LABEL_DEFAULTS: Record<BillingFrequency, string> 
  */
 export const BILLING_PERIOD_LABEL_DEFAULTS: Record<CanonicalRecurringFrequency, string> = {
   weekly: 'per week',
+  'bi-weekly': 'per two weeks',
   monthly: 'per month',
   quarterly: 'per quarter',
   'semi-annually': 'per half-year',

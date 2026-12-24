@@ -1,5 +1,7 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
@@ -82,6 +84,7 @@ import {
   resolveTicketPriorityFieldsOrThrow,
   prepareTicketFieldPatchOrThrow,
 } from '../lib/ticketFieldReferences';
+import { associateCreatedTicketDescriptionImages } from '@alga-psa/shared/lib/taskDescriptionUploadSession';
 import { TicketModel, CreateTicketInput } from '@alga-psa/shared/models/ticketModel';
 import { resolveAssetBillingProfileIdForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import {
@@ -815,6 +818,8 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         3 // max retries
       );
 
+      await associateCreatedTicketDescriptionImages(trx, tenant, user, ticketResult.ticket_id, createTicketInput.description, () => resolveMeetingDocumentBrowserActor(user, tenant));
+
       // Asset associations, in the same transaction as the insert: the single `asset_id` ("opened from
       // an asset") merged with the optional `asset_ids` list. Any failure rolls the whole create back.
       if (linkedAssetIds.length > 0) {
@@ -1284,6 +1289,8 @@ export const duplicateTicketBatch = withAuth(async (
             tags: draft.tags.map((tag) => tag.tag_text),
             analyticsTracker: new TicketModelAnalyticsTracker(),
           });
+
+          await associateCreatedTicketDescriptionImages(trx, tenant, user, createdTicket.ticketId, draft.description, () => resolveMeetingDocumentBrowserActor(user, tenant));
 
           await recordDuplicateCopy(trx, tenant, {
             source,
@@ -2189,6 +2196,8 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
         rbacEvaluator: async () => true,
       });
 
+      const searchOrigins = validatedFilters.searchQuery
+        ? await canSearchTicketOrigins(trx, tenant, user, requestCache, authorizationSubject) : false;
       const tenantFacade = tenantDb(trx, tenant);
       let query = tenantFacade.table('tickets as t')
       .select(
@@ -2263,6 +2272,14 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
       query = query.where(function(this: any) {
         this.where('t.title', 'ilike', searchTerm)
             .orWhere('t.ticket_number', 'ilike', searchTerm);
+        if (searchOrigins) this.orWhereExists(
+              tenantScopedTable(trx, 'external_entity_links as origin', tenant)
+                .select('origin.link_id')
+                .whereRaw('origin.tenant = t.tenant')
+                .whereRaw('origin.entity_id = t.ticket_id')
+                .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+                .where('origin.external_id', 'ilike', searchTerm)
+            );
       });
     }
 
@@ -2955,9 +2972,10 @@ export const bulkUpdateTicketStatus = withAuth(async (
     let phase = 'status' as 'resolution' | 'status';
     try {
       await withTransaction(knex, async (trx: Knex.Transaction) => {
+        let closingCommentIds: string[] | undefined;
         if (resolutionContent) {
           phase = 'resolution';
-          await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
+          const resolution = await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
             ticketId,
             content: resolutionContent,
             isInternal: resolutionComment?.isInternal === true,
@@ -2968,10 +2986,16 @@ export const bulkUpdateTicketStatus = withAuth(async (
               suppressInternalNotifications: statusOptions.suppressInternalNotifications,
             },
           });
+          // This bulk close wrote that resolution and suppressed its comment email, so the close
+          // email is the message that carries it — named on the event, per ticket.
+          if (resolution?.comment_id) closingCommentIds = [resolution.comment_id];
           phase = 'status';
         }
 
-        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, statusOptions);
+        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, {
+          ...statusOptions,
+          ...(closingCommentIds ? { closingCommentIds } : {}),
+        });
       });
       updatedIds.push(ticketId);
     } catch (error: unknown) {
@@ -3053,6 +3077,21 @@ export const getScheduledHoursForTicket = withAuth(async (user, { tenant }, tick
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!await hasPermission(user, 'ticket', 'read', trx)) {
         throw new Error('Permission denied: Cannot view ticket schedule');
+      }
+
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
       }
 
       // Query schedule entries for the ticket
@@ -3296,13 +3335,20 @@ export const getTicketAppointmentRequests = withAuth(async (
         throw new Error('Permission denied');
       }
 
-      await authorizeTicketRecordAccessConcealed({
-        trx,
-        tenant,
-        user: user as IUserWithRoles,
-        ticketId,
-        action: 'read',
-      });
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
+      }
 
       const tenantFacade = tenantDb(trx, tenant);
       const appointmentQuery = tenantFacade.table('appointment_requests as ar');

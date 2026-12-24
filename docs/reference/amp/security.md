@@ -32,9 +32,10 @@ configure them:
 | Expanded package size | 1 GiB |
 | Attachment size | 100 MiB |
 | ZIP entry count | 50,000 |
-| Rows per entity table | 500,000 |
-| Rows per package (all entity tables) | 2,000,000 |
+| Rows per entity table | 5,000,000 |
+| Rows per package (all entity tables) | 20,000,000 |
 | Text value length | 64 KiB |
+| Authored content field (bodies, editor blocks, workflow graphs) | 4 MiB, JSON depth 64 |
 | `extension_json` / `value_json` size and depth | 16 KiB, depth 8 |
 | Opaque identifier length | 256 bytes |
 | Attachments | SHA-256 validated and associated through the `attachments` table |
@@ -104,7 +105,13 @@ Successful imports delete their staged bytes immediately. Failed imports retain 
 Deleting the migration job also cascades to its staging. Retry after expiry restages the original AMP
 package. Native files and identity mappings survive staging cleanup. Reports follow migration-job retention.
 
-Full workspace admission requires database-owner authority, a fresh UUID distinct from the source,
+A tenant admin may restore a tenant-owner export into their own new tenant. That admission is separate:
+`target_policies.transfer.admission = 'tenant_admin'` on a job with `created_target = false`, written only by
+`tenantImportAdmission.ts`, bound to the session's tenant and the package digest, and holding the tenant
+under its own suspension reason `amp_tenant_import`. Neither admission passes the other's checks. The rules
+are in [workspace-import.md](./workspace-import.md#import-a-full-export-into-a-new-tenant-from-settings).
+
+The operator's full workspace admission requires database-owner authority, a fresh UUID distinct from the source,
 and all four safety policies. An existing tenant is accepted only to resume the exact package hash
 already admitted by this service. The kill switch rejects installation imports before reading packages
 or creating tenants. Browser exports retain the same capability and tenant-local admin checks.
@@ -115,3 +122,7 @@ storage recovery/retention remains enabled as housekeeping. Completion does not 
 After reviewing records, users, workflows and new connections, an installation operator can release
 this specific suspension through the existing `resumeTenant` mechanism. No import command activates
 users or clears another suspension reason.
+
+Workspace export retains a separate 500,000-row per-entity memory bound. Stored
+imports also obey the configured storage upload limit (500 MiB by default);
+the AMP format package limit remains 1 GiB.

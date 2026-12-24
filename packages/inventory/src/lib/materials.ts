@@ -120,6 +120,19 @@ export interface AddMaterialInternalOptions {
    * the new material, all in the material's transaction.
    */
   fromStagingLineId?: string | null;
+  /**
+   * Sink for asset-link problems of a delivered serialized unit. The link runs in an after-commit hook (the
+   * delivery is already committed), so it cannot throw to the caller; the hook pushes the message here instead.
+   * The hook has run by the time the caller's `withTransaction(...)` resolves, so read the array only then.
+   * When the material is added inside a savepoint (nested transaction) the hook defers to the owning
+   * transaction, so read it after that one commits.
+   */
+  assetWarnings?: string[];
+  /**
+   * The accepted quote line this material delivers (ordered-quote import). Quote conversions skip
+   * lines recorded here, so the line is not invoiced or put on a sales order as well.
+   */
+  quoteItemId?: string | null;
 }
 
 export interface UpdateProjectMaterialBillingInput {
@@ -235,6 +248,17 @@ export async function listMaterials(
     if (parentType === 'ticket') {
       scoped.tenantJoin(query, 'contracts as ctr', 'm.contract_id', 'ctr.contract_id', { type: 'left' });
       query.select('ctr.contract_name as contract_name');
+      // Ownership of the asset the delivery created: material -> its consume movement's unit ->
+      // the unit's linked asset. NULL for rows that delivered no serialized unit / created no asset
+      // (and after an unwind, which unlinks the unit). Pinned to the tenant shard like is_serialized.
+      query.select(trx.raw(`(
+        SELECT a.ownership FROM stock_movements sm
+        JOIN stock_units su ON su.tenant = sm.tenant AND su.unit_id = sm.unit_id
+        JOIN assets a ON a.tenant = su.tenant AND a.asset_id = su.asset_id
+        WHERE sm.tenant = ? AND sm.tenant = m.tenant AND sm.source_doc_type = ?
+          AND sm.source_doc_id = m.?? AND sm.movement_type = 'consume' AND sm.unit_id IS NOT NULL
+        ORDER BY sm.created_at DESC LIMIT 1
+      ) as asset_ownership`, [tenant, cfg.sourceDocType, cfg.pk]));
     }
     if (parentType === 'project') {
       // C6: which materials were installed from staging (the drawer marks them).
@@ -389,6 +413,7 @@ export async function addMaterial(
         currency_code: materialCurrency,
         description: input.description ?? null,
         is_billed: false,
+        ...(internal.quoteItemId ? { quote_item_id: internal.quoteItemId } : {}),
         ...(ticketBilling ? { billing_mode: ticketBilling.billing_mode, contract_id: ticketBilling.contract_id } : {}),
         ...(projectBillingDestination ? {
           billing_destination: projectBillingDestination,
@@ -477,6 +502,8 @@ export async function addMaterial(
         parentId: input.parent_id,
         createdBy: performedBy,
         assetOwnership: input.asset_ownership ?? null,
+        checkoutSource: (fromStagingLineId ? 'staging' : 'delivery') as 'staging' | 'delivery',
+        materialId: String(row[cfg.pk]),
       };
       registerAfterCommitWithConnection(trx, async (rootConnection) => {
         try {
@@ -484,6 +511,13 @@ export async function addMaterial(
           await createAndLinkDeliveredAsset(rootConnection, tenant, assetLink);
         } catch (e) {
           console.error(`Asset creation for delivered ${cfg.label}-material unit failed:`, e);
+          // Hook errors are swallowed by the flush, so record what the technician should hear here.
+          const { DeliveredAssetWarning } = await import('./assetLink');
+          internal.assetWarnings?.push(
+            e instanceof DeliveredAssetWarning
+              ? e.message
+              : `Asset creation failed for unit ${assetLink.unit.serial_number || assetLink.unit.unit_id}; the delivery succeeded; create and link the asset manually.`,
+          );
         }
       }, `delivered-${cfg.label}-material-asset`);
     }
@@ -783,6 +817,11 @@ export async function queryCatalogPickerItems(
             )) as free_total`
       ),
     )
+    // An exact SKU hit (a scanned barcode) outranks the name order.
+    .modify((qb) => {
+      const exactSku = options.search?.trim();
+      if (exactSku) qb.orderByRaw('CASE WHEN LOWER(sc.sku) = LOWER(?) THEN 0 ELSE 1 END', [exactSku]);
+    })
     .orderBy('sc.service_name', 'asc')
     .limit(limit)
     .offset(offset);

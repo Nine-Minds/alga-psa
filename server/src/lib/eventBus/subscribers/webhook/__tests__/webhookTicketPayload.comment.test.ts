@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tagMappingState = vi.hoisted(() => ({
   getByEntityMock: vi.fn(),
@@ -12,7 +12,6 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
 
 import {
   buildTicketWebhookPayload,
-  clearTicketWebhookPayloadCache,
   type TicketWebhookSourceEvent,
 } from '../webhookTicketPayload';
 
@@ -66,13 +65,8 @@ function createFakeKnex(ticketRow: ReturnType<typeof makeTicketRow>) {
 
 describe('buildTicketWebhookPayload comment (T022)', () => {
   beforeEach(() => {
-    clearTicketWebhookPayloadCache();
     tagMappingState.getByEntityMock.mockReset();
     tagMappingState.getByEntityMock.mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    clearTicketWebhookPayloadCache();
   });
 
   it('emits comment={text,author,timestamp,is_internal} from a TICKET_COMMENT_ADDED event', async () => {

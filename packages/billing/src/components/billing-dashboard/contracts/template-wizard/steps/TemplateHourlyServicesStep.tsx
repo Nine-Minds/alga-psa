@@ -95,7 +95,7 @@ export function TemplateHourlyServicesStep({
           id: `service-${service.service_id}`,
           name:
             service.service_name ||
-            t('templateHourly.preview.unknownService', { defaultValue: 'Unknown Service' }),
+            t('templateHourly.preview.unknownService', { defaultValue: 'Unknown service' }),
           serviceId: service.service_id,
         });
       }
@@ -118,9 +118,18 @@ export function TemplateHourlyServicesStep({
   return (
     <ReflectionContainer id="template-hourly-services-step">
       <div className="space-y-6">
+        <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
+          {t('templateBasics.help.billingFrequencyContractCadence', {
+            defaultValue: "Applies when lines bill on the contract's own cadence.",
+          })}
+          {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+          }) : null}
+        </p>
+
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">
-            {t('templateHourly.heading', { defaultValue: 'Hourly Services' })}
+            {t('templateHourly.heading', { defaultValue: 'Hourly services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('templateHourly.description', {
@@ -133,11 +142,11 @@ export function TemplateHourlyServicesStep({
         <div className="p-4 bg-accent-50 border border-accent-200 rounded-md mb-6">
           <p className="text-sm text-accent-900">
             <strong>
-              {t('templateHourly.info.title', { defaultValue: 'What are Hourly Services?' })}
+              {t('templateHourly.info.title', { defaultValue: 'What are hourly services?' })}
             </strong>{' '}
             {t('templateHourly.info.description', {
               defaultValue:
-                "These services are billed based on actual time tracked. Each time entry will be multiplied by the service's hourly rate to calculate the invoice amount.",
+                "These services are billed based on actual time tracked. Each time entry is multiplied by the service's hourly rate to calculate the invoice amount.",
             })}
           </p>
         </div>
@@ -152,13 +161,13 @@ export function TemplateHourlyServicesStep({
         {(data.hourly_services.length > 0 || (data.prepaid_block_drafts ?? []).length > 0) && (
           <div className="p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]">
             <h4 className="text-sm font-medium mb-3">
-              {t('templateHourly.rounding.heading', { defaultValue: 'Time Rounding Settings' })}
+              {t('templateHourly.rounding.heading', { defaultValue: 'Time rounding settings' })}
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="template-min-time" className="text-sm">
                   {t('templateHourly.rounding.minimumBillableTime', {
-                    defaultValue: 'Minimum Billable Time (minutes)',
+                    defaultValue: 'Minimum billable time (minutes)',
                   })}
                 </Label>
                 <Input
@@ -185,7 +194,7 @@ export function TemplateHourlyServicesStep({
               <div className="space-y-2">
                 <Label htmlFor="template-round-up" className="text-sm">
                   {t('templateHourly.rounding.roundUpToNearest', {
-                    defaultValue: 'Round Up To Nearest (minutes)',
+                    defaultValue: 'Round up to nearest (minutes)',
                   })}
                 </Label>
                 <Input
@@ -286,7 +295,7 @@ export function TemplateHourlyServicesStep({
             className="inline-flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            {t('templateHourly.actions.addService', { defaultValue: 'Add Service' })}
+            {t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
           </Button>
         </div>
 

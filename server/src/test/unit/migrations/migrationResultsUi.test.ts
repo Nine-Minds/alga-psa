@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   migrationClaimLabel,
+  migrationStepsAvailable,
   migrationCreatedNothing,
   migrationOutcomeBadge,
   migrationSkipSentence,
@@ -86,7 +87,9 @@ describe('migration results UI helpers', () => {
       skippedCount: 1,
       entries: [{ migrationJobId: null, sourceFileName: null, skippedCount: 1, samePackage: false, matchReason: null }],
     };
-    expect(migrationSkipSentence(unknown, translate)).toContain('existing entities');
+    expect(migrationSkipSentence(unknown, translate)).toContain('results table');
+    const mixed = { ...unknown, skippedCount: 2, entries: [...foreign.entries, ...unknown.entries] };
+    expect(migrationSkipSentence(mixed, translate)).toContain('results table');
   });
 
   it('labels a skipped record with where it was already migrated', () => {
@@ -108,4 +111,11 @@ describe('migration results UI helpers', () => {
     expect(sku).toContain('by SKU');
     expect(sku).not.toContain('this package');
   });
+});
+
+it('offers configuration and preflight recovery for failed jobs without unlocking active runs', () => {
+  expect(migrationStepsAvailable('failed')).toEqual(['configure', 'preflight', 'results']);
+  expect(migrationStepsAvailable('queued')).toEqual(['run']);
+  expect(migrationStepsAvailable('applying')).toEqual(['run']);
+  expect(migrationStepsAvailable('completed')).toEqual(['results']);
 });

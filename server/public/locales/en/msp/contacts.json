@@ -13,8 +13,6 @@
       "reactivate": "Reactivate",
       "remove": "Remove",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "search": "Search",
       "select": "Select",
       "update": "Update",
@@ -32,19 +30,23 @@
     "yes": "Yes"
   },
   "contactsPage": {
-    "title": "Contacts Page",
+    "title": "Contacts page",
     "description": "Main contacts management page with search, filters, list view, and bulk actions",
     "heading": "Contacts",
     "sharedMailbox": "Shared mailbox",
-    "addContact": "+ Add Contact",
+    "addContact": "+ Add contact",
     "actions": "Actions",
     "searchPlaceholder": "Search contacts, notes, and interactions",
+    "clientFilter": {
+      "placeholder": "All clients"
+    },
     "resetFilters": "Reset",
-    "unknownClient": "Unknown Client",
-    "noClient": "No Client",
+    "loadFailed": "Could not load contacts.",
+    "unknownClient": "Unknown client",
+    "noClient": "No client",
     "thisContact": "this contact",
     "actionsMenuSrOnly": "Open menu",
-    "quickView": "Quick View",
+    "quickView": "Quick view",
     "deleteValidationError": "Failed to validate deletion. Please try again.",
     "deleteSuccess": "{{name}} has been deleted successfully.",
     "deleteError": "Failed to delete contact. Please try again.",
@@ -59,18 +61,18 @@
       "name": "Name",
       "created": "Created",
       "email": "Email",
-      "phoneNumber": "Phone Number",
+      "phoneNumber": "Phone number",
       "client": "Client",
       "tags": "Tags",
       "actions": "Actions",
       "location": "Location"
     },
     "lastPhoneTypeUsage": {
-      "title": "Last Phone Type Usage",
+      "title": "Last phone type usage",
       "message_one": "The following custom phone type is no longer used by any contact: {{labels}}. Delete the type definition, or keep it for future use?",
       "message_other": "The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?",
-      "deleteType": "Delete Type",
-      "keepType": "Keep Type",
+      "deleteType": "Delete type",
+      "keepType": "Keep type",
       "message_few": "The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?",
       "message_many": "The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?"
     },
@@ -94,13 +96,11 @@
     "shareTooltip": "Print, import and export"
   },
   "contactDetails": {
-    "title": "Contact Details",
+    "title": "Contact details",
     "description": "Contact detail view with tabs, inline editing, portal access, tags, and notes",
-    "backToContacts": "Back to Contacts",
     "inactiveBadge": "inactive",
     "actions": {
-      "goToContact": "Go to contact",
-      "saveChanges": "Save Changes"
+      "goToContact": "Go to contact"
     },
     "tabs": {
       "details": "Details",
@@ -111,7 +111,7 @@
       "portal": "Portal"
     },
     "fields": {
-      "fullName": "Full Name",
+      "fullName": "Full name",
       "client": "Client",
       "email": "Email",
       "role": "Role",
@@ -135,31 +135,31 @@
     },
     "empty": {
       "notSet": "Not set",
-      "unknownClient": "Unknown Client"
+      "unknownClient": "Unknown client"
     },
     "client": {
       "noClientAssigned": "No client assigned"
     },
     "delete": {
-      "successTitle": "Contact Deleted",
+      "successTitle": "Contact deleted",
       "successDescription": "Contact has been deleted successfully.",
       "validationFailed": "Failed to validate deletion. Please try again.",
       "failed": "Failed to delete contact. Please try again."
     },
     "deactivate": {
-      "successTitle": "Contact Deactivated",
+      "successTitle": "Contact deactivated",
       "successDescription": "Contact has been marked as inactive successfully."
     },
     "reactivate": {
-      "successTitle": "Contact Reactivated",
+      "successTitle": "Contact reactivated",
       "successDescription": "Contact has been reactivated successfully."
     },
     "update": {
-      "successTitle": "Contact Updated",
+      "successTitle": "Contact updated",
       "successDescription": "Contact details have been saved successfully."
     },
     "saveFailed": {
-      "title": "Save Failed",
+      "title": "Save failed",
       "description": "Could not save contact details. Please try again."
     },
     "error": {
@@ -172,21 +172,21 @@
     }
   },
   "contactsImportDialog": {
-    "title": "Import Contacts",
+    "title": "Import contacts",
     "description": "CSV import dialog for contact mapping, preview, validation, and results",
     "fields": {
       "name": "Name *",
       "email": "Email *",
-      "defaultPhoneNumber": "Default Phone Number",
+      "defaultPhoneNumber": "Default phone number",
       "client": "Client",
       "tags": "Tags",
       "role": "Role",
       "notes": "Notes",
-      "primaryEmailLabel": "Primary Email Label",
-      "additionalEmails": "Additional Email Addresses",
-      "workArrangement": "Work Arrangement",
+      "primaryEmailLabel": "Primary email label",
+      "additionalEmails": "Additional email addresses",
+      "workArrangement": "Work arrangement",
       "locations": "Locations",
-      "primaryLocation": "Primary Location"
+      "primaryLocation": "Primary location"
     },
     "unassigned": "Select field",
     "errors": {
@@ -197,8 +197,7 @@
       "nameRequired": "Name is required",
       "emailRequired": "Email is required",
       "invalidEmail": "Invalid email format",
-      "processingCsv": "Error processing CSV data",
-      "importFailed": "Import failed"
+      "processingCsv": "Error processing CSV data"
     },
     "importOptions": {
       "updateExisting": {
@@ -211,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Import Results",
-      "downloadFailedRecords": "Download Failed Records"
+      "downloadFailedRecords": "Download failed records"
     },
     "table": {
       "status": "Status",
       "name": "Name",
       "email": "Email",
-      "message": "Message",
       "exists": "Exists",
       "issues": "Issues"
     },
     "tooltips": {
-      "importSuccessful": "Import successful",
-      "importFailed": "Import failed",
       "validReady": "Valid - Ready to import",
       "invalidHasErrors": "Invalid - Has errors"
     },
@@ -237,16 +232,16 @@
       "clientFieldDescription": "client (matches existing clients by name)",
       "noteLabel": "Note:",
       "noteDescription": "CSV import/export in v1 handles one default phone number per contact. Tags should be comma-separated values.",
-      "downloadTemplate": "Download CSV Template",
+      "downloadTemplate": "Download CSV template",
       "emailFieldsLabel": "Email fields:",
       "emailFieldsDescription": "primary_email_type (work/personal/billing/other or a custom label), additional_email_addresses (use `label:email@example.com | label:email@example.com`)",
       "hybridEmailNote": "CSV import/export keeps `email` as the primary/default contact email. Tags should be comma-separated values."
     },
     "mapping": {
-      "title": "Map Contact Fields to CSV Columns",
+      "title": "Map contact fields to CSV columns",
       "description": "Select which CSV column contains the data for each contact field. Fields marked with * are required.",
-      "contactFieldHeader": "Contact Field",
-      "csvColumnHeader": "Select CSV Column",
+      "contactFieldHeader": "Contact field",
+      "csvColumnHeader": "Select CSV column",
       "notMapped": "Not mapped",
       "requiredFieldsNote": "* Required fields must be mapped for import to proceed",
       "largeImportWarning": "You are importing {{count}} records. Processing may take a moment.",
@@ -254,30 +249,21 @@
       "preview": "Preview"
     },
     "preview": {
-      "title": "Preview Import",
+      "title": "Preview import",
       "totalRecords": "Total records:",
       "valid": "Valid:",
       "invalid": "Invalid:"
     },
-    "importing": {
-      "title": "Importing Contacts",
-      "processing": "Processing: {{current}} of {{total}}",
-      "currentItem": "Currently processing: {{item}}"
-    },
-    "complete": {
-      "title": "Import Complete",
-      "successMessage": "Successfully imported {{count}} contacts"
-    },
     "confirmUpdate": {
-      "title": "Update Existing Contacts",
+      "title": "Update existing contacts",
       "message": "{{count}} contacts already exist. Do you want to update them with the new data?"
     }
   },
   "contactEmailAddressesEditor": {
-    "title": "Email Addresses",
+    "title": "Email addresses",
     "description": "Add one or more email addresses and choose exactly one default.",
     "actions": {
-      "addEmail": "Add Email"
+      "addEmail": "Add email"
     },
     "emailTypes": {
       "work": "Work",
@@ -305,10 +291,10 @@
       "remove": "Remove additional email {{number}}"
     },
     "fields": {
-      "emailAddress": "Email Address",
+      "emailAddress": "Email address",
       "emailPlaceholder": "name@example.com",
-      "emailLabel": "Email Label",
-      "customEmailLabel": "Custom Email Label",
+      "emailLabel": "Email label",
+      "customEmailLabel": "Custom email label",
       "customTypePlaceholder": "Select or enter a custom email label",
       "customTypeSearchPlaceholder": "Search or enter a custom email label...",
       "customTypeEmpty": "No matching custom email labels.",
@@ -316,8 +302,8 @@
     }
   },
   "contactPhoneNumbersEditor": {
-    "title": "Phone Numbers",
-    "description": "Phone number editor with type management, validation, defaults, and extension support",
+    "title": "Phone numbers",
+    "description": "Add one or more phone numbers and choose exactly one default.",
     "actions": {
       "addPhone": "Add phone"
     },
@@ -342,8 +328,8 @@
     "fields": {
       "phoneNumber": "Phone",
       "extension": "Extension",
-      "phoneType": "Phone Type",
-      "customPhoneType": "Custom Phone Type",
+      "phoneType": "Phone type",
+      "customPhoneType": "Custom phone type",
       "customTypePlaceholder": "Select or enter a custom phone type",
       "customTypeSearchPlaceholder": "Search or enter a custom phone type...",
       "customTypeEmpty": "No matching custom phone types.",
@@ -358,48 +344,48 @@
       "customTypesUnique": "Custom phone type labels must be unique."
     },
     "lastTypeUsage": {
-      "title": "Last Phone Type Usage",
+      "title": "Last phone type usage",
       "message": "This is the last use of custom phone type \"{{label}}\". Delete the type definition, or keep it for future use?",
-      "removeAndDelete": "Remove & Delete Type",
-      "removeAndKeep": "Remove & Keep Type"
+      "removeAndDelete": "Remove & delete type",
+      "removeAndKeep": "Remove & keep type"
     }
   },
   "contactPortalTab": {
     "boardCount_one": "{{count}} board",
     "boardCount_other": "{{count}} boards",
-    "title": "Portal Access",
-    "description": "Client portal access management for a contact, including invitations and role updates",
+    "title": "Portal access",
+    "description": "Manage client portal access and permissions for this contact",
     "loadingDescription": "Loading portal information...",
     "information": "Invitation emails will be sent from your organization's email system. Replies will go to your client's default location email address.",
     "activeAccess": "Portal access active",
     "noAccess": {
-      "title": "No Portal Access",
+      "title": "No portal access",
       "description": "This contact does not have client portal access yet"
     },
     "noClient": {
       "description": "Assign this contact to a client to manage portal access."
     },
     "portalAdmin": {
-      "label": "Portal Administrator",
+      "label": "Portal administrator",
       "helper": "Invitations use Client Admin when enabled and Client User when disabled. Registration and provisioning use their assigned role."
     },
     "roles": {
-      "label": "Portal Roles",
+      "label": "Portal roles",
       "none": "No roles assigned",
       "placeholder": "Select role to add",
-      "addButton": "Add Role"
+      "addButton": "Add role"
     },
     "userStatus": {
-      "label": "User Status",
+      "label": "User status",
       "active": "User is currently active",
       "inactive": "User is currently inactive"
     },
     "lastLogin": {
-      "label": "Last Login",
+      "label": "Last login",
       "via": "via {{method}}"
     },
     "history": {
-      "title": "Invitation History",
+      "title": "Invitation history",
       "description": "Recent portal invitations sent to this contact",
       "empty": "No portal invitations have been sent to this contact yet.",
       "sentPrefix": "Sent:",
@@ -420,7 +406,7 @@
       }
     },
     "actions": {
-      "sendInvitation": "Send Portal Invitation",
+      "sendInvitation": "Send portal invitation",
       "sending": "Sending...",
       "refresh": "Refresh",
       "refreshing": "Refreshing...",
@@ -434,7 +420,7 @@
     "toast": {
       "successTitle": "Success",
       "errorTitle": "Error",
-      "permissionDeniedTitle": "Permission Denied",
+      "permissionDeniedTitle": "Permission denied",
       "loadError": "Failed to load portal information",
       "refreshHistoryError": "Failed to refresh invitation history",
       "sendInvitePermissionDenied": "You do not have permission to send invitations",
@@ -467,7 +453,7 @@
         "contactInactive": "This contact is inactive. Reactivate the contact before inviting it to the client portal.",
         "userExistsForContact": "A user account already exists for this contact. Use password reset instead of sending an invitation.",
         "portalUserAlreadyExists": "This email address already belongs to another user account in this organization.",
-        "noDefaultClient": "No default client configured for this tenant. Please set a default client in General Settings.",
+        "noDefaultClient": "No default client configured for this tenant. Please set a default client in General settings.",
         "noDefaultLocation": "Default client must have a default location configured to send portal invitations.",
         "noLocationEmail": "Default client's location must have a contact email configured.",
         "noBaseUrl": "Base URL is not configured for portal invitations.",
@@ -475,28 +461,28 @@
         "rateLimited": "Too many invitation attempts for this contact. Try again later."
       },
       "userNotFound": "Client user not found",
-      "validationErrorTitle": "Validation Error"
+      "validationErrorTitle": "Validation error"
     },
     "boardCount_few": "{{count}} boards",
     "boardCount_many": "{{count}} boards"
   },
   "quickAddContact": {
-    "title": "Add New Contact",
+    "title": "Add new contact",
     "description": "Quick-add form for creating a contact with client, role, phone, and tag fields",
     "dialog": {
-      "title": "Add New Contact"
+      "title": "Add new contact"
     },
     "errorFallback": {
       "title": "Something went wrong:",
       "tryAgain": "Try again"
     },
     "actions": {
-      "submit": "Add Contact"
+      "submit": "Add contact"
     },
     "fields": {
-      "fullName": "Full Name *",
+      "fullName": "Full name *",
       "email": "Email *",
-      "clientOptional": "Client (Optional)",
+      "clientOptional": "Client (optional)",
       "role": "Role",
       "rolePlaceholder": "e.g., Manager, Developer, etc.",
       "notes": "Notes",
@@ -529,10 +515,10 @@
     "errors": {
       "createContactTitle": "Error creating contact",
       "unexpected": "An unexpected error occurred. Please try again.",
-      "validationTitle": "Validation Error",
-      "emailExistsTitle": "Email Already Exists",
-      "invalidReferenceTitle": "Invalid Reference",
-      "systemTitle": "System Error",
+      "validationTitle": "Validation error",
+      "emailExistsTitle": "Email already exists",
+      "invalidReferenceTitle": "Invalid reference",
+      "systemTitle": "System error",
       "genericTitle": "Error",
       "closeMessage": "Close error message",
       "createContactHeading": "Error creating contact:",
@@ -549,8 +535,8 @@
     }
   },
   "contactDetailsEdit": {
-    "title": "Edit Contact - {{name}}",
-    "heading": "Edit Contact: {{name}}",
+    "title": "Edit contact - {{name}}",
+    "heading": "Edit contact: {{name}}",
     "inactiveBadge": "inactive",
     "description": "Editable contact form used from the detail view and drawer flows",
     "validation": {
@@ -567,7 +553,7 @@
       "unexpected": "An unexpected error occurred. Please try again."
     },
     "fields": {
-      "fullName": "Full Name",
+      "fullName": "Full name",
       "email": "Email",
       "role": "Role",
       "rolePlaceholder": "e.g., Manager, Developer, etc.",
@@ -595,14 +581,14 @@
     }
   },
   "contactDetailsView": {
-    "title": "Contact Details - {{name}}",
+    "title": "Contact details - {{name}}",
     "description": "Read-oriented contact summary with associated client, phones, and metadata",
     "actions": {
       "goToContact": "Go to contact"
     },
     "empty": {
       "notSet": "Not set",
-      "unknownClient": "Unknown Client",
+      "unknownClient": "Unknown client",
       "noManager": "No manager"
     },
     "phoneTypes": {
@@ -613,7 +599,7 @@
       "other": "Other"
     },
     "fields": {
-      "fullName": "Full Name",
+      "fullName": "Full name",
       "email": "Email",
       "phone": "Phone:",
       "defaultPhone": "Default",
@@ -621,8 +607,8 @@
       "noClientAssigned": "No client assigned",
       "role": "Role",
       "status": "Status",
-      "createdAt": "Created At",
-      "updatedAt": "Updated At",
+      "createdAt": "Created at",
+      "updatedAt": "Updated at",
       "notes": "Notes:",
       "tags": "Tags:",
       "emailAddresses": "Email addresses:",
@@ -649,12 +635,12 @@
     }
   },
   "clientContactsList": {
-    "title": "Client Contacts",
+    "title": "Client contacts",
     "description": "Embedded client-specific contacts list with filters and row actions",
     "table": {
       "name": "Name",
       "email": "Email",
-      "phoneNumber": "Phone Number",
+      "phoneNumber": "Phone number",
       "actions": "Actions",
       "role": "Role",
       "location": "Location",
@@ -662,9 +648,9 @@
     },
     "filter": {
       "show": "Show:",
-      "active": "Active Contacts",
-      "inactive": "Inactive Contacts",
-      "all": "All Contacts",
+      "active": "Active contacts",
+      "inactive": "Inactive contacts",
+      "all": "All contacts",
       "searchPlaceholder": "Search contacts...",
       "allLocations": "All locations",
       "noLocation": "No location",
@@ -675,7 +661,7 @@
     },
     "actions": {
       "openMenu": "Open menu",
-      "quickView": "Quick View",
+      "quickView": "Quick view",
       "addNewContact": "Add contact",
       "selectAll": "Select all contacts",
       "selectContact": "Select {{name}}",
@@ -757,22 +743,22 @@
     }
   },
   "contactsLayout": {
-    "title": "Contacts Layout",
+    "title": "Contacts layout",
     "description": "Contacts route shell and page chrome"
   },
   "contactsSkeleton": {
-    "title": "Contacts Loading State",
+    "title": "Contacts loading state",
     "description": "Loading placeholders for contacts list and detail surfaces"
   },
   "contactAvatarUpload": {
-    "title": "Contact Avatar Upload",
+    "title": "Contact avatar upload",
     "description": "Avatar upload affordance for contact profile images"
   },
   "contactNotesPanel": {
     "title": "Notes",
     "description": "Rich text notes panel with legacy note display and save/retry actions",
     "legacy": {
-      "initialNote": "Initial Note"
+      "initialNote": "Initial note"
     },
     "errors": {
       "loadTitle": "Notes failed to load",
@@ -792,22 +778,22 @@
   },
   "contactTabs": {
     "tickets": {
-      "addTicket": "Add Ticket",
+      "addTicket": "Add ticket",
       "empty": "No tickets found for this contact",
       "filters": {
-        "allAssignees": "All Assignees",
-        "allPriorities": "All Priorities",
+        "allAssignees": "All assignees",
+        "allPriorities": "All priorities",
         "categoryPlaceholder": "Filter by category",
         "reset": "Reset",
         "searchPlaceholder": "Search tickets...",
-        "statusPlaceholder": "Select Status"
+        "statusPlaceholder": "Select status"
       },
       "loadMore": {
-        "label": "Load More Tickets",
+        "label": "Load more tickets",
         "loading": "Loading..."
       },
       "loading": "Loading...",
-      "title": "Contact Tickets",
+      "title": "Contact tickets",
       "toasts": {
         "clientNotFound": "Client not found",
         "loadClientFailed": "Failed to load client details",
@@ -936,7 +922,8 @@
       "cancel": "Cancel",
       "empty": "No notes yet",
       "add": "Add notes"
-    }
+    },
+    "submitServiceRequest": "Submit service request"
   },
   "errors": {
     "contact": {
@@ -990,6 +977,7 @@
       "groupInUse": "Cannot delete visibility group while it is assigned to contacts",
       "importEmailInvalid": "Invalid email format for contact: {{name}}",
       "importClientMissing": "Client not found for contact: {{name}}",
+      "importClientAmbiguous": "Several clients are named {{name}} with different capitals",
       "invalidEmailValue": "Invalid email format: {{email}}",
       "invalidData": "Invalid contact data",
       "phoneExtensionInvalid": "Phone {{index}}: Please enter a valid phone extension",
@@ -1014,6 +1002,7 @@
         "readContacts": "Cannot read contacts",
         "deleteContacts": "Cannot delete contacts",
         "createContacts": "Cannot create contacts",
+        "setClientDefaultContact": "Cannot set the client's default contact",
         "updateContacts": "Cannot update contacts",
         "managePhoneTypes": "Cannot manage phone types",
         "updateClientUsers": "You do not have permission to update client users",
@@ -1023,6 +1012,8 @@
       "locationClientMismatch": "That location belongs to another client.",
       "importLocationUnknown": "Cannot import {{name}}: the location \"{{location}}\" does not exist for that client",
       "importLocationNoClient": "Cannot import {{name}}: locations need a client on the same row",
+      "importWorkArrangementInvalid": "Work arrangement must be 'on_site', 'hybrid' or 'remote'",
+      "importEmailLabelRepeated": "The email label \"{{label}}\" is used more than once in this row",
       "emailInUse": "This email address is already in use."
     }
   },

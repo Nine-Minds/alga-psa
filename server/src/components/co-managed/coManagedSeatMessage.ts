@@ -11,7 +11,7 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
   switch (code) {
     case 'SPONSOR_NOT_ELIGIBLE':
       if (surface === 'trial') {
-        return t('coManaged.seat.error.trialSponsorNotEligible', { defaultValue: 'This workspace is not eligible for a Seat trial. Check the account\'s plan and billing status.' });
+        return t('coManaged.seat.error.trialSponsorNotEligible', { defaultValue: 'This workspace is not eligible for a seat trial. Check the account\'s plan and billing status.' });
       }
       return t('coManaged.seat.blocker.sponsorNotEligible', { defaultValue: 'This workspace has no co-managed pool. Add co-managed seats to use this.' });
     case 'ENTITLEMENT_LAPSED':
@@ -48,7 +48,7 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
       return t('coManaged.seat.error.emailInvited', { defaultValue: 'This email already has a pending invitation.' });
     case 'SEAT_LIMIT':
     case 'CO_MANAGED_SEAT_LIMIT':
-      return t('coManaged.seat.error.seatLimit', { defaultValue: 'Every seat is in use. Add seats, or withdraw an invitation, first.' });
+      return t('coManaged.seat.error.seatLimit', { defaultValue: 'Every seat is in use and your pool has none free. Buy more co-managed seats, or withdraw an invitation, first.' });
     case 'CO_MANAGED_POOL_LIMIT':
       return t('coManaged.seat.error.poolLimit', { defaultValue: 'The pool does not have that many seats available.' });
     case 'CO_MANAGED_LICENSE_LAPSED':

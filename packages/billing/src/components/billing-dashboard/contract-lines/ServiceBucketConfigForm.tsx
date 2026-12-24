@@ -78,7 +78,7 @@ export function ServiceBucketConfigForm({
         <div className="flex items-center space-x-1">
           <Label htmlFor={`total-${unitNamePluralLower}-input-${serviceId}`}>
             {t('forms.bucketConfig.labels.totalInBucket', {
-              defaultValue: 'Total {{units}} in Bucket',
+              defaultValue: 'Total {{units}} in bucket',
               units: unitNamePlural,
             })}
           </Label>
@@ -120,7 +120,7 @@ export function ServiceBucketConfigForm({
         <div className="flex items-center space-x-1">
           <Label htmlFor={`overage-rate-${unitNameSingularLower}-input-${serviceId}`}>
             {t('forms.bucketConfig.labels.overageRatePerUnit', {
-              defaultValue: 'Overage Rate per {{unit}}',
+              defaultValue: 'Overage rate per {{unit}}',
               unit: unitNameSingular,
             })}
           </Label>

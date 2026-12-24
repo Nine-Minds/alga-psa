@@ -2,6 +2,8 @@ import type { ComponentType } from 'react';
 import type { ExternalEntityMapping, CreateMappingData, UpdateMappingData } from '@alga-psa/integrations/actions';
 
 export type AccountingMappingEntityOption = {
+  active?: boolean;
+  rule?: import('@alga-psa/shared/billingClients/paymentTermRules').PaymentTermRule | null;
   id: string;
   name: string;
   /**

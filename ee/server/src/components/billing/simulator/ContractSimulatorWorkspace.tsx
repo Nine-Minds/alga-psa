@@ -108,6 +108,13 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   // without re-running the load.
   const describeBlockingRef = useRef(describeBlocking);
   describeBlockingRef.current = describeBlocking;
+  // Fallback for a thrown error: its message is redacted in production builds,
+  // so show a localized sentence and never error.message.
+  const genericFailureRef = useRef("");
+  genericFailureRef.current = t("contractSimulator.errors.genericFailure", {
+    defaultValue:
+      "The simulator couldn't complete that request. Try again; if it keeps happening, contact support.",
+  });
 
   const [horizonCount, setHorizonCount] = useState(6);
   const [compareEnabled, setCompareEnabled] = useState(false);
@@ -210,8 +217,9 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           setHorizonCount(snapshot.horizon.period_count);
         }
       } catch (error) {
+        console.error("[ContractSimulatorWorkspace] snapshot load failed", error);
         if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : String(error));
+          setLoadError(genericFailureRef.current);
         }
       } finally {
         if (!cancelled) {
@@ -426,7 +434,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       }
       applyPrefill(outcome, "recent_average");
     } catch (error) {
-      setPrefillError(error instanceof Error ? error.message : String(error));
+      console.error("[ContractSimulatorWorkspace] recent-average prefill failed", error);
+      setPrefillError(genericFailureRef.current);
     } finally {
       setIsPrefilling(false);
     }
@@ -453,7 +462,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         }
         applyPrefill(outcome, "replay");
       } catch (error) {
-        setPrefillError(error instanceof Error ? error.message : String(error));
+        console.error("[ContractSimulatorWorkspace] replay prefill failed", error);
+        setPrefillError(genericFailureRef.current);
       } finally {
         setIsPrefilling(false);
       }
@@ -511,7 +521,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       setSelectedPeriodIndex(firstChangedPeriod >= 0 ? firstChangedPeriod : 0);
       setExplanationLine(null);
     } catch (error) {
-      setRunError(error instanceof Error ? error.message : String(error));
+      console.error("[ContractSimulatorWorkspace] simulation run failed", error);
+      setRunError(genericFailureRef.current);
     } finally {
       setIsSimulating(false);
     }
@@ -605,7 +616,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     return (
       <FeatureUpgradeNotice
         featureName={t("contractSimulator.featureName", {
-          defaultValue: "Contract Simulator",
+          defaultValue: "Contract simulator",
         })}
         requiredTier={FEATURE_MINIMUM_TIER[TIER_FEATURES.CONTRACT_SIMULATOR]}
       />
@@ -631,7 +642,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] py-12 text-center">
         <p className="text-lg font-medium text-[rgb(var(--color-text-900))]">
           {t("contractSimulator.unavailable.title", {
-            defaultValue: "Pro Feature",
+            defaultValue: "Pro feature",
           })}
         </p>
         <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
@@ -686,6 +697,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               discounts={working.discounts ?? []}
               adjustments={working.adjustments ?? []}
               currencyCode={working.currency_code}
+              clientBillingCycle={working.invoice_schedule?.billing_cycle ?? null}
               modifiedLineKeys={modifiedLineKeys}
               hasModifications={hasModifications}
               focusedLineKey={focusedLineKey}

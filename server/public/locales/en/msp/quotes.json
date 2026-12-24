@@ -11,22 +11,21 @@
       "downloadPdf": "Download PDF",
       "duplicate": "Duplicate",
       "edit": "Edit",
-      "editAsCopy": "Edit as Copy",
-      "newLayout": "New Layout",
-      "newQuote": "New Quote",
-      "newTemplate": "New Template",
+      "editAsCopy": "Edit as copy",
+      "newLayout": "New layout",
+      "newQuote": "New quote",
+      "newTemplate": "New template",
       "open": "Open",
-      "requestChanges": "Request Changes",
+      "requestChanges": "Request changes",
       "resend": "Resend",
       "revise": "Revise",
-      "save": "Save",
-      "saveQuote": "Save Quote",
-      "saveTemplate": "Save Template",
+      "saveQuote": "Save quote",
+      "saveTemplate": "Save template",
       "send": "Send",
-      "sendReminder": "Send Reminder",
-      "sendToClient": "Send to Client",
-      "setAsDefault": "Set as Default",
-      "submitForApproval": "Submit for Approval",
+      "sendReminder": "Send reminder",
+      "sendToClient": "Send to client",
+      "setAsDefault": "Set as default",
+      "submitForApproval": "Submit for approval",
       "done": "Done",
       "markAccepted": "Mark as accepted"
     },
@@ -43,35 +42,34 @@
       "default": "Default",
       "items": "Items",
       "name": "Name",
-      "quoteDate": "Quote Date",
+      "quoteDate": "Quote date",
       "quoteNumber": "Quote #",
       "source": "Source",
       "status": "Status",
       "title": "Title",
       "total": "Total",
-      "validUntil": "Valid Until"
+      "validUntil": "Valid until"
     },
     "labels": {
       "client": "Client",
       "contact": "Contact",
       "currency": "Currency",
-      "description": "Description / Scope",
+      "description": "Description / scope",
       "discounts": "Discounts",
-      "lineItems": "Line Items",
-      "poNumber": "PO Number",
-      "quoteDate": "Quote Date",
-      "quoteLayout": "Quote Layout",
+      "lineItems": "Line items",
+      "poNumber": "PO number",
+      "quoteDate": "Quote date",
+      "quoteLayout": "Quote layout",
       "subtotal": "Subtotal",
       "tax": "Tax",
-      "termsAndConditions": "Terms & Conditions",
+      "termsAndConditions": "Terms & conditions",
       "title": "Title",
       "total": "Total",
-      "validUntil": "Valid Until"
+      "validUntil": "Valid until"
     },
     "states": {
       "generating": "Generating...",
       "loading": "Loading...",
-      "saving": "Saving...",
       "sending": "Sending..."
     }
   },
@@ -82,9 +80,14 @@
     },
     "tabs": {
       "active": "Active ({{count}})",
-      "approval": "Approval Queue",
+      "approval": "Approval queue",
       "closed": "Closed ({{count}})",
       "sent": "Sent ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Active",
+      "sent": "Sent",
+      "closed": "Closed"
     },
     "filters": {
       "allClients": "All clients",
@@ -97,18 +100,18 @@
     },
     "dialogs": {
       "delete": {
-        "title": "Delete Quote",
+        "title": "Delete quote",
         "description": "This action cannot be undone."
       },
       "send": {
-        "additionalEmails": "Additional Recipients",
+        "additionalEmails": "Additional recipients",
         "additionalEmailsPlaceholder": "email@example.com, another@example.com",
         "additionalRecipients": "Additional recipients (comma-separated)",
         "description": "This will email the quote PDF to the client's billing contacts and change its status to \"Sent\".",
         "message": "Message",
         "messageOptional": "Message (optional)",
         "messagePlaceholder": "Add a personal note for the recipient...",
-        "title": "Send Quote",
+        "title": "Send quote",
         "from": "From",
         "useDefault": "Use default sender"
       }
@@ -128,19 +131,18 @@
       "duplicate": "Duplicate",
       "open": "Open",
       "resend": "Resend",
-      "sendReminder": "Send Reminder",
-      "sendToClient": "Send to Client"
+      "sendReminder": "Send reminder",
+      "sendToClient": "Send to client"
     }
   },
   "quoteForm": {
     "actions": {
-      "cancelQuote": "Cancel Quote",
-      "convertToBoth": "Convert to Both",
-      "convertToContract": "Convert to Contract",
-      "convertToInvoice": "Convert to Invoice",
-      "createNewRevision": "Create New Revision",
-      "sendQuote": "Send Quote",
-      "saving": "Saving…",
+      "cancelQuote": "Cancel quote",
+      "convertToBoth": "Convert to both",
+      "convertToContract": "Convert to contract",
+      "convertToInvoice": "Convert to invoice",
+      "createNewRevision": "Create new revision",
+      "sendQuote": "Send quote",
       "saveTemplate": "Save template",
       "saveQuote": "Save quote",
       "requestApproval": "Request approval",
@@ -156,17 +158,15 @@
       "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
-      "backToQuotes": "Back to Quotes",
-      "backToTemplates": "Back to Quote Templates",
-      "convertToSalesOrder": "Convert to Sales Order",
+      "convertToSalesOrder": "Convert to sales order",
       "convert": "Convert to…",
       "markAccepted": "Mark as accepted"
     },
     "headings": {
-      "editQuote": "Edit Quote",
-      "editTemplate": "Edit Quote Template",
-      "newQuote": "New Quote",
-      "newTemplate": "New Quote Template",
+      "editQuote": "Edit quote",
+      "editTemplate": "Edit quote template",
+      "newQuote": "New quote",
+      "newTemplate": "New quote template",
       "quote": "Quote",
       "quoteWithNumber": "Quote {{quoteNumber}}",
       "quoteWithNumberAndVersion": "Quote {{quoteNumber}} v{{version}}",
@@ -174,8 +174,8 @@
     },
     "fields": {
       "additionalEmails": "Additional email addresses (comma-separated)",
-      "clientNotes": "Notes to Client",
-      "createFromTemplate": "Create From Template",
+      "clientNotes": "Notes to client",
+      "createFromTemplate": "Create from template",
       "messageOptional": "Message (optional)",
       "quoteLayoutHelp": "Choose which layout to use for this quote's PDF. Leave empty to use the default.",
       "recipients": "Recipients"
@@ -190,38 +190,38 @@
       "useDefaultLayout": "Use default layout"
     },
     "alerts": {
-      "accepted": "Quote Accepted",
-      "converted": "Quote Converted",
+      "accepted": "Quote accepted",
+      "converted": "Quote converted",
       "convertedDescription": "This quote has been converted to a contract and/or invoice.",
       "quote": "Quote",
-      "rejected": "Quote Rejected"
+      "rejected": "Quote rejected"
     },
     "dialogs": {
       "approval": {
         "approveDescription": "Approve this quote so it can be sent to the client.",
-        "approveTitle": "Approve Quote",
+        "approveTitle": "Approve quote",
         "approveComment": "Comment (optional)",
         "approveCommentPlaceholder": "Add an optional note...",
         "changesDescription": "Return this quote to draft with requested changes.",
-        "changesTitle": "Request Changes",
+        "changesTitle": "Request changes",
         "changesComment": "Requested changes",
         "changesCommentPlaceholder": "Describe the changes needed...",
         "processing": "Processing..."
       },
       "conversion": {
-        "title": "Conversion Preview",
+        "title": "Conversion preview",
         "description": "Review what this quote conversion will create before confirming."
       },
       "send": {
         "description": "This will email the quote to the client's billing contacts and change its status to \"Sent\".",
-        "title": "Send Quote to Client",
-        "additionalEmails": "Additional Recipients",
+        "title": "Send quote to client",
+        "additionalEmails": "Additional recipients",
         "message": "Message",
         "from": "From",
         "useDefault": "Use default sender"
       },
       "markAccepted": {
-        "title": "Mark Quote as Accepted",
+        "title": "Mark quote as accepted",
         "description": "Record that the client accepted this quote outside the client portal (for example by phone or email). The quote moves to Accepted and can be converted like any accepted quote. Your name and the time are recorded.",
         "note": "Note (optional)",
         "notePlaceholder": "For example: Accepted by email on the 3rd"
@@ -262,26 +262,26 @@
       "resent": "Quote resent.",
       "sent": "Quote sent to the client.",
       "submittedForApproval": "Quote submitted for internal approval.",
-      "markedAccepted": "Quote marked as accepted."
+      "markedAccepted": "Quote marked as accepted.",
+      "imagesLeftOut": "The quote was sent without a picture for: {{lines}}"
     },
     "readOnlyNotice": "This quote is read-only. To make changes, create a new revision.",
     "validation": {
       "clientRequired": "Client is required",
-      "titleRequired": "Title is required unless creating from template"
+      "titleRequired": "Title is required unless creating from template",
+      "priceRequired": "Set an explicit price for {{item}} in the quote currency before saving. Enter 0 if zero is intentional."
     },
     "header": {
-      "editTemplate": "Edit Quote Template",
-      "newTemplate": "New Quote Template",
-      "editQuote": "Edit Quote",
-      "newQuote": "New Quote",
+      "editTemplate": "Edit quote template",
+      "newTemplate": "New quote template",
+      "editQuote": "Edit quote",
+      "newQuote": "New quote",
       "version": "v{{version}}",
       "quoteTotalLabel": "Quote total"
     },
     "breadcrumb": {
-      "billing": "Billing",
-      "quoteTemplates": "Quote Templates",
-      "quotes": "Quotes",
-      "newQuote": "New quote"
+      "newQuote": "New quote",
+      "newQuoteTemplate": "New quote template"
     },
     "subtitle": {
       "template": "Template · {{description}}",
@@ -289,13 +289,13 @@
       "expires": "Expires {{date}}"
     },
     "banners": {
-      "acceptedTitle": "Quote Accepted",
+      "acceptedTitle": "Quote accepted",
       "acceptedBy": "Accepted by: {{name}}",
       "acceptedOn": "Accepted on: {{date}}",
-      "rejectedTitle": "Quote Rejected",
+      "rejectedTitle": "Quote rejected",
       "rejectedOn": "Rejected on: {{date}}",
       "rejectedReason": "Reason: {{reason}}",
-      "convertedTitle": "Quote Converted",
+      "convertedTitle": "Quote converted",
       "convertedDescription": "This quote has been converted to a contract and/or invoice."
     },
     "noticeTitle": "Quote",
@@ -303,7 +303,7 @@
       "title": "Essentials",
       "subtitle": "Shown to the client on the quote document.",
       "titleField": "Title",
-      "descriptionField": "Description / Scope",
+      "descriptionField": "Description / scope",
       "descriptionHelp": "A short paragraph that appears just under the title on the PDF.",
       "client": "Client",
       "clientPlaceholder": "Select client",
@@ -346,8 +346,8 @@
     "clientFacing": {
       "title": "Client-facing text",
       "subtitle": "Appears on the PDF, below the totals.",
-      "notes": "Notes to client (Optional)",
-      "terms": "Terms & conditions (Optional)",
+      "notes": "Notes to client (optional)",
+      "terms": "Terms & conditions (optional)",
       "termsPlaceholder": "Add terms, links and paragraphs…"
     },
     "moreDetails": {
@@ -362,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Changes saved · {{ago}}",
-      "saving": "Saving…",
       "unsaved": "Unsaved changes"
     },
     "sidebar": {
@@ -399,30 +398,29 @@
     }
   },
   "quoteDetail": {
-    "title": "Quote Detail",
+    "title": "Quote detail",
     "actions": {
-      "backToQuotes": "Back to Quotes",
-      "openConvertedContract": "Open Converted Contract",
-      "openConvertedInvoice": "Open Converted Invoice",
+      "backToQuotes": "Back to quotes",
+      "openConvertedContract": "Open converted contract",
+      "openConvertedInvoice": "Open converted invoice",
       "preview": "Preview",
-      "saveAsTemplate": "Save as Template",
-      "back": "Back",
+      "saveAsTemplate": "Save as template",
       "openConvertedSalesOrder": "Converted to {{number}}"
     },
     "sections": {
-      "activityLog": "Activity Log",
-      "clientNotes": "Client Notes",
-      "internalNotes": "Internal Notes",
-      "lineItems": "Line Items",
-      "quoteLayout": "Quote Layout",
-      "scopeOfWork": "Scope of Work",
-      "termsAndConditions": "Terms & Conditions",
-      "versionHistory": "Version History"
+      "activityLog": "Activity log",
+      "clientNotes": "Client notes",
+      "internalNotes": "Internal notes",
+      "lineItems": "Line items",
+      "quoteLayout": "Quote layout",
+      "scopeOfWork": "Scope of work",
+      "termsAndConditions": "Terms & conditions",
+      "versionHistory": "Version history"
     },
     "alerts": {
-      "clientConfigurationSubmitted": "Client Configuration Submitted",
+      "clientConfigurationSubmitted": "Client configuration submitted",
       "clientConfigurationSubmittedDescription": "Review the optional line items below before converting this quote. Selected items are marked as included, and declined items are highlighted for follow-up.",
-      "update": "Quote Update"
+      "update": "Quote update"
     },
     "dialogs": {
       "approval": {
@@ -434,11 +432,11 @@
       }
     },
     "status": {
-      "accepted": "Quote Accepted",
+      "accepted": "Quote accepted",
       "acceptedBy": "Accepted by:",
       "acceptedOn": "Accepted on:",
       "reason": "Reason:",
-      "rejected": "Quote Rejected",
+      "rejected": "Quote rejected",
       "rejectedOn": "Rejected on:"
     },
     "empty": {
@@ -500,7 +498,7 @@
       "billing": "Billing",
       "quantity": "Qty",
       "total": "Total",
-      "unitPrice": "Unit Price"
+      "unitPrice": "Unit price"
     },
     "locations": {
       "groupHeading": "Location",
@@ -519,19 +517,19 @@
     }
   },
   "quoteLineItems": {
-    "title": "Line Items",
+    "title": "Line items",
     "actions": {
-      "addDiscount": "Add Discount",
+      "addDiscount": "Add discount",
       "collapse": "Collapse",
       "expand": "Expand",
-      "hideDiscount": "Hide Discount",
+      "hideDiscount": "Hide discount",
       "remove": "Remove"
     },
     "billingMethods": {
       "fixed": "Fixed",
       "hourly": "Hourly",
-      "perUnit": "Per Unit",
-      "usage": "Usage Based"
+      "perUnit": "Per unit",
+      "usage": "Usage based"
     },
     "columns": {
       "actions": "Actions",
@@ -541,7 +539,7 @@
       "move": "Move",
       "quantity": "Qty",
       "total": "Total",
-      "unitPrice": "Unit Price"
+      "unitPrice": "Unit price"
     },
     "labels": {
       "customItem": "Custom item",
@@ -549,13 +547,13 @@
       "itemCountOther": "{{count}} items",
       "noPriceInCurrency": "No price in {{currencyCode}}",
       "optional": "Optional",
-      "phaseSection": "Phase / Section",
+      "phaseSection": "Phase / section",
       "preselected": "Pre-selected",
       "recurring": "Recurring",
       "service": "service",
       "setPrice": "Set price",
       "taxable": "Taxable",
-      "ungroupedItems": "Ungrouped Items"
+      "ungroupedItems": "Ungrouped items"
     },
     "placeholders": {
       "phaseSection": "e.g. Discovery, Rollout, Ongoing",
@@ -606,6 +604,11 @@
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "allLocationsInUse": "Every active location for this client already has a group on this quote.",
       "emptyGroup": "No items yet for this location."
+    },
+    "image": {
+      "afterSave": "The current product image is used after saving.",
+      "none": "No image",
+      "useProduct": "Use current product image"
     }
   },
   "quoteRecipients": {
@@ -629,16 +632,16 @@
     }
   },
   "quoteConversion": {
-    "title": "Convert Quote",
+    "title": "Convert quote",
     "description": "Convert the accepted quote \"{{title}}\" into contracts and/or invoices.",
     "loading": "Loading conversion preview...",
     "mode": {
       "contract": {
-        "label": "Contract Only",
+        "label": "Contract only",
         "description": "Creates a draft contract with recurring service lines. One-time items will not be included."
       },
       "invoice": {
-        "label": "Invoice Only",
+        "label": "Invoice only",
         "description": "Creates a draft invoice with one-time charges. Recurring items will not be included."
       },
       "both": {
@@ -652,19 +655,19 @@
     },
     "sections": {
       "carriedDiscounts": "Discounts carried onto contract lines",
-      "contractItems": "Contract Items",
-      "conversionMode": "Conversion Mode",
-      "excludedFromConversion": "Excluded from Conversion",
-      "excludedItems": "Excluded Items",
-      "invoiceItems": "Invoice Items",
-      "itemMappingPreview": "Item Mapping Preview",
-      "onSalesOrder": "On Sales Order {{soNumber}}",
-      "quoteTotal": "Quote Total",
-      "salesOrderItems": "Sales Order Lines",
-      "statusAfterConversion": "Status After Conversion",
-      "willBecomeContractLines": "Will Become Contract Lines",
-      "willBecomeInvoiceCharges": "Will Become Invoice Charges",
-      "willBecomeSalesOrderLines": "Will Become Sales Order Lines"
+      "contractItems": "Contract items",
+      "conversionMode": "Conversion mode",
+      "excludedFromConversion": "Excluded from conversion",
+      "excludedItems": "Excluded items",
+      "invoiceItems": "Invoice items",
+      "itemMappingPreview": "Item mapping preview",
+      "onSalesOrder": "On sales order {{soNumber}}",
+      "quoteTotal": "Quote total",
+      "salesOrderItems": "Sales order lines",
+      "statusAfterConversion": "Status after conversion",
+      "willBecomeContractLines": "Will become contract lines",
+      "willBecomeInvoiceCharges": "Will become invoice charges",
+      "willBecomeSalesOrderLines": "Will become sales order lines"
     },
     "empty": {
       "contractItems": "No recurring items will convert to a contract.",
@@ -685,16 +688,16 @@
       "contractCreated": "A contract was created.",
       "invoiceCreated": "An invoice was created.",
       "remainingItems": "You can convert the remaining items.",
-      "title": "Partial Conversion",
+      "title": "Partial conversion",
       "description": "Some records for this quote already exist."
     },
     "actions": {
-      "contract": "Create Draft Contract",
-      "convertQuote": "Convert Quote",
-      "invoice": "Create Draft Invoice",
-      "both": "Create Both Records",
+      "contract": "Create draft contract",
+      "convertQuote": "Convert quote",
+      "invoice": "Create draft invoice",
+      "both": "Create both records",
       "converting": "Converting...",
-      "salesOrder": "Create Sales Order"
+      "salesOrder": "Create sales order"
     },
     "errors": {
       "convert": "Failed to convert quote",
@@ -711,11 +714,8 @@
     "contractBlockedServiceless": "Recurring item \"{{description}}\" must reference a catalog service before contract conversion"
   },
   "quoteApproval": {
-    "title": "Quote Approvals",
+    "title": "Quote approvals",
     "description": "Review quotes waiting for manager approval before they can be sent to clients.",
-    "actions": {
-      "backToQuotes": "Back to Quotes"
-    },
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -724,7 +724,7 @@
     "filters": {
       "status": "Status",
       "approved": "Approved",
-      "pendingApproval": "Pending Approval"
+      "pendingApproval": "Pending approval"
     },
     "empty": {
       "approved": "There are no quotes in the approved queue right now.",
@@ -754,20 +754,20 @@
     "title": "Templates",
     "description": "Quote templates let you save reusable sets of line items, terms, and notes. Select a template when creating a new quote to start with prefilled data.",
     "empty": {
-      "inline": "No quote templates yet. Create a template by clicking \"Save as Template\" from any quote's detail view.",
+      "inline": "No quote templates yet. Create a template by clicking \"Save as template\" from any quote's detail view.",
       "title": "No quote templates yet",
-      "description": "Use Save as Template from a quote to create your first reusable template."
+      "description": "Use Save as template from a quote to create your first reusable template."
     },
     "actions": {
-      "createQuoteFromTemplate": "Create Quote from Template",
+      "createQuoteFromTemplate": "Create quote from template",
       "delete": "Delete",
-      "editTemplate": "Edit Template",
+      "editTemplate": "Edit template",
       "templateActions": "Template actions"
     },
     "dialogs": {
       "delete": {
         "message": "Are you sure you want to delete this quote template? This action cannot be undone.",
-        "title": "Delete Template"
+        "title": "Delete template"
       }
     },
     "errors": {
@@ -777,7 +777,7 @@
     "loading": "Loading templates..."
   },
   "quotePreview": {
-    "title": "Quote Preview",
+    "title": "Quote preview",
     "empty": {
       "selectQuote": "Select a quote to preview",
       "unavailable": "Could not display preview. Data might be missing."
@@ -786,19 +786,18 @@
       "selectLayout": "Select quote layout..."
     },
     "actions": {
-      "openQuote": "Open Quote"
+      "openQuote": "Open quote"
     },
     "errors": {
       "downloadPdf": "Failed to download PDF. Please try again.",
       "load": "Failed to load preview"
     },
-    "loading": "Loading Preview..."
+    "loading": "Loading preview..."
   },
   "templateEditor": {
     "actions": {
-      "back": "Back to Quote Layouts",
       "rerun": "Re-run",
-      "saveLayout": "Save Layout"
+      "saveLayout": "Save layout"
     },
     "codeReadonly": "Code view is generated from the Visual workspace and is read-only.",
     "defaults": {
@@ -820,19 +819,19 @@
       "created": "Created {{time}}",
       "notSaved": "Not saved yet",
       "savedAt": "Saved {{time}}",
-      "templateName": "Template Name",
+      "templateName": "Template name",
       "version": "Version"
     },
     "headings": {
-      "newLayout": "New Quote Layout"
+      "newLayout": "New quote layout"
     },
     "placeholders": {
-      "templateName": "Quote Template"
+      "templateName": "Quote template"
     },
     "preview": {
       "renderFailed": "Preview rendering failed.",
       "rendering": "Shaping and rendering preview...",
-      "sampleScenario": "Sample Scenario",
+      "sampleScenario": "Sample scenario",
       "selectScenario": "Select scenario...",
       "selectScenarioPrompt": "Select a sample scenario to generate an authoritative preview.",
       "templateGenerationFailed": "Preview template could not be generated from the current workspace.",
@@ -843,7 +842,7 @@
       "searchQuotes": "Search quotes...",
       "searchQuotesHint": "Search by number or client...",
       "noQuotesFound": "No quotes found.",
-      "selectQuote": "Select Quote",
+      "selectQuote": "Select quote",
       "selectQuoteHint": "Select a quote to preview data-bound output.",
       "loadingQuoteDetails": "Loading quote details...",
       "frameTitle": "Quote preview",
@@ -869,17 +868,17 @@
       "visual": "Visual"
     },
     "titles": {
-      "edit": "Edit Layout: {{name}}"
+      "edit": "Edit layout: {{name}}"
     }
   },
   "templatesPage": {
-    "title": "Quote Layouts",
+    "title": "Quote layouts",
     "description": "Design the layouts used to render quote PDFs and previews.",
     "actions": {
       "openMenu": "Open menu"
     },
     "cards": {
-      "availableLayouts": "Available Layouts"
+      "availableLayouts": "Available layouts"
     },
     "dialogs": {
       "deleteConfirm": "Are you sure you want to delete \"{{name}}\"?"
@@ -921,7 +920,8 @@
       "missingField": "Missing required quote field.",
       "missingFieldNamed": "Missing required quote field: {{field}}.",
       "templateCannotBeAccepted": "Quote templates cannot be marked as accepted",
-      "onlySentCanBeAccepted": "Only sent quotes can be marked as accepted"
+      "onlySentCanBeAccepted": "Only sent quotes can be marked as accepted",
+      "priceRequired": "Set an explicit item price in the quote currency before saving. Enter 0 if zero is intentional."
     },
     "emailLinkReview": {
       "invalidLifetime": "Link lifetime must be a whole number of hours between 24 and 2160"
@@ -931,12 +931,18 @@
     "accepted": {
       "emailLink": "Accepted by {{signer}} via email link, {{date}}",
       "portal": "Accepted by {{signer}} via the client portal, {{date}}",
-      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}"
+      "mspMarked": "Marked as accepted by MSP on behalf of the client, {{date}}",
+      "external": "Ordered by {{signer}} in an external quoting tool, {{date}}"
     },
     "rejected": {
       "emailLink": "Rejected by {{signer}} via email link, {{date}}",
       "portal": "Rejected by {{signer}} via the client portal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Ordered in {{source}}, #{{number}}",
+    "ordered": "Ordered in {{source}}",
+    "open": "Open in {{source}}"
   }
 }

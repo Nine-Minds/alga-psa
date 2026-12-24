@@ -276,7 +276,7 @@ export function TacticalRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.tactical.success.orgSyncCompleted', { defaultValue: 'Organization sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.tactical.success.orgSyncCompleted', { defaultValue: 'Organization sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.tactical.errors.someOrgsFailed', { defaultValue: 'Some organizations failed to sync: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -301,7 +301,7 @@ export function TacticalRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.tactical.success.deviceSyncCompleted', { defaultValue: 'Device sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Deleted: {{deleted}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, deleted: res.items_deleted, failed: res.items_failed })
+        t('integrations.rmm.tactical.success.deviceSyncCompleted', { defaultValue: 'Device sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, deleted: {{deleted}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, deleted: res.items_deleted, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.tactical.errors.someDevicesFailed', { defaultValue: 'Some devices failed to sync: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -369,7 +369,7 @@ export function TacticalRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.tactical.success.alertBackfillCompleted', { defaultValue: 'Alert backfill completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.tactical.success.alertBackfillCompleted', { defaultValue: 'Alert backfill completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.tactical.errors.someAlertsFailed', { defaultValue: 'Some alerts failed to upsert: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -394,7 +394,7 @@ export function TacticalRmmIntegrationSettings() {
         return;
       }
       setSuccess(
-        t('integrations.rmm.tactical.success.softwareIngestionCompleted', { defaultValue: 'Software ingestion completed. Processed: {{processed}}, Installed/Updated: {{created}}, Assets Updated: {{updated}}, Failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
+        t('integrations.rmm.tactical.success.softwareIngestionCompleted', { defaultValue: 'Software ingestion completed. Processed: {{processed}}, installed/updated: {{created}}, assets updated: {{updated}}, failed: {{failed}}', processed: res.items_processed, created: res.items_created, updated: res.items_updated, failed: res.items_failed })
       );
       if (res.errors?.length) {
         setError(t('integrations.rmm.tactical.errors.someSoftwareFailed', { defaultValue: 'Some software rows failed to ingest: {{errors}}', errors: res.errors.slice(0, 3).join('; ') }));
@@ -408,7 +408,7 @@ export function TacticalRmmIntegrationSettings() {
 
   const orgMappingColumns: ColumnDefinition<(typeof orgMappings)[number]>[] = [
     {
-      title: t('integrations.rmm.tactical.mappings.org', { defaultValue: 'Tactical Organization' }),
+      title: t('integrations.rmm.tactical.mappings.org', { defaultValue: 'Tactical organization' }),
       dataIndex: 'external_organization_name',
       render: (_v, m) => (
         <div className="min-w-0">
@@ -422,7 +422,7 @@ export function TacticalRmmIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.tactical.mappings.client', { defaultValue: 'Alga Client' }),
+      title: t('integrations.rmm.tactical.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
       sortable: false,
       render: (_v, m) => (
@@ -444,7 +444,7 @@ export function TacticalRmmIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.tactical.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.tactical.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
       sortable: false,
       render: (_v, m) => (
@@ -569,19 +569,19 @@ export function TacticalRmmIntegrationSettings() {
             {connectionSummary && (
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.mappedOrgs', { defaultValue: 'Mapped Orgs' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.mappedOrgs', { defaultValue: 'Mapped orgs' })}</div>
                   <div className="text-sm font-semibold">{connectionSummary.counts.mappedOrganizations}</div>
                 </div>
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.syncedDevices', { defaultValue: 'Synced Devices' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.syncedDevices', { defaultValue: 'Synced devices' })}</div>
                   <div className="text-sm font-semibold">{connectionSummary.counts.syncedDevices}</div>
                 </div>
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.activeAlerts', { defaultValue: 'Active Alerts' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.activeAlerts', { defaultValue: 'Active alerts' })}</div>
                   <div className="text-sm font-semibold">{connectionSummary.counts.activeAlerts}</div>
                 </div>
                 <div className="rounded border bg-background p-2">
-                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.lastSync', { defaultValue: 'Last Sync' })}</div>
+                  <div className="text-muted-foreground">{t('integrations.rmm.tactical.counts.lastSync', { defaultValue: 'Last sync' })}</div>
                   <div className="text-sm font-semibold">
                     {connectionSummary.lastSyncAt ? new Date(connectionSummary.lastSyncAt).toLocaleString() : t('integrations.rmm.tactical.counts.never', { defaultValue: 'Never' })}
                   </div>
@@ -731,8 +731,8 @@ export function TacticalRmmIntegrationSettings() {
             >
               <Save className="h-4 w-4 mr-2" />
               {saving
-                ? t('integrations.rmm.tactical.actions.saving', { defaultValue: 'Saving...' })
-                : t('integrations.rmm.tactical.actions.save', { defaultValue: 'Save' })}
+                ? t('common:actions.saving')
+                : t('common:actions.saveChanges')}
             </Button>
 
             <Button
@@ -745,7 +745,7 @@ export function TacticalRmmIntegrationSettings() {
               <RefreshCw className={`h-4 w-4 mr-2 ${testing ? 'animate-spin' : ''}`} />
               {testing
                 ? t('integrations.rmm.tactical.actions.testing', { defaultValue: 'Testing...' })
-                : t('integrations.rmm.tactical.actions.testConnection', { defaultValue: 'Test Connection' })}
+                : t('integrations.rmm.tactical.actions.testConnection', { defaultValue: 'Test connection' })}
             </Button>
 
             <Button
@@ -782,7 +782,7 @@ export function TacticalRmmIntegrationSettings() {
               <div className="space-y-1">
                 <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.organizations', { defaultValue: 'Organizations' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.tactical.sections.organizationsDescription', { defaultValue: 'Sync Tactical Clients into Alga org mappings, then map them to Alga Clients.' })}
+                  {t('integrations.rmm.tactical.sections.organizationsDescription', { defaultValue: 'Sync Tactical clients into Alga org mappings, then map them to Alga clients.' })}
                 </div>
               </div>
               <Button
@@ -794,7 +794,7 @@ export function TacticalRmmIntegrationSettings() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${syncingOrgs ? 'animate-spin' : ''}`} />
                 {syncingOrgs
                   ? t('integrations.rmm.tactical.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.tactical.actions.syncClients', { defaultValue: 'Sync Clients' })}
+                  : t('integrations.rmm.tactical.actions.syncClients', { defaultValue: 'Sync clients' })}
               </Button>
             </div>
           </div>
@@ -802,9 +802,9 @@ export function TacticalRmmIntegrationSettings() {
           <div className="rounded-md border bg-background p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.orgMapping', { defaultValue: 'Organization Mapping' })}</div>
+                <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.orgMapping', { defaultValue: 'Organization mapping' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.tactical.sections.orgMappingDescription', { defaultValue: 'Assign each Tactical Client to an Alga Client and control auto-sync per org.' })}
+                  {t('integrations.rmm.tactical.sections.orgMappingDescription', { defaultValue: 'Assign each Tactical client to an Alga client and control auto-sync per org.' })}
                 </div>
               </div>
               <Button
@@ -822,7 +822,7 @@ export function TacticalRmmIntegrationSettings() {
 
             {orgMappings.length === 0 ? (
               <div className="text-sm text-muted-foreground">
-                {t('integrations.rmm.tactical.sections.orgMappingEmpty', { defaultValue: 'No organizations found. Run "Sync Clients" first.' })}
+                {t('integrations.rmm.tactical.sections.orgMappingEmpty', { defaultValue: 'No organizations found. Run "Sync clients" first.' })}
               </div>
             ) : (
               <DataTable
@@ -856,7 +856,7 @@ export function TacticalRmmIntegrationSettings() {
               <div className="space-y-1">
                 <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.devices', { defaultValue: 'Devices' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.tactical.sections.devicesDescription', { defaultValue: 'Sync Tactical Agents into Alga Assets for mapped organizations.' })}
+                  {t('integrations.rmm.tactical.sections.devicesDescription', { defaultValue: 'Sync Tactical agents into Alga assets for mapped organizations.' })}
                 </div>
               </div>
               <Button
@@ -868,7 +868,7 @@ export function TacticalRmmIntegrationSettings() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${syncingDevices ? 'animate-spin' : ''}`} />
                 {syncingDevices
                   ? t('integrations.rmm.tactical.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.tactical.actions.syncDevices', { defaultValue: 'Sync Devices' })}
+                  : t('integrations.rmm.tactical.actions.syncDevices', { defaultValue: 'Sync devices' })}
               </Button>
             </div>
           </div>
@@ -891,7 +891,7 @@ export function TacticalRmmIntegrationSettings() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${backfillingAlerts ? 'animate-spin' : ''}`} />
                 {backfillingAlerts
                   ? t('integrations.rmm.tactical.actions.syncing', { defaultValue: 'Syncing...' })
-                  : t('integrations.rmm.tactical.actions.syncAlerts', { defaultValue: 'Sync Alerts' })}
+                  : t('integrations.rmm.tactical.actions.syncAlerts', { defaultValue: 'Sync alerts' })}
               </Button>
             </div>
           </div>
@@ -899,9 +899,9 @@ export function TacticalRmmIntegrationSettings() {
           <div className="rounded-md border bg-background p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.softwareInventory', { defaultValue: 'Software Inventory' })}</div>
+                <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.softwareInventory', { defaultValue: 'Software inventory' })}</div>
                 <div className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.tactical.sections.softwareInventoryDescription', { defaultValue: 'Optional: ingest cached software inventory via Tactical /software/ (no per-agent refresh calls).' })}
+                  {t('integrations.rmm.tactical.sections.softwareInventoryDescription', { defaultValue: 'Optional: ingest cached software inventory via Tactical /api/software/ (no per-agent refresh calls).' })}
                 </div>
               </div>
               <Button
@@ -914,7 +914,7 @@ export function TacticalRmmIntegrationSettings() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${ingestingSoftware ? 'animate-spin' : ''}`} />
                 {ingestingSoftware
                   ? t('integrations.rmm.tactical.actions.ingesting', { defaultValue: 'Ingesting...' })
-                  : t('integrations.rmm.tactical.actions.ingestSoftware', { defaultValue: 'Ingest Software' })}
+                  : t('integrations.rmm.tactical.actions.ingestSoftware', { defaultValue: 'Ingest software' })}
               </Button>
             </div>
           </div>
@@ -922,7 +922,7 @@ export function TacticalRmmIntegrationSettings() {
           <div className="rounded-md border bg-background p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.webhooks', { defaultValue: 'Webhooks (Alerts)' })}</div>
+                <div className="text-sm font-medium">{t('integrations.rmm.tactical.sections.webhooks', { defaultValue: 'Webhooks (alerts)' })}</div>
                 <div className="text-xs text-muted-foreground">
                   {t('integrations.rmm.tactical.sections.webhooksDescription', { defaultValue: 'Configure a Tactical alert action webhook using the shared secret header below.' })}
                 </div>
@@ -961,12 +961,12 @@ export function TacticalRmmIntegrationSettings() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="tacticalrmm-webhook-header-name">{t('integrations.rmm.tactical.webhook.headerName', { defaultValue: 'Header Name' })}</Label>
+                  <Label htmlFor="tacticalrmm-webhook-header-name">{t('integrations.rmm.tactical.webhook.headerName', { defaultValue: 'Header name' })}</Label>
                   <Input id="tacticalrmm-webhook-header-name" value={webhookInfo.headerName} readOnly />
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="tacticalrmm-webhook-secret">{t('integrations.rmm.tactical.webhook.secret', { defaultValue: 'Header Secret' })}</Label>
+                  <Label htmlFor="tacticalrmm-webhook-secret">{t('integrations.rmm.tactical.webhook.secret', { defaultValue: 'Header secret' })}</Label>
                   <div className="flex items-center gap-2">
                     <Input
                       id="tacticalrmm-webhook-secret"
@@ -997,7 +997,7 @@ export function TacticalRmmIntegrationSettings() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="tacticalrmm-webhook-payload-template">{t('integrations.rmm.tactical.webhook.payloadTemplate', { defaultValue: 'Payload Template' })}</Label>
+                  <Label htmlFor="tacticalrmm-webhook-payload-template">{t('integrations.rmm.tactical.webhook.payloadTemplate', { defaultValue: 'Payload template' })}</Label>
                   <TextArea id="tacticalrmm-webhook-payload-template" value={webhookInfo.payloadTemplate} readOnly rows={10} />
                 </div>
               </div>

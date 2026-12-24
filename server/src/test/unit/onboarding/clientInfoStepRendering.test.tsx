@@ -98,13 +98,13 @@ describe('ClientInfoStep rendering', () => {
       expect(screen.getByDisplayValue('My MSP')).toBeInTheDocument();
 
       // Should show revisit-specific heading
-      expect(screen.getByText('Company Information')).toBeInTheDocument();
+      expect(screen.getByText('Company information')).toBeInTheDocument();
       expect(screen.getByText('Review or update your company details.')).toBeInTheDocument();
 
       // Should NOT show first-time fields
       expect(screen.queryByPlaceholderText('John')).not.toBeInTheDocument();
       expect(screen.queryByPlaceholderText('Doe')).not.toBeInTheDocument();
-      expect(screen.queryByText('Set Your Password')).not.toBeInTheDocument();
+      expect(screen.queryByText('Set your password')).not.toBeInTheDocument();
     });
 
     it('shows reconfigure note', async () => {
@@ -129,7 +129,7 @@ describe('ClientInfoStep rendering', () => {
       await renderStep(<ClientInfoStep data={makeWizardData()} updateData={vi.fn()} />);
 
       // Should show first-time heading
-      expect(screen.getByText('Your Company & Admin Account')).toBeInTheDocument();
+      expect(screen.getByText('Your company & admin account')).toBeInTheDocument();
 
       // Should show all fields
       expect(screen.getByPlaceholderText('John')).toBeInTheDocument();       // firstName
@@ -141,7 +141,7 @@ describe('ClientInfoStep rendering', () => {
     it('renders password fields', async () => {
       await renderStep(<ClientInfoStep data={makeWizardData()} updateData={vi.fn()} />);
 
-      expect(screen.getByText('Set Your Password')).toBeInTheDocument();
+      expect(screen.getByText('Set your password')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Create a strong password')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Re-enter your password')).toBeInTheDocument();
     });
@@ -149,7 +149,7 @@ describe('ClientInfoStep rendering', () => {
     it('shows password reset required warning', async () => {
       await renderStep(<ClientInfoStep data={makeWizardData()} updateData={vi.fn()} />);
 
-      expect(screen.getByText('Password Reset Required')).toBeInTheDocument();
+      expect(screen.getByText('Password reset required')).toBeInTheDocument();
     });
 
     it('renders pre-filled values', async () => {

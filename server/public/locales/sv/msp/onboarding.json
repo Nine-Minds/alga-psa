@@ -9,8 +9,6 @@
       "invite": "Bjud in",
       "next": "Nästa",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "skip": "Hoppa över",
       "submit": "Skicka in"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Slutför konfigurationen",
-      "saving": "Sparar…",
       "completing": "Slutför konfigurationen…"
     },
     "shell": {
@@ -442,8 +439,6 @@
       "createdBadge": "Skapad",
       "invitedBadge": "Inbjuden",
       "actions": {
-        "saving": "Sparar…",
-        "save": "Spara",
         "sending": "Skickar…",
         "sendInvite": "Skicka inbjudan"
       }
@@ -921,7 +916,7 @@
     "supportEmail": {
       "label": "Supportens e-postadress",
       "placeholder": "support@youritcompany.com",
-      "help": "Sparas som din kontaktadress för support – visas för kunder i portalen och används i e-postmeddelanden om bokningar. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
+      "help": "Sparas som din kontaktadress för support – används i e-postmeddelanden om bokningar och visas i panelen ”Behöver du hjälp?” i kundportalen när du väljer den under Inställningar > Kundportal > Varumärkesprofil. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
     },
     "finalRequirement": {
       "label": "Obligatoriskt:",

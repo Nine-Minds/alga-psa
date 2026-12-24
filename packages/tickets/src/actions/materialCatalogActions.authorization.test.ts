@@ -259,6 +259,18 @@ describe('material catalog action authorization', () => {
     expect(h.deleteMaterial).not.toHaveBeenCalled();
   });
 
+  it('returns delivered-asset warnings recorded by inventory alongside the added ticket material', async () => {
+    h.addMaterial.mockImplementationOnce(async (_db: unknown, _tenant: unknown, _input: unknown, _by: unknown, internal: { assetWarnings?: string[] }) => {
+      internal.assetWarnings?.push('The existing asset with serial S1 is already linked to another stock unit.');
+      return { ticket_material_id: 'material-new' };
+    });
+    const input = { ticket_id: 'ticket-1', client_id: 'client-1', service_id: 'service-1', quantity: 1, rate: 100, currency_code: 'USD' };
+    await expect(addTicketMaterial(input)).resolves.toEqual({
+      ticket_material_id: 'material-new',
+      warnings: ['The existing asset with serial S1 is already linked to another stock unit.'],
+    });
+  });
+
   it('continues authorized MSP reads, adds, and deletes with the requested ticket', async () => {
     const input = { ticket_id: 'ticket-1', client_id: 'client-1', service_id: 'service-1', quantity: 1, rate: 100, currency_code: 'USD' };
     await expect(listTicketMaterials('ticket-1')).resolves.toEqual([{ ticket_material_id: ticketMaterialId }]);
@@ -274,7 +286,7 @@ describe('material catalog action authorization', () => {
     expect(h.authorizeTicket.mock.calls[2][0].trx).toBe(h.deleteMaterial.mock.calls[0][0]);
     expect(h.listMaterials).toHaveBeenCalledWith(expect.anything(), h.tenant, 'ticket', 'ticket-1');
     expect(h.addMaterial).toHaveBeenCalledWith(expect.anything(), h.tenant,
-      { ...input, parent_type: 'ticket', parent_id: 'ticket-1' }, h.currentUser.user_id);
+      { ...input, parent_type: 'ticket', parent_id: 'ticket-1' }, h.currentUser.user_id, { assetWarnings: [] });
     expect(h.deleteMaterial).toHaveBeenCalledWith(expect.anything(), h.tenant, 'ticket', ticketMaterialId, h.currentUser.user_id);
     [h.listMaterials, h.addMaterial, h.deleteMaterial].forEach((operation, index) => {
       expect(h.authorizeTicket.mock.invocationCallOrder[index]).toBeLessThan(operation.mock.invocationCallOrder[0]);

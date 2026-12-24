@@ -37,7 +37,18 @@ describe('operators offered per source type', () => {
       'is-false',
       'has-value',
       'is-empty',
+      'at-most',
+      'at-least',
     ]);
+  });
+
+  it('offers the numeric comparisons only where the answer is a number', () => {
+    expect(getVisibilityOperatorsForType('number')).toContain('at-most');
+    expect(getVisibilityOperatorsForType('number')).toContain('at-least');
+    for (const type of ['short-text', 'select', 'date', 'checkbox', 'multi-select']) {
+      expect(getVisibilityOperatorsForType(type), type).not.toContain('at-most');
+      expect(getVisibilityOperatorsForType(type), type).not.toContain('at-least');
+    }
   });
 
   it('offers no ticking to a source with no type at all, such as context.*', () => {

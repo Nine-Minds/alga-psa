@@ -9,8 +9,6 @@
       "invite": "Uitnodigen",
       "next": "Volgende",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "skip": "Overslaan",
       "submit": "Verzenden"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Configuratie afronden",
-      "saving": "Opslaan...",
       "completing": "Afronden..."
     },
     "shell": {
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Naam *",
-            "placeholder": "bijv. Premium Support"
+            "placeholder": "bijv. Premium support"
           },
           "description": {
             "label": "Beschrijving",
@@ -276,7 +273,7 @@
         "placeholder": "jan.jansen@voorbeeld.nl"
       },
       "contactRole": {
-        "label": "Rol/Titel",
+        "label": "Rol/titel",
         "placeholder": "IT-manager"
       }
     },
@@ -349,7 +346,7 @@
           "label": "Plaats"
         },
         "stateProvince": {
-          "label": "Staat/Provincie"
+          "label": "Staat/provincie"
         },
         "postalCode": {
           "label": "Postcode"
@@ -442,8 +439,6 @@
       "createdBadge": "Aangemaakt",
       "invitedBadge": "Uitgenodigd",
       "actions": {
-        "saving": "Opslaan...",
-        "save": "Opslaan",
         "sending": "Bezig met versturen...",
         "sendInvite": "Uitnodiging versturen"
       }
@@ -888,7 +883,7 @@
         }
       },
       "matrix": {
-        "title": "ITIL-prioriteitenmatrix (Impact × Urgentie)",
+        "title": "ITIL-prioriteitenmatrix (impact × urgentie)",
         "urgency": {
           "high": "Hoog",
           "label": "Urgentie",
@@ -914,14 +909,14 @@
         "explanation": {
           "impact": "Impact: Hoeveel gebruikers/bedrijfsfuncties worden geraakt?",
           "urgency": "Urgentie: Hoe snel moet dit worden opgelost?",
-          "priority": "Prioriteit: Automatisch berekend op basis van de Impact × Urgentie-matrix hierboven."
+          "priority": "Prioriteit: Automatisch berekend op basis van de impact × urgentie-matrix hierboven."
         }
       }
     },
     "supportEmail": {
       "label": "Support-e-mail",
       "placeholder": "support@jouwitbedrijf.nl",
-      "help": "Opgeslagen als uw supportadres — zichtbaar voor klanten in het portaal en gebruikt in afspraak-e-mails. Koppel later via Instellingen > E-mail een mailbox om inkomende e-mail automatisch in tickets om te zetten."
+      "help": "Opgeslagen als uw supportadres — gebruikt in afspraak-e-mails en getoond in het paneel ‘Hulp nodig?’ van het klantenportaal zodra u dit selecteert bij Instellingen > Klantenportaal > Huisstijl. Koppel later via Instellingen > E-mail een mailbox om inkomende e-mail automatisch in tickets om te zetten."
     },
     "finalRequirement": {
       "label": "Verplicht:",

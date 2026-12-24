@@ -34,17 +34,17 @@ export type MappableTaskField =
  * Field definitions with display labels and required status
  */
 export const TASK_IMPORT_FIELDS: Record<MappableTaskField, { label: string; required: boolean }> = {
-  phase_name: { label: 'Phase Name', required: false },
-  task_name: { label: 'Task Name *', required: true },
-  task_description: { label: 'Task Description', required: false },
-  assigned_to: { label: 'Assigned To', required: false },
-  estimated_hours: { label: 'Estimated Hours', required: false },
-  actual_hours: { label: 'Actual Hours', required: false },
-  start_date: { label: 'Start Date', required: false },
-  due_date: { label: 'Due Date', required: false },
+  phase_name: { label: 'Phase name', required: false },
+  task_name: { label: 'Task name *', required: true },
+  task_description: { label: 'Task description', required: false },
+  assigned_to: { label: 'Assigned to', required: false },
+  estimated_hours: { label: 'Estimated hours', required: false },
+  actual_hours: { label: 'Actual hours', required: false },
+  start_date: { label: 'Start date', required: false },
+  due_date: { label: 'Due date', required: false },
   priority: { label: 'Priority', required: false },
   service: { label: 'Service', required: false },
-  task_type: { label: 'Task Type', required: false },
+  task_type: { label: 'Task type', required: false },
   status: { label: 'Status', required: false },
   tags: { label: 'Tags', required: false }
 };

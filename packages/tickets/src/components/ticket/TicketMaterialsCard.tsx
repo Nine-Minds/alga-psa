@@ -390,6 +390,8 @@ export default function TicketMaterialsCard({
       }
 
       toast.success(t('materials.addSuccess', 'Material added'));
+      // Server text verbatim (asset link refused after a successful delivery), as drop-ship does.
+      (result as { warnings?: string[] } | null | undefined)?.warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
       resetAddForm();
       await loadMaterials();
       await refreshAssets();
@@ -463,7 +465,7 @@ export default function TicketMaterialsCard({
         count={materials.length}
         addButton={clientId && !showAddForm && !readOnly ? {
           id: `${id}-add-btn`,
-          label: t('materials.addMaterial', 'Add Material'),
+          label: t('materials.addMaterial', 'Add material'),
           onClick: () => setShowAddForm(true),
         } : undefined}
       >
@@ -698,7 +700,7 @@ export default function TicketMaterialsCard({
                     {t('materials.adding', 'Adding...')}
                   </>
                 ) : (
-                  t('materials.addMaterial', 'Add Material')
+                  t('materials.addMaterial', 'Add material')
                 )}
               </Button>
             </div>
@@ -719,7 +721,7 @@ export default function TicketMaterialsCard({
           <TicketChargeTable itemLabel={t('materials.product', 'Product')} money={money}
             rows={materials.map((material) => ({
               id: material.ticket_material_id,
-              name: `${material.service_name || t('materials.unknownProduct', 'Unknown Product')}${material.sku ? ` (${material.sku})` : ''}`,
+              name: `${material.service_name || t('materials.unknownProduct', 'Unknown product')}${material.sku ? ` (${material.sku})` : ''}`,
               description: material.description, quantity: material.quantity, rate: material.rate,
               currency: material.currency_code || currencyCode, billed: material.is_billed,
               ...materialStatus(material),

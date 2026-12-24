@@ -43,6 +43,11 @@ const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
 const getBoardTypeSwitchSummaryMock = vi.fn();
 const switchBoardTypeMock = vi.fn();
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
   getBoardListStats: () => Promise.resolve({}),
@@ -106,7 +111,15 @@ vi.mock('../../actions/close-rules/closeRuleActions', () => ({
 
 vi.mock('../../actions/board-actions/boardNotificationActions', () => ({
   getBoardNotificationSettings: vi.fn().mockResolvedValue({ rules: [], default_watcher_user_ids: [] }),
+  listAvailableChatNotificationChannelsAction: vi.fn().mockResolvedValue([]),
   saveBoardNotificationSettings: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../../actions/ticketCategoryActions', () => ({
+  getTicketCategoriesByBoard: vi.fn().mockResolvedValue({
+    categories: [],
+    boardConfig: { category_type: 'custom', priority_type: 'custom' },
+  }),
 }));
 
 vi.mock('@alga-psa/reference-data/actions', () => ({

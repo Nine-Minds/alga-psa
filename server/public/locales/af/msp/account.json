@@ -1,0 +1,438 @@
+{
+  "messages": {
+    "noPermissionAccount": "U het nie toestemming om toegang tot rekeningbestuur te kry nie.",
+    "noPermissionPayment": "U het nie toestemming om betaalmetodes by te werk nie.",
+    "noPermissionCancel": "U het nie toestemming om die intekening te kanselleer nie.",
+    "noPermissionLicenses": "U het nie toestemming om lisensies te bestuur nie.",
+    "noPermissionSubscription": "U het nie toestemming om die intekening te bestuur nie.",
+    "loadAccountFailed": "Die rekeningbesonderhede kon nie gelaai word nie.",
+    "openPaymentPortalFailed": "Die betaalportaal kon nie oopgemaak word nie.",
+    "updatePaymentFailed": "Die betaalmetode kon nie bygewerk word nie.",
+    "feedbackSendFailed": "Die terugvoer kon nie gestuur word nie.",
+    "cancelSubscriptionFailed": "Die intekening kon nie gekanselleer word nie.",
+    "pricingPreviewFailed": "Die prysvoorskou kon nie verkry word nie.",
+    "upgradePricingFailed": "Die opgraderingspryse kon nie verkry word nie.",
+    "intervalSwitchAnnual": "Ná die huidige tydperk sal u jaarliks gefaktureer word.",
+    "intervalSwitchMonthly": "Ná die huidige tydperk sal u maandeliks gefaktureer word.",
+    "intervalSwitchFailed": "Die faktureringsfrekwensie kon nie verander word nie.",
+    "soloProTrialStarted": "U Pro-proeftydperk het begin! U het tot {{end}} toegang tot Pro-funksies en betaal steeds die Solo-tarief.",
+    "soloProTrialStartFailed": "Die Pro-proeftydperk kon nie begin word nie.",
+    "soloProTrialDefaultEnd": "die einde van u proeftydperk",
+    "iapUpgradePending": "Daar is reeds ’n opgradering hangende. Kanselleer dit eers as u ’n nuwe een wil begin.",
+    "iapUpgradeAlreadyPending": "U het reeds ’n hangende opgradering.",
+    "iapUpgradeStartFailed": "Die opgradering kon nie begin word nie.",
+    "iapUpgradeCancelled": "Die opgradering is gekanselleer. U bly op Apple Solo.",
+    "iapUpgradeCancelFailed": "Die opgradering kon nie gekanselleer word nie.",
+    "upgradeSuccess": "U het na {{tier}} opgegradeer! U sessie word verfris...",
+    "upgradeFailed": "Die plan kon nie opgegradeer word nie.",
+    "downgradeSuccess": "U het na Solo afgegradeer! U sessie word verfris...",
+    "downgradeFailed": "Die plan kon nie afgegradeer word nie.",
+    "aiCheckoutFailed": "Die betaalproses vir AI Assistant kon nie begin word nie.",
+    "aiRemoved": "AI Assistant sal van u intekening verwyder word.",
+    "aiCancelFailed": "AI Assistant kon nie gekanselleer word nie.",
+    "cancellationScheduled": "U intekening is gekanselleer. U kan AlgaPSA tot die einde van u faktureringstydperk bly gebruik."
+  },
+  "common": {
+    "loading": "Laai tans...",
+    "loadingAccountInfo": "Rekeningbesonderhede word gelaai...",
+    "loadingPricing": "Pryse word gelaai...",
+    "loadingPricingDetails": "Prysbesonderhede word gelaai...",
+    "preparingCheckout": "Betaling word voorberei...",
+    "notAvailable": "Nie beskikbaar nie",
+    "unknown": "Onbekend",
+    "active": "Aktief",
+    "available": "Beskikbaar",
+    "dayOne": "dag",
+    "dayOther": "dae",
+    "daysRemaining": "{{count}} {{unit}} oor"
+  },
+  "features": {
+    "clientServiceSummary": "Opsomming van kliëntdienste",
+    "integrations": "Integrasies — koppel u kalender, Teams, Entra en ander eksterne dienste",
+    "extensions": "Uitbreidings — installeer en bestuur uitbreidings van die markplein vir u werkruimte",
+    "sso": "Enkelaanmelding — stel SSO- en OAuth-identiteitsverskaffers vir u span op",
+    "advancedAssets": "Gevorderde batebestuur — spoor bates via RMM op en kry meer beheer oor u bates",
+    "clientPortalAdmin": "Kliënteportaalbestuur — pas die portaal se voorkoms by u handelsmerk aan en bestuur gevorderde portaalinstellings",
+    "workflowDesigner": "Werkvloeiontwerper — skep en onderhou pasgemaakte outomatiserings vir werkvloeie",
+    "mobileAccess": "Mobiele toegang — meld met die mobiele AlgaPSA-toepassing aan",
+    "entraSync": "Microsoft Entra sync — spoor huurders outomaties op en sinchroniseer kontakpersone vanaf Entra ID",
+    "cipp": "CIPP-integrasie — koppel u CIPP-instansie om Entra vir verskeie huurders te bestuur",
+    "teamsIntegration": "Microsoft Teams — vergaderingsintegrasie en ’n Teams-bot vir kennisgewings oor ondersteuningskaartjies",
+    "scimProvisioning": "SCIM-gebruikersvoorsiening — sinchroniseer gebruikersaktivering vanaf u identiteitsverskaffer",
+    "advancedAuthorizationBundles": "Gevorderde magtigingsbundels — skep en bestuur herbruikbare ABAC-bundels wat toegang beperk",
+    "pbxTelephony": "PBX-telefonie — koppel ’n 3CX PBX om bellerbesonderhede op te soek en oproepe aan te teken"
+  },
+  "summary": {
+    "licensesUsed": "Lisensies in gebruik",
+    "perYear": "Per jaar",
+    "perMonth": "Per maand",
+    "status": "Status",
+    "nextBilling": "Volgende fakturering"
+  },
+  "iapBanner": {
+    "upgradePendingTitle": "U opgradering is hangende",
+    "upgradePendingBody": "Apple sal u tot {{date}} vir Solo bly faktureer. Daarna tree u opgegradeerde intekening outomaties in werking.",
+    "autoRenewWarningStrong": "Outomatiese hernuwing vir u Apple-intekening is tans AAN",
+    "autoRenewWarningBody": "deaktiveer dit asseblief in iOS onder Settings → Apple ID → Subscriptions → AlgaPSA. Anders sal Apple weer betaling invorder en sal u opgradering vertraag word.",
+    "cancelUpgrade": "Kanselleer opgradering",
+    "appleManagedBody": "Apple bestuur u intekening. Die huidige faktureringstydperk eindig op {{date}}. U kan te eniger tyd na ’n meer omvattende plan opgradeer. Ons faktureer u eers vir die nuwe plan wanneer Apple se faktureringstydperk eindig. So betaal u nooit vir albei planne tegelyk nie."
+  },
+  "paymentFailure": {
+    "title": "Betaling het misluk",
+    "body": "U laaste betaling het misluk. Werk u betaalmetode by om ’n diensonderbreking te voorkom.",
+    "updatePaymentMethod": "Werk betaalmetode by"
+  },
+  "soloProTrial": {
+    "title": "Pro-proeftydperk",
+    "trialActive": "Proeftydperk aktief",
+    "trialEnds": "Proeftydperk eindig op {{date}}",
+    "proFeaturesActive": "Pro-funksies is aktief",
+    "billingBody": "U betaal steeds die Solo-tarief gedurende hierdie proeftydperk. Gradeer voor {{date}} na ’n betaalde Pro-intekening op om ná die proeftydperk toegang tot Pro te behou.",
+    "switchToPaidPro": "Kies betaalde Pro-plan"
+  },
+  "trialStatus": {
+    "title": "Status van proeftydperk",
+    "trialStarted": "Proeftydperk het begin",
+    "trialEnds": "Proeftydperk eindig op {{date}}",
+    "proTrial": "Pro-proeftydperk",
+    "cardChargeBody": "Die bedrag sal op {{date}} van u kaart afgetrek word. U kan te eniger tyd voor dié datum kanselleer."
+  },
+  "planTier": {
+    "sectionTitle": "Plan en vlak",
+    "currentTier": "Huidige vlak",
+    "tierDescription": "Die vlak van u intekening bepaal watter funksies beskikbaar is.",
+    "soloNotice": "U Solo-plan sluit die kernfunksies van die PSA-stelsel, die werkvloeiontwerper en mobiele toegang in. Gradeer na Pro op vir gevorderde integrasies en spansamewerking.",
+    "misconfigured": "U plan is nie korrek opgestel nie. Kontak die ondersteuningspan.",
+    "featuresIncluded": "Funksies wat by u vlak ingesluit is:",
+    "emptyFeaturesSolo": "Die basiese PSA-hulpmiddels, die werkvloeiontwerper en mobiele toegang is op Solo aktief. Gradeer na Pro op om toegang tot gevorderde integrasies te kry.",
+    "emptyFeaturesPro": "U Pro-plan sluit alle standaardfunksies in.",
+    "proCardTitle": "Pro",
+    "proCardDescription": "Alles wat Solo bied, plus spansamewerking en kragtige integrasies.",
+    "proFeatureMultiUser": "Verskeie gebruikers met ’n lisensie per gebruiker",
+    "proFeatureCalendarSync": "Kalendersinchronisasie (Google en Microsoft)",
+    "proFeatureExtensions": "Markplein vir uitbreidings",
+    "proFeatureSso": "SSO en bestuurde e-posdomeine",
+    "proFeatureRmm": "Integrasie met RMM / NinjaOne",
+    "proFeatureMobile": "Toegang via die mobiele toepassing",
+    "upgradeToPro": "Gradeer na Pro op",
+    "tryProFreeTitle": "Probeer Pro gratis",
+    "tryProFreeBody": "Verken Pro-funksies vir 30 dae teen u huidige Solo-tarief. Ná die proeftydperk skakel u terug na Solo, tensy u opgradeer.",
+    "tryProFreeButton": "Probeer Pro gratis",
+    "downgradeToSoloTitle": "Gradeer na Solo af",
+    "downgradeToSoloLimitedBody": "Solo is tot 1 gebruiker beperk. U het tans {{count}} aktiewe gebruikers. Verwyder eers die bykomende gebruikers.",
+    "downgradeToSoloBody": "Skakel oor na ’n plan vir een gebruiker teen ’n vaste tarief. Dit sluit slegs die kernfunksies van die PSA-stelsel in.",
+    "switchToSolo": "Skakel oor na Solo",
+    "downgrading": "Plan word afgegradeer...",
+    "downgradeToSoloAltBody": "Skakel oor na ’n plan vir een gebruiker teen ’n vaste tarief en behou die kernfunksies van die PSA-stelsel.",
+    "downgradeToSoloAltLimitedBody": "Solo is tot 1 gebruiker beperk. U het tans {{count}} aktiewe gebruikers. Verwyder die bykomende gebruikers voordat u afgradeer.",
+    "downgrade": "Gradeer af"
+  },
+  "addOns": {
+    "title": "Byvoegings"
+  },
+  "aiAssistant": {
+    "statusActive": "Aktief",
+    "statusAvailable": "Beskikbaar",
+    "description": "AI Assistant is ’n byvoeging waarvoor u afsonderlik betaal.",
+    "activeTitle": "AI Assistant (aktief)",
+    "activeBody": "AI-klets, dokumenthulp en ander werkvloeie wat AI gebruik, is tans vir hierdie huurder geaktiveer.",
+    "cancelling": "Kanselleer tans...",
+    "cancel": "Kanselleer AI Assistant",
+    "iapUnavailableTitle": "Byvoegings is nie beskikbaar nie",
+    "iapUnavailableBody": "Byvoegings soos AI Assistant is nie beskikbaar terwyl Apple u intekening bestuur nie. Om funksies buite die Apple-katalogus by te voeg, moet u eers opgradeer na ’n plan wat via die web bestuur word.",
+    "addTitle": "Voeg AI Assistant by",
+    "addBody": "Begin ’n afsonderlike AI-intekening sonder om u basiese PSA-vlak te verander.",
+    "startingCheckout": "Betaalproses begin...",
+    "addButton": "Voeg AI Assistant by"
+  },
+  "scheduledChanges": {
+    "title": "Geskeduleerde lisensiewysiging",
+    "body": "Op <strong>{{date}}</strong> verander die aantal lisensies op u rekening van <strong>{{current}}</strong> na <strong>{{scheduled}}</strong>.",
+    "currentMonthlyCost": "Huidige maandelikse koste:",
+    "newMonthlyCost": "Nuwe maandelikse koste:",
+    "monthlySavings": "Maandelikse besparing:"
+  },
+  "primaryActions": {
+    "needMoreUsersTitle": "Het u meer gebruikers nodig?",
+    "needMoreUsersBody": "Solo is beperk tot een gebruiker. Gradeer na Pro op om spanlede by te voeg en lisensies te bestuur.",
+    "addLicenses": "Voeg lisensies by",
+    "removeLicenses": "Verwyder lisensies"
+  },
+  "licenseDetails": {
+    "sectionTitle": "Lisensiebesonderhede",
+    "currentPlan": "Huidige plan",
+    "planLabel": "{{plan}}-plan",
+    "totalLicenses": "Totale getal lisensies",
+    "unlimited": "Onbeperk",
+    "activeUsers": "Aktiewe gebruikers",
+    "available": "Beskikbaar",
+    "pricePerLicense": "Prys per lisensie",
+    "pricePerMonth": "${{amount}}/maand",
+    "currentMonthlyTotal": "Huidige maandelikse totaal",
+    "contactSales": "Kontak die verkoopspan"
+  },
+  "paymentInfo": {
+    "sectionTitle": "Betalingsbesonderhede",
+    "currentPaymentMethod": "Huidige betaalmetode",
+    "expires": "Verval {{month}}/{{year}}",
+    "billingEmail": "E-posadres vir rekeningadministrasie",
+    "updatePaymentMethod": "Werk betaalmetode by"
+  },
+  "subscriptionDetails": {
+    "sectionTitle": "Intekeningbesonderhede",
+    "subscriptionStatus": "Intekeningstatus",
+    "billingCycle": "Faktureringsiklus",
+    "annual": "Jaarliks",
+    "monthly": "Maandeliks",
+    "switchToMonthly": "Skakel oor na “Maandeliks”",
+    "switchToAnnual": "Skakel oor na “Jaarliks”",
+    "currentPeriod": "Huidige tydperk",
+    "nextBillingDate": "Volgende faktureringsdatum",
+    "annualAmount": "Jaarlikse bedrag",
+    "monthlyAmount": "Maandelikse bedrag"
+  },
+  "invoices": {
+    "sectionTitle": "Onlangse fakture",
+    "paidOn": "Betaal op {{date}}",
+    "statusLine": "Status: {{status}}",
+    "viewPdf": "Bekyk PDF",
+    "noInvoices": "Geen fakture gevind nie"
+  },
+  "dangerZone": {
+    "title": "Gevaarsone",
+    "body": "As u die intekening kanselleer, verloor alle gebruikers aan die einde van die huidige faktureringstydperk toegang.",
+    "cancelSubscription": "Kanselleer intekening",
+    "scheduledBody": "U intekening sal volgens skedule op {{date}} eindig. Almal kan AlgaPSA tot dan bly gebruik."
+  },
+  "aiCheckoutDialog": {
+    "title": "Voeg AI Assistant by",
+    "body": "Voltooi u aankoop van AI Assistant hieronder. Hierdie byvoeging word afsonderlik van u hoofintekening gefaktureer."
+  },
+  "iapAutoRenewDialog": {
+    "title": "Deaktiveer eers outomatiese hernuwing vir u Apple-intekening",
+    "body": "Apple bestuur tans u intekening en outomatiese hernuwing is geaktiveer. Om na {{tier}} op te gradeer, moet u eers outomatiese hernuwing by Apple deaktiveer sodat Apple nie ná die huidige tydperk weer betaling invorder nie.",
+    "howToTitle": "Hoe om outomatiese hernuwing te deaktiveer:",
+    "step1": "Maak <strong>Settings</strong> op u iPhone of iPad oop.",
+    "step2": "Tik boaan op u naam en dan op <strong>Subscriptions</strong>.",
+    "step3": "Tik op <strong>AlgaPSA</strong>.",
+    "step4": "Tik op <strong>Cancel Subscription</strong>. Dit deaktiveer outomatiese hernuwing en u behou toegang tot {{date}}.",
+    "step5": "Keer terug na hierdie bladsy en klik hieronder op “Ek het hernuwing gedeaktiveer — gaan voort”.",
+    "currentPeriodFallback": "die einde van u huidige tydperk",
+    "reassurance": "U kan Solo tot die einde van u huidige Apple-faktureringstydperk bly gebruik. Sodra u kaart op die volgende skerm opgestel is, kry u dadelik toegang tot die funksies van {{tier}}. Die bedrag word eers aan die einde van Apple se faktureringstydperk van u kaart afgetrek.",
+    "notNow": "Nie nou nie",
+    "checking": "Kontroleer tans...",
+    "continueButton": "Ek het hernuwing gedeaktiveer — gaan voort"
+  },
+  "iapCheckoutDialog": {
+    "title": "Gradeer na {{tier}} op",
+    "body": "Voer u kaartbesonderhede hieronder in. Daar sal <strong>nie</strong> voor die einde van u huidige Apple-faktureringstydperk geld van u kaart afgetrek word nie. Stripe sal eers dan begin om u vir {{tier}} te faktureer."
+  },
+  "cancelIapTransitionDialog": {
+    "title": "Wil u die hangende opgradering kanselleer?",
+    "cancelling": "Kanselleer tans...",
+    "confirmLabel": "Ja, kanselleer opgradering",
+    "body1": "U hangende opgradering word gekanselleer en u keer terug na die Solo-plan wat Apple bestuur. Geen geld sal van u kaart afgetrek word nie en Apple sal u soos gewoonlik bly faktureer.",
+    "body2": "U kan die opgradering te eniger tyd weer begin."
+  },
+  "intervalSwitchDialog": {
+    "titleAnnual": "Skakel oor na jaarlikse fakturering",
+    "titleMonthly": "Skakel oor na maandelikse fakturering",
+    "switching": "Skakel tans oor...",
+    "confirm": "Bevestig oorskakeling",
+    "toAnnualIntro": "Skakel oor na jaarlikse fakturering en bespaar op u intekening.",
+    "currentMonthlyTotal": "Huidige maandelikse totaal",
+    "annualTotal": "Jaarlikse totaal",
+    "equivalentMonthly": "Gelykstaande maandelikse bedrag",
+    "youSave": "U bespaar",
+    "savingsPercent": "~{{percent}}%",
+    "toMonthlyIntro": "Skakel terug na maandelikse fakturering.",
+    "currentAnnualTotal": "Huidige jaarlikse totaal",
+    "newMonthlyTotal": "Nuwe maandelikse totaal",
+    "effectiveNote": "Hierdie wysiging tree aan die einde van u huidige faktureringstydperk in werking",
+    "effectiveDateSuffix": " ({{date}})",
+    "perMonthSuffix": "/maand",
+    "perYearSuffix": "/jaar"
+  },
+  "cancelAiDialog": {
+    "title": "Kanselleer AI Assistant",
+    "cancelling": "Kanselleer tans...",
+    "confirm": "Bevestig kansellasie",
+    "body1": "U is op die punt om die byvoeging <strong>AI Assistant</strong> te kanselleer.",
+    "body2": "Sodra die byvoeging van u intekening verwyder word, sal AI-klets, dokumenthulp en ander AI-funksies wat slegs met die byvoeging beskikbaar is, gedeaktiveer word."
+  },
+  "upgradeDialog": {
+    "title": "Gradeer na {{tier}} op",
+    "upgrading": "Plan word opgegradeer...",
+    "confirm": "Bevestig opgradering",
+    "intro": "U is op die punt om na die <strong>{{tier}}</strong>-plan op te gradeer.",
+    "currentMonthlyTotal": "Huidige maandelikse totaal",
+    "baseFee": "Basistarief vir {{tier}}",
+    "perUserFee": "Tarief per gebruiker (getal gebruikers: {{count}})",
+    "perUserFeeValue": "${{unit}} × {{count}} = ${{total}}/maand",
+    "newMonthlyTotal": "Nuwe maandelikse totaal",
+    "prorationNotice": "Die proporsionele bedrag van <strong>${{amount}}</strong> vir die res van die huidige faktureringstydperk word nou gefaktureer.",
+    "updateNote": "U bestaande intekening sal bygewerk word en die bedrag sal met u betaalmetode ingevorder word. Hierdie wysiging tree onmiddellik in werking.",
+    "newSubNote": "’n Nuwe intekening sal geskep word. Hierdie wysiging tree onmiddellik in werking.",
+    "perMonthSuffix": "/maand"
+  },
+  "productUpgrade": {
+    "cardTitle": "Gradeer na AlgaPSA op",
+    "cardDescription": "Skuif hierdie werkruimte van AlgaDesk na die volledige AlgaPSA-platform.",
+    "currentPlanLabel": "Huidige plan",
+    "algadeskPlanName": "AlgaDesk",
+    "currentPerSeatLabel": "Huidige prys per gebruikerslisensie",
+    "perSeatValue": "${{amount}} per gebruikerslisensie",
+    "cardCta": "Kry toegang tot rekeningadministrasie, projekte, bates en al die PSA-funksies.",
+    "openButton": "Gradeer na AlgaPSA op",
+    "dialogTitle": "Gradeer na AlgaPSA op",
+    "intro": "U gradeer hierdie werkruimte van <strong>AlgaDesk</strong> na <strong>AlgaPSA</strong> op.",
+    "targetPerSeatLabel": "AlgaPSA se prys per gebruikerslisensie",
+    "seatCountLabel": "Gebruikerslisensies",
+    "billingIntervalLabel": "Faktureringsfrekwensie",
+    "intervalMonth": "Maandeliks",
+    "intervalYear": "Jaarliks",
+    "dueTodayLabel": "Proporsionele bedrag wat vandag verskuldig is",
+    "dueTodayUnknown": "Word by bevestiging gewys",
+    "prorationFallback": "Stripe sal die presiese proporsionele bedrag by bevestiging wys.",
+    "confirm": "Bevestig opgradering",
+    "confirming": "Opgradering begin...",
+    "cancel": "Kanselleer",
+    "inProgressTitle": "Opgradering na AlgaPSA...",
+    "inProgressBody": "Dit kan ’n minuut duur. Hou hierdie venster oop totdat die opgradering voltooi is.",
+    "currentStepLabel": "Huidige stap",
+    "preparingStep": "Voorbereiding is aan die gang...",
+    "completedStepsLabel": "Stappe voltooi",
+    "successTitle": "Welkom by AlgaPSA!",
+    "successBody": "U werkruimte is opgegradeer en al die PSA-funksies is nou beskikbaar.",
+    "successReloginNotice": "Ander gebruikers wat aangemeld is, moet afmeld en weer aanmeld om AlgaPSA te sien.",
+    "successDone": "Klaar",
+    "failedTitle": "Opgradering is nie voltooi nie",
+    "failedBody": "Iets het tydens die opgradering verkeerd geloop. Geen wysigings het verlore gegaan nie. U kan gerus weer probeer.",
+    "retry": "Probeer weer",
+    "retrying": "Probeer tans weer...",
+    "close": "Sluit",
+    "previewFailed": "Die opgraderingsbesonderhede kon nie gelaai word nie.",
+    "startFailed": "Die opgradering kon nie begin word nie."
+  },
+  "downgradeDialog": {
+    "title": "Gradeer na Solo af",
+    "downgrading": "Plan word afgegradeer...",
+    "confirm": "Bevestig afgradering",
+    "intro": "U is op die punt om na die <strong>Solo</strong>-plan af te gradeer.",
+    "currentActiveUsers": "Huidige aktiewe gebruikers",
+    "targetTier": "Nuwe vlak",
+    "targetSolo": "Solo",
+    "whatChanges": "Wat verander",
+    "flatRate": "Vaste tarief, beperk tot 1 gebruiker",
+    "footer": "Integrasies, bestuurde e-pos, werkvloeiontwerp en mobiele toegang sal ná die afgradering nie meer beskikbaar wees nie."
+  },
+  "soloProTrialDialog": {
+    "title": "Begin ’n Pro-proeftydperk van 30 dae",
+    "starting": "Begin tans...",
+    "confirm": "Begin Pro-proeftydperk",
+    "intro": "U is op die punt om die Pro-funksies <strong>30 dae lank gratis</strong> te probeer.",
+    "trialPeriod": "Proeftydperk",
+    "thirtyDays": "30 dae",
+    "billingDuringTrial": "Fakturering gedurende die proeftydperk",
+    "billingDuringTrialValue": "Geen verandering — u betaal steeds die Solo-tarief",
+    "afterTrialEnds": "Ná die proeftydperk",
+    "afterTrialEndsValue": "U skakel terug na Solo, tensy u opgradeer",
+    "infoBox": "U kry dadelik toegang tot funksies wat net op Pro beskikbaar is. Hierdie proeftydperk is eers beskikbaar nadat u aanvanklike Solo-proeftydperk verstryk het."
+  },
+  "cancellationModal": {
+    "title": "Wil u die intekening kanselleer?",
+    "keepSubscription": "Behou intekening",
+    "canceling": "Kanselleer tans...",
+    "beforeYouCancelBody": "U intekening eindig op {{date}}. Almal kan AlgaPSA tot dan bly gebruik.",
+    "currentBillingPeriod": "die laaste dag van u huidige faktureringstydperk",
+    "replacesScheduledChange": "Dit vervang u geskeduleerde lisensiewysiging.",
+    "reasonLabel": "Rede (opsioneel)",
+    "reasonPlaceholder": "Kies ’n rede",
+    "feedbackLabel": "Besonderhede (opsioneel)",
+    "feedbackPlaceholder": "Voeg enige besonderhede by wat u graag wil deel.",
+    "reasons": {
+      "pricingTooHigh": "Te duur",
+      "missingFeatures": "Ontbrekende funksies",
+      "poorSupport": "Probleme met ondersteuning",
+      "switchingCompetitor": "Ek skakel oor na ’n ander produk",
+      "noLongerNeed": "Nie meer nodig nie",
+      "other": "Ander"
+    }
+  },
+  "aiUsage": {
+    "title": "AI-verbruik",
+    "subtitle": "U betaal met krediete vir Alga AI-funksies.",
+    "refresh": "Verfris",
+    "errors": {
+      "loadSummary": "Besonderhede oor AI-verbruik kon nie gelaai word nie.",
+      "loadHistory": "Die verbruiksgeskiedenis kon nie gelaai word nie.",
+      "subscribe": "Die betaalproses kon nie begin word nie.",
+      "topup": "Die betaalproses vir bykomende krediete kon nie begin word nie.",
+      "autoTopup": "Die instellings vir outomatiese aanvulling kon nie gestoor word nie.",
+      "unavailable": "Besonderhede oor AI-verbruik is tans nie beskikbaar nie. Probeer asseblief binnekort weer."
+    },
+    "upsell": {
+      "heading": "Voeg AI by u werkruimte",
+      "body": "Teken op die AI-byvoeging in om Alga AI onder meer vir klets en die sortering van e-pos volgens prioriteit te gebruik. U maandelikse plan sluit krediete in. Vir ekstra krediete kan u te eniger tyd ’n eenmalige aankoop doen of outomatiese aanvulling aktiveer.",
+      "subscribe": "Teken in op die AI-byvoeging",
+      "subscribing": "U word herlei…"
+    },
+    "grace": {
+      "title": "Krediete opgebruik — reserwe in gebruik",
+      "body": "U het ’n klein kredietreserwe van {{grace}}. Vul u saldo aan voordat die reserwe opraak en AI ophou werk."
+    },
+    "lowBalance": {
+      "title": "Lae kredietsaldo",
+      "body": "Oorweeg dit om u saldo aan te vul of outomatiese aanvulling te aktiveer om onderbrekings te vermy."
+    },
+    "balance": {
+      "total": "Totale saldo",
+      "creditsUnit": "krediete",
+      "included": "Ingesluit (maandeliks)",
+      "resetsMonthly": "word elke siklus teruggestel",
+      "topup": "Bygekoopte krediete (bly beskikbaar)",
+      "carriesOver": "word na die volgende siklus oorgedra"
+    },
+    "cycle": {
+      "label": "Faktureringsiklus",
+      "resetsIn": "Dae tot terugstelling: {{days}}"
+    },
+    "topup": {
+      "title": "Koop bykomende krediete",
+      "description": "Eenmalige kredietpakkette wat nooit verval nie.",
+      "noPacks": "Daar is nog geen pakkette vir bykomende krediete opgestel nie.",
+      "packWithCredits": "{{label}} (krediete: {{credits}})"
+    },
+    "autoTopup": {
+      "title": "Outomatiese aanvulling",
+      "description": "Koop outomaties ’n pakket wanneer u saldo onder ’n drempel daal.",
+      "enable": "Aktiveer outomatiese aanvulling",
+      "enableHelp": "Ons gebruik u gestoorde betaalmetode vir outomatiese aanvullings. U hoef nie self die betaalproses te begin nie.",
+      "threshold": "Drempel (krediete)",
+      "pack": "Pakket om te koop",
+      "selectPack": "Kies ’n pakket",
+      "save": "Stoor instellings",
+      "saved": "Die instellings vir outomatiese aanvulling is gestoor."
+    },
+    "history": {
+      "title": "Verbruiksgeskiedenis",
+      "description": "Kredietverbruik per versoek.",
+      "allFeatures": "Alle funksies",
+      "date": "Datum",
+      "feature": "Funksie",
+      "model": "Model",
+      "tokens": "Aantal tokens",
+      "credits": "Krediete",
+      "empty": "Nog geen verbruik aangeteken nie.",
+      "loading": "Laai tans…",
+      "loadMore": "Laai meer"
+    }
+  },
+  "communityEdition": {
+    "hostedDescription": "Vir gehuisveste installasies bied Pro funksies vir rekeningbestuur en rekeningadministrasie.",
+    "selfHostedDescription": "As u Community Edition self huisves, kan u ’n onbeperkte aantal gebruikers hê, sonder lisensiebeperkings of fakturering."
+  },
+  "page": {
+    "title": "Rekeningbestuur"
+  }
+}

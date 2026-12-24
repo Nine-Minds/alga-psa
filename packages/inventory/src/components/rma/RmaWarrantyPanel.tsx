@@ -670,7 +670,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-warranty-action-submit" onClick={() => void submit()} disabled={busy}>
-              {busy ? t('common.saving', 'Saving…') : action ? ACTION_LABELS[action] : ''}
+              {busy ? t('common:actions.saving') : action ? ACTION_LABELS[action] : ''}
             </Button>
           </div>
         </div>

@@ -29,6 +29,19 @@
     "invoiceNumber": "Fattura n.",
     "invoiceTitle": "FATTURA",
     "issueDate": "Data di emissione",
+    "licenceBreakdown": {
+      "title": "Dettaglio licenze",
+      "billingPeriod": "Periodo di fatturazione",
+      "product": "Prodotto",
+      "serviceDates": "Date di servizio",
+      "quantity": "Quantità",
+      "unitPrice": "Prezzo unitario",
+      "amount": "Importo",
+      "adjustment": "Rettifica in corso di periodo",
+      "prorated": "Proporzionale",
+      "proratedDays": "Proporzionale · {{coveredDays}}/{{periodDays}} giorni",
+      "subtotal": "Subtotale dettaglio licenze"
+    },
     "locationSubtotal": "Subtotale sede",
     "unassignedLocation": "Intero preventivo",
     "monthly": "Mensile",
@@ -69,7 +82,8 @@
       "methods": {
         "emailLink": "Link via e-mail",
         "portal": "Portale clienti",
-        "msp": "Registrato dall'MSP"
+        "msp": "Registrato dall'MSP",
+        "external": "Ordine esterno"
       }
     },
     "quoteNumber": "Preventivo n.",
@@ -144,7 +158,29 @@
     "returnBy": "Restituire entro",
     "returnShipTo": "Spedire il reso a",
     "yes": "Sì",
-    "no": "No"
+    "no": "No",
+    "worksheet": {
+      "ticketNumber": "Ticket n.",
+      "customer": "Cliente",
+      "assetTag": "Tag asset",
+      "serial": "Numero di serie",
+      "custodyLocation": "Luogo di custodia",
+      "nextAction": "Prossima azione",
+      "assetSpecifications": "Specifiche dell'asset",
+      "ticketDetails": "Dettagli del ticket",
+      "imageNotIncluded": "[Immagine non inclusa]",
+      "imageNotIncludedNamed": "[Immagine non inclusa: {{name}}]",
+      "assetName": "Nome",
+      "make": "Marca",
+      "model": "Modello",
+      "os": "Sistema operativo",
+      "cpu": "Processore",
+      "ram": "Memoria RAM",
+      "storage": "Archiviazione",
+      "cpuCoreCount_one": "{{count}} core",
+      "cpuCoreCount_other": "{{count}} core",
+      "cpuCoreCount_many": "{{count}} core"
+    }
   },
   "errors": {
     "permissions": {
@@ -185,6 +221,9 @@
       "typeNotAllowed": "Questo tipo di file non è consentito.",
       "contentMismatch": "Il contenuto di questo file non corrisponde al suo tipo di file, quindi non è stato caricato. Verificare di aver scelto il file corretto.",
       "sessionRequired": "Per caricare documenti è necessaria la sessione. Effettuare di nuovo l’accesso."
+    },
+    "productImage": {
+      "notAnImage": "Solo un'immagine JPEG, PNG o un'altra immagine leggibile può essere l'immagine del prodotto."
     }
   },
   "time": {

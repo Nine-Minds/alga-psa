@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
+import type { IUser } from '@alga-psa/types';
+import { associateCopiedTaskDescriptionImages } from '../../../../lib/taskDescriptionUploadSession';
 import { v4 as uuidv4 } from 'uuid';
 import { generateKeyBetween } from 'fractional-indexing';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
 import { tenantDb } from '@alga-psa/db';
+import { projectUpdateWithCompletion } from '../../../../lib/projects/projectCompletion';
 import {
   BuiltinAuthorizationKernelProvider,
   BundleAuthorizationKernelProvider,
@@ -1316,6 +1319,10 @@ export function registerProjectActions(): void {
       if (taskColumns.has('priority_id')) taskPayload.priority_id = input.priority_id ?? null;
 
       await tenantScopedTable(tx, 'project_tasks').insert(taskPayload);
+      const descriptionActor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+      await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, descriptionActor, taskId, {
+        description: input.description,
+      });
 
       if (input.link_ticket_id) {
         await tenantScopedTable(tx, 'project_ticket_links').insert({
@@ -1959,7 +1966,7 @@ export function registerProjectActions(): void {
         if (changedFields.length > 0) {
           await tenantScopedTable(tx, 'projects')
             .where('project_id', input.project_id)
-            .update({ ...patch, updated_at: nowIso });
+            .update(await projectUpdateWithCompletion(tx.trx, tx.tenantId, input.project_id, { ...patch, updated_at: nowIso }));
 
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:projects.update',
@@ -2078,7 +2085,21 @@ export function registerProjectActions(): void {
 
         const patch: Record<string, unknown> = {};
         if (input.patch.task_name !== undefined && taskColumns.has('task_name')) patch.task_name = input.patch.task_name;
-        if (input.patch.description !== undefined && taskColumns.has('description')) patch.description = input.patch.description;
+        if (input.patch.description !== undefined && taskColumns.has('description')) {
+          patch.description = input.patch.description;
+          // An unchanged projection must retain image placement and editor props.
+          if (taskColumns.has('description_rich_text') && input.patch.description !== task.description) {
+            patch.description_rich_text = null;
+          }
+        }
+
+        if (input.patch.description !== undefined) {
+          const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+          await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, input.task_id, {
+            description: input.patch.description,
+            description_rich_text: patch.description_rich_text === null ? null : task.description_rich_text as string | null | undefined,
+          }, 'task', task as { description?: string | null; description_rich_text?: string | null });
+        }
 
         const changedFields = Object.keys(patch).filter((key) => String(task[key] ?? null) !== String(patch[key] ?? null));
         const nowIso = new Date().toISOString();
@@ -2452,6 +2473,11 @@ export function registerProjectActions(): void {
         if (taskColumns.has('order_key') && orderKey) copiedTaskRow.order_key = orderKey;
 
         await tenantScopedTable(tx, 'project_tasks').insert(copiedTaskRow);
+        const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+        await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, copiedTaskId, {
+          description: sourceTaskRow.description,
+          description_rich_text: sourceTaskRow.description_rich_text,
+        });
 
         let copiedChecklistCount = 0;
         if (input.copy_checklist) {

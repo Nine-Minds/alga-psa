@@ -3,24 +3,32 @@ import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
 import { getEntraProviderAdapter } from '../providers';
 import { getActiveEntraPartnerConnection } from '../connectionRepository';
-import { filterEntraUsersForManagedTenant } from '../settingsService';
+import type { EntraDirectorySnapshot } from '../snapshot/types';
 import type { EntraUserFilterConfig } from './userFilterConfig';
-import { DEACTIVATABLE_EXCLUSION_REASONS } from './userFilterPipeline';
 import { excludeSharedMailboxEntraIdentities } from './disableHandler';
 import {
   executeEntraSync,
   type EntraSyncPreviewBucket,
   type EntraSyncPreviewIdentity,
 } from './syncEngine';
+import {
+  createEmptyEntraCoManagedSeatConsequenceSummary,
+  type EntraCoManagedSeatConsequenceSummary,
+} from './coManagedSeatTransitionEffect';
+import {
+  loadManagedDirectorySyncContextWithDb,
+  planDirectorySyncTransitions,
+  selectClientSyncPlanSlice,
+} from './syncPlanner';
 
 /**
- * The preflight: run the sync against the directory, decide what it would do to
- * every identity, and write nothing but the audit row saying a preview happened.
+ * The preflight: collect one coherent directory snapshot across all active sibling
+ * mappings, resolve directory ownership once via the shared sync planner, execute
+ * the targeted client's slice with writes disabled, and write nothing but the audit
+ * row saying a preview happened.
  *
- * It goes through executeEntraSync with dryRun set rather than reimplementing
- * the classification, so the preview cannot drift from the sync it previews —
- * a preflight whose counts disagree with the run that follows is worse than no
- * preflight at all.
+ * It goes through the exact same planner and `executeEntraSync({ dryRun: true })`
+ * as real sync runs so the preview cannot drift from the sync it previews.
  */
 
 export const ENTRA_PREVIEW_BUCKETS: readonly EntraSyncPreviewBucket[] = [
@@ -56,6 +64,7 @@ export interface EntraPreflightResult {
     inactivated: number;
   };
   buckets: EntraPreflightBucket[];
+  coManagedSeatConsequences: EntraCoManagedSeatConsequenceSummary;
 }
 
 const DEFAULT_SAMPLE_LIMIT = 25;
@@ -70,46 +79,6 @@ function bucketize(
       bucket,
       count: matching.length,
       samples: matching.slice(0, sampleLimit),
-    };
-  });
-}
-
-async function loadMappingForPreflight(
-  tenantId: string,
-  params: { managedTenantId?: string | null; clientId?: string | null }
-): Promise<{ managedTenantId: string; clientId: string; entraTenantId: string } | null> {
-  return runWithTenant(tenantId, async () => {
-    const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenantId);
-
-    const query = db.table('entra_client_tenant_mappings as m')
-      .where({
-        'm.is_active': true,
-        'm.mapping_state': 'mapped',
-      })
-      .select({
-        managed_tenant_id: 'm.managed_tenant_id',
-        client_id: 'm.client_id',
-        entra_tenant_id: 't.entra_tenant_id',
-      });
-    db.tenantJoin(query, 'entra_managed_tenants as t', 'm.managed_tenant_id', 't.managed_tenant_id');
-
-    if (params.managedTenantId) {
-      query.andWhere('m.managed_tenant_id', params.managedTenantId);
-    }
-    if (params.clientId) {
-      query.andWhere('m.client_id', params.clientId);
-    }
-
-    const row = await query.first();
-    if (!row?.managed_tenant_id || !row?.client_id) {
-      return null;
-    }
-
-    return {
-      managedTenantId: String(row.managed_tenant_id),
-      clientId: String(row.client_id),
-      entraTenantId: String(row.entra_tenant_id),
     };
   });
 }
@@ -174,97 +143,157 @@ export async function runEntraPreflight(params: {
    */
   fieldSyncConfigOverride?: Record<string, unknown> | null;
   userFilterConfigOverride?: EntraUserFilterConfig | null;
+  /** Optional pre-collected snapshot for deterministic testing/replays. */
+  snapshotOverride?: EntraDirectorySnapshot | null;
 }): Promise<EntraPreflightResult> {
-  const mapping = await loadMappingForPreflight(params.tenantId, {
-    managedTenantId: params.managedTenantId,
-    clientId: params.clientId,
+  const context = await runWithTenant(params.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return loadManagedDirectorySyncContextWithDb(knex, {
+      tenantId: params.tenantId,
+      managedTenantId: params.managedTenantId,
+      clientId: params.clientId,
+      userFilterConfigOverride: params.userFilterConfigOverride ?? null,
+    });
   });
 
-  if (!mapping) {
+  if (!context) {
     throw new Error('No confirmed mapping matches the requested preflight scope.');
   }
 
-  const connection = await getActiveEntraPartnerConnection(params.tenantId);
-  if (!connection?.connection_type) {
-    throw new Error('No active Entra connection exists for this tenant.');
+  let snapshot = params.snapshotOverride ?? null;
+  if (!snapshot) {
+    const connection = await getActiveEntraPartnerConnection(params.tenantId);
+    if (!connection?.connection_type) {
+      throw new Error('No active Entra connection exists for this tenant.');
+    }
+
+    const adapter = getEntraProviderAdapter(connection.connection_type);
+    snapshot = await adapter.collectDirectorySnapshot({
+      tenant: params.tenantId,
+      managedTenantId: context.managedTenantId,
+      entraTenantId: context.entraTenantId,
+      siblingMappings: context.mappings.map((mapping) => ({
+        mappingId: mapping.mappingId,
+        clientId: mapping.clientId,
+        partitionCriteria: mapping.resolverPartitionCriteria,
+      })),
+      includeGroupIds: context.effectiveFilterConfig.includeGroupIds,
+      excludeGroupIds: context.effectiveFilterConfig.excludeGroupIds,
+      includeGroupCatalog: false,
+      includeSharedMailboxes: true,
+    });
   }
 
-  const adapter = getEntraProviderAdapter(connection.connection_type);
-  const users = await adapter.listUsersForTenant({
-    tenant: params.tenantId,
-    managedTenantId: mapping.entraTenantId,
+  const plan = planDirectorySyncTransitions({
+    tenantId: context.tenantId,
+    managedTenantId: context.managedTenantId,
+    entraTenantId: context.entraTenantId,
+    snapshot,
+    mappings: context.mappings,
+    effectiveFilterConfig: context.effectiveFilterConfig,
+    priorLinks: context.priorLinks,
+    openConflictObjectIds: context.openConflictObjectIds,
   });
-  const filtered = await filterEntraUsersForManagedTenant({ tenant: params.tenantId, managedTenantId: mapping.managedTenantId, entraTenantId: mapping.entraTenantId, adapter, users, configOverride: params.userFilterConfigOverride ?? undefined });
 
-  const fieldSyncConfig = params.fieldSyncConfigOverride
-    ? params.fieldSyncConfigOverride
-    : await runWithTenant(params.tenantId, async () => {
-      const { knex } = await createTenantKnex();
-      const row = await tenantDb(knex, params.tenantId).table('entra_sync_settings')
-        .first(['field_sync_config']);
-      const raw = row?.field_sync_config;
-      return raw && typeof raw === 'object' && !Array.isArray(raw)
-        ? (raw as Record<string, unknown>)
-        : {};
-    });
+  const slice = selectClientSyncPlanSlice(plan, params.clientId);
+  if (!slice) {
+    throw new Error('No confirmed mapping matches the requested preflight scope.');
+  }
 
-  const disabledCandidates = filtered.excluded
-    .filter((entry) => entry.reason === 'account_disabled')
-    .map((entry) => ({
-      entraTenantId: entry.user.entraTenantId,
-      entraObjectId: entry.user.entraObjectId,
-      displayName: entry.user.displayName,
-      email: entry.user.email,
-      userPrincipalName: entry.user.userPrincipalName,
-    }));
-  const disabledIdentities = filtered.sharedMailboxIds === null
-    ? await excludeSharedMailboxEntraIdentities(params.tenantId, disabledCandidates)
-    : disabledCandidates;
-  const excludedIdentities = filtered.deactivateExcludedContacts ? filtered.excluded
-    .filter((entry) => DEACTIVATABLE_EXCLUSION_REASONS.includes(entry.reason as typeof DEACTIVATABLE_EXCLUSION_REASONS[number]))
-    .map(({ user, reason }) => ({ reason, entraTenantId: user.entraTenantId, entraObjectId: user.entraObjectId, displayName: user.displayName, email: user.email, userPrincipalName: user.userPrincipalName })) : [];
-  const excludedByReason = filtered.excluded.reduce<Record<string, number>>((counts, entry) => { counts[entry.reason] = (counts[entry.reason] || 0) + 1; return counts; }, {});
+  const fieldSyncConfig = params.fieldSyncConfigOverride ?? context.fieldSyncConfig;
 
+  const disabledIdentities =
+    !plan.sharedMailboxDetectionKnown && slice.disabledIdentities.length > 0
+      ? await excludeSharedMailboxEntraIdentities(
+          params.tenantId,
+          slice.mapping.clientId,
+          slice.disabledIdentities
+        )
+      : slice.disabledIdentities;
+
+  const allowedDisabledIds = new Set(disabledIdentities.map((item) => item.entraObjectId));
+  const filteredDepartureTransitions = slice.departureTransitions.filter(
+    (transition) =>
+      transition.departureReason !== 'disabled' ||
+      allowedDisabledIds.has(transition.identity.entraObjectId)
+  );
+
+  const userTransitions = slice.transitions.filter(
+    (transition) => transition.kind === 'join' || transition.kind === 'same_owner'
+  );
+
+  // Dry run purity: never writes to contacts, entra_contact_links,
+  // entra_contact_link_transitions, entra_contact_reconciliation_queue,
+  // entra_legacy_co_managed_seat_reviews, or portal tables.
   const result = await executeEntraSync({
     tenantId: params.tenantId,
-    clientId: mapping.clientId,
-    managedTenantId: mapping.managedTenantId,
-    users: filtered.included,
+    clientId: slice.mapping.clientId,
+    managedTenantId: plan.managedTenantId,
+    mappingId: slice.mapping.mappingId,
+    expectedMappingRevision: slice.mapping.revision,
+    expectedSiblingMappings: plan.expectedSiblingMappings,
+    users: slice.users,
+    userTransitions,
+    returnTransitions: slice.returnTransitions,
+    exclusionTransitions: slice.exclusionTransitions,
+    departureTransitions: filteredDepartureTransitions,
+    transfersIn: slice.transfersIn,
+    transfersOut: slice.transfersOut,
+    snapshotId: plan.snapshotId,
+    snapshotRevision: plan.snapshotRevision,
     fieldSyncConfig,
     dryRun: true,
     disabledIdentities,
-    excludedIdentities,
-    deactivateExcludedContacts: filtered.deactivateExcludedContacts,
-    enabledSourceUserCount: users.filter((user) => user.accountEnabled && user.mailboxKind !== 'shared').length,
-    entraTenantId: mapping.entraTenantId,
+    deletedIdentities: slice.deletedIdentities,
+    excludedIdentities: slice.excludedIdentities,
+    deactivateExcludedContacts: slice.deactivateExcludedContacts,
+    heldConflicts: slice.heldConflicts,
+    deferredIdentities: slice.deferredIdentities,
+    enabledSourceUserCount: plan.enabledSourceUserCount,
+    directoryEligibleUserCount: plan.directoryEligibleUserCount,
+    entraTenantId: plan.entraTenantId,
   });
 
   const preview = result.preview || [];
   const runId = await recordPreflightRun({
     tenantId: params.tenantId,
-    managedTenantId: mapping.managedTenantId,
-    clientId: mapping.clientId,
+    managedTenantId: plan.managedTenantId,
+    clientId: slice.mapping.clientId,
     userId: params.userId,
     totalIdentities: preview.length,
     counters: result.counters,
   });
 
+  const combinedWarnings = Array.from(
+    new Set([
+      ...(result.warnings || []),
+      ...plan.warnings,
+      ...(plan.unknownFieldCounts.userType > 0
+        ? [
+            `User type data unavailable for ${plan.unknownFieldCounts.userType} users; unknown users were kept.`,
+          ]
+        : []),
+      ...(plan.unknownFieldCounts.assignedLicenseCount > 0
+        ? [
+            `License data unavailable for ${plan.unknownFieldCounts.assignedLicenseCount} users; unknown users were kept.`,
+          ]
+        : []),
+    ])
+  );
+
   return {
     runId,
-    managedTenantId: mapping.managedTenantId,
-    clientId: mapping.clientId,
+    managedTenantId: plan.managedTenantId,
+    clientId: slice.mapping.clientId,
     checkedAt: new Date().toISOString(),
     totalIdentities: preview.length,
-    excludedByReason,
-    unknownFieldCounts: filtered.unknownFieldCounts,
-    warnings: [
-      ...(result.warnings || []),
-      ...(filtered.warnings || []),
-      ...(filtered.unknownFieldCounts.userType > 0 ? [`User type data unavailable for ${filtered.unknownFieldCounts.userType} users; unknown users were kept.`] : []),
-      ...(filtered.unknownFieldCounts.assignedLicenseCount > 0 ? [`License data unavailable for ${filtered.unknownFieldCounts.assignedLicenseCount} users; unknown users were kept.`] : []),
-    ],
+    excludedByReason: plan.excludedByReason,
+    unknownFieldCounts: plan.unknownFieldCounts,
+    warnings: combinedWarnings,
     excludedContactsOutOfScope: result.excludedContactsOutOfScope ?? 0,
     counters: result.counters,
     buckets: bucketize(preview, params.sampleLimit ?? DEFAULT_SAMPLE_LIMIT),
+    coManagedSeatConsequences:
+      result.coManagedSeatConsequences ?? createEmptyEntraCoManagedSeatConsequenceSummary(),
   };
 }

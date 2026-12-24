@@ -91,7 +91,8 @@ describeDb('seat technicians do not consume MSP licences', { shuffle: false }, (
   afterAll(async () => { await db?.destroy(); });
 
   it('adds technicians up to the allocation while the MSP is at its licensed limit, and no licence count moves', async () => {
-    const sponsor = await sponsorAtItsLimit(2);
+    // The pool holds only the allocation's seats, so a full allocation has nothing to draw on.
+    const sponsor = await sponsorAtItsLimit(2, 2);
     const before = await licenceReadings(sponsor);
     expect(before).toMatchObject({ licensedUsers: 2, usage: { limit: 2, used: 2, remaining: 0 }, onboardingUsed: 2,
       pendingInvitations: 0, seatGuard: { ok: false, code: 'LICENSE_LIMIT_REACHED' } });

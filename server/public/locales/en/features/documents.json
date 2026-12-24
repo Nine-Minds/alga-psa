@@ -5,27 +5,27 @@
   },
   "title": "Documents",
   "noDocuments": "No documents attached",
-  "upload": "Upload Document",
+  "upload": "Upload document",
   "download": "Download",
   "remove": "Remove",
   "preview": "Preview",
   "linkDocuments": "Link existing",
-  "editDocument": "Edit Document",
-  "viewDocument": "View Document",
-  "downloadToPlay": "Download to Play",
+  "editDocument": "Edit document",
+  "viewDocument": "View document",
+  "downloadToPlay": "Download to play",
   "delete": "Delete",
   "previewUnavailable": "Preview unavailable",
   "newDocument": "Add document",
   "uploadFile": "Upload file",
-  "deleteTitle": "Delete Document",
+  "deleteTitle": "Delete document",
   "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
-  "deleteVideoTitle": "Delete Video",
+  "deleteVideoTitle": "Delete video",
   "deleteVideoMessage": "Are you sure you want to delete the video \"{{name}}\"? This action cannot be undone.",
-  "removeTitle": "Remove Document",
+  "removeTitle": "Remove document",
   "removeMessage": "Are you sure you want to remove \"{{name}}\" from this item? The document will still be available in the document library.",
-  "removeVideoTitle": "Remove Video",
+  "removeVideoTitle": "Remove video",
   "removeVideoMessage": "Are you sure you want to remove the video \"{{name}}\" from this item? The file will remain available in the document library.",
-  "downloadFile": "Download File",
+  "downloadFile": "Download file",
   "videoUnsupported": "Video format ({{mimeType}}) not supported for browser playback",
   "videoTagUnsupported": "Your browser does not support the video tag.",
   "unnamed": "Untitled",
@@ -82,9 +82,9 @@
   "bulkActions": {
     "selected_one": "{{count}} document selected",
     "selected_other": "{{count}} documents selected",
-    "moveToFolder": "Move to Folder",
-    "deleteSelected": "Delete Selected",
-    "clearSelection": "Clear Selection"
+    "moveToFolder": "Move to folder",
+    "deleteSelected": "Delete selected",
+    "clearSelection": "Clear selection"
   },
   "prompts": {
     "confirmBulkDelete_one": "Are you sure you want to delete {{count}} document?",
@@ -94,14 +94,14 @@
     "perPage": "{{count}} per page"
   },
   "folderSelector": {
-    "defaultTitle": "Select Destination Folder",
+    "defaultTitle": "Select destination folder",
     "defaultDescription": "Choose where to save this document",
-    "newDocumentTitle": "Select Folder for New Document",
+    "newDocumentTitle": "Select folder for new document",
     "newDocumentDescription": "Choose where to save this new document",
-    "moveTitle": "Move Document",
+    "moveTitle": "Move document",
     "moveDescriptionWithName": "Select destination folder for \"{{name}}\"",
     "moveDescription": "Select destination folder",
-    "bulkMoveTitle": "Move Selected Documents",
+    "bulkMoveTitle": "Move selected documents",
     "bulkMoveDescription_one": "Select destination folder for {{count}} document",
     "bulkMoveDescription_other": "Select destination folder for {{count}} documents",
     "errors": {
@@ -110,30 +110,30 @@
       "createFailed": "Failed to create folder"
     },
     "creating": "Creating...",
-    "createButton": "Create Folder",
-    "newFolderButton": "New Folder",
+    "createButton": "Create folder",
+    "newFolderButton": "New folder",
     "parentLabel": "Parent folder: {{folder}}",
     "rootLabel": "/ (Root)",
     "namePlaceholder": "Enter folder name",
     "loading": "Loading folders...",
-    "rootOption": "Root (No folder)",
+    "rootOption": "Root (no folder)",
     "empty": "No folders available. Documents will be saved to root."
   },
   "filters": {
-    "searchLabel": "Search Documents",
+    "searchLabel": "Search documents",
     "searchPlaceholder": "Search by document name...",
-    "typeLabel": "Document Type",
-    "entityTypeLabel": "Associated Entity Type",
-    "uploadedByLabel": "Uploaded By",
-    "uploadedByPlaceholder": "All Users",
-    "updatedStartLabel": "Updated Date Start",
-    "updatedEndLabel": "Updated Date End",
+    "typeLabel": "Document type",
+    "entityTypeLabel": "Associated entity type",
+    "uploadedByLabel": "Uploaded by",
+    "uploadedByPlaceholder": "All users",
+    "updatedStartLabel": "Updated date start",
+    "updatedEndLabel": "Updated date end",
     "startDatePlaceholder": "Select start date",
     "endDatePlaceholder": "Select end date",
-    "sortByLabel": "Sort By",
-    "clear": "Clear Filters",
+    "sortByLabel": "Sort by",
+    "clear": "Clear filters",
     "typeOptions": {
-      "all": "All Document Types",
+      "all": "All document types",
       "pdf": "PDF",
       "image": "Images",
       "text": "Documents",
@@ -144,7 +144,7 @@
       "updated_at": "Date",
       "document_name": "Document name",
       "file_size": "File size",
-      "created_by_full_name": "Created By"
+      "created_by_full_name": "Created by"
     },
     "sortOrder": {
       "default": {
@@ -156,12 +156,12 @@
         "desc": "Show Z-A"
       },
       "updated_at": {
-        "asc": "Show Oldest First",
-        "desc": "Show Newest First"
+        "asc": "Show oldest first",
+        "desc": "Show newest first"
       },
       "file_size": {
-        "asc": "Show Smallest First",
-        "desc": "Show Largest First"
+        "asc": "Show smallest first",
+        "desc": "Show largest first"
       },
       "created_by_full_name": {
         "asc": "Show A-Z",
@@ -170,27 +170,26 @@
     }
   },
   "selector": {
-    "title": "Select Documents",
-    "reflectionLabel": "Document Selector",
+    "title": "Select documents",
+    "reflectionLabel": "Document selector",
     "searchPlaceholder": "Search documents...",
     "foldersLabel": "Folders",
     "folderHint": "in folder \"{{folder}}\"",
-    "saving": "Saving...",
-    "selectDocument": "Select Document",
-    "associateSelected": "Associate Selected",
+    "selectDocument": "Select document",
+    "associateSelected": "Associate selected",
     "errors": {
       "configuration": "Configuration error: Missing entity information",
       "invalidData": "Invalid document data received",
       "load": "Failed to load documents",
       "save": "Failed to save document selection"
     },
-    "configErrorTitle": "Configuration Error",
+    "configErrorTitle": "Configuration error",
     "configErrorMessage": "Missing required configuration. Please contact support."
   },
   "uploadSection": {
-    "reflectionLabel": "Document Upload",
+    "reflectionLabel": "Document upload",
     "dragDrop": "Drag and drop your file here, or",
-    "browse": "Browse Files",
+    "browse": "Browse files",
     "uploading": "Uploading...",
     "error": "Failed to upload document",
     "fileError": "Failed to upload file"
@@ -205,12 +204,12 @@
     "loading": "Loading folders...",
     "title": "Folders",
     "collapse": "Collapse folders",
-    "allDocuments": "All Documents",
+    "allDocuments": "All documents",
     "show": "Show folders"
   },
   "folderManager": {
-    "title": "Create New Folder",
-    "nameLabel": "Folder Name",
+    "title": "Create new folder",
+    "nameLabel": "Folder name",
     "namePlaceholder": "Enter folder name",
     "willCreateIn": "Will be created in: {{folder}}"
   },
@@ -233,17 +232,16 @@
     "exportFailed": "PDF export failed. Try Markdown instead."
   },
   "kb": {
-    "title": "Knowledge Base",
+    "title": "Knowledge base",
     "subtitle": "Find answers to common questions and how-to guides",
     "categories": "Categories",
-    "allArticles": "All Articles",
+    "allArticles": "All articles",
     "searchPlaceholder": "Search articles...",
     "articleCount": "{{count}} articles",
     "noArticles": "No articles found",
     "loadError": "Failed to load articles. Please try again.",
     "noContent": "No content available",
     "articleNotFound": "Article not found",
-    "backToArticles": "Back to Articles",
     "views": "views",
     "wasHelpful": "Was this article helpful?",
     "yes": "Yes",
@@ -267,7 +265,7 @@
   "shared": {
     "statusLabels": {
       "draft": "Draft",
-      "review": "In Review",
+      "review": "In review",
       "published": "Published",
       "archived": "Archived"
     },
@@ -277,7 +275,7 @@
       "public": "Public"
     },
     "typeLabels": {
-      "how_to": "How-To",
+      "how_to": "How-to",
       "faq": "FAQ",
       "troubleshooting": "Troubleshooting",
       "reference": "Reference"
@@ -303,10 +301,8 @@
     "pageOf": "Page {{current}} of {{total}}",
     "previous": "Previous"
   },
-  "ticketDocuments": "Ticket Documents",
+  "ticketDocuments": "Ticket documents",
   "actions": {
-    "save": "Save",
-    "saving": "Saving...",
     "cancel": "Cancel",
     "markdown": "Markdown",
     "print": "Print",
@@ -316,7 +312,7 @@
   },
   "card": {
     "noDate": "No date",
-    "reflectionLabel": "Document Card"
+    "reflectionLabel": "Document card"
   },
   "editor": {
     "loading": "Loading...",
@@ -344,8 +340,8 @@
       "code": "Code",
       "heading1": "Heading 1",
       "heading2": "Heading 2",
-      "bulletList": "Bullet List",
-      "orderedList": "Ordered List",
+      "bulletList": "Bullet list",
+      "orderedList": "Ordered list",
       "quote": "Quote",
       "link": "Link",
       "image": "Insert image",
@@ -361,22 +357,22 @@
   },
   "form": {
     "errorsHeading": "Please fix the following errors:",
-    "submit": "Create Document",
+    "submit": "Create document",
     "fields": {
-      "documentName": "Document Name *",
-      "documentType": "Document Type *",
+      "documentName": "Document name *",
+      "documentType": "Document type *",
       "userId": "User ID *",
-      "contactNameId": "Contact Name ID",
+      "contactNameId": "Contact name ID",
       "clientId": "Client ID",
       "ticketId": "Ticket ID",
-      "orderNumber": "Order Number *",
+      "orderNumber": "Order number *",
       "content": "Content *"
     }
   },
   "previewPane": {
     "loading": "Loading preview...",
-    "pdfDocument": "PDF Document",
-    "videoFile": "Video File",
+    "pdfDocument": "PDF document",
+    "videoFile": "Video file",
     "notAvailable": "Preview not available",
     "altPdf": "Preview of {{name}}",
     "altVideoThumbnail": "Thumbnail of {{name}}",
@@ -384,7 +380,7 @@
     "pageCount_other": "{{count}} pages"
   },
   "skeleton": {
-    "cardLabel": "Document Skeleton Card"
+    "cardLabel": "Document skeleton card"
   },
   "fallbackUserName": "User",
   "selectOrCreate": "Select a document or create a new one.",
@@ -393,7 +389,7 @@
     "list": "List"
   },
   "unsavedChanges": {
-    "title": "Unsaved Changes",
+    "title": "Unsaved changes",
     "message": "Are you sure you want to cancel? Any unsaved changes will be lost.",
     "confirm": "Discard changes",
     "cancel": "Continue editing"

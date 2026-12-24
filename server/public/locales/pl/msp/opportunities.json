@@ -3,9 +3,7 @@
     "back": "Powrót",
     "cancel": "Anuluj",
     "delete": "Usuń",
-    "edit": "Edytuj",
-    "save": "Zapisz",
-    "saveChanges": "Zapisz zmiany"
+    "edit": "Edytuj"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Załącz dokument",
-      "backToList": "Wróć do szans sprzedaży",
       "confidence": "Twoja pewność siebie",
       "confidenceNote": "Pewność ocenia właściciel. Etap wynika z dowodów. Obie wartości są pokazywane obok siebie i nigdy nie są łączone.",
       "createQuote": "Utwórz wycenę",
@@ -431,7 +428,7 @@
       "assetAging": "Odświeżenie zasobów {{clientName}}",
       "inboundLead": "Możliwość przychodząca {{clientName}}",
       "renewal": "Odnowienie umowy {{contractName}}",
-      "tmConversion": "{{clientName}} Konwersja umowy T&M",
+      "tmConversion": "{{clientName}} konwersja umowy T&M",
       "whitespace": "{{clientName}}: Możliwość {{serviceName}}"
     },
     "suggestions": {
@@ -618,9 +615,24 @@
       "sourcesLoading": "Wczytywanie źródeł…",
       "addSource": "Dodaj źródło",
       "noSourcesAvailable": "Brak innych interakcji i dokumentów w tej szansie",
-      "save": "Zapisz",
       "editEvidence": "Edytuj dowody",
       "addEvidence": "Dodaj dowód"
+    }
+  },
+  "reports": {
+    "title": "Lejek sprzedaży",
+    "csv": {
+      "currency": "Waluta",
+      "stage": "Etap",
+      "byStage": "Według etapu",
+      "openCount": "Otwarte transakcje",
+      "openMrr": "Otwarty MRR",
+      "openOneTime": "Otwarte jednorazowe",
+      "weightedMrr": "Ważony MRR",
+      "weightedOneTime": "Ważone jednorazowe",
+      "closing30dCount": "Zamknięcie w 30 dni",
+      "wonQuarterCount": "Wygrane w tym kwartale",
+      "wonQuarterMrr": "Wygrany MRR w tym kwartale"
     }
   }
 }

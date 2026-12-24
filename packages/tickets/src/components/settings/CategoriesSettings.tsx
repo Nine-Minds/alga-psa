@@ -477,7 +477,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             value={boardFilter}
             onValueChange={setBoardFilter}
             options={[
-              { value: 'all', label: t('settings.categories.allBoards', 'All Boards') },
+              { value: 'all', label: t('settings.categories.allBoards', 'All boards') },
               ...activeBoards.map(ch => ({
                 value: ch.board_id || '',
                 label: ch.board_name || ''
@@ -525,7 +525,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             }} 
             className="bg-primary-500 text-white hover:bg-primary-600"
           >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add Category')}
+            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add category')}
           </Button>
           <Button 
             id="import-categories-button"
@@ -541,7 +541,7 @@ const CategoriesSettings = (): React.JSX.Element => {
               }
             }}
           >
-            {t('settings.categories.importStandardCategories', 'Import from Standard Categories')}
+            {t('settings.categories.importStandardCategories', 'Import from standard categories')}
           </Button>
           <Button id="copy-categories-button" variant="outline" onClick={() => { resetCopyDialog(); setShowCopyDialog(true); }}>
             {t('settings.categories.copyToBoard', 'Copy categories to another board')}
@@ -652,7 +652,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             setFormData({ category_name: '', display_order: 0, board_id: '', parent_category: '' });
             setError(null);
           }}
-          title={t('settings.categories.editTitle', 'Edit Category')}
+          title={t('settings.categories.editTitle', 'Edit category')}
           footer={editFooter}
         >
           <DialogContent>
@@ -663,7 +663,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </Alert>
               )}
               <div>
-                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category Name *')}</Label>
+                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category name *')}</Label>
                 <Input
                   id="category_name"
                   value={formData.category_name}
@@ -698,7 +698,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </>
               )}
               <div>
-                <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display Order')}</Label>
+                <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display order')}</Label>
                 <Input
                   id="display_order"
                   type="number"
@@ -736,7 +736,7 @@ const CategoriesSettings = (): React.JSX.Element => {
               onClick={handleImport}
               disabled={selectedImportCategories.length === 0 || !importTargetBoard}
             >
-              {t('settings.categories.importSelected', 'Import Selected')}
+              {t('settings.categories.importSelected', 'Import selected')}
             </Button>
           </div>
         );
@@ -748,7 +748,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           setSelectedImportCategories([]);
           setImportTargetBoard('');
         }}
-        title={t('settings.categories.importTitle', 'Import Standard Categories')}
+        title={t('settings.categories.importTitle', 'Import standard categories')}
         className="max-w-3xl"
         footer={importFooter}
       >
@@ -763,7 +763,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </p>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target Board *')}</label>
+                  <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target board *')}</label>
                   <CustomSelect
                     value={importTargetBoard}
                     onValueChange={setImportTargetBoard}
@@ -927,7 +927,7 @@ const CategoriesSettings = (): React.JSX.Element => {
               {t('actions.cancel', 'Cancel')}
             </Button>
             <Button id="import-categories-with-resolutions" onClick={handleImport}>
-              {t('settings.categories.importWithResolutions', 'Import With Resolutions')}
+              {t('settings.categories.importWithResolutions', 'Import with resolutions')}
             </Button>
           </div>
         );
@@ -938,7 +938,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           setImportConflicts([]);
           setConflictResolutions({});
         }}
-        title={t('settings.categories.conflictsTitle', 'Resolve Import Conflicts')}
+        title={t('settings.categories.conflictsTitle', 'Resolve import conflicts')}
         footer={conflictFooter}
       >
         <DialogContent>

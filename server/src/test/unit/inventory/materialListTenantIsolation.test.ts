@@ -49,7 +49,16 @@ describe('material list tenant isolation', () => {
     expect(sql).toContain('left join "product_inventory_settings" as "pis" on "m"."service_id" = "pis"."service_id" and "pis"."tenant" = "m"."tenant"');
     // Citus rejects the correlated EXISTS unless the subquery binds the tenant literally.
     expect(sql).toMatch(/WHERE sm\.tenant = \? AND sm\.tenant = m\.tenant AND sm\.source_doc_type = \?/);
-    expect(bindings).toEqual(['tenant-1', sourceType, 'tenant-1', 'parent-1']);
+    if (type === 'ticket') {
+      // The delivered-asset ownership lookup is a second correlated subquery; it must be pinned
+      // to the tenant shard the same way, and joins stock_units/assets within that tenant.
+      expect(sql).toContain('left join "contracts" as "ctr" on "m"."contract_id" = "ctr"."contract_id" and "ctr"."tenant" = "m"."tenant"');
+      expect(sql).toMatch(/JOIN stock_units su ON su\.tenant = sm\.tenant AND su\.unit_id = sm\.unit_id\s+JOIN assets a ON a\.tenant = su\.tenant AND a\.asset_id = su\.asset_id\s+WHERE sm\.tenant = \? AND sm\.tenant = m\.tenant AND sm\.source_doc_type = \?\s+AND sm\.source_doc_id = m\."ticket_material_id" AND sm\.movement_type = 'consume'/);
+      expect(bindings).toEqual(['tenant-1', sourceType, 'tenant-1', sourceType, 'tenant-1', 'parent-1']);
+    } else {
+      expect(sql).not.toContain('asset_ownership');
+      expect(bindings).toEqual(['tenant-1', sourceType, 'tenant-1', 'parent-1']);
+    }
     if (type === 'project') {
       expect(sql).toContain('left join "project_staging_lines" as "psl" on "m"."project_material_id" = "psl"."project_material_id" and "psl"."tenant" = "m"."tenant"');
     }

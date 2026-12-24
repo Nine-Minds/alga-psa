@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -101,14 +102,19 @@ export default function TicketChargeEditDialog({
   };
   return (
     <Dialog id={id} isOpen onClose={() => { if (!saving) onClose(); }} title={t('chargeEdit.title')} className="max-w-md"
-      footer={<div className="flex justify-end gap-2">
-        <Button id={`${id}-cancel-button`} variant="outline" disabled={saving} onClick={onClose}>{t('actions.cancel')}</Button>
-        <Button id={`${id}-save-button`} type="button" disabled={saving || !valid || !contractSelection.canSubmit}
-          onClick={() => {
-            const form = document.getElementById(`${id}-form`);
-            if (form instanceof HTMLFormElement) form.requestSubmit();
-          }}>{t('chargeEdit.save')}</Button>
-      </div>}>
+      footer={<FormActions
+        id={id}
+        cancelId={`${id}-cancel-button`}
+        saveId={`${id}-save-button`}
+        mode="edit"
+        isSaving={saving}
+        saveDisabled={!valid || !contractSelection.canSubmit}
+        onCancel={onClose}
+        onSave={() => {
+          const form = document.getElementById(`${id}-form`);
+          if (form instanceof HTMLFormElement) form.requestSubmit();
+        }}
+      />}>
       <DialogContent>
         <form id={`${id}-form`} onSubmit={(event) => void save(event)}
           onKeyDown={(event) => {

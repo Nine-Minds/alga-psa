@@ -306,7 +306,7 @@ const TransformsWorkspace: React.FC<Props> = ({
       ? {
         search: t('documentTemplates.editor.preview.searchDocuments', { defaultValue: 'Search sales orders...' }),
         empty: t('documentTemplates.editor.preview.noDocumentsFound', { defaultValue: 'No sales orders found.' }),
-        select: t('documentTemplates.editor.preview.selectDocument', { defaultValue: 'Select Sales Order' }),
+        select: t('documentTemplates.editor.preview.selectDocument', { defaultValue: 'Select sales order' }),
         loading: t('designer.workspace.preview.loadingDocumentDetails', { defaultValue: 'Loading document details...' }),
       }
       : {

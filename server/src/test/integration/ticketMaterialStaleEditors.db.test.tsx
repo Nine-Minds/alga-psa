@@ -113,7 +113,7 @@ it('preserves attribution while the ticket client changes, then offers only cont
   await db('tickets').where({ tenant, ticket_id: ticket }).update({ client_id: otherClient });
   const editor = within(view.container);
   fireEvent.change(editor.getByLabelText('fixedFeeServices.description'), { target: { value: 'Changed ticket, same attribution' } });
-  fireEvent.click(editor.getByRole('button', { name: 'chargeEdit.save' }));
+  fireEvent.click(editor.getByRole('button', { name: 'actions.saveChanges' }));
   await waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
     .toMatchObject({ description: 'Changed ticket, same attribution', client_id: client, billing_mode: 'contract_covered', rate: '0', contract_id: contract });
@@ -128,7 +128,7 @@ it('preserves attribution while the ticket client changes, then offers only cont
   const refused = await updateTicketMaterial(snapshot.ticket_material_id, { quantity: 1, description: 'Foreign attachment', contract_id: otherContract });
   expect(refused).toHaveProperty('messageKey', 'features/tickets:errors.material.contractUnavailable');
   fireEvent.change(controls.getByLabelText('materials.contract'), { target: { value: replacementContract } });
-  fireEvent.click(controls.getByRole('button', { name: 'chargeEdit.save' }));
+  fireEvent.click(controls.getByRole('button', { name: 'actions.saveChanges' }));
   await waitFor(() => expect(closed).toHaveBeenCalledTimes(2));
   expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
     .toMatchObject({ client_id: client, contract_id: replacementContract, billing_mode: 'contract_covered', rate: '0' });
@@ -150,7 +150,7 @@ it.each(['pending', 'thrown', 'message', 'permission'])('persists quantity and d
   if (outcome !== 'pending') await controls.findByText('materials.contractsLoadError');
   fireEvent.change(controls.getByLabelText('fixedFeeServices.description'), { target: { value: 'Empty coverage retained' } });
   fireEvent.change(controls.getByLabelText('fixedFeeServices.quantity'), { target: { value: '2' } });
-  fireEvent.click(controls.getByRole('button', { name: 'chargeEdit.save' }));
+  fireEvent.click(controls.getByRole('button', { name: 'actions.saveChanges' }));
   await waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(await db('ticket_materials').where({ tenant, ticket_material_id: snapshot.ticket_material_id }).first())
     .toMatchObject({ description: 'Empty coverage retained', quantity: 2, billing_mode: 'contract_covered', rate: '0', contract_id: null });
@@ -192,12 +192,12 @@ it.each([
       await waitFor(() => expect((newer.getByLabelText('materials.contract') as HTMLSelectElement).disabled).toBe(false));
       fireEvent.change(newer.getByLabelText('materials.contract'), { target: { value: clear ? '__none__' : replacementContract } });
     }
-    fireEvent.click(newer.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(newer.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(newClosed).toHaveBeenCalledOnce());
     const billing = { billing_mode: mode, rate: String(rate), contract_id: mode === 'contract_covered' && !clear ? replacementContract : null };
     expect(await db('ticket_materials').where({ tenant, ticket_material_id: material }).first()).toMatchObject(billing);
     fireEvent.change(older.getByLabelText('fixedFeeServices.description'), { target: { value: 'Description from stale editor' } });
-    fireEvent.click(older.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(older.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(oldClosed).toHaveBeenCalledOnce());
     expect(await db('ticket_materials').where({ tenant, ticket_material_id: material }).first()).toMatchObject({
       ...billing, description: 'Description from stale editor', quantity: 1,

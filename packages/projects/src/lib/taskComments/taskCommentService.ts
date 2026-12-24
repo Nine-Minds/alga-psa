@@ -10,6 +10,8 @@
  * Errors with the messages the action-layer mapper already understands.
  */
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { associateTaskCommentDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { getEntityImageUrlsBatch } from '@alga-psa/formatting/avatarUtils';
@@ -99,11 +101,16 @@ async function promoteProjectTaskCommentDrafts(
   actorId: string,
   note: string,
   currentCommentId?: string,
+  previousNote?: string,
 ): Promise<void> {
   const fileIds = [...new Set(Array.from(note.matchAll(COMMENT_UPLOAD_ID), match => match[1].toLowerCase()))];
   if (!fileIds.length) return;
+  const actor = await tenantScopedTable(trx, 'users', tenant).where({ user_id: actorId }).first();
+  if (!actor) throw new Error('Only internal users can comment on tasks');
+  await associateTaskCommentDescriptionImages(trx, tenant, actor, taskId, note, previousNote, () => resolveMeetingDocumentBrowserActor(actor, tenant));
   const rows = await tenantScopedTable(trx, 'comment_attachment_drafts', tenant)
-    .where({ entity_type: 'project_task' }).whereIn('file_id', fileIds)
+    .where({ entity_type: 'project_task' })
+    .where(builder => builder.whereIn('file_id', fileIds).orWhereIn('document_id', fileIds))
     .orderBy('draft_id').forUpdate();
   for (const row of rows) {
     const retainedOnThisComment = row.state === 'attached' && row.comment_id === currentCommentId;
@@ -495,7 +502,7 @@ export async function updateTaskCommentWithDb(
       });
 
     if (typeof updates.note === 'string') {
-      await promoteProjectTaskCommentDrafts(trx, tenant, existingComment.task_id, taskCommentId, userId, updates.note, taskCommentId);
+      await promoteProjectTaskCommentDrafts(trx, tenant, existingComment.task_id, taskCommentId, userId, updates.note, taskCommentId, existingComment.note);
     }
 
     // Get task and project context for notifications

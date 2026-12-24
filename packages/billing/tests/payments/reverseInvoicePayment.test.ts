@@ -586,6 +586,41 @@ describe('listInvoicePayments', () => {
     expect(result[0]).toMatchObject({ source: 'gateway', canReverse: false, blockedReason: 'gateway_refund_required' });
   });
 
+  it('classifies AlgaPay payments as algapay even when pushed to QuickBooks and blocks manual reversal', async () => {
+    seed({
+      payment: {
+        payment_method: 'algapay',
+        reference_number: 'txn_algapay_1',
+        metadata: {
+          origin: 'algapay',
+          algapay_transaction_id: 'txn_algapay_1',
+        },
+      },
+      mapping: {
+        integration_type: 'quickbooks_online',
+        external_entity_id: 'qbo-999',
+        metadata: { pushed: true, origin: 'algapay', sync_token: '0' },
+      },
+    });
+
+    const listed: any = await listInvoicePayments(INVOICE);
+    expect(listed[0]).toMatchObject({
+      source: 'algapay',
+      canReverse: false,
+      requiresAlgaOnly: false,
+      blockedReason: 'gateway_refund_required',
+    });
+
+    const reversed: any = await reverseInvoicePayment({
+      paymentId: PAYMENT,
+      reason: 'Attempted manual reversal of AlgaPay payment',
+    });
+    expect(reversed.messageKey).toBe('msp/invoicing:errors.reversePayment.gatewayRefundRequired');
+    expect(reversed.messageParams).toEqual({ method: 'AlgaPay' });
+    expect(reversed.actionError).toMatch(/AlgaPay/i);
+    expect(payments()).toHaveLength(1);
+  });
+
   it('reports the payment date as the calendar day it is booked on', async () => {
     seed({ payment: { payment_date: new Date('2026-11-19T00:00:00.000Z') } });
 

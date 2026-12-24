@@ -34,7 +34,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ColumnDefinition } from '@alga-psa/types';
+import { BUILT_IN_EXTERNAL_SYSTEMS, type ColumnDefinition } from '@alga-psa/types';
 import type {
   TicketActivityRow,
   TicketTimelineEntry,
@@ -208,10 +208,13 @@ function externalLinkReference(activity: TicketActivityRow, t: TimelineT): strin
   const details = (activity.details ?? {}) as {
     system?: string;
     system_label?: string;
+    system_label_key?: string;
     external_id?: string;
   };
   const system = details.system_label ?? details.system ?? t('activityTimeline.externalSystemFallback', { defaultValue: 'an external system' });
-  return details.external_id ? `${system} #${details.external_id}` : system;
+  const labelKey = details.system_label_key ?? BUILT_IN_EXTERNAL_SYSTEMS.find(item => item.key === details.system)?.labelKey;
+  const label = labelKey ? t(labelKey, { defaultValue: system }) : system;
+  return details.external_id ? `${label} #${details.external_id}` : label;
 }
 
 function notificationSuppressionAnnotation(activity: TicketActivityRow, t: TimelineT): string | undefined {
@@ -539,11 +542,11 @@ const sourceOptions = (t: TimelineT): { value: string; label: string }[] => [
   // 'UI' and 'API' are acronyms, identical in every shipped locale.
   { value: 'ui', label: 'UI' },
   { value: 'api', label: 'API' },
-  { value: 'client_portal', label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client Portal' }) },
-  { value: 'inbound_email', label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound Email' }) },
+  { value: 'client_portal', label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client portal' }) },
+  { value: 'inbound_email', label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound email' }) },
   { value: 'workflow', label: t('activityTimeline.filters.sources.workflow', { defaultValue: 'Workflow' }) },
   { value: 'system', label: t('activityTimeline.filters.sources.system', { defaultValue: 'System' }) },
-  { value: 'internal', label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal Note' }) },
+  { value: 'internal', label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal note' }) },
 ];
 
 const actorTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
@@ -567,11 +570,11 @@ function sourceBadge(source: string, t: TimelineT): { label: string; className: 
     // 'UI' and 'API' are acronyms, identical in every shipped locale.
     ui: { label: 'UI', className: 'chip-primary' },
     api: { label: 'API', className: 'chip-secondary' },
-    client_portal: { label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client Portal' }), className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
-    inbound_email: { label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound Email' }), className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+    client_portal: { label: t('activityTimeline.filters.sources.clientPortal', { defaultValue: 'Client portal' }), className: 'bg-blue-50 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300' },
+    inbound_email: { label: t('activityTimeline.filters.sources.inboundEmail', { defaultValue: 'Inbound email' }), className: 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
     workflow: { label: t('activityTimeline.filters.sources.workflow', { defaultValue: 'Workflow' }), className: 'bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300' },
     system: { label: t('activityTimeline.filters.sources.system', { defaultValue: 'System' }), className: 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]' },
-    internal: { label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal Note' }), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
+    internal: { label: t('activityTimeline.filters.sources.internalNote', { defaultValue: 'Internal note' }), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
   };
   return (
     map[source] ?? {

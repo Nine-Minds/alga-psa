@@ -18,6 +18,14 @@ import {
     DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
+import {
+    isSupportedContractCadenceFrequency,
+    ClientCadenceFrequencyNotAllowedError,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/billingClients/recurringAuthoringValidation';
+import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
@@ -533,6 +541,8 @@ export const createCustomContractLine = withAuth(async (
             }
 
             // 1. Validate the input
+            await lockTenantBilling(trx, tenantId);
+            await assertContractClientScope(trx, tenantId, user, contractId);
             if (!input.contract_line_name?.trim()) {
                 throw new ContractLinePresetDomainError('Contract line name is required');
             }
@@ -585,6 +595,11 @@ export const createCustomContractLine = withAuth(async (
             const roundUpToNearest = input.contract_line_type === 'Hourly'
                 ? (input.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES)
                 : undefined;
+            // The dialog's Billing Frequency is only authored when the line bills
+            // on the contract's own schedule; under the client's schedule the
+            // engine bills one client period at a time, so the policy stores the
+            // client's cycle and refuses an explicitly divergent frequency.
+            const clientBillingCycle = await getOwnerClientBillingCycleForContract(trx, tenantId, contractId);
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: input.contract_line_type ?? null,
                 cadenceOwner: input.cadence_owner,
@@ -592,12 +607,28 @@ export const createCustomContractLine = withAuth(async (
                 billingTiming: input.billing_timing,
                 enableProration: input.enable_proration,
                 billingCycleAlignment: input.billing_cycle_alignment,
+                billingFrequency: input.billing_frequency,
+                clientBillingCycle,
             });
+            if (recurringAuthoringPolicy.cadenceOwner === 'contract' &&
+                !isSupportedContractCadenceFrequency(recurringAuthoringPolicy.billingFrequency)) {
+                if (clientBillingCycle) {
+                    throw new ClientCadenceFrequencyNotAllowedError({
+                        authoredFrequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
+                        clientBillingCycle,
+                    });
+                }
+                throw new ContractLinePresetDomainError(getUnsupportedRecurringAuthoringCombinationMessage({
+                    lineType: input.contract_line_type,
+                    cadenceOwner: 'contract',
+                    billingFrequency: recurringAuthoringPolicy.billingFrequency,
+                })!);
+            }
 
             const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
                 contract_line_name: input.contract_line_name,
                 contract_line_type: input.contract_line_type,
-                billing_frequency: input.billing_frequency,
+                billing_frequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
                 billing_timing: recurringAuthoringPolicy.billingTiming,
                 cadence_owner: recurringAuthoringPolicy.cadenceOwner,
                 service_category: undefined,

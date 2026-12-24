@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   findProductBySkuCore: vi.fn(),
   resolveConfiguredTenantCurrency: vi.fn(),
   createOrMatchVendorCore: vi.fn(),
+  findVendorByNameCore: vi.fn(),
   upsertVendorProductCore: vi.fn(),
 }));
 
@@ -16,13 +17,17 @@ vi.mock('@alga-psa/billing/lib/catalog/productCatalogCore', () => ({
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({
   resolveConfiguredTenantCurrency: mocks.resolveConfiguredTenantCurrency,
 }));
-vi.mock('@alga-psa/inventory/lib/vendors', () => ({ createOrMatchVendorCore: mocks.createOrMatchVendorCore }));
+vi.mock('@alga-psa/inventory/lib/vendors', () => ({
+  createOrMatchVendorCore: mocks.createOrMatchVendorCore, findVendorByNameCore: mocks.findVendorByNameCore,
+}));
 vi.mock('@alga-psa/inventory/lib/vendorProducts', () => ({ upsertVendorProductCore: mocks.upsertVendorProductCore }));
 
 import {
   ProductMigrationApplier,
   VendorProductMigrationApplier,
 } from '../../../lib/migrations/appliers/entityAppliers';
+import { catalogImportPolicy } from '../../../lib/migrations/priceBookJobIdentity';
+import { isSkuMatchWarning } from '../../../lib/migrations/types';
 
 const trx = {} as never;
 
@@ -31,6 +36,7 @@ function context(overrides: Record<string, unknown> = {}) {
     tenant: 'tenant-1',
     configuration: { products: { serviceTypeId: 'type-1' } },
     resolveReference: vi.fn(),
+    requirePermission: vi.fn(),
     ...overrides,
   } as never;
 }
@@ -45,13 +51,34 @@ describe('ProductMigrationApplier', () => {
     mocks.findProductBySkuCore.mockResolvedValue(null);
   });
 
+  it.each([false, true])('checks creation independently of deferred prices (prices present: %s)', async hasPrices => {
+    const types = new Set(['products']);
+    if (hasPrices) types.add('catalog_prices');
+    expect(catalogImportPolicy({ source_system: 'connectwise-psa', price_book_id: null }, types)).toEqual({
+      hasCatalogImports: true, requiresPriceBookAccess: false, deferPrices: hasPrices,
+    });
+    const requirePermission = vi.fn().mockRejectedValue(new Error('denied'));
+    await expect(new ProductMigrationApplier().apply(trx, context({ requirePermission }), {
+      ...base, name: 'Router',
+    })).rejects.toThrow('denied');
+    expect(requirePermission).toHaveBeenCalledWith(trx, 'service', 'create');
+    expect(mocks.createProductCore).not.toHaveBeenCalled();
+  });
+
   it('matches an existing product by SKU without creating or modifying it', async () => {
     mocks.findProductBySkuCore.mockResolvedValue({ service_id: 'svc-1', service_name: 'Existing', sku: 'A-1' });
-    const result = await new ProductMigrationApplier().apply(trx, context(), { ...base, name: 'X', sku: ' A-1 ' });
+    const requirePermission = vi.fn();
+    const result = await new ProductMigrationApplier().apply(trx, context({ requirePermission }), { ...base, name: 'X', sku: ' A-1 ' });
+    expect(requirePermission).not.toHaveBeenCalled();
     expect(mocks.findProductBySkuCore).toHaveBeenCalledWith(trx, 'tenant-1', 'A-1');
     expect(mocks.createProductCore).not.toHaveBeenCalled();
     expect(result).toMatchObject({ targetEntityId: 'svc-1', matchedExisting: true });
-    expect(result.warnings?.[0]).toContain('Matched existing product');
+    // The warning travels as a code with its context, so the browser renders it
+    // in the operator's language instead of showing a stored English sentence.
+    expect(JSON.parse(result.warnings?.[0] as string)).toEqual({
+      code: 'PRODUCT_SKU_MATCHED', context: { productName: 'Existing', sku: 'A-1' },
+    });
+    expect(isSkuMatchWarning(result.warnings?.[0] as string)).toBe(true);
   });
 
   it('creates through the core with minor units as given and the tenant currency for blank currencies', async () => {
@@ -125,6 +152,26 @@ describe('VendorProductMigrationApplier', () => {
       vendor_id: 'v1', service_id: 'svc-1', unit_cost: 900, cost_currency: 'JPY', lead_time_days: 3, is_preferred: true,
     }));
     expect(result).toMatchObject({ targetEntityType: 'vendor', targetEntityId: 'v1', warnings: ['Created vendor "Ingram Micro".'] });
+  });
+
+  it.each([
+    ['vendor:update', true],
+    ['vendor:create', false],
+  ])('needs %s for a HaloPSA offer (vendor exists: %s), and asks nothing of a spreadsheet', async (denied, exists) => {
+    mocks.findVendorByNameCore.mockResolvedValue(exists ? { vendor_id: 'v1' } : null);
+    const requirePermission = vi.fn(async (_trx: unknown, resource: string, action: string) => {
+      if (`${resource}:${action}` === denied) throw new Error(`AMP_PERMISSION_DENIED:${denied}`);
+    });
+    const offer = { ...base, product_package_record_id: 'p1', vendor_name: 'Example Distribution' };
+    const resolveReference = vi.fn().mockResolvedValue('svc-1');
+    await expect(new VendorProductMigrationApplier().apply(trx, context({ sourceSystem: 'halopsa', requirePermission, resolveReference }), offer))
+      .rejects.toThrow(`AMP_PERMISSION_DENIED:${denied}`);
+    expect(mocks.createOrMatchVendorCore).not.toHaveBeenCalled();
+
+    requirePermission.mockClear();
+    await new VendorProductMigrationApplier().apply(trx, context({ sourceSystem: 'csv-upload', requirePermission, resolveReference }), offer);
+    expect(requirePermission).not.toHaveBeenCalled();
+    expect(mocks.upsertVendorProductCore).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to product_sku and fails when neither resolves', async () => {

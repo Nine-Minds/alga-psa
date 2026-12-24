@@ -330,7 +330,7 @@ describeDb('seat pickers and actions return only what the operation allows', { s
     // Positive control: an authorized MSP user is offered every type.
     as(s.admin);
     expect(await getAssociationEntityTypes('read')).toEqual([
-      'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+      'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product',
     ]);
     expect(await getAssociationEntityTypes('create')).toContain('contract');
   });

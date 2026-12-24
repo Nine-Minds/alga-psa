@@ -52,7 +52,7 @@ describe('serialized charge editing', () => {
     expect(document.getElementById('edit-material-increase-button')).toBeDisabled();
     expect(document.getElementById('edit-material-quantity-input')).toBeDisabled();
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'New' } });
-    fireEvent.click(screen.getByText('chargeEdit.save'));
+    fireEvent.click(screen.getByText('actions.saveChanges'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quantity: 1, description: 'New' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
@@ -82,7 +82,7 @@ describe('material pricing controls', () => {
     await screen.findByRole('option', { name: active.contract_name });
     view.rerender(edit(failed));
     await screen.findByText('materials.contractsLoadError');
-    expect(screen.getByText('chargeEdit.save')).toBeEnabled();
+    expect(screen.getByText('actions.saveChanges')).toBeEnabled();
     failed.mockResolvedValue([active]);
     fireEvent.click(screen.getByText('catalogFilter.retry'));
     await screen.findByRole('option', { name: active.contract_name });
@@ -90,13 +90,13 @@ describe('material pricing controls', () => {
     view.rerender(edit(async () => { throw new Error('Offline again'); }));
     await screen.findByText('materials.contractsLoadError');
     expect(screen.getByText('Active agreement', { selector: 'p' })).toBeVisible();
-    expect(screen.getByText('chargeEdit.save')).toBeDisabled();
+    expect(screen.getByText('actions.saveChanges')).toBeDisabled();
     fireEvent.submit(document.getElementById('edit-material-form')!);
     expect(onSave).not.toHaveBeenCalled();
     view.rerender(edit(initial));
     await screen.findByRole('option', { name: active.contract_name });
     fireEvent.change(screen.getByLabelText('materials.contract'), { target: { value: '__none__' } });
-    fireEvent.click(screen.getByText('chargeEdit.save'));
+    fireEvent.click(screen.getByText('actions.saveChanges'));
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ quantity: 1, description: '' }));
   });
 
@@ -106,7 +106,7 @@ describe('material pricing controls', () => {
       onSave={onSave} onClose={vi.fn()} />);
     expect(rateInput()).toHaveValue('25');
     fireEvent.change(rateInput(), { target: { value: '0' } });
-    fireEvent.click(screen.getByText('chargeEdit.save'));
+    fireEvent.click(screen.getByText('actions.saveChanges'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
       quantity: 1, description: '', rate: 0,
     }));
@@ -123,7 +123,7 @@ describe('material pricing controls', () => {
     expect(rateInput()).not.toBeDisabled();
     expect(rateInput()).toHaveValue('25');
     fireEvent.change(rateInput(), { target: { value: '' } });
-    expect(screen.getByText('chargeEdit.save')).toBeDisabled();
+    expect(screen.getByText('actions.saveChanges')).toBeDisabled();
   });
 
   it('shows the empty-contract hint and sends no contract when none is chosen', async () => {
@@ -132,7 +132,7 @@ describe('material pricing controls', () => {
       onSave={onSave} onClose={vi.fn()} />);
     fireEvent.change(document.getElementById('edit-material-billing-mode-select')!, { target: { value: 'contract_covered' } });
     expect(await screen.findByText('materials.noActiveContracts')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('chargeEdit.save'));
+    fireEvent.click(screen.getByText('actions.saveChanges'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({
       quantity: 1, description: '', rate: 0, billing_mode: 'contract_covered', contract_id: null,
     }));
@@ -162,7 +162,7 @@ describe('material pricing controls', () => {
     fireEvent.change(contract, { target: { value: 'expired' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'New description' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByRole('alert')).not.toHaveTextContent('contract_id');
     expect(onClose).not.toHaveBeenCalled();
@@ -172,13 +172,13 @@ describe('material pricing controls', () => {
     await waitFor(() => expect(contract).toBeEnabled());
     expect(loadContracts).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
-    expect(screen.getByText('chargeEdit.save')).toBeDisabled();
+    expect(screen.getByText('actions.saveChanges')).toBeDisabled();
     expect(screen.getByText(/Previous support/, { selector: 'p' })).toBeVisible();
     expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
     expect(screen.getByLabelText('fixedFeeServices.description')).toHaveValue('New description');
     expect(rateInput()).toHaveValue('0');
     fireEvent.change(contract, { target: { value: contractId ?? '__none__' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(onSave).toHaveBeenNthCalledWith(2, {
       quantity: 2, description: 'New description', rate: 0, billing_mode: 'contract_covered', contract_id: contractId,
     }));
@@ -195,7 +195,7 @@ describe('material pricing controls', () => {
     expect(await screen.findByText('Previous support', { selector: 'p' })).toBeVisible();
     expect(screen.queryByRole('option', { name: 'Previous support' })).toBeNull();
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'New' } });
-    fireEvent.click(screen.getByRole('button', { name: 'chargeEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({
       quantity: 1, description: 'New',
     }));

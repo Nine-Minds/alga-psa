@@ -40,7 +40,8 @@
     "sessionDetails": "Detalhes da sessão (para suporte)",
     "sessionId": "ID da sessão:",
     "goToAccountManagement": "Vá para Gerenciamento de contas",
-    "enterpriseOnly": "Este recurso está disponível apenas no Pro."
+    "enterpriseOnly": "Este recurso está disponível apenas no Pro.",
+    "backToUsers": "Voltar para Usuários"
   },
   "subscriptionForm": {
     "title": "Gerenciar assinatura de licença",
@@ -64,7 +65,7 @@
       "currentLicenseCount": "Contagem de licenças atuais",
       "newMonthlyCost": "Novo custo mensal",
       "newLicenseCount": "Nova contagem de licenças",
-      "monthlyIncrease": "Aumento Mensal",
+      "monthlyIncrease": "Aumento mensal",
       "paymentMethod": "Método de pagamento",
       "changePaymentMethod": "Mudar",
       "immediateChargeTitle": "Cobrança imediata",
@@ -92,7 +93,7 @@
       "newTotal": "Novo total:"
     },
     "actions": {
-      "creatingCheckout": "Criando Check-out...",
+      "creatingCheckout": "Criando check-out...",
       "addLicenses": "Adicionar {{count}} {{licenseLabel}}"
     },
     "info": {
@@ -143,7 +144,7 @@
       "currentLicenseCount": "Contagem de licenças atuais",
       "newMonthlyCost": "Novo custo mensal",
       "newLicenseCount": "Nova contagem de licenças",
-      "monthlySavings": "Poupança Mensal",
+      "monthlySavings": "Poupança mensal",
       "creditNotice": "As alterações entrarão em vigor no final do período de faturamento atual. Você receberá um crédito proporcional em sua próxima fatura."
     },
     "errors": {
@@ -173,7 +174,7 @@
     "unavailable": "O designer de fluxo de trabalho requer Pro. Atualize para acessar esse recurso."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio não está disponível nesta edição. (ID de execução: {{runId}})"
+    "unavailable": "Workflow run studio não está disponível nesta edição. (ID de execução: {{runId}})"
   },
   "aiConsent": {
     "title": "Compartilhamento de dados de IA",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licença",
-    "eyebrow": "Licenciamento do appliance",
     "title": "Licença",
     "subtitle": "Gerencie o nível de recursos deste appliance auto-hospedado.",
     "notSelfHost": {
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Esta solicitação já foi enviada com detalhes diferentes. Atualize e comece novamente.",
         "trialClaimUnavailable": "Este teste já está em uso ou foi iniciado para outro cliente. Atualize e tente novamente.",
-        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de Seat. Verifique o plano e o estado de faturação da conta.",
+        "trialSponsorNotEligible": "Este espaço de trabalho não é elegível para um teste de seat. Verifique o plano e o estado de faturação da conta.",
         "invalidSeats": "Informe um número inteiro de lugares, no mínimo 1.",
         "invalidInvitation": "Escolha um contato para convidar.",
         "contactNotFound": "Este contato não está mais disponível. Escolha outro contato.",
@@ -464,7 +464,7 @@
         "contactHasSeat": "Este contato já ocupa uma vaga ou tem um convite pendente.",
         "emailInUse": "Este e-mail já pertence a uma conta de usuário. Use outro endereço.",
         "emailInvited": "Este e-mail já tem um convite pendente.",
-        "seatLimit": "Todos os lugares estão em uso. Adicione lugares ou retire um convite primeiro.",
+        "seatLimit": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre primeiro mais lugares de cogestão ou retire um convite.",
         "poolLimit": "O conjunto não tem tantos lugares disponíveis.",
         "allocationConflict": "Os lugares mudaram durante a edição. Atualize e tente novamente.",
         "board": "Um quadro selecionado já não está disponível. Atualize e escolha novamente.",
@@ -530,7 +530,10 @@
         "revoke": "Revogar lugar",
         "revokeTitle": "Revogar lugar",
         "revokeMessage": "Revogar o lugar de {{email}}? A sessão é encerrada, a conta é desativada e o lugar volta para este acordo.",
-        "revoked": "Lugar revogado."
+        "revoked": "Lugar revogado.",
+        "drawsFromPool": "Todos os {{count}} lugares deste cliente estão em uso. Ao convidar, este cliente recebe um dos {{available}} lugares livres do seu pool.",
+        "trialFull": "A avaliação cobre um técnico. Converta-a num lugar pago para convidar mais.",
+        "poolFull": "Todos os lugares estão em uso e o seu pool não tem nenhum livre. Compre mais lugares de cogestão para convidar outro técnico."
       },
       "panel": {
         "title": "Acordo de lugares",
@@ -915,7 +918,6 @@
       "role": "Função",
       "saved": "Salvo.",
       "saveError": "Não foi possível salvar. Recarregue e tente novamente.",
-      "save": "Salvar",
       "search": "Pesquisar",
       "shareTitle": "O que você compartilha",
       "team": "equipe",
@@ -953,7 +955,6 @@
       "due": "Vencimento",
       "unassigned": "Não atribuída",
       "projectHeading": "Tarefas do projeto compartilhado",
-      "back": "Voltar para Tarefas compartilhadas",
       "search": "Pesquisar projetos compartilhados",
       "searchSubmit": "Pesquisar",
       "resultCount": "{{count}} resultados",
@@ -983,7 +984,6 @@
       "reloadLatest": "Recarregar a versão mais recente",
       "rejected": "Não foi possível salvar esta tarefa.",
       "saved": "Salvo.",
-      "save": "Salvar",
       "projectNotFound": "Este projeto não está disponível. Pode já não estar partilhado consigo."
     },
     "sla": {
@@ -1020,7 +1020,6 @@
       "note": "Nota de transferência",
       "noteAudience": "Visível para a equipe de TI autorizada de ambas as organizações. Esta nota não é enviada aos solicitantes.",
       "uncertain": "Não foi possível confirmar o resultado. Tente a mesma solicitação novamente ou recarregue o estado atual antes de outra alteração.",
-      "saving": "Salvando…",
       "retry": "Tentar novamente",
       "reload": "Recarregar estado atual",
       "cancel": "Cancelar",
@@ -1328,11 +1327,13 @@
       "label": "Quem precisa de um posto?",
       "answer": "Apenas os técnicos dos seus clientes. Quem só submete tickets não paga, e os seus próprios técnicos estão cobertos pelas suas licenças AlgaPSA."
     },
-    "backToOverview": "TI cogerida",
     "trialSeatsNote": "Seu lugar do teste gratuito é adicional e não é contado aqui."
   },
   "common": {
-    "cancel": "Cancelar",
-    "save": "Salvar"
+    "cancel": "Cancelar"
+  },
+  "billingErrors": {
+    "customerUnverified": "Não foi possível verificar a conta de cobrança deste espaço de trabalho, então as alterações de cobrança estão pausadas. Tentar novamente não vai ajudar: nossa equipe de suporte precisa verificar e vincular a conta.",
+    "contactSupport": "Falar com o suporte da Nine Minds"
   }
 }

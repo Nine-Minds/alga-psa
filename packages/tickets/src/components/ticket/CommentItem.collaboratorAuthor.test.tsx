@@ -20,7 +20,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 const translations: Record<string, string> = {
-  'conversation.unknownUser': 'Unknown User',
+  'conversation.unknownUser': 'Unknown user',
   'conversation.editCommentAriaLabel': 'Edit comment',
 };
 
@@ -102,7 +102,7 @@ describe('CommentItem collaborator attribution', () => {
 
   it('falls back to a neutral label when the snapshot is incomplete', () => {
     renderComment(buildComment({ author_type: 'internal', actor_reference_id: 'ref-1', actor_display_name: '  ', actor_organization_name: null }));
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
     expect(screen.queryByText(/null/i)).not.toBeInTheDocument();
   });
 
@@ -128,13 +128,13 @@ describe('CommentItem collaborator attribution', () => {
   ] as const)('updates an initially unknown author immediately in the %s comment presentation', (_layout, variant) => {
     const comment = buildComment({ author_type: 'internal', user_id: 'posting-user' });
     const view = renderComment(comment, {}, variant);
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
 
     view.rerender(commentElement(comment, {
       'posting-user': { user_id: 'posting-user', first_name: 'Ada', last_name: 'Technician', user_type: 'internal', avatarUrl: null },
     }, variant));
 
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
 });

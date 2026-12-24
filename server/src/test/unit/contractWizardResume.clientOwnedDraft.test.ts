@@ -24,8 +24,9 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => hasPermission(...args),
 }));
 
-// Resume checks the draft client against the actor's client scope; these drafts
-// are in scope, so the fake knex never has to answer bundle-rule queries.
+// Resume reads the owning client's billing cycle through the client read scope
+// and checks the draft client against the actor's client scope; these drafts are
+// in scope, so the narrowing is a pass-through over this file's fake knex.
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }),
@@ -70,10 +71,11 @@ vi.mock('@alga-psa/shared/billingClients/contractMonthlyValue', () => ({
 
 type KnexRow = Record<string, unknown> | null;
 
-function makeKnex(rows: { contracts?: KnexRow; client_contracts?: KnexRow }) {
+function makeKnex(rows: { contracts?: KnexRow; client_contracts?: KnexRow; clients?: KnexRow }) {
   const builderFor = (table: string) => {
     const builder: any = {};
     builder.where = vi.fn(() => builder);
+    builder.whereIn = vi.fn(() => builder);
     builder.andWhere = vi.fn((...args: any[]) => {
       if (typeof args[0] === 'function') {
         const whereBuilder = {
@@ -84,9 +86,11 @@ function makeKnex(rows: { contracts?: KnexRow; client_contracts?: KnexRow }) {
       }
       return builder;
     });
+    builder.select = vi.fn(async () => []);
     builder.first = vi.fn(async () => {
       if (table === 'contracts') return rows.contracts ?? null;
       if (table === 'client_contracts') return rows.client_contracts ?? null;
+      if (table === 'clients' || table === 'clients as c') return rows.clients ?? null;
       return null;
     });
     return builder;
@@ -143,5 +147,129 @@ describe('contract wizard resume client-owned drafts', () => {
     expect(result.product_services).toEqual([]);
     expect(result.hourly_services).toEqual([]);
     expect(result.usage_services).toEqual([]);
+  });
+
+  it('preserves non-USD currency and hydrates catalog-priced and explicit-zero products without attaching stale catalog price fields', async () => {
+    const knex = makeKnex({
+      contracts: {
+        contract_id: 'contract-eur-products',
+        contract_name: 'EUR Product Draft',
+        contract_description: 'Draft with catalog-priced and zero-override products',
+        owner_client_id: 'client-eu-1',
+        status: 'draft',
+        billing_frequency: 'monthly',
+        currency_code: 'EUR',
+      },
+      client_contracts: {
+        contract_id: 'contract-eur-products',
+        client_id: 'client-eu-1',
+        status: 'draft',
+        start_date: '2026-03-01T00:00:00.000Z',
+        end_date: null,
+        po_required: false,
+        po_number: null,
+        po_amount: null,
+        template_contract_id: null,
+      },
+      clients: {
+        billing_cycle: 'monthly',
+      },
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    fetchDetailedContractLines.mockResolvedValue([
+      {
+        contract_line_id: 'line-products-1',
+        contract_line_name: 'EUR Product Draft - Products',
+        contract_line_type: 'Fixed',
+        billing_frequency: 'monthly',
+        billing_timing: 'arrears',
+        cadence_owner: 'client',
+        enable_proration: false,
+        rate: null,
+        location_id: null,
+      },
+    ]);
+    getContractLineServicesWithConfigurations.mockResolvedValue([
+      {
+        service: {
+          service_id: 'prod-eur-catalog',
+          service_name: 'Managed Firewall',
+          item_kind: 'product',
+          default_rate: 9999,
+        },
+        configuration: {
+          config_id: 'cfg-prod-1',
+          quantity: 2,
+          custom_rate: null,
+        },
+        typeConfig: {
+          pricing_basis: 'unit',
+          base_rate: null,
+          rate_provenance: 'inherited',
+        },
+        bucketConfig: null,
+      },
+      {
+        service: {
+          service_id: 'prod-eur-zero',
+          service_name: 'Complimentary Onboarding Kit',
+          item_kind: 'product',
+          default_rate: 5000,
+        },
+        configuration: {
+          config_id: 'cfg-prod-2',
+          quantity: 3,
+          custom_rate: 0,
+        },
+        typeConfig: {
+          pricing_basis: 'unit',
+          base_rate: null,
+          rate_provenance: 'inherited',
+        },
+        bucketConfig: null,
+      },
+    ]);
+
+    const { getDraftContractForResume } = await import('@alga-psa/billing/actions/contractWizardActions');
+    const result = await getDraftContractForResume('contract-eur-products');
+
+    expect('product_services' in result).toBe(true);
+    if (!('product_services' in result)) {
+      throw new Error(`Expected resumed draft payload, got error: ${JSON.stringify(result)}`);
+    }
+
+    expect(result).toMatchObject({
+      contract_id: 'contract-eur-products',
+      client_id: 'client-eu-1',
+      is_draft: true,
+      currency_code: 'EUR',
+      billing_frequency: 'monthly',
+    });
+    expect(result.fixed_lines).toEqual([]);
+    expect(result.product_services).toEqual([
+      {
+        cadence_owner: 'client',
+        billing_frequency: 'monthly',
+        source_contract_line_id: 'line-products-1',
+        service_id: 'prod-eur-catalog',
+        service_name: 'Managed Firewall',
+        quantity: 2,
+        custom_rate: undefined,
+      },
+      {
+        cadence_owner: 'client',
+        billing_frequency: 'monthly',
+        source_contract_line_id: 'line-products-1',
+        service_id: 'prod-eur-zero',
+        service_name: 'Complimentary Onboarding Kit',
+        quantity: 3,
+        custom_rate: 0,
+      },
+    ]);
+
+    for (const product of result.product_services) {
+      expect('currency_rate' in product).toBe(false);
+      expect('default_rate' in product).toBe(false);
+    }
   });
 });

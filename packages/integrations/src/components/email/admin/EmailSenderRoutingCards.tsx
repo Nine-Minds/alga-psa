@@ -170,7 +170,7 @@ export function EmailSenderAddressesCard({
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={sender.verification_status === 'verified' ? 'success' : sender.verification_status === 'failed' ? 'error' : 'secondary'}>{t(`email.senderIdentities.status.${sender.verification_status}`, sender.verification_status)}</Badge>
-              {editingSenderId === sender.sender_id ? <><Button id={`email-sender-save-${sender.sender_id}`} variant="outline" size="sm" disabled={busy} onClick={() => void saveEdit(sender.sender_id)}>{t('common.actions.save', 'Save')}</Button><Button id={`email-sender-cancel-${sender.sender_id}`} variant="ghost" size="sm" onClick={() => setEditingSenderId(null)}>{t('common.actions.cancel', 'Cancel')}</Button></> : <Button id={`email-sender-edit-${sender.sender_id}`} variant="outline" size="sm" disabled={busy} onClick={() => { setEditingSenderId(sender.sender_id); setEditAddress(sender.email_address); setEditDisplayName(sender.display_name ?? ''); }}>{t('common.actions.edit', 'Edit')}</Button>}
+              {editingSenderId === sender.sender_id ? <><Button id={`email-sender-cancel-${sender.sender_id}`} variant="ghost" size="sm" onClick={() => setEditingSenderId(null)}>{t('common.actions.cancel', 'Cancel')}</Button><Button id={`email-sender-save-${sender.sender_id}`} variant="outline" size="sm" disabled={busy} onClick={() => void saveEdit(sender.sender_id)}>{t('common:actions.save', 'Save')}</Button></> : <Button id={`email-sender-edit-${sender.sender_id}`} variant="outline" size="sm" disabled={busy} onClick={() => { setEditingSenderId(sender.sender_id); setEditAddress(sender.email_address); setEditDisplayName(sender.display_name ?? ''); }}>{t('common.actions.edit', 'Edit')}</Button>}
               {sender.verification_status !== 'verified' && <Button id={`email-sender-verify-${sender.sender_id}`} variant="outline" size="sm" disabled={busy} onClick={() => void verify(sender.sender_id)}>{t('email.senderIdentities.actions.verify', 'Verify')}</Button>}
               <Button id={`email-sender-delete-${sender.sender_id}`} variant="outline" size="sm" disabled={busy} onClick={() => void remove(sender.sender_id)}>{t('email.senderIdentities.actions.delete', 'Delete')}</Button>
             </div>
@@ -224,7 +224,7 @@ export function EmailSenderRoutingCard({ transport = 'resend' }: { transport?: '
       const code = (reason as any)?.code ?? (reason as any)?.cause?.code;
       setError(code === '23505'
         ? t('email.senderIdentities.errors.duplicateRoute', 'That sender route already exists.')
-        : t('email.senderIdentities.errors.saveFailed', 'Could not save sender routing. Please try again.'));
+        : t('msp/admin:email.senderIdentities.errors.saveFailed', 'Could not add sender. Check the address and try again.'));
     } finally {
       setBusyRoute(null);
     }
@@ -251,7 +251,7 @@ export function EmailSenderRoutingCard({ transport = 'resend' }: { transport?: '
         <p className="text-sm text-muted-foreground">{t('email.senderIdentities.routing.boardSummary', 'Board-specific ticket senders are managed in each board’s settings.')}</p>
         {routes.filter(route => route.route_type === 'board').map(route => {
           const sender = senders.find(item => item.sender_id === route.sender_id);
-          return <p key={route.route_id ?? route.board_id} className="text-sm text-foreground">{route.board_name || t('email.senderIdentities.routing.unknownBoard', 'Unknown board')}: {sender?.email_address ?? t('email.senderIdentities.routing.useDefault', 'Use ticket default')}{route.display_name ? ` · ${route.display_name}` : ''}</p>;
+          return <p key={route.route_id ?? route.board_id} className="text-sm text-foreground">{route.board_name || t('email.senderIdentities.routing.unknownBoard', 'Unknown board')}: {sender?.email_address ?? t('msp/admin:email.senderIdentities.routing.useDefault', 'Use default')}{route.display_name ? ` · ${route.display_name}` : ''}</p>;
         })}
       </div>
       {(error || loadError) && <p role="alert" className="text-sm text-destructive">{error || loadError}</p>}
@@ -273,7 +273,7 @@ function RouteRow({ id, title, routeType, routeKey, route, value, options, sende
     <div className="space-y-1"><Label htmlFor={`${id}-sender`}>{t('email.senderIdentities.routing.sender', 'Sender')}</Label><CustomSelect id={`${id}-sender`} value={senderId} onValueChange={setSenderId} options={options} /></div>
     <div className="space-y-1"><Label htmlFor={`${id}-display-name`}>{t('email.senderIdentities.routing.displayName', 'Display name')}</Label><Input id={`${id}-display-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></div>
     {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-2 text-xs text-muted-foreground md:col-span-3"><input type="checkbox" checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
-    <Button id={`${id}-save`} variant="outline" disabled={busy || (transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && !confirmUnverifiedSmtpSender)} onClick={() => onSave(senderId, displayName, confirmUnverifiedSmtpSender)}>{t('common.actions.save', 'Save')}</Button>
+    <Button id={`${id}-save`} variant="outline" disabled={busy || (transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && !confirmUnverifiedSmtpSender)} onClick={() => onSave(senderId, displayName, confirmUnverifiedSmtpSender)}>{t('common:actions.save', 'Save')}</Button>
     {routeKey === 'ticket' && <p className="text-xs text-muted-foreground md:col-span-4">{t('email.senderIdentities.routing.inboundReplyWarning', 'Inbound replies still go to the configured inbound mailbox; changing this From address does not change reply routing.')}</p>}
   </div>;
 }

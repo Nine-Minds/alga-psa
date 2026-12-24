@@ -185,14 +185,14 @@ describe('ticket detail variable insertion', () => {
   it.each([
     {
       path: 'ticket.assets',
-      field: 'HTML Content',
+      field: 'HTML content',
       replace: false,
       example: 'Office Printer',
       token: '{{#each ticket.assets}}{{name}}{{/each}}',
     },
     {
       path: 'ticket.materials',
-      field: 'Text Content',
+      field: 'Text content',
       replace: true,
       example: 'Toner cartridge: 2 \u00d7 45.00 = 90.00',
       token: '{{#each ticket.materials}}{{name}}: {{quantity}} \u00d7 {{rate}} = {{amount}}{{/each}}',
@@ -265,4 +265,17 @@ describe('ticket detail variable insertion', () => {
     expect(tokenForPath('ticket.descriptionHtml')).toBe('{{{ticket.descriptionHtml}}}');
     expect(tokenForPath('credits.items')).toBe('{{credits.items}}');
   });
+});
+
+it('looks up the Reports category, scheduled template and variable descriptions in settings translations', async () => {
+  mocks.getTemplates.mockResolvedValue({
+    systemTemplates: [{ ...systemTemplate, category: 'Reports', name: 'scheduled-report' }],
+    tenantTemplates: [],
+  });
+  render(<EmailTemplates />);
+  await userEvent.click(await screen.findByText('notifications.templateVariables.enums.categories.reports'));
+  expect(screen.getByText('notifications.templateVariables.scheduledReport.title')).toBeTruthy();
+  render(<TemplateVariablePanel templateName="scheduled-report" />);
+  expect(screen.getByText('notifications.templateVariables.scheduledReport.reportLink')).toBeTruthy();
+  expect(screen.getByText('Northwind Services')).toBeTruthy();
 });

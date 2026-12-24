@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Label } from '@alga-psa/ui/components/Label';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
@@ -366,6 +367,8 @@ export default function ProjectMaterialsDrawer({
       }
 
       toast.success(materialsT('addedSuccess', 'Material added'));
+      // Server text verbatim (asset link refused after a successful delivery), as drop-ship does.
+      (result as { warnings?: string[] } | null | undefined)?.warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
       resetAddForm();
       await loadMaterials();
       await refreshAssets();
@@ -510,12 +513,12 @@ export default function ProjectMaterialsDrawer({
   };
 
   return (
-    <ReflectionContainer id={id} label={materialsT('title', 'Project Materials')}>
+    <ReflectionContainer id={id} label={materialsT('title', 'Project materials')}>
       <div {...withDataAutomationId({ id })} className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Package className="w-5 h-5" />
-            {materialsT('title', 'Project Materials')}
+            {materialsT('title', 'Project materials')}
           </h2>
           <div className="flex items-center gap-2">
             {billingIntegration && materials.some((material) => !material.is_billed && material.billing_destination === 'separate') && (
@@ -736,7 +739,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('adding', 'Adding...')}
                   </>
                 ) : (
-                  materialsT('addMaterial', 'Add Material')
+                  materialsT('addMaterial', 'Add material')
                 )}
               </Button>
             </div>
@@ -772,7 +775,7 @@ export default function ProjectMaterialsDrawer({
                     <tr key={material.project_material_id} className="border-b last:border-0">
                       <td className="py-2">
                         <div>
-                          <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown Product')}</span>
+                          <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown product')}</span>
                           {material.sku && (
                             <span className="text-gray-500 ml-1">({material.sku})</span>
                           )}
@@ -869,19 +872,16 @@ export default function ProjectMaterialsDrawer({
           onClose={() => setEditingMaterialId(null)}
           title={materialsT('editProduct', 'Edit product')}
           footer={(
-            <div className="flex justify-end gap-2">
-              <Button id={`${id}-cancel-product-edit`} variant="outline" onClick={() => setEditingMaterialId(null)}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id={`${id}-save-product-edit`}
-                onClick={handleSaveMaterial}
-                disabled={isSavingEdit || (editDestination === 'schedule_entry' && !editScheduleEntryId)}
-              >
-                {isSavingEdit && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-                {t('common:actions.save', 'Save')}
-              </Button>
-            </div>
+            <FormActions
+              id={`${id}-product-edit`}
+              cancelId={`${id}-cancel-product-edit`}
+              saveId={`${id}-save-product-edit`}
+              mode="edit"
+              isSaving={isSavingEdit}
+              saveDisabled={editDestination === 'schedule_entry' && !editScheduleEntryId}
+              onCancel={() => setEditingMaterialId(null)}
+              onSave={handleSaveMaterial}
+            />
           )}
         >
           {editingMaterial && (

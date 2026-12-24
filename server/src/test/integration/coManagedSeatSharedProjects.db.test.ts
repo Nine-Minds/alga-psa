@@ -83,6 +83,16 @@ const attempt = async (run: () => Promise<unknown>): Promise<string | null> => {
     return error instanceof Error ? error.message : String(error);
   }
 };
+/** Unreadable records must return the same complete response as nonexistent records. */
+const expectHiddenRecord = async (
+  run: (id: string) => Promise<unknown>,
+  hiddenId: string,
+  message: string,
+) => {
+  const hidden = await run(hiddenId);
+  expect(failureOf(hidden)).toBe(message);
+  expect(hidden).toEqual(await run(randomUUID()));
+};
 const expectNoClosedKey = (record: unknown, label: string) => {
   for (const key of CLOSED_KEYS) expect(record, `${label}: ${key}`).not.toHaveProperty(key);
 };
@@ -266,11 +276,11 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
 
     for (const hidden of [unshared, otherClientProject]) {
       expect(await getProject(hidden.projectId)).toBeNull();
-      expect(await attempt(() => getProjectDetails(hidden.projectId))).toMatch(/permission denied/i);
-      expect(await attempt(() => getProjectMetadata(hidden.projectId))).toMatch(/permission denied/i);
-      expect(await attempt(() => getTaskById(hidden.taskId))).toMatch(/permission denied/i);
-      expect(await attempt(() => getTasksForPhase(hidden.phaseId))).toMatch(/permission denied/i);
-      expect(await attempt(() => getProjectTaskData(hidden.projectId))).toMatch(/permission denied/i);
+      await expectHiddenRecord(getProjectDetails, hidden.projectId, 'Project not found');
+      await expectHiddenRecord(getProjectMetadata, hidden.projectId, 'Project not found');
+      await expectHiddenRecord(getTaskById, hidden.taskId, 'Task not found');
+      expect(failureOf(await getTasksForPhase(hidden.phaseId))).toBe('Task not found');
+      await expectHiddenRecord(getProjectTaskData, hidden.projectId, 'Task not found');
       expect(await attempt(() => calculateProjectCompletion(hidden.projectId))).toMatch(/permission denied/i);
     }
   });
@@ -371,8 +381,9 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
       expect((await taskRow(shared.taskId)).project_status_mapping_id).toBe(shared.done);
       expect(failureOf(await updateTaskStatus(shared.taskId, shared.todo))).toBeNull();
 
-      expect(await attempt(() => updateTaskStatus(unshared.taskId, unshared.done))).toMatch(/permission denied/i);
-      expect(await attempt(() => updateTaskStatus(otherClientProject.taskId, otherClientProject.done))).toMatch(/permission denied/i);
+      for (const hidden of [unshared, otherClientProject]) {
+        await expectHiddenRecord((id) => updateTaskStatus(id, hidden.done), hidden.taskId, 'Task not found');
+      }
       // A status of a project that is not shared is no target for a task that is.
       expect(await attempt(() => updateTaskStatus(shared.taskId, unshared.done))).not.toBeNull();
     }
@@ -406,13 +417,15 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
     expect((await taskRow(shared.taskId)).assigned_to).toBe(tech.user_id);
 
     // The same assignment on a task of an unshared project, to a technician of their own client, is refused.
-    expect(await attempt(() => updateTaskWithChecklist(unshared.taskId, { assigned_to: peer.user_id } as any))).toMatch(/permission denied/i);
+    await expectHiddenRecord(
+      (id) => updateTaskWithChecklist(id, { assigned_to: peer.user_id }), unshared.taskId, 'Task not found',
+    );
     expect((await taskRow(unshared.taskId)).assigned_to).toBeNull();
 
     // An additional agent follows the same rule.
     expect(failureOf(await addTaskResourcesAction(shared.taskId, [peer.user_id]))).toBeNull();
     expect(await attempt(() => addTaskResourcesAction(shared.taskId, [mspStaff.user_id]))).toMatch(/permission denied/i);
-    expect(await attempt(() => addTaskResourcesAction(unshared.taskId, [peer.user_id]))).toMatch(/permission denied/i);
+    await expectHiddenRecord((id) => addTaskResourcesAction(id, [peer.user_id]), unshared.taskId, 'Task not found');
     expect(await db('task_resources').where({ tenant, task_id: unshared.taskId }).count('* as n').first().then((r) => Number(r!.n))).toBe(0);
   });
 
@@ -543,8 +556,9 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
     // Gone from the very next request: lists, direct reads and writes.
     expect(((await getProjects()) as any[]).map((p) => p.project_id)).toEqual([shared.projectId]);
     expect(await getProject(unshared.projectId)).toBeNull();
-    expect(await attempt(() => getTaskById(unshared.taskId))).toMatch(/permission denied/i);
-    expect(await attempt(() => updateTaskStatus(unshared.taskId, unshared.done))).toMatch(/permission denied/i);
+    await expectHiddenRecord(getTaskById, unshared.taskId, 'Task not found');
+    await expectHiddenRecord((id) => updateTaskStatus(id, unshared.done), unshared.taskId, 'Task not found');
+    expect((await taskRow(unshared.taskId)).project_status_mapping_id).toBe(unshared.todo);
     expect(await attempt(() => saveTimeEntry({
       work_item_id: unshared.taskId, work_item_type: 'project_task', notes: 'n', user_id: tech.user_id,
       start_time: '2026-11-03T14:00:00.000Z', end_time: '2026-11-03T15:00:00.000Z', created_at: '2026-11-03T15:00:00.000Z',

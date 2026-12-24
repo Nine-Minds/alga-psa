@@ -88,7 +88,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
   return (
     <Card className="mt-4">
       <CardHeader>
-        <CardTitle>{t('expiration.appliedCredits', { defaultValue: 'Applied Credits' })}</CardTitle>
+        <CardTitle>{t('expiration.appliedCredits', { defaultValue: 'Applied credits' })}</CardTitle>
         <CardDescription>
           {t('expiration.creditsAppliedToInvoice', {
             amount: money(creditApplied, currencyCode),
@@ -114,7 +114,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
               <div key={credit.credit_id} className="border p-3 rounded-md">
                 <div className="flex justify-between mb-1">
                   <span className="font-medium">
-                    {t('expiration.creditAmount', { defaultValue: 'Credit Amount:' })}
+                    {t('expiration.creditAmount', { defaultValue: 'Credit amount:' })}
                   </span>
                   <span>{money(credit.amount, credit.currency_code || currencyCode)}</span>
                 </div>

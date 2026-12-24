@@ -310,7 +310,6 @@ export function EntraTenantMappingTable({
             confidenceScore: row.candidates[0]?.confidenceScore ?? null,
             clientPortalEntitlementGroupId: row.selectedEntitlementGroupId,
             clientPortalEntraProvisioningMode: row.selectedProvisioningMode,
-            clientPortalEntitlementMembershipMode: 'transitive' as const,
             clientPortalDefaultRoleName: row.selectedDefaultRoleName?.trim() || null,
           };
         }),

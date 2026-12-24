@@ -9,8 +9,6 @@
       "invite": "Invitar",
       "next": "Siguiente",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "skip": "Omitir",
       "submit": "Enviar"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Finalizar configuración",
-      "saving": "Guardando...",
       "completing": "Finalizando..."
     },
     "shell": {
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nombre *",
-            "placeholder": "p. ej., Soporte Premium"
+            "placeholder": "p. ej., Soporte premium"
           },
           "description": {
             "label": "Descripción",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@ejemplo.com"
       },
       "contactRole": {
-        "label": "Rol/Título",
+        "label": "Rol/título",
         "placeholder": "Responsable de TI"
       }
     },
@@ -349,7 +346,7 @@
           "label": "Ciudad"
         },
         "stateProvince": {
-          "label": "Estado/Provincia"
+          "label": "Estado/provincia"
         },
         "postalCode": {
           "label": "Código postal"
@@ -442,8 +439,6 @@
       "createdBadge": "Creado",
       "invitedBadge": "Invitado",
       "actions": {
-        "saving": "Guardando...",
-        "save": "Guardar",
         "sending": "Enviando...",
         "sendInvite": "Enviar invitación"
       }
@@ -892,9 +887,9 @@
         "urgency": {
           "high": "Alta",
           "label": "Urgencia",
-          "mediumHigh": "Media-Alta",
+          "mediumHigh": "Media-alta",
           "medium": "Media",
-          "mediumLow": "Media-Baja",
+          "mediumLow": "Media-baja",
           "low": "Baja"
         },
         "impact": {
@@ -921,7 +916,7 @@
     "supportEmail": {
       "label": "Correo de soporte",
       "placeholder": "support@tuempresa.com",
-      "help": "Se guarda como su dirección de contacto de soporte: visible para los clientes en el portal y usada en los correos de citas. Para convertir automáticamente los correos entrantes en tickets, conecte un buzón más adelante en Configuración > Correo."
+      "help": "Se guarda como su dirección de contacto de soporte: se usa en los correos de citas y se muestra en el panel «¿Necesita ayuda?» del portal del cliente cuando la selecciona en Configuración > Portal de clientes > Marca. Para convertir automáticamente los correos entrantes en tickets, conecte un buzón más adelante en Configuración > Correo."
     },
     "finalRequirement": {
       "label": "Obligatorio:",

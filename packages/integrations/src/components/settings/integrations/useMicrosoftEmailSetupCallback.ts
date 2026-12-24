@@ -82,7 +82,7 @@ export function formatMicrosoftEmailSetupFailure(
     mapped
       ? t(mapped.key, { defaultValue: mapped.defaultValue })
       // Provisioning failures still arrive as a server-composed message.
-      : data.error || t('integrations.microsoft.emailSetup.errors.generic', { defaultValue: 'Microsoft Email setup did not complete.' }),
+      : data.error || t('integrations.microsoft.emailSetup.errors.generic', { defaultValue: 'Microsoft email setup did not complete.' }),
   ];
   if (data.errorCode === 'microsoft_error' && data.microsoftDetail) {
     parts.push(data.microsoftDetail);

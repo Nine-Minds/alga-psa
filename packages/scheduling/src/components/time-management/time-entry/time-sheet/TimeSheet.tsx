@@ -851,12 +851,7 @@ export function TimeSheet({
 
     const handleAddComment = async (comment: string) => {
         try {
-            const addedComment = await addCommentToTimeSheet(
-                timeSheet.id,
-                timeSheet.user_id,
-                comment,
-                false
-            );
+            const addedComment = await addCommentToTimeSheet(timeSheet.id, comment);
             if (isActionMessageError(addedComment) || isActionPermissionError(addedComment)) {
                 toast.error(getErrorMessage(addedComment));
                 return;
@@ -1002,7 +997,7 @@ export function TimeSheet({
     } as const;
 
     return (
-        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time Sheet Management' })}>
+        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time sheet management' })}>
             <div className="h-full overflow-y-auto" {...timeSheetAutomationProps}>
                 {delegatedEditingBlocked && (
                     <Alert variant="warning" className="mb-4">

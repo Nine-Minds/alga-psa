@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salva impostazioni",
-      "saving": "Salvataggio in corso...",
       "reset": "Reimposta",
       "refresh": "Aggiorna",
       "close": "Chiudi",
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Torna alla libreria",
       "updatedWithAssignments": "Aggiornato {{date}} · {{count}} assegnazione/i attiva/e",
       "eyebrow": "Workspace del pacchetto",
       "fallbackBundleName": "Pacchetto selezionato",
@@ -562,8 +559,7 @@
       "groupEmpty": "Nessuna assegnazione {{target}}.",
       "statusActions": {
         "disable": "Disabilita",
-        "enable": "Abilita",
-        "saving": "Salvataggio..."
+        "enable": "Abilita"
       },
       "statusLabels": {
         "active": "attiva",
@@ -617,7 +613,7 @@
       "descriptionPlaceholder": "Pacchetto di restrizione riutilizzabile per un team, gruppo di clienti o workflow specifico."
     },
     "clone": {
-      "copySuffix": "{{name}} Copia"
+      "copySuffix": "{{name}} copia"
     },
     "errors": {
       "loadBundles": "Impossibile caricare i pacchetti.",
@@ -677,7 +673,6 @@
       "empty": "Nessun cliente. A un utente con portafoglio vuoto viene negato tutto ciò che una regola di portafoglio clienti copre.",
       "removeClient": "Rimuovi {{client}}",
       "save": "Salva portafoglio",
-      "saving": "Salvataggio...",
       "saved": "Portafoglio clienti salvato.",
       "errors": {
         "load": "Impossibile caricare il portafoglio clienti.",
@@ -688,7 +683,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Log Email",
+      "title": "Log email",
       "description": "Esamini l'attività delle email in uscita e risolva i problemi di consegna delle notifiche."
     },
     "metrics": {
@@ -723,7 +718,7 @@
     "refresh": "Aggiorna",
     "close": "Chiudi",
     "detail": {
-      "title": "Dettagli Log Email",
+      "title": "Dettagli log email",
       "noSubject": "Nessun oggetto",
       "sentAt": "Inviata il",
       "status": "Stato",

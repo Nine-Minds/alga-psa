@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LabelViewModel, LabelViewModelProvider } from '@alga-psa/types';
 import { printLabels, sanitizeLabelOverride, type PrintLabelsDeps } from '../../lib/labels/printLabels';
+import { getStandardLabelTemplateAstByCode } from '@alga-psa/billing/lib/label-template-ast/standardTemplates';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -14,20 +15,41 @@ const vm = (id: string): LabelViewModel => ({
 
 const L = (ids: string[]) => ids.map((recordId) => ({ recordId }));
 
+const productVm = (id: string): LabelViewModel => ({
+  labelClass: 'product-identity', entityType: 'product', recordId: id,
+  url: `https://x.test/msp/inventory/stock?productId=${id}`, identifier: 'FTS-00064', code128Value: 'FTS-00064',
+  title: 'UniFi 6 Pro', clientName: null, detail: 'Ubiquiti', secondaryIdentifier: null, serialSuffix: null,
+  product: {
+    sku: 'FTS-00064', manufacturerBarcode: null, manufacturer: 'Ubiquiti', vendor: null, categoryLabel: null,
+    unitOfMeasure: null, priceLine: null, storageLocation: null, forLine: null,
+  },
+});
+
 const setup = (readable: string[], userType = 'internal') => {
   const provider: LabelViewModelProvider = {
     entityType: 'ticket', labelClass: 'ticket-work-tag',
     getLabelViewModels: vi.fn(async (_c, ids) => ids.map((i) => (readable.includes(i) ? vm(i) : null))),
   };
-  const renderPdf = vi.fn(async () => ({ pdf: Buffer.from('%PDF'), labels: 1, sheets: 1 }));
+  const productProvider: LabelViewModelProvider = {
+    entityType: 'product', labelClass: 'product-identity',
+    getLabelViewModels: vi.fn(async (_c, ids) => ids.map((i) => (readable.includes(i) ? productVm(i) : null))),
+  };
+  const renderPdf = vi.fn(async (..._args: unknown[]): Promise<{ pdf: Buffer; labels: number; sheets: number; missingImages?: number; unavailableImages?: number }> => ({ pdf: Buffer.from('%PDF'), labels: 1, sheets: 1 }));
+  const getProductLabelParts = vi.fn(async (_c: unknown, subjects: ReadonlyArray<{ recordId: string; locationId?: string }>) =>
+    subjects.map((subject) => ({
+      storageLocation: subject.locationId ? `Location ${subject.locationId.slice(0, 4)}` : 'Default warehouse',
+      forLine: 'Emerald City Dental',
+    })),
+  );
   const deps: PrintLabelsDeps = {
-    providers: { 'ticket-work-tag': provider, 'asset-identity': undefined, 'stock-unit-identity': undefined, 'staging-container': undefined, 'rma-work-tag': undefined },
+    providers: { 'ticket-work-tag': provider, 'asset-identity': undefined, 'stock-unit-identity': undefined, 'staging-container': undefined, 'rma-work-tag': undefined, 'product-identity': productProvider },
     renderPdf, describeClientError: () => null,
     resolveTemplate: vi.fn(async () => ({ ok: true as const, templateCode: 'standard-ticket-work-tag', templateAst: null })) as never,
     getLinkedAssetParts: vi.fn(async (_c, subjects: unknown[]) => subjects.map(() => null)) as never,
+    getProductLabelParts: getProductLabelParts as never,
   };
   const caller = { user: { user_type: userType } as never, tenant: 't', baseUrl: 'https://x.test' };
-  return { deps, provider, renderPdf, caller };
+  return { deps, provider, productProvider, renderPdf, getProductLabelParts, caller };
 };
 
 describe('printLabels', () => {
@@ -37,6 +59,23 @@ describe('printLabels', () => {
     expect(r.ok).toBe(true);
     const items = (s.renderPdf.mock.calls[0] as unknown[])[1] as Array<{ viewModel: LabelViewModel }>;
     expect(items.map((i) => i.viewModel.recordId)).toEqual([C, A, B]);
+  });
+
+  it('hands the localized phone-extension label to the providers', async () => {
+    const s = setup([A]);
+    s.deps.phoneExtensionLabel = async () => 'poste';
+    await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) });
+    expect((s.provider.getLabelViewModels as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ phoneExtensionLabel: 'poste' });
+  });
+
+  it('passes the counts of images the renderer could not print through to the caller', async () => {
+    const s = setup([A]);
+    expect(await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) }))
+      .toMatchObject({ ok: true, missingImages: 0, unavailableImages: 0 });
+    expect((s.renderPdf.mock.calls[0] as unknown[])[3]).toEqual({ baseUrl: 'https://x.test' });
+    s.renderPdf.mockResolvedValueOnce({ pdf: Buffer.from('%PDF'), labels: 1, sheets: 1, missingImages: 3, unavailableImages: 2 });
+    expect(await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) }))
+      .toMatchObject({ ok: true, missingImages: 3, unavailableImages: 2 });
   });
 
   it('T-skip: unreadable records are skipped and only counted; missing and unauthorized look the same', async () => {
@@ -85,6 +124,70 @@ describe('printLabels', () => {
     expect(parts.mock.calls[0][1]).toEqual([{ recordId: A, linkedAssetId: C }]);
     const vms = ((s.renderPdf.mock.calls[0] as unknown[])[1] as Array<{ viewModel: LabelViewModel }>).map((i) => i.viewModel);
     expect(vms[0]).toMatchObject({ secondaryIdentifier: 'WL-1', serialSuffix: '9876' });
+  });
+
+  it('requests worksheet details only for resolved portrait ticket templates at least 210 mm wide', async () => {
+    const s = setup([A]);
+    const parts = s.deps.getLinkedAssetParts as ReturnType<typeof vi.fn>;
+    const linkedAssetInfo = { assetId: C, name: 'Desktop', manufacturer: null, model: null, cpuLine: null, ramLine: null, storageLine: null, osLine: null };
+    parts.mockResolvedValue([{ assetId: C, assetTag: 'WL-1', serialSuffix: null, assetSerialNumber: '1234567', linkedAssetInfo }]);
+    const resolve = s.deps.resolveTemplate as ReturnType<typeof vi.fn>;
+
+    await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) });
+    expect(s.provider.getLabelViewModels).toHaveBeenLastCalledWith(expect.objectContaining({ includeWorksheetDetails: false }), [A]);
+    expect(parts).toHaveBeenLastCalledWith(expect.objectContaining({ includeWorksheetDetails: false }), expect.anything());
+    const tagViewModel = ((s.renderPdf.mock.calls.at(-1) as unknown[])[1] as Array<{ viewModel: LabelViewModel }>)[0].viewModel;
+    expect(tagViewModel).not.toHaveProperty('assetSerialNumber');
+    expect(tagViewModel).not.toHaveProperty('linkedAsset');
+
+    resolve.mockResolvedValue({ ok: true, templateCode: 'standard-ticket-customer-worksheet', templateAst: null });
+    await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) });
+    expect(s.provider.getLabelViewModels).toHaveBeenLastCalledWith(expect.objectContaining({ includeWorksheetDetails: true }), [A]);
+    expect(parts).toHaveBeenLastCalledWith(expect.objectContaining({ includeWorksheetDetails: true }), expect.anything());
+    const worksheetViewModel = ((s.renderPdf.mock.calls.at(-1) as unknown[])[1] as Array<{ viewModel: LabelViewModel }>)[0].viewModel;
+    expect(worksheetViewModel.assetSerialNumber).toBe('1234567');
+    expect(worksheetViewModel.linkedAsset).toEqual(linkedAssetInfo);
+
+    resolve.mockResolvedValue({
+      ok: true,
+      templateCode: 'custom',
+      templateAst: getStandardLabelTemplateAstByCode('standard-ticket-customer-worksheet'),
+    });
+    await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) });
+    expect(s.provider.getLabelViewModels).toHaveBeenLastCalledWith(expect.objectContaining({ includeWorksheetDetails: true }), [A]);
+  });
+
+  describe('worksheet size rule on custom templates', () => {
+    const customAst = (width: number, height: number) => {
+      const base = getStandardLabelTemplateAstByCode('standard-ticket-customer-worksheet')!;
+      return {
+        ...base,
+        metadata: { ...base.metadata, printSettings: { ...base.metadata?.printSettings, paperPreset: undefined, customPageSize: { width, height, unit: 'mm' as const } } },
+      };
+    };
+    const printWith = async (labelClass: 'ticket-work-tag' | 'asset-identity', templateAst: unknown) => {
+      const s = setup([A]);
+      if (labelClass !== 'ticket-work-tag') {
+        s.deps.providers[labelClass] = { ...s.provider, entityType: 'asset', labelClass } as never;
+      }
+      (s.deps.resolveTemplate as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: true, templateCode: 'custom', templateAst });
+      const r = await printLabels(s.deps, s.caller, { labelClass, labels: L([A]) });
+      expect(r).toMatchObject({ ok: true });
+      return (s.provider.getLabelViewModels as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0].includeWorksheetDetails;
+    };
+
+    it('a portrait ticket work tag 210 mm wide is a worksheet; 209 mm wide is a label', async () => {
+      expect(await printWith('ticket-work-tag', customAst(210, 297))).toBe(true);
+      expect(await printWith('ticket-work-tag', customAst(209, 297))).toBe(false);
+    });
+
+    it('a landscape A4 ticket work tag is a label', async () => {
+      expect(await printWith('ticket-work-tag', customAst(297, 210))).toBe(false);
+    });
+
+    it('a full-page portrait template of another label class never requests worksheet details', async () => {
+      expect(await printWith('asset-identity', customAst(210, 297))).toBe(false);
+    });
   });
 
   it('F3: one ticket named three times with different picks gives three labels, each with its own parts', async () => {
@@ -199,9 +302,22 @@ describe('printLabels', () => {
       status: 422,
       message: 'bad layout',
     });
+
     s.renderPdf.mockRejectedValueOnce(new Error('boom'));
     s.deps.describeClientError = () => null;
     await expect(printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) })).rejects.toThrow('boom');
+  });
+
+  it('preserves request-level worksheet error codes for client localization', async () => {
+    const s = setup([A]);
+    s.renderPdf.mockRejectedValueOnce(new Error('too small'));
+    s.deps.describeClientError = () => ({ message: 'Too small', errorCode: 'worksheetPageSize' });
+    expect(await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) })).toEqual({
+      ok: false,
+      status: 422,
+      message: 'Too small',
+      errorCode: 'worksheetPageSize',
+    });
   });
 
   it('a 422 lists every record that cannot print, with the suggested template', async () => {
@@ -245,10 +361,26 @@ describe('printLabels', () => {
       expect(layoutOf(s.renderPdf)).toEqual(DEFAULT_LAYOUT);
     });
 
-    it('a template that declares no size keeps the default', async () => {
+    it('a worksheet author who chose preset paper prints on that paper', async () => {
+      // The designer clears `customPageSize` when an author picks a preset paper, so a Letter
+      // worksheet declares only `paperPreset: 'Letter'`. It still prints on Letter, not the roll.
       const s = setup([A]);
       withTemplate(s, customAst(null));
       await printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]) });
+      expect(layoutOf(s.renderPdf)).toEqual({ kind: 'one-per-page', pageSize: { width: 215.9, height: 279.4, unit: 'mm' } });
+    });
+
+    it('a non-worksheet class with no size keeps the default', async () => {
+      const s = setup([A]);
+      const boxes: LabelViewModelProvider = {
+        entityType: 'staging_container', labelClass: 'staging-container',
+        getLabelViewModels: vi.fn(async (_c, ids) => ids.map(() => ({ ...vm(A), labelClass: 'staging-container', entityType: 'staging_container' }) as LabelViewModel)),
+      };
+      s.deps.providers['staging-container'] = boxes;
+      (s.deps.resolveTemplate as ReturnType<typeof vi.fn>).mockResolvedValue({
+        ok: true, templateCode: 'custom-staging', templateAst: customAst(null),
+      });
+      await printLabels(s.deps, s.caller, { labelClass: 'staging-container', labels: L([A]) });
       expect(layoutOf(s.renderPdf)).toEqual(DEFAULT_LAYOUT);
     });
 
@@ -276,6 +408,28 @@ describe('printLabels', () => {
         labels: [{ labelClass: 'ticket-work-tag', recordId: A }, { labelClass: 'staging-container', recordId: A }],
       });
       expect(layoutOf(s.renderPdf)).toEqual(DEFAULT_LAYOUT);
+    });
+
+    it('refuses a mixed batch with a worksheet and no layout before reading any record', async () => {
+      const s = setup([A]);
+      const boxes: LabelViewModelProvider = {
+        entityType: 'staging_container', labelClass: 'staging-container',
+        getLabelViewModels: vi.fn(async (_c, ids) => ids.map(() => ({ ...vm(A), labelClass: 'staging-container', entityType: 'staging_container' }) as LabelViewModel)),
+      };
+      s.deps.providers['staging-container'] = boxes;
+      (s.deps.resolveTemplate as ReturnType<typeof vi.fn>).mockImplementation(async (_t: string, cls: string) => ({
+        ok: true,
+        templateCode: cls === 'ticket-work-tag' ? 'standard-ticket-customer-worksheet' : `standard-${cls}`,
+        templateAst: null,
+      }));
+      const labels = [{ labelClass: 'ticket-work-tag' as const, recordId: A }, { labelClass: 'staging-container' as const, recordId: A }];
+      expect(await printLabels(s.deps, s.caller, { labels })).toMatchObject({ ok: false, status: 422, errorCode: 'worksheetMixedBatch' });
+      expect(s.provider.getLabelViewModels).not.toHaveBeenCalled();
+      expect(boxes.getLabelViewModels).not.toHaveBeenCalled();
+
+      // An explicit layout is the caller's choice; the renderer judges whether the worksheet fits it.
+      const layout = { kind: 'one-per-page', pageSize: { width: 8.5, height: 11, unit: 'in' } };
+      expect(await printLabels(s.deps, s.caller, { labels, layout })).toMatchObject({ ok: true });
     });
 
     it('the 422 carries the refusal code the renderer reported', async () => {
@@ -394,5 +548,87 @@ describe('printLabels', () => {
         labels: [{ labelClass: 'staging-container', recordId: A }, { labelClass: 'ticket-work-tag', recordId: C }],
       })).toEqual({ ok: false, status: 422, message: '1 of 2 labels cannot be printed' });
     });
+  });
+});
+
+describe('printLabels: product labels', () => {
+  const LOC = '55555555-5555-4555-8555-555555555555';
+  const SO = '66666666-6666-4666-8666-666666666666';
+  const TR = '77777777-7777-4777-8777-777777777777';
+  const items = (s: ReturnType<typeof setup>) =>
+    ((s.renderPdf.mock.calls[0] as unknown[])[1] as Array<{ viewModel: LabelViewModel }>).map((i) => i.viewModel);
+
+  it('merges the resolved storage location and For line into each product label, in request order', async () => {
+    const s = setup([A, B]);
+    const result = await printLabels(s.deps, s.caller, {
+      labelClass: 'product-identity',
+      labels: [{ recordId: B, locationId: LOC }, { recordId: A }, { recordId: B, locationId: LOC }],
+      productContext: { salesOrderId: SO },
+    });
+    expect(result.ok).toBe(true);
+    expect(items(s).map((vm) => [vm.recordId, vm.product?.storageLocation])).toEqual([
+      [B, 'Location 5555'],
+      [A, 'Default warehouse'],
+      [B, 'Location 5555'],
+    ]);
+    expect(items(s).every((vm) => vm.product?.forLine === 'Emerald City Dental')).toBe(true);
+    // The context dep sees exactly the product subjects, in order, with their own locations.
+    expect(s.getProductLabelParts.mock.calls[0][1]).toEqual([
+      { recordId: B, locationId: LOC }, { recordId: A }, { recordId: B, locationId: LOC },
+    ]);
+    expect(s.getProductLabelParts.mock.calls[0][2]).toEqual({ salesOrderId: SO });
+  });
+
+  it('a quantity is repeated subjects: each one is its own label, order preserved', async () => {
+    const s = setup([A, B]);
+    await printLabels(s.deps, s.caller, {
+      labelClass: 'product-identity',
+      labels: [{ recordId: A }, { recordId: A }, { recordId: A }, { recordId: B }],
+    });
+    expect(items(s).map((vm) => vm.recordId)).toEqual([A, A, A, B]);
+    // One provider read per distinct record, however many labels it prints.
+    expect((s.productProvider.getLabelViewModels as ReturnType<typeof vi.fn>).mock.calls[0][1]).toEqual([A, B]);
+  });
+
+  it('drops locationId on any other class instead of refusing it', async () => {
+    const s = setup([A]);
+    const result = await printLabels(s.deps, s.caller, {
+      labelClass: 'ticket-work-tag',
+      labels: [{ recordId: A, locationId: LOC }],
+    });
+    expect(result.ok).toBe(true);
+    expect(s.getProductLabelParts).not.toHaveBeenCalled();
+  });
+
+  it('refuses a productContext that is not a product-only batch, names both origins, or is malformed', async () => {
+    const s = setup([A]);
+    const refusals = await Promise.all([
+      printLabels(s.deps, s.caller, { labelClass: 'ticket-work-tag', labels: L([A]), productContext: { salesOrderId: SO } }),
+      printLabels(s.deps, s.caller, {
+        labels: [{ labelClass: 'product-identity', recordId: A }, { labelClass: 'ticket-work-tag', recordId: A }],
+        productContext: { salesOrderId: SO },
+      }),
+      printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]), productContext: { salesOrderId: SO, transferId: TR } }),
+      printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]), productContext: { salesOrderId: 'not-a-uuid' } }),
+      printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]), productContext: [] }),
+    ]);
+    expect(refusals.map((r) => (r.ok ? null : r.status))).toEqual([400, 400, 400, 400, 400]);
+    expect(s.renderPdf).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed locationId on a product label', async () => {
+    const s = setup([A]);
+    const result = await printLabels(s.deps, s.caller, {
+      labelClass: 'product-identity',
+      labels: [{ recordId: A, locationId: 'shelf-b3' }],
+    });
+    expect(result).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it('accepts a product batch with no context at all', async () => {
+    const s = setup([A]);
+    const result = await printLabels(s.deps, s.caller, { labelClass: 'product-identity', labels: L([A]) });
+    expect(result.ok).toBe(true);
+    expect(s.getProductLabelParts.mock.calls[0][2]).toEqual({});
   });
 });

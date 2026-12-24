@@ -178,11 +178,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           setStatusFilterOptions([
             {
               value: 'all_open',
-              label: t('dashboard.filters.allOpen', { defaultValue: 'All Open' }),
+              label: t('dashboard.filters.allOpen', { defaultValue: 'All open' }),
             },
             {
               value: 'all_closed',
-              label: t('dashboard.filters.allClosed', { defaultValue: 'All Closed' }),
+              label: t('dashboard.filters.allClosed', { defaultValue: 'All closed' }),
             },
           ]);
           return;
@@ -194,11 +194,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         setStatusFilterOptions([
           {
             value: 'all_open',
-            label: t('dashboard.filters.allOpen', { defaultValue: 'All Open' }),
+            label: t('dashboard.filters.allOpen', { defaultValue: 'All open' }),
           },
           {
             value: 'all_closed',
-            label: t('dashboard.filters.allClosed', { defaultValue: 'All Closed' }),
+            label: t('dashboard.filters.allClosed', { defaultValue: 'All closed' }),
           },
         ]);
       }
@@ -625,7 +625,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         return {
           ...option,
           label: t('dashboard.filters.allOpen', {
-            defaultValue: option.label || 'All Open',
+            defaultValue: option.label || 'All open',
           }),
         };
       }
@@ -634,7 +634,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         return {
           ...option,
           label: t('dashboard.filters.allClosed', {
-            defaultValue: option.label || 'All Closed',
+            defaultValue: option.label || 'All closed',
           }),
         };
       }
@@ -911,7 +911,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             {t('dashboard.messages.accessDenied', {
-              defaultValue: 'Access Denied: You do not have permission to view the Technician Dispatch dashboard.',
+              defaultValue: 'Access denied: You do not have permission to view the Technician dispatch dashboard.',
             })}
           </AlertDescription>
         </Alert>

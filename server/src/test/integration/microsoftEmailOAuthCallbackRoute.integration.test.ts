@@ -23,7 +23,7 @@
  * is real. The nonce store runs its in-memory fallback (redis mocked away).
  */
 
-import { describe, it, expect, beforeAll, afterAll, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi, beforeEach, afterEach } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -55,12 +55,19 @@ const appSecrets = new Map<string, string>();
 
 const capturedAdapterConfigs: any[] = [];
 const deletedSubscriptions: string[] = [];
+const usePollingDeliveryCalls: Array<{ providerId: string; tenant: string; reason: string }> = [];
+let registerWebhookCalls = 0;
+let isSharedMailbox = false;
+let connectError: Error | null = null;
 let failSetupWebhook = false;
 let failSetupWebhookMessage = 'graph subscription persistence failed';
 // When set, the mocked adapter throws a MicrosoftSubscriptionError with this
 // kind instead of a plain Error (mirrors how the real adapter classifies
 // failures — including a DB persistence failure, which classifies as 'other').
 let failSetupWebhookKind: string | null = null;
+// When set, the mocked adapter classifies this Graph-shaped error via the real
+// classifySubscriptionError() and throws a real MicrosoftSubscriptionError.
+let failSetupWebhookGraphError: any = null;
 
 function tenantTable<Row = Record<string, unknown>>(table: string) {
   return tenantDb(testDb, testTenant).table<Row>(table);
@@ -92,6 +99,11 @@ vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: async () => testDb,
 }));
 
+// The generic email OAuth initiate route now uses the shared mutation gate.
+// This suite exercises its provider behavior, so supply the internal-user
+// permission boundary without coupling it to a seeded role graph.
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecret: async (_name: string, envVar?: string, fallback = '') =>
     (envVar ? process.env[envVar] : undefined) ?? fallback,
@@ -115,56 +127,103 @@ vi.mock('axios', () => ({
   },
 }));
 
-vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', () => ({
-  MicrosoftSubscriptionError: class MicrosoftSubscriptionError extends Error {
-    constructor(public kind: string, message: string) {
-      super(message);
-    }
-  },
-  MicrosoftGraphAdapter: class MicrosoftGraphAdapter {
-    lifecycle: {
-      onSubscriptionDeleted?: (id: string) => void;
-      onSubscriptionCreated?: (id: string) => void;
-    } | null = null;
+vi.mock('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter')>();
+  return {
+    ...actual,
+    MicrosoftGraphAdapter: class MicrosoftGraphAdapter {
+      lifecycle: {
+        onSubscriptionDeleted?: (id: string) => void;
+        onSubscriptionCreated?: (id: string) => void;
+      } | null = null;
 
-    constructor(public config: Record<string, any>) {
-      capturedAdapterConfigs.push(config);
-    }
-
-    attachWebhookLifecycle(lifecycle: {
-      onSubscriptionDeleted?: (id: string) => void;
-      onSubscriptionCreated?: (id: string) => void;
-    }) {
-      this.lifecycle = lifecycle;
-    }
-
-    async connect() {}
-
-    async registerWebhookSubscription() {
-      if (failSetupWebhook) {
-        // Simulates the real adapter deleting the old subscription, creating a
-        // replacement, and then failing while persisting subscription state.
-        this.lifecycle?.onSubscriptionDeleted?.('old-sub');
-        this.lifecycle?.onSubscriptionCreated?.('new-sub');
-        if (failSetupWebhookKind !== null) {
-          throw new MicrosoftSubscriptionError(failSetupWebhookKind, failSetupWebhookMessage);
-        }
-        throw new Error(failSetupWebhookMessage);
+      constructor(public config: Record<string, any>) {
+        capturedAdapterConfigs.push(config);
       }
-      return {};
-    }
 
-    async deleteSubscription(subscriptionId: string) {
-      deletedSubscriptions.push(subscriptionId);
-    }
-  },
-}));
+      attachWebhookLifecycle(lifecycle: {
+        onSubscriptionDeleted?: (id: string) => void;
+        onSubscriptionCreated?: (id: string) => void;
+      }) {
+        this.lifecycle = lifecycle;
+      }
+
+      async connect() {
+        if (connectError) {
+          throw connectError;
+        }
+      }
+
+      isSharedOrDelegatedMailbox() {
+        return isSharedMailbox;
+      }
+
+      async registerWebhookSubscription() {
+        registerWebhookCalls += 1;
+        if (failSetupWebhookGraphError !== null) {
+          const kind = actual.classifySubscriptionError(failSetupWebhookGraphError);
+          const status = failSetupWebhookGraphError?.response?.status ?? failSetupWebhookGraphError?.status;
+          const code = String(
+            failSetupWebhookGraphError?.response?.data?.error?.code ?? failSetupWebhookGraphError?.code ?? ''
+          );
+          const message = String(
+            failSetupWebhookGraphError?.response?.data?.error?.message ??
+              failSetupWebhookGraphError?.message ??
+              'Graph subscription failed'
+          );
+          throw new actual.MicrosoftSubscriptionError(message, kind, status, code, {
+            cause: failSetupWebhookGraphError,
+          });
+        }
+        if (failSetupWebhook) {
+          // Simulates the real adapter deleting the old subscription, creating a
+          // replacement, and then failing while persisting subscription state.
+          this.lifecycle?.onSubscriptionDeleted?.('old-sub');
+          this.lifecycle?.onSubscriptionCreated?.('new-sub');
+          if (failSetupWebhookKind !== null) {
+            throw new actual.MicrosoftSubscriptionError(
+              failSetupWebhookMessage,
+              failSetupWebhookKind as any
+            );
+          }
+          throw new Error(failSetupWebhookMessage);
+        }
+        return {};
+      }
+
+      async deleteSubscription(subscriptionId: string) {
+        deletedSubscriptions.push(subscriptionId);
+      }
+    },
+  };
+});
 
 vi.mock('@alga-psa/shared/services/email/EmailWebhookMaintenanceService', () => ({
   EmailWebhookMaintenanceService: class {
     async recordWebhookDeliveryMode() {}
-    async usePollingDelivery() {
-      return new Date(Date.now() + 3600000).toISOString();
+    async usePollingDelivery(params: { providerId: string; tenant: string; reason: string }) {
+      usePollingDeliveryCalls.push(params);
+      const nextProbeAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      await tenantDb(testDb, params.tenant)
+        .table('microsoft_email_provider_config')
+        .where({ email_provider_id: params.providerId })
+        .update({
+          delivery_mode: 'polling',
+          webhook_subscription_id: null,
+          webhook_expires_at: null,
+          webhook_silent_runs: 0,
+          next_subscription_probe_at: nextProbeAt,
+          updated_at: new Date().toISOString(),
+        });
+      await tenantDb(testDb, params.tenant)
+        .table('email_providers')
+        .where({ id: params.providerId })
+        .update({
+          status: 'connected',
+          error_message: null,
+          updated_at: new Date().toISOString(),
+        });
+      return nextProbeAt;
     }
   },
 }));
@@ -340,9 +399,19 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
   beforeEach(() => {
     capturedAdapterConfigs.length = 0;
     deletedSubscriptions.length = 0;
+    usePollingDeliveryCalls.length = 0;
+    registerWebhookCalls = 0;
+    isSharedMailbox = false;
+    connectError = null;
     failSetupWebhook = false;
     failSetupWebhookMessage = 'graph subscription persistence failed';
     failSetupWebhookKind = null;
+    failSetupWebhookGraphError = null;
+    vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'https://psa.example.com');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   describe('success path', () => {
@@ -412,7 +481,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       });
 
       const response = await runWithApiKeyUser(
-        { user_id: sessionUserId, tenant: testTenant },
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
         () => initiatePost(request)
       );
 
@@ -434,7 +503,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       });
 
       const response = await runWithApiKeyUser(
-        { user_id: sessionUserId, tenant: testTenant },
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
         () => initiatePost(request)
       );
       tenantSecrets.delete(`${testTenant}:google_client_id`);
@@ -686,6 +755,146 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       const provider = await readProviderStatus(providerId);
       expect(provider.status).toBe('connected');
       expect(provider.error_message).toBeNull();
+    });
+  });
+
+  describe('T002 & T003: polling fallback for non-public URLs, Graph 400 InvalidRequest, and shared mailboxes', () => {
+    it('T002: retains newly exchanged tokens and enters polling mode when Graph POST /subscriptions returns 400 InvalidRequest', async () => {
+      const providerId = await seedProvider({ refreshToken: null });
+      const state = await signAndStoreState({ purpose: 'create', providerId });
+      failSetupWebhookGraphError = {
+        message: 'Request failed with status code 400',
+        response: {
+          status: 400,
+          data: {
+            error: {
+              code: 'InvalidRequest',
+              message: 'Subscription request could not be completed for target endpoint',
+            },
+          },
+        },
+      };
+
+      const { payload } = await invokeCallback({ code: 'auth-code-400-invalid-request', state });
+
+      expect(payload).toMatchObject({ type: 'oauth-callback', provider: 'microsoft', success: true });
+      expect(registerWebhookCalls).toBe(1);
+      expect(usePollingDeliveryCalls).toHaveLength(1);
+
+      const config = await readProviderRow(providerId);
+      expect(config).toMatchObject({
+        access_token: 'new-access-token',
+        refresh_token: 'new-refresh-token',
+        delivery_mode: 'polling',
+        webhook_subscription_id: null,
+      });
+      const provider = await readProviderStatus(providerId);
+      expect(provider.status).toBe('connected');
+      expect(provider.error_message).toBeNull();
+    });
+
+    it('T002: retains newly exchanged tokens and enters polling mode without calling POST /subscriptions when webhook base URL is non-public', async () => {
+      vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'http://192.168.1.50:3000');
+      const providerId = await seedProvider({ refreshToken: null });
+      const state = await signAndStoreState({ purpose: 'create', providerId });
+
+      const { payload } = await invokeCallback({ code: 'auth-code-private-url', state });
+
+      expect(payload).toMatchObject({ type: 'oauth-callback', provider: 'microsoft', success: true });
+      expect(registerWebhookCalls).toBe(0);
+      expect(usePollingDeliveryCalls).toHaveLength(1);
+      expect(usePollingDeliveryCalls[0].reason).toMatch(/HTTPS/i);
+
+      const config = await readProviderRow(providerId);
+      expect(config).toMatchObject({
+        access_token: 'new-access-token',
+        refresh_token: 'new-refresh-token',
+        delivery_mode: 'polling',
+        webhook_subscription_id: null,
+      });
+      const provider = await readProviderStatus(providerId);
+      expect(provider.status).toBe('connected');
+      expect(provider.error_message).toBeNull();
+    });
+
+    it('T002: still rolls back prior tokens when Graph returns 401 authentication error', async () => {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+      failSetupWebhookGraphError = {
+        message: 'Request failed with status code 401',
+        response: {
+          status: 401,
+          data: {
+            error: {
+              code: 'InvalidAuthenticationToken',
+              message: 'Access token is invalid',
+            },
+          },
+        },
+      };
+
+      const { payload } = await invokeCallback({ code: 'auth-code-401', state });
+
+      expect(payload.success).toBe(false);
+      expect(payload.error).toBe(MICROSOFT_EMAIL_ISSUER_ERRORS.CALLBACK_PERSISTENCE_FAILED);
+      expect(usePollingDeliveryCalls).toHaveLength(0);
+
+      const config = await readProviderRow(providerId);
+      expect(config).toMatchObject({
+        access_token: 'old-access',
+        refresh_token: 'old-refresh',
+      });
+    });
+
+    it('T003: retains newly exchanged tokens and enters polling mode without calling POST /subscriptions for a verified shared/delegated mailbox', async () => {
+      isSharedMailbox = true;
+      const providerId = await seedProvider({ refreshToken: null });
+      const state = await signAndStoreState({ purpose: 'create', providerId });
+
+      const { payload } = await invokeCallback({ code: 'auth-code-shared-mailbox', state });
+
+      expect(payload).toMatchObject({ type: 'oauth-callback', provider: 'microsoft', success: true });
+      expect(registerWebhookCalls).toBe(0);
+      expect(usePollingDeliveryCalls).toEqual([
+        expect.objectContaining({
+          providerId,
+          tenant: testTenant,
+          reason: 'Shared or delegated mailbox uses polling delivery',
+        }),
+      ]);
+
+      const config = await readProviderRow(providerId);
+      expect(config).toMatchObject({
+        access_token: 'new-access-token',
+        refresh_token: 'new-refresh-token',
+        delivery_mode: 'polling',
+        webhook_subscription_id: null,
+      });
+      const provider = await readProviderStatus(providerId);
+      expect(provider.status).toBe('connected');
+      expect(provider.error_message).toBeNull();
+    });
+
+    it('T003: rolls back prior tokens when connect() fails with 403 before shared mailbox polling fallback', async () => {
+      isSharedMailbox = true;
+      connectError = Object.assign(new Error('Request failed with status code 403'), {
+        status: 403,
+        code: 'ErrorAccessDenied',
+      });
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+
+      const { payload } = await invokeCallback({ code: 'auth-code-shared-403', state });
+
+      expect(payload.success).toBe(false);
+      expect(registerWebhookCalls).toBe(0);
+      expect(usePollingDeliveryCalls).toHaveLength(0);
+
+      const config = await readProviderRow(providerId);
+      expect(config).toMatchObject({
+        access_token: 'old-access',
+        refresh_token: 'old-refresh',
+      });
     });
   });
 });

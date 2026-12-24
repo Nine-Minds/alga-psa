@@ -1,9 +1,12 @@
 'use server';
 
-import { createTenantKnex } from '@alga-psa/db';
-import { ITicketMaterial, IProjectMaterial, type TicketMaterialBillingMode, type AssetOwnership } from '@alga-psa/types';
+import type { Knex } from 'knex';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { ITicketMaterial, IProjectMaterial, type IUserWithRoles, type TicketMaterialBillingMode, type AssetOwnership } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { addMaterial, deleteMaterial, listMaterials } from '@alga-psa/inventory/lib';
 import { stockConflictResultFrom } from '@alga-psa/inventory/lib/consume';
 import type { StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
@@ -72,7 +75,12 @@ export const listTicketMaterials = withAuth(async (user, { tenant }, ticketId: s
     throw new Error('Permission denied: billing read required');
   }
   const { knex: db } = await createTenantKnex();
-  return (await listMaterials(db, tenant, 'ticket', ticketId)) as ITicketMaterial[];
+  return await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Material rows belong to the ticket (and carry the delivered asset's ownership): the caller must be
+    // allowed to read the ticket record, not just hold billing:read.
+    await authorizeTicketRecordAccess({ trx, tenant, user: user as IUserWithRoles, ticketId, action: 'read' });
+    return (await listMaterials(trx, tenant, 'ticket', ticketId)) as ITicketMaterial[];
+  });
   });
 });
 
@@ -90,19 +98,23 @@ export const addTicketMaterial = withAuth(async (user, { tenant }, input: {
   allow_reserved_override?: boolean;
   /** Serialized: ownership for the created asset; omit to use the product default. */
   asset_ownership?: AssetOwnership | null;
-}): Promise<ITicketMaterial | MaterialActionError | StockConflictResult> => {
+}): Promise<(ITicketMaterial & { warnings?: string[] }) | MaterialActionError | StockConflictResult> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'create')) {
     throw new Error('Permission denied: billing create required');
   }
   const { knex: db } = await createTenantKnex();
   try {
-    return (await addMaterial(
+    // Hooks have flushed by the time addMaterial resolves on a root connection; surface asset-link problems.
+    const assetWarnings: string[] = [];
+    const material = (await addMaterial(
       db,
       tenant,
       { ...input, parent_type: 'ticket', parent_id: input.ticket_id },
       (user as any)?.user_id ?? null,
+      { assetWarnings },
     )) as ITicketMaterial;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals return a structured result (overrideable flag + quantities).
     const conflict = stockConflictResultFrom(error);
@@ -128,7 +140,16 @@ export const listProjectMaterials = withAuth(async (user, { tenant }, projectId:
     throw new Error('Permission denied: billing read required');
   }
   const { knex: db } = await createTenantKnex();
-  return (await listMaterials(db, tenant, 'project', projectId)) as IProjectMaterial[];
+  return await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Same record-level decision as the projects package's listProjectMaterials.
+    const project = await tenantDb(trx, tenant).table('projects')
+      .where({ project_id: projectId })
+      .first('project_id', 'client_id', 'assigned_to');
+    if (!project) throw new Error('Permission denied: Cannot read project');
+    const authorize = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles, 'read');
+    if (!(await authorize(project))) throw new Error('Permission denied: Cannot read project');
+    return (await listMaterials(trx, tenant, 'project', projectId)) as IProjectMaterial[];
+  });
   });
 });
 
@@ -144,19 +165,23 @@ export const addProjectMaterial = withAuth(async (user, { tenant }, input: {
   allow_reserved_override?: boolean;
   /** Serialized: ownership for the created asset; omit to use the product default. */
   asset_ownership?: AssetOwnership | null;
-}): Promise<IProjectMaterial | MaterialActionError | StockConflictResult> => {
+}): Promise<(IProjectMaterial & { warnings?: string[] }) | MaterialActionError | StockConflictResult> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'create')) {
     throw new Error('Permission denied: billing create required');
   }
   const { knex: db } = await createTenantKnex();
   try {
-    return (await addMaterial(
+    // Hooks have flushed by the time addMaterial resolves on a root connection; surface asset-link problems.
+    const assetWarnings: string[] = [];
+    const material = (await addMaterial(
       db,
       tenant,
       { ...input, parent_type: 'project', parent_id: input.project_id },
       (user as any)?.user_id ?? null,
+      { assetWarnings },
     )) as IProjectMaterial;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals return a structured result (overrideable flag + quantities).
     const conflict = stockConflictResultFrom(error);

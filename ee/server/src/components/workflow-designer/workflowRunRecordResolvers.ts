@@ -41,6 +41,8 @@ export const WORKFLOW_RUN_RECORD_SOURCES: WorkflowRecordSources = {
   asset: {
     fields: ['asset_name', 'asset_tag', 'client_id', 'client_name', 'warranty_end_date'],
     kindFields: { client: ['client_id'] },
+    // Read by the Asset check-in due trigger's fromRecord only; see recordOnlyFields.
+    recordOnlyFields: ['expected_checkin_at'],
     resolve: async (assetId) => {
       const asset = (await listWorkflowAssetOptionsAction()).find((entry) => entry.asset_id === assetId);
       if (!asset) return null;
@@ -50,6 +52,7 @@ export const WORKFLOW_RUN_RECORD_SOURCES: WorkflowRecordSources = {
         client_id: asset.client_id,
         client_name: asset.client_name,
         warranty_end_date: asset.warranty_end_date,
+        expected_checkin_at: asset.expected_checkin_at,
       };
     },
   },

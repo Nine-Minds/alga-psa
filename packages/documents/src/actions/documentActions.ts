@@ -1,17 +1,21 @@
 'use server'
 
+import { lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import {
   applyAssociationTargetSearchScope,
   assertAuthorizedAssociationTarget,
   authorizedAssociationEntityTypes,
   PICKABLE_ASSOCIATION_ENTITY_TYPES,
 } from '@shared/lib/documentAssociationTargetAuthorization';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
 import { assertDocumentUploadAllowed } from '../lib/documentUploadAuthorization';
 import { createDocumentFromCommittedFile, ensureEntityFoldersInitializedInternal, publishDocumentUpdatedSearchEvent } from '../lib/createDocumentFromCommittedFile';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { assertFilesCanBackDocument } from '@alga-psa/storage/productArtifacts';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import { createAssetReadContext, isAssetMutationAllowed } from '@alga-psa/authorization/assetReadAuthorization';
@@ -23,6 +27,7 @@ import { writeFile, unlink, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { CacheFactory } from '../cache/CacheFactory';
 import { createDocumentDownloadResponse } from '../lib/documentDownloadResponse';
+import { assertEntityAssociationAllowed, hasEntityAssociationPermission } from '../lib/entityAssociationPolicy';
 
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import {
@@ -115,7 +120,7 @@ type SafeDocumentSortField = NonNullable<DocumentFilters['sortBy']>;
 type SafeSortOrder = 'asc' | 'desc';
 type SearchableDocumentAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface DocumentAssociationEntitySearchOption {
@@ -141,11 +146,12 @@ const SEARCHABLE_ASSOCIATION_ENTITY_TYPES = new Set<SearchableDocumentAssociatio
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DOCUMENT_ASSOCIATION_ENTITY_TYPES = new Set<DocumentAssociationEntityType>([
   'user', 'ticket', 'client', 'contact', 'asset', 'project_task', 'contract', 'tenant',
-  'quote', 'invoice', 'sales_order', 'document', 'opportunity',
+  'quote', 'invoice', 'sales_order', 'document', 'opportunity', 'product',
 ]);
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
@@ -155,6 +161,18 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+// PostgreSQL clears these with ON DELETE SET NULL. On Citus import_jobs is
+// local and its parents are distributed, so the key never fires.
+async function clearImportJobReferences(
+  trx: Knex.Transaction,
+  tenant: string,
+  column: 'source_document_id' | 'source_document_association_id',
+  deletedIds: string[],
+): Promise<void> {
+  if (!deletedIds.length) return;
+  await tenantScopedTable(trx, 'import_jobs', tenant).whereIn(column, deletedIds).update({ [column]: null });
 }
 
 export const getDocumentAssociationContactsForPicker = withAuth(async (
@@ -429,6 +447,9 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         document_id: documentId
       };
 
+      await assertFilesCanBackDocument(trx, tenant, [
+        new_document.file_id, new_document.thumbnail_file_id, new_document.preview_file_id,
+      ]);
       console.log('Adding document:', new_document);
       await tenantScopedTable(trx, 'documents', tenant).insert(new_document);
 
@@ -597,6 +618,7 @@ export const replaceDocumentFile = withAuth(async (user, { tenant }, documentId:
       if (target.file_id === fileId) {
         return { changed: false as const };
       }
+      await assertFilesCanBackDocument(trx, tenant, [fileId]);
 
       // Copy the bytes into a file of the target's own. Sharing one external_files row between two
       // documents lets deleting either of them destroy the other's bytes.
@@ -779,7 +801,7 @@ export const deleteDocument = withAuth(async (
 
       const document = await tenantScopedTable(trx, 'documents', tenantId)
         .where({ document_id: documentId })
-        .first();
+        .forUpdate().first();
       if (!document) {
         throw new Error('Document not found');
       }
@@ -815,6 +837,9 @@ export const deleteDocument = withAuth(async (
         entityType: row.entity_type,
       }));
 
+      await clearImportJobReferences(trx, tenantId, 'source_document_association_id',
+        detachedAssociations.map(row => row.associationId));
+      await clearImportJobReferences(trx, tenantId, 'source_document_id', [document.document_id]);
       await DocumentAssociation.deleteByDocument(trx, document.document_id);
       // Inline images point back at the document they were pasted into, so
       // deleting an article has to take those links with it or they outlive
@@ -1091,7 +1116,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
 
-    if (!await hasPermission(user, 'client', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'client')) {
       return permissionError('Permission denied: Cannot modify client documents', 'documents:errors.permissions.modifyClientDocuments');
     }
 
@@ -1103,6 +1128,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'client', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1250,7 +1276,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
     }
 
     // Check billing permission (required for contract documents)
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'contract')) {
       return permissionError('Permission denied: Cannot modify contract documents', 'documents:errors.permissions.modifyContractDocuments');
     }
 
@@ -1262,6 +1288,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'contract', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1469,7 +1496,7 @@ export const getDocumentPreview = withAuth(async (
         return {
           success: true,
           previewImage: base64Image,
-          content: 'Cached Preview'
+          content: 'Cached preview'
         };
       }
     }
@@ -1497,7 +1524,7 @@ export const getDocumentPreview = withAuth(async (
           return {
             success: true,
             previewImage: base64Image,
-            content: `Cached Preview (${document.document_name || 'document'})`
+            content: `Cached preview (${document.document_name || 'document'})`
           };
         }
       } catch (cacheError) {
@@ -2158,7 +2185,17 @@ export const searchDocumentAssociationEntities = withAuth(async (
         )
         .orderBy('t.updated_at', 'desc');
       if (!await scoped(query, 't')) return { options: [], total: 0 };
-      query = applySearch(query, ['t.ticket_number', 't.title', 'cl.client_name']);
+      if (searchTerm) {
+        const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
+        query = query.andWhere(function () {
+          this.where('t.ticket_number', 'ilike', searchPattern)
+            .orWhere('t.title', 'ilike', searchPattern)
+            .orWhere('cl.client_name', 'ilike', searchPattern);
+          if (searchOrigins) {
+            this.orWhereExists(ticketOriginSearch(trx, tenant, searchPattern, user.user_type === 'client'));
+          }
+        });
+      }
       const total = await countRows(query, 't.ticket_id');
       const rows = await query.limit(safeLimit).offset(offset);
       return { options: rows, total };
@@ -2267,6 +2304,20 @@ export const searchDocumentAssociationEntities = withAuth(async (
       if (!await scoped(query, 'o')) return { options: [], total: 0 };
       query = applySearch(query, ['o.opportunity_number', 'o.title', 'cl.client_name']);
       const total = await countRows(query, 'o.opportunity_id');
+      const rows = await query.limit(safeLimit).offset(offset);
+      return { options: rows, total };
+    }
+
+    if (entityType === 'product') {
+      let query = tenantScopedTable(trx, 'service_catalog as sc', tenant)
+        .select(
+          'sc.service_id as value',
+          trx.raw("CASE WHEN sc.sku IS NOT NULL AND sc.sku <> '' THEN CONCAT(sc.service_name, ' (', sc.sku, ')') ELSE sc.service_name END as label")
+        )
+        .orderBy('sc.service_name', 'asc');
+      if (!await scoped(query, 'sc')) return { options: [], total: 0 };
+      query = applySearch(query, ['sc.service_name', 'sc.sku']);
+      const total = await countRows(query, 'sc.service_id');
       const rows = await query.limit(safeLimit).offset(offset);
       return { options: rows, total };
     }
@@ -2520,6 +2571,11 @@ export const removeDocumentAssociations = withAuth(async (
         if (associationIds.length > 0) {
           await tenantScopedTable(trx, 'document_associations', tenant).whereIn('association_id', associationIds).delete();
         }
+      } else if (entity_type === 'client') {
+        // Only detach the client links locked and authorized above.
+        const ids = rows.map((row: { association_id: string }) => row.association_id);
+        await clearImportJobReferences(trx, tenant, 'source_document_association_id', ids);
+        await query.whereIn('association_id', ids).delete();
       } else {
         await query.delete();
       }
@@ -2591,10 +2647,12 @@ export const uploadDocument = withAuth(async (
     projectTaskId?: string;
     contractId?: string;
     opportunityId?: string;
+    productId?: string;
     folder_path?: string | null;
     /** The document this upload is embedded in — inline editor images point at their article. */
     parentDocumentId?: string;
     commentAttachmentDraft?: boolean;
+    taskDescriptionUpload?: TaskDescriptionUploadScope;
     /** Forces client visibility — used for images embedded in client-facing content. */
     isClientVisible?: boolean;
   }
@@ -2610,6 +2668,19 @@ export const uploadDocument = withAuth(async (
     const { knex } = await createTenantKnex();
     const uploadDenied = await assertDocumentUploadAllowed(user, tenant, knex, options);
     if (uploadDenied) return uploadDenied;
+    if (options.taskDescriptionUpload) {
+      await withTransaction(knex, async trx => {
+        const session = await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload!);
+        if (session.state !== 'open') throw new Error('Description upload session is closed');
+      });
+      const image = file.get('file') as File | null;
+      if (!image?.type.startsWith('image/') || image.size > 10 * 1024 * 1024) {
+        throw new Error('Description uploads must be images smaller than 10 MB');
+      }
+      if (options.commentAttachmentDraft || options.projectTaskId || options.ticketId) {
+        throw new Error('Description uploads cannot use comment or task attachment targets');
+      }
+    }
 
       const authenticatedUserId = user.user_id;
       if (!authenticatedUserId) {

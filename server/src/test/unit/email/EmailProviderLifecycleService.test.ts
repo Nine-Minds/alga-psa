@@ -15,22 +15,12 @@ const mocks = vi.hoisted(() => ({
   dnsLookup: vi.fn(),
   getTenantSecret: vi.fn(),
   operations: [] as string[],
+  secretValues: {} as Record<string, string>,
+  secretReads: [] as string[],
+  imapOptions: [] as any[],
 }));
 
-vi.mock('imapflow', () => ({
-  ImapFlow: vi.fn(function ImapFlow(options: unknown) {
-    mocks.imapConstructed(options);
-    return { connect: (...args: unknown[]) => mocks.imapConnect(...args), logout: vi.fn(), close: vi.fn() };
-  }),
-}));
-vi.mock('undici', async (importOriginal) => ({
-  ...await importOriginal<typeof import('undici')>(),
-  Agent: class {
-    constructor(public options: any) {}
-    close = async () => undefined;
-  },
-  request: mocks.request,
-}));
+vi.mock('axios', () => ({ default: { post: mocks.request } }));
 vi.mock('node:dns', () => ({
   default: { promises: { lookup: (...args: unknown[]) => mocks.dnsLookup(...args) } },
 }));
@@ -38,15 +28,28 @@ vi.mock('node:dns/promises', () => ({
   default: { lookup: (...args: unknown[]) => mocks.dnsLookup(...args) },
   lookup: (...args: unknown[]) => mocks.dnsLookup(...args),
 }));
-vi.mock('@alga-psa/core/secrets', () => ({
-  getSecretProviderInstance: async () => ({ getTenantSecret: mocks.getTenantSecret }),
-}));
-
 vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: mocks.getAdminConnection,
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (knex: any) => ({ table: (table: string) => knex(table) }),
+}));
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({
+    getTenantSecret: async (_tenant: string, key: string) => {
+      mocks.secretReads.push(key);
+      return mocks.secretValues[key] ?? mocks.getTenantSecret(_tenant, key);
+    },
+  }),
+}));
+vi.mock('imapflow', () => ({
+  ImapFlow: class {
+    options: any;
+    constructor(options: any) { this.options = options; mocks.imapOptions.push(options); mocks.imapConstructed(options); }
+    connect = (...args: any[]) => mocks.imapConnect(...args);
+    logout = vi.fn(async () => undefined);
+    close = vi.fn();
+  },
 }));
 vi.mock('@alga-psa/shared/services/email/microsoftEmailProviderConfig', () => ({
   buildMicrosoftEmailProviderConfig: vi.fn(async (config) => config),
@@ -125,6 +128,7 @@ function createState(providerType: 'microsoft' | 'google' | 'imap') {
       where() {
         return builder;
       },
+      andWhere() { return builder; },
       whereNull() {
         requireNull = true;
         return builder;
@@ -168,18 +172,13 @@ describe('EmailProviderLifecycleService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.operations.length = 0;
-    mocks.imapConstructed.mockReset();
-    mocks.imapConnect.mockReset();
-    mocks.imapConnect.mockResolvedValue(undefined);
-    mocks.request.mockReset();
-    mocks.request.mockImplementation(async () => ({
-      statusCode: 200, headers: {},
-      body: Readable.from([Buffer.from(JSON.stringify({ access_token: 'recovered-access-token', expires_in: 3600 }))]),
-    }));
-    mocks.dnsLookup.mockReset();
+    mocks.secretReads.length = 0;
+    mocks.imapOptions.length = 0;
+    for (const key of Object.keys(mocks.secretValues)) delete mocks.secretValues[key];
     mocks.dnsLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-    mocks.getTenantSecret.mockReset();
-    mocks.getTenantSecret.mockResolvedValue('endpoint-scoped-secret');
+    mocks.request.mockResolvedValue({ data: { access_token: 'recovered-access-token', expires_in: 3600 } });
+    mocks.getTenantSecret.mockImplementation(async (_tenant: string, key: string) => key.startsWith('imap_oauth_legacy_') ? 'endpoint-scoped-secret' : undefined);
+    mocks.imapConnect.mockReset().mockResolvedValue(undefined);
     mocks.graphDelete.mockImplementation(async () => {
       mocks.operations.push('external:graph-delete');
     });
@@ -190,6 +189,36 @@ describe('EmailProviderLifecycleService', () => {
     mocks.gmailRegister.mockResolvedValue(undefined);
     mocks.usePollingDelivery.mockResolvedValue('polling');
     mocks.recordWebhookDeliveryMode.mockResolvedValue(undefined);
+  });
+
+  it('validates lifecycle reconnect credentials from the committed generation across rollback and rotation', async () => {
+    const service = new EmailProviderLifecycleService() as any;
+    mocks.secretValues['imap_password_provider-imap_generation-old'] = 'old-committed-password';
+    mocks.secretValues['imap_password_provider-imap_generation-staged'] = 'uncommitted-password';
+    const oldConfig = {
+      host: 'imap.example.test', port: 993, secure: true, allow_starttls: false,
+      auth_type: 'password', username: 'user@example.test', credential_generation: 'generation-old',
+    };
+
+    await service.validateImapCredentials('provider-imap', 'tenant-1', oldConfig);
+    expect(mocks.imapOptions.at(-1).auth.pass).toBe('old-committed-password');
+    expect(mocks.secretReads).toContain('imap_password_provider-imap_generation-old');
+    expect(mocks.secretReads).not.toContain('imap_password_provider-imap');
+
+    mocks.secretValues['imap_password_provider-imap_generation-new'] = 'new-committed-password';
+    await service.validateImapCredentials('provider-imap', 'tenant-1', {
+      ...oldConfig,
+      host: 'imap.new.example.test',
+      credential_generation: 'generation-new',
+    });
+    expect(mocks.imapOptions.at(-1).host).toBe('imap.new.example.test');
+    expect(mocks.imapOptions.at(-1).auth.pass).toBe('new-committed-password');
+
+    await expect(service.validateImapCredentials('provider-imap', 'tenant-1', {
+      ...oldConfig,
+      credential_generation: 'generation-missing',
+    })).rejects.toThrow(/credentials missing/i);
+    expect(mocks.imapOptions).toHaveLength(2);
   });
 
   it.each([
@@ -238,7 +267,7 @@ describe('EmailProviderLifecycleService', () => {
     );
 
     expect(result).toMatchObject({ resumed: false, reconnectRequired: true });
-    expect(result.error).toMatch(/blocked private address/);
+    expect(result.error).toMatch(/non-public address/);
     expect(state.provider.inbound_paused_at).toBe('2026-07-23T17:00:00.000Z');
     expect(mocks.imapConstructed).not.toHaveBeenCalled();
   });
@@ -271,16 +300,17 @@ describe('EmailProviderLifecycleService', () => {
     expect(mocks.getTenantSecret).toHaveBeenCalledWith('tenant-1', expectedSecrets.refreshToken);
     expect(mocks.getTenantSecret).toHaveBeenCalledWith('tenant-1', expectedSecrets.clientSecret);
     expect(mocks.request).toHaveBeenCalledWith(
-      new URL(tokenUrl),
-      expect.objectContaining({ method: 'POST', body: expect.any(String) })
+      tokenUrl,
+      expect.any(URLSearchParams),
+      expect.objectContaining({ maxRedirects: 0, proxy: false })
     );
-    const requestOptions = mocks.request.mock.calls[0][1];
-    const form = new URLSearchParams(requestOptions.body);
+    const requestOptions = mocks.request.mock.calls[0][2];
+    const form = new URLSearchParams(mocks.request.mock.calls[0][1]);
     expect(form.get('refresh_token')).toBe('endpoint-scoped-secret');
     expect(form.get('client_secret')).toBe('endpoint-scoped-secret');
     mocks.dnsLookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }]);
     const pinnedRequest = await new Promise((resolve, reject) =>
-      requestOptions.dispatcher.options.connect.lookup('oauth.example.test', { all: true },
+      requestOptions.lookup('oauth.example.test', { all: true },
         (error: Error | null, addresses: unknown) => error ? reject(error) : resolve(addresses))
     );
     expect(pinnedRequest).toEqual([{ address: '93.184.216.34', family: 4 }]);

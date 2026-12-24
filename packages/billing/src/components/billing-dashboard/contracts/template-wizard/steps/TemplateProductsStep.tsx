@@ -57,7 +57,7 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
         id: `product-${line.service_id}`,
         name:
           line.service_name ||
-          t('templateProducts.preview.unknownProduct', { defaultValue: 'Unknown Product' }),
+          t('templateProducts.preview.unknownProduct', { defaultValue: 'Unknown product' }),
         quantity: line.quantity ?? 1,
         serviceId: line.service_id,
       }));
@@ -137,7 +137,7 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
                 <div className="space-y-2">
                   <Label htmlFor={`template-product-quantity-${index}`} className="text-sm">
                     {t('templateProducts.fields.quantityOptional', {
-                      defaultValue: 'Quantity (Optional)',
+                      defaultValue: 'Quantity (optional)',
                     })}
                   </Label>
                   <Input
@@ -179,7 +179,7 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
             className="inline-flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            {t('templateProducts.actions.addProduct', { defaultValue: 'Add Product' })}
+            {t('templateProducts.actions.addProduct', { defaultValue: 'Add product' })}
           </Button>
         </div>
       </div>

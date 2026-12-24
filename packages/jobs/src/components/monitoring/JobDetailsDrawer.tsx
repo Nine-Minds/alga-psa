@@ -27,7 +27,7 @@ const JobDetailsDrawer: React.FC<JobDetailsDrawerProps> = ({ jobId, onClose }) =
         {jobId && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold">{t('drawer.title', { defaultValue: 'Job Details' })}</h2>
+              <h2 className="text-xl font-semibold">{t('drawer.title', { defaultValue: 'Job details' })}</h2>
               <div className="text-sm text-gray-500">
                 {t('drawer.jobId', { defaultValue: 'ID: {{id}}', id: jobId })}
               </div>
@@ -35,12 +35,12 @@ const JobDetailsDrawer: React.FC<JobDetailsDrawerProps> = ({ jobId, onClose }) =
             
             <div className="space-y-6">
               <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.progress', { defaultValue: 'Job Progress' })}</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.progress', { defaultValue: 'Job progress' })}</h3>
                 <JobProgress jobId={jobId} />
               </div>
               
               <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.metrics', { defaultValue: 'Job Metrics' })}</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.metrics', { defaultValue: 'Job metrics' })}</h3>
                 <JobMetricsDisplay metrics={job?.metrics || {
                   total: 0,
                   completed: 0,
@@ -56,7 +56,7 @@ const JobDetailsDrawer: React.FC<JobDetailsDrawerProps> = ({ jobId, onClose }) =
               </div>
               
               <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.history', { defaultValue: 'Job History' })}</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.history', { defaultValue: 'Job history' })}</h3>
                 <JobStepHistory steps={job?.details || []} />
               </div>
             </div>

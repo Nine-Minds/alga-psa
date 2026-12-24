@@ -139,7 +139,7 @@ import { useTicketListChanges } from '../hooks/useTicketListChanges';
 import type { TicketListChange } from '../lib/listChangeFilters';
 
 import QuickAddCategory from './QuickAddCategory';
-import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
+import MultiUserAndTeamPicker, { type MultiUserAndTeamPickerUser } from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { useDrawer } from '@alga-psa/ui';
@@ -207,7 +207,7 @@ interface TicketingDashboardProps {
   /** Contact / client tag definitions for the Requester tags / Client tags filters. */
   contactTagDefinitions?: ITag[];
   clientTagDefinitions?: ITag[];
-  initialUsers?: IUser[];
+  initialUsers?: MultiUserAndTeamPickerUser[];
   totalCount: number;
   /** Named views of the list (with their counts) the server offers this caller. Absent for callers with none. */
   namedViews?: ITicketListViewSummary[];
@@ -262,8 +262,12 @@ interface TicketingDashboardProps {
   /** True when this tab has a stored document of its own (Reset has work to do). */
   hasStoredDefaultView?: boolean;
   onSavedViewChanged?: (boardId: string | null, saved: TicketViewSettings | null) => void;
-  /** Named-view picker, rendered beside the View menu (the container owns its state). */
-  listViewPicker?: React.ReactNode;
+  /**
+   * Named-view picker, rendered beside the View menu (the container owns its state).
+   * It is given the search box's live text: the container's `searchQuery` lags it by
+   * the debounce and is empty during a smart search.
+   */
+  renderListViewPicker?: (searchText: string) => React.ReactNode;
   /** Controlled column widths for the ticket table (named views capture and apply them). */
   columnSizing?: Record<string, number>;
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
@@ -423,7 +427,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   savedViewSettings,
   hasStoredDefaultView = false,
   onSavedViewChanged,
-  listViewPicker,
+  renderListViewPicker,
   columnSizing,
   onColumnSizingChange,
   listCallout,
@@ -551,6 +555,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     useState<TicketNotificationSuppressionValue>(() => defaultNotificationSuppression());
   const [additionalAgentAvatarUrls, setAdditionalAgentAvatarUrls] = useState<Record<string, string | null>>(initialAgentAvatarUrls);
   const [teamAvatarUrls, setTeamAvatarUrls] = useState<Record<string, string | null>>(initialTeamAvatarUrls);
+  // Smart Search metadata has a separate lifetime from ordinary-list metadata.
+  // The ordinary stores remain available when the user exits search, while each
+  // search run starts with an empty authorized projection and accumulates batches.
+  const [smartSearchMetadata, setSmartSearchMetadata] = useState<TicketSmartSearchRowMetadata>(() => ({
+    agentAvatarUrls: {},
+    teamAvatarUrls: {},
+    ticketTags: {},
+  }));
+  const smartSearchMetadataRef = useRef(smartSearchMetadata);
   const [printTickets, setPrintTickets] = useState<ITicketListItem[] | null>(null);
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
 
@@ -820,8 +833,24 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     onSortChange(columnId, direction);
   }, [onSortChange, sortBy, sortDirection]);
   
+  const tagEditGeneration = smartSearchGenerationRef.current;
+  const tagEditBelongsToSmartSearch = smartSearch.active;
   const handleTagsChange = (ticketId: string, tags: ITag[]) => {
+    // TagManager can finish an edit after its row has been replaced. Keep that
+    // callback bound to the list/search generation that rendered it.
+    if (tagEditGeneration !== smartSearchGenerationRef.current) {
+      return;
+    }
+    // A tag edit is a user-authored update and remains visible when search ends.
     ticketTagsRef.current[ticketId] = tags;
+    if (tagEditBelongsToSmartSearch) {
+      const nextMetadata: TicketSmartSearchRowMetadata = {
+        ...smartSearchMetadataRef.current,
+        ticketTags: { ...smartSearchMetadataRef.current.ticketTags, [ticketId]: tags },
+      };
+      smartSearchMetadataRef.current = nextMetadata;
+      setSmartSearchMetadata(nextMetadata);
+    }
 
     // Update unique tags list if needed
     setAllUniqueTags(current => {
@@ -1511,6 +1540,13 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const beginSmartSearchRun = useCallback((runToken: number) => {
     const generation = smartSearchGenerationRef.current + 1;
     smartSearchGenerationRef.current = generation;
+    const emptyMetadata: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: {},
+      teamAvatarUrls: {},
+      ticketTags: {},
+    };
+    smartSearchMetadataRef.current = emptyMetadata;
+    setSmartSearchMetadata(emptyMetadata);
     setSmartSearchRunCache(createSmartSearchRunCache<ITicketListItem>(String(runToken), generation));
   }, []);
 
@@ -1551,19 +1587,43 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const exitSmartSearch = useCallback(() => {
     smartSearchGenerationRef.current += 1;
+    const emptyMetadata: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: {},
+      teamAvatarUrls: {},
+      ticketTags: {},
+    };
+    smartSearchMetadataRef.current = emptyMetadata;
+    setSmartSearchMetadata(emptyMetadata);
     setSmartSearchRunCache(createSmartSearchRunCache<ITicketListItem>('', smartSearchGenerationRef.current));
     clearSelection();
     setSmartSearch((prev) => (prev.active ? { ...prev, active: false } : prev));
   }, [clearSelection]);
 
-  // Rows streamed by smart search carry their own tags and avatar urls; fold
-  // them into the same stores the main table's columns read from.
+  // Rows streamed by smart search carry their own authorized tags and avatar
+  // urls. Merge batches only within this run; old panel callbacks are ignored
+  // after a rerun or exit, even if their request resolves late.
+  const smartSearchMetadataGeneration = smartSearchGenerationRef.current;
   const handleSmartSearchRowMetadata = useCallback((metadata: TicketSmartSearchRowMetadata) => {
-    ticketTagsRef.current = { ...ticketTagsRef.current, ...metadata.ticketTags };
+    if (smartSearchMetadataGeneration !== smartSearchGenerationRef.current) {
+      return;
+    }
+    const merged: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: { ...smartSearchMetadataRef.current.agentAvatarUrls, ...metadata.agentAvatarUrls },
+      teamAvatarUrls: { ...smartSearchMetadataRef.current.teamAvatarUrls, ...metadata.teamAvatarUrls },
+      ticketTags: { ...smartSearchMetadataRef.current.ticketTags, ...metadata.ticketTags },
+    };
+    smartSearchMetadataRef.current = merged;
+    setSmartSearchMetadata(merged);
     setTagsVersion((v) => v + 1);
-    setAdditionalAgentAvatarUrls((prev) => ({ ...prev, ...metadata.agentAvatarUrls }));
-    setTeamAvatarUrls((prev) => ({ ...prev, ...metadata.teamAvatarUrls }));
-  }, []);
+  }, [smartSearchMetadataGeneration]);
+
+  const smartSearchTicketTagsRef = useMemo(
+    () => ({ current: smartSearchMetadata.ticketTags }),
+    [smartSearchMetadata.ticketTags],
+  );
+  const displayedTicketTagsRef = smartSearch.active ? smartSearchTicketTagsRef : ticketTagsRef;
+  const displayedAgentAvatarUrls = smartSearch.active ? smartSearchMetadata.agentAvatarUrls : additionalAgentAvatarUrls;
+  const displayedTeamAvatarUrls = smartSearch.active ? smartSearchMetadata.teamAvatarUrls : teamAvatarUrls;
 
   // Every row the current run's panel holds, streamed or hydrated, so a
   // selection made from a bucket resolves against an authoritative row even
@@ -1838,7 +1898,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       columnOrder: viewPresentation?.columnOrder,
       onTicketClick: handleTicketClick,
       isTicketChanged: (ticketId) => changeStateRef.current.has(ticketId),
-      ticketTagsRef,
+      ticketTagsRef: displayedTicketTagsRef,
       onTagsChange: handleTagsChange,
       tagsReadOnly: !canUpdateTickets,
       tagSize: densityClasses.tagSize,
@@ -1846,8 +1906,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       onClientClick: onQuickViewClient,
       onContactClick: onQuickViewContact,
       statusIsClosedById,
-      additionalAgentAvatarUrls,
-      teamAvatarUrls,
+      additionalAgentAvatarUrls: displayedAgentAvatarUrls,
+      teamAvatarUrls: displayedTeamAvatarUrls,
       isBundleExpanded: bundleView === 'bundled' ? isBundleExpanded : undefined,
       onToggleBundleExpanded: bundleView === 'bundled' ? toggleBundleExpanded : undefined,
       t,
@@ -1984,8 +2044,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     handleTicketClick,
     handleTagsChange,
     canUpdateTickets,
+    displayedTicketTagsRef,
+    displayedAgentAvatarUrls,
+    displayedTeamAvatarUrls,
     workspaceReadOnly,
-    ticketTagsRef,
     onQuickViewClient,
     onQuickViewContact,
     id,
@@ -2213,7 +2275,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       entered_by_name: (ticket) => ticket.entered_by_name || t('dashboard.print.emptyValue', '—'),
       latest_activity_at: (ticket) => formatPrintDateTime(ticket.latest_activity_at, formatDate) || t('dashboard.print.emptyValue', '—'),
       tags: (ticket) => {
-        const tags = ticket.ticket_id ? ticketTagsRef.current[ticket.ticket_id] ?? [] : [];
+        const tags = ticket.ticket_id ? displayedTicketTagsRef.current[ticket.ticket_id] ?? [] : [];
         return tags.length > 0
           ? tags.map((tag) => tag.tag_text).join(', ')
           : t('dashboard.print.emptyValue', '—');
@@ -2246,7 +2308,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     categories,
     locale,
     t,
-    ticketTagsRef,
+    displayedTicketTagsRef,
   ]);
   const {
     selectedColumnKeys: selectedTicketPrintColumnKeys,
@@ -2284,11 +2346,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         setPrintTickets(rows);
         return;
       }
-      mergeSmartSearchRows(hydrated.tickets);
-      ticketTagsRef.current = {
-        ...ticketTagsRef.current,
-        ...hydrated.metadata.ticketTags,
-      };
+      if (smartSearch.active) {
+        mergeSmartSearchRows(hydrated.tickets);
+        handleSmartSearchRowMetadata(hydrated.metadata);
+      } else {
+        ticketTagsRef.current = { ...ticketTagsRef.current, ...hydrated.metadata.ticketTags };
+        setAdditionalAgentAvatarUrls((prev) => ({ ...prev, ...hydrated.metadata.agentAvatarUrls }));
+        setTeamAvatarUrls((prev) => ({ ...prev, ...hydrated.metadata.teamAvatarUrls }));
+        setTagsVersion((v) => v + 1);
+      }
       const hydratedById = new Map(hydrated.tickets.map((ticket) => [ticket.ticket_id, ticket]));
       const complete = selectedTicketIdsArray
         .map((id) => hydratedById.get(id) ?? rows.find((row) => row.ticket_id === id))
@@ -2309,10 +2375,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       setPrintTickets([]);
       return;
     }
-    ticketTagsRef.current = {
-      ...ticketTagsRef.current,
-      ...result.metadata.ticketTags,
-    };
+    if (smartSearch.active) {
+      handleSmartSearchRowMetadata(result.metadata);
+    } else {
+      ticketTagsRef.current = { ...ticketTagsRef.current, ...result.metadata.ticketTags };
+    }
     const rows = hasSelection
       ? result.tickets.filter((ticket) => Boolean(ticket.ticket_id && selectedTicketIds.has(ticket.ticket_id)))
       : result.tickets;
@@ -2323,6 +2390,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     exportFilters,
     hasSelection,
     mergeSmartSearchRows,
+    handleSmartSearchRowMetadata,
     pageSize,
     selectedTicketIds,
     selectedTicketIdsArray,
@@ -2502,7 +2570,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     selectedAssignees.forEach((userId) => {
       const u = userId === TICKET_ASSIGNEE_ME ? undefined : initialUsers.find((x) => x.user_id === userId);
-      const name = userId === TICKET_ASSIGNEE_ME ? t('filters.me', 'Me') : u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assignee') : t('fields.assignedTo', 'Assignee');
+      const name = userId === TICKET_ASSIGNEE_ME ? t('filters.me', 'Me') : u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assigned to') : t('fields.assignedTo', 'Assigned to');
       chips.push({
         key: `assignee:${userId}`,
         label: name,
@@ -2528,11 +2596,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     if (selectedResponseState !== 'all') {
       const map: Record<string, string> = {
-        awaiting_client: t('responseState.awaitingClient', 'Awaiting Client'),
-        awaiting_internal: t('responseState.awaitingInternal', 'Awaiting Internal'),
-        none: t('dashboard.filters.noResponseState', 'No Response State'),
+        awaiting_client: t('responseState.awaitingClient', 'Awaiting client'),
+        awaiting_internal: t('responseState.awaitingInternal', 'Awaiting internal'),
+        none: t('dashboard.filters.noResponseState', 'No response state'),
       };
-      chips.push({ key: 'response', label: `${t('fields.responseState', 'Response State')}: ${map[selectedResponseState] ?? selectedResponseState}`, onRemove: () => onFilterChange({ responseState: undefined }) });
+      chips.push({ key: 'response', label: `${t('fields.responseState', 'Response state')}: ${map[selectedResponseState] ?? selectedResponseState}`, onRemove: () => onFilterChange({ responseState: undefined }) });
     }
 
     if (selectedPriority !== 'all') {
@@ -2544,24 +2612,24 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       const dateStr = dueDateFilterValue ? formatDate(dueDateFilterValue, { dateStyle: 'medium' }) : '';
       const map: Record<string, string> = {
         overdue: t('dashboard.filters.overdue', 'Overdue'),
-        today: t('dashboard.filters.dueToday', 'Due Today'),
-        upcoming: t('dashboard.filters.dueNext7Days', 'Due Next 7 Days'),
-        before: dueDateFilterValue ? t('dashboard.filters.beforeDateSelected', 'Before {{date}}', { date: dateStr }) : t('dashboard.filters.beforeDate', 'Before Date...'),
-        after: dueDateFilterValue ? t('dashboard.filters.afterDateSelected', 'After {{date}}', { date: dateStr }) : t('dashboard.filters.afterDate', 'After Date...'),
-        no_due_date: t('dashboard.filters.noDueDate', 'No Due Date'),
+        today: t('dashboard.filters.dueToday', 'Due today'),
+        upcoming: t('dashboard.filters.dueNext7Days', 'Due next 7 days'),
+        before: dueDateFilterValue ? t('dashboard.filters.beforeDateSelected', 'Before {{date}}', { date: dateStr }) : t('dashboard.filters.beforeDate', 'Before date...'),
+        after: dueDateFilterValue ? t('dashboard.filters.afterDateSelected', 'After {{date}}', { date: dateStr }) : t('dashboard.filters.afterDate', 'After date...'),
+        no_due_date: t('dashboard.filters.noDueDate', 'No due date'),
       };
-      chips.push({ key: 'due', label: `${t('fields.dueDate', 'Due Date')}: ${map[selectedDueDateFilter] ?? selectedDueDateFilter}`, onRemove: () => onFilterChange({ dueDateFilter: undefined, dueDateFrom: undefined, dueDateTo: undefined }) });
+      chips.push({ key: 'due', label: `${t('fields.dueDate', 'Due date')}: ${map[selectedDueDateFilter] ?? selectedDueDateFilter}`, onRemove: () => onFilterChange({ dueDateFilter: undefined, dueDateFrom: undefined, dueDateTo: undefined }) });
     }
 
     if (allowSlaStatusFilter && selectedSlaStatus !== 'all') {
       const map: Record<string, string> = {
         has_sla: t('dashboard.filters.hasSla', 'Has SLA'),
         no_sla: t('dashboard.filters.noSla', 'No SLA'),
-        on_track: t('dashboard.filters.onTrack', 'On Track'),
+        on_track: t('dashboard.filters.onTrack', 'On track'),
         breached: t('dashboard.filters.breached', 'Breached'),
         paused: t('dashboard.filters.paused', 'Paused'),
       };
-      chips.push({ key: 'sla', label: `${t('fields.slaStatus', 'SLA Status')}: ${map[selectedSlaStatus] ?? selectedSlaStatus}`, onRemove: () => onFilterChange({ slaStatusFilter: undefined }) });
+      chips.push({ key: 'sla', label: `${t('fields.slaStatus', 'SLA status')}: ${map[selectedSlaStatus] ?? selectedSlaStatus}`, onRemove: () => onFilterChange({ slaStatusFilter: undefined }) });
     }
 
     if (selectedSeatResponsibility) {
@@ -2674,9 +2742,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   return (
     <>
-    <ReflectionContainer id={id} label="Ticketing Dashboard">
+    <ReflectionContainer id={id} label="Ticketing dashboard">
       <ListPageHeading
-        title={t('dashboard.title', 'Ticketing Dashboard')}
+        title={t('dashboard.title', 'Ticketing dashboard')}
         actions={<>
           <ShareActionsMenu
             id={`${id}-share-actions`}
@@ -2724,7 +2792,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           />
           {!workspaceReadOnly && (
             <Button id="add-ticket-button" onClick={openQuickAddTicket}>
-              {t('dashboard.addTicket', 'Add Ticket')}
+              {t('dashboard.addTicket', 'Add ticket')}
             </Button>
           )}
         </>}
@@ -2849,7 +2917,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     />
                   </div>
                   <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
-                  {listViewPicker}
+                  {renderListViewPicker?.(searchQuery)}
                   {viewPresentation && onViewPresentationChange && (
                     <TicketViewMenu
                       id={`${id}-view-menu`}
@@ -2899,7 +2967,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   // Belt to the braces of the scoped fetch: even a mid-flight
                   // option list cannot offer another client's contact.
                   clientId={scopedClientId ?? undefined}
-                  placeholder={t('dashboard.filters.allContacts', 'All Contacts')}
+                  placeholder={t('dashboard.filters.allContacts', 'All contacts')}
                   buttonWidth="fit"
                   className="text-sm min-w-[180px]"
                 />
@@ -2917,7 +2985,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     includeUnassigned={includeUnassigned}
                     onUnassignedChange={(value) => onFilterChange({ includeUnassigned: value })}
                     pinnedOptions={assigneePinnedOptions}
-                    placeholder={t('dashboard.filters.allAssignees', 'All Assignees')}
+                    placeholder={t('dashboard.filters.allAssignees', 'All assignees')}
                     showSearch={true}
                     compactDisplay={true}
                   />
@@ -2926,20 +2994,20 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   options={statusOptions}
                   value={selectedStatus}
                   onValueChange={(value) => onFilterChange({ statusId: value, showOpenOnly: isTicketStatusOpenFilter(value) })}
-                  placeholder={t('dashboard.filters.selectStatus', 'Select Status')}
+                  placeholder={t('dashboard.filters.selectStatus', 'Select status')}
                 />
                 {displaySettings?.responseStateTrackingEnabled !== false && (
                   <CustomSelect
                     data-automation-id={`${id}-response-state-select`}
                     options={[
-                      { value: 'all', label: t('dashboard.filters.allResponseStates', 'All Response States') },
-                      { value: 'awaiting_client', label: t('responseState.awaitingClient', 'Awaiting Client') },
-                      { value: 'awaiting_internal', label: t('responseState.awaitingInternal', 'Awaiting Internal') },
-                      { value: 'none', label: t('dashboard.filters.noResponseState', 'No Response State') },
+                      { value: 'all', label: t('dashboard.filters.allResponseStates', 'All response states') },
+                      { value: 'awaiting_client', label: t('responseState.awaitingClient', 'Awaiting client') },
+                      { value: 'awaiting_internal', label: t('responseState.awaitingInternal', 'Awaiting internal') },
+                      { value: 'none', label: t('dashboard.filters.noResponseState', 'No response state') },
                     ]}
                     value={selectedResponseState}
                     onValueChange={(value) => onFilterChange({ responseState: value !== 'all' ? value as ITicketListFilters['responseState'] : undefined })}
-                    placeholder={t('dashboard.filters.responseState', 'Response State')}
+                    placeholder={t('dashboard.filters.responseState', 'Response state')}
                   />
                 )}
                 <PrioritySelect
@@ -2947,23 +3015,23 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   options={priorityOptions}
                   value={selectedPriority}
                   onValueChange={(value) => onFilterChange({ priorityId: value })}
-                  placeholder={t('filters.allPriorities', 'All Priorities')}
+                  placeholder={t('filters.allPriorities', 'All priorities')}
                 />
                 <div className="flex items-center gap-1">
                   <CustomSelect
                     data-automation-id={`${id}-due-date-filter`}
                     options={[
-                      { value: 'all', label: t('dashboard.filters.allDueDates', 'All Due Dates') },
+                      { value: 'all', label: t('dashboard.filters.allDueDates', 'All due dates') },
                       { value: 'overdue', label: t('dashboard.filters.overdue', 'Overdue') },
-                      { value: 'today', label: t('dashboard.filters.dueToday', 'Due Today') },
-                      { value: 'upcoming', label: t('dashboard.filters.dueNext7Days', 'Due Next 7 Days') },
+                      { value: 'today', label: t('dashboard.filters.dueToday', 'Due today') },
+                      { value: 'upcoming', label: t('dashboard.filters.dueNext7Days', 'Due next 7 days') },
                       { value: 'before', label: dueDateFilterValue && selectedDueDateFilter === 'before'
                         ? t('dashboard.filters.beforeDateSelected', 'Before {{date}}', { date: formatDate(dueDateFilterValue, { dateStyle: 'medium' }) })
-                        : t('dashboard.filters.beforeDate', 'Before Date...') },
+                        : t('dashboard.filters.beforeDate', 'Before date...') },
                       { value: 'after', label: dueDateFilterValue && selectedDueDateFilter === 'after'
                         ? t('dashboard.filters.afterDateSelected', 'After {{date}}', { date: formatDate(dueDateFilterValue, { dateStyle: 'medium' }) })
-                        : t('dashboard.filters.afterDate', 'After Date...') },
-                      { value: 'no_due_date', label: t('dashboard.filters.noDueDate', 'No Due Date') },
+                        : t('dashboard.filters.afterDate', 'After date...') },
+                      { value: 'no_due_date', label: t('dashboard.filters.noDueDate', 'No due date') },
                     ]}
                     value={selectedDueDateFilter}
                     onValueChange={(value) => {
@@ -2976,7 +3044,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                       }
                       onFilterChange(update);
                     }}
-                    placeholder={t('dashboard.filters.dueDate', 'Due Date')}
+                    placeholder={t('dashboard.filters.dueDate', 'Due date')}
                     className="w-fit min-w-[140px]"
                   />
                   {(selectedDueDateFilter === 'before' || selectedDueDateFilter === 'after') && (
@@ -2997,16 +3065,16 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   <CustomSelect
                     data-automation-id={`${id}-sla-status-filter`}
                     options={[
-                      { value: 'all', label: t('dashboard.filters.allSlaStatus', 'All SLA Status') },
+                      { value: 'all', label: t('dashboard.filters.allSlaStatus', 'All SLA status') },
                       { value: 'has_sla', label: t('dashboard.filters.hasSla', 'Has SLA') },
                       { value: 'no_sla', label: t('dashboard.filters.noSla', 'No SLA') },
-                      { value: 'on_track', label: t('dashboard.filters.onTrack', 'On Track') },
+                      { value: 'on_track', label: t('dashboard.filters.onTrack', 'On track') },
                       { value: 'breached', label: t('dashboard.filters.breached', 'Breached') },
                       { value: 'paused', label: t('dashboard.filters.paused', 'Paused') },
                     ]}
                     value={selectedSlaStatus}
                     onValueChange={(value) => onFilterChange({ slaStatusFilter: value !== 'all' ? value as ITicketListFilters['slaStatusFilter'] : undefined })}
-                    placeholder={t('dashboard.filters.slaStatus', 'SLA Status')}
+                    placeholder={t('dashboard.filters.slaStatus', 'SLA status')}
                   />
                 )}
                 {seatResponsibilityOffered && (
@@ -3091,8 +3159,10 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         {/* The smart search panel owns its run: an ordinary-list refresh (a chip
             change, pagination, or a background fetch) must not unmount it, or it
             would restart its stream over whatever scope it remounts with. Only
-            the ordinary table gets replaced by the loading spinner. */}
-        {isLoadingMore && !smartSearch.active ? (
+            the ordinary table gets the loading spinner, and only when it has no rows
+            to show yet: once rows exist, later fetches (sort, filter, refresh, paging)
+            keep the DataTable mounted so view state such as "Show all" survives. */}
+        {isLoadingMore && !smartSearch.active && ticketsWithIds.length === 0 ? (
           <Spinner size="md" className="h-32 w-full" />
         ) : (
           <>
@@ -3138,7 +3208,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 </AlertDescription>
               </Alert>
             )}
-            <ShortcutActiveRegion id="tickets-shortcut-region" className="outline-none">
+            <ShortcutActiveRegion id="tickets-shortcut-region" className={`outline-none transition-opacity ${isLoadingMore && !smartSearch.active ? 'opacity-60 pointer-events-none' : ''}`} aria-busy={isLoadingMore && !smartSearch.active}>
               {smartSearch.active ? (
                 <SmartSearchResults<ITicketListFilters, ITicketListItem, TicketSmartSearchRowMetadata>
                   // Each run is a fresh panel: the old one unmounts, so its
@@ -3173,7 +3243,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 />
               ) : (
               <DataTable
-                key={`${currentPage}-${pageSize}`}
                 {...withDataAutomationId({ id: `${id}-tickets-table` })}
                 id={`${id}-tickets-table`}
                 persistPageSize={false}
@@ -3215,7 +3284,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           title={hasSelection
             ? t('dashboard.print.selectedTitle', {
                 count: selectedTicketIds.size,
-                defaultValue: 'Selected Tickets ({{count}})',
+                defaultValue: 'Selected tickets ({{count}})',
               })
             : t('dashboard.print.title', 'Tickets')
           }
@@ -3280,7 +3349,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 ? t('bulk.move.submitting', 'Moving...')
                 : t('bulk.move.confirm', {
                   count: selectedTicketIdsArray.length,
-                  defaultValue: selectedTicketIdsArray.length === 1 ? 'Move {{count}} Ticket' : 'Move {{count}} Tickets',
+                  defaultValue: selectedTicketIdsArray.length === 1 ? 'Move {{count}} ticket' : 'Move {{count}} tickets',
                 })}
             </Button>
           </div>
@@ -3290,7 +3359,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         isOpen={isBulkMoveDialogOpen && hasSelection}
         onClose={handleBulkMoveClose}
         id={`${id}-bulk-move-dialog`}
-        title={t('bulk.move.dialogTitle', 'Move Selected Tickets')}
+        title={t('bulk.move.dialogTitle', 'Move selected tickets')}
         footer={bulkMoveFooter}
       >
         <DialogContent>
@@ -3326,7 +3395,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           </div>
           <div className="mb-4 space-y-3">
             <div>
-              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationBoard', 'Destination Board')}</div>
+              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationBoard', 'Destination board')}</div>
               <CustomSelect
                 id={`${id}-bulk-move-board`}
                 value={selectedDestinationBoardId}
@@ -3342,7 +3411,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               />
             </div>
             <div>
-              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationStatus', 'Destination Status')}</div>
+              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationStatus', 'Destination status')}</div>
               <CustomSelect
                 id={`${id}-bulk-move-status`}
                 value={selectedDestinationStatusId}
@@ -3410,7 +3479,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 ? t('bulk.delete.submitting', 'Deleting...')
                 : t('bulk.delete.button', {
                   count: selectedTicketIdsArray.length,
-                  defaultValue: selectedTicketIdsArray.length === 1 ? 'Delete {{count}} Ticket' : 'Delete {{count}} Tickets',
+                  defaultValue: selectedTicketIdsArray.length === 1 ? 'Delete {{count}} ticket' : 'Delete {{count}} tickets',
                 })}
             </Button>
           </div>
@@ -3420,7 +3489,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         isOpen={isBulkDeleteDialogOpen && hasSelection}
         onClose={handleBulkDeleteClose}
         id={`${id}-bulk-delete-dialog`}
-        title={t('bulk.delete.dialogTitle', 'Delete Selected Tickets')}
+        title={t('bulk.delete.dialogTitle', 'Delete selected tickets')}
         footer={bulkDeleteFooter}
       >
         <DialogContent>

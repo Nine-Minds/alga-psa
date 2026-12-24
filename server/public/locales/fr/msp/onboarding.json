@@ -9,8 +9,6 @@
       "invite": "Inviter",
       "next": "Suivant",
       "retry": "Réessayer",
-      "save": "Enregistrer",
-      "saving": "Enregistrement...",
       "skip": "Passer",
       "submit": "Envoyer"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Terminer la configuration",
-      "saving": "Enregistrement...",
       "completing": "Finalisation..."
     },
     "shell": {
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nom *",
-            "placeholder": "ex. : Support Premium"
+            "placeholder": "ex. : Support premium"
           },
           "description": {
             "label": "Description",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Rôle/Titre",
+        "label": "Rôle/titre",
         "placeholder": "Responsable informatique"
       }
     },
@@ -349,7 +346,7 @@
           "label": "Ville"
         },
         "stateProvince": {
-          "label": "État/Province"
+          "label": "État/province"
         },
         "postalCode": {
           "label": "Code postal"
@@ -442,8 +439,6 @@
       "createdBadge": "Créé",
       "invitedBadge": "Invité",
       "actions": {
-        "saving": "Enregistrement...",
-        "save": "Enregistrer",
         "sending": "Envoi...",
         "sendInvite": "Envoyer l'invitation"
       }
@@ -914,14 +909,14 @@
         "explanation": {
           "impact": "Impact : combien d'utilisateurs ou de fonctions métier sont affectés ?",
           "urgency": "Urgence : à quelle vitesse cela doit-il être résolu ?",
-          "priority": "Priorité : calculée automatiquement à partir de la matrice Impact × Urgence ci-dessus."
+          "priority": "Priorité : calculée automatiquement à partir de la matrice impact × urgence ci-dessus."
         }
       }
     },
     "supportEmail": {
       "label": "E-mail de support",
       "placeholder": "support@votreentreprise.com",
-      "help": "Enregistrée comme adresse de contact du support — visible par vos clients dans le portail et utilisée dans les e-mails de rendez-vous. Pour transformer automatiquement les e-mails entrants en tickets, connectez une boîte aux lettres plus tard dans Paramètres > E-mail."
+      "help": "Enregistrée comme adresse de contact du support — utilisée dans les e-mails de rendez-vous et affichée dans le panneau « Besoin d'aide ? » du portail client dès que vous la sélectionnez dans Paramètres > Portail client > Image de marque. Pour transformer automatiquement les e-mails entrants en tickets, connectez une boîte aux lettres plus tard dans Paramètres > E-mail."
     },
     "finalRequirement": {
       "label": "Obligatoire :",

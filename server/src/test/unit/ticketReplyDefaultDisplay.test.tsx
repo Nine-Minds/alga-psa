@@ -52,22 +52,22 @@ describe('Ticketing Display default reply switch', () => {
   it('is off by default and saves the tenant-wide setting when enabled', async () => {
     render(<DisplaySettings />);
     await waitFor(() => expect(mocks.get).toHaveBeenCalled());
-    const toggle = screen.getByRole('checkbox', { name: 'Default ticket replies to Internal' });
+    const toggle = screen.getByRole('checkbox', { name: 'Default ticket replies to internal' });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     fireEvent.click(toggle);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ defaultReplyInternal: true })));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
   });
 
   it('loads the saved setting and can disable it', async () => {
     mocks.get.mockResolvedValue({ defaultReplyInternal: true, responseStateTrackingEnabled: true });
     render(<DisplaySettings />);
-    const toggle = screen.getByRole('checkbox', { name: 'Default ticket replies to Internal' });
+    const toggle = screen.getByRole('checkbox', { name: 'Default ticket replies to internal' });
     await waitFor(() => expect(toggle).toBeChecked());
     fireEvent.click(toggle);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ defaultReplyInternal: false })));
   });
 
@@ -75,9 +75,9 @@ describe('Ticketing Display default reply switch', () => {
     mocks.update.mockRejectedValue(new Error('Save failed'));
     render(<DisplaySettings />);
     await waitFor(() => expect(mocks.get).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Default ticket replies to Internal' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Default ticket replies to internal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).not.toBeDisabled());
     expect(mocks.success).not.toHaveBeenCalled();
   });
 });

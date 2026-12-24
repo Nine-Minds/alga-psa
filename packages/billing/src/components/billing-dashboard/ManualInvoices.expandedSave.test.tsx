@@ -90,7 +90,7 @@ describe('expanded invoice adjustment global save', () => {
     const first = renderDraft(parentSummary, refreshParentSummary);
     await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(1));
     await fillCharge('First adjustment');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(parentSummary.draft_adjustment_revision).toBe(8));
     expect(parentSummary.total_amount).toBe(405000);
@@ -102,7 +102,7 @@ describe('expanded invoice adjustment global save', () => {
     const second = renderDraft(invoice, refreshParentSummary);
     await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2));
     await fillCharge('Second adjustment');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
     expect(mocks.update.mock.calls.map((call) => call[2].expectedRevision)).toEqual([7, 8]);
     expect(persisted).toHaveLength(2);
@@ -122,14 +122,14 @@ describe('expanded invoice adjustment global save', () => {
     });
     renderDraft();
     await fillCharge('Manual adjustment');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].newItems).toEqual([expect.objectContaining({ service_id: 'svc-1', quantity: 3, rate: 5000, description: 'Manual adjustment' })]);
     expect(mocks.update.mock.calls[0][2]).toEqual({ operationId: expect.any(String), expectedRevision: 7 });
 
     // The authoritative response is reloaded into the editor. A second save
     // updates the existing row and does not append a duplicate.
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
     expect(mocks.update.mock.calls[1][1].newItems).toEqual([]);
     expect(mocks.update.mock.calls[1][1].updatedItems).toHaveLength(1);
@@ -140,7 +140,7 @@ describe('expanded invoice adjustment global save', () => {
     mocks.update.mockResolvedValue({ success: false, code: 'unexpected_error', message: 'write failed' });
     renderDraft();
     await fillCharge('Keep me');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep me');
     expect((document.getElementById('quantity-input') as HTMLInputElement).value).toBe('3');
@@ -150,7 +150,7 @@ describe('expanded invoice adjustment global save', () => {
     mocks.update.mockResolvedValue({ success: false, code: 'STALE_ADJUSTMENT_REVISION', params: {}, message: 'Invoice changed while you were editing' });
     renderDraft();
     await fillCharge('Keep after concurrent change');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(await screen.findByText('Invoice changed while you were editing')).toBeTruthy();
     expect(mocks.update).toHaveBeenCalledTimes(1);
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep after concurrent change');
@@ -176,7 +176,7 @@ describe('expanded invoice adjustment global save', () => {
     });
     renderDraft();
     await fillCharge('Unsaved charge');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     expect(await screen.findByText(/Your session expired before this save completed/)).toBeTruthy();
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Unsaved charge');
@@ -186,7 +186,7 @@ describe('expanded invoice adjustment global save', () => {
     expect(reauthenticate.href).toContain('/auth/signin?callbackUrl=');
     expect(reauthenticate.target).toBe('_blank');
     const operationId = mocks.update.mock.calls[0][2].operationId;
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(mocks.update).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
@@ -198,7 +198,7 @@ describe('expanded invoice adjustment global save', () => {
     const authError = { success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required', error: 'Authentication required' };
     mocks.lineItems.mockResolvedValueOnce(authError).mockResolvedValueOnce(invoice.invoice_charges);
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep this after read retry');
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.lineItems).toHaveBeenCalledTimes(1);
@@ -206,7 +206,7 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(mocks.lineItems).toHaveBeenCalledTimes(2));
     expect(mocks.update).not.toHaveBeenCalled();
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep this after read retry');
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
   });
 
   it('adopts the recovered revision when the initial snapshot auth read never established a baseline', async () => {
@@ -216,15 +216,15 @@ describe('expanded invoice adjustment global save', () => {
       .mockResolvedValueOnce({ ...invoice, draft_adjustment_revision: 8, subtotal: 405000, total_amount: 405000 });
     mocks.update.mockResolvedValue({ ...invoice, draft_adjustment_revision: 9, total_amount: 420000, invoice_charges: invoice.invoice_charges });
     renderDraft({ ...invoice, draft_adjustment_revision: 7 });
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep edit through initial read recovery');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2));
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep edit through initial read recovery');
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][2].expectedRevision).toBe(8);
     expect(mocks.update.mock.calls[0][1].newItems).toEqual([
@@ -248,14 +248,14 @@ describe('expanded invoice adjustment global save', () => {
         .mockResolvedValue(recovered);
       mocks.update.mockResolvedValue({ ...recovered, draft_adjustment_revision: 9 });
       renderDraft({ ...invoice, invoice_charges: [...invoice.invoice_charges, oldCharge, deletedCharge] });
-      expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+      expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
       expect(document.getElementById('item-existing-manual')).toBeNull();
       expect(document.getElementById('item-deleted-manual')).toBeNull();
       await fillCharge('Addition during recovery');
       if (draftState === 'collapsed') fireEvent.click(document.getElementById('collapse-line-item-button')!);
       fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
-      await waitFor(() => expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull());
-      fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+      await waitFor(() => expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
       await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
       const [, changes, submission] = mocks.update.mock.calls[0];
       expect(submission.expectedRevision).toBe(8);
@@ -276,11 +276,11 @@ describe('expanded invoice adjustment global save', () => {
       ? { success: false, code: 'STALE_ADJUSTMENT_REVISION', message: 'Concurrent invoice change' }
       : { ...invoice, draft_adjustment_revision: 9 });
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep conflicting addition');
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
-    await waitFor(() => expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(await screen.findByText('Concurrent invoice change')).toBeTruthy();
     expect(mocks.update).toHaveBeenCalledTimes(1);
     expect(mocks.update.mock.calls[0][2].expectedRevision).toBe(7);
@@ -292,11 +292,11 @@ describe('expanded invoice adjustment global save', () => {
       .mockResolvedValueOnce({ success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required', error: 'Authentication required' })
       .mockResolvedValueOnce({ permissionError: 'Permission denied: billing read required' });
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep edit after denied retry');
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     expect(await screen.findByText('Permission denied: billing read required')).toBeTruthy();
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep edit after denied retry');
     expect(mocks.update).not.toHaveBeenCalled();
   });
@@ -308,7 +308,7 @@ describe('expanded invoice adjustment global save', () => {
     expireRead();
     mocks.lineItems.mockResolvedValue(invoice.invoice_charges);
     renderDraft();
-    expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+    expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
     await fillCharge('Keep attribution edit');
     expect(mocks.update).not.toHaveBeenCalled();
 
@@ -317,7 +317,7 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(mocks.profiles).toHaveBeenCalledTimes(2));
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Keep attribution edit');
     expect(mocks.update).not.toHaveBeenCalled();
-    expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+    expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
   });
 
   it.each(['detail-first', 'attribution-first'] as const)(
@@ -341,7 +341,7 @@ describe('expanded invoice adjustment global save', () => {
         .mockResolvedValue(persistedItems);
       mocks.update.mockResolvedValue(expired);
       renderDraft({ ...invoice, invoice_charges: persistedItems });
-      expect(await screen.findByText(/session expired while loading invoice details/i)).toBeTruthy();
+      expect(await screen.findByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
       await fillCharge('Collapsed attribution draft');
       fireEvent.click(document.getElementById('collapse-line-item-button')!);
       fireEvent.click(document.getElementById('item-recovery-remove')!);
@@ -357,7 +357,7 @@ describe('expanded invoice adjustment global save', () => {
         await act(async () => { resolveDetails(persistedItems); });
         await act(async () => { resolveLocations(expired); });
       }
-      expect(screen.getByText(/session expired while loading invoice details/i)).toBeTruthy();
+      expect(screen.getByText(/session expired while loading invoice adjustments/i)).toBeTruthy();
       expect(screen.getByText('Collapsed attribution draft')).toBeTruthy();
 
       await act(async () => {
@@ -365,12 +365,12 @@ describe('expanded invoice adjustment global save', () => {
       });
       expect(mocks.lineItems).toHaveBeenCalledTimes(3);
       expect(mocks.locations).toHaveBeenCalledTimes(3);
-      expect(screen.queryByText(/session expired while loading invoice details/i)).toBeNull();
+      expect(screen.queryByText(/session expired while loading invoice adjustments/i)).toBeNull();
       expect(screen.getByText('Collapsed attribution draft')).toBeTruthy();
       expect(screen.queryByText('Remove during recovery')).toBeNull();
       expect(mocks.update).not.toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
       expect(await screen.findByText(/Your session expired before this save completed/)).toBeTruthy();
       expect(mocks.update.mock.calls[0][1].newItems).toEqual([
         expect.objectContaining({ description: 'Collapsed attribution draft', quantity: 3, rate: 5000 }),
@@ -427,7 +427,7 @@ describe('expanded invoice adjustment global save', () => {
 
     fireEvent.click(document.getElementById('item-manual-to-remove')!);
     fireEvent.click(document.getElementById('remove-line-item-button')!);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     expect(await screen.findByText(/Your session expired before this save completed/)).toBeTruthy();
     expect(screen.getByText('Collapsed pending row')).toBeTruthy();
@@ -458,7 +458,7 @@ describe('expanded invoice adjustment global save', () => {
     });
     renderDraft(invoice, onSaved);
     await fillCharge('Saved charge');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     expect(await screen.findByText(/Your changes were saved, but the invoice page could not finish refreshing/)).toBeTruthy();
     expect(screen.queryByText(/Your session expired/)).toBeNull();
@@ -471,7 +471,7 @@ describe('expanded invoice adjustment global save', () => {
     mocks.update.mockResolvedValue({ ...invoice, draft_adjustment_revision: 8, invoice_charges: undefined });
     renderDraft();
     await fillCharge('Saved before refresh failed');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     expect(await screen.findByText(/Your changes were saved, but the invoice page could not finish refreshing/)).toBeTruthy();
     expect(screen.queryByText(/Your session expired/)).toBeNull();
@@ -490,7 +490,7 @@ describe('expanded invoice adjustment global save', () => {
     fireEvent.change(document.getElementById('quantity-input')!, { target: { value: '3' } });
     fireEvent.change(document.getElementById('rate-input')!, { target: { value: '50' } });
     fireEvent.change(document.getElementById('description-input')!, { target: { value: 'Edited charge' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].updatedItems).toEqual([expect.objectContaining({ item_id: 'manual-1', quantity: 3, rate: 5000, description: 'Edited charge' })]);
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Edited charge');
@@ -506,7 +506,7 @@ describe('expanded invoice adjustment global save', () => {
     fireEvent.change(document.getElementById('description-input')!, { target: { value: 'Edited before removal' } });
     fireEvent.change(document.getElementById('rate-input')!, { target: { value: '40' } });
     fireEvent.click(document.getElementById('remove-line-item-button')!);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].removedItemIds).toEqual(['remove-1']);
     expect(mocks.update.mock.calls[0][1].updatedItems).toEqual([]);
@@ -525,7 +525,7 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(document.getElementById('restore-line-item-button')).toBeTruthy());
     fireEvent.click(document.getElementById('restore-line-item-button')!);
     expect((document.getElementById('description-input') as HTMLInputElement).value).toBe('Edited and restored');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].removedItemIds).toEqual([]);
     expect(mocks.update.mock.calls[0][1].updatedItems).toEqual([expect.objectContaining({ item_id: 'restore-1', description: 'Edited and restored', rate: 4500 })]);
@@ -563,7 +563,7 @@ describe('expanded invoice adjustment global save', () => {
     fireEvent.click(earlierRow);
     fireEvent.click(earlierRow.querySelector('#remove-line-item-button')!);
     mocks.update.mockResolvedValue({ success: false, code: 'unexpected_error', message: 'write failed' });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].newItems).toEqual([expect.objectContaining({ description: 'Later row survives', quantity: 3, rate: 2000 })]);
   });
@@ -595,11 +595,11 @@ describe('expanded invoice adjustment global save', () => {
     fireEvent.change(document.getElementById('quantity-input')!, { target: { value: '3' } });
     fireEvent.change(document.getElementById('rate-input')!, { target: { value: '-50' } });
     fireEvent.change(document.getElementById('description-input')!, { target: { value: 'New quantity credit' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].newItems).toEqual([expect.objectContaining({ description: 'New quantity credit', quantity: 3, rate: -5000, is_discount: false })]);
     expect(persistedCredit).toMatchObject({ is_manual_credit: true, is_discount: true, rate: -5000 });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
     expect(mocks.update.mock.calls[1][1].newItems).toEqual([]);
     expect(mocks.update.mock.calls[1][1].updatedItems).toEqual([expect.objectContaining({ item_id: persistedCredit.item_id, quantity: 3, rate: -5000 })]);
@@ -616,7 +616,7 @@ describe('expanded invoice adjustment global save', () => {
     fireEvent.change(document.getElementById('discount-type-select')!, { target: { value: discountType } });
     fireEvent.change(document.getElementById('discount-value-input')!, { target: { value: amount } });
     fireEvent.change(document.getElementById('discount-description-input')!, { target: { value: `${discountType} discount` } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].newItems).toEqual([expect.objectContaining({ is_discount: true, description: `${discountType} discount`, ...expected })]);
   });
@@ -633,7 +633,7 @@ describe('expanded invoice adjustment global save', () => {
     fireEvent.click(document.getElementById(`item-${discount.item_id}`)!);
     fireEvent.change(document.getElementById('discount-value-input')!, { target: { value: amount } });
     fireEvent.change(document.getElementById('discount-description-input')!, { target: { value: 'Updated discount' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].updatedItems).toEqual([expect.objectContaining({ item_id: discount.item_id, is_discount: true, description: 'Updated discount', ...expected })]);
   });
@@ -646,8 +646,73 @@ describe('expanded invoice adjustment global save', () => {
     await waitFor(() => expect(document.getElementById('item-credit-1')).toBeTruthy());
     fireEvent.click(document.getElementById('item-credit-1')!);
     fireEvent.change(document.getElementById('quantity-input')!, { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     expect(mocks.update.mock.calls[0][1].updatedItems).toEqual([expect.objectContaining({ item_id: 'credit-1', quantity: 5, rate: -10000 })]);
+  });
+
+  it('re-fetches adjustment snapshot and updates rendered line billing_profile_id when refreshKey increments', async () => {
+    mocks.profiles.mockResolvedValue([
+      { billing_profile_id: 'profile-a', client_id: 'client-1', name: 'Head Office', is_default: true, is_active: true },
+      { billing_profile_id: 'profile-b', client_id: 'client-1', name: 'Branch Office', is_default: false, is_active: true },
+    ]);
+    const manualChargeBefore = {
+      item_id: 'manual-profile-1',
+      invoice_id: 'invoice-1',
+      service_id: 'svc-1',
+      description: 'Profile-following charge',
+      quantity: 1,
+      unit_price: 5000,
+      total_price: 5000,
+      net_amount: 5000,
+      tax_amount: 0,
+      is_manual: true,
+      is_discount: false,
+      is_taxable: false,
+      billing_profile_id: 'profile-a',
+    };
+    const manualChargeAfter = {
+      ...manualChargeBefore,
+      billing_profile_id: 'profile-b',
+    };
+    mocks.snapshot
+      .mockResolvedValueOnce({ ...invoice, billing_profile_id: 'profile-a', invoice_charges: [...invoice.invoice_charges, manualChargeBefore] })
+      .mockResolvedValueOnce({ ...invoice, billing_profile_id: 'profile-b', invoice_charges: [...invoice.invoice_charges, manualChargeAfter] });
+
+    const view = render(
+      <ManualInvoices
+        services={services}
+        invoice={invoice}
+        variant="draftAdjustments"
+        refreshKey={0}
+        onGenerateSuccess={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.getElementById('item-manual-profile-1')).toBeTruthy());
+    fireEvent.click(document.getElementById('item-manual-profile-1')!);
+
+    await waitFor(() => {
+      const select = document.getElementById('line-item-billing-profile-select') as HTMLSelectElement | null;
+      expect(select?.value).toBe('profile-a');
+    });
+
+    // Simulate header billing profile save incrementing refreshKey without unmounting.
+    view.rerender(
+      <ManualInvoices
+        services={services}
+        invoice={invoice}
+        variant="draftAdjustments"
+        refreshKey={1}
+        onGenerateSuccess={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+      const select = document.getElementById('line-item-billing-profile-select') as HTMLSelectElement | null;
+      expect(select?.value).toBe('profile-b');
+    });
   });
 });

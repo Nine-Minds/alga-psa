@@ -40,7 +40,8 @@
     "sessionDetails": "Sessionsuppgifter (för support)",
     "sessionId": "Sessions-ID:",
     "goToAccountManagement": "Gå till kontohanteringen",
-    "enterpriseOnly": "Den här funktionen är endast tillgänglig i Pro."
+    "enterpriseOnly": "Den här funktionen är endast tillgänglig i Pro.",
+    "backToUsers": "Tillbaka till Användare"
   },
   "subscriptionForm": {
     "title": "Hantera licensabonnemang",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licens",
-    "eyebrow": "Installationslicens",
     "title": "Licens",
     "subtitle": "Hantera funktionsnivån för den här installationen med egen drift.",
     "notSelfHost": {
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Begäran har redan skickats med andra uppgifter. Uppdatera och börja om.",
         "trialClaimUnavailable": "Den här provperioden används redan eller startades för en annan kund. Uppdatera och försök igen.",
-        "trialSponsorNotEligible": "Den här arbetsytan är inte berättigad till en Seat-provperiod. Kontrollera kontots plan och faktureringsstatus.",
+        "trialSponsorNotEligible": "Den här arbetsytan är inte berättigad till en seat-provperiod. Kontrollera kontots plan och faktureringsstatus.",
         "invalidSeats": "Ange ett heltal för antal platser, minst 1.",
         "invalidInvitation": "Välj en kontakt att bjuda in.",
         "contactNotFound": "Den här kontakten finns inte längre. Välj en annan kontakt.",
@@ -464,7 +464,7 @@
         "contactHasSeat": "Den här kontakten har redan en plats eller en väntande inbjudan.",
         "emailInUse": "Den här e-postadressen tillhör redan ett användarkonto. Använd en annan adress.",
         "emailInvited": "Den här e-postadressen har redan en väntande inbjudan.",
-        "seatLimit": "Alla platser används. Lägg till platser eller dra tillbaka en inbjudan först.",
+        "seatLimit": "Alla platser används och din pool har inga lediga. Köp först fler co-managed-platser eller dra tillbaka en inbjudan.",
         "poolLimit": "Poolen har inte så många platser tillgängliga.",
         "allocationConflict": "Platserna ändrades medan du redigerade. Uppdatera och försök igen.",
         "board": "En vald tavla är inte längre tillgänglig. Uppdatera och välj igen.",
@@ -530,7 +530,10 @@
         "revoke": "Återkalla plats",
         "revokeTitle": "Återkalla plats",
         "revokeMessage": "Återkalla platsen för {{email}}? Personen loggas ut, kontot inaktiveras och platsen går tillbaka till det här avtalet.",
-        "revoked": "Platsen har återkallats."
+        "revoked": "Platsen har återkallats.",
+        "drawsFromPool": "Alla {{count}} platser för den här kunden används. Inbjudan ger kunden en av de {{available}} lediga platserna i din pool.",
+        "trialFull": "Provperioden omfattar en tekniker. Konvertera till en betald plats för att bjuda in fler.",
+        "poolFull": "Alla platser används och din pool har inga lediga. Köp fler co-managed-platser för att bjuda in ytterligare en tekniker."
       },
       "panel": {
         "title": "Platsavtal",
@@ -915,7 +918,6 @@
       "role": "Roll",
       "saved": "Sparat.",
       "saveError": "Det gick inte att spara. Läs in igen och försök på nytt.",
-      "save": "Spara",
       "search": "Sök",
       "shareTitle": "Vad du delar",
       "team": "team",
@@ -953,7 +955,6 @@
       "due": "Förfaller",
       "unassigned": "Ej tilldelad",
       "projectHeading": "Uppgifter i det delade projektet",
-      "back": "Tillbaka till Delade uppgifter",
       "search": "Sök delade projekt",
       "searchSubmit": "Sök",
       "resultCount": "{{count}} resultat",
@@ -983,7 +984,6 @@
       "reloadLatest": "Läs in senaste versionen",
       "rejected": "Det gick inte att spara uppgiften.",
       "saved": "Sparat.",
-      "save": "Spara",
       "projectNotFound": "Det här projektet är inte tillgängligt. Det kanske inte längre delas med dig."
     },
     "sla": {
@@ -1020,7 +1020,6 @@
       "note": "Överlämningsanteckning",
       "noteAudience": "Synlig för behörig IT-personal i båda organisationerna. Anteckningen skickas inte till anmälare.",
       "uncertain": "Det gick inte att bekräfta resultatet. Försök samma begäran igen, eller ladda om för att kontrollera aktuellt ärende innan du gör en ny ändring.",
-      "saving": "Sparar…",
       "retry": "Försök igen",
       "reload": "Ladda om aktuellt tillstånd",
       "cancel": "Avbryt",
@@ -1328,11 +1327,13 @@
       "label": "Vem behöver en plats?",
       "answer": "Bara dina kunders tekniker. De som bara skickar in ärenden är kostnadsfria, och dina egna tekniker täcks av dina AlgaPSA-licenser."
     },
-    "backToOverview": "Samförvaltad IT",
     "trialSeatsNote": "Din kostnadsfria provplats är extra och räknas inte här."
   },
   "common": {
-    "cancel": "Avbryt",
-    "save": "Spara"
+    "cancel": "Avbryt"
+  },
+  "billingErrors": {
+    "customerUnverified": "Vi kunde inte verifiera faktureringskontot för den här arbetsytan, så ändringar i faktureringen är pausade. Att försöka igen hjälper inte: vårt supportteam behöver verifiera och koppla kontot.",
+    "contactSupport": "Kontakta Nine Minds support"
   }
 }

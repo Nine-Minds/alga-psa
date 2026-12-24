@@ -4,6 +4,11 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { request, chromium } = require('@playwright/test');
 
+// The first route the Teams journey opens (e2e-tests/fixtures/microsoft-profile.ts)
+// and the element it interacts with first.
+export const teamsSettingsWarmupPath = '/msp/settings?tab=integrations&category=providers';
+export const teamsSettingsWarmupMarker = '#provider-credentials-microsoft-tab';
+
 export async function warmTeamsDashboard({ env = process.env, timeoutMs = 240_000 } = {}) {
   assert.equal(env.E2E_DATABASE_ISOLATED, 'true');
   assert.equal(env.E2E_TEAMS_DEVELOPMENT, 'true');
@@ -81,6 +86,35 @@ export async function warmTeamsDashboard({ env = process.env, timeoutMs = 240_00
     diagnostics.code = 'dashboard-navigation-redirect';
     assert.equal(page.url(), callbackUrl);
     diagnostics.code = 'dashboard-error-ui';
+    assert.equal(await page.locator('#__next_error__, [data-nextjs-error]').count(), 0);
+    assert.doesNotMatch(await page.locator('body').innerText({ timeout: remaining() }), /Application error:/);
+    // The Teams journey's first navigation is the provider settings route. In
+    // development it compiles on first visit (server route plus the client chunks
+    // of the integrations tab), which can exceed the journey's per-navigation
+    // budget. Render it once here, under this step's larger budget, so the
+    // journey starts against compiled routes.
+    diagnostics.stage = 'settings';
+    diagnostics.code = 'settings-navigation-failed';
+    const settingsUrl = `${base.origin}${teamsSettingsWarmupPath}`;
+    const settings = await page.goto(settingsUrl, { waitUntil: 'domcontentloaded', timeout: remaining() });
+    diagnostics.code = 'settings-navigation-status';
+    assert.equal(settings?.status(), 200);
+    // The app canonicalizes legacy `?tab=` links to their settings segment
+    // (/msp/settings/integrations?category=providers), exactly as the journey
+    // experiences it. Only a redirect that leaves settings or drops the provider
+    // category means the journey's route was not the one warmed.
+    const landedOnSettings = () => {
+      const landed = new URL(page.url());
+      return landed.origin === base.origin && /^\/msp\/settings(\/|$)/.test(landed.pathname)
+        && landed.searchParams.get('category') === 'providers';
+    };
+    diagnostics.code = 'settings-navigation-redirect';
+    assert.ok(landedOnSettings());
+    diagnostics.code = 'settings-marker-missing';
+    await page.locator(teamsSettingsWarmupMarker).waitFor({ state: 'visible', timeout: remaining() });
+    diagnostics.code = 'settings-navigation-redirect';
+    assert.ok(landedOnSettings());
+    diagnostics.code = 'settings-error-ui';
     assert.equal(await page.locator('#__next_error__, [data-nextjs-error]').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText({ timeout: remaining() }), /Application error:/);
     remaining();

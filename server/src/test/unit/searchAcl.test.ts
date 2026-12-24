@@ -4,6 +4,30 @@ import { aclPredicateSql, STRICT_CLIENT_SCOPE_OBJECT_TYPES, verifyResultVisibili
 
 import { ownershipQuery, withClientPaths } from '../helpers/clientOwnershipKnex';
 
+// The client-scope tests exercise real ownership resolution. Give their reader
+// an existing account, no pending uploads, and an independent document policy.
+const documentPolicy = vi.hoisted(() => vi.fn(
+  async (_trx: unknown, _tenant: string, _principal: unknown, documents: unknown[]) => documents,
+));
+vi.mock('@alga-psa/shared/lib/documentAuthorization', () => ({
+  authorizeAndRedactDocuments: documentPolicy,
+}));
+
+function documentReaderDb(lookup: (table: string) => unknown) {
+  const knex = vi.fn((table: string) => {
+    if (table === 'project_task_description_upload_sessions') return ownershipQuery([]);
+    if (table === 'users') {
+      const query = {
+        where: () => query,
+        first: async () => ({ user_id: '00000000-0000-0000-0000-000000000001', user_type: 'internal', tenant: 'tenant-1' }),
+      };
+      return query;
+    }
+    return lookup(table);
+  });
+  return Object.assign(knex, { transaction: (work: (trx: unknown) => unknown) => work(knex) });
+}
+
 describe('search ACL SQL predicate', () => {
   it('T105 filters required_permission through the user permission set', () => {
     const fragment = aclPredicateSql({
@@ -454,7 +478,7 @@ describe('search ACL SQL predicate', () => {
       const associationQuery = ownershipQuery(associations.map((a) => ({ key: 'document-1', ...a })));
       const associationLookup = vi.fn(() => associationQuery);
       const associationRoot = { where: vi.fn(() => associationRoot), whereIn: associationLookup };
-      const knex = vi.fn((table: string) => {
+      const knex = documentReaderDb((table: string) => {
         if (table === 'documents') return documentQuery;
         if (table.startsWith('document_associations')) return associationRoot;
         throw new Error(`Unexpected table ${table}`);
@@ -491,6 +515,11 @@ describe('search ACL SQL predicate', () => {
     await expect(visibility([{ discriminator: 'ticket', id: 'ticket-a' }], ['client-a']))
       .resolves.toMatchObject({ visible: [{ type: 'document', id: 'document-1' }] });
 
+    // Matching ownership alone cannot override a denial from document authorization.
+    documentPolicy.mockResolvedValueOnce([]);
+    await expect(visibility([{ discriminator: 'ticket', id: 'ticket-a' }], ['client-a']))
+      .resolves.toMatchObject({ visible: [] });
+
     // Linked to the user's client and another client: ambiguous owner, hidden.
     await expect(visibility(
       [{ discriminator: 'client', id: 'client-a' }, { discriminator: 'client', id: 'client-x' }],
@@ -522,7 +551,7 @@ describe('search ACL SQL predicate', () => {
     const documentQuery = makeQuery({ document_id: 'document-1' });
     const associationQuery = ownershipQuery([{ key: 'document-1', discriminator: 'client', id: 'client-1' }]);
     const associationRoot = { where: vi.fn(() => associationRoot), whereIn: vi.fn(() => associationQuery) };
-    const knex = vi.fn((table: string) => {
+    const knex = documentReaderDb((table: string) => {
       if (table === 'tickets') return ticketQuery;
       if (table === 'documents') return documentQuery;
       if (table.startsWith('document_associations')) return associationRoot;

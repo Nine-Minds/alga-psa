@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Benannte Zahlungsbedingungen",
+    "help": "Änderungen gelten für künftige Rechnungen. Archivierte Bedingungen gelten weiterhin für bestehende Zuordnungen. Archivierte Namen können wiederverwendet werden.",
+    "add": "Bedingung hinzufügen",
+    "name": "Name",
+    "rule": "Fälligkeitsregel",
+    "days": "Tage nach Rechnungsdatum",
+    "month_day": "Tag im laufenden Monat, falls verstrichen im Folgemonat",
+    "next_month_day": "Tag im Folgemonat",
+    "month_end": "Ende des laufenden Monats",
+    "next_month_end": "Ende des Folgemonats",
+    "after_month_end": "Tage nach Monatsende",
+    "day": "Tag im Monat (1–31)",
+    "count": "Anzahl der Tage (0–3650)",
+    "issue": "Rechnungsdatum",
+    "calculated": "Berechnete Fälligkeit",
+    "edit": "Bearbeiten",
+    "archive": "Archivieren",
+    "archived": "Archiviert",
+    "invalid": "Wählen Sie einen eindeutigen Namen und eine gültige Regel.",
+    "loadFailed": "Die Zahlungsbedingungen konnten nicht geladen werden. Prüfen Sie den Kunden und das Abrechnungsprofil und versuchen Sie es erneut.",
+    "failed": "Die Zahlungsbedingung konnte nicht gespeichert werden.",
+    "system": "Systemstandard (Netto 30)",
+    "inherit": "Zahlungsbedingungen übernehmen",
+    "restore": "Berechnetes Datum wiederherstellen",
+    "term": "Zahlungsbedingungen",
+    "partialMatch": "Die Zahlungsbedingung wird exportiert, wenn beide Regeln dasselbe Fälligkeitsdatum ergeben. Andernfalls wird nur das Fälligkeitsdatum exportiert.",
+    "incompatible": "Die zugeordnete Regel ist abweichend oder unbekannt. Nur das Fälligkeitsdatum wird exportiert. Prüfen Sie, ob die Regeln übereinstimmen, und speichern Sie die Zuordnung erneut.",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "reorderInvalid": "Wählen Sie eine gültige Liste benutzerdefinierter Zahlungsbedingungen zum Sortieren.",
+    "legacyTitle": "Nicht erkannte ältere Zahlungsbedingungen",
+    "legacyHelp": "Diese Werte fallen derzeit auf Ihre Standard-Zahlungsbedingungen zurück. Ordnen Sie sie einer aktiven Bedingung zu oder löschen Sie sie, um den Standard zu übernehmen. Ausgestellte Rechnungen werden nicht geändert.",
+    "legacyCounts": "{{clients}} Kunden, {{profiles}} Abrechnungsprofile",
+    "legacyTargetLabel": "Zuordnen zu",
+    "legacyTargetPlaceholder": "Zahlungsbedingung wählen...",
+    "legacyClearOption": "Leeren (Standard übernehmen)",
+    "legacyMapButton": "Zuordnen",
+    "legacyMapSuccess": "Ältere Zahlungsbedingung für zukünftige Rechnungen zugeordnet.",
+    "legacyMapFailed": "Die ältere Zahlungsbedingung konnte nicht zugeordnet werden.",
+    "legacyMapInvalid": "Wählen Sie eine gültige Zahlungsbedingung für diesen älteren Wert."
+  },
   "title": "Abrechnung",
   "overview": "Übersicht",
   "tabs": {
@@ -47,6 +89,8 @@
     "partial": "Teilweise",
     "draft": "Entwurf",
     "finalized": "Finalisiert",
+    "voided": "Storniert",
+    "voidedNotPayable": "Storniert – nicht zahlbar",
     "sendEmail": "Als E-Mail senden",
     "sendEmailFailed": "Rechnung konnte nicht per E-Mail gesendet werden. Bitte versuche es erneut.",
     "loadFailed": "Rechnungsdetails konnten nicht geladen werden. Bitte versuche es erneut.",
@@ -80,7 +124,19 @@
     "arrearsTiming": "Nachträglich",
     "paymentSummaryServicePeriods": "Die Zahlung begleicht den Rechnungssaldo für diese wiederkehrenden Leistungszeiträume. Öffnen Sie unten die Rechnungsdetails für die vollständige zeilenweise Aufschlüsselung.",
     "creditNote": "Gutschrift",
-    "prepayment": "Vorauszahlung"
+    "prepayment": "Vorauszahlung",
+    "licenceBreakdown": {
+      "title": "Lizenzaufschlüsselung",
+      "billingPeriod": "Abrechnungszeitraum",
+      "product": "Produkt",
+      "serviceDates": "Leistungszeitraum",
+      "quantity": "Menge",
+      "unitPrice": "Einzelpreis",
+      "total": "Gesamt",
+      "adjustment": "Anpassung",
+      "prorated": "Anteilig",
+      "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage"
+    }
   },
   "frequency": {
     "monthly": "Monatlich",
@@ -119,6 +175,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle Leistungen",
+    "pool": "Stundenpool",
     "title": "Service-Stunden",
     "remaining": "Verbleibende Stunden",
     "used": "Genutzte Stunden",
@@ -153,7 +211,8 @@
     "backToBilling": "Zurück zur Abrechnung",
     "retryFailed": "Die Zahlung konnte weiterhin nicht gestartet werden. Bitte versuchen Sie es gleich erneut.",
     "loading": "Wird geladen...",
-    "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung."
+    "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung.",
+    "provisioningPending": "Ihr Zahlungslink wird noch vorbereitet. Bitte versuchen Sie es gleich erneut."
   },
   "quotes": {
     "pendingQuotes": "Ausstehende Angebote",
@@ -163,7 +222,6 @@
     "locations": {
       "primaryLocationHeading": "Angebotsstandort",
       "changeButton": "Ändern",
-      "cancelChange": "Abbrechen",
       "notSet": "Kein Standort ausgewählt",
       "groupHeading": "Standort",
       "pickerPlaceholder": "Standort auswählen",
@@ -184,7 +242,6 @@
       "acceptQuote": "Angebot annehmen",
       "acceptedBanner": "Angebot angenommen.",
       "acceptedBannerOptional": "Angebot angenommen. Ihre ausgewählten optionalen Positionen wurden an Ihren Dienstleister übermittelt.",
-      "backToQuotes": "Zurück zu den Angeboten",
       "cancel": "Abbrechen",
       "columns": {
         "amount": "Betrag",
@@ -309,8 +366,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Wöchentlich",
+      "bi-weekly": "Zweiwöchentlich",
       "monthly": "Monatlich",
       "quarterly": "Vierteljährlich",
+      "semi-annually": "Halbjährlich",
       "annually": "Jährlich"
     },
     "contractLineType": {
@@ -367,6 +426,7 @@
     },
     "billingPeriod": {
       "weekly": "pro Woche",
+      "bi-weekly": "pro zwei Wochen",
       "monthly": "pro Monat",
       "quarterly": "pro Quartal",
       "semi-annually": "pro Halbjahr",
@@ -399,10 +459,8 @@
       "pdf": "PDF",
       "duplicate": "Duplizieren",
       "back": "Zurück",
-      "cancel": "Abbrechen",
       "previewPdf": "PDF-Vorschau",
       "moreActions": "Weitere Aktionen",
-      "saving": "Wird gespeichert…",
       "saveQuote": "Angebot speichern",
       "saveTemplate": "Vorlage speichern",
       "sendToClient": "An Kunden senden",
@@ -472,7 +530,6 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "saving": "Wird gespeichert…",
       "unsaved": "Nicht gespeicherte Änderungen"
     },
     "sidebar": {

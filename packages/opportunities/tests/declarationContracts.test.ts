@@ -14,7 +14,7 @@ const read = (...parts: string[]) => fs.readFileSync(path.join(root, ...parts), 
 
 const DECLARE_KEYS = [
   'editTitle', 'noteLabel', 'notePlaceholder', 'sourcesLabel', 'groupInteractions', 'groupDocuments', 'removeSource',
-  'sourcesLoading', 'addSource', 'noSourcesAvailable', 'save', 'editEvidence', 'addEvidence', 'sourceHelp',
+  'sourcesLoading', 'addSource', 'noSourcesAvailable', 'editEvidence', 'addEvidence', 'sourceHelp',
   'title', 'submit', 'source', 'sourceRemoved', 'interactionFallback', 'documentFallback',
 ];
 
@@ -23,10 +23,10 @@ describe('declaration locale strings', () => {
     .filter((entry) => fs.existsSync(path.join(root, 'server/public/locales', entry, 'msp/opportunities.json')));
 
   it('covers every real and pseudo locale', () => {
-    expect(locales.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy']);
+    expect(locales.sort()).toEqual(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy']);
   });
 
-  it.each(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])('%s has the dialog, rung and toast strings', (locale) => {
+  it.each(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])('%s has the dialog, rung and toast strings', (locale) => {
     const file = JSON.parse(read('server/public/locales', locale, 'msp/opportunities.json'));
     for (const key of DECLARE_KEYS) expect(file.opportunities.declare[key], `${locale} declare.${key}`).toBeTruthy();
     expect(file.opportunities.toast.evidenceSaved, `${locale} toast.evidenceSaved`).toBeTruthy();

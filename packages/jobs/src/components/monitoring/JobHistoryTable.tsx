@@ -39,7 +39,7 @@ export default function JobHistoryTable({ initialData = [] }: JobHistoryTablePro
 
   const columns = React.useMemo<ColumnDefinition<JobData>[]>(() => [
     {
-      title: t('historyTable.columns.jobName', { defaultValue: 'Job Name' }),
+      title: t('historyTable.columns.jobName', { defaultValue: 'Job name' }),
       dataIndex: 'type',
       render: (type: string) => type,
     },

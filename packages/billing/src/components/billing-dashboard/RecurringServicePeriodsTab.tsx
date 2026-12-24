@@ -322,7 +322,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
       <div className="space-y-2">
         <h2 className="text-2xl font-semibold">
           {t('recurringServicePeriods.title', {
-            defaultValue: 'Recurring Service Periods',
+            defaultValue: 'Recurring service periods',
           })}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -335,7 +335,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
       <div className="rounded-lg border p-4 space-y-3">
         <label className="block text-sm font-medium">
           {t('recurringServicePeriods.fields.scheduleSelect', {
-            defaultValue: 'Choose a Schedule',
+            defaultValue: 'Choose a schedule',
           })}
           <CustomSelect
             value={selectedScheduleKey}
@@ -361,7 +361,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
         <div className="flex flex-col gap-2 md:flex-row md:items-end">
           <label className="flex-1 text-sm font-medium">
             {t('recurringServicePeriods.fields.scheduleKey', {
-              defaultValue: 'Schedule Key',
+              defaultValue: 'Schedule key',
             })}
             <input
               className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
@@ -387,7 +387,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 defaultValue: 'Loading…',
               })
               : t('recurringServicePeriods.actions.openSchedule', {
-                defaultValue: 'Open Schedule',
+                defaultValue: 'Open schedule',
               })}
           </button>
         </div>
@@ -403,7 +403,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
           <div className="rounded-lg border p-4 space-y-2">
             <div className="text-sm text-muted-foreground">
               {t('recurringServicePeriods.labels.recurringObligation', {
-                defaultValue: 'Recurring Obligation',
+                defaultValue: 'Recurring obligation',
               })}
             </div>
             <div className="text-lg font-semibold">{contextLabel}</div>
@@ -509,7 +509,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     defaultValue: 'Repairing…',
                   })
                   : t('recurringServicePeriods.actions.repairMissing', {
-                    defaultValue: 'Repair Missing Service Periods',
+                    defaultValue: 'Repair missing service periods',
                   })}
               </button>
             </div>
@@ -561,12 +561,12 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                       </th>
                       <th className="px-4 py-3 font-medium">
                         {t('recurringServicePeriods.table.columns.servicePeriod', {
-                          defaultValue: 'Service Period',
+                          defaultValue: 'Service period',
                         })}
                       </th>
                       <th className="px-4 py-3 font-medium">
                         {t('recurringServicePeriods.table.columns.invoiceWindow', {
-                          defaultValue: 'Invoice Window',
+                          defaultValue: 'Invoice window',
                         })}
                       </th>
                       <th className="px-4 py-3 font-medium">
@@ -581,7 +581,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                       </th>
                       <th className="px-4 py-3 font-medium">
                         {t('recurringServicePeriods.table.columns.allowedActions', {
-                          defaultValue: 'Allowed Actions',
+                          defaultValue: 'Allowed actions',
                         })}
                       </th>
                     </tr>
@@ -631,7 +631,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 <div>
                   <h3 className="text-lg font-semibold">
                     {t('recurringServicePeriods.regenerationPreview.title', {
-                      defaultValue: 'Regeneration Preview',
+                      defaultValue: 'Regeneration preview',
                     })}
                   </h3>
                   <p className="text-sm text-muted-foreground">
@@ -642,7 +642,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 </div>
                 <label className="block text-sm font-medium">
                   {t('recurringServicePeriods.labels.candidateRecordsJson', {
-                    defaultValue: 'Candidate Records JSON',
+                    defaultValue: 'Candidate records JSON',
                   })}
                   <textarea
                     className="mt-1 min-h-40 w-full rounded-md border px-3 py-2 font-mono text-xs"
@@ -665,7 +665,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                       defaultValue: 'Previewing…',
                     })
                     : t('recurringServicePeriods.actions.previewRegeneration', {
-                      defaultValue: 'Preview Regeneration',
+                      defaultValue: 'Preview regeneration',
                     })}
                 </button>
 

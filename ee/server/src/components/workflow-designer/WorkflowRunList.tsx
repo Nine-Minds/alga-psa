@@ -1081,10 +1081,10 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           <PrintableTable
             title={selectedRunIds.size > 0
               ? t('runList.print.selectedTitle', {
-                  defaultValue: 'Selected Workflow Runs',
+                  defaultValue: 'Selected workflow runs',
                   count: selectedRunIds.size,
                 })
-              : t('runList.print.title', { defaultValue: 'Workflow Runs' })}
+              : t('runList.print.title', { defaultValue: 'Workflow runs' })}
             subtitle={t('runList.print.subtitle', {
               defaultValue: '{{count}} runs',
               count: printRuns.length,
@@ -1195,7 +1195,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           <ConfirmationDialog
             id="workflow-runs-bulk-cancel-confirm"
             isOpen={bulkAction === 'cancel'}
-            title={t('runList.bulk.cancelTitle', { defaultValue: 'Cancel Selected Runs' })}
+            title={t('runList.bulk.cancelTitle', { defaultValue: 'Cancel selected runs' })}
             message={(
               <div className="space-y-3">
                 <p>

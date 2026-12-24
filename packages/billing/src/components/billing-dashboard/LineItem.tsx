@@ -13,7 +13,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Extend SelectOption to include rate
 export interface ServiceOption extends SearchableSelectOption {
-  rate?: number; // default_rate in cents
+  rate?: number; // catalog rate in cents; undefined when the service has no price for this currency
   tax_rate_id?: string | null; // Add tax_rate_id
 }
 
@@ -22,6 +22,8 @@ export interface EditableItem { // Add export
   quantity: number;
   description: string;
   rate: number; // unit_price in cents
+  /** Set when the picked service has no catalog price; cleared once a rate is entered. */
+  needs_price?: boolean;
   // tax_rate_id?: string | null; // Removed from item state
   // is_taxable removed; derived directly from selectedService.tax_rate_id
   item_id?: string;
@@ -44,6 +46,8 @@ export interface EditableItem { // Add export
    * `invoice_charges`) and echoed in `manual_line_metadata.tax_rate_id`.
    */
   tax_rate_id?: string | null;
+  /** Persisted intent of a loaded charge; `non_taxable` is an explicit exemption. */
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
   /** Client location this one-time line is attributed to. */
   location_id?: string | null;
   /** Billing profile this one-time line is attributed to. */
@@ -94,7 +98,16 @@ interface LineItemProps {
    * manual-invoice generator.
    */
   taxRateOptions?: SelectOption[];
+  /**
+   * True when the invoice's tax is calculated by the connected accounting
+   * system. A line with no internal tax rate is then not "Non-Taxable": the
+   * provider decides, so the collapsed row makes no taxability claim.
+   */
+  delegatesTax?: boolean;
 }
+
+/** Select value for "no override" under tax delegation; never sent to the server. */
+const ACCOUNTING_SYSTEM_TAX_OPTION = '__accounting_system__';
 
 export const LineItem: React.FC<LineItemProps> = ({
   item,
@@ -110,6 +123,7 @@ export const LineItem: React.FC<LineItemProps> = ({
   locationOptions,
   billingProfileOptions,
   taxRateOptions,
+  delegatesTax = false,
 }) => {
   const { t } = useTranslation('msp/billing');
   const currencySymbol = getCurrencySymbol(currencyCode);
@@ -129,6 +143,9 @@ export const LineItem: React.FC<LineItemProps> = ({
     discount_percentage: item.discount_percentage
     // is_taxable removed; derived from selectedService.tax_rate_id
   }));
+  // Under delegation a line with no tax choice (undefined) is taxed by the
+  // accounting system; show that state instead of rendering it as Non-taxable.
+  const showsAccountingSystemTax = delegatesTax && editState.tax_rate_id === undefined && !editState.is_discount;
   const editStateRef = useRef(editState);
   
   // Track raw discount amount input for display purposes
@@ -157,6 +174,7 @@ export const LineItem: React.FC<LineItemProps> = ({
     discount_percentage: item.discount_percentage,
     applies_to_item_id: item.applies_to_item_id,
     tax_rate_id: item.tax_rate_id,
+    tax_treatment: item.tax_treatment,
     location_id: item.location_id,
     billing_profile_id: item.billing_profile_id,
     isRemoved: item.isRemoved,
@@ -228,7 +246,7 @@ export const LineItem: React.FC<LineItemProps> = ({
     },
     {
       value: 'fixed',
-      label: t('lineItem.options.fixedAmount', { defaultValue: 'Fixed Amount' }),
+      label: t('lineItem.options.fixedAmount', { defaultValue: 'Fixed amount' }),
     },
   ];
 
@@ -274,13 +292,18 @@ export const LineItem: React.FC<LineItemProps> = ({
           newState.service_id = value as string;
           const service = serviceOptions.find(s => s.value === value) as ServiceOption;
           if (service) {
-            newState.rate = service.rate ?? 0; // Use service rate, default 0
+            newState.rate = service.rate ?? 0;
+            newState.needs_price = service.rate === undefined;
             newState.description = service.label.toString();
             // Seed the tax treatment from the service default; the operator can
-            // still override it below.
-            newState.tax_rate_id = service.tax_rate_id ?? null;
+            // still override it below. Under tax delegation a service without a
+            // local rate is taxed by the accounting system, so it seeds "no
+            // override" (undefined) rather than an explicit Non-taxable (null),
+            // which the server would honour and export as untaxed.
+            newState.tax_rate_id = service.tax_rate_id ?? (delegatesTax ? undefined : null);
           } else {
             newState.tax_rate_id = null;
+            newState.needs_price = false;
           }
         }
           break;
@@ -290,6 +313,7 @@ export const LineItem: React.FC<LineItemProps> = ({
         case 'rate': {
           const numericValue = value as number;
           newState.rate = newState.is_discount ? -Math.abs(numericValue) : numericValue;
+          newState.needs_price = false;
           break;
         }
         case 'discount_percentage':
@@ -304,7 +328,11 @@ export const LineItem: React.FC<LineItemProps> = ({
           newState[field] = (value as string) || null;
           break;
         case 'tax_rate_id':
-          newState.tax_rate_id = (value as string) || null;
+          newState.tax_rate_id = value === ACCOUNTING_SYSTEM_TAX_OPTION
+            ? undefined
+            : (value as string) || null;
+          // The operator's choice supersedes any persisted intent.
+          newState.tax_treatment = undefined;
           break;
         case 'is_discount':
           newState.is_discount = value as boolean;
@@ -351,8 +379,8 @@ export const LineItem: React.FC<LineItemProps> = ({
                 {isQuantityCredit
                   ? t('lineItem.collapsed.credit', { defaultValue: 'Credit' })
                   : editState.applies_to_item_id
-                    ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item Discount' })
-                    : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice Discount' })}
+                    ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item discount' })
+                    : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice discount' })}
               </span>
               <span className="mx-2 text-muted-foreground">|</span>
               <span className="text-muted-foreground">
@@ -375,16 +403,18 @@ export const LineItem: React.FC<LineItemProps> = ({
           ) : (
             <>
               <span className="font-medium">
-                {selectedService?.label || t('lineItem.collapsed.selectService', { defaultValue: 'Select Service' })}
+                {selectedService?.label || t('lineItem.collapsed.selectService', { defaultValue: 'Select service' })}
               </span>
               {/* Reflect the effective per-line tax treatment, which can differ
                   from the selected service's default (an explicit override or a
                   freeform line with its own chosen rate). */}
-              <span className="text-xs text-muted-foreground ml-1">
-                {!!editState.tax_rate_id
-                  ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
-                  : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-Taxable)' })}
-              </span>
+              {(!!editState.tax_rate_id || !delegatesTax || editState.tax_rate_id === null || editState.tax_treatment === 'non_taxable') && (
+                <span className="text-xs text-muted-foreground ml-1">
+                  {!!editState.tax_rate_id
+                    ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
+                    : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-taxable)' })}
+                </span>
+              )}
               <span className="mx-2 text-muted-foreground">|</span>
               <span className="text-muted-foreground">{editState.description}</span>
             </>
@@ -438,7 +468,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             id='collapse-line-item-button'
             type="button"
             onClick={handleCollapse}
-            disabled={!editState.isRemoved && !editState.is_discount && editState.rate >= 0 && !editState.service_id}
+            disabled={!editState.isRemoved && !editState.is_discount && ((editState.rate >= 0 && !editState.service_id) || Boolean(editState.needs_price))}
             variant="secondary"
             size="sm"
           >
@@ -540,7 +570,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           <>
             <div>
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('lineItem.fields.discountType', { defaultValue: 'Discount Type' })}
+                {t('lineItem.fields.discountType', { defaultValue: 'Discount type' })}
               </label>
               <CustomSelect
                 id='discount-type-select'
@@ -620,7 +650,7 @@ export const LineItem: React.FC<LineItemProps> = ({
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                 {isQuantityCredit
                   ? t('lineItem.fields.description', { defaultValue: 'Description' })
-                  : t('lineItem.fields.discountDescription', { defaultValue: 'Discount Description' })}
+                  : t('lineItem.fields.discountDescription', { defaultValue: 'Discount description' })}
               </label>
               <Input
                 id='discount-description-input'
@@ -632,7 +662,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                 placeholder={isQuantityCredit
                   ? t('lineItem.placeholders.creditDescription', { defaultValue: 'e.g., Goodwill credit' })
                   : t('lineItem.placeholders.discountDescription', {
-                      defaultValue: 'e.g., Early Payment Discount',
+                      defaultValue: 'e.g., Early payment discount',
                     })}
               />
             </div>
@@ -640,7 +670,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             {!isQuantityCredit && invoiceItems && invoiceItems.length > 0 && (
               <div className="col-span-2">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                  {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply Discount To' })}
+                  {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply discount to' })}
                 </label>
                 <CustomSelect
                   id='applies-to-item-select'
@@ -652,7 +682,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                   options={[
                     {
                       value: 'INVOICE',
-                      label: t('lineItem.fields.entireInvoice', { defaultValue: 'Entire Invoice' }),
+                      label: t('lineItem.fields.entireInvoice', { defaultValue: 'Entire invoice' }),
                     },
                     ...invoiceItems.map(item => ({
                       value: item.item_id,
@@ -678,11 +708,12 @@ export const LineItem: React.FC<LineItemProps> = ({
                 id='rate-input'
                 type="number"
                 step={amountStep}
-                value={rateInMajorUnits}
+                value={editState.needs_price ? '' : rateInMajorUnits}
                 onChange={(e) => handleLocalChange('rate', toMinor(parseFloat(e.target.value) || 0))}
                  className="w-full"
                  disabled={editState.isRemoved}
                />
+               {editState.needs_price && !editState.isRemoved && <p className="text-sm text-destructive">{t('lineItem.errors.priceRequired', { defaultValue: 'This item has no catalog price. Enter a rate before saving.' })}</p>}
              </div>
 
              {taxRateOptions && taxRateOptions.length > 0 && (
@@ -692,9 +723,15 @@ export const LineItem: React.FC<LineItemProps> = ({
                  </label>
                  <CustomSelect
                    id='line-item-tax-treatment-select'
-                   value={editState.tax_rate_id || ''}
+                   value={showsAccountingSystemTax ? ACCOUNTING_SYSTEM_TAX_OPTION : editState.tax_rate_id || ''}
                    onValueChange={(value) => handleLocalChange('tax_rate_id', value)}
                    options={[
+                     ...(showsAccountingSystemTax
+                       ? [{
+                           value: ACCOUNTING_SYSTEM_TAX_OPTION,
+                           label: t('lineItem.fields.accountingSystemTax', { defaultValue: 'Set by accounting system' }),
+                         }]
+                       : []),
                      {
                        value: '',
                        label: t('lineItem.fields.nonTaxable', { defaultValue: 'Non-taxable' }),
@@ -782,8 +819,8 @@ export const LineItem: React.FC<LineItemProps> = ({
               {isQuantityCredit
                 ? t('lineItem.summary.credit', { defaultValue: 'Credit' })
                 : editState.discount_type === 'percentage'
-                  ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage Discount' })
-                  : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed Discount' })}
+                  ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage discount' })
+                  : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed discount' })}
             </span>
             <span className="mx-2">|</span>
             <span>

@@ -255,10 +255,19 @@ const nextConfig = {
       '@alga-psa/auth/actions': '../packages/auth/src/actions/index.ts',
       '@alga-psa/auth/components': '../packages/auth/src/components/index.ts',
       '@product/service-principals/entry': (() => {
-        const eePath = path.join(__dirname, '../packages/product-service-principals/ee/entry.ts');
-        const ossPath = path.join(__dirname, '../packages/product-service-principals/oss/entry.ts');
-        return isEE ? eePath : ossPath;
+        // Keep this in the same server-relative form as the package aliases
+        // above; Turbopack interpreted the absolute target as a server-relative
+        // module path and could not resolve it.
+        return isEE
+          ? '../packages/product-service-principals/ee/entry.ts'
+          : '../packages/product-service-principals/oss/entry.ts';
       })(),
+      '@ee': isEE ? '../ee/server/src' : '../packages/ee/src',
+      '@ee/': isEE ? '../ee/server/src/' : '../packages/ee/src/',
+      // The EE entry imports this package through a tsconfig path alias. Give
+      // Turbopack the edition-specific module target explicitly so it does not
+      // fall back to the CE tsconfig path during compilation.
+      ...(isEE ? { '@ee/lib/service-principals': '../ee/server/src/lib/service-principals' } : {}),
       // SSO provider buttons - one shared component for both editions (edition is decided at render time)
       '@alga-psa/auth/sso/entry': '../packages/auth/src/components/SsoProviderButtons.tsx',
       // Notifications package
@@ -281,6 +290,7 @@ const nextConfig = {
       '@alga-psa/jobs/actions': '../packages/jobs/src/actions',
       '@alga-psa/jobs/components': '../packages/jobs/src/components',
       '@alga-psa/jobs/fanout': '../packages/jobs/src/lib/fanout',
+      '@alga-psa/jobs/lib/jobDescriptors': '../packages/jobs/src/lib/jobDescriptors.ts',
       '@alga-psa/jobs/runner': '../packages/jobs/src/lib/jobRunnerAccessor.ts',
       '@alga-psa/jobs/scheduler': '../packages/jobs/src/lib/jobSchedulerAccessor.ts',
       '@alga-psa/jobs/handlers': '../packages/jobs/src/lib/handlers',
@@ -297,6 +307,12 @@ const nextConfig = {
       '@alga-psa/ee-microsoft-teams/': isEE ? '../ee/packages/microsoft-teams/src/' : '../packages/ee/src/',
       '@alga-psa/ee-threecx': isEE ? '../ee/packages/threecx/src/index.ts' : '../packages/ee/src/index.ts',
       '@alga-psa/ee-threecx/': isEE ? '../ee/packages/threecx/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-salesbuildr': isEE ? '../ee/packages/salesbuildr/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-salesbuildr/': isEE ? '../ee/packages/salesbuildr/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-yeastar': isEE ? '../ee/packages/yeastar/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-yeastar/': isEE ? '../ee/packages/yeastar/src/' : '../packages/ee/src/',
+      '@alga-psa/ee-zoom-phone': isEE ? '../ee/packages/zoom-phone/src/index.ts' : '../packages/ee/src/index.ts',
+      '@alga-psa/ee-zoom-phone/': isEE ? '../ee/packages/zoom-phone/src/' : '../packages/ee/src/',
       '@alga-psa/ee-stubs': isEE ? '../ee/server/src' : '../packages/ee/src',
       '@alga-psa/ee-stubs/': isEE ? '../ee/server/src/' : '../packages/ee/src/',
       '@alga-psa/tags': '../packages/tags/src',
@@ -316,6 +332,8 @@ const nextConfig = {
       '@alga-psa/opportunities/': '../packages/opportunities/src/',
       '@alga-psa/tenancy': '../packages/tenancy/src',
       '@alga-psa/tenancy/': '../packages/tenancy/src/',
+      '@alga-psa/conversations': '../packages/conversations/src',
+      '@alga-psa/conversations/': '../packages/conversations/src/',
       '@alga-psa/co-managed': '../packages/co-managed/src',
       '@alga-psa/co-managed/': '../packages/co-managed/src/',
       '@alga-psa/event-schemas': '../packages/event-schemas/src',
@@ -331,6 +349,8 @@ const nextConfig = {
       '@alga-psa/predicates/': '../packages/predicates/src/',
       '@alga-psa/formatting': '../packages/formatting/src',
       '@alga-psa/formatting/': '../packages/formatting/src/',
+      '@alga-psa/forms': '../packages/forms/src',
+      '@alga-psa/forms/': '../packages/forms/src/',
       '@alga-psa/agent-tooling': '../packages/agent-tooling/src',
       '@alga-psa/agent-tooling/': '../packages/agent-tooling/src/',
       // Documents package
@@ -460,9 +480,6 @@ const nextConfig = {
       '@product/mcp/entry': isEE
         ? '@product/mcp/ee/entry'
         : '@product/mcp/oss/entry',
-      '@product/service-principals/entry': isEE
-        ? '@product/service-principals/ee/entry'
-        : '@product/service-principals/oss/entry',
       '@product/ext-proxy/handler': isEE
         ? '@product/ext-proxy/ee/handler'
         : '@product/ext-proxy/oss/handler',
@@ -543,6 +560,7 @@ const nextConfig = {
     '@alga-psa/teams',
     '@alga-psa/tenancy',
     '@alga-psa/co-managed',
+    '@alga-psa/conversations',
     '@alga-psa/integrations',
     '@alga-psa/client-portal',
     '@alga-psa/portal-shared',
@@ -557,6 +575,7 @@ const nextConfig = {
     '@alga-psa/list-views',
     '@alga-psa/surveys',
     '@alga-psa/tickets',
+    '@alga-psa/forms',
     // Product feature packages (only those needed in this app)
     '@product/extensions',
     '@product/settings-extensions',
@@ -701,12 +720,17 @@ const nextConfig = {
       '@alga-psa/jobs/actions': path.join(__dirname, '../packages/jobs/src/actions'),
       '@alga-psa/jobs/components': path.join(__dirname, '../packages/jobs/src/components'),
       '@alga-psa/jobs/fanout': path.join(__dirname, '../packages/jobs/src/lib/fanout'),
+      '@alga-psa/jobs/lib/jobDescriptors': path.join(__dirname, '../packages/jobs/src/lib/jobDescriptors.ts'),
       '@alga-psa/jobs/runner': path.join(__dirname, '../packages/jobs/src/lib/jobRunnerAccessor.ts'),
       '@alga-psa/jobs/scheduler': path.join(__dirname, '../packages/jobs/src/lib/jobSchedulerAccessor.ts'),
       '@alga-psa/jobs/handlers': path.join(__dirname, '../packages/jobs/src/lib/handlers'),
       '@alga-psa/jobs/handler-utils': path.join(__dirname, '../packages/jobs/src/lib/handler-utils'),
       '@alga-psa/jobs/runners': path.join(__dirname, '../packages/jobs/src/lib/jobs/runners'),
       '@alga-psa/search': path.join(__dirname, '../packages/search/src'),
+      // @alga-psa/forms is pure TS (schema, visibility, validation, appearance);
+      // source-transpiled so it needs no prebuilt dist.
+      '@alga-psa/forms': path.join(__dirname, '../packages/forms/src'),
+      '@alga-psa/forms/': `${path.join(__dirname, '../packages/forms/src')}/`,
       '@alga-psa/agent-tooling': path.join(__dirname, '../packages/agent-tooling/src'),
       '@alga-psa/agent-tooling/': `${path.join(__dirname, '../packages/agent-tooling/src')}/`,
       '@alga-psa/ee-calendar': path.join(__dirname, '../ee/packages/calendar/src'),
@@ -715,6 +739,15 @@ const nextConfig = {
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/ee-threecx': isEE
         ? path.join(__dirname, '../ee/packages/threecx/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-salesbuildr': isEE
+        ? path.join(__dirname, '../ee/packages/salesbuildr/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-zoom-phone': isEE
+        ? path.join(__dirname, '../ee/packages/zoom-phone/src')
+        : path.join(__dirname, '../packages/ee/src'),
+      '@alga-psa/ee-yeastar': isEE
+        ? path.join(__dirname, '../ee/packages/yeastar/src')
         : path.join(__dirname, '../packages/ee/src'),
       '@alga-psa/users': path.join(__dirname, '../packages/users/src'),
       '@alga-psa/teams': path.join(__dirname, '../packages/teams/src'),
@@ -1347,6 +1380,9 @@ const nextConfig = {
     // three compilers stack in one process and a warm cache that a branch
     // partly invalidates pushed the EE build past CI's runner memory.
     webpackBuildWorker: true,
+    // Only trace the finished server bundle concurrently. Keep the webpack
+    // compilers sequential and the page-generation worker limit unchanged.
+    parallelServerBuildTraces: truthyEnv(process.env.NEXT_PARALLEL_SERVER_BUILD_TRACES),
     // Intern shared source strings and avoid keeping both strings and buffers.
     webpackMemoryOptimizations: true,
     // Disable server source maps (RSC + server actions). Build-only — does

@@ -124,7 +124,7 @@ export function GmailDiagnosticsDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('gmailDiagnostics.title', { defaultValue: 'Gmail Delivery Diagnostics' })}
+      title={t('gmailDiagnostics.title', { defaultValue: 'Gmail delivery diagnostics' })}
       id="gmail-diagnostics"
       footer={footer}
     >
@@ -176,7 +176,7 @@ export function GmailDiagnosticsDialog({
                 <Copy className="h-4 w-4 mr-2" />
                 {copied
                   ? t('gmailDiagnostics.actions.copied', { defaultValue: 'Copied' })
-                  : t('gmailDiagnostics.actions.copySupportBundle', { defaultValue: 'Copy Support Bundle' })}
+                  : t('gmailDiagnostics.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
               </Button>
             </div>
 

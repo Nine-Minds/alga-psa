@@ -3,9 +3,7 @@
     "back": "Voltar",
     "cancel": "Cancelar",
     "delete": "Excluir",
-    "edit": "Editar",
-    "save": "Salvar",
-    "saveChanges": "Salvar alterações"
+    "edit": "Editar"
   },
   "opportunities": {
     "board": {
@@ -23,7 +21,7 @@
       "declined": "Recusado, não será feito",
       "help": "Registe cada promessa que faz ao cliente. Cada uma passa a ser uma linha do orçamento ou é recusada antes de o negócio fechar.",
       "openCount": "{{count}} em aberto, bloqueiam o fechamento",
-      "placeholder": "por exemplo Migração de e-mail incluída na integração",
+      "placeholder": "por exemplo migração de e-mail incluída na integração",
       "resolve": "Resolver…",
       "status": {
         "agreement_line": "linha de acordo",
@@ -38,7 +36,7 @@
       "due": "Devido",
       "nextAction": "Próxima ação",
       "pickNext": "Passo seguinte",
-      "placeholder": "por exemplo Acompanhe a proposta",
+      "placeholder": "por exemplo acompanhe a proposta",
       "reachesStage": "Isto também alcança {{stage}}",
       "submit": "Concluir e agendar o próximo",
       "title": "Feito. O que acontece a seguir?",
@@ -59,12 +57,12 @@
       "expectedClose": "Fechamento esperado",
       "missing": "Preencha {{fields}} para ativar Criar oportunidade",
       "nextAction": "Primeira ação",
-      "nextActionPlaceholder": "por exemplo Envie a proposta de avaliação",
+      "nextActionPlaceholder": "por exemplo envie a proposta de avaliação",
       "readyHint": "Pronto para criar.",
       "requiredLegend": "Os campos marcados com * são obrigatórios.",
       "submit": "Criar oportunidade",
       "title": "Nova oportunidade",
-      "titlePlaceholder": "por exemplo Contrato de serviços gerenciados"
+      "titlePlaceholder": "por exemplo contrato de serviços gerenciados"
     },
     "deleteDialog": {
       "body": "Excluir {{number}} permanentemente? Isto não pode ser desfeito. As oportunidades com cotações vinculadas não podem ser excluídas.",
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Anexar um documento",
-      "backToList": "Voltar para oportunidades",
       "confidence": "Sua confiança",
       "confidenceNote": "A confiança é definida pelo responsável. O estágio vem das evidências. Os dois aparecem lado a lado e nunca são combinados.",
       "createQuote": "Criar cotação",
@@ -421,7 +418,7 @@
       "assetAging": "atualização de recursos do {{clientName}}",
       "inboundLead": "{{clientName}} oportunidade de entrada",
       "renewal": "Renovação de {{contractName}}",
-      "tmConversion": "{{clientName}} Conversão do contrato de T&M",
+      "tmConversion": "{{clientName}} conversão do contrato de T&M",
       "whitespace": "{{clientName}}: {{serviceName}} oportunidade"
     },
     "suggestions": {
@@ -437,7 +434,7 @@
       "board": "Quadro",
       "forecast": "Previsão",
       "meeting": "Reunião",
-      "pipeline": "Funil de Vendas",
+      "pipeline": "Funil de vendas",
       "queue": "Fila",
       "reports": "Relatórios",
       "suggestions": "Sugestões"
@@ -586,9 +583,24 @@
       "sourcesLoading": "Carregando fontes…",
       "addSource": "Adicionar uma fonte",
       "noSourcesAvailable": "Nenhuma outra interação ou documento nesta oportunidade",
-      "save": "Salvar",
       "editEvidence": "Editar evidências",
       "addEvidence": "Adicionar evidência"
+    }
+  },
+  "reports": {
+    "title": "Funil de vendas",
+    "csv": {
+      "currency": "Moeda",
+      "stage": "Fase",
+      "byStage": "Por fase",
+      "openCount": "Negócios abertos",
+      "openMrr": "MRR aberto",
+      "openOneTime": "Valor único aberto",
+      "weightedMrr": "MRR ponderado",
+      "weightedOneTime": "Valor único ponderado",
+      "closing30dCount": "Fecho em 30 dias",
+      "wonQuarterCount": "Ganhos neste trimestre",
+      "wonQuarterMrr": "MRR ganho neste trimestre"
     }
   }
 }

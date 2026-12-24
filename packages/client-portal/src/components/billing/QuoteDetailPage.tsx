@@ -2,21 +2,22 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { computeQuoteTotals, isOptional, isQuoteItemIncluded } from '@alga-psa/core';
-import { useRouter } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Card } from '@alga-psa/ui/components/Card';
-import type { IQuote } from '@alga-psa/types';
 import {
   acceptClientQuote,
   downloadClientQuotePdf,
   getClientQuoteById,
+  getClientQuoteImages,
   getLocationsForClientQuote,
   rejectClientQuote,
   type ClientPortalLocationSummary,
+  type ClientQuoteDetail,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -32,10 +33,10 @@ interface QuoteDetailPageProps {
 }
 
 const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
-  const router = useRouter();
   const { t } = useTranslation('features/billing');
-  const [quote, setQuote] = useState<IQuote | null>(null);
+  const [quote, setQuote] = useState<ClientQuoteDetail | null>(null);
   const [clientLocations, setClientLocations] = useState<ClientPortalLocationSummary[]>([]);
+  const [images, setImages] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -81,6 +82,16 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     };
 
     fetchQuote();
+  }, [quoteId]);
+
+  // Loaded on their own: the quote never waits for its pictures and stays readable without them.
+  useEffect(() => {
+    let cancelled = false;
+    setImages({});
+    getClientQuoteImages(quoteId)
+      .then((result) => { if (!cancelled && !isBillingActionError(result)) setImages(result); })
+      .catch((err) => console.error('Error loading quote images:', err));
+    return () => { cancelled = true; };
   }, [quoteId]);
 
   // (Re)initialise the local selection from the persisted `is_selected` values
@@ -252,12 +263,9 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
 
   if (error || !quote) {
     return (
-      <div className="space-y-4 py-4">
-        <Button id="quote-detail-back" variant="outline" onClick={() => router.push('/client-portal/billing?tab=quotes')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t('quotes.detail.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
-        <Card className="p-6">
+      <div className="py-4">
+        <Card className="flex items-center gap-3 p-6">
+          <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
           <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
         </Card>
       </div>
@@ -266,28 +274,25 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
 
   return (
     <div className="space-y-6 py-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Button id="quote-detail-back" variant="outline" onClick={() => router.push('/client-portal/billing?tab=quotes')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t('quotes.detail.backToQuotes', { defaultValue: 'Back to Quotes' })}
-        </Button>
-        <Button
-          id="quote-detail-download-pdf"
-          variant="outline"
-          onClick={() => void handleDownloadPdf()}
-          disabled={isDownloadingPdf}
-        >
-          <Download className="mr-2 h-4 w-4" />
-          {isDownloadingPdf
-            ? t('quotes.detail.downloading', { defaultValue: 'Downloading...' })
-            : t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
-        </Button>
-      </div>
-
       <QuoteDocumentView
+        back={<BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />}
+        actions={
+          <Button
+            id="quote-detail-download-pdf"
+            variant="outline"
+            onClick={() => void handleDownloadPdf()}
+            disabled={isDownloadingPdf}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {isDownloadingPdf
+              ? t('quotes.detail.downloading', { defaultValue: 'Downloading...' })
+              : t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
+          </Button>
+        }
         quote={quote}
         items={previewItems}
         locations={clientLocations}
+        images={images}
         totals={displayTotals}
         preview={preview}
         selection={{
@@ -323,7 +328,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                   disabled={isSubmittingDecision}
                   className="mt-2 sm:mt-0"
                 >
-                  {t('quotes.detail.acceptQuote', { defaultValue: 'Accept Quote' })}
+                  {t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })}
                 </Button>
               </div>
 
@@ -352,7 +357,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                     }}
                     disabled={isSubmittingDecision}
                   >
-                    {t('quotes.detail.rejectQuote', { defaultValue: 'Reject Quote' })}
+                    {t('quotes.detail.rejectQuote', { defaultValue: 'Reject quote' })}
                   </Button>
                 </div>
               </div>
@@ -385,8 +390,8 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         isOpen={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
         title={confirmAction === 'accept'
-          ? t('quotes.detail.acceptQuote', { defaultValue: 'Accept Quote' })
-          : t('quotes.detail.rejectQuote', { defaultValue: 'Reject Quote' })}
+          ? t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })
+          : t('quotes.detail.rejectQuote', { defaultValue: 'Reject quote' })}
         footer={
           <div className="flex justify-end space-x-2">
             <Button

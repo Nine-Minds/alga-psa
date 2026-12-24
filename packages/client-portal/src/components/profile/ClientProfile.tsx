@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
@@ -127,8 +127,8 @@ export function ClientProfile() {
       toast.success(tProfile('profile.messages.updateSuccess'));
 
     } catch (err) {
-      toast.error(tProfile('profile.messages.updateError', 'Failed to save profile'));
-      handleError(err, tProfile('profile.messages.updateError', 'Failed to save profile'));
+      toast.error(tProfile('profile.messages.updateError', 'Failed to update profile'));
+      handleError(err, tProfile('profile.messages.updateError', 'Failed to update profile'));
     }
   };
 
@@ -294,7 +294,7 @@ export function ClientProfile() {
     },
     {
       id: 'notification-settings',
-      label: tProfile('profile.notificationSettings', 'Notification Settings'),
+      label: tProfile('profile.notificationSettings', 'Notification settings'),
       content: (
         <Card>
           <CardHeader>
@@ -331,14 +331,7 @@ export function ClientProfile() {
       />
 
       {/* Action Buttons */}
-      <div className="flex justify-end space-x-2">
-        <Button 
-          id="save-profile-button"
-          onClick={handleSave}
-        >
-          {tProfile('profile.actions.save')}
-        </Button>
-      </div>
+      <FormActions id="profile" saveId="save-profile-button" mode="edit" onSave={handleSave} />
     </div>
   );
 }

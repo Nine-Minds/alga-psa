@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
-import { dateOnlySchema, withWorkflowNotFoundPolicy, withWorkflowPicker } from '@alga-psa/event-schemas';
+import { dateOnlySchema, withWorkflowExplicitChoice, withWorkflowNotFoundPolicy, withWorkflowPicker } from '@alga-psa/event-schemas';
 import {
   createAssetReadContext, isAssetActionAllowed, type AssetAuthorizationAction,
 } from '@alga-psa/authorization/assetReadAuthorization';
@@ -17,6 +17,7 @@ import {
 } from '../../../../services/assets/maintenanceLifecycle';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
 import { findBoardFieldProblems, translateStandardCategoryForBoard } from '../../../../lib/tickets/boardFieldRules';
+import { findActiveClientContactId, findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
 import {
   uuidSchema, isoDateTimeSchema, withTenantTransaction, requirePermission,
   writeRunAudit, throwActionError, rethrowAsStandardError, type TenantTxContext,
@@ -114,7 +115,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ found: z.boolean(), schedule: scheduleSchema.nullable(), occurrence: occurrenceSchema.nullable() }),
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Get Asset Maintenance', category: 'Business Operations', description: 'Get a maintenance plan and occurrence, including lookup by linked ticket for ticket-closure workflows.' },
+    ui: { label: 'Get asset maintenance', category: 'Business Operations', description: 'Get a maintenance plan and occurrence, including lookup by linked ticket for ticket-closure workflows.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       if (input.ticket_id) await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
@@ -161,6 +162,22 @@ export function registerAssetMaintenanceActions(): void {
         'ticket-category-any',
         ['board_id']
       ),
+      contact_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        "Optional contact id (must be an active contact of the asset's client)",
+        'contact'
+      ),
+      use_client_default_contact: z.boolean().default(false)
+        .describe("Use the asset client's default contact when no contact is set (skipped when the client has none)"),
+      notify: z.object({
+        internal: z.boolean().default(true)
+          .describe('Notify the assignee or dispatch team (in-app and email) that the ticket was created'),
+        contact: withWorkflowExplicitChoice(
+          z.boolean().default(false),
+          'Email and notify the customer that the ticket was created',
+          'Should the customer be told this ticket was created?'
+        ),
+      }).optional().describe('Who is notified that this ticket was created. Absent, the customer is not notified and internal notifications are sent.'),
     }),
     outputSchema: z.object({
       occurrence_id: uuidSchema, schedule_id: uuidSchema, asset_id: uuidSchema,
@@ -168,7 +185,7 @@ export function registerAssetMaintenanceActions(): void {
     }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Create Asset Maintenance Ticket', category: 'Business Operations', description: 'Create a ticket for an open occurrence using the same linkage as the Maintenance screen. Reuses an existing linked ticket.' },
+    ui: { label: 'Create asset maintenance ticket', category: 'Business Operations', description: 'Create a ticket for an open occurrence using the same linkage as the Maintenance screen. Reuses an existing linked ticket.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });
@@ -189,6 +206,13 @@ export function registerAssetMaintenanceActions(): void {
       if (schedule.asset_id !== occurrence.asset_id) throw new Error('Maintenance occurrence does not belong to its schedule asset');
       const asset = await db.table('assets').where({ asset_id: occurrence.asset_id }).first<{ client_id: string | null }>();
       if (!asset?.client_id) throw new Error('Maintenance asset must belong to a client before creating a ticket');
+      let contactId: string | null = null;
+      if (input.contact_id) {
+        contactId = await findActiveClientContactId(tx.trx, tx.tenantId, asset.client_id, input.contact_id);
+        if (!contactId) throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: "contact_id must be an active contact of the asset's client" });
+      } else if (input.use_client_default_contact) {
+        contactId = await findValidClientDefaultContactId(tx.trx, tx.tenantId, asset.client_id);
+      }
       const status = await db.table('statuses').where({
         status_id: input.status_id, status_type: 'ticket', board_id: input.board_id, is_closed: false,
       }).first();
@@ -236,11 +260,14 @@ export function registerAssetMaintenanceActions(): void {
         actor: { type: 'workflow', userId: tx.actorUserId, runId: ctx.runId, workflowId: tx.workflowId, lineage: tx.lineage },
         ticket: {
           title: input.title ?? schedule.schedule_name, description: input.description,
-          client_id: asset.client_id, board_id: input.board_id, status_id: input.status_id,
+          client_id: asset.client_id, contact_id: contactId ?? undefined, board_id: input.board_id, status_id: input.status_id,
           priority_id: input.priority_id, category_id: categoryId, subcategory_id: subcategoryId, source: 'workflow',
         },
         assetIds: [occurrence.asset_id],
-        notificationSuppression: { suppressContactNotifications: true, suppressInternalNotifications: false },
+        notificationSuppression: {
+          suppressContactNotifications: input.notify?.contact !== true,
+          suppressInternalNotifications: input.notify?.internal === false,
+        },
       });
       await linkMaintenanceOccurrenceTicket(tx.trx, tx.tenantId, tx.actorUserId, occurrence.occurrence_id, ticket.ticketId);
       await audit(ctx, tx, 'assets.create_maintenance_ticket', { ...identity, ticket_id: ticket.ticketId });
@@ -260,7 +287,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ occurrence_id: uuidSchema, history_id: uuidSchema, next_occurrence: occurrenceSchema.nullable(), already_completed: z.boolean() }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Complete Asset Maintenance', category: 'Business Operations', description: 'Record maintenance history, complete the occurrence, and advance the plan from the performed date.' },
+    ui: { label: 'Complete asset maintenance', category: 'Business Operations', description: 'Record maintenance history, complete the occurrence, and advance the plan from the performed date.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });
@@ -288,7 +315,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ occurrence_id: uuidSchema, next_occurrence: occurrenceSchema.nullable(), already_skipped: z.boolean() }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Skip Asset Maintenance', category: 'Business Operations', description: 'Skip an open occurrence with a reason and advance the plan using its cadence.' },
+    ui: { label: 'Skip asset maintenance', category: 'Business Operations', description: 'Skip an open occurrence with a reason and advance the plan using its cadence.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });
@@ -309,7 +336,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ schedule_id: uuidSchema, paused: z.boolean() }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Pause or Resume Asset Maintenance', category: 'Business Operations', description: 'Pause a plan and cancel its open occurrence, or resume it at its stored next due date.' },
+    ui: { label: 'Pause or resume asset maintenance', category: 'Business Operations', description: 'Pause a plan and cancel its open occurrence, or resume it at its stored next due date.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });

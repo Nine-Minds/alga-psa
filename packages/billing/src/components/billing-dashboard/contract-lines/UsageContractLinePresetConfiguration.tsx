@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -29,11 +30,13 @@ const isReturnedActionError = (value: unknown) =>
 
 interface UsagePresetConfigurationProps {
   presetId: string;
+  back?: React.ReactNode;
   className?: string;
 }
 
 export function UsagePresetConfiguration({
   presetId,
+  back,
   className = '',
 }: UsagePresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
@@ -171,10 +174,13 @@ export function UsagePresetConfiguration({
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className={`m-4 flex items-start gap-3 ${className}`}>
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -183,12 +189,15 @@ export function UsagePresetConfiguration({
           {/* Contract Line Preset Basics - Inline Editing */}
           <Card>
               <CardHeader>
-                  <CardTitle>
-                    {t('preset.usage.basics.cardTitle', {
-                      defaultValue: 'Edit Contract Line Preset: {{name}} (Usage)',
-                      name: plan?.preset_name || '...',
-                    })}
-                  </CardTitle>
+                  <div className="flex items-center gap-3">
+                    {back}
+                    <CardTitle>
+                      {t('preset.usage.basics.cardTitle', {
+                        defaultValue: 'Edit contract line preset: {{name}} (usage)',
+                        name: plan?.preset_name || '...',
+                      })}
+                    </CardTitle>
+                  </div>
               </CardHeader>
               <CardContent className="space-y-6">
                   {planBasicsErrors.length > 0 && (
@@ -212,7 +221,7 @@ export function UsagePresetConfiguration({
                       <div>
                           <h3 className="text-lg font-semibold">
                             {t('preset.usage.basics.heading', {
-                              defaultValue: 'Contract Line Preset Basics',
+                              defaultValue: 'Contract line preset basics',
                             })}
                           </h3>
                           <p className="text-sm text-muted-foreground">
@@ -226,7 +235,7 @@ export function UsagePresetConfiguration({
                           <div>
                               <Label htmlFor="name">
                                 {t('preset.usage.basics.nameLabel', {
-                                  defaultValue: 'Contract Line Preset Name *',
+                                  defaultValue: 'Contract line preset name *',
                                 })}
                               </Label>
                               <Input
@@ -237,7 +246,7 @@ export function UsagePresetConfiguration({
                                       markBasicsDirty();
                                   }}
                                   placeholder={t('preset.usage.basics.namePlaceholder', {
-                                    defaultValue: 'e.g. Usage-Based Services',
+                                    defaultValue: 'e.g. Usage-based services',
                                   })}
                                   required
                               />
@@ -246,7 +255,7 @@ export function UsagePresetConfiguration({
                               <div>
                                   <Label htmlFor="frequency">
                                     {t('preset.usage.basics.billingFrequencyLabel', {
-                                      defaultValue: 'Billing Frequency *',
+                                      defaultValue: 'Billing frequency *',
                                     })}
                                   </Label>
                                   <CustomSelect
@@ -266,25 +275,24 @@ export function UsagePresetConfiguration({
                       </div>
                   </section>
 
-                  <div className="flex justify-end gap-2 pt-4 border-t">
-                      <Button
-                          id="reset-usage-plan-basics"
-                          variant="outline"
-                          onClick={handleResetPlanBasics}
-                          disabled={isSavingBasics || !isBasicsDirty}
-                      >
-                          {t('common.actions.reset', { defaultValue: 'Reset' })}
-                      </Button>
-                      <Button
-                          id="save-usage-plan-basics"
-                          onClick={handleSavePlanBasics}
-                          disabled={isSavingBasics || !isBasicsDirty}
-                      >
-                          {isSavingBasics
-                            ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                            : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-                      </Button>
-                  </div>
+                  <FormActions
+                    id="usage-plan-basics"
+                    saveId="save-usage-plan-basics"
+                    mode="edit"
+                    isSaving={isSavingBasics}
+                    saveDisabled={!isBasicsDirty}
+                    onSave={handleSavePlanBasics}
+                    className="pt-4 border-t"
+                  >
+                    <Button
+                        id="reset-usage-plan-basics"
+                        variant="outline"
+                        onClick={handleResetPlanBasics}
+                        disabled={isSavingBasics || !isBasicsDirty}
+                    >
+                        {t('common.actions.reset', { defaultValue: 'Reset' })}
+                    </Button>
+                  </FormActions>
               </CardContent>
           </Card>
 
@@ -292,7 +300,7 @@ export function UsagePresetConfiguration({
               <CardHeader>
                   <CardTitle>
                     {t('preset.usage.services.manageCardTitle', {
-                      defaultValue: 'Manage Contract Line Preset Services',
+                      defaultValue: 'Manage contract line preset services',
                     })}
                   </CardTitle>
               </CardHeader>

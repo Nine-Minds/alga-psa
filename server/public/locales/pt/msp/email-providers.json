@@ -222,13 +222,32 @@
       "missingDescription": "Nenhuma observação do Gmail está registrada para {{mailbox}}, então nenhuma mensagem recebida chegará. Use Atualizar Pub/Sub e assistir para registrar uma.",
       "expiringTitle": "A entrega push do Gmail expira em menos de um dia",
       "expiringDescription": "As observações do Gmail duram sete dias. Use Atualizar Pub/Sub e assistir antes que esta expire, ou as mensagens recebidas vão parar sem outro aviso."
+    },
+    "trustedGateway": {
+      "title": "Gateway de entrada confiável",
+      "description": "Se um gateway de segurança de e-mail reescrever as mensagens antes que esta caixa de correio as receba, o servidor receptor pode reprovar a autenticação do remetente, mesmo que o gateway a tenha verificado. Escolha como confiar no veredito do gateway. Isso afeta apenas a associação do remetente a um contato do cliente — nunca se aplica a usuários internos.",
+      "modeLabel": "Modo de confiança do gateway",
+      "modes": {
+        "off": "Desativado (apenas o servidor de e-mail receptor)",
+        "arcSealed": "Verificar o selo ARC do gateway",
+        "mtaArcPass": "Confiar no resultado ARC do servidor de correio"
+      },
+      "idsLabel": "authserv-ids confiáveis",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Separados por vírgulas. Use o nome que o gateway coloca no início do cabeçalho Authentication-Results (por exemplo, mx.avanan.net). Apenas os gateways listados aqui são confiáveis.",
+      "contactOnly": "Apenas associação de contatos. As mensagens de endereços que pertencem a usuários internos continuam sendo verificadas apenas pelo servidor receptor.",
+      "verifies": {
+        "arcSealed": "O Alga verifica por conta própria os selos ARC da mensagem. Um gateway listado só é confiável quando o selo é verificado, o domínio de assinatura do selo é o authserv-id do gateway ou um domínio pai dele, e o gateway informa um SPF ou DKIM alinhado aprovado.",
+        "mtaArcPass": "O Alga não verifica o selo ARC por conta própria. Ele depende de o servidor de e-mail receptor informar arc=pass. Um gateway listado só é confiável quando o domínio de assinatura do selo é o seu authserv-id ou um domínio pai dele, e ele informa um SPF ou DKIM alinhado aprovado."
+      },
+      "saved": "Configurações do gateway confiável salvas",
+      "saveFailed": "Não foi possível salvar as configurações do gateway confiável"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Cancelar",
-        "saving": "Salvando...",
         "updateProvider": "Provedor de atualização",
         "addProvider": "Adicionar provedor",
         "createProvider": "Criar provedor",
@@ -276,7 +295,7 @@
         "emailAddress": "Endereço de email"
       },
       "basic": {
-        "title": "Configuração Básica",
+        "title": "Configuração básica",
         "description": "Configurações básicas para seu provedor de email do Microsoft 365",
         "providerNameLabel": "Nome da configuração *",
         "providerNamePlaceholder": "por exemplo, caixa de correio de suporte (interna)",
@@ -344,7 +363,7 @@
         "gmailAddress": "Endereço do Gmail"
       },
       "basic": {
-        "title": "Configuração Básica",
+        "title": "Configuração básica",
         "description": "Configurações básicas do seu provedor de e-mail do Gmail",
         "providerNameLabel": "Nome da configuração *",
         "providerNamePlaceholder": "por exemplo, suporte ao Gmail (interno)",
@@ -389,7 +408,9 @@
         "hostRequired": "O host IMAP é obrigatório",
         "usernameRequired": "O nome de usuário IMAP é obrigatório",
         "oauthInitiateFailed": "Falha ao iniciar IMAP OAuth",
-        "senderDisplayNameInvalid": "O nome de exibição não pode conter aspas, colchetes angulares ou quebras de linha"
+        "senderDisplayNameInvalid": "O nome de exibição não pode conter aspas, colchetes angulares ou quebras de linha",
+        "trustedAuthservIdsInvalid": "Cada authserv-id deve ser um único token sem espaços, \";\" ou \"=\"",
+        "trustedAuthservIdsTooMany": "Muitos authserv-ids"
       },
       "basic": {
         "title": "Configurações básicas",
@@ -433,10 +454,13 @@
         "description": "Escolha pastas e comportamento de processamento.",
         "folderFilters": "Filtros de pasta",
         "folderFiltersPlaceholder": "Caixa de entrada, suporte, tickets",
-        "active": "Ativo"
+        "active": "Ativo",
+        "trustedAuthservIds": "Servidores Authentication-Results confiáveis",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.net. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
       },
       "messages": {
-        "reconnectRequired": "As configurações de OAuth foram alteradas. Reconecte a caixa de correio para autorizá-la com as novas configurações."
+        "reconnectRequired": "As configurações de conexão ou autenticação foram alteradas. Insira novas credenciais ou reconecte o OAuth antes de testar a conexão."
       }
     }
   },
@@ -564,7 +588,10 @@
       "senderDisplayName": "Nome de exibição do remetente",
       "senderDisplayNamePlaceholder": "por exemplo, Suporte Acme",
       "senderDisplayNameHelp": "Nome de exibição mostrado no cabeçalho De em e-mails de ticket de saída (respostas, encerramentos). Aplicado somente quando esta caixa de correio corresponde ao endereço emissor de emissão de tickets do locatário. Deixe em branco para retornar ao nome do quadro do ticket.",
-      "oauthClientSecretHelp": "O segredo do cliente é armazenado com segurança e não será exibido. Deixe em branco para manter o segredo existente."
+      "oauthClientSecretHelp": "O segredo do cliente é armazenado com segurança e não será exibido. Deixe em branco para manter o segredo existente.",
+      "trustedAuthservIds": "Servidores Authentication-Results confiáveis",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids separados por vírgulas, por exemplo mx.example.net. Se ficar vazio, os cabeçalhos Authentication-Results desta caixa não são confiáveis: apenas respostas de contatos verificadas por DKIM são creditadas e a atribuição a usuários internos permanece desativada. Informe somente o authserv-id do seu próprio MTA receptor, e apenas se esse MTA remover ou sobrescrever cabeçalhos Authentication-Results de entrada que declarem o mesmo id."
     },
     "authOptions": {
       "password": "Senha",
@@ -586,12 +613,11 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Salvando...",
       "updateProvider": "Provedor de atualização",
       "createProvider": "Criar provedor"
     },
     "messages": {
-      "reconnectRequired": "As configurações de OAuth foram alteradas. Reconecte a caixa de correio para autorizá-la com as novas configurações."
+      "reconnectRequired": "As configurações de conexão ou autenticação foram alteradas. Insira novas credenciais ou reconecte o OAuth antes de testar a conexão."
     }
   },
   "microsoftForm": {
@@ -666,7 +692,6 @@
       "addProvider": "Adicionar provedor",
       "manageDefaults": "Gerenciar padrões",
       "refreshList": "Atualizar lista",
-      "cancel": "Cancelar",
       "completeSetupSuffix": "& Configuração completa",
       "settingUp": "Configurando a integração do Microsoft 365..."
     },
@@ -762,7 +787,7 @@
       "verificationRecheckScheduled": "Nova verificação de verificação agendada",
       "refreshStatusFailed": "Falha ao atualizar o status do domínio",
       "domainRemovalScheduled": "Remoção de domínio agendada",
-      "domainRemovalScheduledWithClear": "Remoção de domínio agendada e emissão de tickets Do endereço apagado",
+      "domainRemovalScheduledWithClear": "Remoção de domínio agendada e emissão de tickets do endereço apagado",
       "removeDomainFailed": "Falha ao remover o domínio",
       "testOutboundFailed": "Falha ao testar o e-mail de saída",
       "senderSettingsUpdated": "Identidades dos remetentes atualizadas."
@@ -785,7 +810,7 @@
       "smtpDescription": "Os e-mails são enviados através do seu próprio servidor SMTP.",
       "smtpLabel": "SMTP",
       "upgradeNotice": "Os domínios de e-mail gerenciados não estão disponíveis no seu plano atual. Atualize para usar a infraestrutura de saída gerenciada da Nine Minds com domínios personalizados.",
-      "domainsTitle": "Domínios Gerenciados",
+      "domainsTitle": "Domínios gerenciados",
       "domainsDescription": "Adicione um domínio personalizado e siga as instruções de DNS para verificar a propriedade.",
       "domainLabel": "Domínio",
       "domainPlaceholder": "exemplo.com",
@@ -811,7 +836,6 @@
           "verifyCert": "Verificar o certificado do servidor",
           "verifyCertHint": "Desative isto apenas para um relay confiável na sua própria rede que use um certificado autoassinado."
         },
-        "savingButton": "Salvando...",
         "saveButton": "Salvar configurações SMTP",
         "test": {
           "title": "Testar e-mail de saída",
@@ -846,7 +870,6 @@
         "warningTitle": "Atenção",
         "errorTitle": "Corrigir o endereço de origem",
         "clearButton": "Limpar do endereço",
-        "savingButton": "Salvando...",
         "saveButton": "Salvar do endereço"
       },
       "microsoft": {
@@ -1031,7 +1054,6 @@
       "onNoMatch": "Se nenhum cliente corresponder",
       "pattern": "Padrão (o grupo de captura 1 é o nome do cliente)",
       "regexPlaceholder": "Expressão regular",
-      "saving": "Salvando…",
       "startDelimiter": "Iniciar delimitador",
       "update": "Atualizar regra",
       "valuePlaceholder": "Valor",

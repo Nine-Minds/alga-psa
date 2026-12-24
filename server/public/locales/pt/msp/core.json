@@ -4,12 +4,24 @@
     "userActivities": "Atividades do usuário",
     "tickets": "Tickets",
     "serviceRequests": "Solicitações de serviço",
+    "serviceRequestsManage": "Gerenciar solicitações",
+    "serviceRequestsSubmit": "Enviar em nome de…",
     "surveys": "Pesquisas",
     "projects": "Projetos",
     "projectsAll": "Todos os projetos",
     "projectsTemplates": "Modelos",
     "clients": "Clientes",
     "opportunities": "Oportunidades",
+    "marketing": {
+      "label": "Marketing",
+      "calendar": "Calendário",
+      "posts": "Publicações",
+      "content": "Conteúdo",
+      "campaigns": "Campanhas",
+      "sequences": "Sequências",
+      "forms": "Formulários",
+      "channels": "Canais"
+    },
     "contacts": "Contatos",
     "interactions": "Interações",
     "documents": "Documentos",
@@ -18,6 +30,7 @@
     "assets": "Ativos",
     "assetsAll": "Todos os ativos",
     "assetsMaintenance": "Manutenção",
+    "passwords": "Senhas",
     "inventory": {
       "label": "Inventário",
       "sections": {
@@ -42,6 +55,7 @@
     "inventoryWriteOffs": "Baixas",
     "inventoryMargin": "Margem",
     "inventoryGhostUsage": "Uso fantasma",
+    "inventoryValue": "Valor do estoque",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Unidades de empréstimo",
     "inventoryKits": "Kits",
@@ -55,7 +69,7 @@
         "invoicing": "Faturamento",
         "quotes": "Cotações",
         "pricing": "Preços",
-        "trackingReports": "Rastreamento e Relatórios"
+        "trackingReports": "Rastreamento e relatórios"
       },
       "contractTemplates": "Modelos de contrato",
       "clientContracts": "Contratos de clientes",
@@ -75,38 +89,31 @@
       "taxRates": "Impostos",
       "usageTracking": "Rastreamento de uso",
       "reports": "Relatórios",
-      "accountingExports": "Exportações Contábeis"
+      "accountingExports": "Exportações contábeis",
+      "payments": "Pagamentos",
+      "marketplaceIssues": "Fila de ocorrências"
     },
     "schedule": "Agendar",
-    "technicianDispatch": "Alocação de Técnicos",
+    "technicianDispatch": "Alocação de técnicos",
     "automationHub": "Fluxos de trabalho",
     "workflows": "Fluxos de trabalho",
     "controlPanel": "Painel de controle",
     "workflowEditor": "Editor de fluxo de trabalho",
     "runs": "Corre",
     "events": "Eventos",
-    "deadLetter": "Carta Morta",
+    "deadLetter": "Carta morta",
     "systemMonitor": "Monitor do sistema",
     "systemMonitoring": "Monitoramento do sistema",
-    "jobMonitoring": "Monitoramento de Trabalho",
+    "jobMonitoring": "Monitoramento de trabalho",
     "jobs": "Empregos",
     "emailLogs": "Registros de e-mail",
     "extensions": "Extensões",
-    "marketing": {
-      "label": "Marketing",
-      "calendar": "Calendário",
-      "posts": "Publicações",
-      "content": "Conteúdo",
-      "campaigns": "Campanhas",
-      "sequences": "Sequências",
-      "forms": "Formulários",
-      "channels": "Canais"
-    },
-    "passwords": "Senhas",
     "ticketsAll": "Todos os tickets",
     "ticketsRecurring": "Tickets recorrentes",
     "ticketsTemplates": "Modelos de tickets",
     "assetsCustody": "Equipamento sob custódia",
+    "assetsLicenses": "Licenças",
+    "assetsCheckouts": "Entregas",
     "ticketsCannedResponses": "Respostas prontas",
     "ticketsCustomer": "Tickets dos clientes",
     "profile": "Perfil",
@@ -118,372 +125,9 @@
     "coManagedAdministration": "Acesso e administração",
     "assetsAudits": "Auditorias de locais"
   },
-  "sidebar": {
-    "backToMain": "Voltar ao principal",
-    "searchPlaceholder": "Procurar",
-    "settings": "Configurações",
-    "support": "Apoiar",
-    "goToDashboard": "Vá para o painel",
-    "logoAlt": "Alga Logo",
-    "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Recolher barra lateral",
-    "collapseSection": "Recolher {{section}}",
-    "expandSection": "Expandir {{section}}",
-    "appLogoAlt": "Logotipo do {{appName}}",
-    "poweredBy": "Com tecnologia de"
-  },
-  "settings": {
-    "sections": {
-      "organizationAccess": "Organização e Acesso",
-      "workManagement": "Gestão de Trabalho",
-      "timeBilling": "Tempo e faturamento",
-      "communication": "Comunicação",
-      "dataIntegration": "Dados e Integração",
-      "experimental": "Experimental"
-    },
-    "tabs": {
-      "general": "Em geral",
-      "users": "Usuários",
-      "teams": "Teams",
-      "language": "Linguagem",
-      "appearance": "Aparência",
-      "clientPortal": "Portal do cliente",
-      "license": "Licença",
-      "ticketing": "Tickets",
-      "sla": "SLA",
-      "projects": "Projetos",
-      "assets": "Ativos",
-      "interactions": "Interações",
-      "opportunities": "Oportunidades",
-      "notifications": "Notificações",
-      "timeEntry": "Entrada de tempo",
-      "billing": "Cobrança",
-      "secrets": "Segredos",
-      "importExport": "Importar/Exportar",
-      "email": "E-mail",
-      "integrations": "Integrações",
-      "extensions": "Extensões",
-      "experimentalFeatures": "Recursos experimentais",
-      "profile": "Perfil",
-      "security": "Segurança",
-      "tags": "Etiquetas"
-    }
-  },
-  "dashboard": {
-    "onboardingWizard": "Assistente de onboarding"
-  },
-  "header": {
-    "userFallback": "Usuário",
-    "quickAccess": "Acesso rápido ao perfil e conta.",
-    "profile": "Perfil",
-    "account": "Conta",
-    "signOut": "Sair",
-    "quickAsk": {
-      "ariaLabel": "Pergunte à IA sobre este fluxo de trabalho",
-      "title": "Pergunte à IA",
-      "shortcutHint": "Abra o Quick Ask para obter orientação sobre o fluxo de trabalho"
-    },
-    "quickCreate": {
-      "ariaLabel": "Abra a criação rápida",
-      "title": "Criação rápida",
-      "heading": "Criar",
-      "options": {
-        "opportunity": {
-          "description": "Registre um negócio antes de esquecê-lo",
-          "label": "Oportunidade"
-        },
-        "ticket": {
-          "label": "Ticket",
-          "description": "Crie um novo ticket de suporte"
-        },
-        "client": {
-          "label": "Cliente",
-          "description": "Adicione um novo cliente ao seu sistema"
-        },
-        "contact": {
-          "label": "Contato",
-          "description": "Adicione uma nova pessoa de contato"
-        },
-        "project": {
-          "label": "Projeto",
-          "description": "Iniciar um novo projeto"
-        },
-        "asset": {
-          "label": "Ativo",
-          "description": "Adicione um novo dispositivo ao seu espaço de trabalho"
-        },
-        "service": {
-          "label": "Serviço",
-          "description": "Adicione um novo serviço faturável"
-        },
-        "product": {
-          "label": "Produto",
-          "description": "Adicione um novo produto ao seu catálogo"
-        }
-      }
-    },
-    "resources": {
-      "ariaLabel": "Recursos e ajuda",
-      "title": "Recursos",
-      "documentation": "Documentação",
-      "support": "Falar com o suporte",
-      "submitTicket": "Enviar um ticket para a Nine Minds"
-    },
-    "supportDialog": {
-      "title": "Enviar um ticket para a Nine Minds",
-      "intro": "O suporte da Nine Minds recebe isso como ticket e responde por email.",
-      "categoryLabel": "Com o que você precisa de ajuda?",
-      "categories": {
-        "bug": "Algo não está funcionando",
-        "question": "Dúvida",
-        "billing": "Faturamento",
-        "feature": "Solicitação de recurso"
-      },
-      "subjectLabel": "Assunto",
-      "descriptionLabel": "O que aconteceu?",
-      "descriptionPlaceholder": "Informe o que você esperava, o que aconteceu e qual cliente ou fatura está envolvido.",
-      "replyTo": "As respostas vão para {{email}}",
-      "success": "Enviado ao suporte da Nine Minds. As respostas vão para {{email}}.",
-      "successWithTicket": "Enviado ao suporte da Nine Minds como ticket {{ticketNumber}}. As respostas vão para {{email}}.",
-      "submit": "Enviar para a Nine Minds",
-      "sending": "Enviando…",
-      "cancel": "Cancelar",
-      "close": "Fechar",
-      "fallbackLink": "Falar com o suporte em nineminds.com",
-      "errors": {
-        "invalidInput": "Informe um assunto com pelo menos 3 caracteres e uma descrição com pelo menos 20 caracteres.",
-        "rateLimited": "Você acabou de enviar uma solicitação. Aguarde um minuto antes de enviar outra.",
-        "emailNotConfigured": "Esta instalação não tem email de saída configurado, por isso a solicitação não foi enviada.",
-        "sendFailed": "Falha ao enviar a solicitação. Tente novamente."
-      }
-    },
-    "jobs": {
-      "ariaLabel": "Ver atividade de trabalho em segundo plano",
-      "title": "Trabalhos em segundo plano",
-      "description": "Acompanhe importações, execuções de automação e trabalhos agendados.",
-      "active": "Trabalhos ativos",
-      "queued": "Trabalhos em fila",
-      "failedLast24h": "Falha nas últimas 24h",
-      "openJobCenter": "Abrir central de trabalhos"
-    },
-    "breadcrumb": {
-      "label": "Trilha de navegação",
-      "dashboard": "Painel",
-      "home": "Início"
-    },
-    "tenantBadge": {
-      "ariaLabel": "Inquilino ativo {{tenant}}"
-    },
-    "themeToggle": {
-      "ariaLabel": "Alternar tema",
-      "light": "Luz",
-      "dark": "Escuro",
-      "system": "Sistema",
-      "selected": "Selecionado"
-    },
-    "openUserMenu": "Abrir menu do usuário",
-    "stopwatch": {
-      "untitled": "Sem título",
-      "ariaLabelPaused": "Cronômetro pausado: {{label}} em {{clock}}",
-      "ariaLabelRunning": "Cronômetro em andamento: {{label}} em {{clock}}",
-      "paused": "Cronômetro pausado",
-      "running": "Cronômetro em andamento",
-      "resume": "Retomar",
-      "pause": "Pausar",
-      "stop": "Parar e registrar",
-      "discard": "Descartar",
-      "pausedNoDrawer": "Cronômetro pausado em {{clock}}. Abra o item de trabalho para registrar o tempo.",
-      "openTicket": "Abrir ticket"
-    }
-  },
-  "dialogs": {
-    "aiInterrupt": {
-      "navigate": {
-        "title": "Sair da página e cancelar a resposta da IA?",
-        "message": "Uma resposta de IA ou ação de ferramenta ainda está em andamento. Sair desta página agora irá cancelá-la.",
-        "confirm": "Sair da página",
-        "cancel": "Fique na página"
-      },
-      "closeChat": {
-        "title": "Fechar o chat e cancelar a resposta da IA?",
-        "message": "Uma resposta de IA ou ação de ferramenta ainda está em andamento. Fechar o chat agora irá cancelá-lo.",
-        "confirm": "Fechar bate-papo",
-        "cancel": "Mantenha o bate-papo aberto"
-      }
-    }
-  },
-  "banners": {
-    "trial": {
-      "dayLeft": "Falta 1 dia",
-      "daysLeft": "{{count}} dias restantes",
-      "stripeTrial": "Teste {{tier}}: {{daysLabel}}"
-    },
-    "paymentFailed": {
-      "message": "Falha no pagamento — Atualizar forma de pagamento",
-      "portalError": "Falha ao abrir o portal de faturamento"
-    },
-    "platformNotification": {
-      "learnMore": "Saber mais",
-      "dismiss": "Ignorar notificação"
-    },
-    "integrationHealth": {
-      "inboundEmail": {
-        "authFailure": "O e-mail de entrada de {{mailbox}} está pausado porque suas credenciais não funcionam mais.",
-        "error": "O e-mail de entrada de {{mailbox}} relatou um erro e pode não estar recebendo mensagens."
-      },
-      "calendar": {
-        "error": "A sincronização de calendário de {{providerName}} relatou um erro e não está sincronizando.",
-        "disconnected": "A sincronização de calendário de {{providerName}} está desconectada e não está sincronizando."
-      },
-      "rmm": {
-        "syncError": "O {{providerName}} relatou um erro de sincronização, portanto os dados de dispositivos e alertas podem estar desatualizados.",
-        "reconnectRequired": "O {{providerName}} precisa ser reconectado: suas credenciais não podem mais ser renovadas."
-      },
-      "accounting": {
-        "reconnectRequired": "O {{providerName}} precisa ser reconectado antes que a sincronização contábil possa ser executada novamente.",
-        "syncError": "A última sincronização com {{providerName}} não foi concluída, portanto faturas e pagamentos podem estar desatualizados."
-      },
-      "teams": {
-        "botCredentialsMissing": "O bot do {{providerName}} não pode responder: as credenciais do conector do bot não estão configuradas no servidor."
-      },
-      "review": "Revisar",
-      "dismiss": "Ignorar alerta de integração"
-    }
-  },
-  "quickCreate": {
-    "success": {
-      "asset": "Recurso criado com sucesso",
-      "opportunity": "Oportunidade \"{{title}}\" criada com sucesso",
-      "ticket": "Ticket #{{number}} criado com sucesso",
-      "client": "Cliente \"{{name}}\" criado com sucesso",
-      "contact": "{{name}} adicionado com sucesso",
-      "project": "Projeto \"{{name}}\" criado com sucesso",
-      "service": "Serviço criado com sucesso",
-      "product": "Produto criado com sucesso"
-    },
-    "errors": {
-      "loadClients": "Falha ao carregar clientes",
-      "loadServiceTypes": "Falha ao carregar tipos de serviço"
-    },
-    "dialogTitles": {
-      "contact": "Adicionar novo contato",
-      "opportunity": "Nova oportunidade",
-      "project": "Adicionar novo projeto",
-      "service": "Adicionar novo serviço"
-    }
-  },
-  "rightSidebar": {
-    "title": "Bater papo",
-    "enterpriseOnly": "O recurso de bate-papo está disponível apenas no Pro."
-  },
-  "notifications": {
-    "messages": {
-      "error": {
-        "loadFailed": "Falha ao carregar notificações"
-      }
-    }
-  },
-  "search": {
-    "placeholder": "Pesquise clientes, tickets, documentos...",
-    "shortcutHint": "Cmd/Ctrl+K",
-    "loading": "Procurando...",
-    "pageTitle": "Procurar",
-    "helperText": "Pesquise no espaço de trabalho.",
-    "resultSummary": "{{count}} resultados para \"{{query}}\"",
-    "resultsRegionLabel": "Resultados da pesquisa",
-    "filtersLabel": "Filtros de pesquisa",
-    "sortLabel": "Classificar resultados",
-    "paginationLabel": "Paginação de pesquisa",
-    "seeAllResults": "Veja todos os resultados de {{count}}",
-    "noResults": "Nenhum resultado para \"{{query}}\"",
-    "emptyBroadenQuery": "Tente uma consulta mais ampla.",
-    "emptyRemoveFilter": "Tente remover o filtro de tipo.",
-    "error": "A pesquisa falhou. Tente novamente.",
-    "filters": {
-      "all": "Todos",
-      "client": "Clientes",
-      "contact": "Contatos",
-      "user": "Membros da equipe",
-      "ticket": "Tickets",
-      "ticket_comment": "Comentários sobre tickets",
-      "project": "Projetos",
-      "project_phase": "Fases do projeto",
-      "project_task": "Tarefas do projeto",
-      "project_task_comment": "Comentários da tarefa do projeto",
-      "asset": "Ativos",
-      "sales_order": "Pedidos de venda",
-      "purchase_order": "Pedidos de compra",
-      "stock_unit": "Unidades de estoque",
-      "invoice": "Faturas",
-      "invoice_item": "Itens de linha da fatura",
-      "invoice_annotation": "Anotações de fatura",
-      "contract": "Contratos",
-      "client_contract": "Contratos de clientes",
-      "document": "Documentos",
-      "kb_article": "Artigos da base de conhecimento",
-      "service_catalog": "Catálogo de serviços",
-      "service_request_submission": "Solicitações de serviço",
-      "service_request_definition": "Definições de solicitação de serviço",
-      "workflow_task": "Tarefas de fluxo de trabalho",
-      "interaction": "Interações",
-      "schedule_entry": "Agendar entradas",
-      "time_entry": "Entradas de tempo",
-      "board": "Quadros",
-      "category": "Categorias",
-      "tag": "Etiquetas",
-      "status": "Status"
-    },
-    "groups": {
-      "client": "Clientes",
-      "contact": "Contatos",
-      "user": "Membros da equipe",
-      "ticket": "Tickets",
-      "ticket_comment": "Comentários sobre tickets",
-      "project": "Projetos",
-      "project_phase": "Fases do projeto",
-      "project_task": "Tarefas do projeto",
-      "project_task_comment": "Comentários da tarefa do projeto",
-      "asset": "Ativos",
-      "sales_order": "Pedidos de venda",
-      "purchase_order": "Pedidos de compra",
-      "stock_unit": "Unidades de estoque",
-      "invoice": "Faturas",
-      "invoice_item": "Itens de linha da fatura",
-      "invoice_annotation": "Anotações de fatura",
-      "contract": "Contratos",
-      "client_contract": "Contratos de clientes",
-      "document": "Documentos",
-      "kb_article": "Artigos da base de conhecimento",
-      "service_catalog": "Catálogo de serviços",
-      "service_request_submission": "Solicitações de serviço",
-      "service_request_definition": "Definições de solicitação de serviço",
-      "workflow_task": "Tarefas de fluxo de trabalho",
-      "interaction": "Interações",
-      "schedule_entry": "Agendar entradas",
-      "time_entry": "Entradas de tempo",
-      "board": "Quadros",
-      "category": "Categorias",
-      "tag": "Etiquetas",
-      "status": "Status"
-    },
-    "sort": {
-      "relevance": "Relevância",
-      "recent": "Recente"
-    },
-    "pagination": {
-      "previous": "Anterior",
-      "next": "Próximo"
-    }
-  },
-  "onboardingRedirect": {
-    "title": "Levando você para a configuração",
-    "description": "Seu espaço de trabalho precisa de uma configuração rápida antes de você poder usar o painel.",
-    "action": "Continuar a configuração"
-  },
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Salvar",
       "create": "Criar"
     },
     "actions": {
@@ -827,10 +471,375 @@
     "boundary": {
       "disabledTitle": "Marketing não está habilitado",
       "disabledDescription": "O módulo de marketing não está habilitado para esta conta.",
-      "permissionTitle": "Sem acesso ao Marketing",
+      "permissionTitle": "Sem acesso ao marketing",
       "permissionDescription": "Você não tem permissão para ver marketing. Peça a um administrador a permissão de leitura de marketing.",
       "backToDashboard": "Ir para o painel"
     }
+  },
+  "sidebar": {
+    "backToMain": "Voltar ao principal",
+    "searchPlaceholder": "Procurar",
+    "settings": "Configurações",
+    "support": "Apoiar",
+    "goToDashboard": "Vá para o painel",
+    "logoAlt": "Alga logo",
+    "expandSidebar": "Expandir barra lateral",
+    "collapseSidebar": "Recolher barra lateral",
+    "collapseSection": "Recolher {{section}}",
+    "expandSection": "Expandir {{section}}",
+    "appLogoAlt": "Logotipo do {{appName}}",
+    "poweredBy": "Com tecnologia de"
+  },
+  "settings": {
+    "sections": {
+      "organizationAccess": "Organização e acesso",
+      "workManagement": "Gestão de trabalho",
+      "timeBilling": "Tempo e faturamento",
+      "communication": "Comunicação",
+      "dataIntegration": "Dados e integração",
+      "experimental": "Experimental"
+    },
+    "tabs": {
+      "general": "Em geral",
+      "users": "Usuários",
+      "teams": "Teams",
+      "language": "Linguagem",
+      "appearance": "Aparência",
+      "clientPortal": "Portal do cliente",
+      "license": "Licença",
+      "ticketing": "Tickets",
+      "sla": "SLA",
+      "projects": "Projetos",
+      "assets": "Ativos",
+      "interactions": "Interações",
+      "opportunities": "Oportunidades",
+      "notifications": "Notificações",
+      "timeEntry": "Entrada de tempo",
+      "billing": "Cobrança",
+      "secrets": "Segredos",
+      "importExport": "Importar/exportar",
+      "email": "E-mail",
+      "integrations": "Integrações",
+      "extensions": "Extensões",
+      "experimentalFeatures": "Recursos experimentais",
+      "profile": "Perfil",
+      "security": "Segurança",
+      "tags": "Etiquetas"
+    }
+  },
+  "dashboard": {
+    "onboardingWizard": "Assistente de onboarding"
+  },
+  "header": {
+    "userFallback": "Usuário",
+    "quickAccess": "Acesso rápido ao perfil e conta.",
+    "profile": "Perfil",
+    "account": "Conta",
+    "signOut": "Sair",
+    "quickAsk": {
+      "ariaLabel": "Pergunte à IA sobre este fluxo de trabalho",
+      "title": "Pergunte à IA",
+      "shortcutHint": "Abra o Quick ask para obter orientação sobre o fluxo de trabalho"
+    },
+    "quickCreate": {
+      "ariaLabel": "Abra a criação rápida",
+      "title": "Criação rápida",
+      "heading": "Criar",
+      "options": {
+        "opportunity": {
+          "description": "Registre um negócio antes de esquecê-lo",
+          "label": "Oportunidade"
+        },
+        "ticket": {
+          "label": "Ticket",
+          "description": "Crie um novo ticket de suporte"
+        },
+        "client": {
+          "label": "Cliente",
+          "description": "Adicione um novo cliente ao seu sistema"
+        },
+        "contact": {
+          "label": "Contato",
+          "description": "Adicione uma nova pessoa de contato"
+        },
+        "project": {
+          "label": "Projeto",
+          "description": "Iniciar um novo projeto"
+        },
+        "asset": {
+          "label": "Ativo",
+          "description": "Adicione um novo dispositivo ao seu espaço de trabalho"
+        },
+        "service": {
+          "label": "Serviço",
+          "description": "Adicione um novo serviço faturável"
+        },
+        "product": {
+          "label": "Produto",
+          "description": "Adicione um novo produto ao seu catálogo"
+        },
+        "serviceRequest": {
+          "label": "Solicitação de serviço",
+          "description": "Enviar uma solicitação de serviço para um contato do cliente"
+        }
+      }
+    },
+    "resources": {
+      "ariaLabel": "Recursos e ajuda",
+      "title": "Recursos",
+      "documentation": "Documentação",
+      "support": "Falar com o suporte",
+      "submitTicket": "Enviar um ticket para a Nine Minds"
+    },
+    "supportDialog": {
+      "title": "Enviar um ticket para a Nine Minds",
+      "intro": "O suporte da Nine Minds recebe isso como ticket e responde por email.",
+      "categoryLabel": "Com o que você precisa de ajuda?",
+      "categories": {
+        "bug": "Algo não está funcionando",
+        "question": "Dúvida",
+        "billing": "Faturamento",
+        "feature": "Solicitação de recurso"
+      },
+      "subjectLabel": "Assunto",
+      "descriptionLabel": "O que aconteceu?",
+      "descriptionPlaceholder": "Informe o que você esperava, o que aconteceu e qual cliente ou fatura está envolvido.",
+      "replyTo": "As respostas vão para {{email}}",
+      "success": "Enviado ao suporte da Nine Minds. As respostas vão para {{email}}.",
+      "successWithTicket": "Enviado ao suporte da Nine Minds como ticket {{ticketNumber}}. As respostas vão para {{email}}.",
+      "submit": "Enviar para a Nine Minds",
+      "sending": "Enviando…",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "fallbackLink": "Falar com o suporte em nineminds.com",
+      "errors": {
+        "invalidInput": "Informe um assunto com pelo menos 3 caracteres e uma descrição com pelo menos 20 caracteres.",
+        "rateLimited": "Você acabou de enviar uma solicitação. Aguarde um minuto antes de enviar outra.",
+        "emailNotConfigured": "Esta instalação não tem email de saída configurado, por isso a solicitação não foi enviada.",
+        "sendFailed": "Falha ao enviar a solicitação. Tente novamente."
+      }
+    },
+    "jobs": {
+      "ariaLabel": "Ver atividade de trabalho em segundo plano",
+      "title": "Trabalhos em segundo plano",
+      "description": "Acompanhe importações, execuções de automação e trabalhos agendados.",
+      "active": "Trabalhos ativos",
+      "queued": "Trabalhos em fila",
+      "failedLast24h": "Falha nas últimas 24h",
+      "openJobCenter": "Abrir central de trabalhos"
+    },
+    "breadcrumb": {
+      "dashboard": "Painel",
+      "home": "Início"
+    },
+    "tenantBadge": {
+      "ariaLabel": "Inquilino ativo {{tenant}}"
+    },
+    "themeToggle": {
+      "ariaLabel": "Alternar tema",
+      "light": "Luz",
+      "dark": "Escuro",
+      "system": "Sistema",
+      "selected": "Selecionado"
+    },
+    "openUserMenu": "Abrir menu do usuário",
+    "stopwatch": {
+      "untitled": "Sem título",
+      "ariaLabelPaused": "Cronômetro pausado: {{label}} em {{clock}}",
+      "ariaLabelRunning": "Cronômetro em andamento: {{label}} em {{clock}}",
+      "paused": "Cronômetro pausado",
+      "running": "Cronômetro em andamento",
+      "resume": "Retomar",
+      "pause": "Pausar",
+      "stop": "Parar e registrar",
+      "discard": "Descartar",
+      "pausedNoDrawer": "Cronômetro pausado em {{clock}}. Abra o item de trabalho para registrar o tempo.",
+      "openTicket": "Abrir ticket"
+    }
+  },
+  "dialogs": {
+    "aiInterrupt": {
+      "navigate": {
+        "title": "Sair da página e cancelar a resposta da IA?",
+        "message": "Uma resposta de IA ou ação de ferramenta ainda está em andamento. Sair desta página agora irá cancelá-la.",
+        "confirm": "Sair da página",
+        "cancel": "Fique na página"
+      },
+      "closeChat": {
+        "title": "Fechar o chat e cancelar a resposta da IA?",
+        "message": "Uma resposta de IA ou ação de ferramenta ainda está em andamento. Fechar o chat agora irá cancelá-lo.",
+        "confirm": "Fechar bate-papo",
+        "cancel": "Mantenha o bate-papo aberto"
+      }
+    }
+  },
+  "banners": {
+    "trial": {
+      "dayLeft": "Falta 1 dia",
+      "daysLeft": "{{count}} dias restantes",
+      "stripeTrial": "Teste {{tier}}: {{daysLabel}}"
+    },
+    "paymentFailed": {
+      "message": "Falha no pagamento — Atualizar forma de pagamento",
+      "portalError": "Falha ao abrir o portal de faturamento"
+    },
+    "platformNotification": {
+      "learnMore": "Saber mais",
+      "dismiss": "Ignorar notificação"
+    },
+    "integrationHealth": {
+      "inboundEmail": {
+        "authFailure": "O e-mail de entrada de {{mailbox}} está pausado porque suas credenciais não funcionam mais.",
+        "error": "O e-mail de entrada de {{mailbox}} relatou um erro e pode não estar recebendo mensagens."
+      },
+      "calendar": {
+        "error": "A sincronização de calendário de {{providerName}} relatou um erro e não está sincronizando.",
+        "disconnected": "A sincronização de calendário de {{providerName}} está desconectada e não está sincronizando."
+      },
+      "rmm": {
+        "syncError": "O {{providerName}} relatou um erro de sincronização, portanto os dados de dispositivos e alertas podem estar desatualizados.",
+        "reconnectRequired": "O {{providerName}} precisa ser reconectado: suas credenciais não podem mais ser renovadas."
+      },
+      "accounting": {
+        "reconnectRequired": "O {{providerName}} precisa ser reconectado antes que a sincronização contábil possa ser executada novamente.",
+        "syncError": "A última sincronização com {{providerName}} não foi concluída, portanto faturas e pagamentos podem estar desatualizados."
+      },
+      "teams": {
+        "botCredentialsMissing": "O bot do {{providerName}} não pode responder: as credenciais do conector do bot não estão configuradas no servidor."
+      },
+      "review": "Revisar",
+      "dismiss": "Ignorar alerta de integração"
+    }
+  },
+  "quickCreate": {
+    "success": {
+      "asset": "Recurso criado com sucesso",
+      "opportunity": "Oportunidade \"{{title}}\" criada com sucesso",
+      "ticket": "Ticket #{{number}} criado com sucesso",
+      "client": "Cliente \"{{name}}\" criado com sucesso",
+      "contact": "{{name}} adicionado com sucesso",
+      "project": "Projeto \"{{name}}\" criado com sucesso",
+      "service": "Serviço criado com sucesso",
+      "product": "Produto criado com sucesso"
+    },
+    "errors": {
+      "loadClients": "Falha ao carregar clientes",
+      "loadServiceTypes": "Falha ao carregar tipos de serviço"
+    },
+    "dialogTitles": {
+      "contact": "Adicionar novo contato",
+      "opportunity": "Nova oportunidade",
+      "project": "Adicionar novo projeto",
+      "service": "Adicionar novo serviço"
+    }
+  },
+  "rightSidebar": {
+    "title": "Bater papo",
+    "enterpriseOnly": "O recurso de bate-papo está disponível apenas no Pro."
+  },
+  "notifications": {
+    "messages": {
+      "error": {
+        "loadFailed": "Falha ao carregar notificações"
+      }
+    }
+  },
+  "search": {
+    "placeholder": "Pesquise clientes, tickets, documentos...",
+    "shortcutHint": "Cmd/Ctrl+K",
+    "loading": "Procurando...",
+    "pageTitle": "Procurar",
+    "helperText": "Pesquise no espaço de trabalho.",
+    "resultSummary": "{{count}} resultados para \"{{query}}\"",
+    "resultsRegionLabel": "Resultados da pesquisa",
+    "filtersLabel": "Filtros de pesquisa",
+    "sortLabel": "Classificar resultados",
+    "paginationLabel": "Paginação de pesquisa",
+    "seeAllResults": "Veja todos os resultados de {{count}}",
+    "noResults": "Nenhum resultado para \"{{query}}\"",
+    "emptyBroadenQuery": "Tente uma consulta mais ampla.",
+    "emptyRemoveFilter": "Tente remover o filtro de tipo.",
+    "error": "A pesquisa falhou. Tente novamente.",
+    "filters": {
+      "all": "Todos",
+      "client": "Clientes",
+      "contact": "Contatos",
+      "user": "Membros da equipe",
+      "ticket": "Tickets",
+      "ticket_comment": "Comentários sobre tickets",
+      "project": "Projetos",
+      "project_phase": "Fases do projeto",
+      "project_task": "Tarefas do projeto",
+      "project_task_comment": "Comentários da tarefa do projeto",
+      "asset": "Ativos",
+      "sales_order": "Pedidos de venda",
+      "purchase_order": "Pedidos de compra",
+      "stock_unit": "Unidades de estoque",
+      "invoice": "Faturas",
+      "invoice_item": "Itens de linha da fatura",
+      "invoice_annotation": "Anotações de fatura",
+      "contract": "Contratos",
+      "client_contract": "Contratos de clientes",
+      "document": "Documentos",
+      "kb_article": "Artigos da base de conhecimento",
+      "service_catalog": "Catálogo de serviços",
+      "service_request_submission": "Solicitações de serviço",
+      "service_request_definition": "Definições de solicitação de serviço",
+      "workflow_task": "Tarefas de fluxo de trabalho",
+      "interaction": "Interações",
+      "schedule_entry": "Agendar entradas",
+      "time_entry": "Entradas de tempo",
+      "board": "Quadros",
+      "category": "Categorias",
+      "tag": "Etiquetas",
+      "status": "Status"
+    },
+    "groups": {
+      "client": "Clientes",
+      "contact": "Contatos",
+      "user": "Membros da equipe",
+      "ticket": "Tickets",
+      "ticket_comment": "Comentários sobre tickets",
+      "project": "Projetos",
+      "project_phase": "Fases do projeto",
+      "project_task": "Tarefas do projeto",
+      "project_task_comment": "Comentários da tarefa do projeto",
+      "asset": "Ativos",
+      "sales_order": "Pedidos de venda",
+      "purchase_order": "Pedidos de compra",
+      "stock_unit": "Unidades de estoque",
+      "invoice": "Faturas",
+      "invoice_item": "Itens de linha da fatura",
+      "invoice_annotation": "Anotações de fatura",
+      "contract": "Contratos",
+      "client_contract": "Contratos de clientes",
+      "document": "Documentos",
+      "kb_article": "Artigos da base de conhecimento",
+      "service_catalog": "Catálogo de serviços",
+      "service_request_submission": "Solicitações de serviço",
+      "service_request_definition": "Definições de solicitação de serviço",
+      "workflow_task": "Tarefas de fluxo de trabalho",
+      "interaction": "Interações",
+      "schedule_entry": "Agendar entradas",
+      "time_entry": "Entradas de tempo",
+      "board": "Quadros",
+      "category": "Categorias",
+      "tag": "Etiquetas",
+      "status": "Status"
+    },
+    "sort": {
+      "relevance": "Relevância",
+      "recent": "Recente"
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Próximo"
+    }
+  },
+  "onboardingRedirect": {
+    "title": "Levando você para a configuração",
+    "description": "Seu espaço de trabalho precisa de uma configuração rápida antes de você poder usar o painel.",
+    "action": "Continuar a configuração"
   },
   "githubStar": {
     "label": "Marcar com estrela",
@@ -872,5 +881,119 @@
     "loading": "Carregando espaço de trabalho…",
     "navigation": "Espaço de trabalho do cliente",
     "passwordError": "Não foi possível verificar o status da senha. Recarregue esta página."
+  },
+  "telephony": {
+    "incomingCall": {
+      "types": {
+        "Call": "Chamada",
+        "Email": "Email",
+        "Meeting": "Reunião",
+        "Note": "Nota",
+        "General": "Geral",
+        "Chat": "Chat",
+        "OnlineMeeting": "Reunião online",
+        "MarketingPostPublished": "Post de marketing publicado",
+        "MarketingEmailSent": "Email de marketing enviado",
+        "MarketingEmailOpened": "Email de marketing aberto",
+        "MarketingEmailClicked": "Clique em email de marketing",
+        "MarketingFormSubmitted": "Formulário de marketing enviado"
+      },
+      "title": "Chamada recebida",
+      "unknownCaller": "Chamador desconhecido",
+      "noNumber": "Sem identificação de chamada",
+      "extension": "Tocando no ramal {{dn}}",
+      "openTickets": "Tickets abertos",
+      "recentInteractions": "Interações recentes",
+      "openContact": "Abrir contato",
+      "openClient": "Abrir cliente",
+      "newTicket": "Novo ticket",
+      "createContact": "Criar contato",
+      "dismiss": "Dispensar",
+      "answer": "Atender",
+      "answerFailed": "O PBX não conseguiu atender a chamada",
+      "onCall": "Em chamada",
+      "callEnded": "Chamada encerrada",
+      "collapse": "Recolher o cartão da chamada",
+      "expand": "Expandir o cartão da chamada",
+      "notesLabel": "Notas da chamada",
+      "notesPlaceholder": "O que a pessoa está pedindo?",
+      "discardNotes": "Descartar notas e fechar",
+      "discardNotesWarning": "Fechar este cartão descartará as notas que você digitou. Pressione Dispensar novamente para confirmar.",
+      "restrictedCaller": "Não é possível mostrar quem está ligando",
+      "restrictedCallerHint": "Este número pertence a um cliente ao qual você não tem acesso. Procure o registro correto ou peça a um colega para atender.",
+      "ambiguousHint": "Este número pertence a mais de um registro. Quem está ligando?",
+      "unnamedCandidate": "Registro sem nome",
+      "notThisPerson": "Não é esta pessoa?",
+      "searchLabel": "Buscar um contato, cliente ou ticket",
+      "searchPlaceholder": "Nome, cliente ou ticket",
+      "searching": "Buscando",
+      "searchResultCount": "{{count}} resultados",
+      "saveNumberToContact": "Salvar este número no contato",
+      "saveNumberFailed": "Não foi possível salvar esse número",
+      "numberSaved": "Número salvo no contato",
+      "linkToTicket": "Registrar esta chamada aqui",
+      "linked": "Chamada registrada no ticket",
+      "linkFailed": "Não foi possível registrar a chamada nesse ticket",
+      "pickPartyFailed": "Não foi possível abrir esse registro",
+      "interactionDialogTitle": "Interação",
+      "interactionType": "Tipo",
+      "interactionDate": "Quando",
+      "interactionNotes": "Notas",
+      "interactionOpenTicket": "Abrir ticket",
+      "errors": {
+        "noContactPermission": "Você não tem permissão para ver contatos.",
+        "contactUnavailable": "Esse contato não está disponível para você.",
+        "clientUnavailable": "Esse cliente não está disponível para você.",
+        "pickParty": "Escolha um contato ou um cliente para esta chamada.",
+        "badNumber": "Esse não é um número de telefone que possamos salvar.",
+        "noTicketUpdatePermission": "Você não tem permissão para atualizar tickets.",
+        "ticketUnavailable": "Esse ticket não está disponível para você.",
+        "ticketOtherClient": "Esse ticket não pertence ao cliente ao qual esta chamada está atribuída.",
+        "interactionUnavailable": "Não foi possível abrir essa interação."
+      }
+    },
+    "quickCall": {
+      "heading": "Registrar esta chamada",
+      "unknownCaller": "Chamador desconhecido",
+      "defaultTitle": "Chamada com {{name}}",
+      "defaultTitleNoName": "Chamada telefônica",
+      "title": "Título",
+      "description": "O que aconteceu na chamada",
+      "board": "Quadro",
+      "status": "Status",
+      "priority": "Prioridade",
+      "assignedTo": "Atribuído a",
+      "timeMinutes": "Tempo a registrar (minutos)",
+      "timeFromCall": "Pré-preenchido a partir da chamada. Defina 0 para não registrar tempo.",
+      "saveAndClose": "Salvar e fechar",
+      "saveFailed": "Não foi possível salvar a chamada.",
+      "ticketExists": "O ticket {{number}} foi salvo — pressione Salvar para concluir o resto.",
+      "callNotLinked": "O ticket foi salvo. A chamada não está vinculada a ele porque pertence a outro cliente.",
+      "alreadyTicketed": "Esta chamada já tem um ticket. Suas notas e seu tempo serão adicionados a ele.",
+      "signInRequired": "Faça login para registrar esta chamada.",
+      "noTicketPermission": "Você não tem permissão para criar tickets.",
+      "restricted": "Este número pertence a um cliente ao qual você não tem acesso. Procure o registro correto ou peça a um colega para atender.",
+      "contactWithoutClient": "{{name}} não está vinculado a nenhum cliente. Escolha o cliente para registrar esta chamada.",
+      "anonymous": "Quem ligou ocultou o número.",
+      "noNumber": "Não chegou nenhum número com este link.",
+      "badNumber": "Não foi possível ler esse número. Encontre quem ligou abaixo.",
+      "ambiguous": "Mais de um registro compartilha este número. Quem está ligando?",
+      "unmatched": "Não reconhecemos este número. Encontre quem ligou abaixo.",
+      "searchLabel": "Buscar um contato ou cliente",
+      "searchPlaceholder": "Nome ou cliente",
+      "timeService": "Serviço para o lançamento de tempo",
+      "serviceRequired": "Escolha um serviço para o tempo que está registrando ou defina os minutos como 0.",
+      "errors": {
+        "noTicketPermission": "Você não tem permissão para criar tickets.",
+        "claimElsewhere": "Esta chamada está sendo tratada em outro lugar. Recarregue a chamada e tente novamente.",
+        "ticketUnavailable": "Esse ticket não está mais disponível para você.",
+        "partyUnavailable": "Esse contato ou cliente não está disponível para você.",
+        "ticketNotCreated": "Não foi possível criar o ticket.",
+        "noTimePermission": "Você não tem permissão para registrar tempo. O ticket foi salvo sem lançamento de tempo.",
+        "noTimePeriod": "Nenhum período abrange {{date}}. O ticket foi salvo sem lançamento de tempo.",
+        "timeNotLogged": "O ticket foi salvo, mas não foi possível registrar o tempo.",
+        "notClosed": "O ticket foi salvo, mas não foi possível fechá-lo."
+      }
+    }
   }
 }
