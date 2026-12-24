@@ -2971,7 +2971,12 @@
         "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.",
         "recordTypeInvalid": "Choose record types available for this source.",
         "recordTypeRequired": "A required record type cannot be excluded.",
-        "tenantImportActive": "A full import into this workspace is not finished. Open it under Settings > Import/export > Imports to resume or confirm it, then start another import."
+        "tenantImportActive": "A full import into this workspace is not finished. Open it under Settings > Import/export > Imports to resume or confirm it, then start another import.",
+        "csvEmpty": "This file is empty or has no rows below its header row.",
+        "csvNoHeader": "This file has no header row. The first row must hold the column names.",
+        "csvColumnCount": "Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.",
+        "csvUnclosedQuote": "A quotation mark in row {{row}} is not closed correctly.",
+        "csvEncoding": "The text encoding of this file could not be read. Save it as \"CSV UTF-8\" and try again."
       },
       "carried": {
         "title": "History retained",
@@ -3418,7 +3423,10 @@
         "textTruncated": "The text in {{column}} was longer than the import allows and was shortened.",
         "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
         "tooLarge": "A value exceeded the allowed size and was omitted.",
-        "excludedReference": "The links in {{column}} were removed because the target type was excluded. Rows affected: {{count}}."
+        "excludedReference": "The links in {{column}} were removed because the target type was excluded. Rows affected: {{count}}.",
+        "ambiguousValue": "The value in {{column}} can mean a decimal number or thousands. It was omitted.",
+        "fileFormat": "How the CSV file was read: text encoding {{encoding}}, column separator {{delimiter}}, decimal mark {{decimalMark}}",
+        "tab": "tab"
       },
       "entities": {
         "organizations": "Organizations",
@@ -3729,7 +3737,12 @@
         "sourcePullFailed": "The pull could not be completed. Try again: it continues from where it left off.",
         "sourcePullIncomplete": "Part of the copied data could no longer be found, so it was not imported. Try again to copy it from the start.",
         "pullProxyUnavailable": "This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.",
-        "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected."
+        "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected.",
+        "csvEmpty": "This file is empty or has no rows below its header row.",
+        "csvNoHeader": "This file has no header row. The first row must hold the column names.",
+        "csvColumnCount": "Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.",
+        "csvUnclosedQuote": "A quotation mark in row {{row}} is not closed correctly.",
+        "csvEncoding": "The text encoding of this file could not be read. Save it as \"CSV UTF-8\" and try again."
       },
       "pull": {
         "dialogTitle": "Start a migration",

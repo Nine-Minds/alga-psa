@@ -2971,7 +2971,12 @@
         "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na.",
         "recordTypeInvalid": "Kies rekordtipes wat vir hierdie bron beskikbaar is.",
         "recordTypeRequired": "’n Vereiste rekordtipe kan nie uitgesluit word nie.",
-        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie. Maak dit onder Instellings > Invoer/uitvoer > Invoere oop om dit te hervat of te bevestig, en begin dan ’n ander invoer."
+        "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie. Maak dit onder Instellings > Invoer/uitvoer > Invoere oop om dit te hervat of te bevestig, en begin dan ’n ander invoer.",
+        "csvEmpty": "Hierdie lêer is leeg of het geen rye onder die opskrifry nie.",
+        "csvNoHeader": "Hierdie lêer het geen opskrifry nie. Die eerste ry moet die kolomname bevat.",
+        "csvColumnCount": "Ry {{row}} het die verkeerde aantal kolomme: {{found}} in plaas van {{expected}}.",
+        "csvUnclosedQuote": "’n Aanhalingsteken in ry {{row}} is nie behoorlik gesluit nie.",
+        "csvEncoding": "Die tekskodering van hierdie lêer kon nie gelees word nie. Stoor dit as “CSV UTF-8” en probeer weer."
       },
       "carried": {
         "title": "Geskiedenis behou",
@@ -3418,7 +3423,10 @@
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",
         "rowIds": "Rye sonder bron-ID’s: {{count}}. Rynommers is gebruik. Laat die uitgevoerde data onveranderd.",
         "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat.",
-        "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}."
+        "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}.",
+        "ambiguousValue": "Die waarde in {{column}} kan ’n desimale getal of duisende beteken. Dit is weggelaat.",
+        "fileFormat": "So is die CSV-lêer gelees: tekskodering {{encoding}}, kolomskeier {{delimiter}}, desimaalteken {{decimalMark}}",
+        "tab": "tabulator"
       },
       "entities": {
         "organizations": "Organisasies",
@@ -3729,7 +3737,12 @@
         "sourcePullFailed": "Die haal van data kon nie voltooi word nie. Probeer weer: dit hervat waar dit opgehou het.",
         "sourcePullIncomplete": "Van die gekopieerde data kon nie meer gevind word nie en is dus nie ingevoer nie. Probeer weer om dit van voor af te kopieer.",
         "pullProxyUnavailable": "Hierdie installasie stuur migrasieverkeer deur ’n instaanbediener wat nie bereik kon word nie. Vra u administrateur om dit na te gaan; die fout lê nie by die bronstelsel nie.",
-        "pullProxyRefused": "Hierdie installasie se uitgaande instaanbediener het die verbinding geweier. Vra u administrateur om die instaanbediener se aanmeldbesonderhede en toegelate bestemmings na te gaan; die bron se aanmeldbesonderhede is nie afgekeur nie."
+        "pullProxyRefused": "Hierdie installasie se uitgaande instaanbediener het die verbinding geweier. Vra u administrateur om die instaanbediener se aanmeldbesonderhede en toegelate bestemmings na te gaan; die bron se aanmeldbesonderhede is nie afgekeur nie.",
+        "csvEmpty": "Hierdie lêer is leeg of het geen rye onder die opskrifry nie.",
+        "csvNoHeader": "Hierdie lêer het geen opskrifry nie. Die eerste ry moet die kolomname bevat.",
+        "csvColumnCount": "Ry {{row}} het die verkeerde aantal kolomme: {{found}} in plaas van {{expected}}.",
+        "csvUnclosedQuote": "’n Aanhalingsteken in ry {{row}} is nie behoorlik gesluit nie.",
+        "csvEncoding": "Die tekskodering van hierdie lêer kon nie gelees word nie. Stoor dit as “CSV UTF-8” en probeer weer."
       },
       "pull": {
         "dialogTitle": "Begin ’n migrasie",

@@ -177,7 +177,7 @@ export const mspManagerODataConnector: AmpConnector = {
     for (const feed of selectedFeeds) {
       const file = files.get(feed.feed);
       if (!file) continue;
-      extraDiagnostics.push(...fileFormatNotes(file, file.label));
+      extraDiagnostics.push(...fileFormatNotes(file, file.label, file.label));
       const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency, decimalMark: file.format?.decimalMark });
       inputs.push({
         entityType: feed.entityType,

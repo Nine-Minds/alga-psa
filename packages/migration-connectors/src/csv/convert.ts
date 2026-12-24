@@ -159,15 +159,15 @@ export async function convertSpreadsheets(
   });
 }
 
-/** Says how a CSV file was read when that was not the plain UTF-8 and commas. */
-export function fileFormatNotes({ format }: Pick<StreamingSheet, 'format'>, label: string): CsvConversionDiagnostic[] {
+/** Says how a CSV file was read when that was not the plain UTF-8 and commas. `feed` names it among the files of one export. */
+export function fileFormatNotes({ format }: Pick<StreamingSheet, 'format'>, label: string, feed?: string): CsvConversionDiagnostic[] {
   if (!format || (format.encoding === 'utf-8' && format.delimiter === ',')) return [];
   const { encoding, delimiter, decimalMark } = format;
   return [{
     severity: 'info',
     code: 'CSV_FILE_FORMAT',
     message: `${label} was read as ${encoding} text with ${JSON.stringify(delimiter)} between columns.`,
-    params: { encoding, delimiter, decimalMark },
+    params: { ...(feed ? { feed } : {}), encoding, delimiter, decimalMark },
   }];
 }
 

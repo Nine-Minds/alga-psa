@@ -922,6 +922,26 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.noRecognizedHeaders',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and try again.',
   },
+  AMP_CSV_EMPTY: {
+    key: 'importExport.migration.errors.csvEmpty',
+    defaultValue: 'This file is empty or has no rows below its header row.',
+  },
+  AMP_CSV_NO_HEADER: {
+    key: 'importExport.migration.errors.csvNoHeader',
+    defaultValue: 'This file has no header row. The first row must hold the column names.',
+  },
+  AMP_CSV_COLUMN_COUNT: {
+    key: 'importExport.migration.errors.csvColumnCount',
+    defaultValue: 'Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.',
+  },
+  AMP_CSV_UNCLOSED_QUOTE: {
+    key: 'importExport.migration.errors.csvUnclosedQuote',
+    defaultValue: 'A quotation mark in row {{row}} is not closed correctly.',
+  },
+  AMP_CSV_ENCODING: {
+    key: 'importExport.migration.errors.csvEncoding',
+    defaultValue: 'The text encoding of this file could not be read. Save it as "CSV UTF-8" and try again.',
+  },
   // Shown as the heading above the returned diagnostics.
   AMP_PACKAGE_REJECTED: {
     key: 'importExport.migration.errors.packageRejected',
@@ -1067,6 +1087,26 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.spreadsheetUnrecognized',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
   },
+  csv_empty: {
+    key: 'importExport.migration.failures.csvEmpty',
+    defaultValue: 'This file is empty or has no rows below its header row.',
+  },
+  csv_no_header: {
+    key: 'importExport.migration.failures.csvNoHeader',
+    defaultValue: 'This file has no header row. The first row must hold the column names.',
+  },
+  csv_column_count: {
+    key: 'importExport.migration.failures.csvColumnCount',
+    defaultValue: 'Row {{row}} has the wrong number of columns: {{found}} instead of {{expected}}.',
+  },
+  csv_unclosed_quote: {
+    key: 'importExport.migration.failures.csvUnclosedQuote',
+    defaultValue: 'A quotation mark in row {{row}} is not closed correctly.',
+  },
+  csv_encoding: {
+    key: 'importExport.migration.failures.csvEncoding',
+    defaultValue: 'The text encoding of this file could not be read. Save it as "CSV UTF-8" and try again.',
+  },
   unsupported_format: {
     key: 'importExport.migration.failures.unsupportedFormat',
     defaultValue: 'This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.',
@@ -1139,14 +1179,28 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   },
 };
 
+/** Where a CSV file could not be read. */
+export interface CsvReadFinding {
+  file: string;
+  row?: number;
+  found?: number;
+  expected?: number;
+}
+
+/** The finding behind a `csv_*` failure; the failure message already says all of it. */
+export function csvReadFinding(details: { failureCode: string | null; failureDiagnostics: readonly object[] }): CsvReadFinding | null {
+  return details.failureCode?.startsWith('csv_') ? (details.failureDiagnostics[0] as CsvReadFinding | undefined) ?? null : null;
+}
+
 /** The translated reason a job failed, or null when it carries no code. */
 export function migrationFailureMessage(
   code: string | null | undefined,
   translate: MigrationTranslate,
+  finding?: CsvReadFinding,
 ): string | null {
   if (!code || !Object.hasOwn(MIGRATION_FAILURE_COPY, code)) return null;
   const copy = MIGRATION_FAILURE_COPY[code as MigrationFailureCode];
-  return translate(copy.key, { defaultValue: copy.defaultValue });
+  return translate(copy.key, { defaultValue: copy.defaultValue, ...finding });
 }
 
 /** Every failure code, exposed so a test can assert copy coverage. */

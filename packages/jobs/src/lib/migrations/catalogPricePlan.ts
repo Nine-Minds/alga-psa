@@ -90,6 +90,7 @@ const PRICE_ERROR_MESSAGES: Record<string, string> = {
   precision: 'The price has more decimal places than its currency allows.',
   invalid: 'The price is not a plain decimal amount.',
   overflow: 'The price is too large.',
+  ambiguous: 'The price can mean a decimal number or thousands.',
   price_missing: 'Item-only row: the item will be created or matched without writing a price.',
   price_columns_conflict: 'Multiple populated CSV columns map to Price. Leave only one mapped value before importing this row.',
   identifier_columns_conflict: 'Multiple mapped columns for one identifying field disagree. Leave only one value for that field before importing this row.',

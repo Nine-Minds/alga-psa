@@ -2981,7 +2981,12 @@
         "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
         "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
         "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu.",
-        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import."
+        "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony. Otwórz go w sekcji Ustawienia > Import/eksport > Importy, aby go wznowić lub potwierdzić, a potem rozpocznij inny import.",
+        "csvEmpty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+        "csvNoHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+        "csvColumnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+        "csvUnclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+        "csvEncoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3436,7 +3441,10 @@
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
         "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
-        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}."
+        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}.",
+        "ambiguousValue": "Wartość w kolumnie {{column}} może oznaczać liczbę dziesiętną lub tysiące. Została pominięta.",
+        "fileFormat": "Sposób odczytania pliku CSV: kodowanie tekstu {{encoding}}, separator kolumn {{delimiter}}, separator dziesiętny {{decimalMark}}",
+        "tab": "tabulator"
       },
       "entities": {
         "organizations": "Organizacje",
@@ -3747,7 +3755,12 @@
         "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
         "sourcePullIncomplete": "Części skopiowanych danych nie udało się już znaleźć, więc nie zostały zaimportowane. Spróbuj ponownie, aby skopiować je od początku.",
         "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
-        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
+        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone.",
+        "csvEmpty": "Ten plik jest pusty lub nie ma wierszy pod wierszem nagłówka.",
+        "csvNoHeader": "Ten plik nie ma wiersza nagłówka. Pierwszy wiersz musi zawierać nazwy kolumn.",
+        "csvColumnCount": "Wiersz {{row}} ma nieprawidłową liczbę kolumn: {{found}} zamiast {{expected}}.",
+        "csvUnclosedQuote": "Cudzysłów w wierszu {{row}} nie jest prawidłowo zamknięty.",
+        "csvEncoding": "Nie udało się odczytać kodowania tekstu tego pliku. Zapisz go jako „CSV UTF-8” i spróbuj ponownie."
       },
       "pull": {
         "dialogTitle": "Rozpocznij migrację",

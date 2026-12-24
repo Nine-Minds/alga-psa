@@ -261,7 +261,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       const path = join(inputDir, file.fileName);
       if (file.optional && !existsSync(path)) continue;
       const sheet = await streamSpreadsheet(path);
-      notes.push(...fileFormatNotes(sheet, file.fileName));
+      notes.push(...fileFormatNotes(sheet, file.fileName, file.fileName));
       const decimalMark = sheet.format?.decimalMark;
       if (file.optional) {
         const mapping = Object.fromEntries(Object.entries(file.mapping).filter(([key]) => sheet.headers.includes(key)));

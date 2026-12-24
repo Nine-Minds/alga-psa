@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { Readable } from 'node:stream';
 import {
   CsvDecoder,
@@ -58,15 +59,15 @@ export class SpreadsheetReadError extends Error {
   readonly code: (typeof READ_FAILURE_CODES)[CsvReadErrorCode];
   readonly reason: CsvReadErrorCode;
   readonly detail: CsvReadErrorDetail;
-  readonly diagnostics: Array<{ code: string; message: string } & CsvReadErrorDetail>;
+  readonly diagnostics: Array<{ code: string; message: string; file: string } & CsvReadErrorDetail>;
 
-  constructor(reason: CsvReadErrorCode, message: string, detail: CsvReadErrorDetail = {}) {
+  constructor(reason: CsvReadErrorCode, path: string, message: string, detail: CsvReadErrorDetail = {}) {
     super(message);
     this.name = 'SpreadsheetReadError';
     this.code = READ_FAILURE_CODES[reason];
     this.reason = reason;
     this.detail = detail;
-    this.diagnostics = [{ code: this.code, message, ...detail }];
+    this.diagnostics = [{ code: this.code, message, file: basename(path), ...detail }];
   }
 }
 
@@ -85,7 +86,7 @@ async function sniffEncoding(path: string): Promise<CsvEncoding> {
 
 function readError(path: string, error: unknown): unknown {
   return error instanceof CsvReadError
-    ? new SpreadsheetReadError(error.code, `CSV file ${path}: ${error.message}`, error.detail)
+    ? new SpreadsheetReadError(error.code, path, `CSV file ${path}: ${error.message}`, error.detail)
     : error;
 }
 
@@ -115,7 +116,7 @@ export async function streamSpreadsheet(path: string, chosen: Partial<CsvFormat>
   const headers = headersByColumn.filter(Boolean);
   if (!headers.length) {
     const blank = (await stat(path)).size > 3; // more than a byte order mark
-    throw new SpreadsheetReadError(blank ? 'no_header' : 'empty', `CSV file ${path} has no header row.`);
+    throw new SpreadsheetReadError(blank ? 'no_header' : 'empty', path, `CSV file ${path} has no header row.`);
   }
   const delimiter = source.delimiter ?? ',';
   const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
@@ -125,7 +126,7 @@ export async function streamSpreadsheet(path: string, chosen: Partial<CsvFormat>
       if (isHeader) { isHeader = false; continue; }
       if (cells.length !== headersByColumn.length) {
         throw new SpreadsheetReadError(
-          'column_count',
+          'column_count', path,
           `CSV file ${path}: row ${row} has ${cells.length} columns; expected ${headersByColumn.length}. Check for missing or extra delimiters.`,
           { row, found: cells.length, expected: headersByColumn.length },
         );
@@ -189,7 +190,7 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
         const first = result.errors[0];
         const row = first.row === undefined ? undefined : parsedRows + first.row + 1;
         const location = row === undefined ? '' : ` (data row ${row})`;
-        failure = new SpreadsheetReadError('unclosed_quote', `Could not parse CSV file ${path}: ${first.message}${location}`, { row });
+        failure = new SpreadsheetReadError('unclosed_quote', path, `Could not parse CSV file ${path}: ${first.message}${location}`, { row });
       }
       pending = result.data
         .map((cells, index) => ({ cells, row: parsedRows + index + 1 }))

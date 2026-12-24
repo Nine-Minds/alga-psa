@@ -2971,7 +2971,12 @@
         "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token.",
         "recordTypeInvalid": "Välj posttyper som är tillgängliga för den här källan.",
         "recordTypeRequired": "Det går inte att utesluta en obligatorisk posttyp.",
-        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar. Öppna den under Inställningar > Import/export > Importer för att återuppta eller bekräfta den och starta sedan en annan import."
+        "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar. Öppna den under Inställningar > Import/export > Importer för att återuppta eller bekräfta den och starta sedan en annan import.",
+        "csvEmpty": "Den här filen är tom eller har inga rader under rubrikraden.",
+        "csvNoHeader": "Den här filen har ingen rubrikrad. Den första raden måste innehålla kolumnnamnen.",
+        "csvColumnCount": "Rad {{row}} har fel antal kolumner: {{found}} i stället för {{expected}}.",
+        "csvUnclosedQuote": "Ett citattecken på rad {{row}} är inte korrekt avslutat.",
+        "csvEncoding": "Det gick inte att läsa filens textkodning. Spara den som ”CSV UTF-8” och försök igen."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -3418,7 +3423,10 @@
         "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",
         "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
         "tooLarge": "Ett värde överskred tillåten storlek och utelämnades.",
-        "excludedReference": "Länkarna i {{column}} togs bort eftersom måltypen uteslöts. Berörda rader: {{count}}."
+        "excludedReference": "Länkarna i {{column}} togs bort eftersom måltypen uteslöts. Berörda rader: {{count}}.",
+        "ambiguousValue": "Värdet i {{column}} kan betyda ett decimaltal eller tusental. Det utelämnades.",
+        "fileFormat": "Så lästes CSV-filen: textkodning {{encoding}}, kolumnavgränsare {{delimiter}}, decimaltecken {{decimalMark}}",
+        "tab": "tabb"
       },
       "entities": {
         "organizations": "Organisationer",
@@ -3729,7 +3737,12 @@
         "sourcePullFailed": "Hämtningen kunde inte slutföras. Försök igen: den fortsätter där den avbröts.",
         "sourcePullIncomplete": "En del av de kopierade uppgifterna gick inte längre att hitta och importerades därför inte. Försök igen för att kopiera allt från början.",
         "pullProxyUnavailable": "Den här installationen skickar migreringstrafik genom en proxy som inte gick att nå. Be administrationen kontrollera den; källsystemet är inte orsaken.",
-        "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
+        "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte.",
+        "csvEmpty": "Den här filen är tom eller har inga rader under rubrikraden.",
+        "csvNoHeader": "Den här filen har ingen rubrikrad. Den första raden måste innehålla kolumnnamnen.",
+        "csvColumnCount": "Rad {{row}} har fel antal kolumner: {{found}} i stället för {{expected}}.",
+        "csvUnclosedQuote": "Ett citattecken på rad {{row}} är inte korrekt avslutat.",
+        "csvEncoding": "Det gick inte att läsa filens textkodning. Spara den som ”CSV UTF-8” och försök igen."
       },
       "pull": {
         "dialogTitle": "Starta en migrering",

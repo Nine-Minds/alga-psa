@@ -86,7 +86,7 @@ describe('CSV files from other regions', () => {
     const error: any = await read(content).then(() => null, (reason) => reason);
     expect(error).toMatchObject({ code, detail });
     // What the job keeps: the worker sends these findings back with the failure.
-    expect(error.diagnostics).toEqual([{ code, message: error.message, ...detail }]);
+    expect(error.diagnostics).toEqual([{ code, message: error.message, file: expect.stringMatching(/^input-\d+\.csv$/), ...detail }]);
   });
 });
 

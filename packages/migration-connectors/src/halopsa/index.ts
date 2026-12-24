@@ -4,6 +4,7 @@ import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec'
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
+  fileFormatNotes,
   normalizeTimestamp,
   runConversion,
   streamSpreadsheet,
@@ -606,7 +607,10 @@ export const haloPsaConnector: AmpConnector = {
     }
 
     const index = await buildIndex(sheets);
-    const diagnostics: CsvConversionDiagnostic[] = [];
+    const diagnostics: CsvConversionDiagnostic[] = [...sheets].flatMap(([feed, sheet]) => {
+      const { fileName } = haloPsaFile(feed);
+      return fileFormatNotes(sheet, fileName, fileName);
+    });
     const flattened = new Set<string>();
     const inputs: StreamingEntityRowsInput[] = [];
     for (const projection of PROJECTIONS) {

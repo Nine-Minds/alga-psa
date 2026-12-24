@@ -75,6 +75,20 @@ describe('migration conversion in a worker thread', () => {
     expect(source).toContain("process.getBuiltinModule('node:worker_threads')");
   });
 
+  it('says which row of a CSV file has the wrong number of columns', async () => {
+    const inputPath = join(directory, 'clients.csv');
+    await writeFile(inputPath, Buffer.from('Name;Stadt\nMüller GmbH;Köln\nGroß AG\n', 'latin1'));
+    const error: unknown = await runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'clients.amp'), workDir: directory,
+      namespace: 'csv-test', entityType: 'organizations', sourceSystem: 'csv-upload',
+    }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(ConversionWorkerError);
+    expect(error).toMatchObject({
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', file: 'clients.csv', row: 3, found: 1, expected: 2 }],
+    });
+  }, 60_000);
+
   it('finds its entry from this working directory and can load the connectors there', async () => {
     expect(conversionWorkerEntry()).toMatch(/packages\/migration-connectors\/worker\/conversionWorker\.mjs$/);
     // The probe is the load itself: extensionless TypeScript sources resolved
