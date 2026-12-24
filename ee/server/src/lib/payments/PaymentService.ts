@@ -416,9 +416,10 @@ export class PaymentService {
         const creation = links.find((link) => STRIPE_CHECKOUT_CREATION_STATES.includes(String(link.status))) as unknown as CheckoutCreation | undefined;
         if (creation) {
           if (!allowCreate || !creation.metadata?.request) return null;
-          const reconcileOnly = !payable || Number(creation.amount) !== amount
-            || creation.currency !== currency;
-          return { kind: 'submit' as const, creation, reconcileOnly };
+          const mode: 'reconcile' | 'replay' = !payable || Number(creation.amount) !== amount || creation.currency !== currency
+            ? 'reconcile'
+            : 'replay';
+          return { kind: 'submit' as const, creation, mode };
         }
 
         const active = links.filter((link) => link.status === 'active') as unknown as IInvoicePaymentLink[];
@@ -462,7 +463,7 @@ export class PaymentService {
           expires_at: new Date(request.expires_at! * 1000).toISOString(),
           metadata: { request },
         }).returning('*');
-        return { kind: 'submit' as const, creation: reserved, reconcileOnly: false };
+        return { kind: 'submit' as const, creation: reserved, mode: 'create' as const };
       });
 
       if (!decision) return null;
@@ -502,7 +503,7 @@ export class PaymentService {
           ) };
           break;
         case 'submit':
-          await this.finishCheckoutCreation(decision.creation, decision.reconcileOnly);
+          await this.finishCheckoutCreation(decision.creation, decision.mode);
           // A definitive no-effect recovery can be followed by a fresh claim.
           prepared = undefined;
           break;
@@ -510,7 +511,10 @@ export class PaymentService {
     }
   }
 
-  private async finishCheckoutCreation(creation: CheckoutCreation, reconcileOnly: boolean): Promise<void> {
+  private async finishCheckoutCreation(
+    creation: CheckoutCreation,
+    mode: 'create' | 'replay' | 'reconcile',
+  ): Promise<void> {
     const request = creation.metadata?.request;
     // S12 can persist a claim before its provider has stored the session. Its
     // original request is not available here, so never replay it as an S11 request.
@@ -519,7 +523,7 @@ export class PaymentService {
     const claim = this.checkoutLinkRow(creation).whereIn('status', STRIPE_CHECKOUT_CREATION_STATES);
     const creditProtected = await this.isProtectedCheckoutCreation(creation);
     const lookup = async () => {
-      const session = await stripe.submitReservedCheckout(request, creation.link_id, reconcileOnly);
+      const session = await stripe.submitReservedCheckout(request, creation.link_id, mode === 'reconcile');
       const intent = typeof session?.payment_intent === 'string' ? session.payment_intent : session?.payment_intent?.id;
       if (session?.payment_status === 'paid' && !intent) throw new Error('Paid Stripe Checkout session has no payment intent');
       if (session?.status === 'open' && !session.url) throw new Error('Open Stripe Checkout session has no URL');
@@ -530,7 +534,9 @@ export class PaymentService {
       }
       return { session, intent };
     };
-    const observed = creditProtected && reconcileOnly
+    // An interactive replay can look up the existing session even when
+    // Stripe is allowed to replay the create request before its expiry.
+    const observed = creditProtected && mode !== 'create'
       ? await this.recordCheckoutObservation(creation, async () => {
         if (!await claim.clone().first('link_id')) return { result: null };
         const result = await lookup();
@@ -964,7 +970,7 @@ export class PaymentService {
       .where({ invoice_id: invoiceId, provider_type: 'stripe' })
       .whereIn('status', STRIPE_CHECKOUT_CREATION_STATES)
       .where('expires_at', '<=', this.knex.fn.now());
-    for (const creation of creations) await this.finishCheckoutCreation(creation, true);
+    for (const creation of creations) await this.finishCheckoutCreation(creation, 'reconcile');
   }
 
   private webhookEventRow(event: PaymentWebhookEvent) {
