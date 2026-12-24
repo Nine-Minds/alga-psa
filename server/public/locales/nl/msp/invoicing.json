@@ -339,8 +339,16 @@
         "status": "Status"
       },
       "nextInvoice": "Wordt gefactureerd op de volgende factuur",
-      "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd",
-      "lineInactive": "Contractregel inactief — niet gefactureerd"
+      "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd"
+    },
+    "inactiveLineWork": {
+      "title": "Niet gefactureerd: werk op inactieve contractregels",
+      "description": "Deze goedgekeurde tijd en dit verbruik zijn nooit gefactureerd en de contractregel is verwijderd of gedeactiveerd. Zolang de regel inactief is, komen ze op geen enkele factuur.",
+      "columns": {
+        "contractLine": "Contractregel",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u"
     },
     "billingProfile": {
       "label": "Facturatieprofiel — {{client}}, factuur {{index}}",

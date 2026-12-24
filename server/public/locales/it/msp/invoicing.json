@@ -339,8 +339,16 @@
         "status": "Stato"
       },
       "nextInvoice": "Verrà fatturato nella prossima fattura",
-      "outsideLookback": "Oltre il periodo di retrospettiva — non fatturato",
-      "lineInactive": "Riga di contratto inattiva — non fatturato"
+      "outsideLookback": "Oltre il periodo di retrospettiva — non fatturato"
+    },
+    "inactiveLineWork": {
+      "title": "Non fatturato: lavoro su linee contrattuali inattive",
+      "description": "Questo tempo e questo utilizzo approvati non sono mai stati fatturati e la loro linea contrattuale è stata rimossa o disattivata. Nessuna fattura li includerà finché la linea è inattiva.",
+      "columns": {
+        "contractLine": "Linea contrattuale",
+        "quantity": "Quantità"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Profilo di fatturazione — {{client}}, fattura {{index}}",

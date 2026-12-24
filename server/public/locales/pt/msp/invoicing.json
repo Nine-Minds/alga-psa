@@ -339,8 +339,16 @@
         "status": "Status"
       },
       "nextInvoice": "Será faturado na próxima fatura",
-      "outsideLookback": "Fora do período de retroação — não faturado",
-      "lineInactive": "Linha de contrato inativa — não faturado"
+      "outsideLookback": "Fora do período de retroação — não faturado"
+    },
+    "inactiveLineWork": {
+      "title": "Não faturado: trabalho em linhas de contrato inativas",
+      "description": "Este tempo e uso aprovados nunca foram faturados, e a linha de contrato correspondente foi removida ou desativada. Nenhuma fatura os incluirá enquanto a linha estiver inativa.",
+      "columns": {
+        "contractLine": "Linha de contrato",
+        "quantity": "Quantidade"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Perfil de faturamento — {{client}}, fatura {{index}}",

@@ -339,8 +339,16 @@
         "status": "Status"
       },
       "nextInvoice": "Word op die volgende faktuur ingesluit",
-      "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie",
-      "lineInactive": "Kontrakreël onaktief — nie gefaktureer nie"
+      "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
+    },
+    "inactiveLineWork": {
+      "title": "Nie gefaktureer nie: werk op onaktiewe kontrakreëls",
+      "description": "Hierdie goedgekeurde tyd en verbruik is nooit gefaktureer nie, en die kontrakreël is verwyder of gedeaktiveer. Geen faktuur sal dit insluit terwyl die reël onaktief is nie.",
+      "columns": {
+        "contractLine": "Kontrakreël",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u."
     },
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",

@@ -74,15 +74,8 @@ describe('LateHourlyTimeNotices', () => {
     expect(screen.getByText('Bills on next invoice')).toBeTruthy();
     expect(screen.getByText('2024-09-01 – 2024-09-30')).toBeTruthy();
     expect(screen.getByText('Outside lookback — not billed')).toBeTruthy();
-    expect(screen.queryByText(/Contract line inactive/)).toBeNull();
     // never raw ids
     expect(screen.queryByText('entry-1')).toBeNull();
     expect(screen.queryByText('client-1')).toBeNull();
-  });
-
-  it('does not promise the next invoice for time on an inactive line', () => {
-    render(<LateHourlyTimeNotices notices={[notice({ disposition: 'line_inactive' })]} />);
-    expect(screen.getByText('Contract line inactive — not billed')).toBeTruthy();
-    expect(screen.queryByText('Bills on next invoice')).toBeNull();
   });
 });

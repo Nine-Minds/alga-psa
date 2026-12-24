@@ -359,8 +359,16 @@
         "status": "Status"
       },
       "nextInvoice": "Zostanie rozliczony na następnej fakturze",
-      "outsideLookback": "Poza okresem wstecznym — nie rozliczono",
-      "lineInactive": "Wiersz kontraktu nieaktywny — nie rozliczono"
+      "outsideLookback": "Poza okresem wstecznym — nie rozliczono"
+    },
+    "inactiveLineWork": {
+      "title": "Nierozliczone: praca na nieaktywnych liniach kontraktu",
+      "description": "Ten zatwierdzony czas i zużycie nigdy nie zostały zafakturowane, a ich linia kontraktu została usunięta lub dezaktywowana. Dopóki linia jest nieaktywna, nie obejmie ich żadna faktura.",
+      "columns": {
+        "contractLine": "Linia kontraktu",
+        "quantity": "Ilość"
+      },
+      "hours": "{{hours}} godz."
     },
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",

@@ -376,8 +376,16 @@
         "status": "Estado"
       },
       "nextInvoice": "Se factura en la próxima factura",
-      "outsideLookback": "Fuera del período de revisión — no se factura",
-      "lineInactive": "Línea de contrato inactiva — no se factura"
+      "outsideLookback": "Fuera del período de revisión — no se factura"
+    },
+    "inactiveLineWork": {
+      "title": "No facturado: trabajo en líneas de contrato inactivas",
+      "description": "Este tiempo y uso aprobados nunca se facturaron, y su línea de contrato se eliminó o se desactivó. Ninguna factura los incluirá mientras la línea esté inactiva.",
+      "columns": {
+        "contractLine": "Línea de contrato",
+        "quantity": "Cantidad"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Perfil de facturación — {{client}}, factura {{index}}",

@@ -339,8 +339,16 @@
         "status": "Status"
       },
       "nextInvoice": "Wird mit der nächsten Rechnung abgerechnet",
-      "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet",
-      "lineInactive": "Vertragszeile inaktiv — nicht abgerechnet"
+      "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet"
+    },
+    "inactiveLineWork": {
+      "title": "Nicht abgerechnet: Leistungen auf inaktiven Vertragszeilen",
+      "description": "Diese genehmigten Zeiten und Nutzungsdaten wurden nie in Rechnung gestellt, und ihre Vertragszeile wurde entfernt oder deaktiviert. Solange die Zeile inaktiv ist, werden sie auf keiner Rechnung berücksichtigt.",
+      "columns": {
+        "contractLine": "Vertragszeile",
+        "quantity": "Menge"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",

@@ -454,7 +454,7 @@ describe('late approved hourly time in an already-invoiced service period', () =
     const entry = await logApprovedHours(fixture, '2024-12-20T10:00:00Z', 60);
 
     await service.unassignPlanFromClient(fixture.contractLineId, context);
-    expect(await late(fixture.clientId)).toMatchObject([{ entryId: entry.entry_id, disposition: 'line_inactive' }]);
+    expect(await late(fixture.clientId)).toMatchObject([{ recordId: entry.entry_id, quantity: 60, disposition: 'line_inactive' }]);
 
     await service.setPlanActivation(fixture.contractLineId, { is_active: true } as any, context);
     expect(await late(fixture.clientId)).toMatchObject([{ entryId: entry.entry_id, disposition: 'next_invoice' }]);

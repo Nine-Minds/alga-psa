@@ -339,8 +339,16 @@
         "status": "Statut"
       },
       "nextInvoice": "Facturé sur la prochaine facture",
-      "outsideLookback": "Hors de la période de rétroaction — non facturé",
-      "lineInactive": "Ligne de contrat inactive — non facturé"
+      "outsideLookback": "Hors de la période de rétroaction — non facturé"
+    },
+    "inactiveLineWork": {
+      "title": "Non facturé : travail sur des lignes de contrat inactives",
+      "description": "Ce temps et cette utilisation approuvés n'ont jamais été facturés, et leur ligne de contrat a été supprimée ou désactivée. Aucune facture ne les inclura tant que la ligne est inactive.",
+      "columns": {
+        "contractLine": "Ligne de contrat",
+        "quantity": "Quantité"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Profil de facturation — {{client}}, facture {{index}}",

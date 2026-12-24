@@ -339,8 +339,16 @@
         "status": "Status"
       },
       "nextInvoice": "Faktureras på nästa faktura",
-      "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte",
-      "lineInactive": "Avtalsraden är inaktiv — faktureras inte"
+      "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte"
+    },
+    "inactiveLineWork": {
+      "title": "Inte fakturerat: arbete på inaktiva avtalsrader",
+      "description": "Den här godkända tiden och förbrukningen har aldrig fakturerats, och avtalsraden har tagits bort eller inaktiverats. Ingen faktura tar med dem så länge raden är inaktiv.",
+      "columns": {
+        "contractLine": "Avtalsrad",
+        "quantity": "Antal"
+      },
+      "hours": "{{hours}} tim"
     },
     "billingProfile": {
       "label": "Faktureringsprofil — {{client}}, faktura {{index}}",

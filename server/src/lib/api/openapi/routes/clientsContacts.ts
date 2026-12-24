@@ -1167,7 +1167,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/client-contract-lines/{id}',
     summary: 'Unassign contract line from client',
-    description: 'A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.',
+    description: 'A contract line can be removed when it was never invoiced, or on and after the date it is invoiced through; an invoice of any status counts, so delete a draft first to remove a line it bills. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientContractLineIdParam },

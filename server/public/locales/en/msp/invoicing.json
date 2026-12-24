@@ -339,8 +339,16 @@
         "status": "Status"
       },
       "nextInvoice": "Bills on next invoice",
-      "outsideLookback": "Outside lookback — not billed",
-      "lineInactive": "Contract line inactive — not billed"
+      "outsideLookback": "Outside lookback — not billed"
+    },
+    "inactiveLineWork": {
+      "title": "Not billed: work on inactive contract lines",
+      "description": "This approved time and usage was never invoiced, and its contract line was removed or deactivated. No invoice will include it while the line is inactive.",
+      "columns": {
+        "contractLine": "Contract line",
+        "quantity": "Quantity"
+      },
+      "hours": "{{hours}} h"
     },
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
