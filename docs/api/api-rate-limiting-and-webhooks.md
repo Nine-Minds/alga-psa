@@ -492,6 +492,13 @@ Project webhooks fire for both project-level and project-task lifecycle changes:
 - `project.task.status_changed`
 - `project.task.assigned`
 - `project.task.completed`
+- `project.task.unassigned`
+- `project.task.deleted`
+- `project.task.comment.added`
+- `project.task.comment.updated`
+- `project.task.comment.deleted`
+
+Task events fire for every way a task can change: the project screens, My Activities, the REST API, workflow steps, inbound webhooks, imports and templates, and side effects such as deleting a status, a phase or a project. One write can produce several events: moving a task to another status sends `project.task.updated` (with `changes`) and `project.task.status_changed`, plus `project.task.completed` when the new status is closed. Changing only the order of tasks inside a status sends nothing.
 
 ### Payload Allowlist and Correlation Keys
 
@@ -501,6 +508,8 @@ Two keys are always retained regardless of the allowlist:
 
 - `project_id` — present on every project-family delivery.
 - `task_id` — additionally retained on every `project.task.*` delivery.
+
+Comment events also carry `comment` and `comment_id`; both can be left out through the allowlist.
 
 The supported allowlist values are documented inline in `payload_fields` on the `POST /api/v1/webhooks` request schema (and in the source of truth at `server/src/lib/webhooks/payloadFields.ts`).
 
@@ -755,6 +764,89 @@ See the project-task [Delivery Envelope](#delivery-envelope-1) example above.
   }
 }
 ```
+
+#### `project.task.unassigned`
+
+Fires when a task is left with nobody assigned. `previous_assigned_to` is the user or team that had it.
+
+```json
+{
+  "event_id": "abc12300-aaaa-bbbb-cccc-900000000000",
+  "event_type": "project.task.unassigned",
+  "occurred_at": "2026-05-19T17:00:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "project_id": "33333333-3333-3333-3333-333333333333",
+    "task_id": "99999999-9999-9999-9999-999999999999",
+    "task_name": "Inventory legacy mailboxes",
+    "assigned_to": null,
+    "assigned_to_name": null,
+    "previous_assigned_to": "88888888-8888-8888-8888-888888888888",
+    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "tags": ["onboarding"]
+  }
+}
+```
+
+#### `project.task.deleted`
+
+Carries the task as it was just before it was deleted, in the project-task envelope. `tags` is left out, because the tags are removed with the task, and `url` points at the project. Deleting a phase or a project sends one event per task.
+
+```json
+{
+  "event_id": "abc12300-aaaa-bbbb-cccc-a00000000000",
+  "event_type": "project.task.deleted",
+  "occurred_at": "2026-05-20T08:00:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "project_id": "33333333-3333-3333-3333-333333333333",
+    "project_name": "Acme Onboarding",
+    "task_id": "99999999-9999-9999-9999-999999999999",
+    "phase_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    "phase_name": "Discovery",
+    "task_name": "Inventory legacy mailboxes",
+    "status_name": "In Progress",
+    "is_closed": false,
+    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333"
+  }
+}
+```
+
+#### `project.task.comment.added` and `project.task.comment.updated`
+
+The project-task envelope plus the comment. `text` is Markdown.
+
+```json
+{
+  "event_id": "abc12300-aaaa-bbbb-cccc-b00000000000",
+  "event_type": "project.task.comment.added",
+  "occurred_at": "2026-05-20T09:00:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "project_id": "33333333-3333-3333-3333-333333333333",
+    "task_id": "99999999-9999-9999-9999-999999999999",
+    "task_name": "Inventory legacy mailboxes",
+    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "comment_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+    "comment": {
+      "comment_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+      "thread_id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+      "parent_comment_id": null,
+      "author_user_id": "88888888-8888-8888-8888-888888888888",
+      "author_name": "Pat Lee",
+      "text": "Mailbox list is **complete**.",
+      "created_at": "2026-05-20T09:00:00.000Z",
+      "updated_at": null
+    }
+  }
+}
+```
+
+Task comments are internal notes; subscribe only endpoints that may read them. In a co-managed workspace, a comment is delivered only when its thread is explicitly shared; comments from private threads are never sent.
+
+#### `project.task.comment.deleted`
+
+Same envelope; `comment` holds only `comment_id`, `thread_id` and `parent_comment_id`.
 
 ## Client, Contact, and Client Location Webhooks
 
@@ -1027,7 +1119,7 @@ Comparisons never coerce types; a mismatch fails rather than guessing. The reque
 
 Tag lookups are lazy: a webhook without a `tags` filter never pays for one, and ticket and project-task deliveries reuse the tag set already in the payload.
 
-A deletion event (`ticket.deleted`, `client.deleted`, and the `client.deleted` a merge emits for the source client) never matches a `tags` filter: the record's tags are gone by the time the event is delivered.
+A deletion event (`ticket.deleted`, `project.task.deleted`, `client.deleted`, and the `client.deleted` a merge emits for the source client) never matches a `tags` filter: the record's tags are gone by the time the event is delivered.
 
 #### Editing a filtered webhook in the UI
 
