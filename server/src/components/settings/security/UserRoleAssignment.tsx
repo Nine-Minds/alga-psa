@@ -3,13 +3,14 @@
 // Auth-owned user role assignment UI.
 
 import { useState, useEffect, useMemo } from 'react';
-import { Flex, Text } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { assignRoleToUser, removeRoleFromUser, getRoles } from '@alga-psa/users/lib/roleActions';
 import { getUserRoles, getUserRolesBatch } from '@alga-psa/auth/actions/policyActions';
+import { isManagedRole } from '@alga-psa/auth/lib/managedRoles';
+import { ManagedRoleBadge } from '@alga-psa/auth/components/settings/policy/ManagedRoleNotice';
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import type { IRole, IUserWithRoles } from '@alga-psa/types';
@@ -164,12 +165,12 @@ export default function UserRoleAssignment() {
       render: (_, record) => {
         const displayName = `${record.first_name || ''} ${record.last_name || ''}`.trim()
           || record.username
-          || t('security.userRoles.unnamedUser', { defaultValue: 'Unnamed User' });
+          || t('security.userRoles.unnamedUser', { defaultValue: 'Unnamed user' });
         return (
           <div className="flex items-center gap-2">
             <span>{displayName}</span>
             {record.is_inactive && (
-              <span className="text-xs text-gray-500">{t('security.userRoles.inactiveTag')}</span>
+              <span className="text-xs text-[rgb(var(--color-text-500))]">{t('security.userRoles.inactiveTag')}</span>
             )}
           </div>
         );
@@ -199,8 +200,17 @@ export default function UserRoleAssignment() {
         // would leave the user with no role at all.
         const isOnlyRole = (userRoles[userId] || []).length === 1;
         return (
-          <Flex gap="2" wrap="wrap">
+          <div className="flex gap-2 flex-wrap">
             {roles.map((role) => {
+              // A capability-owned role is shown read-only; only its owner removes it.
+              if (isManagedRole(role)) {
+                return (
+                  <span key={role.role_id} className="flex items-center gap-2 text-sm">
+                    {role.role_name}
+                    <ManagedRoleBadge role={role} />
+                  </span>
+                );
+              }
               const removeButton = (
                 <Button
                   id={`remove-role-${userId}-${role.role_id}-btn`}
@@ -229,7 +239,7 @@ export default function UserRoleAssignment() {
                 )
                 : removeButton;
             })}
-          </Flex>
+          </div>
         );
       },
     },
@@ -265,8 +275,8 @@ export default function UserRoleAssignment() {
         </div>
       </CardHeader>
       <CardContent>
-        <Flex direction="column" gap="4">
-          <div className="flex items-end gap-3 p-4 bg-gray-50 rounded-lg">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-end gap-3 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
             <UserPicker
               value={selectedUser}
               onValueChange={setSelectedUser}
@@ -295,11 +305,11 @@ export default function UserRoleAssignment() {
           </div>
 
           {filteredUsers.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[rgb(var(--color-text-500))]">
               {t('security.userRoles.emptyState.noUsers', {
                 type: viewMode === 'msp'
                   ? t('security.userRoles.viewSwitcher.msp', { defaultValue: 'MSP' })
-                  : t('security.userRoles.viewSwitcher.clientPortal', { defaultValue: 'Client Portal' }),
+                  : t('security.userRoles.viewSwitcher.clientPortal', { defaultValue: 'Client portal' }),
               })}
               {!showInactiveUsers && ` ${t('security.userRoles.emptyState.inactiveHidden')}`}
             </div>
@@ -312,7 +322,7 @@ export default function UserRoleAssignment() {
               pageSize={999} // Show all users
             />
           )}
-        </Flex>
+        </div>
       </CardContent>
     </Card>
   );

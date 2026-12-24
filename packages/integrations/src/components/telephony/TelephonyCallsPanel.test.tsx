@@ -6,9 +6,10 @@ import userEvent from '@testing-library/user-event';
 import type { TelephonyCallSummary, TelephonyOverview } from '../../actions/integrations/telephonyActions';
 
 const mocks = vi.hoisted(() => ({
+  locale: 'en',
   getOverview: vi.fn(),
+  listChats: vi.fn(async () => ({ success: true, chats: [] as any[] })),
   resolveCall: vi.fn(async () => ({ success: true })),
-  listTargets: vi.fn(async () => ({ success: true, targets: [] as any[] })),
   listLinkableTickets: vi.fn(async () => ({ success: true, tickets: [] as any[] })),
   linkToTicket: vi.fn(async () => ({ success: true })),
   createTicket: vi.fn(async () => ({ success: true })),
@@ -17,20 +18,20 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../actions/integrations/telephonyActions', () => ({
   getTelephonyOverview: mocks.getOverview,
   resolveTelephonyCall: mocks.resolveCall,
-  listTelephonyResolutionTargets: mocks.listTargets,
   listTelephonyLinkableTickets: mocks.listLinkableTickets,
   linkTelephonyCallToTicket: mocks.linkToTicket,
   createTicketFromTelephonyCall: mocks.createTicket,
-  listTelephonyChats: vi.fn(async () => ({ success: true, chats: [] })),
+  listTelephonyChats: mocks.listChats,
   resolveTelephonyChat: vi.fn(async () => ({ success: true })),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }), useFormatters: () => ({ locale: 'en' }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ locale: mocks.locale }) };
 });
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ id, clients, onSelect, placeholder, disabled }: any) => (
+  // The real picker searches on the server through the shell's searcher; this stand-in offers one client.
+  ClientPicker: ({ id, onSelect, placeholder, disabled }: any) => (
     <select
       id={`${id}-trigger`}
       aria-label={placeholder}
@@ -39,9 +40,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
       onChange={(event) => onSelect(event.target.value || null)}
     >
       <option value="">{placeholder}</option>
-      {clients.map((client: any) => (
-        <option key={client.client_id} value={client.client_id}>{client.client_name}</option>
-      ))}
+      <option value="client-7">Emerald City</option>
     </select>
   ),
 }));
@@ -77,6 +76,9 @@ function operatorOverview(overrides: Partial<TelephonyOverview> = {}): Telephony
     available: true,
     canManage: false,
     canResolve: true,
+    canReadQueue: true,
+    canCreateCallTicket: true,
+    canLinkCallTicket: true,
     providers: [],
     recentCalls: [call()],
     unresolvedCalls: [
@@ -101,9 +103,27 @@ function operatorOverview(overrides: Partial<TelephonyOverview> = {}): Telephony
 describe('TelephonyCallsPanel', () => {
   beforeEach(() => {
     cleanup();
+    mocks.locale = 'en';
     vi.clearAllMocks();
-    mocks.listTargets.mockResolvedValue({ success: true, targets: [] });
     mocks.resolveCall.mockResolvedValue({ success: true });
+  });
+
+  it('uses the viewer locale for call durations', async () => {
+    mocks.locale = 'de';
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    render(<TelephonyCallsPanel />);
+    expect(await screen.findByText('3 Min. 30 Sek.')).toBeTruthy();
+  });
+
+  it.each([
+    ['The interaction does not match this call.', 'partyMismatch'],
+    ['This call is already linked to a ticket.', 'alreadyLinked'],
+  ])('translates the link refusal "%s"', async (error, key) => {
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    mocks.listLinkableTickets.mockResolvedValueOnce({ success: false, error, tickets: [] } as any);
+    render(<TelephonyCallsPanel />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Link to ticket' }));
+    expect(await screen.findByText(`integrations.telephony.callsPanel.errors.${key}`)).toBeTruthy();
   });
 
   it('the operational panel lists recent calls and the attribution queue', async () => {
@@ -117,6 +137,54 @@ describe('TelephonyCallsPanel', () => {
     expect(screen.getByText('Dorothy Gale')).toBeTruthy();
     expect(screen.getByText('Calls needing attribution')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Assign to Toto' })).toBeTruthy();
+  });
+
+  it.each([true, false])('distinguishes an empty queue from a restricted queue (read=%s)', async canReadQueue => {
+    mocks.getOverview.mockResolvedValue(operatorOverview({ canReadQueue, canResolve: false, unresolvedCalls: [] }));
+    render(<TelephonyCallsPanel />);
+    await screen.findByText('Calls needing attribution');
+    expect(Boolean(screen.queryByText('Every captured call is attributed.'))).toBe(canReadQueue);
+    expect(Boolean(screen.queryByText('You do not have permission to view calls needing attribution.'))).toBe(!canReadQueue);
+  });
+
+  it('keeps chat assignment available without unrestricted call queue access', async () => {
+    mocks.listChats.mockResolvedValueOnce({ success: true, chats: [{
+      chatRecordId: 'chat', matchStatus: 'unmatched', partyName: 'Lion', candidates: [],
+    }] });
+    render(<TelephonyCallsPanel initialOverview={operatorOverview({
+      canReadQueue: false, canResolve: false, canResolveChats: true, unresolvedCalls: [],
+    })} />);
+    const picker = await screen.findByRole('combobox');
+    expect(picker.hasAttribute('disabled')).toBe(false);
+  });
+
+  it.each([[true, false], [false, true], [false, false]])('honors ticket creation and link permissions (%s, %s)',
+    (canCreateCallTicket, canLinkCallTicket) => {
+      render(<TelephonyCallsPanel initialOverview={operatorOverview({ canCreateCallTicket, canLinkCallTicket })} />);
+      expect(Boolean(screen.queryByText('Create ticket'))).toBe(canCreateCallTicket);
+      expect(Boolean(screen.queryByText('Link to ticket'))).toBe(canLinkCallTicket);
+    });
+
+  it('hides ticket mutations when the linked ticket cannot be shown', () => {
+    render(<TelephonyCallsPanel initialOverview={operatorOverview({ recentCalls: [call({ hasTicket: true })] })} />);
+    expect(screen.queryByText('Create ticket')).toBeNull();
+    expect(screen.queryByText('Link to ticket')).toBeNull();
+  });
+
+  it('explains how to assign a clientless contact', async () => {
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    mocks.resolveCall.mockResolvedValueOnce({ success: false, error: 'That contact is not associated with a client.' } as any);
+    render(<TelephonyCallsPanel />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Assign to Toto' }));
+    expect(await screen.findByText('integrations.telephony.callsPanel.errors.chooseClient')).toBeTruthy();
+  });
+
+  it('translates the ticket error code without displaying server text', async () => {
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    mocks.createTicket.mockResolvedValueOnce({ success: false, error: 'priority' } as any);
+    render(<TelephonyCallsPanel />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Create ticket' }));
+    expect(await screen.findByText('integrations.telephony.callsPanel.errors.priority')).toBeTruthy();
   });
 
   it('uses a server-loaded overview without fetching it a second time', () => {
@@ -159,14 +227,8 @@ describe('TelephonyCallsPanel', () => {
         candidates: [],
       })],
     }));
-    mocks.listTargets.mockResolvedValue({
-      success: true,
-      targets: [{ contactId: null, clientId: 'client-7', label: 'Emerald City', sublabel: null }],
-    });
-
     render(<TelephonyCallsPanel />);
 
-    await waitFor(() => expect(mocks.listTargets).toHaveBeenCalledWith({ clientsOnly: true }));
     await screen.findByRole('option', { name: 'Emerald City' });
     await userEvent.selectOptions(
       await screen.findByRole('combobox', { name: 'Assign to client…' }),

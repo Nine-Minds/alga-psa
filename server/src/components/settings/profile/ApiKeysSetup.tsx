@@ -2,13 +2,14 @@
 
 // Auth-owned API key management UI.
 
-import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -26,7 +27,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Search, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 export interface ApiKey {
   api_key_id: string;
@@ -36,30 +37,6 @@ export interface ApiKey {
   expires_at: Date | null;
   active: boolean;
 }
-
-const SearchInput = memo(({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  placeholder: string;
-}) => (
-  <div className="relative p-0.5">
-    <Input
-      id="search-api-keys"
-      type="text"
-      placeholder={placeholder}
-      className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
-      value={value}
-      onChange={onChange}
-      preserveCursor={true}
-    />
-    <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-  </div>
-));
-SearchInput.displayName = 'SearchInput';
 
 export default function ApiKeysSetup() {
   const { t } = useTranslation('msp/profile');
@@ -219,7 +196,7 @@ export default function ApiKeysSetup() {
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
-      title: t('security.apiKeys.list.columns.lastUsed', 'Last Used'),
+      title: t('security.apiKeys.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
       width: '20%',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never', 'Never'),
@@ -262,7 +239,7 @@ export default function ApiKeysSetup() {
   return (
     <div className="space-y-6">
       <Card className="p-6">
-        <h2 className="text-2xl font-semibold mb-4">{t('security.apiKeys.generate.title', 'Generate API Key')}</h2>
+        <h2 className="text-2xl font-semibold mb-4">{t('security.apiKeys.generate.title', 'Generate API key')}</h2>
         <div className="space-y-4 mb-6">
           <div>
             <Label htmlFor="api-key-description">{t('security.apiKeys.generate.description', 'Description')}</Label>
@@ -270,16 +247,16 @@ export default function ApiKeysSetup() {
               id="api-key-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={t('security.apiKeys.generate.descriptionPlaceholder', 'e.g., Development API Key')}
+              placeholder={t('security.apiKeys.generate.descriptionPlaceholder', 'e.g., Development API key')}
               className="mt-1"
             />
           </div>
           <div>
-            <Label htmlFor="api-key-expiration">{t('security.apiKeys.generate.expiration', 'Expiration Date (Optional)')}</Label>
+            <Label htmlFor="api-key-expiration">{t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}</Label>
             <DateTimePicker
               id="api-key-expiration"
-              label={t('security.apiKeys.generate.expiration', 'Expiration Date (Optional)')}
-              placeholder={t('security.apiKeys.generate.expiration', 'Expiration Date (Optional)')}
+              label={t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}
+              placeholder={t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}
               clearable
               className="mt-1"
               value={dateTimeFromString(expirationDate)}
@@ -291,15 +268,18 @@ export default function ApiKeysSetup() {
             onClick={handleCreateKey}
             disabled={!description}
           >
-            {t('security.apiKeys.generate.submit', 'Generate New API Key')}
+            {t('security.apiKeys.generate.submit', 'Generate new API key')}
           </Button>
         </div>
       </Card>
 
       <Card className="p-6">
-        <h2 className="text-2xl font-semibold mb-4">{t('security.apiKeys.list.title', 'Your API Keys')}</h2>
+        <h2 className="text-2xl font-semibold mb-4">{t('security.apiKeys.list.title', 'Your API keys')}</h2>
         <div className="flex items-center mb-4 gap-4 flex-wrap">
           <SearchInput
+            id="search-api-keys"
+            className="w-64 h-9 text-sm"
+            onClear={() => setSearchInput('')}
             value={searchInput}
             onChange={handleSearchInputChange}
             placeholder={t('security.apiKeys.list.searchPlaceholder', 'Search by description')}
@@ -313,7 +293,7 @@ export default function ApiKeysSetup() {
                 setCurrentPage(1);
               }}
               options={[
-                { value: 'all', label: t('security.apiKeys.list.filters.allStatuses', 'All Statuses') },
+                { value: 'all', label: t('security.apiKeys.list.filters.allStatuses', 'All statuses') },
                 { value: 'active', label: t('security.apiKeys.list.filters.active', 'Active') },
                 { value: 'inactive', label: t('security.apiKeys.list.filters.inactive', 'Inactive') },
               ]}
@@ -370,7 +350,7 @@ export default function ApiKeysSetup() {
       <Dialog
         isOpen={showNewKeyDialog}
         onClose={() => setShowNewKeyDialog(false)}
-        title={t('security.apiKeys.newKeyDialog.title', 'API Key Generated')}
+        title={t('security.apiKeys.newKeyDialog.title', 'API key generated')}
       >
         <DialogContent>
           <div className="space-y-4">
@@ -393,7 +373,7 @@ export default function ApiKeysSetup() {
                 }}
                 className="w-full"
               >
-                {t('security.apiKeys.newKeyDialog.copy', 'Copy to Clipboard')}
+                {t('security.apiKeys.newKeyDialog.copy', 'Copy to clipboard')}
               </Button>
               <Button
                 id="download-api-key-button"

@@ -65,9 +65,8 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) =>
 vi.mock('@/lib/eventBus', async () =>
   (await import('../../../test-utils/webhookSinkHarness')).eventBusMockFactory(state));
 
-// parseStagedMimeIntoEmailDetails drops message headers, so a staged reply never carries
-// Authentication-Results and the sender-auth gate would discard every contact match.
-// Stand in for a DKIM-aligned sender; this card does not test the gate itself.
+// The staged fixture replies carry no Authentication-Results, so the sender-auth gate would
+// discard every contact match. Stand in for a DKIM-aligned sender; this suite does not test the gate.
 vi.mock('@alga-psa/shared/lib/email/senderAuthVerification', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   allowsContactSenderAttribution: () => true,
@@ -150,7 +149,6 @@ import { WebhookService } from '../../lib/api/services/WebhookService';
 import { registerWebhookSubscriber } from '../../lib/eventBus/subscribers/webhookSubscriber';
 import { processWebhookDeliveryJob } from '../../lib/webhooks/processWebhookDeliveryJob';
 import { verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from '../../lib/webhooks/sign';
-import { clearTicketWebhookPayloadCache } from '../../lib/eventBus/subscribers/webhook/webhookTicketPayload';
 import { addClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
 import { createComment as createMspComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { createCommentFromEmail } from '@alga-psa/shared/workflow/actions/emailWorkflowActions';
@@ -336,7 +334,11 @@ describe('portal and email client replies emit ticket.response_state_changed (37
     });
 
     const messageId = `reply-${randomUUID()}@example.com`;
+    // The staged source carries its wire headers to the sender-auth gate, so the reply
+    // arrives the way a DKIM-aligned client mail does: the receiving MTA's own block.
+    const fromDomain = from.split('@')[1];
     const rawMime = Buffer.from([
+      `Authentication-Results: mx.google.com; dkim=pass header.d=${fromDomain}; spf=pass smtp.mailfrom=${fromDomain}; dmarc=pass header.from=${fromDomain}`,
       `From: Sender <${from}>`,
       'To: Support <support@example.com>',
       'Subject: Re: Client reply ticket',
@@ -461,7 +463,7 @@ describe('portal and email client replies emit ticket.response_state_changed (37
       { 'webhook-out': async () => ({ maxTokens: 1000, refillRate: 1000 / 60 }) },
     );
     stub = await startStubServer();
-    const created = await new WebhookService(undefined as any, undefined as any, undefined as any).createWebhook(
+    const created = await new WebhookService().createWebhook(
       {
         name: 'CR state hook', url: stub.url, method: 'POST',
         event_types: ['ticket.response_state_changed'],
@@ -485,7 +487,6 @@ describe('portal and email client replies emit ticket.response_state_changed (37
     state.published.length = 0;
     state.jobs.length = 0;
     authState.liveUpdates.length = 0;
-    clearTicketWebhookPayloadCache();
     await setTracking('on');
   });
 

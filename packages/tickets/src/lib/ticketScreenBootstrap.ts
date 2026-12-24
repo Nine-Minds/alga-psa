@@ -49,9 +49,20 @@ export interface TicketScreenBootstrap {
   canManageWorkflows?: boolean | null;
   /** `ticket:update`: shows the bundle Make master action. Absent/null falls back to a client fetch. */
   canUpdateTickets?: boolean | null;
+  /** `contact:create`: shows "Add new" in the contact picker on the first paint. Absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
+  /** `ticket_settings:update`: shows the checklist's Apply template picker. Absent/null falls back to a client fetch. */
+  canApplyChecklistTemplates?: boolean | null;
+  /** `time_entry:create`: shows the comment composer's "Log time". Absent/null falls back to a client fetch. */
+  canCreateTimeEntries?: boolean | null;
   teams: ITeam[] | null;
   displaySettings: { showWeekday?: boolean; responseStateTrackingEnabled?: boolean; defaultReplyInternal?: boolean } | null;
   tags: ITag[] | null;
+  /**
+   * Is the ticket on the viewer's own activities list (the personal "My group" chip)? Resolved for the
+   * first paint so the chip does not pop in above the hero form. Absent/null: the control checks on mount.
+   */
+  onMyActivityList?: boolean | null;
   streams: {
     /** Non-comment timeline entries (system/time/alert lanes). */
     timelineEntries: Promise<TicketTimelineEntry[]>;
@@ -73,6 +84,16 @@ export interface TicketScreenBootstrap {
 /** `ticket:update` right; the server action re-checks. */
 export function hasTicketUpdateAccess(permissions: readonly string[]): boolean {
   return permissions.includes('ticket:update');
+}
+
+/** Applying a checklist template by hand (`ticket_settings:update`); the server action re-checks. */
+export function hasChecklistTemplateApplyAccess(permissions: readonly string[]): boolean {
+  return permissions.includes('ticket_settings:update');
+}
+
+/** Logging time (`time_entry:create`); the server action re-checks. */
+export function hasTimeEntryCreateAccess(permissions: readonly string[]): boolean {
+  return permissions.includes('time_entry:create');
 }
 
 /** Workflow authoring rights (`workflow:manage` or `workflow:admin`); the server action re-checks. */

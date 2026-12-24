@@ -168,6 +168,11 @@ vi.mock('../TicketMaterialsCard', () => ({
   default: () => <div data-testid="ticket-materials-card" />,
 }));
 
+vi.mock('../TicketFixedFeeServicesCard', () => ({
+  __esModule: true,
+  default: () => <div data-testid="ticket-fixed-fee-services-card" />,
+}));
+
 vi.mock('../TicketWatchListCard', () => ({
   __esModule: true,
   default: () => <div data-testid="ticket-watch-list-card" />,
@@ -340,7 +345,7 @@ describe('TicketProperties (Entry layout) with the native time panel hidden', ()
   it('renders the time summary slot instead of the native time panel, with no load error', () => {
     render(<TicketProperties {...(defaultProps() as any)} hideTimeEntry timeSummarySlot={<div data-testid="effort-split" />} />);
     expect(screen.getByTestId('effort-split')).toBeTruthy();
-    expect(screen.queryByText('Add Time Entry')).toBeNull();
+    expect(screen.queryByText('Add time entry')).toBeNull();
     expect(screen.queryByText('Could not load time entries')).toBeNull();
   });
 
@@ -348,25 +353,25 @@ describe('TicketProperties (Entry layout) with the native time panel hidden', ()
     const { container } = render(
       <TicketProperties {...(defaultProps() as any)} timeSummarySlot={<div data-testid="effort-split" />} />,
     );
-    expect(screen.getByText('Add Time Entry')).toBeTruthy();
+    expect(screen.getByText('Add time entry')).toBeTruthy();
     const slot = screen.getByTestId('effort-split');
     expect(screen.getAllByTestId('effort-split')).toHaveLength(1);
     // Inside the existing Time Entry card, not a second Time card.
     expect(container.querySelector('[id$="-time-summary-card"]')).toBeNull();
     const timeEntryCard = slot.closest('[id$="-time-entry"]');
     expect(timeEntryCard).not.toBeNull();
-    expect(timeEntryCard!.textContent).toContain('Add Time Entry');
+    expect(timeEntryCard!.textContent).toContain('Add time entry');
   });
 
   it('adds nothing to the native time panel without a slot (native default)', () => {
     render(<TicketProperties {...(defaultProps() as any)} />);
-    expect(screen.getByText('Add Time Entry')).toBeTruthy();
+    expect(screen.getByText('Add time entry')).toBeTruthy();
     expect(screen.queryByTestId('effort-split')).toBeNull();
   });
 
   it('renders nothing extra when hidden without a slot (read-only shared and native defaults)', () => {
     render(<TicketProperties {...(defaultProps() as any)} hideTimeEntry />);
-    expect(screen.queryByText('Add Time Entry')).toBeNull();
+    expect(screen.queryByText('Add time entry')).toBeNull();
     expect(screen.queryByTestId('effort-split')).toBeNull();
   });
 });

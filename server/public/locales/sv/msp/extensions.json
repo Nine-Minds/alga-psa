@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Behöver du tilläggsloggar?",
-      "debugConsole": "Öppna felsökningskonsolen för Service Proxy Demo"
+      "debugConsole": "Öppna felsökningskonsolen för Service proxy demo"
     },
     "loading": {
       "extensions": "Läser in tillägg…",
@@ -39,10 +39,8 @@
     "heading": "Tilläggsinställningar",
     "notFound": "Tillägget hittades inte",
     "notFoundDescription": "Tillägget du söker finns inte eller så har du inte åtkomst till det.",
-    "backToExtensions": "Tillbaka till tillägg",
     "nameSuffix": "Inställningar för {{name}}",
     "resetToDefaults": "Återställ till standardvärden",
-    "saveChanges": "Spara ändringar",
     "confirmReset": "Är du säker på att du vill återställa alla inställningar till standardvärdena?",
     "cardTitle": "Tilläggsinställningar",
     "cardDescription": "Konfigurera inställningar för det här tillägget. Tillägget använder inställningarna för att anpassa sitt beteende.",
@@ -73,7 +71,6 @@
       "refresh": "Uppdatera",
       "empty": "Inga scheman har konfigurerats.",
       "lastStatus": " • senast: {{status}}",
-      "save": "Spara",
       "cancel": "Avbryt",
       "edit": "Redigera",
       "runNow": "Kör nu",
@@ -340,7 +337,6 @@
   "clientPortal": {
     "loadError": "Det gick inte att läsa in information om tilläggets körmiljö",
     "notFoundTitle": "Tillägget hittades inte.",
-    "backToDashboard": "Tillbaka till översikten",
     "bundleUnavailableTitle": "Tilläggspaketet är inte tillgängligt.",
     "bundleUnavailableDescription": "Tilläggspaketet saknas eller har inte laddats upp.",
     "runtimeDomainUnavailableTitle": "Domänen för tilläggets körmiljö är inte tillgänglig.",

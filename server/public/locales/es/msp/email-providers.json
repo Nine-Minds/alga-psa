@@ -111,7 +111,7 @@
     "actions": {
       "cancel": "Cancelar"
     },
-    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; Si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
+    "help": "Elija el proveedor que su organización ya utiliza. Si utiliza Google Workspace, elija Gmail; si usa Microsoft 365, elija Microsoft 365. Puede cambiar esto más adelante eliminando y reconfigurando su proveedor de correo electrónico."
   },
   "wizard": {
     "title": {
@@ -151,7 +151,7 @@
       "edit": "Editar configuración",
       "testing": "Pruebas…",
       "testConnection": "Conexión de prueba",
-      "refreshWatch": "Actualizar Pub/Sub y Ver",
+      "refreshWatch": "Actualizar Pub/Sub y ver",
       "retryRenewal": "Reintentar la renovación",
       "runDiagnostics": "Ejecutar diagnósticos de Microsoft 365",
       "reconnectOauth": "Reconectar OAuth",
@@ -217,18 +217,37 @@
     },
     "gmailWatch": {
       "expiredTitle": "Gmail ya no envía correo nuevo aquí",
-      "expiredDescription": "La vigilancia de Gmail para {{mailbox}} caducó, así que Google dejó de publicar notificaciones. Los mensajes no se pierden: permanecen en el buzón. Use Actualizar Pub/Sub y Ver para reanudar la entrega.",
+      "expiredDescription": "La vigilancia de Gmail para {{mailbox}} caducó, así que Google dejó de publicar notificaciones. Los mensajes no se pierden: permanecen en el buzón. Use Actualizar Pub/Sub y ver para reanudar la entrega.",
       "missingTitle": "La entrega push de Gmail no está registrada",
-      "missingDescription": "No hay ninguna vigilancia de Gmail registrada para {{mailbox}}, por lo que no llegará correo entrante. Use Actualizar Pub/Sub y Ver para registrar una.",
+      "missingDescription": "No hay ninguna vigilancia de Gmail registrada para {{mailbox}}, por lo que no llegará correo entrante. Use Actualizar Pub/Sub y ver para registrar una.",
       "expiringTitle": "La entrega push de Gmail caduca en menos de un día",
-      "expiringDescription": "Las vigilancias de Gmail duran siete días. Use Actualizar Pub/Sub y Ver antes de que caduque, o el correo entrante se detendrá sin más aviso."
+      "expiringDescription": "Las vigilancias de Gmail duran siete días. Use Actualizar Pub/Sub y ver antes de que caduque, o el correo entrante se detendrá sin más aviso."
+    },
+    "trustedGateway": {
+      "title": "Puerta de enlace de entrada de confianza",
+      "description": "Si una puerta de enlace de seguridad de correo reescribe los mensajes antes de que lleguen a este buzón, el servidor receptor puede dar por fallida la autenticación del remitente aunque la puerta de enlace la haya verificado. Elija cómo confiar en el veredicto de la puerta de enlace. Esto solo afecta a la asociación del remitente con un contacto del cliente; nunca se aplica a usuarios internos.",
+      "modeLabel": "Modo de confianza de la puerta de enlace",
+      "modes": {
+        "off": "Desactivado (solo el servidor de correo receptor)",
+        "arcSealed": "Verificar el sello ARC de la puerta de enlace",
+        "mtaArcPass": "Confiar en el resultado ARC del servidor de correo"
+      },
+      "idsLabel": "authserv-ids de confianza",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Separados por comas. Use el nombre que la puerta de enlace pone al inicio de su encabezado Authentication-Results (por ejemplo, mx.avanan.net). Solo se confía en las puertas de enlace que figuran aquí.",
+      "contactOnly": "Solo para la asociación de contactos. Los mensajes de direcciones que pertenecen a usuarios internos siguen verificándose únicamente por el servidor receptor.",
+      "verifies": {
+        "arcSealed": "Alga comprueba por sí mismo los sellos ARC del mensaje. Solo se confía en una puerta de enlace de la lista cuando el sello se verifica, el dominio de firma del sello es el authserv-id de la puerta de enlace o un dominio superior de este, y la puerta de enlace informa de un resultado SPF o DKIM alineado correcto.",
+        "mtaArcPass": "Alga no comprueba por sí mismo el sello ARC. Se basa en que su servidor de correo receptor informe arc=pass. Solo se confía en una puerta de enlace de la lista cuando el dominio de firma del sello es su authserv-id o un dominio superior de este, y esta informa de un resultado SPF o DKIM alineado correcto."
+      },
+      "saved": "Configuración de la puerta de enlace de confianza guardada",
+      "saveFailed": "No se pudo guardar la configuración de la puerta de enlace de confianza"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Cancelar",
-        "saving": "Guardando...",
         "updateProvider": "Proveedor de actualizaciones",
         "addProvider": "Agregar proveedor",
         "createProvider": "Crear proveedor",
@@ -389,7 +408,9 @@
         "hostRequired": "Se requiere un servidor IMAP",
         "usernameRequired": "Se requiere nombre de usuario IMAP",
         "oauthInitiateFailed": "No se pudo iniciar IMAP OAuth",
-        "senderDisplayNameInvalid": "El nombre para mostrar no puede contener comillas, corchetes angulares ni saltos de línea"
+        "senderDisplayNameInvalid": "El nombre para mostrar no puede contener comillas, corchetes angulares ni saltos de línea",
+        "trustedAuthservIdsInvalid": "Cada authserv-id debe ser un único token sin espacios, \";\" ni \"=\"",
+        "trustedAuthservIdsTooMany": "Demasiados authserv-ids"
       },
       "basic": {
         "title": "Configuraciones básicas",
@@ -413,11 +434,12 @@
         "passwordOption": "Contraseña",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nombre de usuario",
-        "password": "Contraseña / Contraseña de la aplicación",
+        "password": "Contraseña / contraseña de la aplicación",
         "passwordHelp": "Las contraseñas se almacenan de forma segura y no se mostrarán. Déjelo en blanco para conservar la contraseña existente.",
         "oauthStatus": "Estado de OAuth",
         "connected": "Conectado",
         "notConnected": "No conectado",
+        "reauthorizationRequired": "Se requiere una nueva autorización",
         "reconnectOauth": "Reconectar OAuth",
         "authorizeUrl": "Autorizar URL",
         "tokenUrl": "URL del token",
@@ -432,10 +454,13 @@
         "description": "Elija carpetas y comportamiento de procesamiento.",
         "folderFilters": "Filtros de carpeta",
         "folderFiltersPlaceholder": "Bandeja de entrada, Soporte, Tickets",
-        "active": "Activo"
+        "active": "Activo",
+        "trustedAuthservIds": "Servidores de Authentication-Results de confianza",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-ids separados por comas, por ejemplo mx.example.net. Si se deja vacío, los encabezados Authentication-Results de este buzón no son de confianza: solo se acreditan las respuestas de contactos verificadas con DKIM y la atribución a usuarios internos permanece desactivada. Indique únicamente el authserv-id de su propio MTA receptor, y solo si ese MTA elimina o sobrescribe los encabezados Authentication-Results entrantes que declaren el mismo id."
       },
       "messages": {
-        "reconnectRequired": "La configuración de OAuth ha cambiado. Vuelve a conectar el buzón para autorizarlo con la nueva configuración."
+        "reconnectRequired": "La configuración de conexión o autenticación ha cambiado. Introduce credenciales nuevas o vuelve a conectar OAuth antes de probar la conexión."
       }
     }
   },
@@ -449,7 +474,9 @@
       "boardRequired": "Se requiere tablero",
       "statusRequired": "Se requiere estado",
       "priorityRequired": "Se requiere prioridad",
-      "clientRequired": "Se requiere empresa"
+      "clientRequired": "Se requiere empresa",
+      "priorityBoardMismatch": "La prioridad guardada no es una que ofrezca este tablero, por lo que los correos electrónicos usan la prioridad predeterminada del tablero. Elija una prioridad para este tablero.",
+      "priorityMissing": "La prioridad guardada ya no existe, por lo que los correos electrónicos usan la prioridad predeterminada del tablero. Elija una prioridad para este tablero."
     },
     "fields": {
       "shortName": {
@@ -484,7 +511,7 @@
       },
       "client": {
         "label": "Cliente *",
-        "placeholder": "Seleccionar Cliente",
+        "placeholder": "Seleccionar cliente",
         "help": "Obligatorio: se utiliza como un todo cuando no se puede encontrar ningún cliente en el correo electrónico."
       },
       "category": {
@@ -543,7 +570,7 @@
       "allowStarttls": "Permitir actualización STARTTLS",
       "authenticationType": "Tipo de autenticación",
       "username": "Nombre de usuario",
-      "passwordLabel": "Contraseña / Contraseña de la aplicación",
+      "passwordLabel": "Contraseña / contraseña de la aplicación",
       "authorizeUrl": "URL de autorización",
       "tokenUrl": "URL del token",
       "oauthClientId": "ID de cliente de OAuth",
@@ -561,7 +588,10 @@
       "senderDisplayName": "Nombre del remitente",
       "senderDisplayNamePlaceholder": "p. ej., Soporte Acme",
       "senderDisplayNameHelp": "Nombre que se muestra en el encabezado De de los correos salientes de tickets (respuestas, cierres). Solo se aplica cuando este buzón coincide con la dirección de envío saliente del inquilino. Déjelo en blanco para usar el nombre del tablero del ticket.",
-      "oauthClientSecretHelp": "El secreto de cliente se almacena de forma segura y no se mostrará. Déjalo en blanco para conservar el secreto existente."
+      "oauthClientSecretHelp": "El secreto de cliente se almacena de forma segura y no se mostrará. Déjalo en blanco para conservar el secreto existente.",
+      "trustedAuthservIds": "Servidores de Authentication-Results de confianza",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-ids separados por comas, por ejemplo mx.example.net. Si se deja vacío, los encabezados Authentication-Results de este buzón no son de confianza: solo se acreditan las respuestas de contactos verificadas con DKIM y la atribución a usuarios internos permanece desactivada. Indique únicamente el authserv-id de su propio MTA receptor, y solo si ese MTA elimina o sobrescribe los encabezados Authentication-Results entrantes que declaren el mismo id."
     },
     "authOptions": {
       "password": "Contraseña",
@@ -574,6 +604,7 @@
       "statusLabel": "Estado de OAuth",
       "connected": "Conectado",
       "notConnected": "No conectado",
+      "reauthorizationRequired": "Se requiere una nueva autorización",
       "authorizing": "Autorizando...",
       "reconnect": "Reconectar OAuth"
     },
@@ -582,12 +613,11 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saving": "Guardando...",
       "updateProvider": "Actualizar proveedor",
       "createProvider": "Crear proveedor"
     },
     "messages": {
-      "reconnectRequired": "La configuración de OAuth ha cambiado. Vuelve a conectar el buzón para autorizarlo con la nueva configuración."
+      "reconnectRequired": "La configuración de conexión o autenticación ha cambiado. Introduce credenciales nuevas o vuelve a conectar OAuth antes de probar la conexión."
     }
   },
   "microsoftForm": {
@@ -662,7 +692,6 @@
       "addProvider": "Agregar proveedor",
       "manageDefaults": "Administrar valores predeterminados",
       "refreshList": "Actualizar lista",
-      "cancel": "Cancelar",
       "completeSetupSuffix": "y completar configuración",
       "settingUp": "Configurando la integración con Microsoft 365..."
     },
@@ -807,7 +836,6 @@
           "verifyCert": "Verificar el certificado del servidor",
           "verifyCertHint": "Desactive esto solo para un retransmisor de confianza en su propia red que use un certificado autofirmado."
         },
-        "savingButton": "Guardando…",
         "saveButton": "Guardar configuración SMTP",
         "test": {
           "title": "Probar correo saliente",
@@ -842,7 +870,6 @@
         "warningTitle": "Aviso",
         "errorTitle": "Corrija la dirección de remitente",
         "clearButton": "Borrar dirección de remitente",
-        "savingButton": "Guardando…",
         "saveButton": "Guardar dirección de remitente"
       },
       "microsoft": {
@@ -1027,7 +1054,6 @@
       "onNoMatch": "Si ningún cliente coincide",
       "pattern": "Patrón (el grupo de captura 1 es el nombre del cliente)",
       "regexPlaceholder": "Expresión regular",
-      "saving": "Guardando…",
       "startDelimiter": "Delimitador inicial",
       "update": "Actualizar regla",
       "valuePlaceholder": "Valor",
@@ -1084,6 +1110,7 @@
       "noClient": "Ningún cliente coincidió",
       "outcome": {
         "assignClient": "Ticket asignado al cliente \"{{client}}\"",
+        "matchedClient": "el cliente coincidente",
         "fallback": "Ningún cliente coincidió: el ticket se enrutó al destino alternativo",
         "none": "La regla no se resolvió: continúa el procesamiento normal",
         "setDestination": "Ticket enrutado al destino seleccionado",
@@ -1129,7 +1156,8 @@
       "ticketingFromDomainMismatch": "La dirección de remitente de tickets debe usar el dominio de envío configurado",
       "refreshFailed": "No se pudieron recuperar los ajustes actualizados",
       "updateFailed": "No se pudieron actualizar los ajustes de correo electrónico",
-      "mailboxesLoadFailed": "No se pudieron cargar los buzones de Microsoft 365"
+      "mailboxesLoadFailed": "No se pudieron cargar los buzones de Microsoft 365",
+      "secretRequiredAfterConnectionChange": "Vuelva a introducir la contraseña de {{provider}}: ha cambiado la dirección del servidor o la información de inicio de sesión."
     },
     "inboundRules": {
       "notFound": "No se encontró la regla de correo electrónico entrante",
@@ -1153,7 +1181,8 @@
       "updateFailed": "No se pudieron actualizar los valores predeterminados de tickets entrantes. Inténtelo de nuevo.",
       "locationRequiresClient": "Seleccione una empresa antes de seleccionar una ubicación",
       "locationClientMismatch": "La ubicación seleccionada no pertenece a la empresa seleccionada",
-      "referencedByProviders": "Esta configuración todavía la usan los siguientes proveedores de correo electrónico: {{providers}}. Seleccione otros valores predeterminados de tickets entrantes en esos proveedores antes de eliminarla."
+      "referencedByProviders": "Esta configuración todavía la usan los siguientes proveedores de correo electrónico: {{providers}}. Seleccione otros valores predeterminados de tickets entrantes en esos proveedores antes de eliminarla.",
+      "priorityNotValidForBoard": "La prioridad seleccionada no es válida para el tablero seleccionado"
     },
     "ticketFieldOptions": {
       "permissionDenied": "Permiso denegado: no se pueden leer las opciones de campo de ticket",
@@ -1167,5 +1196,55 @@
         "users": "No se pudieron cargar los usuarios. Inténtelo de nuevo."
       }
     }
+  },
+  "quarantine": {
+    "title": "Correo entrante en cuarentena",
+    "description": "Mensajes entrantes que fueron rechazados en lugar de agregarse a un ticket. Revíselos y descarte los que ya haya gestionado.",
+    "backToSettings": "Volver a la configuración de correo",
+    "openQueue": "Correo en cuarentena",
+    "empty": "No hay correo en cuarentena con estos filtros.",
+    "loadError": "No se pudo cargar el correo en cuarentena",
+    "dismissError": "No se pudo descartar la entrada",
+    "dismissed": "Entrada descartada",
+    "noSubject": "(sin asunto)",
+    "dismiss": "Descartar",
+    "filters": {
+      "mailbox": "Buzón",
+      "reason": "Motivo",
+      "status": "Estado",
+      "allMailboxes": "Todos los buzones",
+      "allReasons": "Todos los motivos",
+      "allStatuses": "Todos los estados",
+      "ticket": "Filtrado por un ticket",
+      "clearTicket": "Mostrar todos los tickets"
+    },
+    "status": {
+      "open": "Abierto",
+      "dismissed": "Descartado"
+    },
+    "columns": {
+      "mailbox": "Buzón",
+      "sender": "Remitente",
+      "subject": "Asunto",
+      "reason": "Motivo",
+      "ticket": "Ticket",
+      "received": "Recibido",
+      "status": "Estado",
+      "actions": "Acciones"
+    },
+    "reasons": {
+      "unauthorized_thread_header_sender": "El remitente no está en el ticket",
+      "reply_outside_sender_audience": "Respuesta fuera de la audiencia de la notificación",
+      "co_managed_token_refused": "Enlace de respuesta de gestión compartida rechazado",
+      "co_managed_token_unserved": "Hilo de gestión compartida no aceptado aquí",
+      "co_managed_sender_unauthenticated": "Remitente de gestión compartida no verificado"
+    },
+    "banner_one": "Se puso en cuarentena {{count}} correo entrante de este ticket",
+    "banner_many": "Se pusieron en cuarentena {{count}} correos entrantes de este ticket",
+    "banner_other": "Se pusieron en cuarentena {{count}} correos entrantes de este ticket",
+    "bannerLink": "Revisar correo en cuarentena",
+    "bannerAskAdmin_one": "Pida a un administrador de correo que lo revise.",
+    "bannerAskAdmin_many": "Pida a un administrador de correo que los revise.",
+    "bannerAskAdmin_other": "Pida a un administrador de correo que los revise."
   }
 }

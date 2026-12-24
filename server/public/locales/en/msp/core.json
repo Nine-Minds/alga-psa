@@ -1,12 +1,14 @@
 {
   "nav": {
     "home": "Home",
-    "userActivities": "User Activities",
+    "userActivities": "User activities",
     "tickets": "Tickets",
-    "serviceRequests": "Service Requests",
+    "serviceRequests": "Service requests",
+    "serviceRequestsManage": "Manage requests",
+    "serviceRequestsSubmit": "Submit on behalf of…",
     "surveys": "Surveys",
     "projects": "Projects",
-    "projectsAll": "All Projects",
+    "projectsAll": "All projects",
     "projectsTemplates": "Templates",
     "clients": "Clients",
     "opportunities": "Opportunities",
@@ -23,10 +25,10 @@
     "contacts": "Contacts",
     "interactions": "Interactions",
     "documents": "Documents",
-    "documentsAll": "All Documents",
-    "knowledgeBase": "Knowledge Base",
+    "documentsAll": "All documents",
+    "knowledgeBase": "Knowledge base",
     "assets": "Assets",
-    "assetsAll": "All Assets",
+    "assetsAll": "All assets",
     "assetsMaintenance": "Maintenance",
     "passwords": "Passwords",
     "inventory": {
@@ -35,29 +37,30 @@
         "overview": "Overview",
         "stock": "Stock",
         "purchasing": "Purchasing",
-        "salesFulfillment": "Sales & Fulfillment",
+        "salesFulfillment": "Sales & fulfillment",
         "analytics": "Analytics"
       }
     },
     "inventoryDashboard": "Dashboard",
     "inventoryStock": "Stock",
-    "inventoryLocations": "Stock Locations",
-    "inventoryUnits": "Stock Units",
+    "inventoryLocations": "Stock locations",
+    "inventoryUnits": "Stock units",
     "inventoryVendors": "Vendors",
-    "inventoryPurchaseOrders": "Purchase Orders",
-    "inventoryVendorBills": "Vendor Bills",
-    "inventorySalesOrders": "Sales Orders",
-    "inventoryDocumentLayouts": "Document Layouts",
+    "inventoryPurchaseOrders": "Purchase orders",
+    "inventoryVendorBills": "Vendor bills",
+    "inventorySalesOrders": "Sales orders",
+    "inventoryDocumentLayouts": "Document layouts",
     "inventoryTransfers": "Transfers",
-    "inventoryCounts": "Cycle Counts",
+    "inventoryCounts": "Cycle counts",
     "inventoryWriteOffs": "Write-offs",
     "inventoryMargin": "Margin",
-    "inventoryGhostUsage": "Ghost Usage",
+    "inventoryGhostUsage": "Ghost usage",
+    "inventoryValue": "Inventory value",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Loaners",
     "inventoryKits": "Kits",
-    "timeManagement": "Time Management",
-    "timeEntry": "Time Entry",
+    "timeManagement": "Time management",
+    "timeEntry": "Time entry",
     "approvals": "Approvals",
     "billing": {
       "label": "Billing",
@@ -66,60 +69,65 @@
         "invoicing": "Invoicing",
         "quotes": "Quotes",
         "pricing": "Pricing",
-        "trackingReports": "Tracking & Reports"
+        "trackingReports": "Tracking & reports"
       },
-      "contractTemplates": "Contract Templates",
-      "clientContracts": "Client Contracts",
+      "contractTemplates": "Contract templates",
+      "clientContracts": "Client contracts",
       "quotes": "Quotes",
-      "quoteBusinessTemplates": "Quote Templates",
-      "quoteLayouts": "Quote Layouts",
-      "contractLinePresets": "Contract Line Presets",
+      "quoteBusinessTemplates": "Quote templates",
+      "quoteLayouts": "Quote layouts",
+      "contractLinePresets": "Contract line presets",
       "invoicing": "Invoicing",
-      "invoiceLayouts": "Invoice Layouts",
-      "billingCycles": "Billing Cycles",
-      "servicePeriods": "Service Periods",
+      "invoiceLayouts": "Invoice layouts",
+      "billingCycles": "Billing cycles",
+      "servicePeriods": "Service periods",
       "credits": "Credits",
-      "serviceTypes": "Service Types",
-      "serviceCategories": "Service Categories",
+      "serviceTypes": "Service types",
+      "serviceCategories": "Service categories",
       "serviceCatalog": "Services",
       "products": "Products",
       "taxRates": "Tax",
-      "usageTracking": "Usage Tracking",
+      "usageTracking": "Usage tracking",
       "reports": "Reports",
-      "accountingExports": "Accounting Exports"
+      "accountingExports": "Accounting exports",
+      "payments": "Payments",
+      "marketplaceIssues": "Issue queue"
     },
     "schedule": "Schedule",
-    "technicianDispatch": "Technician Dispatch",
+    "technicianDispatch": "Technician dispatch",
     "automationHub": "Workflows",
     "workflows": "Workflows",
-    "controlPanel": "Control Panel",
-    "workflowEditor": "Workflow Editor",
+    "controlPanel": "Control panel",
+    "workflowEditor": "Workflow editor",
     "runs": "Runs",
     "events": "Events",
-    "deadLetter": "Dead Letter",
-    "systemMonitor": "System Monitor",
-    "systemMonitoring": "System Monitoring",
-    "jobMonitoring": "Job Monitoring",
+    "deadLetter": "Dead letter",
+    "systemMonitor": "System monitor",
+    "systemMonitoring": "System monitoring",
+    "jobMonitoring": "Job monitoring",
     "jobs": "Jobs",
-    "emailLogs": "Email Logs",
+    "emailLogs": "Email logs",
     "extensions": "Extensions",
-    "ticketsAll": "All Tickets",
-    "ticketsRecurring": "Recurring Tickets",
-    "ticketsTemplates": "Ticket Templates",
+    "ticketsAll": "All tickets",
+    "ticketsRecurring": "Recurring tickets",
+    "ticketsTemplates": "Ticket templates",
     "assetsCustody": "Equipment in custody",
-    "ticketsCannedResponses": "Canned Responses",
-    "ticketsCustomer": "Customer Tickets",
+    "assetsLicenses": "Licenses",
+    "assetsCheckouts": "Checkouts",
+    "ticketsCannedResponses": "Canned responses",
+    "ticketsCustomer": "Customer tickets",
     "profile": "Profile",
     "signOut": "Sign out",
     "coManaged": "Co-managed IT",
     "coManagedArchive": "Co-managed archive",
+    "coManagedSla": "SLA priority mappings",
+    "coManagedExport": "Export workspace",
     "coManagedAdministration": "Access & administration",
     "assetsAudits": "Site audits"
   },
   "marketing": {
     "dialogs": {
       "cancel": "Cancel",
-      "save": "Save",
       "create": "Create"
     },
     "actions": {
@@ -463,32 +471,32 @@
     "boundary": {
       "disabledTitle": "Marketing is not enabled",
       "disabledDescription": "The marketing module is not enabled for this account.",
-      "permissionTitle": "No access to Marketing",
+      "permissionTitle": "No access to marketing",
       "permissionDescription": "You do not have permission to view marketing. Ask an administrator for the marketing read permission.",
       "backToDashboard": "Go to dashboard"
     }
   },
   "sidebar": {
-    "backToMain": "Back to Main",
+    "backToMain": "Back to main",
     "searchPlaceholder": "Search",
     "settings": "Settings",
     "support": "Support",
     "goToDashboard": "Go to dashboard",
-    "logoAlt": "AlgaPSA Logo",
+    "logoAlt": "AlgaPSA logo",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
     "collapseSection": "Collapse {{section}}",
     "expandSection": "Expand {{section}}",
-    "appLogoAlt": "{{appName}} Logo",
+    "appLogoAlt": "{{appName}} logo",
     "poweredBy": "Powered by"
   },
   "settings": {
     "sections": {
-      "organizationAccess": "Organization & Access",
-      "workManagement": "Work Management",
-      "timeBilling": "Time & Billing",
+      "organizationAccess": "Organization & access",
+      "workManagement": "Work management",
+      "timeBilling": "Time & billing",
       "communication": "Communication",
-      "dataIntegration": "Data & Integration",
+      "dataIntegration": "Data & integration",
       "experimental": "Experimental"
     },
     "tabs": {
@@ -497,7 +505,7 @@
       "teams": "Teams",
       "language": "Language",
       "appearance": "Appearance",
-      "clientPortal": "Client Portal",
+      "clientPortal": "Client portal",
       "license": "License",
       "ticketing": "Ticketing",
       "sla": "SLA",
@@ -506,21 +514,21 @@
       "interactions": "Interactions",
       "opportunities": "Opportunities",
       "notifications": "Notifications",
-      "timeEntry": "Time Entry",
+      "timeEntry": "Time entry",
       "billing": "Billing",
       "secrets": "Secrets",
-      "importExport": "Import/Export",
+      "importExport": "Import/export",
       "email": "Email",
       "integrations": "Integrations",
       "extensions": "Extensions",
-      "experimentalFeatures": "Experimental Features",
+      "experimentalFeatures": "Experimental features",
       "profile": "Profile",
       "security": "Security",
       "tags": "Tags"
     }
   },
   "dashboard": {
-    "onboardingWizard": "Onboarding Wizard"
+    "onboardingWizard": "Onboarding wizard"
   },
   "header": {
     "userFallback": "User",
@@ -531,11 +539,11 @@
     "quickAsk": {
       "ariaLabel": "Ask AI about this workflow",
       "title": "Ask AI",
-      "shortcutHint": "Open Quick Ask for workflow guidance"
+      "shortcutHint": "Open Quick ask for workflow guidance"
     },
     "quickCreate": {
       "ariaLabel": "Open quick create",
-      "title": "Quick Create",
+      "title": "Quick create",
       "heading": "Create",
       "options": {
         "opportunity": {
@@ -569,6 +577,10 @@
         "product": {
           "label": "Product",
           "description": "Add a new product to your catalog"
+        },
+        "serviceRequest": {
+          "label": "Service request",
+          "description": "Submit a service request for a client contact"
         }
       }
     },
@@ -576,7 +588,7 @@
       "ariaLabel": "Resources and help",
       "title": "Resources",
       "documentation": "Documentation",
-      "support": "Contact Support",
+      "support": "Contact support",
       "submitTicket": "Submit a ticket to Nine Minds"
     },
     "supportDialog": {
@@ -594,6 +606,7 @@
       "descriptionPlaceholder": "Include what you expected, what happened, and any client or invoice involved.",
       "replyTo": "Replies go to {{email}}",
       "success": "Sent to Nine Minds support. Replies go to {{email}}.",
+      "successWithTicket": "Sent to Nine Minds support as ticket {{ticketNumber}}. Replies go to {{email}}.",
       "submit": "Send to Nine Minds",
       "sending": "Sending…",
       "cancel": "Cancel",
@@ -608,15 +621,14 @@
     },
     "jobs": {
       "ariaLabel": "View background job activity",
-      "title": "Background Jobs",
+      "title": "Background jobs",
       "description": "Track imports, automation runs, and scheduled work.",
       "active": "Active jobs",
       "queued": "Queued jobs",
       "failedLast24h": "Failed last 24h",
-      "openJobCenter": "Open Job Center"
+      "openJobCenter": "Open job center"
     },
     "breadcrumb": {
-      "label": "Breadcrumb",
       "dashboard": "Dashboard",
       "home": "Home"
     },
@@ -665,14 +677,14 @@
     "trial": {
       "dayLeft": "1 day left",
       "daysLeft": "{{count}} days left",
-      "stripeTrial": "{{tier}} Trial: {{daysLabel}}"
+      "stripeTrial": "{{tier}} trial: {{daysLabel}}"
     },
     "paymentFailed": {
       "message": "Payment failed — Update payment method",
       "portalError": "Failed to open billing portal"
     },
     "platformNotification": {
-      "learnMore": "Learn More",
+      "learnMore": "Learn more",
       "dismiss": "Dismiss notification"
     },
     "integrationHealth": {
@@ -715,10 +727,10 @@
       "loadServiceTypes": "Failed to load service types"
     },
     "dialogTitles": {
-      "contact": "Add New Contact",
-      "opportunity": "New Opportunity",
-      "project": "Add New Project",
-      "service": "Add New Service"
+      "contact": "Add new contact",
+      "opportunity": "New opportunity",
+      "project": "Add new project",
+      "service": "Add new service"
     }
   },
   "rightSidebar": {
@@ -835,17 +847,17 @@
   },
   "chatContext": {
     "screens": {
-      "portal": "MSP Portal",
+      "portal": "MSP portal",
       "dashboard": "Dashboard",
-      "ticketDetails": "Ticket Details",
+      "ticketDetails": "Ticket details",
       "tickets": "Tickets",
-      "projectDetails": "Project Details",
+      "projectDetails": "Project details",
       "projects": "Projects",
-      "clientDetails": "Client Details",
+      "clientDetails": "Client details",
       "clients": "Clients",
-      "contactDetails": "Contact Details",
+      "contactDetails": "Contact details",
       "contacts": "Contacts",
-      "assetDetails": "Asset Details",
+      "assetDetails": "Asset details",
       "assets": "Assets",
       "billing": "Billing",
       "settings": "Settings",
@@ -855,8 +867,8 @@
   },
   "chat": {
     "page": {
-      "title": "Pro Feature",
-      "description": "AI Chat features require Pro. Please upgrade to access this feature."
+      "title": "Pro feature",
+      "description": "AI chat features require Pro. Please upgrade to access this feature."
     },
     "messages": {
       "proRequired": "Message features require Pro."
@@ -869,5 +881,119 @@
     "loading": "Loading workspace…",
     "navigation": "Customer workspace",
     "passwordError": "Unable to check password status. Please reload this page."
+  },
+  "telephony": {
+    "incomingCall": {
+      "types": {
+        "Call": "Call",
+        "Email": "Email",
+        "Meeting": "Meeting",
+        "Note": "Note",
+        "General": "General",
+        "Chat": "Chat",
+        "OnlineMeeting": "Online meeting",
+        "MarketingPostPublished": "Marketing: Post published",
+        "MarketingEmailSent": "Marketing: Email sent",
+        "MarketingEmailOpened": "Marketing: Email opened",
+        "MarketingEmailClicked": "Marketing: Email clicked",
+        "MarketingFormSubmitted": "Marketing: Form submitted"
+      },
+      "title": "Incoming call",
+      "unknownCaller": "Unknown caller",
+      "noNumber": "No caller ID",
+      "extension": "Ringing extension {{dn}}",
+      "openTickets": "Open tickets",
+      "recentInteractions": "Recent interactions",
+      "openContact": "Open contact",
+      "openClient": "Open client",
+      "newTicket": "New ticket",
+      "createContact": "Create contact",
+      "dismiss": "Dismiss",
+      "answer": "Answer",
+      "answerFailed": "The PBX could not answer the call",
+      "onCall": "On call",
+      "callEnded": "Call ended",
+      "collapse": "Collapse call card",
+      "expand": "Expand call card",
+      "notesLabel": "Call notes",
+      "notesPlaceholder": "What is the caller asking for?",
+      "discardNotes": "Discard notes and close",
+      "discardNotesWarning": "Closing this card will discard the notes you typed. Press Dismiss again to confirm.",
+      "restrictedCaller": "Caller cannot be shown",
+      "restrictedCallerHint": "This number belongs to a client you do not have access to. Search for the right record or ask a colleague to take it.",
+      "ambiguousHint": "This number belongs to more than one record. Who is calling?",
+      "unnamedCandidate": "Unnamed record",
+      "notThisPerson": "Not this person?",
+      "searchLabel": "Find a contact, client or ticket",
+      "searchPlaceholder": "Name, client or ticket",
+      "searching": "Searching",
+      "searchResultCount": "{{count}} results",
+      "saveNumberToContact": "Save this number to the contact",
+      "saveNumberFailed": "That number could not be saved",
+      "numberSaved": "Number saved to the contact",
+      "linkToTicket": "Log this call here",
+      "linked": "Call logged on the ticket",
+      "linkFailed": "The call could not be logged there",
+      "pickPartyFailed": "That record could not be opened",
+      "interactionDialogTitle": "Interaction",
+      "interactionType": "Type",
+      "interactionDate": "When",
+      "interactionNotes": "Notes",
+      "interactionOpenTicket": "Open ticket",
+      "errors": {
+        "noContactPermission": "You do not have permission to read contacts.",
+        "contactUnavailable": "That contact is not available to you.",
+        "clientUnavailable": "That client is not available to you.",
+        "pickParty": "Pick a contact or a client for this call.",
+        "badNumber": "That is not a phone number we can store.",
+        "noTicketUpdatePermission": "You do not have permission to update tickets.",
+        "ticketUnavailable": "That ticket is not available to you.",
+        "ticketOtherClient": "That ticket does not belong to the client this call is attributed to.",
+        "interactionUnavailable": "That interaction could not be opened."
+      }
+    },
+    "quickCall": {
+      "heading": "Log this call",
+      "unknownCaller": "Unknown caller",
+      "defaultTitle": "Call with {{name}}",
+      "defaultTitleNoName": "Phone call",
+      "title": "Title",
+      "description": "What happened on the call",
+      "board": "Board",
+      "status": "Status",
+      "priority": "Priority",
+      "assignedTo": "Assigned to",
+      "timeMinutes": "Time to log (minutes)",
+      "timeFromCall": "Prefilled from the call. Set 0 to log nothing.",
+      "saveAndClose": "Save and close",
+      "saveFailed": "The call could not be saved.",
+      "ticketExists": "Ticket {{number}} is saved — press Save to finish the rest.",
+      "callNotLinked": "The ticket was saved. The call is not linked to it because the call belongs to another client.",
+      "alreadyTicketed": "This call already has a ticket. Your notes and time will be added to it.",
+      "signInRequired": "Sign in to log this call.",
+      "noTicketPermission": "You do not have permission to create tickets.",
+      "restricted": "This number belongs to a client you do not have access to. Search for the right record or ask a colleague to take it.",
+      "contactWithoutClient": "{{name}} is not linked to a client. Choose the client to log this call against.",
+      "anonymous": "The caller withheld their number.",
+      "noNumber": "No number came through with this link.",
+      "badNumber": "That number could not be read. Find the caller below.",
+      "ambiguous": "More than one record shares this number. Who is calling?",
+      "unmatched": "We do not recognise this number. Find the caller below.",
+      "searchLabel": "Find a contact or client",
+      "searchPlaceholder": "Name or client",
+      "timeService": "Service for the time entry",
+      "serviceRequired": "Choose a service for the time you are logging, or set the minutes to 0.",
+      "errors": {
+        "noTicketPermission": "You do not have permission to create tickets.",
+        "claimElsewhere": "This call is being handled elsewhere. Reload the call and try again.",
+        "ticketUnavailable": "That ticket is no longer available to you.",
+        "partyUnavailable": "That contact or client is not available to you.",
+        "ticketNotCreated": "The ticket could not be created.",
+        "noTimePermission": "You do not have permission to log time. The ticket was saved without a time entry.",
+        "noTimePeriod": "No time period covers {{date}}. The ticket was saved without a time entry.",
+        "timeNotLogged": "The ticket was saved, but the time could not be logged.",
+        "notClosed": "The ticket was saved, but it could not be closed."
+      }
+    }
   }
 }

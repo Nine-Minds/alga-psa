@@ -6,7 +6,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ListFilterChips, type ListFilterChip } from './ListToolbar';
+import { ListFilterChips, ListPageHeading, type ListFilterChip } from './ListToolbar';
 
 afterEach(cleanup);
 
@@ -34,5 +34,15 @@ describe('ListFilterChips remove label', () => {
     // @ts-expect-error removeLabel is required: the toolbar owns no strings
     const incomplete: ListFilterChip = { key: 'k', label: 'L', onRemove: () => undefined };
     expect(incomplete.key).toBe('k');
+  });
+});
+
+describe('ListPageHeading', () => {
+  it('is a PageHeader with the list spacing', () => {
+    const { container } = render(<ListPageHeading title="Tickets" subtitle="All boards" actions={<button>Add</button>} />);
+    expect(container.querySelector('[data-page-header]')).toHaveClass('mb-6');
+    expect(screen.getByRole('heading', { level: 1, name: 'Tickets' })).toBeInTheDocument();
+    expect(screen.getByText('All boards')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@ import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
-import { getAppVersion } from '@alga-psa/core';
+import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -59,7 +59,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onBackToMain,
   onMenuItemClick,
   appDisplayName = 'AlgaPSA',
-  appLogoAlt = 'AlgaPSA Logo',
+  appLogoAlt = 'AlgaPSA logo',
   settingsSectionsOverride,
   billingSectionsOverride,
   extensionsSectionsOverride,
@@ -288,7 +288,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const sectionsToRender = rawSectionsToRender.map(translateSection);
   const translatedBottomMenuItems = bottomMenuItems.map(translateMenuItem);
-  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to Main' });
+  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to main' });
   // A swapped nav with no name of its own leaves the user guessing which section
   // replaced the main menu, so each sub mode states it.
   const modeTitle = isSettingsMode
@@ -353,8 +353,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <Image
                   src="/images/avatar-purple-background.png"
                   alt={t('sidebar.logoAlt', { defaultValue: appLogoAlt })}
-                  width={200}
-                  height={200}
+                  width={32}
+                  height={32}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -518,8 +518,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             <Image
               src="/images/avatar-purple-background.png"
               alt=""
-              width={200}
-              height={200}
+              width={32}
+              height={32}
               aria-hidden="true"
               className={`rounded-full object-cover ${sidebarOpen ? 'w-3.5 h-3.5' : 'w-4 h-4'}`}
             />

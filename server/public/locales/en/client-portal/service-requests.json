@@ -1,8 +1,8 @@
 {
   "catalog": {
-    "title": "Service Requests",
+    "title": "Service requests",
     "description": "Submit a structured request and we'll take care of the rest.",
-    "myRequests": "My Requests",
+    "myRequests": "My requests",
     "empty": "No request services are currently available.",
     "fallbackCategory": "Service",
     "noDescription": "No description provided",
@@ -10,20 +10,38 @@
   },
   "detail": {
     "submitted": "Request submitted",
-    "requestIdLabel": "Request ID: ",
-    "ticketIdLabel": "Ticket ID: ",
     "unableToSubmit": "Unable to submit request",
-    "formTitle": "Request Form",
+    "formTitle": "Request form",
     "noFields": "No fields configured.",
     "selectOption": "Select an option",
     "datePlaceholder": "Select date",
     "optionLabel": "Option {{index}}",
-    "submit": "Submit Request",
-    "requiredField": "This field is required."
+    "submit": "Submit request",
+    "requiredField": "This field is required.",
+    "validation": {
+      "type": "This answer is not in the expected form.",
+      "pattern": "This answer is not in the expected form.",
+      "minLength": "Use at least {{minLength}} characters.",
+      "maxLength": "Use {{maxLength}} characters or fewer.",
+      "min": "Enter {{min}} or more.",
+      "max": "Enter {{max}} or less.",
+      "minDate": "Pick {{minDate}} or later.",
+      "maxDate": "Pick {{maxDate}} or earlier.",
+      "minSelected": "Pick at least {{minSelected}}.",
+      "maxSelected": "Pick {{maxSelected}} at most.",
+      "equipment": "This item is no longer available to request."
+    },
+    "unsupportedField": "This question is not available.",
+    "equipment": {
+      "none": "Nothing is available to request.",
+      "available": "Available",
+      "unavailable": "Not available",
+      "availableCount": "{{quantity}} available"
+    }
   },
   "myRequests": {
-    "title": "My Requests",
-    "browseServices": "Browse Services",
+    "title": "My requests",
+    "browseServices": "Browse services",
     "empty": "You have not submitted any service requests yet.",
     "columns": {
       "request": "Request",
@@ -37,17 +55,15 @@
     "statuses": {
       "pending": "Pending",
       "succeeded": "Succeeded",
-      "failed": "Failed"
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     },
     "noTicket": "No ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Back to My Requests",
-    "requestIdLabel": "Request ID:",
     "statusSection": "Status",
     "submittedAt": "Submitted: {{date}}",
-    "ticketLabel": "Ticket:",
-    "submittedAnswersTitle": "Submitted Answers",
+    "submittedAnswersTitle": "Submitted answers",
     "noResponse": "No response",
     "attachmentsTitle": "Attachments",
     "noAttachments": "No attachments included.",
@@ -58,9 +74,11 @@
     "historyOperations": {
       "service_request_submission_created": "Request submitted",
       "service_request_submission_execution_succeeded": "Request processing completed",
-      "service_request_submission_execution_failed": "Request processing failed"
+      "service_request_submission_execution_failed": "Request processing failed",
+      "service_request_submission_cancelled": "Request cancelled"
     },
-    "unnamedAttachment": "Attachment"
+    "unnamedAttachment": "Attachment",
+    "lookupUnavailable": "(no longer available)"
   },
   "recent": {
     "title": "Your recent requests",
@@ -71,5 +89,12 @@
   },
   "myRequestsAll": {
     "title": "Your requests"
+  },
+  "submittedBanner": {
+    "summary": "{{requestName}}, submitted {{date}}"
+  },
+  "ticketReference": {
+    "label": "Ticket",
+    "viewTicket": "View ticket"
   }
 }

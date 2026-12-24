@@ -39,6 +39,23 @@ export { default as LicenseManagementPage } from './account/LicenseManagementPag
 
 export { default as ClientPortalLayout } from './layout/ClientPortalLayout';
 export { ClientDevicesPage } from './assets/ClientDevicesPage';
+export { ClientEquipmentPage } from './assets/ClientEquipmentPage';
+
+// Fixed portal reports; each one is off until the MSP grants its permission.
+export { default as ServiceSummaryReport } from './reports/ServiceSummaryReport';
+export { ClientReportsShell, type ClientReportsShellProps } from './reports/ClientReportsShell';
+export {
+  CLIENT_PORTAL_REPORTS,
+  clientPortalReport,
+  clientPortalReportGranted,
+  grantedClientPortalReports,
+  type ClientPortalReportAccess,
+  type ClientPortalReportEntry,
+  type ClientPortalReportKey,
+} from './reports/clientPortalReports';
+export { ClientWarrantyReport } from './reports/ClientWarrantyReport';
+export { ClientAuditReportList } from './reports/ClientAuditReportList';
+export { ClientAuditReportDetail } from './reports/ClientAuditReportDetail';
 export {
   ClientPortalPageProvider,
   useClientPortalHeader,
@@ -57,3 +74,5 @@ export { default as ClientLicensesPage } from './licenses/ClientLicensesPage';
 // Requester task thread (L4c): the app supplies the implementation, the package owns the capability gate.
 export { RequesterTaskConversationProvider, RequesterSharedTasksProvider, useRequesterSharedTaskIds } from './projects/RequesterTaskConversation';
 export type { RequesterTaskConversationProps } from './projects/RequesterTaskConversation';
+
+export { ClientCheckoutLedgerPage } from './checkouts/ClientCheckoutLedgerPage';

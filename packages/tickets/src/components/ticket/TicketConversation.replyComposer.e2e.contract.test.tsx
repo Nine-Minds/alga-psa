@@ -594,7 +594,7 @@ describe('TicketConversation threaded reply e2e contract', () => {
 
     render(<TicketConversationTabsHarness />);
 
-    expect(screen.getByRole('button', { name: 'All Comments (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All comments (2)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Client (1)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Internal (1)' })).toBeInTheDocument();
     expect(screen.getByTestId('client-root')).toBeInTheDocument();
@@ -637,14 +637,14 @@ describe('TicketConversation threaded reply e2e contract', () => {
     expect(container.querySelector('.thread-children')).toBeNull();
   });
 
-  it('T080: top-level Add Comment creates a separate root thread, not a reply', async () => {
+  it('T080: top-level Add comment creates a separate root thread, not a reply', async () => {
     const user = userEvent.setup();
     const addReplyCommentMock = vi.fn(async (..._args: Parameters<NonNullable<TicketConversationProps['onAddReplyComment']>>) => true);
     const addReplyComment: NonNullable<TicketConversationProps['onAddReplyComment']> = addReplyCommentMock;
 
     render(<StatefulTicketConversationForTopLevelAdd onReplyAttempt={addReplyComment} />);
 
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
     await user.click(document.getElementById('ticket-conversation-add-comment-btn')!);
 
     const newRoot = await screen.findByTestId('new-root');

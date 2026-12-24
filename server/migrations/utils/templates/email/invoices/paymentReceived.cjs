@@ -113,6 +113,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Pagamento recebido: fatura #{{invoice.number}}';
+SUBJECTS.af = 'Betaling ontvang: faktuur #{{invoice.number}}';
 SUBJECTS.sv = 'Betalning mottagen: faktura nr {{invoice.number}}';
 COPY.pt = {
   headerLabel: 'Pagamento recebido',
@@ -125,6 +126,18 @@ COPY.pt = {
   footer: 'Powered by AlgaPSA &middot; Mantendo as equipes alinhadas',
   textHeader: 'Pagamento recebido',
   textIntro: 'O pagamento da fatura #{{invoice.number}} foi recebido:',
+};
+COPY.af = {
+  headerLabel: 'Betaling ontvang',
+  intro: 'Betaling vir faktuur #{{invoice.number}} is ontvang.',
+  invoiceNumberLabel: 'Faktuurnommer',
+  amountPaidLabel: 'Bedrag betaal',
+  paymentDateLabel: 'Betaaldatum',
+  paymentMethodLabel: 'Betaalmetode',
+  viewButton: 'Bekyk faktuur',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Betaling ontvang',
+  textIntro: 'Betaling vir faktuur #{{invoice.number}} is ontvang:',
 };
 COPY.sv = {
   headerLabel: 'Betalning mottagen',

@@ -304,8 +304,8 @@ const fakeTrx: any = {
 
 vi.mock('@alga-psa/db', () => ({
   admitOperationalWrite: vi.fn().mockResolvedValue(undefined),
-  tenantDb: () => ({
-    table: (name: string) => new FakeBuilder(name),
+  tenantDb: (_trx: unknown, tenant: string) => ({
+    table: (name: string) => new FakeBuilder(name).where('tenant', tenant),
     tenantJoin: (builder: any, joinTable: string, left: string, right: string) =>
       builder.addJoin({ table: joinTable, left, right }),
   }),
@@ -315,8 +315,8 @@ vi.mock('@alga-psa/db', () => ({
 // default billing profile) imports tenantDb from this subpath, not the
 // barrel above, so it needs the same fake table lookup mocked here too.
 vi.mock('@alga-psa/db/tenantDb', () => ({
-  tenantDb: () => ({
-    table: (name: string) => new FakeBuilder(name),
+  tenantDb: (_trx: unknown, tenant: string) => ({
+    table: (name: string) => new FakeBuilder(name).where('tenant', tenant),
     tenantJoin: (builder: any, joinTable: string, left: string, right: string) =>
       builder.addJoin({ table: joinTable, left, right }),
   }),
@@ -331,7 +331,7 @@ vi.mock('@alga-psa/core/config/deletion', () => ({
   countLiveCoManagedSeatArrangementsForClient: vi.fn(async () => 0),
 }));
 
-import { ClientMergeBlockedError, executeClientMerge, previewClientMerge } from './clientMergeEngine';
+import { ClientMergeBlockedError, applyExternalRemaps, executeClientMerge, previewClientMerge } from './clientMergeEngine';
 
 const TENANT = 'tenant-1';
 
@@ -344,7 +344,7 @@ function seed() {
   for (const name of [
     'clients', 'tenant_companies', 'client_billing_profiles', 'contacts', 'tickets', 'projects',
     'interactions', 'assets', 'client_locations', 'client_inbound_email_domains', 'client_name_aliases',
-    'usage_tracking', 'bucket_usage', 'ticket_materials', 'project_materials', 'survey_invitations',
+    'usage_tracking', 'bucket_usage', 'ticket_materials', 'ticket_fixed_fee_services', 'project_materials', 'survey_invitations',
     'survey_responses', 'invoices', 'client_billing_cycles', 'payment_methods', 'transactions',
     'credit_tracking', 'client_tax_settings', 'client_contracts', 'contracts',
     'client_portal_visibility_groups', 'billing_profile_contacts', 'client_merges', 'users',
@@ -914,6 +914,28 @@ describe('executeClientMerge', () => {
     expect(result.counts['sales order']).toBe(1);
   });
 
+  // The fake tenantDb facade applies the tenant predicate itself, so the other-tenant row proves the
+  // engine routes this move through tenantDb; it does not exercise a tenant predicate in raw SQL.
+  it('moves fixed-fee entries through the tenant facade without changing billing state', async () => {
+    table('ticket_fixed_fee_services').push(
+      { tenant: TENANT, entry_id: 'fee-open', ticket_id: 'ticket-null', client_id: 'source', is_billed: false, billed_invoice_id: null },
+      { tenant: TENANT, entry_id: 'fee-billed', ticket_id: 'ticket-plant', client_id: 'source', is_billed: true, billed_invoice_id: 'inv-1' },
+      { tenant: 'other-tenant', entry_id: 'fee-other', ticket_id: 'ticket-other', client_id: 'source', is_billed: false, billed_invoice_id: null },
+    );
+
+    const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+
+    expect(table('ticket_fixed_fee_services')).toEqual([
+      { tenant: TENANT, entry_id: 'fee-open', ticket_id: 'ticket-null', client_id: 'target', is_billed: false, billed_invoice_id: null },
+      { tenant: TENANT, entry_id: 'fee-billed', ticket_id: 'ticket-plant', client_id: 'target', is_billed: true, billed_invoice_id: 'inv-1' },
+      { tenant: 'other-tenant', entry_id: 'fee-other', ticket_id: 'ticket-other', client_id: 'source', is_billed: false, billed_invoice_id: null },
+    ]);
+    expect(result.counts['ticket fixed-fee service']).toBe(2);
+  });
+
   it('moves a client\'s contacts together, so reports-to links and asset assignments stay within one client', async () => {
     // contacts.manager_contact_id and assets.contact_name_id are composite NO
     // ACTION FKs the merge never touches. That is only safe because the whole
@@ -1256,5 +1278,78 @@ describe('executeClientMerge contract handling', () => {
       targetClientId: 'target',
       contractDecisions: [{ clientContractId: 'cc-1', choice: 'cutover', cutoverDate: '2025-06-01' }],
     })).rejects.toBeInstanceOf(ClientMergeBlockedError);
+  });
+
+  it('moves client-owned stock_locations to the target while leaving MSP stock locations unkeyed', async () => {
+    table('stock_locations').push(
+      { tenant: TENANT, location_id: 'loc-msp', name: 'Main Warehouse', location_type: 'warehouse', client_id: null },
+      { tenant: TENANT, location_id: 'loc-src-site', name: 'North Spare Cage', location_type: 'client_site', client_id: 'source' },
+      { tenant: TENANT, location_id: 'loc-tgt-site', name: 'Group Spare Cage', location_type: 'client_site', client_id: 'target' },
+    );
+
+    const preview = await previewClientMerge(fakeTrx, TENANT, {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+    expect(preview.counts['stock location']).toBe(1);
+
+    const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+    expect(result.counts['stock location']).toBe(1);
+
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-msp')).toMatchObject({ client_id: null });
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-src-site')).toMatchObject({ client_id: 'target' });
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-tgt-site')).toMatchObject({ client_id: 'target' });
+  });
+});
+
+describe('applyExternalRemaps with Salesbuildr placeholders', () => {
+  const REALM = 'https://acme.salesbuildr.com';
+  const mapping = (id: string, clientId: string, externalId: string, realm: string | null = REALM) => ({
+    tenant: TENANT, id, integration_type: 'salesbuildr', alga_entity_type: 'client',
+    alga_entity_id: clientId, external_entity_id: externalId, external_realm_id: realm, deleted_at: null,
+  });
+
+  it('moves a real link onto a target that only has a placeholder and drops the placeholder', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-target', 'target', 'unlinked:target'),
+    );
+
+    const preview = await previewClientMerge(fakeTrx, TENANT, { sourceClientId: 'source', targetClientId: 'target' });
+    expect(preview.externalMappings).toEqual([
+      expect.objectContaining({ mappingId: 'm-source', targetAlreadyMapped: false }),
+    ]);
+
+    const result = await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(result).toEqual({ remapped: ['m-source'], skipped: [] });
+    expect(table('tenant_external_entity_mappings')).toEqual([
+      expect.objectContaining({ id: 'm-source', alga_entity_id: 'target', external_entity_id: 'sb-company-1' }),
+    ]);
+  });
+
+  it('keeps a placeholder that belongs to another Salesbuildr account', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-other', 'target', 'unlinked:target', 'https://other.salesbuildr.com'),
+    );
+
+    await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(table('tenant_external_entity_mappings').map((row) => row.id).sort()).toEqual(['m-other', 'm-source']);
+  });
+
+  it('still refuses to overwrite a real link on the target', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-target', 'target', 'sb-company-2'),
+    );
+
+    const result = await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(result).toEqual({ remapped: [], skipped: ['m-source'] });
   });
 });

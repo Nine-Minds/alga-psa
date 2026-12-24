@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Der ausgewählte Interaktionstyp ist nicht verfügbar. Wählen Sie einen anderen Typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "das Entscheidungsdatum für die Vertragsverlängerung",
         "contractEnd": "das Vertragsende",
         "warrantyEnd": "das Ende der Garantie des Assets",
+        "licenseExpiration": "das Ablaufdatum der Lizenz (oder ihr Erinnerungsdatum)",
         "maintenanceDue": "das Fälligkeitsdatum der Asset-Wartung",
+        "checkinDue": "das erwartete Rückgabedatum des Assets",
         "ticketDueDate": "das Fälligkeitsdatum des Tickets",
         "ticketStatusAge": "der Tag, an dem das Ticket die festgelegte Anzahl von Tagen im Status erreicht"
       }
@@ -553,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Ereignisname",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Ereignisname…",
       "correlationKeyLabel": "Korrelationsschlüssel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsschlüssel…",
       "statusLabel": "Status",
       "fromLabel": "Von",
       "toLabel": "Bis",
@@ -567,8 +570,7 @@
       "exportCsv": "CSV exportieren",
       "exportJson": "JSON exportieren",
       "close": "Schließen",
-      "viewRunDetails": "Ausführungsdetails anzeigen",
-      "backToEvents": "Zurück zu Ereignissen"
+      "viewRunDetails": "Ausführungsdetails anzeigen"
     },
     "table": {
       "schemaConflict": "Katalog ≠ Einreichung",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "loadMore": "Mehr laden",
-      "backToList": "Zurück zur Dead-Letter-Liste"
+      "loadMore": "Mehr laden"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Zurück zu Workflows",
       "newWorkflow": "Neuer Workflow",
       "saveDraft": "Entwurf speichern",
-      "saving": "Wird gespeichert...",
       "publish": "Veröffentlichen",
       "publishing": "Wird veröffentlicht...",
       "run": "Ausführen",
@@ -741,6 +740,7 @@
       "pauseTitle": "Aktiv: Neue Ereignisse starten Ausführungen. Klicken, um ihn zu pausieren.",
       "pausedBadge": "Pausiert",
       "activeBadge": "Aktiv",
+      "autoPausedTitle": "Automatisch pausiert nach {{rate}} % Fehlern ({{failed}} von {{finished}} Ausführungen). Klicken, um ihn zu aktivieren.",
       "runPausedReason": "Pausiert: Setzen Sie den Workflow fort, um ihn auszuführen.",
       "pauseTitleDate": "Aktiv: Ausführungen starten an den Daten, die dieser Workflow beobachtet. Klicken, um ihn zu pausieren.",
       "resumeTitleDate": "Pausiert: Beobachtete Daten starten keine Ausführungen. Klicken, um ihn zu aktivieren.",
@@ -798,7 +798,9 @@
       "dateSourceRenewal": "Entscheidungsdatum für die Vertragsverlängerung",
       "dateSourceContractEnd": "Vertragsenddatum",
       "dateSourceWarranty": "Garantieende des Assets",
+      "dateSourceLicenseExpiration": "Ablauf der Lizenz",
       "dateSourceMaintenanceDue": "Fällige Asset-Wartung",
+      "dateSourceCheckinDue": "Rückgabe des Assets fällig",
       "dateOffset": "Tage",
       "dateDirection": "Zeitpunkt",
       "before": "Vorher",
@@ -835,7 +837,6 @@
       "statusAgeRepeatEvery": "Wiederholen alle (Tage)",
       "statusAgeNoActivity": "Nur wenn in dieser Zeit keine Aktivität (Kommentare oder Änderungen durch Personen) stattgefunden hat",
       "statusAgeSummary": "Läuft täglich um {{time}} ({{timezone}}) für jedes Ticket, das die festgelegte Anzahl von Tagen im gewählten Status war",
-      "saving": "Wird gespeichert...",
       "saveSettings": "Einstellungen speichern"
     },
     "stepPanel": {
@@ -1100,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Asset-Wartung pausieren oder fortsetzen",
         "description": "Einen Wartungsplan pausieren oder fortsetzen."
+      },
+      "assets.find": {
+        "label": "Assets suchen",
+        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
       }
     },
     "validation": {
@@ -1287,6 +1292,10 @@
           "label": "Ticket",
           "description": "Ticket-Aktionen"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Geräte auswählen, die eine Bedingung erfüllen, etwa ausstehende Patches oder eine veraltete letzte Verbindung."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontakt-Aktionen"
@@ -1315,6 +1324,10 @@
           "label": "CRM",
           "description": "CRM-Aktionen"
         },
+        "activities": {
+          "label": "Aktivitäten",
+          "description": "Aktivitätsgruppen von Benutzern auflösen und Aktivitäten wie Tickets darin einordnen."
+        },
         "transform": {
           "label": "Transformieren",
           "description": "Transformations-Aktionen"
@@ -1330,6 +1343,10 @@
         "maintenance": {
           "label": "Wartung",
           "description": "Wartungen finden, Tickets verknüpfen, Vorgänge abschließen oder überspringen und Pläne pausieren oder fortsetzen."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Tags zu Tickets, Kunden, Kontakten und anderen taggbaren Datensätzen hinzufügen oder entfernen."
         }
       },
       "noMatches": {
@@ -1395,6 +1412,7 @@
       "autoPauseFailureRate": "Automatisch pausieren bei Fehlerrate",
       "failureRateThreshold": "Fehlerraten-Schwellenwert",
       "minRunsBeforeAutoPause": "Mindestausführungen vor automatischer Pause",
+      "autoPausedNotice": "Automatisch pausiert nach {{rate}} % Fehlern ({{failed}} von {{finished}} Ausführungen).",
       "resizeHint": "Ziehen zum Ändern der Größe. Doppelklick zum Verbreitern oder Verschmälern."
     },
     "trigger": {
@@ -1578,7 +1596,6 @@
         "not_contains_ci": "enthält nicht, Groß-/Kleinschreibung ignorierend",
         "starts_with": "beginnt mit",
         "ends_with": "endet mit",
-        "not_contains": "enthält nicht",
         "not_starts_with": "beginnt nicht mit",
         "not_ends_with": "endet nicht mit",
         "is_empty": "ist leer",
@@ -1820,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Aufgaben-Posteingang",
-    "backToList": "← Zurück zur Aufgabenliste",
     "tabs": {
       "pending": "Ausstehend",
       "claimed": "Übernommen",
@@ -1915,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Meine Aufgaben",
-    "viewAll": "Alle anzeigen",
-    "backToTasks": "← Zurück zu den Aufgaben"
+    "viewAll": "Alle anzeigen"
   },
   "actionButton": {
     "processing": "Wird verarbeitet...",
@@ -2347,7 +2362,6 @@
     },
     "actions": {
       "replay": "Wiederholen",
-      "cancel": "Abbrechen",
       "refresh": "Aktualisieren"
     },
     "status": {
@@ -2514,12 +2528,8 @@
     "lastRefreshed": "Zuletzt aktualisiert {{time}}",
     "navigation": {
       "backToRuns": "← Zurück zu den Workflow-Ausführungen",
-      "breadcrumbLabel": "Ausführungsort",
-      "workflows": "Workflows",
-      "runs": "Ausführungen",
       "currentRunOf": "Ausführung von {{workflow}}",
-      "currentRun": "Ausführung {{id}}",
-      "backToWorkflow": "Zurück zum Workflow"
+      "currentRun": "Ausführung {{id}}"
     },
     "title": "Workflow-Ausführungsstudio",
     "communityEdition": {
@@ -2545,8 +2555,6 @@
       "resume": "Fortsetzen",
       "delete": "Löschen",
       "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…",
-      "saveChanges": "Änderungen speichern",
       "create": "Zeitplan erstellen",
       "rowMenu": "Zeitplan-Aktionen für {{name}}"
     },

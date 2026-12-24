@@ -1,10 +1,63 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL } from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import type { EntraSyncUser } from '@ee/lib/integrations/entra/sync/types';
 
 const createTenantKnexMock = vi.fn();
 const runWithTenantMock = vi.fn();
 const upsertOAuthAccountLinkMock = vi.fn();
 const hashPasswordMock = vi.fn();
+
+/**
+ * Provisioning resolves the role of a new portal account through
+ * resolveInitialPortalRoleId and writes it through addUserRoles, both from
+ * @alga-psa/db: the resolver uses the configured default role, regardless of
+ * the contact's invitation pre-mark. The write carries flag sync, so the
+ * assigned role wins from the first write (alga-2026-0003347).
+ *
+ * Both are faked here against the fixtures below, mirroring their contracts —
+ * the real decision table is pinned in
+ * packages/db/src/lib/clientPortalAdminFlag.test.ts and the real write in
+ * userRoleWrites.test.ts. What this suite checks is which role provisioning
+ * ends up assigning, and that it asks the shared resolver rather than looking a
+ * role up itself (the harness has no `roles` table at all).
+ */
+const userRoleWrites = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }));
+const portalRoleFixture = vi.hoisted(() => ({
+  adminRoleId: null as string | null,
+  defaultRoleId: null as string | null,
+  preMarkedContactIds: [] as string[],
+  resolverCalls: [] as Array<{ tenant: string; contactId: string; defaultRoleName?: string }>,
+  linkSyncs: [] as Array<{ tenant: string; userId: string; previousContactId: string | null }>,
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...((await importOriginal()) as typeof import('@alga-psa/db')),
+  assertClientPortalContactAvailable: vi.fn(async () => undefined),
+  addUserRoles: vi.fn(async (_trx: unknown, tenant: string, userId: string, roleIds: string[]) => {
+    const rows = roleIds.map((roleId) => ({ tenant, user_id: userId, role_id: roleId }));
+    userRoleWrites.rows.push(...rows);
+    return rows;
+  }),
+  resolveInitialPortalRoleId: vi.fn(async (
+    _trx: unknown,
+    tenant: string,
+    contactId: string,
+    defaultRoleName?: string
+  ) => {
+    portalRoleFixture.resolverCalls.push({ tenant, contactId, defaultRoleName });
+    return portalRoleFixture.preMarkedContactIds.includes(contactId)
+      ? portalRoleFixture.adminRoleId ?? portalRoleFixture.defaultRoleId
+      : portalRoleFixture.defaultRoleId;
+  }),
+  syncContactClientAdminFlagsForUserLinkChange: vi.fn(async (
+    _trx: unknown,
+    tenant: string,
+    userId: string,
+    previousContactId: string | null
+  ) => {
+    portalRoleFixture.linkSyncs.push({ tenant, userId, previousContactId });
+  }),
+}));
 
 vi.mock('@/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
@@ -54,11 +107,21 @@ function setupKnexHarness(params: {
   }>;
   emailConflictUserId?: string | null;
   existingMicrosoftLinkUserId?: string | null;
+  existingUserMicrosoftAccountId?: string | null;
   roleIdForDefaultRole?: string | null;
+  roleIdForClientAdminRole?: string | null;
+  preMarkedContactIds?: string[];
 }) {
   const updates: Array<Record<string, unknown>> = [];
   const inserts: Array<Record<string, unknown>> = [];
-  const userRoleInserts: Array<Record<string, unknown>> = [];
+  const userRoleInserts = userRoleWrites.rows;
+  userRoleInserts.length = 0;
+
+  portalRoleFixture.defaultRoleId = params.roleIdForDefaultRole ?? null;
+  portalRoleFixture.adminRoleId = params.roleIdForClientAdminRole ?? null;
+  portalRoleFixture.preMarkedContactIds = params.preMarkedContactIds ?? [];
+  portalRoleFixture.resolverCalls.length = 0;
+  portalRoleFixture.linkSyncs.length = 0;
 
   const usersWhereMock = vi.fn(() => {
     const selectOrderByMock = vi.fn(async () => params.existingContactUsers ?? []);
@@ -109,19 +172,31 @@ function setupKnexHarness(params: {
       insert: usersInsertMock,
     };
   });
-  const userAuthAccountsWhereMock = vi.fn(() => {
+  const userAuthAccountsRawFilters: Array<{ sql: string; bindings: unknown[] }> = [];
+  const userAuthAccountsWhereMock = vi.fn((filter?: Record<string, unknown>) => {
     let excludedUserId: string | null = null;
+    const isByUserIdLookup = Boolean(filter && 'user_id' in filter);
     const chain: any = {
+      where: vi.fn(() => chain),
+      andWhereRaw: vi.fn((sql: string, bindings: unknown[]) => {
+        userAuthAccountsRawFilters.push({ sql, bindings });
+        return chain;
+      }),
       whereNot: vi.fn((_field: string, value: string) => {
         excludedUserId = value;
         return chain;
       }),
-      first: vi.fn(async () =>
-        params.existingMicrosoftLinkUserId &&
-        params.existingMicrosoftLinkUserId !== excludedUserId
+      first: vi.fn(async () => {
+        if (isByUserIdLookup) {
+          return params.existingUserMicrosoftAccountId
+            ? { provider_account_id: params.existingUserMicrosoftAccountId }
+            : undefined;
+        }
+        return params.existingMicrosoftLinkUserId &&
+          params.existingMicrosoftLinkUserId !== excludedUserId
           ? { user_id: params.existingMicrosoftLinkUserId }
-          : undefined
-      ),
+          : undefined;
+      }),
     };
     return chain;
   });
@@ -137,28 +212,14 @@ function setupKnexHarness(params: {
         where: userAuthAccountsWhereMock,
       };
     }
-    if (table === 'roles') {
-      return {
-        where: vi.fn(() => ({
-          andWhereRaw: vi.fn(() => ({
-            first: vi.fn(async () =>
-              params.roleIdForDefaultRole ? { role_id: params.roleIdForDefaultRole } : undefined
-            ),
-          })),
-        })),
-      };
-    }
-    if (table === 'user_roles') {
-      return {
-        insert: vi.fn(async (payload: Record<string, unknown>) => {
-          userRoleInserts.push(payload);
-          return [1];
-        }),
-      };
-    }
+    // No `roles` table on purpose: the role of a new portal account is
+    // resolved through the shared resolver using the configured default.
+    // A direct role lookup here would fail.
     throw new Error(`Unexpected table ${table}`);
   });
 
+  // Stands in for knex.transaction(): the role write refuses to run outside one.
+  trxFn.isTransaction = true;
   trxFn.fn = { now: vi.fn(() => 'db-now') };
   trxFn.raw = vi.fn((value: string) => value);
 
@@ -168,7 +229,7 @@ function setupKnexHarness(params: {
     },
   });
 
-  return { updates, inserts, userRoleInserts };
+  return { updates, inserts, userRoleInserts, userAuthAccountsRawFilters };
 }
 
 describe('clientPortalProvisioning built-in mutations', () => {
@@ -543,6 +604,103 @@ describe('clientPortalProvisioning built-in mutations', () => {
     expect(existingHarness.userRoleInserts).toHaveLength(0);
   });
 
+  // alga-2026-0003347: the role an account is created with decides the linked
+  // contact's portal-admin flag from the moment the account exists, so the
+  // configured default must win over a pre-mark. The flag is derived from the role.
+  it('uses the configured User role even for a pre-marked contact', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [],
+      roleIdForDefaultRole: 'role-user-preseed',
+      roleIdForClientAdminRole: 'role-admin-preseed',
+      preMarkedContactIds: ['contact-preseed'],
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-preseed',
+        clientId: 'client-preseed',
+        managedTenantId: 'managed-preseed',
+        contactNameId: 'contact-preseed',
+        defaultRoleName: 'User',
+      },
+      buildUser({
+        entraObjectId: 'entra-object-preseed',
+        email: 'preseed@example.com',
+        userPrincipalName: 'preseed@example.com',
+      })
+    );
+
+    // No invitation pre-mark is consulted; provisioning uses its configured default.
+    expect(portalRoleFixture.resolverCalls).toEqual([
+      { tenant: 'tenant-preseed', contactId: null, defaultRoleName: 'User' },
+    ]);
+    // The configured role goes through addUserRoles; its flag derivation clears the pre-seed.
+    expect(harness.userRoleInserts).toEqual([
+      { tenant: 'tenant-preseed', user_id: 'created-user-201', role_id: 'role-user-preseed' },
+    ]);
+    // No contacts write of its own: the flag is derived, never set here.
+    expect(harness.updates.some((update) => 'is_client_admin' in update)).toBe(false);
+  });
+
+  it('creates the account of an unmarked contact with the configured default role', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [],
+      roleIdForDefaultRole: 'role-user-plain',
+      roleIdForClientAdminRole: 'role-admin-plain',
+      preMarkedContactIds: [],
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-plain',
+        clientId: 'client-plain',
+        managedTenantId: 'managed-plain',
+        contactNameId: 'contact-plain',
+        defaultRoleName: 'User',
+      },
+      buildUser({
+        entraObjectId: 'entra-object-plain',
+        email: 'plain@example.com',
+        userPrincipalName: 'plain@example.com',
+      })
+    );
+
+    expect(harness.userRoleInserts).toEqual([
+      { tenant: 'tenant-plain', user_id: 'created-user-201', role_id: 'role-user-plain' },
+    ]);
+    expect(harness.updates.some((update) => 'is_client_admin' in update)).toBe(false);
+  });
+
+  // Adopting an existing by-email account for this contact changes
+  // users.contact_id and writes no role, so the flag of the contact it now
+  // points at has to be re-derived from the roles that account already holds.
+  it('re-derives the contact portal-admin flag when it adopts an existing account', async () => {
+    setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [{ user_id: 'email-user-link', contact_id: null }],
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-link',
+        clientId: 'client-link',
+        managedTenantId: 'managed-link',
+        contactNameId: 'contact-link',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-object-link', email: 'link@example.com', userPrincipalName: 'link@example.com' })
+    );
+
+    expect(portalRoleFixture.linkSyncs).toEqual([
+      { tenant: 'tenant-link', userId: 'email-user-link', previousContactId: null },
+    ]);
+  });
+
   it('skips new portal user provisioning when configured default role does not exist', async () => {
     const harness = setupKnexHarness({
       existingContactUsers: [],
@@ -569,6 +727,239 @@ describe('clientPortalProvisioning built-in mutations', () => {
     expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'role_conflict' });
     expect(harness.inserts).toEqual([]);
     expect(harness.userRoleInserts).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('F032/F035: persists owning clientId and mappingId in metadata and OAuth link metadata', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [],
+      roleIdForDefaultRole: 'role-user-s9',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({
+        entraObjectId: 'entra-obj-alpha',
+        email: 'alpha@example.com',
+        userPrincipalName: 'alpha@example.com',
+        clientPortalEntitlement: {
+          groupId: 'group-alpha',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      })
+    );
+
+    expect(result).toEqual({ outcome: 'provisioned' });
+    expect(harness.inserts[0]).toMatchObject({
+      client_portal_entra_metadata: expect.objectContaining({
+        managed: true,
+        clientId: 'client-alpha',
+        mappingId: 'mapping-alpha',
+        managedTenantId: 'managed-shared',
+        entraObjectId: 'entra-obj-alpha',
+      }),
+    });
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-s9',
+        provider: 'microsoft',
+        providerAccountId: 'entra-obj-alpha',
+        metadata: expect.objectContaining({
+          source: 'entra_sync',
+          clientId: 'client-alpha',
+          mappingId: 'mapping-alpha',
+          entitlementGroupId: 'group-alpha',
+        }),
+      }),
+      expect.any(Function)
+    );
+  });
+
+  it('F035: returns oauth_link_conflict before mutating when resolved portal user is already linked to a different Microsoft oid', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [{ user_id: 'portal-user-existing', email: 'user@example.com' }],
+      emailMatches: [],
+      existingUserMicrosoftAccountId: '11111111-2222-4333-8444-555555555555',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: '66666666-7777-4888-8999-aaaaaaaaaaaa', email: 'user@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
+    expect(harness.updates).toEqual([]);
+    expect(harness.inserts).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('F035: refuses unlinked-by-email adoption when orphaned portal user carries conflicting Entra clientId or objectId metadata', async () => {
+    const conflictingClientHarness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [{
+        user_id: 'orphan-sibling-user',
+        email: 'orphan@example.com',
+        contact_id: null,
+        client_portal_entra_metadata: {
+          managed: true,
+          clientId: 'client-sibling-other',
+          entraTenantId: 'entra-tenant-201',
+          entraObjectId: 'entra-obj-orphan',
+        },
+      }],
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const clientConflict = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-obj-orphan', email: 'orphan@example.com' })
+    );
+
+    expect(clientConflict).toEqual({ outcome: 'skipped_conflict', reason: 'email_conflict' });
+    expect(conflictingClientHarness.updates).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+
+    const conflictingObjectHarness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [{
+        user_id: 'orphan-other-oid-user',
+        email: 'orphan@example.com',
+        contact_id: null,
+        client_portal_entra_metadata: {
+          managed: true,
+          clientId: 'client-alpha',
+          entraTenantId: 'entra-tenant-201',
+          entraObjectId: 'entra-obj-different',
+        },
+      }],
+    });
+
+    const oidConflict = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-obj-expected', email: 'orphan@example.com' })
+    );
+
+    expect(oidConflict).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
+    expect(conflictingObjectHarness.updates).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/F035: performs case-insensitive reverse Microsoft OAuth link lookup for mixed-case Entra object IDs', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [],
+      emailMatches: [],
+      existingMicrosoftLinkUserId: 'other-user-mixed-case',
+      roleIdForDefaultRole: 'role-user-s9',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: '\tENTRA-OBJ-MIXED-CASE\n', email: 'mixed@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
+    expect(harness.userAuthAccountsRawFilters).toContainEqual({
+      sql: MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+      bindings: ['entra-obj-mixed-case'],
+    });
+    expect(harness.inserts).toEqual([]);
+    expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('S9/legacy-placeholder: upgrades an existing portal user holding a legacy Microsoft user_id placeholder in place', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [{ user_id: 'portal-user-legacy', email: 'legacy@example.com' }],
+      emailMatches: [],
+      existingUserMicrosoftAccountId: '  PORTAL-USER-LEGACY  ',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-oid-real-upgrade', email: 'legacy@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'provisioned' });
+    expect(harness.updates).toHaveLength(1);
+    expect(upsertOAuthAccountLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant: 'tenant-s9',
+        userId: 'portal-user-legacy',
+        provider: 'microsoft',
+        providerAccountId: 'entra-oid-real-upgrade',
+      }),
+      expect.any(Function)
+    );
+  });
+
+  it('S9/legacy-placeholder: still rejects reverse oauth_link_conflict when a placeholder-holding user targets an entraObjectId owned by another user', async () => {
+    const harness = setupKnexHarness({
+      existingContactUsers: [{ user_id: 'portal-user-legacy', email: 'legacy@example.com' }],
+      emailMatches: [],
+      existingUserMicrosoftAccountId: '  PORTAL-USER-LEGACY  ',
+      existingMicrosoftLinkUserId: 'other-user-owning-oid',
+    });
+
+    const { handleEligibleClientPortalProvisioning } = await import('@ee/lib/integrations/entra/sync/clientPortalProvisioning');
+    const result = await handleEligibleClientPortalProvisioning(
+      {
+        tenantId: 'tenant-s9',
+        clientId: 'client-alpha',
+        managedTenantId: 'managed-shared',
+        mappingId: 'mapping-alpha',
+        contactNameId: 'contact-alpha',
+        defaultRoleName: 'User',
+      },
+      buildUser({ entraObjectId: 'entra-oid-owned-by-other', email: 'legacy@example.com' })
+    );
+
+    expect(result).toEqual({ outcome: 'skipped_conflict', reason: 'oauth_link_conflict' });
+    expect(harness.updates).toEqual([]);
+    expect(harness.inserts).toEqual([]);
     expect(upsertOAuthAccountLinkMock).not.toHaveBeenCalled();
   });
 });

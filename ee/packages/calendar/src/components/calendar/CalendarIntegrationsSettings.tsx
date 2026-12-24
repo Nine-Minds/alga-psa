@@ -279,7 +279,7 @@ export function CalendarIntegrationsSettings() {
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
-              <CardTitle id="calendar-integrations-heading" className="text-xl">{t('calendar.integrations.header.title', { defaultValue: 'Calendar Integrations' })}</CardTitle>
+              <CardTitle id="calendar-integrations-heading" className="text-xl">{t('calendar.integrations.header.title', { defaultValue: 'Calendar integrations' })}</CardTitle>
               <CardDescription className="max-w-2xl text-base">
                 {t('calendar.integrations.header.description', { defaultValue: "Connect your personal Google or Microsoft calendar to sync your assigned schedule entries. Events you create in Alga will appear on your external calendar when you're assigned to them." })}
               </CardDescription>
@@ -320,7 +320,7 @@ export function CalendarIntegrationsSettings() {
               <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-secondary-500))]" />
             </div>
             <div>
-              <span className="font-semibold text-[rgb(var(--color-secondary-700))] block mb-0.5">{t('calendar.integrations.proTip.label', { defaultValue: 'Pro Tip' })}</span>
+              <span className="font-semibold text-[rgb(var(--color-secondary-700))] block mb-0.5">{t('calendar.integrations.proTip.label', { defaultValue: 'Pro tip' })}</span>
               {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <code className="px-1.5 py-0.5 rounded bg-[rgb(var(--color-secondary-100))] text-[rgb(var(--color-secondary-900))] font-mono text-xs font-medium">@alga</code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
             </div>
           </div>
@@ -382,8 +382,8 @@ export function CalendarIntegrationsSettings() {
                                 <CheckCircle className="h-3 w-3" />
                               )}
                               {needsAttention
-                                ? t('calendar.integrations.oauthStatus.actionRequired', { defaultValue: 'Action Required' })
-                                : t('calendar.integrations.oauthStatus.complete', { defaultValue: 'OAuth Complete' })}
+                                ? t('calendar.integrations.oauthStatus.actionRequired', { defaultValue: 'Action required' })
+                                : t('calendar.integrations.oauthStatus.complete', { defaultValue: 'OAuth complete' })}
                             </Badge>
                             <Badge
                               variant={provider.active ? 'primary' : 'secondary'}
@@ -409,7 +409,7 @@ export function CalendarIntegrationsSettings() {
                               <span className="truncate" title={provider.calendar_id || t('calendar.integrations.values.notSet', { defaultValue: 'Not set' })}>{provider.calendar_id || t('calendar.integrations.values.notSet', { defaultValue: 'Not set' })}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.syncDirection', { defaultValue: 'Sync Direction:' })}</span>
+                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.syncDirection', { defaultValue: 'Sync direction:' })}</span>
                               <span>
                                 {provider.sync_direction === 'bidirectional'
                                   ? t('calendar.integrations.syncDirection.bidirectional', { defaultValue: 'Bidirectional' })
@@ -419,7 +419,7 @@ export function CalendarIntegrationsSettings() {
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.lastSync', { defaultValue: 'Last Sync:' })}</span>
+                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.lastSync', { defaultValue: 'Last sync:' })}</span>
                               <span>
                                 {provider.last_sync_at
                                   ? new Date(provider.last_sync_at).toLocaleString()
@@ -476,7 +476,7 @@ export function CalendarIntegrationsSettings() {
                             />
                             {syncingProviderId === provider.id
                               ? t('calendar.integrations.actions.syncing', { defaultValue: 'Syncing…' })
-                              : t('calendar.integrations.actions.syncNow', { defaultValue: 'Sync Now' })}
+                              : t('calendar.integrations.actions.syncNow', { defaultValue: 'Sync now' })}
                           </Button>
                           <Button
                             id={`calendar-provider-${index}-edit-button`}
@@ -513,7 +513,7 @@ export function CalendarIntegrationsSettings() {
         isOpen={showAddDialog}
         onClose={closeAddDialog}
         id="add-calendar-provider-dialog"
-        title={t('calendar.integrations.dialogs.addTitle', { defaultValue: 'Add {{provider}} Calendar Provider', provider: getProviderLabel(providerType) })}
+        title={t('calendar.integrations.dialogs.addTitle', { defaultValue: 'Add {{provider}} calendar provider', provider: getProviderLabel(providerType) })}
         className="max-w-2xl"
       >
         <DialogContent className="max-h-[70vh] overflow-y-auto">
@@ -539,7 +539,7 @@ export function CalendarIntegrationsSettings() {
         isOpen={showEditDialog}
         onClose={closeEditDialog}
         id="edit-calendar-provider-dialog"
-        title={t('calendar.integrations.dialogs.editTitle', { defaultValue: 'Edit {{provider}} Calendar Provider', provider: getProviderLabel(providerType) })}
+        title={t('calendar.integrations.dialogs.editTitle', { defaultValue: 'Edit {{provider}} calendar provider', provider: getProviderLabel(providerType) })}
         className="max-w-2xl"
       >
         <DialogContent className="max-h-[70vh] overflow-y-auto">
@@ -570,14 +570,14 @@ export function CalendarIntegrationsSettings() {
           setProviderPendingDeletion(null);
         }}
         onConfirm={handleConfirmDelete}
-        title={t('calendar.integrations.dialogs.delete.title', { defaultValue: 'Delete Calendar Provider' })}
+        title={t('calendar.integrations.dialogs.delete.title', { defaultValue: 'Delete calendar provider' })}
         message={
           providerPendingDeletion
             ? t('calendar.integrations.dialogs.delete.messageWithName', { defaultValue: 'Deleting {{name}} will stop future synchronisation and remove associated webhooks. This action cannot be undone.', name: providerPendingDeletion.name })
             : t('calendar.integrations.dialogs.delete.messageGeneric', { defaultValue: 'Are you sure you want to delete this calendar provider?' })
         }
-        confirmLabel={t('calendar.integrations.dialogs.delete.confirmLabel', { defaultValue: 'Delete Provider' })}
-        cancelLabel={t('calendar.integrations.dialogs.delete.cancelLabel', { defaultValue: 'Keep Provider' })}
+        confirmLabel={t('calendar.integrations.dialogs.delete.confirmLabel', { defaultValue: 'Delete provider' })}
+        cancelLabel={t('calendar.integrations.dialogs.delete.cancelLabel', { defaultValue: 'Keep provider' })}
         id="delete-calendar-provider-dialog"
         isConfirming={isDeletingProvider}
       />

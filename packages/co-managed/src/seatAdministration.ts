@@ -58,10 +58,10 @@ export async function readCoManagedSeatEnableState(
   const pool: CoManagedEntitlementState | null = eligible ? await getCoManagedEntitlementState(db, input.sponsorTenant) : null;
   const capacity = pool ? { purchased: pool.capacity, allocated: pool.allocated, available: pool.available } : none;
   const blocker: CoManagedSeatEnableBlocker | null =
-    !eligible ? 'SPONSOR_NOT_ELIGIBLE'
-      : !client ? 'CLIENT_NOT_FOUND'
-        : seat || named ? 'CLIENT_HAS_ARRANGEMENT'
-          : client.is_inactive ? 'CLIENT_INACTIVE'
+    !client ? 'CLIENT_NOT_FOUND'
+      : seat || named ? 'CLIENT_HAS_ARRANGEMENT'
+        : client.is_inactive ? 'CLIENT_INACTIVE'
+          : !eligible ? 'SPONSOR_NOT_ELIGIBLE'
             : pool && (pool.isReadOnly || pool.graceEndsAt) ? 'ENTITLEMENT_LAPSED'
               : pool && pool.available < 1 ? 'CAPACITY_UNAVAILABLE' : null;
   return { clientName: client?.client_name ?? null, capacity, blocker };
@@ -90,6 +90,8 @@ export interface CoManagedSeatArrangementPanel {
   seats: number;
   /** Active technicians plus pending invitations: the seats the arrangement has committed. */
   usedSeats: number;
+  /** How the allocation is paid for. Only a paid allocation can take more seats from the pool. */
+  fundingSource: 'paid' | 'seat_trial';
   technicians: CoManagedSeatTechnicianRow[];
   boardScope: CoManagedSeatBoardScopeEntry[];
   sharedProjectIds: string[];
@@ -107,7 +109,7 @@ export async function readCoManagedSeatArrangementPanel(
     .where('client_id', input.clientId).where('state', 'active').first();
   if (!arrangement) return null;
   const [allocation, client, assignments, scope, grants] = await Promise.all([
-    sponsor.table('co_managed_allocations').where('allocation_id', arrangement.allocation_id).first('seats'),
+    sponsor.table('co_managed_allocations').where('allocation_id', arrangement.allocation_id).first('seats', 'funding_source'),
     sponsor.table('clients').where('client_id', input.clientId).first('client_name'),
     sponsor.table('co_managed_seat_assignments').where('arrangement_id', arrangement.arrangement_id)
       .whereNot('state', 'revoked').orderBy('created_at').select('assignment_id', 'state', 'invitation_id', 'user_id', 'contact_id'),
@@ -142,7 +144,8 @@ export async function readCoManagedSeatArrangementPanel(
   return {
     arrangementId: arrangement.arrangement_id, clientId: arrangement.client_id, clientName: client?.client_name ?? null,
     allocationId: arrangement.allocation_id, state: 'active', revision: arrangement.revision,
-    seats: Number(allocation?.seats ?? 0), usedSeats: assignments.length, technicians,
+    seats: Number(allocation?.seats ?? 0), usedSeats: assignments.length,
+    fundingSource: allocation?.funding_source === 'seat_trial' ? 'seat_trial' : 'paid', technicians,
     boardScope: scope.map((row) => ({ boardId: row.board_id, canCreate: row.can_create })),
     sharedProjectIds: grants.map((row) => row.project_id),
     handoffDefaults: coManagedSeatHandoffDefaults(arrangement.handoff_defaults),
@@ -226,6 +229,8 @@ export interface CoManagedSeatOverviewRow {
   state: 'active' | 'ended';
   seats: number;
   usedSeats: number;
+  /** The arrangement's seats are funded by the free seat trial, not the purchased pool. */
+  trial?: boolean;
 }
 
 /**
@@ -247,16 +252,18 @@ export async function readCoManagedSeatOverviewRows(
     .select('a.arrangement_id', 'a.client_id', 'a.allocation_id', 'a.state', 'c.client_name');
   if (arrangements.length === 0) return [];
   const [allocations, assignments] = await Promise.all([
-    sponsor.table('co_managed_allocations').whereIn('allocation_id', arrangements.map((row) => row.allocation_id)).select('allocation_id', 'seats'),
+    sponsor.table('co_managed_allocations').whereIn('allocation_id', arrangements.map((row) => row.allocation_id)).select('allocation_id', 'seats', 'funding_source'),
     sponsor.table('co_managed_seat_assignments').whereIn('arrangement_id', arrangements.map((row) => row.arrangement_id))
       .whereNot('state', 'revoked').groupBy('arrangement_id').select('arrangement_id').count('* as used'),
   ]);
   return arrangements.map((row): CoManagedSeatOverviewRow => {
     const ended = row.state === 'ended';
+    const allocation = allocations.find((entry) => entry.allocation_id === row.allocation_id);
     return {
       arrangementId: row.arrangement_id, clientId: row.client_id, clientName: row.client_name ?? null, state: row.state,
-      seats: ended ? 0 : Number(allocations.find((entry) => entry.allocation_id === row.allocation_id)?.seats ?? 0),
+      seats: ended ? 0 : Number(allocation?.seats ?? 0),
       usedSeats: ended ? 0 : Number(assignments.find((entry) => entry.arrangement_id === row.arrangement_id)?.used ?? 0),
+      ...(allocation?.funding_source === 'seat_trial' ? { trial: true } : {}),
     };
   });
 }
@@ -308,6 +315,8 @@ export interface CoManagedOverviewEntry {
   relationshipId: string | null;
   /** Stable key for the row; never shown. */
   key: string;
+  /** Seat rows funded by the free seat trial: shown as such, and not counted against the purchased pool. */
+  trial?: boolean;
 }
 
 /**

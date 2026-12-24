@@ -44,13 +44,17 @@ const serves = vi.hoisted(() => vi.fn(async () => ({ served: false })));
 vi.mock('@alga-psa/core/capability', () => ({ serves }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   actionError: (message: string) => ({ error: message }),
-  permissionError: (message: string) => ({ permissionError: message }),
+  permissionError: (message: string, messageKey?: string) => ({ permissionError: message, ...(messageKey ? { messageKey } : {}) }),
 }));
 vi.mock('../models/project', () => ({
   default: { getById: async (_t: unknown, _n: string, id: string) => ({ project_id: id }) },
 }));
 vi.mock('../lib/projectReadAuthorization', () => ({
-  createProjectActionDecider: async () => async (p: { project_id: string }) => ({ allowed: state.allowedProjects.has(p.project_id), redactedFields: [], governed: false }),
+  createProjectActionDecider: async () => async (p: { project_id: string }) => ({
+    allowed: state.allowedProjects.has(p.project_id),
+    redactedFields: [],
+    governed: false,
+  }),
 }));
 vi.mock('../lib/taskComments/taskCommentService', () => service);
 
@@ -100,6 +104,13 @@ describe('task comment actions enforce the shared authorization boundary', () =>
   it('positive path: an authorized user reads and creates on an accessible task', async () => {
     expect(await getTaskComments('T1')).toHaveLength(1);
     expect(await createTaskComment({ taskId: 'T1', note: 'x' } as any)).toBe('new');
+  });
+
+  it('returns a translation key for description image handoff denials', async () => {
+    service.createTaskCommentWithDb.mockRejectedValueOnce(new Error('Permission denied: Cannot share description images'));
+    expect(await createTaskComment({ taskId: 'T1', note: 'image' } as any)).toMatchObject({
+      messageKey: 'projects:errors.permissions.descriptionImages',
+    });
   });
 
   it('batch counts: a caller without project_task:read is rejected before the co-managed path (serves) is consulted', async () => {

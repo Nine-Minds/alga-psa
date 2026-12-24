@@ -213,7 +213,7 @@ const tickets = [
 async function renderReport() {
   const { default: ProfitabilityReport } = await import('./ProfitabilityReport');
   render(<ProfitabilityReport />);
-  await screen.findByText('Profitability Report');
+  await screen.findByText('Profitability report');
 }
 
 describe('ProfitabilityReport', () => {
@@ -244,12 +244,12 @@ describe('ProfitabilityReport', () => {
   it('defaults to the last complete month and refetches on date change', async () => {
     await renderReport();
 
-    expect(screen.getByLabelText('Start Date')).toHaveValue('2026-06-01');
-    expect(screen.getByLabelText('End Date')).toHaveValue('2026-06-30');
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-06-01');
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-06-30');
     expect(getProfitabilitySummaryMock).toHaveBeenCalledWith({ startDate: '2026-06-01', endDate: '2026-06-30' });
 
-    fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-05-01' } });
-    fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-05-31' } });
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-05-01' } });
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-05-31' } });
     fireEvent.click(document.getElementById('profitability-apply-date-range') as HTMLElement);
 
     await waitFor(() => {
@@ -336,7 +336,7 @@ describe('ProfitabilityReport', () => {
     const { default: ProfitabilityReport } = await import('./ProfitabilityReport');
     render(<ProfitabilityReport />);
 
-    expect(await screen.findByText('Error Loading Profitability')).toBeInTheDocument();
+    expect(await screen.findByText('Error loading profitability')).toBeInTheDocument();
     // Raw exception text stays out of the UI; only the safe copy is shown.
     expect(screen.getByText('Failed to load profitability data')).toBeInTheDocument();
     expect(screen.queryByText('boom')).not.toBeInTheDocument();
@@ -348,7 +348,7 @@ describe('ProfitabilityReport', () => {
     const { default: ProfitabilityReport } = await import('./ProfitabilityReport');
     render(<ProfitabilityReport />);
 
-    expect(await screen.findByText('Error Loading Profitability')).toBeInTheDocument();
+    expect(await screen.findByText('Error loading profitability')).toBeInTheDocument();
     expect(screen.getByText('Cost rates are locked')).toBeInTheDocument();
   });
 });

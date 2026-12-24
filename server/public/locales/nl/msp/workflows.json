@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Het geselecteerde interactietype is niet beschikbaar. Kies een ander type.",
     "common": {
       "emptyValue": "—"
     },
@@ -535,7 +536,9 @@
         "renewal": "de beslisdatum voor verlenging van het contract",
         "contractEnd": "de einddatum van het contract",
         "warrantyEnd": "de einddatum van de garantie van het asset",
+        "licenseExpiration": "de vervaldatum van de licentie (of de herinneringsdatum)",
         "maintenanceDue": "de vervaldatum van het onderhoud van het asset",
+        "checkinDue": "de verwachte terugnamedatum van de asset",
         "ticketDueDate": "de vervaldatum van het ticket",
         "ticketStatusAge": "de dag waarop het ticket het aantal dagen in de status bereikt"
       }
@@ -553,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Correlatiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Correlatiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Van",
       "toLabel": "Tot",
@@ -567,8 +570,7 @@
       "exportCsv": "CSV exporteren",
       "exportJson": "JSON exporteren",
       "close": "Sluiten",
-      "viewRunDetails": "Uitvoeringsdetails bekijken",
-      "backToEvents": "Terug naar gebeurtenissen"
+      "viewRunDetails": "Uitvoeringsdetails bekijken"
     },
     "table": {
       "schemaConflict": "catalogus ≠ indiening",
@@ -630,8 +632,7 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "loadMore": "Meer laden",
-      "backToList": "Terug naar dead-letter"
+      "loadMore": "Meer laden"
     },
     "table": {
       "columns": {
@@ -721,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Terug naar workflows",
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
-      "saving": "Opslaan...",
       "publish": "Publiceren",
       "publishing": "Publiceren...",
       "run": "Uitvoeren",
@@ -741,6 +740,7 @@
       "pauseTitle": "Actief: nieuwe gebeurtenissen starten uitvoeringen. Klik om te pauzeren.",
       "pausedBadge": "Gepauzeerd",
       "activeBadge": "Actief",
+      "autoPausedTitle": "Automatisch gepauzeerd na {{rate}}% mislukte uitvoeringen ({{failed}} van {{finished}}). Klik om te activeren.",
       "runPausedReason": "Gepauzeerd: hervat de workflow om deze uit te voeren.",
       "pauseTitleDate": "Actief: uitvoeringen starten op de datums die deze workflow bewaakt. Klik om te pauzeren.",
       "resumeTitleDate": "Gepauzeerd: bewaakte datums starten geen uitvoeringen. Klik om te activeren.",
@@ -798,7 +798,9 @@
       "dateSourceRenewal": "Beslissingsdatum voor contractverlenging",
       "dateSourceContractEnd": "Einddatum contract",
       "dateSourceWarranty": "Einde garantie asset",
+      "dateSourceLicenseExpiration": "Verlopen van licentie",
       "dateSourceMaintenanceDue": "Onderhoud asset vervallen",
+      "dateSourceCheckinDue": "Terugname van asset vervalt",
       "dateOffset": "Dagen",
       "dateDirection": "Tijdstip",
       "before": "Voor",
@@ -835,7 +837,6 @@
       "statusAgeRepeatEvery": "Herhaal elke (dagen)",
       "statusAgeNoActivity": "Alleen als er in die tijd geen activiteit is geweest (reacties of wijzigingen door personen)",
       "statusAgeSummary": "Wordt dagelijks om {{time}} ({{timezone}}) uitgevoerd voor elk ticket dat het ingestelde aantal dagen in de gekozen status staat",
-      "saving": "Opslaan...",
       "saveSettings": "Instellingen opslaan"
     },
     "stepPanel": {
@@ -1100,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Assetonderhoud pauzeren of hervatten",
         "description": "Pauzeer of hervat een onderhoudsplan."
+      },
+      "assets.find": {
+        "label": "Assets zoeken",
+        "description": "Selecteer de apparaten die aan een voorwaarde voldoen: openstaande patches, mislukte patches, agentstatus, verouderde laatste verbinding, tijd sinds de laatste herstart, garantie, schijfgebruik of antivirusstatus."
       }
     },
     "validation": {
@@ -1168,7 +1173,7 @@
           "description": "Itereren over items"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Fouten afhandelen"
         },
         "control.callWorkflow": {
@@ -1189,7 +1194,7 @@
             "description": "Itereren over items"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Fouten afhandelen"
           },
           "callWorkflow": {
@@ -1287,6 +1292,10 @@
           "label": "Ticket",
           "description": "Ticketacties"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Selecteer de apparaten die aan een voorwaarde voldoen, zoals openstaande patches of een verouderde laatste verbinding."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contactacties"
@@ -1315,6 +1324,10 @@
           "label": "CRM",
           "description": "CRM-acties"
         },
+        "activities": {
+          "label": "Activiteiten",
+          "description": "Activiteitengroepen van gebruikers oplossen en activiteiten zoals tickets daarin plaatsen."
+        },
         "transform": {
           "label": "Transformeren",
           "description": "Transformatieacties"
@@ -1330,6 +1343,10 @@
         "maintenance": {
           "label": "Onderhoud",
           "description": "Zoek onderhoud, koppel tickets, voltooi of sla onderhoudsbeurten over en pauzeer of hervat plannen."
+        },
+        "tags": {
+          "label": "Labels",
+          "description": "Labels toevoegen aan of verwijderen van tickets, klanten, contactpersonen en andere records met labels."
         }
       },
       "noMatches": {
@@ -1395,6 +1412,7 @@
       "autoPauseFailureRate": "Automatisch pauzeren bij faalpercentage",
       "failureRateThreshold": "Drempel faalpercentage",
       "minRunsBeforeAutoPause": "Minimale uitvoeringen voor automatische pauze",
+      "autoPausedNotice": "Automatisch gepauzeerd na {{rate}}% mislukte uitvoeringen ({{failed}} van {{finished}}).",
       "resizeHint": "Sleep om het formaat aan te passen. Dubbelklik om te verbreden of te versmallen."
     },
     "trigger": {
@@ -1578,7 +1596,6 @@
         "not_contains_ci": "bevat niet, zonder onderscheid in hoofdletters",
         "starts_with": "begint met",
         "ends_with": "eindigt op",
-        "not_contains": "bevat niet",
         "not_starts_with": "begint niet met",
         "not_ends_with": "eindigt niet op",
         "is_empty": "is leeg",
@@ -1820,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Taken-inbox",
-    "backToList": "← Terug naar takenlijst",
     "tabs": {
       "pending": "In behandeling",
       "claimed": "Geclaimd",
@@ -1915,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mijn taken",
-    "viewAll": "Alles bekijken",
-    "backToTasks": "← Terug naar taken"
+    "viewAll": "Alles bekijken"
   },
   "actionButton": {
     "processing": "Verwerken...",
@@ -2129,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Vraag AI om hulp bij transformaties",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor transformatiehulp"
+      "shortcutHint": "Open Quick ask voor transformatiehulp"
     },
     "applySuggestions": "Suggesties toepassen ({{count}})",
     "applySuggestionTitle": "Suggestie toepassen: {{sourcePath}}",
@@ -2347,7 +2362,6 @@
     },
     "actions": {
       "replay": "Opnieuw afspelen",
-      "cancel": "Annuleren",
       "refresh": "Vernieuwen"
     },
     "status": {
@@ -2474,7 +2488,7 @@
       "action": "Actie: {{actionId}}",
       "ifCondition": "Als-voorwaarde",
       "forEach": "Voor elk",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Wachten op gebeurtenis",
       "waitForTime": "Wachten op tijd",
       "humanTask": "Handmatige taak",
@@ -2514,12 +2528,8 @@
     "lastRefreshed": "Laatst vernieuwd {{time}}",
     "navigation": {
       "backToRuns": "← Terug naar workflow-uitvoeringen",
-      "breadcrumbLabel": "Locatie van de uitvoering",
-      "workflows": "Workflows",
-      "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
-      "currentRun": "Uitvoering {{id}}",
-      "backToWorkflow": "Terug naar workflow"
+      "currentRun": "Uitvoering {{id}}"
     },
     "title": "Workflow-uitvoeringsstudio",
     "communityEdition": {
@@ -2545,8 +2555,6 @@
       "resume": "Hervatten",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "saving": "Bezig met opslaan…",
-      "saveChanges": "Wijzigingen opslaan",
       "create": "Planning maken",
       "rowMenu": "Planningsacties voor {{name}}"
     },

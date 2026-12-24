@@ -37,7 +37,12 @@ vi.mock('@alga-psa/ui', () => ({
 // `t` must be referentially stable: the component lists it as an effect dependency.
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({
+      formatDate: (value: string | Date) => new Date(value).toISOString().slice(0, 10),
+    }),
+  };
 });
 
 vi.mock('@alga-psa/clients/actions', () => ({
@@ -45,8 +50,12 @@ vi.mock('@alga-psa/clients/actions', () => ({
   getContactByContactNameId: hoisted.getContactByContactNameId,
   getAllClients: hoisted.getAllClients,
   searchContactListIds: hoisted.searchContactListIds,
+  getPortalInvitationStatesForClient: async () => [],
 }));
 
+vi.mock('@alga-psa/auth/actions', () => ({
+  getContactPortalPermissions: async () => ({ canInvite: true, canUpdateRoles: true, canRead: true }),
+}));
 vi.mock('../../lib/usersHelpers', () => ({
   getCurrentUserAsync: hoisted.getCurrentUserAsync,
 }));
@@ -137,11 +146,11 @@ describe('ClientContactsList client options', () => {
     expect(element.props.initialContact).toBe(brian);
   });
 
-  it('Quick View loads no client list for the quick-view element', async () => {
+  it('Quick view loads no client list for the quick-view element', async () => {
     renderList();
     await screen.findByTestId('row-contact-1');
 
-    fireEvent.click(screen.getByText('Quick View'));
+    fireEvent.click(screen.getByText('Quick view'));
 
     await waitFor(() => expect(hoisted.replaceDrawer).toHaveBeenCalledTimes(1));
     expect(hoisted.getAllClients).not.toHaveBeenCalled();
@@ -195,7 +204,7 @@ describe('ClientContactsList client options', () => {
   it('re-queries the client contacts after the quick view reports saved changes', async () => {
     renderList();
     await screen.findByTestId('row-contact-1');
-    fireEvent.click(screen.getByText('Quick View'));
+    fireEvent.click(screen.getByText('Quick view'));
     await waitFor(() => expect(hoisted.replaceDrawer).toHaveBeenCalledTimes(1));
 
     lastReplacedElement()!.props.onChangesSaved();

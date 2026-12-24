@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createTenantKnex = vi.fn();
 const withTransaction = vi.fn();
+const { lockTenantBilling } = vi.hoisted(() => ({ lockTenantBilling: vi.fn() }));
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling }));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
@@ -61,7 +63,8 @@ describe('client contract line mutation guards', () => {
       throw new Error(`Unexpected table ${table}`);
     });
 
-    createTenantKnex.mockResolvedValue({ knex });
+    createTenantKnex.mockResolvedValue({ knex: {} });
+    withTransaction.mockImplementation(async (_knex, callback) => callback(knex));
 
     const { removeClientContractLine } = await import('@alga-psa/clients/actions/clientContractLineActions');
 
@@ -72,7 +75,8 @@ describe('client contract line mutation guards', () => {
     expect(knex).toHaveBeenCalledWith('invoice_charge_details as iid');
     expect(detailBuilder.andWhere).toHaveBeenCalledWith('clsc.contract_line_id', ASSIGNMENT_SCOPED_LINE_ID);
     expect(detailBuilder.first).toHaveBeenCalledWith({ service_period_end: 'iid.service_period_end' });
-    expect(withTransaction).not.toHaveBeenCalled();
+    expect(lockTenantBilling).toHaveBeenCalledBefore(knex);
+    expect(knex).toHaveBeenCalledTimes(1);
   });
 
   it('T202: editClientContractLine blocks replacement when canonical recurring detail periods already exist', async () => {
@@ -85,7 +89,8 @@ describe('client contract line mutation guards', () => {
       throw new Error(`Unexpected table ${table}`);
     });
 
-    createTenantKnex.mockResolvedValue({ knex });
+    createTenantKnex.mockResolvedValue({ knex: {} });
+    withTransaction.mockImplementation(async (_knex, callback) => callback(knex));
 
     const { editClientContractLine } = await import('@alga-psa/clients/actions/clientContractLineActions');
 
@@ -96,6 +101,7 @@ describe('client contract line mutation guards', () => {
     });
 
     expect(knex).toHaveBeenCalledWith('invoice_charge_details as iid');
-    expect(withTransaction).not.toHaveBeenCalled();
+    expect(lockTenantBilling).toHaveBeenCalledBefore(knex);
+    expect(knex).toHaveBeenCalledTimes(1);
   });
 });

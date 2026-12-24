@@ -30,6 +30,21 @@ A send path names the person, not the template. Each send in `ticketEmailSubscri
 3. `projectTicketEmailContext()` removes every variable that is not client-safe from a `client` context.
 4. `recipient.isInternal` is added to the context.
 
+### Which ticket emails have a client template
+
+`TICKET_EMAIL_CLIENT_VARIANTS` maps each internal template to its client template and notification subtype:
+
+| Internal template | Client template | Client subtype |
+|---|---|---|
+| `ticket-created` | `ticket-created-client` | Ticket Created Client |
+| `ticket-updated` | `ticket-updated-client` | Ticket Updated Client |
+| `ticket-comment-added` | `ticket-comment-added-client` | Ticket Comment Added Client |
+| `ticket-closed` | `ticket-closed-client` | Ticket Closed Client |
+
+`ticket-agent-assigned-client` and `ticket-auto-close-warning` only ever go to clients. Together with the client templates above, they make up `CLIENT_TICKET_EMAIL_TEMPLATES`, the set the template editor's Variables panel labels as sent to clients. In that panel, variables that are not client-safe carry an **MSP only** badge.
+
+A client template and its internal template are separate emails. `lookupEmailTemplate()` in `server/src/lib/notifications/emailTemplateLookup.ts` resolves a template by its exact name: the tenant's own row, then the stock system row. Within each, it tries the recipient's language, then English, then a row with no language. It never falls back to the internal template for a client send. A tenant's edit to one template, a switched-off subtype, or a user's opt-out applies to that email only.
+
 ### Branching one template by audience
 
 Every ticket email carries `recipient.isInternal`. A template that goes to both audiences can branch on it:
@@ -47,6 +62,8 @@ Every ticket email carries `recipient.isInternal`. A template that goes to both 
 1. Add the value to the context the handler builds in `ticketEmailSubscriber.ts`. Pass data, not markup: a string, a number, or a plain array of objects. Labels and table markup belong in the template, in each language.
 2. Classify the path in `TICKET_EMAIL_VARIABLE_AUDIENCE`. Mark it `client` only when a requester may see it. An entry covers its subtree, so `ticket.assets` also covers `ticket.assets[].name`.
 3. Add the variable to the template's entry in `packages/notifications/src/lib/templateVariables/seed.ts` and in the inventory at `docs/plans/2026-07-17-email-template-variables-inventory.json`. The registry test renders every template listed in the inventory with the registry's example data, so both files must list the variable.
+4. If the value is markup rather than text, add the path to `RAW_HTML_PATHS` in `packages/notifications/src/lib/templateVariables/blocks.ts`. That is what types it `raw-html`, which is what makes the variable picker and the `{{`-autocomplete insert `{{{path}}}` instead of the escaping `{{path}}`, and what gives the row its raw-HTML badge. A markup variable left out of that set hands tenants a token that renders their markup as literal tags.
+5. Regenerate the published list: `npx tsx packages/notifications/scripts/generate-variable-docs.ts --output=docs/email/template-variable-reference.md`. The website guide links to that file.
 
 A path with no entry is MSP-only. The client rendering drops it, and `ticketEmailAudience.test.ts` fails until you classify it.
 
@@ -87,6 +104,29 @@ The copy never replaces a row that already exists under the client name, so it i
 Email branding recognises a copied row that it wrote itself (`TICKET_EMAIL_TEMPLATES_COPIED_FROM`). The next branding apply rebuilds that row from the client template in the tenant's colors. A copy of a hand-edited row stays the tenant's.
 
 The template editor lists only client-safe variables for a client template.
+
+## Mention emails
+
+The `System` email category uses the `user-mentioned` subtype and template. It is separate from the existing in-app mention subtype in `internal_notification_subtypes`, even though both use the same name.
+
+A mention email goes only to users who are mentioned by name. `@everyone` is in-app only: it notifies all active internal users in the app and sends no mention email. A user named in a comment that also contains `@everyone` still gets the email.
+
+For a new ticket comment, the ticket email subscriber sends the standard comment emails first, then mails the mentioned internal users those emails did not reach. An address counts as reached when it was the To, Cc or Bcc of a comment email that was sent or queued for a delayed retry. Skipped sends, such as a disabled preference or a refused audience, do not count. Addresses are compared without case or surrounding whitespace.
+
+A new task comment works the same way in the project email subscriber: the `task-comment-added` email goes to the task's assignees first, then the mention email goes to the mentioned users it did not reach. They must also be able to read the project.
+
+Mentions in documents, and mentions added by editing a ticket or task comment, have no standard email. They are mailed by the in-app notification subscriber next to each in-app mention. An edit notifies only the users it newly mentions.
+
+Only active internal users with an email address are mailed; client portal users are not. The existing co-managed seat scope and comment-audience restrictions apply: a seat technician is mailed only about an in-scope ticket whose comment audience admits them, and never about a task or document. Self-mentions do not send email. In-app mentions keep their own preferences and do not depend on the email channel.
+
+The mention body reuses `comment.contentHtml`, the raw-HTML variable already registered for the task and ticket comment emails, with markup prepared by the shared BlockNote formatter rather than untrusted HTML passed through directly. The formatter never copies raw author HTML: it walks the BlockNote block tree and emits markup only for block and inline types it knows. Every text run goes through `escapeHtml`, link hrefs through `sanitizeHref` (http/https/mailto only) and image srcs through `sanitizeImageSrc` (those schemes plus inline `data:` URIs), and inline styles such as text and background colors are escaped into fixed `style` attributes. Anything the formatter does not recognize is dropped, so the only HTML reaching the inbox is markup the formatter itself constructed.
+
+Mention emails are best-effort. A retryable provider error goes to `EventEmailRetryQueue` when the queue is ready. Any other failure, including a missing `user-mentioned` subtype, is logged and skipped. A mention email failure never reaches the event handler, so it cannot repeat the standard comment emails or remove an in-app notification. For a new comment the emails go out five at a time.
+
+Two limits follow from this design:
+
+- A comment that closes the ticket sends no comment email, because the ticket-closed email carries it, and it sends no mention email either. The in-app mention still arrives.
+- If a comment event is processed again after a failure, mention emails can repeat, as the standard comment emails can.
 
 ## Checks
 

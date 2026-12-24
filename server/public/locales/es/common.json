@@ -117,7 +117,7 @@
     "duplicate": "Duplicar",
     "openMenu": "Abrir menú",
     "confirmDeletion": "Confirmar eliminación",
-    "saving": "Guardando...",
+    "saving": "Guardando…",
     "print": "Imprimir",
     "printSelected_one": "Imprimir seleccionado ({{count}})",
     "printSelected_other": "Imprimir seleccionados ({{count}})",
@@ -139,7 +139,8 @@
     "more": "Más",
     "closeDialog": "Cerrar diálogo",
     "insertField": "Insertar campo",
-    "clearSearch": "Borrar búsqueda"
+    "clearSearch": "Borrar búsqueda",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -147,7 +148,6 @@
   },
   "status": {
     "loading": "Cargando...",
-    "saving": "Guardando...",
     "processing": "Procesando...",
     "success": "Éxito",
     "error": "Error",
@@ -228,6 +228,8 @@
     "checkEmail": {
       "resendSuccess": "¡Correo enviado! Revise su bandeja de entrada.",
       "resendFailed": "No se pudo reenviar el correo. Inténtelo de nuevo.",
+      "rateLimited_one": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
+      "rateLimited_other": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo.",
       "whatsNext": "¿Qué sigue?",
       "didntReceive": "¿No recibió el correo?"
     },
@@ -278,7 +280,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Recibido vía Portal de Cliente",
+      "clientPortal": "Recibido vía portal de cliente",
       "inboundEmail": "Recibido vía correo electrónico"
     },
     "origin": {
@@ -389,7 +391,7 @@
       "cleared": "Preferencia de idioma eliminada. Usando el idioma predeterminado...",
       "updating": "Actualizando preferencia de idioma...",
       "notSet": "Sin definir",
-      "notSetWithSource": "Sin definir (Usa {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Sin definir (usa {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "predeterminado de la empresa",
         "tenant": "predeterminado del inquilino",
@@ -475,7 +477,7 @@
         "addressLine3": "Dirección línea 3",
         "city": "Ciudad",
         "cityHelper": "Nombre de la ciudad (obligatorio)",
-        "stateProvince": "Estado/Provincia",
+        "stateProvince": "Estado/provincia",
         "stateProvinceHelper": "Nombre del estado o provincia",
         "postalCode": "Código postal",
         "postalCodeHelper": "Código postal o ZIP",
@@ -667,6 +669,8 @@
     "totalItems": "{{count}} {{itemLabel}} en total",
     "totalRecordsInline": "({{count}} registros en total)",
     "pageOf": "Página {{current}} de {{total}}",
+    "pageNumber": "Página {{current}}",
+    "totalCountIncomplete": "Total incompleto",
     "itemsLabel_one": "elemento",
     "itemsLabel_other": "elementos",
     "itemsLabel_few": "elementos",
@@ -852,7 +856,6 @@
       "searchPlaceholder": "Buscar documentos...",
       "foldersLabel": "Carpetas",
       "folderHint": "en la carpeta \"{{folder}}\"",
-      "saving": "Guardando...",
       "selectDocument": "Seleccionar documento",
       "associateSelected": "Asociar selección",
       "errors": {
@@ -980,9 +983,7 @@
       "edit": "Editar",
       "upload": "Subir",
       "closePreview": "Cerrar vista previa",
-      "cancel": "Cancelar",
-      "save": "Guardar",
-      "saving": "Guardando..."
+      "cancel": "Cancelar"
     },
     "viewMode": {
       "grid": "Cuadrícula",
@@ -993,6 +994,12 @@
       "message": "¿Está seguro de que desea cancelar? Se perderán los cambios sin guardar.",
       "confirm": "Descartar cambios",
       "cancel": "Continuar editando"
+    },
+    "productImage": {
+      "current": "Imagen del producto",
+      "deleteMessage": "¿Seguro que desea eliminar \"{{name}}\"? Esta acción no se puede deshacer. Las cotizaciones que ya usan esta imagen la seguirán mostrando.",
+      "use": "Usar como imagen del producto",
+      "setFailed": "No se pudo establecer la imagen del producto"
     }
   },
   "surveys": {
@@ -1065,7 +1072,6 @@
         },
         "actions": {
           "create": "Crear modelo",
-          "save": "Guardar cambios",
           "delete": "Eliminar modelo"
         }
       },
@@ -1127,7 +1133,6 @@
         },
         "actions": {
           "create": "Crear desencadenador",
-          "save": "Guardar cambios",
           "delete": "Eliminar desencadenador"
         },
         "triggerTypes": {
@@ -1357,9 +1362,9 @@
     "task": {
       "comments": {
         "title": "Comentarios",
-        "internal_only": "Solo Interno",
+        "internal_only": "Solo interno",
         "placeholder": "Agregar un comentario... Use @ para mencionar compañeros",
-        "add_comment": "Agregar Comentario",
+        "add_comment": "Agregar comentario",
         "no_comments": "Aún no hay comentarios. ¡Sé el primero en comentar!",
         "edited": "Editado",
         "error_creating": "No se pudo crear el comentario. Inténtelo de nuevo.",
@@ -1375,7 +1380,6 @@
     "inactive": "Inactivo",
     "loading": "Cargando...",
     "error": "Ocurrió un error",
-    "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "edit": "Editar",
@@ -1414,8 +1418,7 @@
     "deleteCommentConfirmation": "¿Está seguro de que desea eliminar este comentario? Esta acción no se puede deshacer.",
     "update": "Actualizar",
     "create": "Crear",
-    "replyComment": "Responder al comentario",
-    "saving": "Guardando..."
+    "replyComment": "Responder al comentario"
   },
   "enums": {
     "locale": {
@@ -1455,10 +1458,12 @@
     "toDate": "Hasta",
     "noResults": "No se encontraron resultados",
     "searchPlaceholder": "Buscar...",
-    "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar"
+    "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar",
+    "selected": "Seleccionado"
   },
   "pickers": {
     "addNewClient": "Agregar nuevo cliente",
+    "clientsSelectedCount": "{{count}} clientes",
     "addNewContact": "Añadir nuevo contacto",
     "loadingUsers": "Cargando usuarios...",
     "errorLoadingUsers": "Error al cargar usuarios",
@@ -1483,7 +1488,9 @@
     "filterByStatus": "Filtrar por estado",
     "statusFilter": "Filtro de estado",
     "boards": "Tableros",
-    "inactiveSuffix": "(Inactivo)"
+    "inactiveSuffix": "(Inactivo)",
+    "searchClients": "Buscar clientes...",
+    "noClientsFound": "No se encontraron clientes."
   },
   "serviceTypeSelect": {
     "placeholder": "Seleccione un tipo de servicio...",
@@ -1684,16 +1691,49 @@
       "printing": "Preparando…",
       "print": "Imprimir",
       "reason": "Motivo",
+      "sizeMismatch": "Este diseño es más pequeño que la etiqueta para la que está diseñada esta plantilla. Imprima con el tamaño propio de la plantilla.",
       "skipFailures": "Omitir estos e imprimir el resto",
       "skipped_one": "Se omitió {{count}} registro porque no se pudo abrir.",
       "skipped_other": "Se omitieron {{count}} registros porque no se pudieron abrir.",
+      "missingImages_one": "No se pudo incluir {{count}} imagen de las descripciones de los tickets. Está señalada en la hoja.",
+      "missingImages_other": "No se pudieron incluir {{count}} imágenes de las descripciones de los tickets. Están señaladas en las hojas.",
+      "unavailableImages_one": "No se pudo leer del almacenamiento {{count}} imagen de las descripciones de los tickets. Está señalada en la hoja; vuelva a imprimir más tarde.",
+      "unavailableImages_other": "No se pudieron leer del almacenamiento {{count}} imágenes de las descripciones de los tickets. Están señaladas en las hojas; vuelva a imprimir más tarde.",
       "template": "Plantilla",
       "ticketTitle": "Imprimir etiquetas de trabajo",
       "tooMany": "Puede imprimir como máximo {{max}} etiquetas a la vez.",
       "unnamedAsset": "Activo sin nombre",
       "useTemplate": "Usar {{template}}",
       "copiesPerAsset": "Copias por activo",
-      "adjacentCopies": "Las copias de cada activo se imprimen juntas."
+      "adjacentCopies": "Las copias de cada activo se imprimen juntas.",
+      "productTitle": "Imprimir etiquetas de productos",
+      "quantityPerProduct": "Etiquetas por producto",
+      "quantityPerRow": "O defina una cantidad por producto",
+      "adjacentQuantities": "Las etiquetas de cada producto se imprimen juntas.",
+      "batches": "{{total}} etiquetas se imprimen en {{batches}} lotes de {{max}} como máximo, un PDF por lote, en orden.",
+      "confirmLargeJob": "Sí, imprima las {{total}} etiquetas",
+      "openEachBatch": "Cada lote es un PDF propio y solo el primero se abrió por sí mismo. Abra los demás para imprimirlos.",
+      "openBatch": "Abrir el lote {{index}} de {{total}}",
+      "templatePaperWarning": "Esta plantilla se imprime en una hoja completa. Elija «Usar el tamaño de la plantilla» (o un diseño de hoja completa); de lo contrario, el contenido no cabrá en la etiqueta.",
+      "paperMismatchWarning": "Esta plantilla está diseñada para papel {{template}}, pero el diseño seleccionado imprime en {{layout}}. Elija «Usar el tamaño de la plantilla» o el diseño de hoja completa equivalente; si no, el contenido no cabrá.",
+      "smallerThanLayoutWarning": "Esta plantilla está diseñada para etiquetas de {{template}}, pero el diseño seleccionado imprime etiquetas de {{layout}}. Cada etiqueta se imprimiría en la esquina de su espacio y no coincidiría con ninguna etiqueta del material. Elija «Usar el tamaño de la plantilla» para imprimir con el tamaño propio de la plantilla.",
+      "worksheetPageSizeError": "La hoja de trabajo no cabe en el diseño de impresión seleccionado. Use «Usar el tamaño de la plantilla» o un diseño con el mismo papel que la plantilla.",
+      "worksheetTextOverflowError": "Esta hoja de trabajo contiene texto que no cabe. Ajuste el diseño o acorte el contenido antes de imprimir.",
+      "worksheetMixedBatchError": "Las hojas de trabajo para cliente no se pueden imprimir junto con otras etiquetas. Imprímalas por separado."
+    },
+    "layout": {
+      "template-preferred": "Usar el tamaño de la plantilla",
+      "roll-4x2": "Una por etiqueta (rollo de 4 × 2 pulg.)",
+      "letter-2x5": "Hoja Carta, 2 × 5 (estilo Avery 5163)",
+      "a4-2x7": "Hoja A4, 2 × 7 (estilo 99,1 × 38,1 mm)",
+      "a4-full": "Hoja A4, una por página",
+      "letter-full": "Hoja Carta, una por página"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Carta",
+      "legal": "Oficio",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1756,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaciones ({{unread}} sin leer)",
+    "toastOpen": "Abrir",
+    "unreadDot": "Notificaciones sin leer",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificación sin leer",
+    "unreadCount_other": "{{count}} notificaciones sin leer",
+    "unreadCount_few": "{{count}} notificaciones sin leer",
+    "unreadCount_many": "{{count}} notificaciones sin leer",
     "needsAttention": "Requiere atención ({{count}})",
     "lowPriority": "Prioridad baja ({{count}})",
     "detail": {
@@ -1905,9 +1953,16 @@
   },
   "callLink": {
     "teamsCall": "Llamar en Microsoft Teams",
+    "zoomPhoneCall": "Llamar mediante Zoom Phone",
     "threecxCall": "Llamar mediante 3CX",
     "threecxDialing": "Marcando desde su extensión de 3CX",
-    "threecxFailed": "La centralita no pudo realizar la llamada"
+    "threecxFailed": "La centralita no pudo realizar la llamada",
+    "yeastarCall": "Llamar mediante Yeastar",
+    "yeastarDialing": "Marcando desde su extensión de Yeastar",
+    "yeastarFailed": "La centralita no pudo realizar la llamada",
+    "callMenu": "Llamar a este número",
+    "notFiled": "Esta llamada no se añadirá al ticket",
+    "notFiledOtherClient": "El número pertenece a otro cliente."
   },
   "unsavedChangesGuard": {
     "title": "¿Descartar los cambios sin guardar?",
@@ -1963,7 +2018,6 @@
       "setDefault": "Establecer como mi predeterminada",
       "clearDefault": "Quitar mi predeterminada",
       "copyLink": "Copiar enlace",
-      "saveChanges": "Guardar cambios",
       "saveChangesTo": "Guardar cambios en \"{{name}}\"",
       "saveAsNew": "Guardar como vista nueva…",
       "discardChanges": "Descartar cambios"
@@ -1976,7 +2030,17 @@
       "visibilityLabel": "Quién puede verla",
       "privateHint": "Solo usted puede ver esta vista.",
       "sharedHint": "Todas las personas que pueden abrir esta lista pueden verla y aplicarla.",
-      "sharedDisabledHint": "No tiene permiso para compartir vistas."
+      "sharedDisabledHint": "No tiene permiso para compartir vistas.",
+      "keepsTitle": "Esta vista conserva",
+      "keeps": {
+        "filters": "Filtros",
+        "sort": "Orden de clasificación",
+        "pageSize": "Tamaño de página",
+        "columnWidths": "Anchos de columna",
+        "columns": "Columnas visibles y su orden",
+        "density": "Densidad de filas"
+      },
+      "searchNotSaved": "Su búsqueda \"{{search}}\" no se guarda. Las vistas nunca conservan el texto de búsqueda; use un filtro para mantener esta selección."
     },
     "deleteDialog": {
       "title": "Eliminar vista",
@@ -2006,7 +2070,8 @@
       "deleteFailed": "No se pudo eliminar la vista.",
       "defaultFailed": "No se pudo cambiar su vista predeterminada.",
       "copyFailed": "No se pudo copiar el enlace."
-    }
+    },
+    "searchNotSavedNote": "Las vistas no conservan su texto de búsqueda."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2299,5 +2364,130 @@
   },
   "entityChip": {
     "moreTags": "{{count}} etiquetas más: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Modo de enfoque",
+      "exit": "Salir del modo de enfoque"
+    }
+  },
+  "recordsImport": {
+    "rowFailed": "No se pudo importar esta fila debido a un error inesperado.",
+    "rowNotPermitted": "No tiene permiso para importar esta fila.",
+    "rowNotProcessed": "No importada: la importación terminó antes de llegar a esta fila.",
+    "tagsNotPermitted": "No tiene permiso para cambiar estas etiquetas. La fila no se importó.",
+    "tagsNotSaved": "No se pudieron guardar las etiquetas.",
+    "startFailed": "No se pudo iniciar la importación. Inténtelo de nuevo.",
+    "stopFailed": "No se pudo detener la importación. Inténtelo de nuevo.",
+    "statusUnavailable": "No se pudo cargar el progreso. La importación en sí no se ve afectada.",
+    "resultsUnavailable": "No se pudieron cargar los resultados. Inténtelo de nuevo.",
+    "uploading": "Cargando el archivo...",
+    "uploadingHint": "Mantenga esta página abierta hasta que se cargue el archivo.",
+    "preparing": "Leyendo el archivo...",
+    "queued": "En espera de inicio: {{total}} filas",
+    "running": "Importando: {{done}} de {{total}} filas",
+    "stopping": "Deteniendo...",
+    "backgroundHint": "Puede cerrar esta ventana o salir de la página. La importación continúa y, al volver a abrir esta ventana, verá su progreso.",
+    "stop": "Detener importación",
+    "completed": "Importación completada",
+    "completedWithErrors": "Importación completada con errores",
+    "cancelled": "Importación detenida",
+    "failed": "La importación no pudo terminar",
+    "summary": "{{created}} creados, {{updated}} actualizados, {{skipped}} ya existían, {{failed}} con errores",
+    "notProcessed": "Filas sin procesar: {{rows}}",
+    "skippedHint": "Los registros que ya existen no se modificaron. Para modificarlos, importe de nuevo el archivo con la actualización de registros existentes activada.",
+    "resultsExpired": "Los detalles de las filas de esta importación ya no se conservan.",
+    "another": "Importar otro archivo",
+    "showPrevious": "Mostrar los resultados de la última importación",
+    "onlyProblems": "Mostrar solo las filas que requieren atención",
+    "noRows": "No hay filas para mostrar.",
+    "failure": {
+      "requester_unavailable": "El usuario que la inició ya no está activo.",
+      "permission_denied": "El usuario que la inició ya no tiene permiso para importar estos registros.",
+      "interrupted": "Se interrumpió demasiadas veces. Importe de nuevo las filas restantes.",
+      "unsupported": "Este tipo de importación no es compatible.",
+      "file_unreadable": "No se pudo leer el archivo.",
+      "too_many_rows": "Un archivo puede contener como máximo 100.000 filas.",
+      "row_too_large": "Una fila de este archivo es demasiado grande para importarla."
+    },
+    "errors": {
+      "permission": "No tiene permiso para importar estos registros.",
+      "not_found": "Esta importación ya no existe.",
+      "already_running": "Otra importación de este tipo sigue en curso. Espere a que termine.",
+      "file_too_large": "Este archivo es demasiado grande para importarlo. Divídalo en archivos más pequeños."
+    },
+    "table": {
+      "row": "Fila",
+      "status": "Estado",
+      "imported": "Importada",
+      "notImported": "No importada",
+      "message": "Mensaje"
+    }
+  },
+  "backTo": {
+    "previous": "Atrás",
+    "tickets": "Volver a los tickets",
+    "cannedResponses": "Volver a respuestas predefinidas",
+    "ticketTemplates": "Volver a plantillas de tickets",
+    "recurringTickets": "Volver a tickets recurrentes",
+    "customerTickets": "Volver a tickets de clientes",
+    "boards": "Volver a tableros",
+    "clients": "Volver a clientes",
+    "contacts": "Volver a contactos",
+    "assets": "Volver a activos",
+    "siteAudits": "Volver a las auditorías de sitios",
+    "licenses": "Volver a licencias",
+    "projects": "Volver a proyectos",
+    "project": "Volver al proyecto",
+    "sharedTasks": "Volver a tareas compartidas",
+    "projectTemplates": "Volver a plantillas de proyecto",
+    "contracts": "Volver a contratos",
+    "contractTemplates": "Volver a plantillas de contrato",
+    "contractLinePresets": "Volver a preajustes de línea de contrato",
+    "invoiceLayouts": "Volver a diseños de facturas",
+    "quoteLayouts": "Volver a diseños de cotizaciones",
+    "salesOrderLayouts": "Volver a diseños de órdenes de venta",
+    "packingSlipLayouts": "Volver a diseños de notas de entrega",
+    "pickListLayouts": "Volver a diseños de listas de preparación de pedidos",
+    "workTagLayouts": "Volver a diseños de etiquetas de trabajo",
+    "rmaReturnSlipLayouts": "Volver a diseños de albaranes de devolución RMA",
+    "packingManifestLayouts": "Volver a diseños de manifiestos de embalaje",
+    "documentLayouts": "Volver a diseños de documentos",
+    "quotes": "Volver a cotizaciones",
+    "portalQuotes": "Volver a cotizaciones",
+    "quoteTemplates": "Volver a plantillas de cotización",
+    "quoteApprovals": "Volver a aprobaciones de cotizaciones",
+    "taxRates": "Volver a tasas impositivas",
+    "quickBooksSettings": "Volver a la configuración de QuickBooks",
+    "serviceRequests": "Volver a solicitudes de servicio",
+    "myRequests": "Volver a mis solicitudes",
+    "knowledgeBase": "Volver a la base de conocimientos",
+    "articles": "Volver a los artículos",
+    "appointments": "Volver a citas",
+    "appointmentRequests": "Volver a solicitudes de cita",
+    "timeEntry": "Volver al registro de tiempo",
+    "opportunities": "Volver a oportunidades",
+    "opportunity": "Volver a la oportunidad",
+    "notification": "Volver a la notificación",
+    "dashboard": "Volver al panel",
+    "integrations": "Volver a integraciones",
+    "rmmIntegrations": "Volver a integraciones RMM",
+    "emailSettings": "Volver a la configuración de correo electrónico",
+    "extensions": "Volver a extensiones",
+    "extension": "Volver a la extensión",
+    "credentials": "Volver a contraseñas",
+    "authorizationBundles": "Volver a paquetes de autorización",
+    "slaPolicies": "Volver a políticas de SLA",
+    "webhooks": "Volver a webhooks",
+    "inboundWebhooks": "Volver a webhooks entrantes",
+    "migrations": "Volver a migraciones",
+    "exports": "Volver a exportaciones",
+    "coManaged": "Volver a TI cogestionada",
+    "archives": "Volver a archivos",
+    "workflows": "Volver a flujos de trabajo",
+    "workflow": "Volver al flujo de trabajo",
+    "workflowEvents": "Volver a eventos",
+    "deadLetter": "Volver a mensajes fallidos",
+    "tasks": "Volver a las tareas"
   }
 }

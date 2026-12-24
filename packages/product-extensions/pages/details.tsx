@@ -1,5 +1,6 @@
 import React from 'react';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 // Stub page for extension details - implement in EE
 export default async function ExtensionDetailsPage() {
@@ -7,19 +8,17 @@ export default async function ExtensionDetailsPage() {
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-semibold text-gray-900">
-        {t('detailsPage.title', { defaultValue: 'Extension Details' })}
-      </h1>
-      <p className="text-gray-600 mt-2">
-        {t('detailsPage.description', {
+      <PageHeader
+        title={t('detailsPage.title', { defaultValue: 'Extension details' })}
+        subtitle={t('detailsPage.description', {
           defaultValue: 'Extension details are available in Pro.'
         })}
-      </p>
+      />
     </div>
   );
 }
 
 export const metadata = {
-  title: 'Extension Details',
+  title: 'Extension details',
   description: 'View extension details',
 };

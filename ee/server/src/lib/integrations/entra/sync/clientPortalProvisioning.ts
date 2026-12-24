@@ -1,16 +1,29 @@
 import type { EntraSyncUser } from './types';
 import { randomBytes } from 'node:crypto';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { hashPassword } from '@alga-psa/core/encryption';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
+import {
+  addUserRoles,
+  assertClientPortalContactAvailable,
+  lockClientPortalMutations,
+  resolveInitialPortalRoleId,
+  syncContactClientAdminFlagsForUserLinkChange,
+} from '@alga-psa/db';
 import {
   OAuthAccountLinkConflictError,
   upsertOAuthAccountLink,
 } from '@ee/lib/auth/oauthAccountLinks';
+import { normalizeEntraId } from '../ownership';
 
 export interface ClientPortalProvisioningContext {
   tenantId: string;
   clientId: string;
   managedTenantId: string | null;
+  mappingId?: string | null;
   contactNameId: string;
   defaultRoleName?: string;
 }
@@ -18,7 +31,7 @@ export interface ClientPortalProvisioningContext {
 export interface ClientPortalProvisioningConfig {
   provisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
   groupId: string | null;
-  membershipMode: 'transitive';
+  membershipMode: 'direct' | 'transitive';
 }
 
 export interface ClientPortalProvisioningEligibility {
@@ -45,6 +58,11 @@ export interface ClientPortalLifecycleResult {
 
 type EntraMetadata = {
   managed?: boolean;
+  clientId?: string | null;
+  mappingId?: string | null;
+  managedTenantId?: string | null;
+  entraTenantId?: string | null;
+  entraObjectId?: string | null;
   lifecycle?: {
     state?: string;
     owner?: string;
@@ -53,6 +71,68 @@ type EntraMetadata = {
   };
   [key: string]: unknown;
 };
+
+function normalizeOptionalId(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function detectMetadataIdentityConflict(
+  metadataRaw: unknown,
+  expected: {
+    clientId: string;
+    entraTenantId: string;
+    entraObjectId: string;
+  }
+): 'email_conflict' | 'oauth_link_conflict' | null {
+  const metadata = parseEntraMetadata(metadataRaw);
+  const existingObjectId = normalizeEntraId(
+    typeof metadata.entraObjectId === 'string' ? metadata.entraObjectId : null
+  );
+  const expectedObjectId = normalizeEntraId(expected.entraObjectId);
+  if (existingObjectId && expectedObjectId && existingObjectId !== expectedObjectId) {
+    return 'oauth_link_conflict';
+  }
+
+  const existingEntraTenantId = normalizeEntraId(
+    typeof metadata.entraTenantId === 'string' ? metadata.entraTenantId : null
+  );
+  const expectedEntraTenantId = normalizeEntraId(expected.entraTenantId);
+  if (existingEntraTenantId && expectedEntraTenantId && existingEntraTenantId !== expectedEntraTenantId) {
+    return 'oauth_link_conflict';
+  }
+
+  const existingClientId = normalizeOptionalId(metadata.clientId);
+  const expectedClientId = normalizeOptionalId(expected.clientId);
+  if (existingClientId && expectedClientId && existingClientId !== expectedClientId) {
+    return 'email_conflict';
+  }
+
+  return null;
+}
+
+function matchesOwningClientScope(
+  row: { contact_id?: unknown; client_portal_entra_metadata?: unknown },
+  context: { clientId: string; contactNameId?: string | null }
+): boolean {
+  const metadata = parseEntraMetadata(row.client_portal_entra_metadata);
+  const metaClientId = normalizeOptionalId(metadata.clientId);
+  const expectedClientId = normalizeOptionalId(context.clientId);
+  if (metaClientId && expectedClientId && metaClientId !== expectedClientId) {
+    return false;
+  }
+
+  const expectedContactId = normalizeOptionalId(context.contactNameId);
+  const rowContactId = normalizeOptionalId(row.contact_id);
+  if (expectedContactId && rowContactId && rowContactId !== expectedContactId) {
+    return false;
+  }
+
+  return true;
+}
 
 function parseEntraMetadata(value: unknown): EntraMetadata {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -117,21 +197,67 @@ export async function handleIneligibleClientPortalLifecycle(
   }
 
   const reason = eligibility.reason as 'missing_entitlement' | 'account_disabled';
+  const expectedClientId = normalizeOptionalId(context.clientId);
+  const expectedContactId = normalizeOptionalId(context.contactNameId);
+
   return runWithTenant(context.tenantId, async () => {
     const { knex } = await createTenantKnex();
     return knex.transaction(async (trx) => {
-      const existing = await trx('users')
+      const existingQuery = trx('users')
         .where({
           tenant: context.tenantId,
           user_type: 'client',
         })
         .andWhereRaw("client_portal_entra_metadata->>'managed' = 'true'")
-        .andWhereRaw("client_portal_entra_metadata->>'entraTenantId' = ?", [user.entraTenantId])
-        .andWhereRaw("client_portal_entra_metadata->>'entraObjectId' = ?", [user.entraObjectId])
+        .andWhereRaw("lower(client_portal_entra_metadata->>'entraTenantId') = lower(?)", [
+          user.entraTenantId,
+        ])
+        .andWhereRaw("lower(client_portal_entra_metadata->>'entraObjectId') = lower(?)", [
+          user.entraObjectId,
+        ]);
+
+      if (expectedClientId || expectedContactId) {
+        existingQuery.andWhereRaw(
+          `(
+            (COALESCE(client_portal_entra_metadata->>'clientId', '') = ? AND ? <> '')
+            OR (
+              COALESCE(client_portal_entra_metadata->>'clientId', '') = ''
+              AND (
+                (? <> '' AND contact_id::text = ?)
+                OR (
+                  ? = ''
+                  AND (
+                    contact_id IS NULL
+                    OR EXISTS (
+                      SELECT 1 FROM contacts c
+                      WHERE c.tenant = users.tenant
+                        AND c.contact_name_id = users.contact_id
+                        AND c.client_id::text = ?
+                    )
+                  )
+                )
+              )
+            )
+          )`,
+          [
+            expectedClientId ?? '',
+            expectedClientId ?? '',
+            expectedContactId ?? '',
+            expectedContactId ?? '',
+            expectedContactId ?? '',
+            expectedClientId ?? '',
+          ]
+        );
+      }
+
+      const existing = await existingQuery
         .orderBy('updated_at', 'desc')
-        .first(['user_id', 'is_inactive', 'client_portal_entra_metadata']);
+        .first(['user_id', 'contact_id', 'is_inactive', 'client_portal_entra_metadata']);
 
       if (!existing?.user_id) {
+        return { outcome: 'none' } as ClientPortalLifecycleResult;
+      }
+      if (!matchesOwningClientScope(existing, context)) {
         return { outcome: 'none' } as ClientPortalLifecycleResult;
       }
       if (existing.is_inactive) {
@@ -141,6 +267,7 @@ export async function handleIneligibleClientPortalLifecycle(
       const metadata = parseEntraMetadata(existing.client_portal_entra_metadata);
       const nextMetadata = {
         ...metadata,
+        ...(expectedClientId && !metadata.clientId ? { clientId: expectedClientId } : {}),
         lifecycle: {
           state: 'deactivated',
           owner: 'entra_sync',
@@ -175,8 +302,11 @@ export async function handleEligibleClientPortalProvisioning(
     const result = await runWithTenant(context.tenantId, async () => {
       const { knex } = await createTenantKnex();
       const normalizedEmail = (user.email || user.userPrincipalName || '').trim().toLowerCase();
+      const normalizedMappingId = normalizeOptionalId(context.mappingId);
       const entraManagedMetadata = {
         managed: true,
+        clientId: context.clientId,
+        ...(normalizedMappingId ? { mappingId: normalizedMappingId } : {}),
         managedTenantId: context.managedTenantId,
         entraTenantId: user.entraTenantId,
         entraObjectId: user.entraObjectId,
@@ -189,6 +319,7 @@ export async function handleEligibleClientPortalProvisioning(
       };
 
       return knex.transaction(async (trx) => {
+        await lockClientPortalMutations(trx, context.tenantId);
         const existingForContact = await trx('users')
           .where({
             tenant: context.tenantId,
@@ -210,6 +341,23 @@ export async function handleEligibleClientPortalProvisioning(
         let matchedUserRow = existingForContact[0] ?? null;
         let attachMatchedUserToContact = false;
 
+        if (matchedUserRow) {
+          const contactUserMetadataConflict = detectMetadataIdentityConflict(
+            matchedUserRow.client_portal_entra_metadata,
+            {
+              clientId: context.clientId,
+              entraTenantId: user.entraTenantId,
+              entraObjectId: user.entraObjectId,
+            }
+          );
+          if (contactUserMetadataConflict) {
+            return {
+              outcome: 'skipped_conflict',
+              reason: contactUserMetadataConflict,
+            } as ClientPortalProvisioningResult;
+          }
+        }
+
         if (!userId) {
           const byEmailRows = normalizedEmail
             ? await trx('users')
@@ -218,7 +366,7 @@ export async function handleEligibleClientPortalProvisioning(
                   user_type: 'client',
                 })
                 .andWhereRaw('lower(email) = ?', [normalizedEmail])
-                .select(['user_id', 'contact_id', 'is_inactive', 'client_portal_entra_metadata'])
+                .select(['user_id', 'email', 'contact_id', 'is_inactive', 'client_portal_entra_metadata'])
                 .orderBy('updated_at', 'desc')
             : [];
 
@@ -239,18 +387,73 @@ export async function handleEligibleClientPortalProvisioning(
           }
 
           if (safeByEmailMatch) {
+            const adoptionMetadataConflict = detectMetadataIdentityConflict(
+              byEmailRows[0].client_portal_entra_metadata,
+              {
+                clientId: context.clientId,
+                entraTenantId: user.entraTenantId,
+                entraObjectId: user.entraObjectId,
+              }
+            );
+            if (adoptionMetadataConflict) {
+              return {
+                outcome: 'skipped_conflict',
+                reason: adoptionMetadataConflict,
+              } as ClientPortalProvisioningResult;
+            }
             userId = String(byEmailRows[0].user_id);
             matchedUserRow = byEmailRows[0];
             attachMatchedUserToContact = true;
           }
         }
 
+        // Guard both directions of Microsoft OAuth account links before mutating any
+        // `users` row or calling `upsertOAuthAccountLink` (which merges on `(tenant, user_id, provider)`).
+        if (userId) {
+          const existingUserMicrosoftLink = await trx('user_auth_accounts')
+            .where({
+              tenant: context.tenantId,
+              user_id: userId,
+              provider: 'microsoft',
+            })
+            .first(['provider_account_id']);
+          const existingProviderAccountId = normalizeEntraId(
+            resolveEffectiveMicrosoftProviderAccountId(
+              existingUserMicrosoftLink?.provider_account_id,
+              userId
+            ) ?? null
+          );
+          const expectedObjectId = normalizeEntraId(user.entraObjectId);
+          if (
+            existingProviderAccountId &&
+            expectedObjectId &&
+            existingProviderAccountId !== expectedObjectId
+          ) {
+            return {
+              outcome: 'skipped_conflict',
+              reason: 'oauth_link_conflict',
+            } as ClientPortalProvisioningResult;
+          }
+        }
+
+        const normalizedExpectedObjectId = normalizeEntraId(user.entraObjectId);
         const existingMicrosoftLinkQuery = trx('user_auth_accounts')
           .where({
             tenant: context.tenantId,
             provider: 'microsoft',
+          });
+        if (
+          normalizedExpectedObjectId &&
+          typeof existingMicrosoftLinkQuery.andWhereRaw === 'function'
+        ) {
+          existingMicrosoftLinkQuery.andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [
+            normalizedExpectedObjectId,
+          ]);
+        } else {
+          existingMicrosoftLinkQuery.where({
             provider_account_id: user.entraObjectId,
           });
+        }
         if (userId) {
           existingMicrosoftLinkQuery.whereNot('user_id', userId);
         }
@@ -266,7 +469,8 @@ export async function handleEligibleClientPortalProvisioning(
         if (
           userId &&
           normalizedEmail &&
-          normalizeStoredEmail(matchedUserRow?.email) !== normalizedEmail
+          (attachMatchedUserToContact ||
+            normalizeStoredEmail(matchedUserRow?.email) !== normalizedEmail)
         ) {
           const existingEmailOwner = await trx('users')
             .where({
@@ -284,6 +488,9 @@ export async function handleEligibleClientPortalProvisioning(
         }
 
         if (userId && matchedUserRow) {
+          if (attachMatchedUserToContact) {
+            await assertClientPortalContactAvailable(trx, context.tenantId, 'client', context.contactNameId, userId);
+          }
           const didReactivate = shouldReactivateUser(
             Boolean(matchedUserRow.is_inactive),
             matchedUserRow.client_portal_entra_metadata
@@ -314,6 +521,19 @@ export async function handleEligibleClientPortalProvisioning(
               },
               updated_at: trx.fn.now(),
             });
+
+          if (attachMatchedUserToContact) {
+            // Adopting an existing account for this contact changes the link
+            // without writing a role, and the roles it already holds are what
+            // the contact's portal-admin flag mirrors from now on
+            // (alga-2026-0003347).
+            await syncContactClientAdminFlagsForUserLinkChange(
+              trx,
+              context.tenantId,
+              userId,
+              matchedUserRow?.contact_id ?? null,
+            );
+          }
         }
 
         if (!userId) {
@@ -332,15 +552,15 @@ export async function handleEligibleClientPortalProvisioning(
             } as ClientPortalProvisioningResult;
           }
 
+          // The configured role wins over the contact's invitation pre-seed.
           const defaultRoleName = (context.defaultRoleName || 'User').trim() || 'User';
-          const roleRow = await trx('roles')
-            .where({
-              tenant: context.tenantId,
-              client: true,
-            })
-            .andWhereRaw('lower(role_name) = lower(?)', [defaultRoleName])
-            .first(['role_id']);
-          if (!roleRow?.role_id) {
+          const initialRoleId = await resolveInitialPortalRoleId(
+            trx,
+            context.tenantId,
+            null,
+            defaultRoleName,
+          );
+          if (!initialRoleId) {
             return {
               outcome: 'skipped_conflict',
               reason: 'role_conflict',
@@ -348,6 +568,7 @@ export async function handleEligibleClientPortalProvisioning(
           }
           const hashedPassword = await createUnusablePasswordHash();
 
+          await assertClientPortalContactAvailable(trx, context.tenantId, 'client', context.contactNameId);
           const inserted = await trx('users')
             .insert({
               tenant: context.tenantId,
@@ -369,11 +590,10 @@ export async function handleEligibleClientPortalProvisioning(
             .returning(['user_id']);
           userId = String(inserted[0].user_id);
 
-          await trx('user_roles').insert({
-            tenant: context.tenantId,
-            user_id: userId,
-            role_id: String(roleRow.role_id),
-          });
+          // The role just resolved decides contacts.is_client_admin from here
+          // on, replacing the contact's invitation pre-seed.
+          // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+          await addUserRoles(trx, context.tenantId, userId, [initialRoleId]);
         }
 
         await upsertOAuthAccountLink({
@@ -384,6 +604,8 @@ export async function handleEligibleClientPortalProvisioning(
           providerEmail: normalizedEmail || null,
           metadata: {
             source: 'entra_sync',
+            clientId: context.clientId,
+            ...(normalizedMappingId ? { mappingId: normalizedMappingId } : {}),
             entraTenantId: user.entraTenantId,
             managedTenantId: context.managedTenantId,
             entitlementGroupId: user.clientPortalEntitlement?.groupId ?? null,

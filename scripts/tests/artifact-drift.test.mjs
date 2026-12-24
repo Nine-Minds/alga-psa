@@ -219,6 +219,36 @@ test('committed allowlist covers the schedules query narrowing and nothing else'
   }
 });
 
+// alga-2026-0002761 (NinjaOne Remote): the remote-control `type` query param widened from a
+// closed enum to any provider-published connection id. The committed allowlist must cover
+// exactly that enum removal; dropping the parameter or touching the response stays breaking.
+test('committed allowlist covers the remote-control type widening and nothing broader', () => {
+  const allow = readAllow();
+  const route = '/api/v1/assets/{id}/rmm/remote-control';
+  const legacy = ['splashtop', 'teamviewer', 'vnc', 'rdp', 'shell'];
+  for (const name of ['alga-openapi.ce.json', 'alga-openapi.ee.json']) {
+    const docPath = `sdk/docs/openapi/${name}`;
+    const after = JSON.parse(fs.readFileSync(path.join(repoRoot, docPath), 'utf8'));
+    const before = clone(after);
+    before.paths[route].get.parameters.find((p) => p.in === 'query' && p.name === 'type').schema.enum = legacy;
+    before.components.schemas.AssetRemoteControlQuery.properties.type.enum = legacy;
+    const changes = nonAdditiveChanges(before, after);
+    assert.equal(changes.length, 2, `${name}: fixture should reproduce the enum removal`);
+    assert.deepEqual(applyAllow(changes, docPath, allow).left, []);
+
+    // Removing the parameter itself is still caught.
+    const dropped = clone(after);
+    dropped.paths[route].get.parameters = dropped.paths[route].get.parameters.filter((p) => p.name !== 'type');
+    assert.deepEqual(applyAllow(nonAdditiveChanges(after, dropped), docPath, allow).left.map((c) => c.kind), ['param-removed']);
+
+    // A narrowing elsewhere on the same operation is still caught.
+    const responses = clone(after);
+    const ok = responses.paths[route].get.responses;
+    delete ok[Object.keys(ok)[0]];
+    assert.ok(applyAllow(nonAdditiveChanges(after, responses), docPath, allow).left.length > 0, `${name}: response removal must not be allowlisted`);
+  }
+});
+
 test('stdout is a pure path list: attribute-card --stdin sees only drifted files and broken docs', () => {
   const doc = 'sdk/docs/openapi/alga-openapi.ce.json';
   const report = formatReport({

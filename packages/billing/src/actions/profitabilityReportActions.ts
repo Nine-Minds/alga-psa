@@ -3,6 +3,8 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
   actionError,
@@ -68,6 +70,8 @@ export interface ProfitabilitySummary extends ProfitabilityMetricFields {
 export interface ClientProfitabilityRow extends ProfitabilityMetricFields {
   clientId: string | null;
   clientName: string;
+  /** Set only when `clientName` is a product-invented label; translate through it. */
+  clientNameKey?: string;
 }
 
 export interface ContractLineProfitabilityRow extends ProfitabilityMetricFields {
@@ -79,9 +83,12 @@ export interface ContractLineProfitabilityRow extends ProfitabilityMetricFields 
 export interface AgreementProfitabilityRow extends ProfitabilityMetricFields {
   clientId: string | null;
   clientName: string;
+  clientNameKey?: string;
   clientContractId: string | null;
   contractId: string | null;
   contractName: string;
+  /** Set only when `contractName` is a product-invented label; translate through it. */
+  contractNameKey?: string;
   rowType: 'agreement' | 'ad_hoc' | 'unattributed';
   lines: ContractLineProfitabilityRow[];
 }
@@ -92,6 +99,7 @@ export interface TicketProfitabilityRow extends ProfitabilityMetricFields {
   title: string | null;
   clientId: string | null;
   clientName: string;
+  clientNameKey?: string;
   clientContractId: string | null;
   attribution: 'exact' | 'allocated' | 'none';
   billableMinutes: number;
@@ -760,14 +768,19 @@ async function fetchMaterialFacts(
       -- tenant default currency (movements carry no exchange rate) — any
       -- foreign-currency movement drops the material back to the estimate.
       SELECT
-        SUM(sm.cogs_cost) FILTER (WHERE COALESCE(sm.cost_currency, pis.cost_currency, ?) = ?) AS cogs_cents,
+        SUM(
+          CASE
+            WHEN sm.movement_type = 'return_restock' THEN -ABS(sm.cogs_cost)
+            ELSE sm.cogs_cost
+          END
+        ) FILTER (WHERE COALESCE(sm.cost_currency, pis.cost_currency, ?) = ?) AS cogs_cents,
         COUNT(*) FILTER (WHERE COALESCE(sm.cost_currency, pis.cost_currency, ?) <> ?) AS mismatched_count
       FROM stock_movements sm
       LEFT JOIN product_inventory_settings pis
         ON pis.tenant = sm.tenant
        AND pis.service_id = sm.service_id
       WHERE sm.tenant = ?
-        AND sm.movement_type = 'consume'
+        AND sm.movement_type IN ('consume', 'return_restock')
         AND sm.source_doc_type = mr.material_type || '_material'
         AND sm.source_doc_id = mr.material_id
         AND sm.cogs_cost IS NOT NULL
@@ -1347,6 +1360,25 @@ function clientName(clientId: string | null, name: string | null | undefined) {
   return clientId ? (name || 'Unknown Client') : 'No client';
 }
 
+/**
+ * The translation key for a name the product invented, and nothing for a name
+ * the customer chose — a client really called "No client" must survive. Readers
+ * translate through this key, so a German attachment stops printing English.
+ */
+function clientNameKey(clientId: string | null, name: string | null | undefined): string | undefined {
+  if (!clientId) return 'contractReports.profitability.fallbacks.noClient';
+  return name ? undefined : 'contractReports.profitability.fallbacks.unknownClient';
+}
+
+function contractNameKey(
+  rowType: AgreementProfitabilityRow['rowType'],
+  name: string | null | undefined,
+): string | undefined {
+  if (rowType === 'ad_hoc') return 'contractReports.profitability.fallbacks.adHocAgreement';
+  if (rowType === 'unattributed') return 'contractReports.profitability.fallbacks.unattributedAgreement';
+  return name ? undefined : 'contractReports.profitability.fallbacks.unknownAgreement';
+}
+
 function laborIsUnattributed(fact: LaborFact) {
   return !fact.contract_line_id || !fact.client_contract_id;
 }
@@ -1376,6 +1408,7 @@ function applyAllFactsToAccumulator(acc: MetricAccumulator, facts: FactBundle) {
 }
 
 async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0], tenant: string | null | undefined, input: ProfitabilityDateInput) {
+  // billing:read is the long-standing cost-rate gate and stays the permission this report asks for.
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
@@ -1385,7 +1418,21 @@ async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0],
   if (isProfitabilityActionError(dateInput)) return dateInput;
   const { startDate, endDate } = dateInput;
   const { knex } = await createTenantKnex();
+  // The catalog entry adds internal-only, the tier floor, and the refusal for a client-restricted
+  // viewer — the fact queries below are hand-written CTE SQL, so there is no root table to narrow.
+  const refused = await reportAccessRefusal(user as IUserWithRoles, tenantId, 'profitability', knex);
+  if (refused) return refused;
   return fetchFacts(knex, tenantId, startDate, endDate);
+}
+
+function summarizeProfitabilityFacts(facts: FactBundle): ProfitabilitySummary {
+  const acc = new MetricAccumulator();
+  applyAllFactsToAccumulator(acc, facts);
+  return {
+    ...acc.toFields(),
+    costRatesConfigured: facts.costRatesConfigured,
+    currencyCode: facts.defaultCurrency,
+  };
 }
 
 export const getProfitabilitySummary = withAuth(async (
@@ -1395,13 +1442,7 @@ export const getProfitabilitySummary = withAuth(async (
 ): Promise<ProfitabilitySummary | ProfitabilityActionError> => {
   const facts = await getFactBundleForAction(user, tenant, input);
   if (isProfitabilityActionError(facts)) return facts;
-  const acc = new MetricAccumulator();
-  applyAllFactsToAccumulator(acc, facts);
-  return {
-    ...acc.toFields(),
-    costRatesConfigured: facts.costRatesConfigured,
-    currencyCode: facts.defaultCurrency,
-  };
+  return summarizeProfitabilityFacts(facts);
 });
 
 export const getClientProfitability = withAuth(async (
@@ -1411,12 +1452,19 @@ export const getClientProfitability = withAuth(async (
 ): Promise<ClientProfitabilityRow[] | ProfitabilityActionError> => {
   const facts = await getFactBundleForAction(user, tenant, input);
   if (isProfitabilityActionError(facts)) return facts;
-  const rows = new Map<string, { clientId: string | null; clientName: string; acc: MetricAccumulator }>();
+  const rows = new Map<string, {
+    clientId: string | null; clientName: string; clientNameKey?: string; acc: MetricAccumulator;
+  }>();
 
   const getRow = (id: string | null, name: string | null | undefined) => {
     const key = clientKey(id);
     if (!rows.has(key)) {
-      rows.set(key, { clientId: id, clientName: clientName(id, name), acc: new MetricAccumulator() });
+      rows.set(key, {
+        clientId: id,
+        clientName: clientName(id, name),
+        clientNameKey: clientNameKey(id, name),
+        acc: new MetricAccumulator(),
+      });
     }
     return rows.get(key)!;
   };
@@ -1442,6 +1490,7 @@ export const getClientProfitability = withAuth(async (
   return Array.from(rows.values()).map((row) => ({
     clientId: row.clientId,
     clientName: row.clientName,
+    clientNameKey: row.clientNameKey,
     ...row.acc.toFields(),
   }));
 });
@@ -1449,9 +1498,11 @@ export const getClientProfitability = withAuth(async (
 type AgreementBucket = {
   clientId: string | null;
   clientName: string;
+  clientNameKey?: string;
   clientContractId: string | null;
   contractId: string | null;
   contractName: string;
+  contractNameKey?: string;
   rowType: AgreementProfitabilityRow['rowType'];
   acc: MetricAccumulator;
   lines: Map<string, { contractLineId: string | null; contractLineName: string; rowType: ContractLineProfitabilityRow['rowType']; acc: MetricAccumulator }>;
@@ -1500,6 +1551,7 @@ export const getAgreementProfitability = withAuth(async (
       buckets.set(key, {
         clientId: clientIdValue,
         clientName: clientName(clientIdValue, clientNameValue),
+        clientNameKey: clientNameKey(clientIdValue, clientNameValue),
         clientContractId,
         contractId,
         contractName: rowType === 'ad_hoc'
@@ -1507,6 +1559,7 @@ export const getAgreementProfitability = withAuth(async (
           : rowType === 'unattributed'
             ? 'Unattributed'
             : (contractNameValue || 'Unknown agreement'),
+        contractNameKey: contractNameKey(rowType, contractNameValue),
         rowType,
         acc: new MetricAccumulator(),
         lines: new Map(),
@@ -1577,9 +1630,11 @@ export const getAgreementProfitability = withAuth(async (
   return Array.from(buckets.values()).map((bucket) => ({
     clientId: bucket.clientId,
     clientName: bucket.clientName,
+    clientNameKey: bucket.clientNameKey,
     clientContractId: bucket.clientContractId,
     contractId: bucket.contractId,
     contractName: bucket.contractName,
+    contractNameKey: bucket.contractNameKey,
     rowType: bucket.rowType,
     ...bucket.acc.toFields(),
     lines: Array.from(bucket.lines.values()).map((line) => ({
@@ -1604,6 +1659,7 @@ export const getTicketProfitability = withAuth(async (
     title: string | null;
     clientId: string | null;
     clientName: string;
+    clientNameKey?: string;
     clientContractId: string | null;
     billableMinutes: number;
     attribution: TicketProfitabilityRow['attribution'];
@@ -1619,6 +1675,7 @@ export const getTicketProfitability = withAuth(async (
         title: fact.ticket_title,
         clientId: fact.client_id,
         clientName: clientName(fact.client_id, fact.client_name),
+        clientNameKey: clientNameKey(fact.client_id, fact.client_name),
         clientContractId: fact.client_contract_id,
         billableMinutes: 0,
         attribution: 'none',
@@ -1655,6 +1712,7 @@ export const getTicketProfitability = withAuth(async (
         title: meta.title,
         clientId: meta.clientId,
         clientName: clientName(meta.clientId, meta.clientName),
+        clientNameKey: clientNameKey(meta.clientId, meta.clientName),
         clientContractId: fact.client_contract_id,
         billableMinutes: 0,
         attribution: 'none',
@@ -1683,6 +1741,7 @@ export const getTicketProfitability = withAuth(async (
       title: row.title,
       clientId: row.clientId,
       clientName: row.clientName,
+      clientNameKey: row.clientNameKey,
       clientContractId: row.clientContractId,
       attribution: row.attribution,
       billableMinutes: row.billableMinutes,

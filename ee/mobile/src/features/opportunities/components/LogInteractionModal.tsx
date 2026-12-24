@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../../../api";
-import { createInteraction, listInteractionTypes, type InteractionType } from "../../../api/interactions";
+import { createInteraction, listInteractionTypes, pickableInteractionTypes, type InteractionType } from "../../../api/interactions";
 import { getUserPermissions, listUsers, getUserDisplayName } from "../../../api/users";
 import { useTheme } from "../../../ui/ThemeContext";
 import { useToast } from "../../../ui/toast/ToastProvider";
@@ -15,7 +15,7 @@ import { DatePickerField } from "../../../ui/components/DatePickerField";
 import { TimePickerField } from "../../../ui/components/TimePickerField";
 import { EntityPickerModal, type EntityPickerItem } from "../../../ui/components/EntityPickerModal";
 import { SecondaryButton } from "./SecondaryButton";
-import { serverErrorMessage } from "../opportunityErrors";
+import { interactionErrorMessage, serverErrorMessage } from "../opportunityErrors";
 import { combineDateTimeIso } from "../opportunityFormat";
 
 export function LogInteractionModal({
@@ -126,7 +126,7 @@ export function LogInteractionModal({
       if (canceled) return;
       setTypesLoading(false);
       if (!result.ok) return;
-      const loaded = result.data.data;
+      const loaded = pickableInteractionTypes(result.data.data);
       setTypes(loaded);
       if (preferTypeName) {
         const preferred =
@@ -178,7 +178,7 @@ export function LogInteractionModal({
     });
     setSubmitting(false);
     if (!result.ok) {
-      setError(serverErrorMessage(result.error, t("errors.generic", "Something went wrong. Please try again.")));
+      setError(interactionErrorMessage(result.error, t));
       return;
     }
     showToast({

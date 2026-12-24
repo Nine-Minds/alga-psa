@@ -2,14 +2,19 @@
 
 import {
   sendPortalInvitation as sendPortalInvitationAction,
+  sendBulkPortalInvitations as sendBulkPortalInvitationsAction,
   getPortalInvitations as getPortalInvitationsAction,
+  getPortalInvitationStatesForClient as getPortalInvitationStatesForClientAction,
   revokePortalInvitation as revokePortalInvitationAction,
   updateClientUser as updateClientUserAction
 } from '@alga-psa/portal-shared/actions/portalInvitationActions';
 import type { IUser } from '@alga-psa/types';
 import type {
   SendInvitationResult,
+  BulkSendInvitationResult,
+  SendBulkPortalInvitationsParams,
   InvitationHistoryItem,
+  PortalInvitationContactState,
   PortalInvitationErrorCode,
   SendPortalInvitationOptions,
   ClientUserActionError
@@ -22,8 +27,20 @@ export async function sendPortalInvitation(
   return sendPortalInvitationAction(contactId, options);
 }
 
+export async function sendBulkPortalInvitations(
+  params: SendBulkPortalInvitationsParams
+): Promise<BulkSendInvitationResult> {
+  return sendBulkPortalInvitationsAction(params);
+}
+
 export async function getPortalInvitations(contactId: string): Promise<InvitationHistoryItem[]> {
   return getPortalInvitationsAction(contactId);
+}
+
+export async function getPortalInvitationStatesForClient(
+  clientId: string
+): Promise<PortalInvitationContactState[] | null> {
+  return getPortalInvitationStatesForClientAction(clientId);
 }
 
 export async function revokePortalInvitation(

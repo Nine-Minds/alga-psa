@@ -3,9 +3,7 @@
     "back": "Zurück",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "edit": "Bearbeiten",
-    "save": "Speichern",
-    "saveChanges": "Änderungen speichern"
+    "edit": "Bearbeiten"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Dokument anhängen",
-      "backToList": "Zurück zu Verkaufschancen",
       "confidence": "Ihr Vertrauen",
       "confidenceNote": "Die Einschätzung trifft die zuständige Person. Die Phase ergibt sich aus Belegen. Beides steht nebeneinander und wird nie vermischt.",
       "createQuote": "Angebot erstellen",
@@ -471,7 +468,8 @@
       "whitespaceSuggestionCreated": "Vorschlag zur Überprüfung bereit",
       "whitespaceSuggestionDismissed": "Dieser Vorschlag wurde zuvor abgelehnt",
       "whitespaceSuggestionKnown": "Dieser Vorschlag ist bereits bekannt",
-      "won": "Gewonnen"
+      "won": "Gewonnen",
+      "evidenceSaved": "Nachweise gespeichert"
     },
     "type": {
       "expansion": "Erweiterung",
@@ -569,14 +567,40 @@
     },
     "declare": {
       "title": "Zu {{stage}} verschieben",
-      "sourceLabel": "Unterstützende Quelle",
-      "noSource": "Keine Quelle",
-      "sourceHelp": "Optional. Verweisen Sie auf eine Interaktion oder ein Dokument dieses Deals. Hängen Sie ein Dokument zuerst an den Deal an, falls es nicht aufgeführt ist.",
+      "sourceHelp": "Optional. Verweisen Sie auf Interaktionen oder Dokumente dieses Deals. Hängen Sie ein Dokument zuerst an den Deal an, wenn es nicht aufgeführt ist.",
       "submit": "Festlegen",
       "source": "Quelle",
       "sourceRemoved": "Quelle entfernt",
       "interactionFallback": "Interaktion",
-      "documentFallback": "Dokument"
+      "documentFallback": "Dokument",
+      "editTitle": "Nachweise für {{stage}}",
+      "noteLabel": "Notiz",
+      "notePlaceholder": "Woran zeigt sich, dass der Deal in dieser Phase ist?",
+      "sourcesLabel": "Belegende Quellen",
+      "groupInteractions": "Interaktionen",
+      "groupDocuments": "Dokumente",
+      "removeSource": "Quelle entfernen",
+      "sourcesLoading": "Quellen werden geladen…",
+      "addSource": "Quelle hinzufügen",
+      "noSourcesAvailable": "Keine weiteren Interaktionen oder Dokumente zu diesem Deal",
+      "editEvidence": "Nachweise bearbeiten",
+      "addEvidence": "Nachweis hinzufügen"
+    }
+  },
+  "reports": {
+    "title": "Pipeline",
+    "csv": {
+      "currency": "Währung",
+      "stage": "Phase",
+      "byStage": "Nach Phase",
+      "openCount": "Offene Geschäfte",
+      "openMrr": "Offener MRR",
+      "openOneTime": "Offener Einmalbetrag",
+      "weightedMrr": "Gewichteter MRR",
+      "weightedOneTime": "Gewichteter Einmalbetrag",
+      "closing30dCount": "Abschluss in 30 Tagen",
+      "wonQuarterCount": "In diesem Quartal gewonnen",
+      "wonQuarterMrr": "In diesem Quartal gewonnener MRR"
     }
   }
 }

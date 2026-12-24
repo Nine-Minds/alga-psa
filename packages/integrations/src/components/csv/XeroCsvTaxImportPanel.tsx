@@ -138,7 +138,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Upload className="h-5 w-5" />
-          {t('integrations.csv.taxImport.xero.title', { defaultValue: 'Import Tax from Xero CSV' })}
+          {t('integrations.csv.taxImport.xero.title', { defaultValue: 'Import tax from Xero CSV' })}
         </CardTitle>
         <CardDescription>
           {t('integrations.csv.taxImport.xero.description', { defaultValue: 'Import tax amounts from a Xero Invoice Details Report CSV file.' })}
@@ -181,7 +181,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
 
         {/* File Upload */}
         <div className="space-y-2">
-          <Label>{t('integrations.csv.taxImport.fields.csvFile', { defaultValue: 'CSV File' })}</Label>
+          <Label>{t('integrations.csv.taxImport.fields.csvFile', { defaultValue: 'CSV file' })}</Label>
           <div
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
@@ -226,17 +226,17 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           <div className="border rounded-lg p-4 space-y-4">
             <h4 className="font-medium flex items-center gap-2">
               <FileText className="h-4 w-4" />
-              {t('integrations.csv.taxImport.preview.title', { defaultValue: 'Validation Results' })}
+              {t('integrations.csv.taxImport.preview.title', { defaultValue: 'Validation results' })}
             </h4>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="text-center p-3 bg-muted/50 rounded">
                 <div className="text-2xl font-bold">{previewResult.invoiceCount}</div>
-                <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.totalRows', { defaultValue: 'Total Rows' })}</div>
+                <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.totalRows', { defaultValue: 'Total rows' })}</div>
               </div>
               <div className="text-center p-3 bg-muted/50 rounded">
                 <div className="text-2xl font-bold text-green-600">{previewResult.matchedCount}</div>
-                <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.matchedInvoices', { defaultValue: 'Matched Invoices' })}</div>
+                <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.matchedInvoices', { defaultValue: 'Matched invoices' })}</div>
               </div>
               <div className="text-center p-3 bg-muted/50 rounded">
                 <div className="text-2xl font-bold text-red-600">{previewResult.unmatchedCount}</div>
@@ -246,7 +246,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                 <div className="text-2xl font-bold text-blue-600">
                   {formatCurrency(previewResult.totalTaxToImport * 100)}
                 </div>
-                <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.taxToImport', { defaultValue: 'Tax to Import' })}</div>
+                <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.taxToImport', { defaultValue: 'Tax to import' })}</div>
               </div>
             </div>
 
@@ -269,10 +269,10 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                   <thead className="bg-muted/50 sticky top-0">
                     <tr>
                       <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.status', { defaultValue: 'Status' })}</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.xeroInvoice', { defaultValue: 'Xero Invoice' })}</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.algaInvoice', { defaultValue: 'Alga Invoice' })}</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.xeroInvoice', { defaultValue: 'Xero invoice' })}</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.algaInvoice', { defaultValue: 'Alga invoice' })}</th>
                       <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.contact', { defaultValue: 'Contact' })}</th>
-                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.taxAmount', { defaultValue: 'Tax Amount' })}</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.taxAmount', { defaultValue: 'Tax amount' })}</th>
                     </tr>
                   </thead>
                   <tbody className="bg-card divide-y divide-border">
@@ -365,7 +365,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
             ) : (
               <>
                 <Upload className="h-4 w-4 mr-2" />
-                {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import Tax Data' })}
+                {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}
           </Button>

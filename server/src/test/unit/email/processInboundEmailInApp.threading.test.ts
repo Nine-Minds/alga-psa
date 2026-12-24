@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailMessageDetails } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 const withAdminTransactionMock = vi.fn();
 const parseEmailReplyBodyMock = vi.fn();
@@ -18,7 +19,7 @@ const createCommentFromEmailMock = vi.fn();
 const processInboundEmailArtifactsBestEffortMock = vi.fn();
 
 function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -38,13 +39,15 @@ function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMess
         'mx.google.com; dkim=pass header.d=example.com; spf=pass smtp.mailfrom=client@example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
       if (typeof arg === 'function') {
@@ -60,6 +63,37 @@ function makeQueryBuilder(firstResult: unknown) {
     first: vi.fn().mockResolvedValue(firstResult),
   };
 
+  return builder;
+}
+
+/**
+ * email_sending_logs stub for the batched outbound-id lookup: records the forms bound to the
+ * `rfc_message_id = ANY(?)` predicate and resolves (as an array) to rows built by `rowFor(forms)`.
+ * `queries` counts every query issued against the table.
+ */
+const logQueries = { count: 0 };
+function makeLogsBuilder(rowFor: (forms: string[]) => Record<string, unknown> | undefined) {
+  logQueries.count += 1;
+  let forms: string[] = [];
+  const builder: any = {
+    select: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    andWhereRaw: vi.fn().mockReturnThis(),
+    whereNotNull: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn((sql: string, bindings?: unknown[]) => {
+      if (sql.includes('rfc_message_id = ANY(?)')) forms = (bindings?.[0] as string[]) ?? [];
+      return builder;
+    }),
+    orderBy: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    // notificationLoopDetection awaits `.first()`; header lookups await the builder for rows.
+    first: vi.fn().mockResolvedValue(undefined),
+    then: (resolve: any, reject: any) => {
+      const row = rowFor(forms);
+      const bracketed = forms.find((f) => f.startsWith('<'));
+      return Promise.resolve(row ? [{ rfc_message_id: bracketed, ...row }] : []).then(resolve, reject);
+    },
+  };
   return builder;
 }
 
@@ -95,6 +129,7 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('@alga-psa/shared/services/email/processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));
@@ -258,14 +293,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
         if (table === 'boards') return makeQueryBuilder({});
 
         if (table === 'email_sending_logs') {
-          const builder: any = {
-            select: vi.fn().mockReturnThis(),
-            where: vi.fn().mockReturnThis(),
-            whereNotNull: vi.fn().mockReturnThis(),
-            orderBy: vi.fn().mockReturnThis(),
-            first: vi.fn().mockResolvedValue({ threadId: 'thread-789' }),
-          };
-          return builder;
+          return makeLogsBuilder(() => ({ threadId: 'thread-789' }));
         }
 
         if (table === 'comment_threads') {
@@ -348,7 +376,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
       const trx = vi.fn((table: string) => {
         if (table === 'tickets as t' || table === 'comments as c') return makeQueryBuilder(undefined);
-        if (table === 'email_sending_logs') return makeQueryBuilder({ threadId: 'thread-forged' });
+        if (table === 'email_sending_logs') return makeLogsBuilder(() => ({ threadId: 'thread-forged' }));
         if (table === 'comment_threads') return makeQueryBuilder({ ticketId: 'ticket-target', threadId: 'thread-forged' });
         if (table === 'comments') return makeQueryBuilder({ parentCommentId: 'parent-comment-target' });
         if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'ticket-target', board_id: 'board-1', client_id: 'client-1', attributes: {} });
@@ -397,7 +425,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
       const trx = vi.fn((table: string) => {
         if (table === 'tickets as t' || table === 'comments as c') return makeQueryBuilder(undefined);
-        if (table === 'email_sending_logs') return makeQueryBuilder({ threadId: 'thread-intraorg' });
+        if (table === 'email_sending_logs') return makeLogsBuilder(() => ({ threadId: 'thread-intraorg' }));
         if (table === 'comment_threads') return makeQueryBuilder({ ticketId: 'ticket-intraorg', threadId: 'thread-intraorg' });
         if (table === 'comments') {
           const builder: any = {
@@ -478,26 +506,13 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
         if (table === 'boards') return makeQueryBuilder({});
 
         if (table === 'email_sending_logs') {
-          let rfcMessageId = '';
-          const builder: any = {
-            select: vi.fn().mockReturnThis(),
-            where: vi.fn((criteria: Record<string, unknown>) => {
-              if (!('rfc_message_id' in criteria)) {
-                return builder;
-              }
-              rfcMessageId = String(criteria.rfc_message_id ?? '');
-              rfcLookups.push(rfcMessageId);
-              return builder;
-            }),
-            whereNotNull: vi.fn().mockReturnThis(),
-            orderBy: vi.fn().mockReturnThis(),
-            first: vi.fn(async () =>
-              rfcMessageId === '<target-reference@example.test>'
-                ? { threadId: 'thread-ref-123' }
-                : undefined
-            ),
-          };
-          return builder;
+          // Batched lookup: ONE query over every reference's forms. Only the older reference matches.
+          return makeLogsBuilder((forms) => {
+            if (forms.length > 0) rfcLookups.push(forms.join('|'));
+            return forms.includes('<target-reference@example.test>')
+              ? { rfc_message_id: '<target-reference@example.test>', threadId: 'thread-ref-123' }
+              : undefined;
+          });
         }
 
         if (table === 'comment_threads') {
@@ -551,10 +566,10 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
       ticketId: 'ticket-ref-123',
       commentId: 'comment-1',
     });
-    expect(rfcLookups).toEqual([
-      '<newer-unmatched-reference@example.test>',
-      '<target-reference@example.test>',
-    ]);
+    // One on-wire query covered the whole chain (not one per reference).
+    expect(rfcLookups).toHaveLength(1);
+    expect(rfcLookups[0]).toContain('<newer-unmatched-reference@example.test>');
+    expect(rfcLookups[0]).toContain('<target-reference@example.test>');
     expect(findTicketByEmailThreadMock).not.toHaveBeenCalled();
     expect(createCommentFromEmailMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -678,6 +693,8 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
           const builder: any = {
             select: vi.fn().mockReturnThis(),
             where: vi.fn().mockReturnThis(),
+            whereIn: vi.fn().mockReturnThis(),
+            whereRaw: vi.fn().mockReturnThis(),
             whereNotNull: vi.fn().mockReturnThis(),
             orderBy: vi.fn().mockReturnThis(),
             first: vi.fn().mockResolvedValue(undefined),
@@ -719,6 +736,64 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
       }),
       'tenant-1'
     );
+  });
+
+  it('a miss across a long References chain makes a bounded number of outbound-id queries', async () => {
+    parseEmailReplyBodyMock.mockResolvedValue({
+      sanitizedText: 'Forwarded thread body', sanitizedHtml: undefined, confidence: 0.95,
+      strategy: 'plain', appliedHeuristics: [], warnings: [], tokens: {},
+    });
+    findTicketByEmailThreadMock.mockResolvedValue({ ticketId: 'ticket-legacy-fallback-123' });
+
+    const onWireQueries: string[][] = [];
+    const generatedQueries: unknown[][] = [];
+    const generatedSql: string[] = [];
+    withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
+      const trx = vi.fn((table: string) => {
+        if (table === 'tickets as t' || table === 'comments as c') return makeQueryBuilder(undefined);
+        if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'ticket-legacy-fallback-123', board_id: 'board-1', client_id: 'client-1', attributes: {} });
+        if (table === 'statuses') return makeQueryBuilder({ is_closed: false });
+        if (table === 'boards') return makeQueryBuilder({});
+        if (table === 'email_sending_logs') {
+          const builder = makeLogsBuilder(() => undefined);
+          const whereRaw = builder.whereRaw;
+          builder.whereRaw = vi.fn((sql: string, bindings?: unknown[]) => {
+            if (sql.includes('rfc_message_id = ANY(?)')) onWireQueries.push((bindings?.[0] as string[]) ?? []);
+            if (sql.includes('generatedRfcMessageId')) {
+              generatedQueries.push(bindings ?? []);
+              generatedSql.push(sql);
+            }
+            return whereRaw(sql, bindings);
+          });
+          return builder;
+        }
+        if (table === 'comment_threads') return makeQueryBuilder(undefined);
+        throw new Error(`Unexpected table in unit test: ${table}`);
+      });
+      return callback(trx);
+    });
+
+    const references = Array.from({ length: 12 }, (_, i) => `<outside-${i}@elsewhere.example>`);
+    const { processInboundEmailInApp } = await import('@alga-psa/shared/services/email/processInboundEmailInApp');
+    await processInboundEmailInApp({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      emailData: buildEmailData({ id: 'email-forward-1', inReplyTo: references[11], references }),
+    });
+
+    // One statement for In-Reply-To and one for the whole References chain, each matching the on-wire
+    // and the generated id together — never a second (generated-id) statement, never one per entry.
+    expect(onWireQueries.length).toBeLessThanOrEqual(2);
+    expect(generatedQueries.length).toBe(onWireQueries.length);
+    // Must stay the exact expression + predicate of idx_email_sending_logs_tenant_generated_rfc_message.
+    for (const sql of generatedSql) {
+      expect(sql).toContain("(metadata->>'generatedRfcMessageId') IS NOT NULL");
+      expect(sql).toContain("(metadata->>'generatedRfcMessageId') = ANY(?)");
+    }
+    expect(generatedSql.length).toBeGreaterThan(0);
+    const referenceQuery = onWireQueries.find((forms) => forms.length >= references.length);
+    expect(referenceQuery).toBeDefined();
+    expect(referenceQuery).toEqual(expect.arrayContaining(references));
   });
 
   it('T038: reply token wins over In-Reply-To when both are present', async () => {
@@ -777,6 +852,11 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
               if (criteria && typeof criteria === 'object' && 'rfc_message_id' in criteria) {
                 emailLogQueried = true;
               }
+              return builder;
+            }),
+            whereIn: vi.fn().mockReturnThis(),
+            whereRaw: vi.fn((sql: string) => {
+              if (sql.includes('rfc_message_id')) emailLogQueried = true;
               return builder;
             }),
             andWhereRaw: vi.fn().mockReturnThis(),
@@ -856,13 +936,20 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
           const builder: any = {
             select: vi.fn().mockReturnThis(),
             whereNotNull: vi.fn().mockReturnThis(),
-            whereRaw: vi.fn().mockReturnThis(),
+            whereRaw: vi.fn((sql: string, bindings?: unknown[]) => {
+              if (sql.includes('rfc_message_id = ANY(?)')) {
+                const values = (bindings?.[0] as string[]) ?? [];
+                criteria = { ...criteria, rfc_message_id: values.find((v) => opts.sendingLogs?.[v]) ?? values[0], forms: values };
+              }
+              return builder;
+            }),
             andWhereRaw: vi.fn().mockReturnThis(),
             orderBy: vi.fn().mockReturnThis(),
             where: vi.fn((c: Record<string, any>) => {
               criteria = { ...criteria, ...(typeof c === 'object' ? c : {}) };
               return builder;
             }),
+            whereIn: vi.fn().mockReturnThis(),
             // The one-off Cc/Bcc lookup awaits the comments builder for a row list.
             then: (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject),
           };
@@ -872,6 +959,13 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
               const threadId = opts.sendingLogs?.[criteria.rfc_message_id];
               return threadId ? { threadId } : undefined;
             });
+            // Batched header lookup resolves to the rows whose rfc_message_id is among the forms.
+            builder.then = (resolve: any, reject: any) => {
+              const rows = ((criteria.forms as string[] | undefined) ?? [])
+                .filter((form) => opts.sendingLogs?.[form])
+                .map((form) => ({ rfc_message_id: form, threadId: opts.sendingLogs![form] }));
+              return Promise.resolve(rows).then(resolve, reject);
+            };
             return builder;
           }
 
@@ -1094,4 +1188,144 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
     });
   });
 
+  describe('Gmail reply headers (no reply token)', () => {
+    const plainBody = {
+      sanitizedText: 'Gmail reply body',
+      sanitizedHtml: undefined,
+      confidence: 0.95,
+      strategy: 'plain',
+      appliedHeuristics: [],
+      warnings: [],
+      tokens: {},
+    };
+
+    it('T004: In-Reply-To equal to a stored rfc_message_id attaches to that ticket; candidate is the Message-ID', async () => {
+      parseEmailReplyBodyMock.mockResolvedValue(plainBody);
+
+      withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
+        const trx = vi.fn((table: string) => {
+          if (table === 'tickets as t' || table === 'comments as c') return makeQueryBuilder(undefined);
+          if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'ticket-gmail-1', board_id: 'board-1', client_id: 'client-1', attributes: {} });
+          if (table === 'statuses') return makeQueryBuilder({ is_closed: false });
+          if (table === 'boards') return makeQueryBuilder({});
+          if (table === 'email_sending_logs') {
+            return makeLogsBuilder(() => ({ threadId: 'thread-gmail-1' }));
+          }
+          if (table === 'comment_threads') {
+            return {
+              select: vi.fn().mockReturnThis(),
+              where: vi.fn().mockReturnThis(),
+              first: vi.fn().mockResolvedValue({ ticketId: 'ticket-gmail-1', threadId: 'thread-gmail-1' }),
+            };
+          }
+          if (table === 'comments') {
+            return {
+              select: vi.fn().mockReturnThis(),
+              where: vi.fn().mockReturnThis(),
+              whereRaw: vi.fn().mockReturnThis(),
+              orderBy: vi.fn().mockReturnThis(),
+              first: vi.fn().mockResolvedValue({ parentCommentId: 'latest-comment-gmail-1' }),
+              then: (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject),
+            };
+          }
+          throw new Error(`Unexpected table in unit test: ${table}`);
+        });
+        return callback(trx);
+      });
+
+      const { processInboundEmailInApp } = await import(
+        '@alga-psa/shared/services/email/processInboundEmailInApp'
+      );
+
+      // Shape produced by GmailAdapter.getMessageDetails: Gmail API id as `id`, header-derived
+      // inReplyTo/references, Gmail API threadId.
+      const result: any = await processInboundEmailInApp(
+        {
+          tenantId: 'tenant-1',
+          providerId: 'provider-1',
+          emailData: buildEmailData({
+            id: '1a127f5b0fabfb0d',
+            provider: 'google',
+            inReplyTo: '<outbound-gmail-1@example.test>',
+            references: ['<outbound-gmail-1@example.test>'],
+            threadId: 'gmail-api-thread-1',
+          }),
+        },
+        { collectDiagnostics: true }
+      );
+
+      expect(result).toMatchObject({
+        outcome: 'replied',
+        matchedBy: 'thread_headers',
+        ticketId: 'ticket-gmail-1',
+        commentId: 'comment-1',
+      });
+      expect(createTicketFromEmailMock).not.toHaveBeenCalled();
+      expect(result.diagnostics.threading.originalMessageIdCandidate).toBe('outbound-gmail-1@example.test');
+    });
+
+    it('T005: a second message in the same Gmail conversation lands on the ticket the first created', async () => {
+      parseEmailReplyBodyMock.mockResolvedValue(plainBody);
+      createTicketFromEmailMock.mockResolvedValue({ ticket_id: 'ticket-first', ticket_number: 'T-1' });
+
+      const noRows = () => {
+        const builder: any = {
+          select: vi.fn().mockReturnThis(),
+          where: vi.fn().mockReturnThis(),
+          whereIn: vi.fn().mockReturnThis(),
+          whereRaw: vi.fn().mockReturnThis(),
+          whereNotNull: vi.fn().mockReturnThis(),
+          andWhereRaw: vi.fn().mockReturnThis(),
+          andWhere: vi.fn().mockReturnThis(),
+          orderBy: vi.fn().mockReturnThis(),
+          first: vi.fn().mockResolvedValue(undefined),
+          then: (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject),
+        };
+        return builder;
+      };
+      withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
+        const trx = vi.fn((table: string) => {
+          if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'ticket-first', board_id: 'board-1', client_id: 'client-1', attributes: {} });
+          if (table === 'statuses') return makeQueryBuilder({ is_closed: false });
+          if (table === 'boards') return makeQueryBuilder({});
+          return noRows();
+        });
+        return callback(trx);
+      });
+
+      const { processInboundEmailInApp } = await import(
+        '@alga-psa/shared/services/email/processInboundEmailInApp'
+      );
+
+      // First message: no headers; Gmail supplies only its API threadId.
+      const first: any = await processInboundEmailInApp({
+        tenantId: 'tenant-1',
+        providerId: 'provider-1',
+        emailData: buildEmailData({ id: 'gmail-msg-1', threadId: 'gmail-api-thread-7' }),
+      });
+      expect(first.outcome).toBe('created');
+      const storedMetadata = createTicketFromEmailMock.mock.calls[0][0].email_metadata;
+      expect(storedMetadata.threadId).toBe('gmail-api-thread-7');
+
+      // findTicketByEmailThread compares tickets.email_metadata.threadId to the inbound
+      // threadId; emulate that comparison against what the first message stored.
+      findTicketByEmailThreadMock.mockImplementation(async (input: any) =>
+        input.threadId && input.threadId === storedMetadata.threadId ? { ticketId: 'ticket-first' } : null
+      );
+
+      const second: any = await processInboundEmailInApp({
+        tenantId: 'tenant-1',
+        providerId: 'provider-1',
+        emailData: buildEmailData({
+          id: 'gmail-msg-2',
+          threadId: 'gmail-api-thread-7',
+          inReplyTo: '<client-first@example.test>',
+          references: ['<client-first@example.test>'],
+        }),
+      });
+
+      expect(second).toMatchObject({ outcome: 'replied', ticketId: 'ticket-first' });
+      expect(createTicketFromEmailMock).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -24,7 +24,6 @@ export interface CoManagedTimeEntryInput {
   notes?: string;
   user_id?: string;
   time_sheet_id?: string;
-  approval_status?: string;
   service_id?: string | null;
   contract_line_id?: string | null;
   tax_region?: string | null;
@@ -54,7 +53,7 @@ const EDITABLE = new Set(['DRAFT', 'CHANGES_REQUESTED']);
  * - commercial `co_managed`: needs a service; contract line resolves through the MSP's client/profile.
  * - operational: no service, contract line, tax or billable minutes; never invoiced.
  */
-const OPTIONAL_TEXT_FIELDS = ['entry_id', 'user_id', 'time_sheet_id', 'approval_status', 'service_id', 'contract_line_id', 'tax_region', 'tax_rate_id'] as const;
+const OPTIONAL_TEXT_FIELDS = ['entry_id', 'user_id', 'time_sheet_id', 'service_id', 'contract_line_id', 'tax_region', 'tax_rate_id'] as const;
 
 /** The native drawer sends '' for every field the user left blank. An empty string is "absent", never a value (uuid columns reject it). */
 export function normalizeCoManagedTimeEntryInput<T extends CoManagedTimeEntryInput>(entry: T): T {
@@ -132,15 +131,16 @@ export async function writeCoManagedTimeEntry(trx: Knex.Transaction, input: CoMa
   }
   if (input.mode === 'commercial' && entry.work_item_type === 'co_managed' && !input.reference) throw new CoManagedSharedWorkError();
 
+  // approval_status is server-owned (F010): new entries always start DRAFT; updates preserve stored status.
   const row = { work_item_id: entry.work_item_id, work_item_type: entry.work_item_type, start_time: formatISO(startDate), end_time: formatISO(endDate),
-    work_date, work_timezone, notes: entry.notes ?? '', time_sheet_id: entry.time_sheet_id, approval_status: entry.approval_status ?? 'DRAFT',
+    work_date, work_timezone, notes: entry.notes ?? '', time_sheet_id: entry.time_sheet_id,
     user_id: userId, updated_by: actor.user_id, updated_at: new Date().toISOString(), ...commercial };
   let saved: any;
   if (entry.entry_id) {
     const { user_id: _owner, ...update } = row;
     [saved] = await db.table('time_entries').where({ entry_id: entry.entry_id }).update(update).returning('*');
   } else {
-    [saved] = await db.table('time_entries').insert({ ...row, tenant, entry_id: uuidv4(), created_at: new Date().toISOString(), created_by: actor.user_id }).returning('*');
+    [saved] = await db.table('time_entries').insert({ ...row, approval_status: 'DRAFT', tenant, entry_id: uuidv4(), created_at: new Date().toISOString(), created_by: actor.user_id }).returning('*');
     if (input.reference) await recordCoManagedWorkReference(trx, tenant, saved.entry_id, input.reference, input.evidence);
   }
   if (!saved?.entry_id) throw new Error('Time entry save completed without a saved row.');

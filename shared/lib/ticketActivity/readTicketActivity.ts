@@ -7,12 +7,14 @@
  *
  * Permission enforcement is the caller's responsibility — this module assumes
  * the caller has already verified the requesting user can read the ticket
- * (via the existing internal-ticket permission checks). The
+ * (via the existing internal-ticket permission checks) and passes
+ * includeExternalLinkActivity from the reader's ticket identity policy. The
  * `buildUnifiedTicketTimeline` helper is internal-only by design; the client
  * portal MUST NOT call it in v1.
  */
 
 import type { Knex } from 'knex';
+import { compareHistoricalTimestamps } from '../tickets/historicalTimestamp';
 import { tenantDb } from '@alga-psa/db';
 import { isCommercialTimeEntry, operationalTimeEntriesOnly } from '@alga-psa/types';
 import { attachViaPrincipalNames } from '../viaPrincipal/viaPrincipalNames';
@@ -82,6 +84,8 @@ export interface ReadTicketActivityOptions {
    * user adds nothing to the statement.
    */
   internalReaderId?: InternalReaderIdentity;
+  /** Omit link audit rows when the reader's ticket identity policy hides external identifiers. */
+  includeExternalLinkActivity?: boolean;
 }
 
 const UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
@@ -108,6 +112,13 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
+// Return text under a distinct alias so pg's Date parser cannot truncate
+// PostgreSQL microseconds AND Citus single-table query deparsing does not hit
+// `ORDER BY "<col>" is ambiguous` against `table.*`.
+function timelineTimestamp(conn: Knex | Knex.Transaction, column: string, alias: string): Knex.Raw {
+  return conn.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, [column, alias]);
+}
+
 export async function readTicketActivity(
   knex: Knex | Knex.Transaction,
   tenant: string,
@@ -119,13 +130,19 @@ export async function readTicketActivity(
 
   let q = tenantScopedTable(knex, 'ticket_audit_logs', tenant)
     .where({ ticket_id: ticketId })
+    .select('ticket_audit_logs.*', timelineTimestamp(knex, 'ticket_audit_logs.occurred_at', 'occurred_at_iso'))
     .orderBy([
-      { column: 'occurred_at', order: 'desc' },
+      { column: 'ticket_audit_logs.occurred_at', order: 'desc' },
       { column: 'audit_id', order: 'desc' },
     ]);
 
   const audience = opts.internalReaderId ? admitInternalReaderAudienceSql(knex, tenant, opts.internalReaderId) : null;
   if (audience) q = q.whereRaw('?', [activityVisibleToInternalReaderSql(knex, audience)]);
+  // Read-side filtering also covers existing audit rows and removed links. No
+  // current external_entity_links row is required to protect the old identity.
+  if (opts.includeExternalLinkActivity === false) {
+    q = q.whereNot('source', 'external_link').whereNot('event_type', 'like', 'TICKET_EXTERNAL_LINK_%');
+  }
   if (opts.eventTypes && opts.eventTypes.length > 0) {
     q = q.whereIn('event_type', opts.eventTypes);
   }
@@ -156,10 +173,12 @@ function normalizeActivityRow(row: Record<string, unknown>): TicketActivityRow {
     actor_reference_id: (row.actor_reference_id as string | null) ?? null,
     actor_organization_name: (row.actor_organization_name as string | null) ?? null,
     source: row.source as string,
-    occurred_at:
-      row.occurred_at instanceof Date
-        ? row.occurred_at.toISOString()
-        : (row.occurred_at as string),
+    occurred_at: (() => {
+      const rawOccurredAt = row.occurred_at_iso ?? row.occurred_at;
+      return rawOccurredAt instanceof Date
+        ? rawOccurredAt.toISOString()
+        : (rawOccurredAt as string);
+    })(),
     changes:
       typeof changes === 'string' ? (JSON.parse(changes) as TicketActivityChanges) : (changes ?? {}),
     details:
@@ -186,6 +205,8 @@ export interface BuildUnifiedTimelineOptions {
   order?: 'asc' | 'desc';
   /** The internal user the timeline is read for; see `ReadTicketActivityOptions.internalReaderId`. */
   internalReaderId?: InternalReaderIdentity;
+  /** Omit link audit rows when the reader's ticket identity policy hides external identifiers. */
+  includeExternalLinkActivity?: boolean;
 }
 
 function normalizeRequiredIso(value: unknown, fieldName: string): string {
@@ -252,12 +273,11 @@ export function mergeTimelineEntries(
 ): TicketTimelineEntry[] {
   const merged = [...entries];
   merged.sort((a, b) => {
-    if (a.occurredAt === b.occurredAt) {
+    const chronological = compareHistoricalTimestamps(a.occurredAt, b.occurredAt);
+    if (chronological === 0) {
       return order === 'asc' ? a.sortId.localeCompare(b.sortId) : b.sortId.localeCompare(a.sortId);
     }
-    return order === 'asc'
-      ? a.occurredAt.localeCompare(b.occurredAt)
-      : b.occurredAt.localeCompare(a.occurredAt);
+    return order === 'asc' ? chronological : -chronological;
   });
 
   return merged;
@@ -286,10 +306,14 @@ export async function buildUnifiedTicketTimeline(
   const includeTimeEntries = opts.includeTimeEntries ?? false;
   const includeAlerts = opts.includeAlerts ?? false;
 
-  const activityRows = await readTicketActivity(knex, tenant, ticketId, { internalReaderId: opts.internalReaderId });
+  const activityRows = await readTicketActivity(knex, tenant, ticketId, {
+    internalReaderId: opts.internalReaderId,
+    includeExternalLinkActivity: opts.includeExternalLinkActivity,
+  });
 
   let commentQuery = tenantScopedTable(knex, 'comments', tenant)
-    .where({ ticket_id: ticketId });
+    .where({ ticket_id: ticketId })
+    .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at_iso'));
   if (!includeInternal) {
     commentQuery = commentQuery.where((qb) =>
       qb.where('is_internal', false).orWhereNull('is_internal'),
@@ -307,15 +331,18 @@ export async function buildUnifiedTicketTimeline(
   }));
 
   const commentEntries: TicketTimelineEntry[] = commentRows.map((row) => {
+    const { created_at_iso: createdAtIso, ...rest } = row;
+    const rawCreatedAt = createdAtIso ?? rest.created_at;
     const createdAt =
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : (row.created_at as string);
+      rawCreatedAt instanceof Date
+        ? rawCreatedAt.toISOString()
+        : (rawCreatedAt as string);
+    const comment = createdAtIso !== undefined ? { ...rest, created_at: createdAt } : rest;
     return {
       type: 'comment',
       occurredAt: createdAt,
       sortId: (row.comment_id as string) ?? '',
-      comment: row,
+      comment,
     };
   });
 

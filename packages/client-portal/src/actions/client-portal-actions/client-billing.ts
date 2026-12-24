@@ -3,8 +3,8 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal billing actions intentionally compose billing feature APIs for end-user self-service flows. */
 
 import { recordQuoteLifecycleTransition } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
-import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
-import { toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
+import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { enqueueImmediateJob, toCalendarDateString } from '@alga-psa/core';
 import { buildDocumentFileName } from '@alga-psa/core/fileNames';
 import { Knex } from 'knex';
 import {
@@ -13,7 +13,6 @@ import {
   IBucketUsage,
   IQuote,
   IService,
-  IQuoteWithClient,
   IUserWithRoles
 } from '@alga-psa/types';
 import {
@@ -28,12 +27,19 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { authorizePortalUserForQuote, decideQuote, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import {
+  isEnterpriseMarketplaceBuild,
+  isMarketplaceCoreFlagEnabled,
+  readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge,
+  type MarketplaceClientSafeInvoiceEvidenceSnapshotBridge,
+} from '@alga-psa/billing/services/enterpriseMarketplaceBridge';
 import { withAuth } from '@alga-psa/auth';
-import { scheduleInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
-import { JobStatus } from '@alga-psa/types';
+import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
+import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
-import { computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
+import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
+import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
 import {
   actionError,
@@ -48,7 +54,14 @@ import {
   getClientIdFromPortalUser as getClientIdFromUser,
   hasClientBillingReadPermission as hasBillingPermission,
 } from './clientBillingPermissions';
+import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { selectJobArtifactFileId } from './jobArtifact';
+import {
+  projectClientQuoteDetail,
+  projectClientQuoteListItem,
+  type ClientQuoteDetail,
+  type ClientQuoteListItem,
+} from './clientQuoteProjection';
 
 export type ClientBillingActionError =
   | ActionMessageErrorShape
@@ -234,7 +247,11 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
           'cc.client_id',
           'cc.start_date',
           'cc.end_date',
-          'sc.category_name as service_category_name'
+          'sc.category_name as service_category_name',
+          // Under client cadence the line is billed once per THIS cycle,
+          // whatever its own frequency column says, so the screens that state a
+          // frequency can state the one the customer is charged on.
+          'cli.billing_cycle as client_billing_cycle'
         )
         .orderBy([
           { column: 'cl.is_active', order: 'desc' },
@@ -244,6 +261,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
       scopedDb.tenantJoin(planQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       scopedDb.tenantJoin(planQuery, 'contract_lines as cl', 'c.contract_id', 'cl.contract_id');
       scopedDb.tenantJoin(planQuery, 'service_categories as sc', 'cl.service_category', 'sc.category_id', { type: 'left' });
+      scopedDb.tenantJoin(planQuery, 'clients as cli', 'cc.client_id', 'cli.client_id');
       return await planQuery as any;
     });
 
@@ -479,7 +497,7 @@ export const getClientCreditHistory = withAuth(async (user, { tenant }): Promise
   }
 });
 
-export const getClientQuotes = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<IQuoteWithClient[]>> => {
+export const getClientQuotes = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<ClientQuoteListItem[]>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -502,7 +520,9 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
     }
 
     const quotes = await Quote.listByClient(knex, tenant, clientId);
-    return quotes.filter((quote) => quote.status && quote.status !== 'draft');
+    return quotes
+      .filter((quote) => quote.status && quote.status !== 'draft')
+      .map(projectClientQuoteListItem);
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -513,7 +533,7 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
   }
 });
 
-export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<IQuote>> => {
+export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -572,7 +592,7 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         });
       }
 
-      return updatedQuote;
+      return projectClientQuoteDetail(updatedQuote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -584,12 +604,29 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
   }
 });
 
+/**
+ * Small copies of the line pictures as embedded data, by quote_item_id. The browser gets no document
+ * id or file id, and the product documents stay internal.
+ */
+export const getClientQuoteImages = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string
+): Promise<ClientBillingActionResult<Record<string, string>>> => {
+  const knex = await getConnection(tenant);
+  const quote = await withTransaction(knex, (trx: Knex.Transaction) => getAuthorizedClientQuote(trx, user, tenant, quoteId));
+  if (isClientBillingActionError(quote)) {
+    return quote;
+  }
+  return loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []);
+});
+
 export const acceptClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
   selectedOptionalQuoteItemIds: string[] = []
-): Promise<ClientBillingActionResult<IQuote>> => {
+): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -605,7 +642,7 @@ export const acceptClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return result.quote;
+      return projectClientQuoteDetail(result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -622,7 +659,7 @@ export const rejectClientQuote = withAuth(async (
   { tenant },
   quoteId: string,
   rejectionReason: string
-): Promise<ClientBillingActionResult<IQuote>> => {
+): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
   const trimmedReason = rejectionReason.trim();
 
@@ -643,7 +680,7 @@ export const rejectClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return result.quote;
+      return projectClientQuoteDetail(result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -686,6 +723,95 @@ export const getClientInvoiceById = withAuth(async (user, { tenant }, invoiceId:
       return expected;
     }
     console.error('Error fetching client invoice details:', error);
+    throw error;
+  }
+});
+
+export type ClientInvoiceLicenceBreakdown = MarketplaceClientSafeInvoiceEvidenceSnapshotBridge;
+
+/**
+ * Load the optional, customer-safe marketplace licence breakdown from the
+ * saved S12 invoice evidence snapshot for the portal user's own finalized
+ * invoice (plan pl-1c2265e9, slice S18, feature F036).
+ *
+ * Returns `null` when:
+ * - running on Community Edition (CE),
+ * - `marketplace-core` feature flag is disabled, or
+ * - the invoice has no saved snapshot / zero breakdown segments (unbound/legacy).
+ *
+ * Never exposes wholesale cost, margin, supplier offers, pricing policies,
+ * internal IDs, version tokens, or pool residuals.
+ */
+export const getClientInvoiceLicenceBreakdown = withAuth(async (
+  user,
+  { tenant },
+  invoiceId: string
+): Promise<ClientBillingActionResult<ClientInvoiceLicenceBreakdown | null>> => {
+  if (!isEnterpriseMarketplaceBuild()) {
+    return null;
+  }
+
+  const flagEnabled = await isMarketplaceCoreFlagEnabled({
+    tenantId: tenant,
+    userId: user.user_id,
+  });
+  if (!flagEnabled) {
+    return null;
+  }
+
+  if (user.user_type && !isClientUserType(user.user_type)) {
+    return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+  }
+
+  const knex = await getConnection(tenant);
+
+  try {
+    const accessError = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      return validateClientInvoiceAccess(trx, user, tenant, invoiceId);
+    });
+    if (accessError) {
+      return accessError;
+    }
+
+    const snapshot = await readClientSafeInvoiceMarketplaceEvidenceSnapshotBridge(knex, tenant, {
+      invoiceId,
+      user: {
+        user_id: user.user_id,
+        tenant: user.tenant ?? tenant,
+        user_type: 'client',
+        contact_id: user.contact_id ?? null,
+      },
+      allowDraftPreviewForInternal: false,
+    });
+
+    if (!snapshot || !Array.isArray(snapshot.segments) || snapshot.segments.length === 0) {
+      return null;
+    }
+
+    return snapshot;
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'unauthorized') {
+      return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+    }
+    if (code === 'forbidden') {
+      return permissionError(
+        'Unauthorized to access invoice data',
+        'client-portal:errors.access.invoiceData'
+      );
+    }
+    if (code === 'not_finalized') {
+      return actionError(
+        'Invoice not found or access denied',
+        'client-portal:errors.billing.invoiceNotFound'
+      );
+    }
+
+    const expected = billingActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    console.error('Error fetching client invoice licence breakdown:', error);
     throw error;
   }
 });
@@ -933,6 +1059,12 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
       invoiceId,
       invoiceNumber,
       userId: user.user_id,
+      actor: {
+        user_id: user.user_id,
+        tenant: user.tenant ?? tenant,
+        user_type: user.user_type ?? 'client',
+        contact_id: user.contact_id ?? null,
+      },
       logLabel: '[downloadClientInvoicePdf]',
     });
 
@@ -973,6 +1105,10 @@ export interface SendEmailResult {
  * Send invoice email - schedules job, waits for completion
  */
 export const sendClientInvoiceEmail = withAuth(async (user, { tenant }, invoiceId: string): Promise<ClientBillingActionResult<SendEmailResult>> => {
+  if (!isClientUserType(user.user_type)) {
+    return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+  }
+
   const knex = await getConnection(tenant);
 
   try {
@@ -985,19 +1121,23 @@ export const sendClientInvoiceEmail = withAuth(async (user, { tenant }, invoiceI
       return accessError;
     }
 
-    // Schedule email sending
-    const result = await scheduleInvoiceEmailAction([invoiceId]);
+    // Portal resend is deliberately narrow: the invoice and recipient are
+    // derived from the authenticated portal identity and server-side records.
+    // No sender or message controls are exposed to the client. The job payload
+    // itself is built by the billing layer so it cannot drift from the MSP path.
+    const jobData = buildInvoiceEmailJobPayload({
+      tenant,
+      userId: user.user_id,
+      invoiceIds: [invoiceId],
+    });
+    const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_email', jobData);
 
-    if (isClientBillingActionError(result)) {
-      return result;
-    }
-
-    if (!result?.jobId) {
+    if (!scheduledJobId || !jobId) {
       return actionError('Failed to start email sending', 'client-portal:errors.billing.emailSendFailed');
     }
 
     // Poll until job completes
-    const status = await pollJobUntilComplete(result.jobId, tenant);
+    const status = await pollJobUntilComplete(jobId, tenant);
 
     if (status.status === 'completed') {
       return { success: true };
@@ -1154,6 +1294,11 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
       const clientId = await getClientIdFromUser(trx, user, tenant);
       if (!clientId) {
         return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
+      }
+
+      if (!(await hasBillingPermission(trx, user, tenant)) ||
+          (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
+        return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
       const currentDate = new Date().toISOString().slice(0, 10);
@@ -1408,38 +1553,16 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
       }
 
       const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
-      const db = tenantDb(trx, tenant);
       // "Today" for the expiring-soon badge is the TENANT's calendar date (same
       // invariant as auto-expiration / the burn engine): the badge must be
       // worker-independent, so a UTC server cannot shift a Berlin tenant's
-      // "expires in N days". resolveEffectiveTimeZone falls back to UTC.
-      const timeZone = await resolveEffectiveTimeZone(trx, tenant);
-      const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
-      const query = db.table('hour_blocks as hb');
-      db.tenantJoin(query, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
-      db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
-      const rows = await query
-        .where({ 'hb.client_id': clientId, 'hb.status': 'active' })
-        .where('hb.remaining_minutes', '>', 0)
-        .select(
-          'hb.block_id',
-          'hb.total_minutes',
-          'hb.remaining_minutes',
-          'hb.expiration_date',
-          'hb.valid_from',
-          'hb.hourly_rate',
-          'hb.status',
-          'hb.currency_code',
-          { service_name: 'sc.service_name' },
-          { contract_name: 'ct.contract_name' },
-        )
-        .orderBy('hb.purchased_at', 'asc')
-        .orderBy('hb.created_at', 'asc');
+      // "expires in N days". The report and bucket card share this resolution.
+      const today = (await resolveTenantToday(trx, tenant)).toString();
+      const rows = await queryClientHourBlockBalances(trx, tenant, clientId, today);
 
       return rows.map((row: Record<string, unknown>) => {
         const remaining = Number(row.remaining_minutes ?? 0);
@@ -1461,7 +1584,7 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
         }
         return {
           block_id: String(row.block_id),
-          service_name: (row.service_name as string) ?? 'Prepaid hours',
+          service_name: (row.service_name as string) ?? '',
           total_minutes: total,
           remaining_minutes: remaining,
           hours_remaining: Math.round((remaining / 60) * 10) / 10,
@@ -1505,7 +1628,7 @@ export const getClientHourBlockBurnHistory = withAuth(async (user, { tenant }): 
       }
 
       const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -1515,7 +1638,11 @@ export const getClientHourBlockBurnHistory = withAuth(async (user, { tenant }): 
       db.tenantJoin(query, 'time_entries as te', 'hba.time_entry_id', 'te.entry_id', { type: 'left' });
       db.tenantJoin(query, 'tickets as tk', 'te.work_item_id', 'tk.ticket_id', { type: 'left' });
       db.tenantJoin(query, 'project_tasks as pt', 'te.work_item_id', 'pt.task_id', { type: 'left' });
-      db.tenantJoin(query, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      // Burn history belongs to the owner on the entry's work date, even after renewal.
+      query.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, trx.raw('te.work_date::text'), 'contract_line_id'));
+      });
       db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await query
         .where({ 'hb.client_id': clientId })

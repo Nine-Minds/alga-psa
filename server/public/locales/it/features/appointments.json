@@ -18,7 +18,7 @@
     "serviceLabel": "Servizio",
     "preselectedServiceNotice": "Questo servizio è già selezionato per te: continua scegliendo una data.",
     "serviceReadOnlyLabel": "Servizio selezionato",
-    "ticketLabel": "Collega a ticket esistente (Opzionale)",
+    "ticketLabel": "Collega a ticket esistente (opzionale)",
     "selectTicket": "Seleziona un ticket",
     "noTicket": "Nessun ticket",
     "ticketHint": "Collega facoltativamente questo appuntamento a un ticket di supporto esistente",
@@ -159,6 +159,5 @@
     "cellWithCount": "{{date}}, {{count}} appuntamenti",
     "moreAria": "Mostra altri {{count}} il {{date}}",
     "requestOnDate": "Richiedi appuntamento il {{date}}"
-  },
-  "backToAppointments": "Torna agli appuntamenti"
+  }
 }

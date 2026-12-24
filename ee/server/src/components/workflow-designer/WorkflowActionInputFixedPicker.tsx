@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import SearchableSelect, { type SelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -26,7 +28,6 @@ import type { TFunction } from 'i18next';
 import { groupSharedStatusIds, toAnyBoardStatusValue } from './workflowStatusGroups';
 import type {
   IBoard,
-  IClient,
   IContact,
   IUser,
   ITeam,
@@ -73,6 +74,8 @@ type DependencyResolution = {
 
 type WorkflowPickerOption = SelectOption & {
   boardId?: string | null;
+  /** A priority's family (R3), so a board-scoped list can drop the other one. */
+  isFromItilStandard?: boolean | null;
   clientId?: string | null;
   /** The client's name, for the "Filtered to <client>" note on client-scoped lists. */
   clientName?: string | null;
@@ -168,7 +171,6 @@ const EMPTY_TICKET_FIELD_OPTIONS: TicketFieldOptions = {
   statuses: [],
   priorities: [],
   categories: [],
-  clients: [],
   users: [],
   locations: [],
 };
@@ -177,45 +179,45 @@ type DependencyHintDefaults = Partial<Record<string, Record<string, string>>>;
 
 const TICKET_PICKER_DEPENDENCY_HINT_DEFAULTS: DependencyHintDefaults = {
   contact: {
-    client_id: 'Choose a fixed Client first to load contact options.',
+    client_id: 'Choose a fixed client first to load contact options.',
   },
   'client-location': {
-    client_id: 'Choose a fixed Client first to load location options.',
+    client_id: 'Choose a fixed client first to load location options.',
   },
   'ticket-category': {
-    board_id: 'Choose a fixed Board first to load category options.',
+    board_id: 'Choose a fixed board first to load category options.',
   },
   'ticket-category-any': {
-    board_id: 'Choose a fixed Board first to load category options.',
+    board_id: 'Choose a fixed board first to load category options.',
   },
   'ticket-status': {
-    board_id: 'Choose a fixed Board first to load status options.',
-    ticket_id: 'Choose a fixed Ticket first to load status options.',
+    board_id: 'Choose a fixed board first to load status options.',
+    ticket_id: 'Choose a fixed ticket first to load status options.',
   },
   'ticket-subcategory': {
-    board_id: 'Choose a fixed Board first to load subcategory options.',
-    category_id: 'Choose a fixed Category first to load subcategory options.',
+    board_id: 'Choose a fixed board first to load subcategory options.',
+    category_id: 'Choose a fixed category first to load subcategory options.',
   },
   'project-phase': {
-    project_id: 'Choose a fixed Project first to load phase options.',
-    target_project_id: 'Choose a fixed Project first to load phase options.',
-    'filters.project_id': 'Choose a fixed Project first to load phase options.',
+    project_id: 'Choose a fixed project first to load phase options.',
+    target_project_id: 'Choose a fixed project first to load phase options.',
+    'filters.project_id': 'Choose a fixed project first to load phase options.',
   },
   'project-task': {
-    project_id: 'Choose a fixed Project first to load task options.',
-    phase_id: 'Choose a fixed Phase first to load task options.',
-    target_project_id: 'Choose a fixed Project first to load task options.',
-    target_phase_id: 'Choose a fixed Phase first to load task options.',
-    'filters.project_id': 'Choose a fixed Project first to load task options.',
-    'filters.phase_id': 'Choose a fixed Phase first to load task options.',
+    project_id: 'Choose a fixed project first to load task options.',
+    phase_id: 'Choose a fixed phase first to load task options.',
+    target_project_id: 'Choose a fixed project first to load task options.',
+    target_phase_id: 'Choose a fixed phase first to load task options.',
+    'filters.project_id': 'Choose a fixed project first to load task options.',
+    'filters.phase_id': 'Choose a fixed phase first to load task options.',
   },
   'project-task-status': {
-    project_id: 'Choose a fixed Project first to load status options.',
-    phase_id: 'Choose a fixed Phase first to load status options.',
-    target_project_id: 'Choose a fixed Project first to load status options.',
-    target_phase_id: 'Choose a fixed Phase first to load status options.',
-    'filters.project_id': 'Choose a fixed Project first to load status options.',
-    'filters.phase_id': 'Choose a fixed Phase first to load status options.',
+    project_id: 'Choose a fixed project first to load status options.',
+    phase_id: 'Choose a fixed phase first to load status options.',
+    target_project_id: 'Choose a fixed project first to load status options.',
+    target_phase_id: 'Choose a fixed phase first to load status options.',
+    'filters.project_id': 'Choose a fixed project first to load status options.',
+    'filters.phase_id': 'Choose a fixed phase first to load status options.',
   },
 };
 
@@ -393,13 +395,6 @@ const toBoards = (ticketOptions: TicketFieldOptions | null): IBoard[] =>
     is_inactive: false,
   } as IBoard));
 
-const toClients = (ticketOptions: TicketFieldOptions | null): IClient[] =>
-  (ticketOptions?.clients ?? []).map((client) => ({
-    client_id: client.id,
-    client_name: client.name,
-    is_inactive: false,
-  } as IClient));
-
 const mapTicketFieldOptions = (
   kind: string,
   ticketOptions: TicketFieldOptions | null,
@@ -415,11 +410,6 @@ const mapTicketFieldOptions = (
       return ticketOptions.boards.map((board) => ({
         value: board.id,
         label: board.name,
-      }));
-    case 'client':
-      return ticketOptions.clients.map((client) => ({
-        value: client.id,
-        label: client.name,
       }));
     case 'ticket-status': {
       // Statuses belong to a board, so the same name can appear once per board. Unscoped lists
@@ -454,6 +444,7 @@ const mapTicketFieldOptions = (
       return ticketOptions.priorities.map((priority) => ({
         value: priority.id,
         label: priority.name,
+        isFromItilStandard: priority.is_from_itil_standard ?? null,
       }));
     case 'ticket-category':
     case 'ticket-subcategory':
@@ -653,7 +644,8 @@ const dedupeWorkflowPickerOptions = (options: WorkflowPickerOption[]): WorkflowP
 const filterWorkflowPickerOptions = (
   kind: string,
   options: WorkflowPickerOption[],
-  dependencies: DependencyResolution[]
+  dependencies: DependencyResolution[],
+  data: WorkflowPickerData
 ): WorkflowPickerOption[] => {
   const dependencyValues = new Map(
     dependencies
@@ -677,6 +669,18 @@ const filterWorkflowPickerOptions = (
       return clientId
         ? options.filter((option) => option.clientId === clientId)
         : options;
+    }
+    case 'ticket-priority': {
+      // R3/F093: with a board fixed, the picker offers only the priorities of that board's
+      // family — the same rule the server applies on the write. With no fixed board (a condition
+      // comparing a ticket's priority, an expression-bound board) every priority stays listed.
+      const boardId = dependencyValues.get('board_id');
+      if (!boardId) return options;
+      const board = data.ticketOptions?.boards.find((candidate) => candidate.id === boardId);
+      if (!board) return options;
+      return options.filter(
+        (option) => Boolean(option.isFromItilStandard) === (board.priority_type === 'itil')
+      );
     }
     case 'ticket-category': {
       const boardId = dependencyValues.get('board_id');
@@ -852,6 +856,9 @@ const loadWorkflowPickerData = async (
         contacts,
       };
     }
+    case 'client':
+      // Clients are searched on the server by the picker itself; there is nothing to preload.
+      return EMPTY_PICKER_DATA;
     case 'user':
       return {
         ...EMPTY_PICKER_DATA,
@@ -993,23 +1000,22 @@ const renderDedicatedPicker = ({
           onSelect={(nextValue) => onChange(nextValue)}
           filterState="active"
           onFilterStateChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.board', { defaultValue: 'Select Board' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.board', { defaultValue: 'Select board' })}
         />
       );
     }
     case 'client': {
-      const clients = toClients(data.ticketOptions);
       return (
         <ClientPicker
           id={`${idPrefix}-literal-picker`}
-          clients={clients}
+          searchClients={searchClientsForPicker}
           selectedClientId={value}
           onSelect={(nextValue) => onChange(nextValue)}
           filterState="active"
           onFilterStateChange={() => {}}
           clientTypeFilter="all"
           onClientTypeFilterChange={() => {}}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.client', { defaultValue: 'Select Client' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.client', { defaultValue: 'Select client' })}
         />
       );
     }
@@ -1023,7 +1029,7 @@ const renderDedicatedPicker = ({
           clientId={getResolvedDependencyValue(dependencyResolutions, 'client_id')}
           label={field.name.replace(/_/g, ' ')}
           labelStyle={hideLabel ? 'none' : undefined}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.contact', { defaultValue: 'Select Contact' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.contact', { defaultValue: 'Select contact' })}
         />
       );
     case 'user':
@@ -1037,7 +1043,7 @@ const renderDedicatedPicker = ({
           users={data.users}
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.user', { defaultValue: 'Select User' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.user', { defaultValue: 'Select user' })}
           buttonWidth="full"
         />
       );
@@ -1064,7 +1070,7 @@ const renderDedicatedPicker = ({
           userTypeFilter="internal"
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
           getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.userOrTeam', { defaultValue: 'Select User or Team' })}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.userOrTeam', { defaultValue: 'Select user or team' })}
           buttonWidth="full"
         />
       );
@@ -1167,11 +1173,27 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
 
   const options = useMemo(() => {
     if (!pickerKind || pickerKind === 'user') return [];
-    return filterWorkflowPickerOptions(pickerKind, mapWorkflowPickerOptions(pickerKind, data, optionDetailLabels), dependencyResolutions);
+    return filterWorkflowPickerOptions(pickerKind, mapWorkflowPickerOptions(pickerKind, data, optionDetailLabels), dependencyResolutions, data);
   }, [data, dependencyResolutions, optionDetailLabels, pickerKind]);
 
   if (!pickerKind || !supportsKind) {
     return null;
+  }
+
+  if (pickerKind === 'client') {
+    return (
+      <div className="space-y-2" id={`${idPrefix}-literal-multi-picker`}>
+        {/* Searches and pages on the server; selected clients are named from their ids. */}
+        <AsyncClientPicker
+          id={`${idPrefix}-literal-picker`}
+          searchClients={searchClientsForPicker}
+          selectedClientIds={values}
+          onSelectedClientIdsChange={onChange}
+          placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.addValue', { defaultValue: 'Add a value' })}
+          disabled={disabled}
+        />
+      </div>
+    );
   }
 
   if (pickerKind !== 'user') {
@@ -1241,7 +1263,7 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
         loading={isLoading}
         error={loadError}
         disabled={disabled || Boolean(disabledExplanation) || Boolean(loadError)}
-        placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? 'Select Users'}
+        placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? 'Select users'}
       />
       {(disabledExplanation || loadError) && (
         <p className="text-[11px] text-gray-500">
@@ -1306,7 +1328,7 @@ export const WorkflowActionInputFixedPicker: React.FC<{
   const filteredOptions = useMemo(() => {
     if (!pickerKind) return [];
     if (clientScope && showAllClients) return dedupeWorkflowPickerOptions(baseOptions);
-    return filterWorkflowPickerOptions(pickerKind, baseOptions, dependencyResolutions);
+    return filterWorkflowPickerOptions(pickerKind, baseOptions, dependencyResolutions, data);
   }, [baseOptions, clientScope, dependencyResolutions, pickerKind, showAllClients]);
   const clientScopeName = clientScope
     ? baseOptions.find((option) => option.clientId === clientScope && option.clientName)?.clientName ?? null

@@ -160,7 +160,6 @@
         },
         "actions": {
           "cancel": "Abbrechen",
-          "saving": "Speichere...",
           "updateProvider": "Anbieter aktualisieren",
           "createProvider": "Anbieter erstellen"
         },

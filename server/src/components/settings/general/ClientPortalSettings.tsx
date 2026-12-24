@@ -17,6 +17,11 @@ import {
   type PortalSidebarStyle,
 } from '@alga-psa/tenancy/actions/tenant-actions/tenantBrandingActions';
 import {
+  parseSupportContactDisplay,
+  SUPPORT_CONTACT_DISPLAY_NONE,
+  type TenantSupportContactDisplay,
+} from '@alga-psa/tenancy/lib/supportContactDisplay';
+import {
   getTenantLocaleSettingsAction,
 } from '@alga-psa/tenancy/actions/tenant-actions/tenantLocaleActions';
 import {
@@ -27,6 +32,7 @@ import { toast } from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import EntityImageUpload from '@alga-psa/ui/components/EntityImageUpload';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -55,10 +61,57 @@ import {
   getClientPortalFeatureSettings,
   updateClientPortalFeatureSettings,
 } from '@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions';
+import {
+  DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS,
+  type ClientPortalFeatureSettings,
+} from '@alga-psa/client-portal/lib/clientPortalFeatureSettings';
+import { DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS } from '@alga-psa/portal-shared/lib/portalInvitationValidity';
+import { FEATURE_MINIMUM_TIER, TIER_FEATURES, TIER_LABELS } from '@alga-psa/types';
+import { useTier } from '@/context/TierContext';
+
+type PortalReportSettings = Omit<ClientPortalFeatureSettings, 'appointmentsEnabled' | 'invitationValidityDays'>;
+
+/** The Reports section switch and the per-report switches under it. */
+const pickPortalReportSettings = (settings: ClientPortalFeatureSettings): PortalReportSettings => ({
+  reportsEnabled: settings.reportsEnabled,
+  warrantyReportEnabled: settings.warrantyReportEnabled,
+  auditReportEnabled: settings.auditReportEnabled,
+  serviceSummaryEnabled: settings.serviceSummaryEnabled,
+  serviceSummarySlaEnabled: settings.serviceSummarySlaEnabled,
+  serviceSummaryHoursEnabled: settings.serviceSummaryHoursEnabled,
+});
 
 const UNSET_LOCALE_VALUE = '__inherit__';
 const DEFAULT_PORTAL_HERO_GRADIENT: PortalHeroGradient = 'primary-shades';
 const DEFAULT_PORTAL_SIDEBAR_STYLE: PortalSidebarStyle = 'default';
+
+// The Need help? panel is opt-in, so every line starts unticked and no existing
+// portal begins publishing contact details on its own.
+const SUPPORT_CONTACT_DISPLAY_LINES: ReadonlyArray<{
+  key: keyof TenantSupportContactDisplay;
+  id: string;
+  label: string;
+  defaultValue: string;
+}> = [
+  {
+    key: 'phone',
+    id: 'support-display-phone',
+    label: 'clientPortal.branding.supportContactDisplay.phone',
+    defaultValue: 'Phone',
+  },
+  {
+    key: 'email',
+    id: 'support-display-email',
+    label: 'clientPortal.branding.supportContactDisplay.email',
+    defaultValue: 'Email',
+  },
+  {
+    key: 'address',
+    id: 'support-display-address',
+    label: 'clientPortal.branding.supportContactDisplay.address',
+    defaultValue: 'Address',
+  },
+];
 
 const hexToRgb = (hex: string): [number, number, number] | null => {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -92,6 +145,12 @@ const getSidebarShade = (hex: string, isDark: boolean): string | null => {
 
 const ClientPortalSettings = () => {
   const { t } = useTranslation('msp/settings');
+  const { hasFeature } = useTier();
+  // The service summary is a Pro feature. Below that tier the portal hides the
+  // report whatever its checkbox says, so the checkbox says so too
+  // instead of letting an MSP turn on something no client would ever see.
+  const serviceSummaryTierAllowed = hasFeature(TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+  const serviceSummaryTierLabel = TIER_LABELS[FEATURE_MINIMUM_TIER[TIER_FEATURES.CLIENT_SERVICE_SUMMARY]];
   // Only Enterprise puts the tenant mark on MSP surfaces, so only there does the
   // portal logo deserve the extra sentence.
   const isEEAvailable = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
@@ -118,6 +177,17 @@ const ClientPortalSettings = () => {
   const [clientName, setClientName] = useState<string>('');
   const [supportEmail, setSupportEmail] = useState<string>('');
   const [supportPhone, setSupportPhone] = useState<string>('');
+  const [supportContactDisplay, setSupportContactDisplay] = useState<TenantSupportContactDisplay>(
+    SUPPORT_CONTACT_DISPLAY_NONE,
+  );
+  // The tenant's own company location, as resolved server-side: what a blank
+  // support field falls back to, so the dashboard preview below prints the same
+  // lines the portal will.
+  const [supportContactFallback, setSupportContactFallback] = useState<{
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  } | null>(null);
   const [tenantId, setTenantId] = useState<string>('');
   const [previewMode, setPreviewMode] = useState<'dashboard' | 'signin' | null>(null);
   const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('light');
@@ -129,11 +199,34 @@ const ClientPortalSettings = () => {
   const [localeLoading, setLocaleLoading] = useState<boolean>(true);
   const [localeSaving, setLocaleSaving] = useState<boolean>(false);
   const [appointmentsEnabled, setAppointmentsEnabled] = useState(true);
+  const [portalReports, setPortalReports] = useState<PortalReportSettings>(
+    () => pickPortalReportSettings(DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS),
+  );
+  const [invitationValidityDays, setInvitationValidityDays] = useState(
+    DEFAULT_PORTAL_INVITATION_VALIDITY_DAYS,
+  );
   const [portalFeaturesLoading, setPortalFeaturesLoading] = useState(true);
   const [portalFeaturesSaving, setPortalFeaturesSaving] = useState(false);
+  const reportChoicesDisabled = portalFeaturesLoading || portalFeaturesSaving || !portalReports.reportsEnabled;
+  const serviceSummarySectionsDisabled =
+    reportChoicesDisabled || !portalReports.serviceSummaryEnabled || !serviceSummaryTierAllowed;
   // File names and crop sources behind each slot; branding only holds the URLs.
   const [logoInfo, setLogoInfo] = useState<TenantLogoInfo | null>(null);
   const { refreshBranding } = useBranding();
+
+  // The company location a blank support field falls back to is read on mount,
+  // so a save has to read it again: the first save by a tenant that never had a
+  // branding record is also the first payload carrying it, and an edit to that
+  // company's location then lands without a full reload. A failure here only
+  // costs the preview its fallback lines.
+  const refreshSupportContactFallback = useCallback(async () => {
+    try {
+      const branding = await getTenantBrandingAction();
+      setSupportContactFallback(branding?.supportContactFallback ?? null);
+    } catch (error) {
+      console.error('Failed to refresh support contact fallback', error);
+    }
+  }, []);
 
   // The names are a convenience next to the previews, so a failure here is
   // logged and the slots simply stay nameless.
@@ -163,6 +256,38 @@ const ClientPortalSettings = () => {
       })),
     ];
   }, [visibleLocales, orgDefaultLocale, t]);
+
+  // A curated set inside the allowed 1–30 days; a validity stored outside it
+  // (an older or hand-edited setting) is offered too rather than silently
+  // reading as something else.
+  const invitationValidityOptions = useMemo<SelectOption[]>(() => {
+    const days = [...new Set([1, 2, 3, 5, 7, 14, 21, 30, invitationValidityDays])]
+      .sort((left, right) => left - right);
+    return days.map((count) => ({
+      value: String(count),
+      label: t('clientPortal.features.invitationValidityOption', {
+        count,
+        defaultValue_one: '{{count}} day',
+        defaultValue_other: '{{count}} days',
+      }),
+    }));
+  }, [invitationValidityDays, t]);
+
+  // What the portal's "Need help?" panel prints, resolved the same way the
+  // server does: the ticked lines only, what is typed here winning over the
+  // tenant's own company location. Unsaved edits show up right away, so the
+  // preview answers "how much room does the address take?" before a save.
+  const supportContactPreviewLines = useMemo(() => {
+    const resolved: Record<keyof TenantSupportContactDisplay, string> = {
+      phone: supportPhone.trim() || supportContactFallback?.phone?.trim() || '',
+      email: supportEmail.trim() || supportContactFallback?.email?.trim() || '',
+      address: supportContactFallback?.address?.trim() || '',
+    };
+
+    return SUPPORT_CONTACT_DISPLAY_LINES
+      .filter(({ key }) => supportContactDisplay[key] && resolved[key].length > 0)
+      .map(({ key }) => ({ key, value: resolved[key] }));
+  }, [supportContactDisplay, supportContactFallback, supportEmail, supportPhone]);
 
   const checkCustomDomain = useCallback(async () => {
     const status = await getPortalDomainStatusAction();
@@ -208,6 +333,8 @@ const ClientPortalSettings = () => {
           setClientName(brandingSettings.clientName || '');
           setSupportEmail(brandingSettings.supportEmail || '');
           setSupportPhone(brandingSettings.supportPhone || '');
+          setSupportContactDisplay(parseSupportContactDisplay(brandingSettings.supportContactDisplay));
+          setSupportContactFallback(brandingSettings.supportContactFallback ?? null);
         }
 
         if (orgLocaleSettings?.defaultLocale) {
@@ -216,6 +343,8 @@ const ClientPortalSettings = () => {
 
         setClientPortalLocale(clientPortalLocaleSettings?.defaultLocale ?? null);
         setAppointmentsEnabled(portalFeatureSettings.appointmentsEnabled);
+        setPortalReports(pickPortalReportSettings(portalFeatureSettings));
+        setInvitationValidityDays(portalFeatureSettings.invitationValidityDays);
       } catch (error) {
         console.error('Failed to load tenant settings:', error);
       } finally {
@@ -326,6 +455,76 @@ const ClientPortalSettings = () => {
     }
   };
 
+  /** Each switch is its own key in tenant_settings.clientPortal, so flipping one never moves another. */
+  const handlePortalReportChange = async (key: keyof PortalReportSettings, enabled: boolean) => {
+    const previous = portalReports;
+    setPortalReports({ ...previous, [key]: enabled });
+    setPortalFeaturesSaving(true);
+
+    try {
+      const result = await updateClientPortalFeatureSettings({ [key]: enabled });
+      if (isActionPermissionError(result)) {
+        setPortalReports(previous);
+        handleError(result);
+        return;
+      }
+
+      setPortalReports(pickPortalReportSettings(result));
+      toast.success(
+        t('clientPortal.features.reportsUpdated', {
+          defaultValue: 'Client portal report settings updated',
+        }),
+      );
+    } catch (error) {
+      setPortalReports(previous);
+      handleError(
+        error,
+        t('clientPortal.features.updateFailed', {
+          defaultValue: 'Failed to update client portal features',
+        }),
+      );
+    } finally {
+      setPortalFeaturesSaving(false);
+    }
+  };
+
+  const handleInvitationValidityDaysChange = async (next: string) => {
+    const days = Number(next);
+    if (!Number.isFinite(days) || days === invitationValidityDays) return;
+
+    const previous = invitationValidityDays;
+    setInvitationValidityDays(days);
+    setPortalFeaturesSaving(true);
+
+    try {
+      const result = await updateClientPortalFeatureSettings({ invitationValidityDays: days });
+      if (isActionPermissionError(result)) {
+        setInvitationValidityDays(previous);
+        handleError(result);
+        return;
+      }
+
+      setInvitationValidityDays(result.invitationValidityDays);
+      toast.success(
+        t('clientPortal.features.invitationValidityUpdated', {
+          count: result.invitationValidityDays,
+          defaultValue_one: 'New invitations will stay valid for {{count}} day',
+          defaultValue_other: 'New invitations will stay valid for {{count}} days',
+        }),
+      );
+    } catch (error) {
+      setInvitationValidityDays(previous);
+      handleError(
+        error,
+        t('clientPortal.features.updateFailed', {
+          defaultValue: 'Failed to update client portal features',
+        }),
+      );
+    } finally {
+      setPortalFeaturesSaving(false);
+    }
+  };
+
   const saveBrandingSettings = async (updates: Partial<{
     primaryColor: string;
     secondaryColor: string;
@@ -336,6 +535,7 @@ const ClientPortalSettings = () => {
     clientName: string;
     supportEmail: string;
     supportPhone: string;
+    supportContactDisplay: TenantSupportContactDisplay;
   }>) => {
     const brandingData = {
       logoUrl: logoUrl, // Keep existing logo URL
@@ -351,6 +551,7 @@ const ClientPortalSettings = () => {
       clientName: updates.clientName !== undefined ? updates.clientName : clientName,
       supportEmail: updates.supportEmail !== undefined ? updates.supportEmail : supportEmail,
       supportPhone: updates.supportPhone !== undefined ? updates.supportPhone : supportPhone,
+      supportContactDisplay: updates.supportContactDisplay ?? supportContactDisplay,
     };
 
     await updateTenantBrandingAction(brandingData);
@@ -370,9 +571,11 @@ const ClientPortalSettings = () => {
         clientName,
         supportEmail,
         supportPhone,
+        supportContactDisplay,
       });
       // Refresh branding context after saving
       await refreshBranding();
+      await refreshSupportContactFallback();
 
       // Re-check custom domain status
       try {
@@ -493,7 +696,7 @@ const ClientPortalSettings = () => {
           <CardTitle>
             <div className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              {t('clientPortal.features.title', { defaultValue: 'Portal Features' })}
+              {t('clientPortal.features.title', { defaultValue: 'Portal features' })}
             </div>
           </CardTitle>
           <CardDescription>
@@ -526,6 +729,114 @@ const ClientPortalSettings = () => {
               })}
             />
           </div>
+          <div className="mt-6 border-t border-[rgb(var(--color-border-100))] pt-6">
+            <div className="flex items-start justify-between gap-6">
+              <div>
+                <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                  {t('clientPortal.features.reportsLabel', { defaultValue: 'Reports' })}
+                </div>
+                <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                  {t('clientPortal.features.reportsHelp', {
+                    defaultValue: 'Show clients a Reports section with the reports you select.',
+                  })}
+                </p>
+              </div>
+              <Switch
+                id="client-portal-reports-enabled"
+                checked={portalReports.reportsEnabled}
+                onCheckedChange={(enabled) => handlePortalReportChange('reportsEnabled', enabled)}
+                disabled={portalFeaturesLoading || portalFeaturesSaving}
+                aria-label={t('clientPortal.features.reportsLabel', { defaultValue: 'Reports' })}
+              />
+            </div>
+            <div
+              role="group"
+              aria-label={t('clientPortal.features.reportsLabel', { defaultValue: 'Reports' })}
+              className="mt-3 space-y-2"
+            >
+              <Checkbox
+                id="client-portal-warranty-report-enabled"
+                label={t('clientPortal.features.warrantyReportLabel', { defaultValue: 'Warranty expiry' })}
+                checked={portalReports.warrantyReportEnabled}
+                onChange={(event) => handlePortalReportChange('warrantyReportEnabled', event.target.checked)}
+                disabled={reportChoicesDisabled}
+              />
+              <Checkbox
+                id="client-portal-audit-report-enabled"
+                label={t('clientPortal.features.auditReportLabel', { defaultValue: 'Site audits' })}
+                checked={portalReports.auditReportEnabled}
+                onChange={(event) => handlePortalReportChange('auditReportEnabled', event.target.checked)}
+                disabled={reportChoicesDisabled}
+              />
+              <Checkbox
+                id="client-portal-service-summary-enabled"
+                label={t('clientPortal.features.serviceSummaryLabel', { defaultValue: 'Service summary' })}
+                checked={portalReports.serviceSummaryEnabled}
+                onChange={(event) => handlePortalReportChange('serviceSummaryEnabled', event.target.checked)}
+                disabled={reportChoicesDisabled || !serviceSummaryTierAllowed}
+              />
+              {serviceSummaryTierAllowed ? null : (
+                <p className="pl-6 text-xs text-[rgb(var(--color-text-500))]">
+                  {t('clientPortal.features.serviceSummaryTierHint', {
+                    tierLabel: serviceSummaryTierLabel,
+                    defaultValue:
+                      'The service summary report is part of the {{tierLabel}} plan. Upgrade to offer it in the client portal.',
+                  })}
+                </p>
+              )}
+              <div className="space-y-2 pl-6">
+                <Checkbox
+                  id="client-portal-service-summary-sla-enabled"
+                  label={t('clientPortal.features.serviceSummarySlaLabel', {
+                    defaultValue: 'Include service levels',
+                  })}
+                  checked={portalReports.serviceSummarySlaEnabled}
+                  onChange={(event) => handlePortalReportChange('serviceSummarySlaEnabled', event.target.checked)}
+                  disabled={serviceSummarySectionsDisabled}
+                />
+                <Checkbox
+                  id="client-portal-service-summary-hours-enabled"
+                  label={t('clientPortal.features.serviceSummaryHoursLabel', {
+                    defaultValue: 'Include hours and prepaid balance',
+                  })}
+                  checked={portalReports.serviceSummaryHoursEnabled}
+                  onChange={(event) => handlePortalReportChange('serviceSummaryHoursEnabled', event.target.checked)}
+                  disabled={serviceSummarySectionsDisabled}
+                />
+              </div>
+            </div>
+            <p className="mt-3 text-xs text-[rgb(var(--color-text-500))]">
+              {t('clientPortal.features.reportsPermissionHint', {
+                defaultValue:
+                  'A portal role also needs the permission for each report (Security → Permissions, Client portal view). Hours and prepaid balance also need billing access.',
+              })}
+            </p>
+          </div>
+          <div className="mt-6 flex items-start justify-between gap-6 border-t border-[rgb(var(--color-border-100))] pt-6">
+            <div>
+              <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                {t('clientPortal.features.invitationValidityLabel', {
+                  defaultValue: 'Invitation validity',
+                })}
+              </div>
+              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                {t('clientPortal.features.invitationValidityHelp', {
+                  defaultValue:
+                    'How long a client portal invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again.',
+                })}
+              </p>
+            </div>
+            <div className="w-48 shrink-0">
+              <CustomSelect
+                id="client-portal-invitation-validity-days"
+                value={String(invitationValidityDays)}
+                options={invitationValidityOptions}
+                onValueChange={handleInvitationValidityDaysChange}
+                disabled={portalFeaturesLoading || portalFeaturesSaving}
+                data-automation-id="client-portal-invitation-validity-days-select"
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -535,7 +846,7 @@ const ClientPortalSettings = () => {
           <CardTitle>
             <span className="flex items-center gap-2">
               <Globe className="h-5 w-5" />
-              {t('clientPortalLanguage.title', { defaultValue: 'Client Portal Language' })}
+              {t('clientPortalLanguage.title', { defaultValue: 'Client portal language' })}
             </span>
           </CardTitle>
           <CardDescription>
@@ -550,7 +861,7 @@ const ClientPortalSettings = () => {
             <div className="space-y-2">
               <CustomSelect
                 id="client-portal-default-language"
-                label={t('clientPortalLanguage.fields.defaultLanguage', { defaultValue: 'Default Language' })}
+                label={t('clientPortalLanguage.fields.defaultLanguage', { defaultValue: 'Default language' })}
                 options={languageOptions}
                 value={clientPortalLocale ?? UNSET_LOCALE_VALUE}
                 onValueChange={handleClientPortalLocaleChange}
@@ -561,7 +872,7 @@ const ClientPortalSettings = () => {
               <p className="text-sm text-gray-500">
                 {t('clientPortalLanguage.help.defaultLanguage', {
                   defaultValue:
-                    'When set, client portal users see this language unless their individual preference or their client’s default overrides it.',
+                    'When set, client portal users see this language unless their individual preference or their client\'s default overrides it.',
                 })}
               </p>
             </div>
@@ -602,42 +913,77 @@ const ClientPortalSettings = () => {
               </p>
             </div>
 
-            {/* Support Email */}
-            <div>
-              <Input
-                id="support-email"
-                label={t('clientPortal.branding.fields.supportEmail', { defaultValue: 'Support Email' })}
-                type="email"
-                value={supportEmail}
-                onChange={(e) => setSupportEmail(e.target.value)}
-                placeholder="support@yourcompany.com"
-                disabled={brandingLoading || brandingSaving}
-                containerClassName="mb-1"
-              />
-              <p className="text-sm text-gray-500">
-                {t('clientPortal.branding.help.supportEmail', {
-                  defaultValue: 'Shown to clients in appointment confirmations and other outbound emails as the address to contact for help.'
-                })}
-              </p>
-            </div>
+            {/* Support contact: the two values on the left, and beside them the
+                choice of which lines the portal's Need help? panel prints. */}
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div className="space-y-6">
+                {/* Support Email */}
+                <div>
+                  <Input
+                    id="support-email"
+                    label={t('clientPortal.branding.fields.supportEmail', { defaultValue: 'Support email' })}
+                    type="email"
+                    value={supportEmail}
+                    onChange={(e) => setSupportEmail(e.target.value)}
+                    placeholder="support@yourcompany.com"
+                    disabled={brandingLoading || brandingSaving}
+                    containerClassName="mb-1"
+                  />
+                  <p className="text-sm text-gray-500">
+                    {t('clientPortal.branding.help.supportEmail', {
+                      defaultValue: 'Used in outbound emails such as appointment confirmations, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the email on your own company’s location.'
+                    })}
+                  </p>
+                </div>
 
-            {/* Support Phone */}
-            <div>
-              <Input
-                id="support-phone"
-                label={t('clientPortal.branding.fields.supportPhone', { defaultValue: 'Support Phone' })}
-                type="tel"
-                value={supportPhone}
-                onChange={(e) => setSupportPhone(e.target.value)}
-                placeholder="+1 (555) 123-4567"
-                disabled={brandingLoading || brandingSaving}
-                containerClassName="mb-1"
-              />
-              <p className="text-sm text-gray-500">
-                {t('clientPortal.branding.help.supportPhone', {
-                  defaultValue: 'Optional. Shown alongside the support email in client-facing emails.'
-                })}
-              </p>
+                {/* Support Phone */}
+                <div>
+                  <Input
+                    id="support-phone"
+                    label={t('clientPortal.branding.fields.supportPhone', { defaultValue: 'Support phone' })}
+                    type="tel"
+                    value={supportPhone}
+                    onChange={(e) => setSupportPhone(e.target.value)}
+                    placeholder="+1 (555) 123-4567"
+                    disabled={brandingLoading || brandingSaving}
+                    containerClassName="mb-1"
+                  />
+                  <p className="text-sm text-gray-500">
+                    {t('clientPortal.branding.help.supportPhone', {
+                      defaultValue: 'Optional. Used in client-facing emails, and shown in the client portal’s Need help? panel once you select it alongside. Left empty, the portal falls back to the phone on your own company’s location.'
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                {/* Themed tokens rather than gray utilities, matching Input's own label. */}
+                <label className="block text-sm font-medium mb-2 text-[rgb(var(--color-text-700))]">
+                  {t('clientPortal.branding.fields.supportContactDisplay', {
+                    defaultValue: 'Show in the client portal',
+                  })}
+                </label>
+                <div className="space-y-2">
+                  {SUPPORT_CONTACT_DISPLAY_LINES.map(({ key, id, label, defaultValue }) => (
+                    <Checkbox
+                      key={key}
+                      id={id}
+                      label={t(label, { defaultValue })}
+                      checked={supportContactDisplay[key]}
+                      onChange={(e) => setSupportContactDisplay((current) => ({
+                        ...current,
+                        [key]: e.target.checked,
+                      }))}
+                      disabled={brandingLoading || brandingSaving}
+                    />
+                  ))}
+                </div>
+                <p className="text-sm mt-2 text-[rgb(var(--color-text-500))]">
+                  {t('clientPortal.branding.help.supportContactDisplay', {
+                    defaultValue: 'Pick what the client portal’s Need help? panel shows your clients. Nothing is shown until you select a line. The address always comes from your own company’s location.',
+                  })}
+                </p>
+              </div>
             </div>
 
             {/* Logo uploads — the light and dark marks side by side, since they
@@ -651,7 +997,7 @@ const ClientPortalSettings = () => {
                   <EntityImageUpload
                     entityType="tenant"
                     entityId={tenantId}
-                    entityName={clientName || 'Client Portal'}
+                    entityName={clientName || 'Client portal'}
                     imageUrl={logoUrl}
                     wideImageUrl={logoWideUrl || null}
                     cropSourceUrl={logoInfo?.default.cropSourceUrl ?? null}
@@ -686,7 +1032,7 @@ const ClientPortalSettings = () => {
                   <EntityImageUpload
                     entityType="tenant"
                     entityId={tenantId}
-                    entityName={clientName || 'Client Portal'}
+                    entityName={clientName || 'Client portal'}
                     imageUrl={logoDarkUrl}
                     wideImageUrl={logoWideDarkUrl || null}
                     cropSourceUrl={logoInfo?.dark.cropSourceUrl ?? null}
@@ -727,7 +1073,7 @@ const ClientPortalSettings = () => {
                       <EntityImageUpload
                         entityType="tenant"
                         entityId={tenantId}
-                        entityName={clientName || 'Client Portal'}
+                        entityName={clientName || 'Client portal'}
                         imageUrl={logoWideUrl}
                         imageFileName={logoInfo?.wide.fileName ?? null}
                         uploadAction={handleLogoUpload('wide')}
@@ -760,7 +1106,7 @@ const ClientPortalSettings = () => {
                       <EntityImageUpload
                         entityType="tenant"
                         entityId={tenantId}
-                        entityName={clientName || 'Client Portal'}
+                        entityName={clientName || 'Client portal'}
                         imageUrl={logoWideDarkUrl}
                         imageFileName={logoInfo?.['wide-dark'].fileName ?? null}
                         uploadAction={handleLogoUpload('wide-dark')}
@@ -1142,7 +1488,7 @@ const ClientPortalSettings = () => {
                                 />
                               )}
                               <span className="text-sm font-semibold truncate">
-                                {clientName || 'Your Client'}
+                                {clientName || 'Your client'}
                               </span>
                             </>
                           )}
@@ -1154,7 +1500,7 @@ const ClientPortalSettings = () => {
                           {[
                             { label: t('clientPortal.dashboardPreview.navDashboard', { defaultValue: 'Dashboard' }), active: true },
                             { label: t('clientPortal.dashboardPreview.navTickets', { defaultValue: 'Tickets' }), active: false },
-                            { label: t('clientPortal.dashboardPreview.navServiceRequests', { defaultValue: 'Service Requests' }), active: false },
+                            { label: t('clientPortal.dashboardPreview.navServiceRequests', { defaultValue: 'Service requests' }), active: false },
                             { label: t('clientPortal.dashboardPreview.navProjects', { defaultValue: 'Projects' }), active: false },
                             ...(appointmentsEnabled
                               ? [{ label: t('clientPortal.dashboardPreview.navAppointments', { defaultValue: 'Appointments' }), active: false }]
@@ -1175,6 +1521,26 @@ const ClientPortalSettings = () => {
                             </li>
                           ))}
                         </ul>
+
+                        {/* Need help? footer, exactly where the live portal puts
+                            it: under the nav, only the ticked lines, gone when
+                            nothing resolves. */}
+                        {supportContactPreviewLines.length > 0 && (
+                          <div id="dashboard-preview-support-contact" className="mt-4 px-3">
+                            <div className="h-px bg-white/20 mb-2" aria-hidden />
+                            <div className="text-[10px] uppercase tracking-wider text-white/60">
+                              {t('clientPortal.dashboardPreview.needHelp', { defaultValue: 'Need help?' })}
+                            </div>
+                            <div
+                              className="mt-1 space-y-0.5 text-[10px] leading-snug break-words"
+                              style={{ color: sidebarInactiveText }}
+                            >
+                              {supportContactPreviewLines.map(({ key, value }) => (
+                                <div key={key}>{value}</div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </aside>
 
                       {/* Right column */}
@@ -1280,7 +1646,7 @@ const ClientPortalSettings = () => {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className={`text-[11px] font-medium ${heading} truncate`}>
-                                    {t('clientPortal.dashboardPreview.basicSupport', { defaultValue: 'Basic Support' })}
+                                    {t('clientPortal.dashboardPreview.basicSupport', { defaultValue: 'Basic support' })}
                                   </div>
                                   <div className={`text-[10px] ${subtext}`}>12:30 PM · 60m</div>
                                 </div>
@@ -1318,7 +1684,7 @@ const ClientPortalSettings = () => {
                 onClick={handleSaveBranding}
                 disabled={brandingLoading || brandingSaving}
               >
-                {brandingSaving ? 'Saving...' : t('clientPortal.branding.actions.saveBranding')}
+                {brandingSaving ? t('common:actions.saving') : t('clientPortal.branding.actions.saveBranding')}
               </Button>
             </div>
           </div>

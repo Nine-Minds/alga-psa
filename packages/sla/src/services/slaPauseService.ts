@@ -499,12 +499,14 @@ export async function shouldSlaBePaused(
  * @param tenant - Tenant ID
  * @param ticketId - Ticket ID
  * @param triggeredBy - User ID (for audit log)
+ * @param options - Replay an existing pause when starting a backend that may not have received it
  */
 export async function syncPauseState(
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
-  triggeredBy?: string
+  triggeredBy?: string,
+  options: { replayPausedState?: boolean } = {}
 ): Promise<PauseResult> {
   try {
     await acquireTicketSlaLock(trx, tenant, ticketId);
@@ -531,8 +533,17 @@ export async function syncPauseState(
       return resumeSla(trx, tenant, ticketId, triggeredBy);
     }
 
-    // State is correct
-    return { success: true, was_paused: isPaused, is_now_paused: isPaused };
+    // A creation retry can start the backend after the pause already committed, but before
+    // its original action was dispatched. Replay the effect without changing the timestamp
+    // or adding a second audit entry. Ordinary state synchronization remains a no-op.
+    return {
+      success: true,
+      was_paused: isPaused,
+      is_now_paused: isPaused,
+      ...(options.replayPausedState && isPaused && reason
+        ? { backendActions: [{ kind: 'pause' as const, ticketId, reason }] }
+        : {}),
+    };
   } catch (error) {
     console.error('Error syncing SLA pause state:', error);
     return {

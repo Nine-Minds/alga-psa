@@ -1,0 +1,163 @@
+{
+  "views": {
+    "list": "Lys",
+    "calendar": "Kalender",
+    "label": "Verander aansig"
+  },
+  "calendar": {
+    "today": "Vandag",
+    "more": "meer",
+    "label": "Afspraakkalender",
+    "previousMonth": "Vorige maand",
+    "nextMonth": "Volgende maand",
+    "cellWithCount": "{{date}}, aantal afsprake: {{count}}",
+    "moreAria": "Wys nog {{count}} vir {{date}}",
+    "requestOnDate": "Vra ’n afspraak aan vir {{date}}"
+  },
+  "modal": {
+    "title": "Vra ’n afspraak aan",
+    "editTitle": "Wysig afspraakversoek",
+    "step": "Stap",
+    "of": "van"
+  },
+  "steps": {
+    "service": "Diens",
+    "date": "Datum",
+    "time": "Tyd",
+    "confirm": "Bevestig"
+  },
+  "step1": {
+    "title": "Kies diens",
+    "description": "Kies die diens waarmee u hulp nodig het.",
+    "selectService": "Kies ’n diens",
+    "serviceLabel": "Diens",
+    "preselectedServiceNotice": "Hierdie diens is reeds vir u gekies. Gaan voort om ’n datum te kies.",
+    "serviceReadOnlyLabel": "Gekose diens",
+    "ticketLabel": "Koppel aan ’n bestaande ondersteuningskaartjie (opsioneel)",
+    "selectTicket": "Kies ’n ondersteuningskaartjie",
+    "noTicket": "Geen ondersteuningskaartjie",
+    "searchTickets": "Soek ondersteuningskaartjies...",
+    "noTicketsFound": "Geen ondersteuningskaartjies pas by u soekterme nie.",
+    "ticketHint": "U kan hierdie afspraak aan ’n bestaande ondersteuningskaartjie koppel."
+  },
+  "step2": {
+    "title": "Kies datum",
+    "description": "Kies die datum wat u die beste pas.",
+    "selectDate": "Kies ’n beskikbare datum",
+    "selectedDate": "Gekose datum"
+  },
+  "step3": {
+    "title": "Kies tyd en tegnikus",
+    "description": "Kies die tydgleuf wat u die beste pas. U kan ook ’n tegnikus kies.",
+    "selectTime": "Beskikbare tydgleuwe",
+    "minutes": "min",
+    "noTimeSlotsAvailable": "Daar is geen tydgleuwe vir hierdie datum beskikbaar nie. Kies asseblief ’n ander datum.",
+    "technicianLabel": "Voorkeurtegnikus (opsioneel)",
+    "selectTechnician": "Kies ’n tegnikus",
+    "noPreference": "Geen voorkeur",
+    "technicianHint": "As u voorkeurtegnikus nie beskikbaar is nie, kan ’n ander tegnikus toegewys word."
+  },
+  "step4": {
+    "title": "Gaan u versoek na en bevestig dit",
+    "description": "Voeg enige bykomende besonderhede by en gaan u afspraakversoek na.",
+    "descriptionPlaceholder": "Gee asseblief enige bykomende besonderhede oor u versoek...",
+    "summaryTitle": "Opsomming van die afspraak",
+    "service": "Diens",
+    "dateTime": "Datum en tyd",
+    "at": "om",
+    "duration": "Tydsduur",
+    "technician": "Voorkeurtegnikus",
+    "linkedTicket": "Gekoppelde ondersteuningskaartjie",
+    "approvalNote": "U afspraakversoek sal vir goedkeuring ingedien word. Sodra dit goedgekeur is, sal u per e-pos bevestiging ontvang.",
+    "submit": "Vra ’n afspraak aan",
+    "update": "Werk afspraak by"
+  },
+  "status": {
+    "pending": "Wag op goedkeuring",
+    "approved": "Bevestig",
+    "declined": "Afgewys",
+    "cancelled": "Gekanselleer"
+  },
+  "errors": {
+    "loadServicesFailed": "Die beskikbare dienste kon nie gelaai word nie. Probeer asseblief weer.",
+    "loadDatesFailed": "Die beskikbare datums kon nie gelaai word nie. Probeer asseblief weer.",
+    "loadSlotsFailed": "Die beskikbare tydgleuwe kon nie gelaai word nie. Probeer asseblief weer.",
+    "createFailed": "Die afspraakversoek kon nie geskep word nie. Probeer asseblief weer.",
+    "updateFailed": "Die afspraakversoek kon nie bygewerk word nie. Probeer asseblief weer.",
+    "loadFailed": "Die afsprake kon nie gelaai word nie. Probeer asseblief weer.",
+    "notFound": "Die afspraakversoek kon nie gevind word nie."
+  },
+  "messages": {
+    "requestSuccess": "U afspraakversoek is suksesvol ingedien!",
+    "requestSuccessDetail": "Ons sal u versoek nagaan en vir u ’n bevestiging per e-pos stuur sodra dit goedgekeur is.",
+    "updateSuccess": "U afspraakversoek is suksesvol bygewerk!",
+    "updateSuccessDetail": "U afspraakversoek is bygewerk.",
+    "cancelSuccess": "Die afspraak is suksesvol gekanselleer.",
+    "cancelFailed": "Die afspraak kon nie gekanselleer word nie. Probeer asseblief weer."
+  },
+  "page": {
+    "title": "My afsprake",
+    "subtitle": "Bekyk en bestuur u afspraakversoeke.",
+    "requestButton": "Vra ’n nuwe afspraak aan",
+    "noAppointments": "Geen afsprake gevind nie",
+    "noAppointmentsDescription": "U het nog geen afsprake aangevra nie. Vra nou ’n afspraak aan om te begin!"
+  },
+  "filters": {
+    "all": "Alles",
+    "pending": "Hangende",
+    "approved": "Goedgekeur",
+    "declined": "Afgewys"
+  },
+  "table": {
+    "service": "Diens",
+    "dateTime": "Datum en tyd",
+    "status": "Status",
+    "technician": "Tegnikus",
+    "actions": "Aksies",
+    "minutes": "min",
+    "notAssigned": "Nie toegewys nie",
+    "viewDetails": "Bekyk besonderhede",
+    "edit": "Wysig",
+    "cancel": "Kanselleer",
+    "rowActionsLabel": "Aksies vir hierdie ry"
+  },
+  "details": {
+    "title": "Afspraakbesonderhede",
+    "statusApproved": "Hierdie afspraak is bevestig.",
+    "statusPending": "Hierdie afspraak wag op goedkeuring.",
+    "statusDeclined": "Hierdie afspraakversoek is afgewys.",
+    "statusCancelled": "Hierdie afspraak is gekanselleer.",
+    "reason": "Rede",
+    "reference": "Verwysing",
+    "service": "Diens",
+    "dateTime": "Datum en tyd",
+    "teamsMeeting": "Teams-vergadering",
+    "joinTeamsMeeting": "Sluit by die Teams-vergadering aan",
+    "technician": "Toegewysde tegnikus",
+    "linkedTicket": "Gekoppelde ondersteuningskaartjie",
+    "description": "Beskrywing",
+    "created": "Aangevra",
+    "approved": "Goedgekeur",
+    "cancelButton": "Kanselleer afspraak",
+    "downloadRecording": "Laai opname af",
+    "viewTranscript": "Bekyk transkripsie"
+  },
+  "cancel": {
+    "title": "Kanselleer afspraak",
+    "message": "Is u seker u wil hierdie afspraakversoek kanselleer? Hierdie aksie kan nie ongedaan gemaak word nie.",
+    "messageWithTeamsWarning": "Is u seker u wil hierdie afspraakversoek kanselleer? Hierdie aksie kan nie ongedaan gemaak word nie. Die Microsoft Teams-vergadering sal ook geskrap word.",
+    "confirm": "Ja, kanselleer",
+    "teamsMeetingCleanupNotice": "Die gekoppelde Microsoft Teams-vergadering word tans gekanselleer. Dit sal binnekort van die deelnemers se kalenders verwyder word."
+  },
+  "ticketSection": {
+    "title": "Afspraakversoeke",
+    "service": "Diens",
+    "publicRequest": "Sonder aanmelding ingedien",
+    "minutes": "minute",
+    "preferred": "Voorkeurtegnikus:",
+    "approvedBy": "Goedgekeur deur",
+    "on": "op",
+    "declined": "Afgewys:",
+    "invalidDateTime": "Ongeldige datum/tyd"
+  }
+}

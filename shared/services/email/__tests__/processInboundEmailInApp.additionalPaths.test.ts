@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 
 const withAdminTransactionMock = vi.fn();
@@ -22,6 +23,8 @@ function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     whereNotNull: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
@@ -61,7 +64,7 @@ function makeRowListQueryBuilder(rows: unknown[]) {
 function buildEmailData(
   overrides: Partial<EmailMessageDetails> = {}
 ): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -76,7 +79,7 @@ function buildEmailData(
       'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 vi.mock('@alga-psa/db', () => ({
@@ -112,6 +115,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('../processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));

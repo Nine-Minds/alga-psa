@@ -18,10 +18,7 @@ import type { Asset, ProductCode } from '@alga-psa/types';
 import { ResponseStateBadge } from '@alga-psa/ui/components';
 import { getTicketOrigin } from '@alga-psa/tickets/lib/ticketOrigin';
 import { useInboundEmailView } from '@alga-psa/ui/components/EmailHtmlViewer';
-import {
-  originalEmailSourceForTicket,
-  originalEmailToggleLabels,
-} from '@alga-psa/tickets/lib/inboundEmailOriginalView';
+import { originalEmailToggleLabels } from '@alga-psa/tickets/lib/inboundEmailOriginalView';
 import { useInboundEmailViewPreference } from '@alga-psa/tickets/hooks/useInboundEmailViewPreference';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
@@ -40,7 +37,8 @@ import {
 } from '@alga-psa/client-portal/actions';
 import { formatDistanceToNow, format } from 'date-fns';
 import { getDateFnsLocale } from '@alga-psa/ui';
-import { ITicketWithDetails, TicketResponseState } from '@alga-psa/types';
+import { TicketResponseState } from '@alga-psa/types';
+import type { ClientTicketDetailResponse, ClientTicketDocument } from '../../actions/client-portal-actions/clientTicketProjection';
 import { IComment } from '@alga-psa/types';
 import { IDocument } from '@alga-psa/types';
 import { PartialBlock } from '@blocknote/core';
@@ -62,9 +60,10 @@ interface TicketDetailsProps {
   isOpen: boolean;
   onClose: () => void;
   asStandalone?: boolean; // When true, renders without Dialog wrapper
+  back?: React.ReactNode; // The page's back control, first in the header row
   // Pre-fetched data from server component (required)
-  initialTicket: ITicketWithDetails;
-  initialDocuments: IDocument[];
+  initialTicket: ClientTicketDetailResponse;
+  initialDocuments: ClientTicketDocument[];
   initialStatusOptions: IStatus[];
   productCode?: ProductCode;
 }
@@ -79,6 +78,7 @@ export function TicketDetails({
   isOpen,
   onClose,
   asStandalone = false,
+  back,
   initialTicket,
   initialDocuments,
   initialStatusOptions,
@@ -89,8 +89,8 @@ export function TicketDetails({
   const dateLocale = getDateFnsLocale(i18n.language);
   const isAlgaDeskPortal = productCode === 'algadesk';
   // Use pre-fetched data from server component
-  const [ticket, setTicket] = useState<ITicketWithDetails>(initialTicket);
-  const [documents, setDocuments] = useState<IDocument[]>(initialDocuments);
+  const [ticket, setTicket] = useState<ClientTicketDetailResponse>(initialTicket);
+  const [documents, setDocuments] = useState<ClientTicketDocument[]>(initialDocuments);
   const [error, setError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<{ id: string; name?: string | null; email?: string | null; avatarUrl?: string | null } | null>(null);
   const [activeTab, setActiveTab] = useState('all-comments');
@@ -108,7 +108,7 @@ export function TicketDetails({
    * workspace clause and answer "Ticket not found".
    */
   const canInteract = (ticket as { can_interact?: boolean }).can_interact !== false;
-  const originalEmailSrc = useMemo(() => originalEmailSourceForTicket(ticket), [ticket]);
+  const originalEmailSrc = useMemo(() => ticket.has_original_email ? `/api/tickets/${ticket.ticket_id}/email-html` : null, [ticket]);
   // Same stored per-user preference as the MSP screen drives the Text / Email
   // switcher on every inbound-email body below.
   useInboundEmailViewPreference();
@@ -183,7 +183,7 @@ export function TicketDetails({
         handleReturnedActionError(docs);
         return;
       }
-      setDocuments(docs || []);
+      setDocuments((docs || []) as unknown as ClientTicketDocument[]);
     } catch (error) {
       console.error('Failed to refresh ticket documents after clipboard upload:', error);
     }
@@ -195,12 +195,13 @@ export function TicketDetails({
   const [appointmentsLoading, setAppointmentsLoading] = useState(true);
   const ticketOrigin = useMemo(() => getTicketOrigin(ticket as any), [ticket]);
   const ticketOriginLabels = useMemo(() => ({
-    internal: t('origin.internal', 'Created Internally'),
-    clientPortal: t('origin.clientPortal', 'Created via Client Portal'),
-    inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
+    internal: t('origin.internal', 'Created internally'),
+    clientPortal: t('origin.clientPortal', 'Created via client portal'),
+    inboundEmail: t('origin.inboundEmail', 'Created via inbound email'),
     api: t('origin.api', 'Created via API'),
-    recurring: t('origin.recurring', 'Created by Recurring Schedule'),
-    other: t('origin.other', 'Created via Other'),
+    recurring: t('origin.recurring', 'Created by recurring schedule'),
+    imported: t('origin.import', 'Created via import'),
+    other: t('origin.other', 'Created via other'),
   }), [t]);
 
   // Team avatar URL state
@@ -334,7 +335,8 @@ export function TicketDetails({
         ticketId,
         JSON.stringify(newCommentContent),
         isInternal,
-        isResolution
+        // Resolution marking is MSP-only; never forward the caller's value.
+        false
       );
       if (isReturnedActionError(commentResult)) {
         handleReturnedActionError(commentResult);
@@ -457,7 +459,7 @@ export function TicketDetails({
           }
           return conv;
         });
-        return { ...prev, conversations: updatedConversations } as ITicketWithDetails;
+        return { ...prev, conversations: updatedConversations } as ClientTicketDetailResponse;
       });
 
       // Set override to guarantee immediate child render with latest note
@@ -478,7 +480,7 @@ export function TicketDetails({
         handleReturnedActionError(details);
         return;
       }
-      const detailsWithExtras = details as ITicketWithDetails;
+      const detailsWithExtras = details as ClientTicketDetailResponse;
       const fetchedConv = (detailsWithExtras.conversations || []).find(c => c.comment_id === optimisticCommentId);
       if (process.env.NODE_ENV !== 'production') console.log('[ClientPortal][handleSave] Refetch result for edited comment', {
         comment_id: optimisticCommentId,
@@ -487,7 +489,7 @@ export function TicketDetails({
       });
       // Merge: prefer our optimistic update if it’s newer than fetched data
       setTicket(() => {
-        const merged = { ...detailsWithExtras } as ITicketWithDetails;
+        const merged = { ...detailsWithExtras } as ClientTicketDetailResponse;
         merged.conversations = (detailsWithExtras.conversations || []).map(conv => {
           if (conv.comment_id === optimisticCommentId) {
             const fetchedTime = conv.updated_at ? new Date(conv.updated_at).getTime() : 0;
@@ -536,9 +538,22 @@ export function TicketDetails({
   const handleDelete = async (comment: IComment) => {
     try {
       if (!comment.comment_id) return;
-      
-      // Check if the comment belongs to the current user
-      if (comment.user_id !== currentUser?.id) {
+
+      // Portal comment projections intentionally omit private identity fields.
+      // Use the server-derived capability, while retaining the same interaction
+      // restrictions enforced by the conversation controls.
+      const projected = comment as IComment & {
+        portal_can_edit?: boolean;
+        portal_can_delete?: boolean;
+        portal_author?: { role?: string } | null;
+      };
+      if (
+        !canInteract ||
+        projected.portal_can_delete !== true ||
+        projected.portal_author?.role === 'collaborator' ||
+        comment.is_system_generated ||
+        comment.deleted_at
+      ) {
         setError(t('messages.deleteOwnCommentError', 'You can only delete your own comments'));
         toast.error(t('messages.deleteOwnCommentError', 'You can only delete your own comments'));
         return;
@@ -588,7 +603,7 @@ export function TicketDetails({
       setTicket(prevTicket => ({ ...prevTicket, status_id: newStatusId, status_name: newStatusName }));
 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }
@@ -606,7 +621,8 @@ export function TicketDetails({
         <div className="space-y-4">
           {/* Header with number and dates */}
           <div className="flex items-start justify-between mb-2">
-            <div className="flex-1">
+            <div className="flex flex-1 items-center gap-3">
+              {back}
               <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>
             </div>
             <div className="text-right text-xs text-gray-500 ml-4">
@@ -615,7 +631,7 @@ export function TicketDetails({
               </div>
               {ticket.updated_at && (
                 <div className="whitespace-nowrap">
-                  {t('fields.lastUpdated', 'Last Updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
+                  {t('fields.lastUpdated', 'Last updated')} {format(new Date(ticket.updated_at), 'MMM d, yyyy h:mm a', { locale: dateLocale })} ({formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true, locale: dateLocale })})
                 </div>
               )}
             </div>
@@ -677,8 +693,8 @@ export function TicketDetails({
                     isClientPortal={true}
                     size="md"
                     labels={{
-                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting Your Response'),
-                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting Support Response'),
+                      awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting your response'),
+                      awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting support response'),
                       awaitingClientTooltip: t('responseState.awaitingYourResponseTooltip', 'Support is waiting for your response'),
                       awaitingInternalTooltip: t('responseState.awaitingSupportResponseTooltip', 'Your response has been received. Support will respond soon.'),
                     }}
@@ -695,49 +711,47 @@ export function TicketDetails({
             {/* Assigned To */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.assignedTo', 'Assigned To')}
+                {t('fields.assignedTo', 'Assigned to')}
               </label>
               <div className="flex items-center gap-2">
-                {ticket.assigned_to && ticket.userMap?.[ticket.assigned_to] ? (
+                {ticket.assigned_to_name ? (
                   <>
                     <UserAvatar
-                      userId={ticket.userMap[ticket.assigned_to].user_id}
-                      userName={`${ticket.userMap[ticket.assigned_to].first_name} ${ticket.userMap[ticket.assigned_to].last_name}`}
-                      avatarUrl={ticket.userMap[ticket.assigned_to].avatarUrl || null}
+                      userId={ticket.assigned_to_name}
+                      userName={ticket.assigned_to_name}
+                      avatarUrl={ticket.assigned_to_avatar_url || null}
                       size="sm"
                     />
-                    <span className="text-sm text-gray-900">
-                      {ticket.userMap[ticket.assigned_to].first_name} {ticket.userMap[ticket.assigned_to].last_name}
-                    </span>
+                    <span className="text-sm text-gray-900">{ticket.assigned_to_name}</span>
                   </>
                 ) : (
                   <span className="text-sm text-gray-500">-</span>
                 )}
-                {ticket.assigned_team_id && (ticket as any).assigned_team_name && (
+                {ticket.assigned_team_id && ticket.assigned_team_name && (
                   <>
                     <TeamAvatar
                       teamId={ticket.assigned_team_id}
-                      teamName={(ticket as any).assigned_team_name}
+                      teamName={ticket.assigned_team_name}
                       avatarUrl={teamAvatarUrl}
                       size="sm"
                     />
-                    <span className="text-xs text-gray-500">{(ticket as any).assigned_team_name}</span>
+                    <span className="text-xs text-gray-500">{ticket.assigned_team_name}</span>
                   </>
                 )}
                 {(() => {
-                  const additionalAgents = (ticket as any).additional_agents || [];
+                  const additionalAgents = ticket.additional_agents || [];
                   if (additionalAgents.length === 0) return null;
                   return (
                     <Tooltip
                       content={
                         <div className="text-xs space-y-1.5">
-                          <div className="font-medium text-gray-300 mb-1">Additional Agents:</div>
-                          {additionalAgents.map((agent: { user_id: string; name: string }, i: number) => (
+                          <div className="font-medium text-gray-300 mb-1">Additional agents:</div>
+                          {additionalAgents.map((agent, i: number) => (
                             <div key={i} className="flex items-center gap-2">
                               <UserAvatar
-                                userId={agent.user_id}
+                                userId={agent.name}
                                 userName={agent.name}
-                                avatarUrl={ticket.userMap?.[agent.user_id]?.avatarUrl || null}
+                                avatarUrl={agent.avatar_url || null}
                                 size="xs"
                               />
                               <span>{agent.name}</span>
@@ -772,14 +786,14 @@ export function TicketDetails({
                   style={ticket.priority_color ? { backgroundColor: ticket.priority_color } : undefined}
                 />
                 <span className="text-sm text-gray-700">
-                  {ticket.priority_name || t('priority.unknown', 'Unknown Priority')}
+                  {ticket.priority_name || t('priority.unknown', 'Unknown priority')}
                 </span>
               </div>
             </div>
 
             {/* Linked assets — populated from asset_associations on the server. */}
             {(() => {
-              const linkedAssets = (ticket as ITicketWithDetails & {
+              const linkedAssets = (ticket as ClientTicketDetailResponse & {
                 linkedAssets?: Array<{ asset_id: string; name: string; asset_tag: string | null; asset_type?: string | null }>;
               }).linkedAssets;
               if (!linkedAssets || linkedAssets.length === 0) return null;
@@ -860,7 +874,7 @@ export function TicketDetails({
             {/* Due Date */}
             <div>
               <label className="font-bold text-gray-900 block mb-2">
-                {t('fields.dueDate', 'Due Date')}
+                {t('fields.dueDate', 'Due date')}
               </label>
               {ticket.due_date ? (() => {
                 const dueDate = new Date(ticket.due_date);
@@ -928,9 +942,9 @@ export function TicketDetails({
                 key={`conv-${conversationVersion}`}
                 ticket={ticket}
                 conversations={ticket.conversations}
-                documents={ticket.documents || []}
-                userMap={ticket.userMap || {}}
-                contactMap={ticket.contactMap || {}}
+                documents={(ticket.documents || []) as unknown as IDocument[]}
+                userMap={{}}
+                contactMap={{}}
                 currentUser={currentUser}
                 activeTab={activeTab === 'internal' ? 'all-comments' : activeTab}
                 hideInternalTab={true}
@@ -964,7 +978,7 @@ export function TicketDetails({
               <Card>
                 <TicketDocumentsSection
                   ticketId={ticket.ticket_id}
-                  initialDocuments={documents}
+                  initialDocuments={documents as unknown as IDocument[]}
                   onDocumentCreated={async () => {
                     // Refresh documents after creation
                     const docs = await getClientTicketDocuments(ticketId);
@@ -972,7 +986,7 @@ export function TicketDetails({
                       handleReturnedActionError(docs);
                       return;
                     }
-                    setDocuments(docs);
+                    setDocuments(docs as unknown as ClientTicketDocument[]);
                   }}
                   getFoldersFn={getClientFolders}
                   forceUploadToRoot={isAlgaDeskPortal}
@@ -1058,7 +1072,7 @@ export function TicketDetails({
           isOpen={!!ticketToUpdateStatus}
           onClose={() => setTicketToUpdateStatus(null)}
           onConfirm={handleStatusChangeConfirm}
-          title={t('actions.changeStatus', 'Change Status')}
+          title={t('actions.changeStatus', 'Change status')}
           message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
           confirmLabel={tCommon('common.update', 'Update')}
           cancelLabel={tCommon('common.cancel', 'Cancel')}
@@ -1083,7 +1097,7 @@ export function TicketDetails({
         isOpen={!!ticketToUpdateStatus}
         onClose={() => setTicketToUpdateStatus(null)}
         onConfirm={handleStatusChangeConfirm}
-        title={t('actions.changeStatus', 'Change Status')}
+        title={t('actions.changeStatus', 'Change status')}
         message={t('actions.confirmStatusChange', 'Are you sure you want to change the status of this ticket?')}
         confirmLabel={tCommon('common.update', 'Update')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}

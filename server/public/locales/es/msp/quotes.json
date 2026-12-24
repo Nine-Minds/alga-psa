@@ -19,7 +19,6 @@
       "requestChanges": "Solicitar cambios",
       "resend": "Reenviar",
       "revise": "Revisar",
-      "save": "Guardar",
       "saveQuote": "Guardar cotización",
       "saveTemplate": "Guardar plantilla",
       "send": "Enviar",
@@ -55,7 +54,7 @@
       "client": "Cliente",
       "contact": "Contacto",
       "currency": "Divisa",
-      "description": "Descripción / Alcance",
+      "description": "Descripción / alcance",
       "discounts": "Descuentos",
       "lineItems": "Artículos de línea",
       "poNumber": "Número de orden de compra",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generando...",
       "loading": "Cargando...",
-      "saving": "Guardando...",
       "sending": "Envío..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Cola de aprobación",
       "closed": "Cerrado ({{count}})",
       "sent": "Enviado ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Activo",
+      "sent": "Enviado",
+      "closed": "Cerrado"
     },
     "filters": {
       "allClients": "Todos los clientes",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Convertir a factura",
       "createNewRevision": "Crear nueva revisión",
       "sendQuote": "Enviar cotización",
-      "saving": "Guardando…",
       "saveTemplate": "Guardar plantilla",
       "saveQuote": "Guardar cotización",
       "requestApproval": "Solicitar aprobación",
@@ -156,8 +158,6 @@
       "moreActions": "Más acciones",
       "cancel": "Cancelar",
       "previewPdf": "Vista previa del PDF",
-      "backToQuotes": "Volver a cotizaciones",
-      "backToTemplates": "Volver a plantillas de cotización",
       "convertToSalesOrder": "Convertir a orden de venta",
       "convert": "Convertir en…",
       "markAccepted": "Marcar como aceptada"
@@ -262,12 +262,14 @@
       "resent": "Cita resentida.",
       "sent": "Cotización enviada al cliente.",
       "submittedForApproval": "Cotización enviada para aprobación interna.",
-      "markedAccepted": "Cotización marcada como aceptada."
+      "markedAccepted": "Cotización marcada como aceptada.",
+      "imagesLeftOut": "La cotización se envió sin imagen para: {{lines}}"
     },
     "readOnlyNotice": "Esta cita es de sólo lectura. Para realizar cambios, cree una nueva revisión.",
     "validation": {
       "clientRequired": "Se requiere cliente",
-      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla."
+      "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional."
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",
@@ -278,10 +280,8 @@
       "quoteTotalLabel": "Total de la cotización"
     },
     "breadcrumb": {
-      "billing": "Facturación",
-      "quoteTemplates": "Plantillas de cotización",
-      "quotes": "Cotizaciones",
-      "newQuote": "Nueva cotización"
+      "newQuote": "Nueva cotización",
+      "newQuoteTemplate": "Nueva plantilla de cotización"
     },
     "subtitle": {
       "template": "Plantilla · {{description}}",
@@ -303,7 +303,7 @@
       "title": "Esenciales",
       "subtitle": "Se muestra al cliente en el documento de la cotización.",
       "titleField": "Título",
-      "descriptionField": "Descripción / Alcance",
+      "descriptionField": "Descripción / alcance",
       "descriptionHelp": "Un breve párrafo que aparece justo debajo del título en el PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleccionar cliente",
@@ -333,6 +333,16 @@
       "addLocation": "+ Añadir ubicación",
       "fromTemplate": "+ Desde plantilla"
     },
+    "locations": {
+      "removeGroup": {
+        "title": "¿Eliminar esta ubicación?",
+        "message": "Esta ubicación todavía tiene {{count}} línea(s). Elija qué desea hacer con ellas.",
+        "moveOption": "Mover estos elementos a {{location}}",
+        "ungroupOption": "Conserve estos artículos y deje de agrupar por ubicación",
+        "deleteOption": "Eliminar estos elementos",
+        "confirm": "Eliminar ubicación"
+      }
+    },
     "clientFacing": {
       "title": "Texto visible al cliente",
       "subtitle": "Aparece en el PDF, debajo de los totales.",
@@ -352,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Cambios guardados · {{ago}}",
-      "saving": "Guardando…",
       "unsaved": "Cambios sin guardar"
     },
     "sidebar": {
@@ -396,7 +405,6 @@
       "openConvertedInvoice": "Abrir factura convertida",
       "preview": "Avance",
       "saveAsTemplate": "Guardar como plantilla",
-      "back": "Atrás",
       "openConvertedSalesOrder": "Convertido a {{number}}"
     },
     "sections": {
@@ -539,7 +547,7 @@
       "itemCountOther": "{{count}} artículos",
       "noPriceInCurrency": "Sin precio en {{currencyCode}}",
       "optional": "Opcional",
-      "phaseSection": "Fase/Tramo",
+      "phaseSection": "Fase/tramo",
       "preselected": "Preseleccionado",
       "recurring": "Periódico",
       "service": "servicio",
@@ -588,11 +596,19 @@
       "groupHeading": "Ubicación {{index}}",
       "pickerPlaceholder": "Seleccionar una ubicación",
       "unassigned": "Los elementos sin ubicación se muestran aquí hasta que se elija una.",
+      "quoteWide": "Toda la cotización",
+      "quoteWideHint": "Los descuentos se aplican a toda la cotización, por lo que no están vinculados a una ubicación.",
       "removeGroup": "Eliminar ubicación",
       "subtotal": "Subtotal de ubicación",
       "addLocationButton": "+ Añadir ubicación",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Añada una segunda ubicación en la configuración del cliente para habilitar cotizaciones multi-sede.",
+      "allLocationsInUse": "Todas las ubicaciones activas de este cliente ya tienen un grupo en esta cotización.",
       "emptyGroup": "Aún no hay elementos para esta ubicación."
+    },
+    "image": {
+      "afterSave": "La imagen actual del producto se usará después de guardar.",
+      "none": "Sin imagen",
+      "useProduct": "Usar la imagen actual del producto"
     }
   },
   "quoteRecipients": {
@@ -700,9 +716,6 @@
   "quoteApproval": {
     "title": "Aprobaciones de cotizaciones",
     "description": "Revise las cotizaciones en espera de la aprobación del gerente antes de poder enviarlas a los clientes.",
-    "actions": {
-      "backToQuotes": "Volver a cotizaciones"
-    },
     "settings": {
       "label": "Se requiere aprobación antes de enviar",
       "enabled": "Los borradores de cotizaciones deben ser aprobados antes de enviarlos.",
@@ -783,7 +796,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Volver a diseños",
       "rerun": "Repetición",
       "saveLayout": "Guardar diseño"
     },
@@ -792,8 +804,6 @@
       "copyOf": "Copia de {{name}}",
       "standardTemplate": "Plantilla estándar"
     },
-    "title": "Editor de diseño de cotización",
-    "description": "Diseñe el diseño de la cotización utilizando el editor visual y luego obtenga una vista previa con datos de muestra.",
     "errors": {
       "exportAst": "No se pudo exportar la plantilla AST desde el espacio de trabajo visual: {{message}}",
       "load": "No se pudo cargar el editor de plantillas de cotización",
@@ -806,16 +816,13 @@
       "quoteDetailLoad": "Error al cargar los detalles de la cotización."
     },
     "fields": {
-      "layoutDetails": "Detalles de diseño",
+      "created": "Creado {{time}}",
+      "notSaved": "Aún no guardado",
+      "savedAt": "Guardado {{time}}",
       "templateName": "Nombre de la plantilla",
       "version": "Versión"
     },
-    "footer": {
-      "created": "Creado:",
-      "lastUpdated": "Última actualización:"
-    },
     "headings": {
-      "editLayout": "Editar diseño de cotización",
       "newLayout": "Nuevo diseño de cotización"
     },
     "placeholders": {
@@ -837,7 +844,14 @@
       "noQuotesFound": "Sin cotizaciones.",
       "selectQuote": "Seleccionar cotización",
       "selectQuoteHint": "Seleccione una cotización para ver la vista previa con datos.",
-      "loadingQuoteDetails": "Cargando detalles de la cotización…"
+      "loadingQuoteDetails": "Cargando detalles de la cotización…",
+      "frameTitle": "Vista previa de la cotización",
+      "zoom": {
+        "fit": "Ajustar",
+        "actual": "100 %",
+        "label": "Zoom de la vista previa",
+        "fitWithScale": "Ajustar ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Renderizado",
@@ -852,6 +866,9 @@
       "preview": "Avance",
       "transforms": "Transforma",
       "visual": "Visual"
+    },
+    "titles": {
+      "edit": "Editar diseño: {{name}}"
     }
   },
   "templatesPage": {
@@ -903,7 +920,8 @@
       "missingField": "Falta un campo obligatorio de la cotización.",
       "missingFieldNamed": "Falta un campo obligatorio de la cotización: {{field}}.",
       "templateCannotBeAccepted": "Las plantillas de cotización no se pueden marcar como aceptadas",
-      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas"
+      "onlySentCanBeAccepted": "Solo las cotizaciones enviadas se pueden marcar como aceptadas",
+      "priceRequired": "Introduzca un precio explícito para el artículo en la moneda de la cotización antes de guardar. Escriba 0 si el cero es intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "La duración del enlace debe ser un número entero de horas entre 24 y 2160"
@@ -913,12 +931,18 @@
     "accepted": {
       "emailLink": "Aceptado por {{signer}} mediante enlace de correo electrónico, {{date}}",
       "portal": "Aceptado por {{signer}} a través del portal del cliente, {{date}}",
-      "mspMarked": "Marcado como aceptado por el MSP en nombre del cliente, {{date}}"
+      "mspMarked": "Marcado como aceptado por el MSP en nombre del cliente, {{date}}",
+      "external": "Pedido por {{signer}} en una herramienta de cotizaciones externa, {{date}}"
     },
     "rejected": {
       "emailLink": "Rechazado por {{signer}} mediante enlace de correo electrónico, {{date}}",
       "portal": "Rechazado por {{signer}} a través del portal del cliente, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Pedido en {{source}}, n.º {{number}}",
+    "ordered": "Pedido en {{source}}",
+    "open": "Abrir en {{source}}"
   }
 }

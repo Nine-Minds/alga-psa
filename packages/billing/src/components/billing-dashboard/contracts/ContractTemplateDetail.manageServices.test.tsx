@@ -23,9 +23,7 @@ vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
 vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
   getDefaultBillingSettings: (...args: unknown[]) => actions.getDefaultBillingSettings(...args),
 }));
-vi.mock('@alga-psa/billing/actions/contractSimulationActions', () => ({
-  listContractSimulationClients: vi.fn().mockResolvedValue([]),
-}));
+vi.mock('@alga-psa/billing/actions/contractSimulationActions', () => ({}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => null,
   useTranslation: () => ({
@@ -96,9 +94,9 @@ describe('ContractTemplateDetail Manage Services', () => {
     );
 
     expect(await screen.findByText('Support')).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage services' }));
 
-    await waitFor(() => expect(screen.getByText('Manage Template Services')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Manage template services')).toBeInTheDocument());
     expect(actions.getDetailedContractLines).toHaveBeenCalled();
     // Templates carry a base currency: the rate is formatted in the template's
     // currency (EUR), not the surrounding provider's (USD).
@@ -132,8 +130,8 @@ describe('ContractTemplateDetail Manage Services', () => {
       </CurrencyFormatProvider>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Manage Services' }));
-    await waitFor(() => expect(screen.getByText('Manage Template Services')).toBeInTheDocument());
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage services' }));
+    await waitFor(() => expect(screen.getByText('Manage template services')).toBeInTheDocument());
 
     // Hourly and usage lines get the same services manager a fixed line does.
     expect(screen.getByTestId('services-list-line-hourly')).toBeInTheDocument();
@@ -142,8 +140,8 @@ describe('ContractTemplateDetail Manage Services', () => {
     // The rate badge follows the line type, and the fixed-fee rate editor stays
     // fixed-only. The amount is formatted in the template's own base currency.
     expect(screen.getByText(/Hourly rate:/)).toHaveTextContent('€150.00');
-    expect(screen.queryByText(/Fixed Fee Rate:/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit Rate' })).toBeNull();
+    expect(screen.queryByText(/Fixed fee rate:/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit rate' })).toBeNull();
     // A usage line with no line-level rate shows no rate badge at all: its
     // rates live on the services below.
     expect(screen.queryByText(/Unit rate:/)).toBeNull();
@@ -177,11 +175,11 @@ describe('ContractTemplateDetail Manage Services', () => {
 
     // Manage Services is intentionally not opened: this is the default composition view.
     const fixedTiming = await screen.findByTestId('template-composition-line-billing-timing-line-fixed');
-    expect(fixedTiming).toHaveTextContent('In Advance');
+    expect(fixedTiming).toHaveTextContent('In advance');
     // Hourly lines are always arrears, even when stored as advance.
     expect(screen.getByTestId('template-composition-line-billing-timing-line-hourly')).toHaveTextContent(
-      'In Arrears',
+      'In arrears',
     );
-    expect(screen.queryByText('Manage Template Services')).toBeNull();
+    expect(screen.queryByText('Manage template services')).toBeNull();
   });
 });

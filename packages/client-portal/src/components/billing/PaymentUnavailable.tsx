@@ -36,6 +36,8 @@ function reasonKey(code: ClientPaymentErrorCode): string {
       return 'paymentUnavailable.accessDenied';
     case 'offline_payment_method':
       return 'paymentUnavailable.offlinePaymentMethod';
+    case 'algapay_provisioning_pending':
+      return 'paymentUnavailable.provisioningPending';
     default:
       return 'paymentUnavailable.generic';
   }
@@ -82,9 +84,16 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
             </div>
           </div>
           <h1 className="text-2xl font-semibold text-gray-900 mb-2">
-            {t('paymentUnavailable.title', { defaultValue: 'Payment Unavailable' })}
+            {t('paymentUnavailable.title', { defaultValue: 'Payment unavailable' })}
           </h1>
-          <p className="text-gray-600 mb-6">{t(reasonKey(code), { defaultValue: 'Online payment could not be started.' })}</p>
+          <p className="text-gray-600 mb-6">
+            {t(reasonKey(code), {
+              defaultValue:
+                code === 'algapay_provisioning_pending'
+                  ? 'Your payment link is still being prepared. Please try again in a moment.'
+                  : 'Online payment could not be started.',
+            })}
+          </p>
           {retryMessage ? <p className="text-sm text-gray-500 mb-6">{retryMessage}</p> : null}
 
           <div className="mt-8 flex flex-col gap-3">

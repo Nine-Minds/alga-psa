@@ -3,9 +3,15 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from './acl';
 import type { SearchObjectType } from '@alga-psa/types';
+import { restrictTicketOriginSearch } from './sql';
 
 const MAX_SEARCH_QUERY_CHARS = 200;
 const IDENTIFIER_QUERY_PATTERN = /^[A-Z]+-?\d+$/i;
+// LEVERAGE: pattern search-identifier-derivation — same partial first-chunk identifier derivation as
+// shared/ticketClients/searchIdentifier.ts (list searches). Global search also keeps this for
+// `normalized`/`isIdentifierLike` semantics, and its LIKE q.identifier || '%' still widens a full
+// hyphenated number (ALGA-2026-0002826 -> alga-2026%). Left unchanged here; migrate when global search
+// semantics are revisited.
 const IDENTIFIER_TOKEN_PATTERN = /\b[A-Z]+-?\d+\b/i;
 const HEADLINE_START_SENTINEL = '__SEARCH_MARK_START__';
 const HEADLINE_STOP_SENTINEL = '__SEARCH_MARK_STOP__';
@@ -58,6 +64,8 @@ export interface SearchQueryOptions {
   sort?: 'relevance' | 'recent';
   includeSnippets?: boolean;
   acl?: SearchAclPrincipal;
+  /** Fixed relevance time shared by a result page and its continuation cursor. */
+  rankingAsOf?: string | Date;
   /**
    * Admitted, redacted relation standing in for the tenant's raw `app_search_index`.
    * Ranking, pagination, counts and typeahead all read this one relation, so a masked
@@ -98,6 +106,7 @@ interface SearchCursorPayload {
   score: number;
   updatedAt: string;
   objectId: string;
+  rankingAsOf?: string;
 }
 
 function scopedSearchIndexSql(knex: Knex, tenant: string, override?: SearchQueryOptions['searchIndex']): { sql: string; bindings: Knex.RawBinding[] } {
@@ -144,7 +153,7 @@ function normalizeLimit(limit: number | undefined): number {
   if (!Number.isFinite(parsed)) {
     return 30;
   }
-  return Math.max(1, Math.min(Math.floor(parsed), 100));
+  return Math.max(1, Math.min(Math.floor(parsed), 101));
 }
 
 function normalizeOffset(offset: number | undefined): number {
@@ -232,11 +241,13 @@ function toSearchHit(row: SearchIndexHitRow): SearchIndexHit {
   };
 }
 
-export function encodeSearchCursor(hit: Pick<SearchIndexHit, 'score' | 'updatedAt' | 'id'>): string {
+export function encodeSearchCursor(hit: Pick<SearchIndexHit, 'score' | 'updatedAt' | 'id'>, rankingAsOf?: string | Date): string {
+  const asOf = rankingAsOf instanceof Date ? rankingAsOf.toISOString() : rankingAsOf;
   const payload: SearchCursorPayload = {
     score: hit.score,
     updatedAt: hit.updatedAt.toISOString(),
     objectId: hit.id,
+    ...(asOf ? { rankingAsOf: asOf } : {}),
   };
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
@@ -262,11 +273,14 @@ export function decodeSearchCursor(cursor: string | undefined): SearchCursorPayl
     if (!Number.isFinite(updatedAt.getTime())) {
       throw new Error('Invalid cursor timestamp');
     }
+    const rankingAsOf = decoded.rankingAsOf === undefined ? undefined : new Date(decoded.rankingAsOf);
+    if (rankingAsOf && !Number.isFinite(rankingAsOf.getTime())) throw new Error('Invalid cursor ranking timestamp');
 
     return {
       score: decoded.score,
       updatedAt: updatedAt.toISOString(),
       objectId: decoded.objectId,
+      ...(rankingAsOf ? { rankingAsOf: rankingAsOf.toISOString() } : {}),
     };
   } catch (error) {
     throw new SearchQueryError('invalid_cursor', 'Search cursor is invalid');
@@ -283,13 +297,16 @@ type SqlFragment = { sql: string; bindings: Knex.RawBinding[] };
  * against the index, as two separate statements would.
  */
 function matchedRelationSql(
-  options: Pick<SearchQueryOptions, 'knex' | 'tenant' | 'allowedTypes' | 'acl' | 'searchIndex'>,
+  options: Pick<SearchQueryOptions, 'knex' | 'tenant' | 'allowedTypes' | 'acl' | 'searchIndex' | 'rankingAsOf' | 'cursor'>,
   parsed: ParsedSearchQuery,
 ): SqlFragment {
   const aclPredicate = options.acl
     ? aclPredicateSql(options.acl)
     : { sql: 'TRUE', bindings: [] };
-  const searchIndex = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
+  const searchIndex = restrictTicketOriginSearch(
+    scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex),
+    options.acl?.canSearchTicketOrigins === true,
+  );
 
   return {
     sql: `
@@ -298,7 +315,8 @@ function matchedRelationSql(
           websearch_to_tsquery('english', ?) AS tsq,
           CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
           ?::text AS raw,
-          ?::text AS identifier
+          ?::text AS identifier,
+          ?::timestamptz AS ranked_at
       ),
       matched AS NOT MATERIALIZED (
         SELECT s.*
@@ -306,6 +324,7 @@ function matchedRelationSql(
         CROSS JOIN q
         WHERE s.object_type = ANY(?::text[])
           AND ${aclPredicate.sql}
+          AND ${options.acl?.sourceVisibility?.sql ?? 'TRUE'}
           AND (
             s.search_vector @@ q.tsq
             OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)
@@ -330,9 +349,11 @@ function matchedRelationSql(
       parsed.prefixTsquery,
       parsed.raw,
       parsed.identifier ?? null,
+      options.rankingAsOf ?? decodeSearchCursor(options.cursor)?.rankingAsOf ?? new Date().toISOString(),
       ...searchIndex.bindings,
       options.allowedTypes,
       ...aclPredicate.bindings,
+      ...(options.acl?.sourceVisibility?.bindings ?? []),
     ] as Knex.RawBinding[],
   };
 }
@@ -431,7 +452,7 @@ function rankedPageSql(
                   ) * 0.4
               )
               * GREATEST(
-                  exp(-EXTRACT(epoch FROM (now() - s.source_updated_at)) / (90 * 86400)),
+                  exp(-EXTRACT(epoch FROM (q.ranked_at - s.source_updated_at)) / (90 * 86400)),
                   0.05
                 )
             )
@@ -462,13 +483,14 @@ function toTypeCounts(rows: Array<{ object_type: SearchObjectType; total: string
 
 export async function runSearchQuery(options: SearchQueryOptions): Promise<SearchIndexHit[]> {
   const parsed = parseQuery(options.query);
+  const rankingAsOf = options.rankingAsOf ?? decodeSearchCursor(options.cursor)?.rankingAsOf ?? new Date().toISOString();
   const page = rankedPageSql(options);
 
   if (options.allowedTypes.length === 0) {
     return [];
   }
 
-  const matched = matchedRelationSql(options, parsed);
+  const matched = matchedRelationSql({ ...options, rankingAsOf }, parsed);
   const result = await options.knex.raw<{ rows: SearchIndexHitRow[] }>(
     `
       WITH ${matched.sql},
@@ -496,13 +518,14 @@ export interface SearchPage {
  */
 export async function runSearchPage(options: SearchQueryOptions): Promise<SearchPage> {
   const parsed = parseQuery(options.query);
+  const rankingAsOf = options.rankingAsOf ?? decodeSearchCursor(options.cursor)?.rankingAsOf ?? new Date().toISOString();
   const page = rankedPageSql(options);
 
   if (options.allowedTypes.length === 0) {
     return { hits: [], countsByType: {} as Record<SearchObjectType, number> };
   }
 
-  const matched = matchedRelationSql(options, parsed);
+  const matched = matchedRelationSql({ ...options, rankingAsOf }, parsed);
   const result = await options.knex.raw<{
     rows: Array<{
       hits: SearchIndexHitRow[] | string | null;

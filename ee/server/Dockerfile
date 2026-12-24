@@ -4,7 +4,7 @@
 
 # Pin to the production-known-good Node runtime. node:alpine floated to Node 26.2.0
 # and broke bundled Vault provider initialization in the blue deployment.
-FROM node:26.1.0-alpine
+FROM node:26.1.0-alpine AS runtime-dependencies
 # FreeFont ships as CFF-based OTF (and ghostscript's fonts are Type 1); Chromium embeds
 # those in PDFs as Type 3 glyph outlines that print poorly. DejaVu (sans-serif/monospace)
 # and Liberation (Arial/Helvetica/Courier) are TrueType and embed cleanly.
@@ -48,6 +48,9 @@ COPY services/workflow-worker/package.json ./services/workflow-worker/
 # needs runtime deps and should not fail on dev-only peer conflicts.
 RUN npm install --omit=dev --legacy-peer-deps
 
+# CI can build the dependency layers while Next compiles on the host.
+FROM runtime-dependencies
+
 # Copy base files
 COPY tsconfig.base.json ./
 COPY server/setup /app/server/setup
@@ -68,6 +71,10 @@ COPY ./packages/ ./packages/
 # included by the pre-build pipeline.
 RUN test -f /app/packages/core/dist/index.js \
     && test -f /app/packages/db/dist/index.js
+
+# The paginated invoice/quote preview reads this file off disk at runtime; without
+# it the preview silently falls back to one unpaginated roll.
+RUN test -f /app/node_modules/pagedjs/dist/paged.polyfill.min.js
 
 # Copy pre-built Next.js artifacts (must exist locally with EE features)
 # server/dist is no longer required here; workflow-worker is built/deployed separately

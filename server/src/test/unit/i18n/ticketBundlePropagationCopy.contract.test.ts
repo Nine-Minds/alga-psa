@@ -19,7 +19,7 @@ function readLocale(locale: string): Record<string, any> {
 
 describe('ticket bundle status propagation copy contract', () => {
   it('covers every locale the registry ships, not a hand-listed subset', () => {
-    expect(translatedLocales).toEqual(['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
+    expect(translatedLocales).toEqual(['af', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
   });
 
   it('states the propagation behaviour in the bundle help and master panel for every locale', () => {
@@ -43,8 +43,8 @@ describe('ticket bundle status propagation copy contract', () => {
       },
       'details.bundle.childrenDescription': {
         value: english.details.bundle.childrenDescription,
-        syncLead: /In Sync Updates mode, closing or reopening/,
-        offLead: /In Link Only mode, children manage/,
+        syncLead: /In Sync updates mode, closing or reopening/,
+        offLead: /In Link only mode, children manage/,
       },
     };
 
@@ -75,9 +75,9 @@ describe('ticket bundle status propagation copy contract', () => {
         expect(json.bulk.bundleSyncUpdatesHelp).not.toBe(english.bulk.bundleSyncUpdatesHelp);
         expect(json.bulk.bundle.syncUpdatesHelp).not.toBe(english.bulk.bundle.syncUpdatesHelp);
         expect(json.details.bundle.childrenDescription).not.toBe(english.details.bundle.childrenDescription);
-        // The panel copy names both modes (product terms stay untranslated).
-        expect(json.details.bundle.childrenDescription).toContain('Sync Updates');
-        expect(json.details.bundle.childrenDescription).toContain('Link Only');
+        // The panel names both modes. German keeps its existing spelling.
+        expect(json.details.bundle.childrenDescription).toContain(locale === 'de' ? 'Sync Updates' : 'Sync updates');
+        expect(json.details.bundle.childrenDescription).toContain(locale === 'de' ? 'Link Only' : 'Link only');
       }
     }
   });

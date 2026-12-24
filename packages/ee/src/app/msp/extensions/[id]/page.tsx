@@ -1,5 +1,6 @@
 import React from 'react';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 export async function generateMetadata() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
@@ -12,10 +13,7 @@ export default async function Page({ params }: any) {
   const { id } = await params;
   return (
     <div className="p-6">
-      <h1 className="text-xl font-semibold">{t('unavailable.title')}</h1>
-      <p className="mt-2 text-sm text-gray-600">
-        {t('unavailable.description')}
-      </p>
+      <PageHeader title={t('unavailable.title')} subtitle={t('unavailable.description')} />
       <p className="mt-4 text-xs text-gray-500">{t('unavailable.requestedId', { id })}</p>
     </div>
   );

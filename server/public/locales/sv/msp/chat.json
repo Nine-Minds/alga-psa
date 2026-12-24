@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Byt namn på chatten",
       "inputLabel": "Chattitel",
-      "inputPlaceholder": "Ange chattitel",
-      "cancel": "Avbryt",
-      "save": "Spara"
+      "inputPlaceholder": "Ange chattitel"
     }
   },
   "chat": {

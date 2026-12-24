@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import { CustomTabs } from "@alga-psa/ui/components/CustomTabs";
+import { useTabCrumb } from "@alga-psa/ui/components/RecordCrumb";
 import ViewSwitcher, { ViewSwitcherOption } from "@alga-psa/ui/components/ViewSwitcher";
 import { NotificationSettings } from "@alga-psa/notifications/components/settings/NotificationSettings";
 import { EmailTemplates } from "@alga-psa/notifications/components/settings/EmailTemplates";
@@ -62,18 +63,17 @@ function NotificationsTabContent() {
   const [currentTab, setCurrentTab] = useState<string>(getInitialTab(initialView));
   const { confirmNavigation } = useUnsavedChanges();
 
-  // Update state when URL parameters change
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // view and tab first and the router reports the new URL later, so this must not
+  // run on those changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const newView = getInitialView();
     const newTab = getInitialTab(newView);
 
-    if (newView !== currentView) {
-      setCurrentView(newView);
-      setCurrentTab(newTab);
-    } else if (newTab !== currentTab) {
-      setCurrentTab(newTab);
-    }
-  }, [viewParam, sectionParam, currentView, currentTab, isAlgaDesk]);
+    setCurrentView((view) => (view === newView ? view : newView));
+    setCurrentTab((tab) => (tab === newTab ? tab : newTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers read only these values
+  }, [viewParam, sectionParam, isAlgaDesk]);
 
   // Update URL when view or tab changes
   const updateURL = useCallback((view: NotificationView, tabId: string) => {
@@ -219,6 +219,9 @@ function NotificationsTabContent() {
     },
   ];
 
+  const visibleTabs = currentView === 'email' ? emailTabContent : internalTabContent;
+  useTabCrumb(visibleTabs.find((tab) => tab.id === currentTab)?.label);
+
   return (
     <Card>
       <CardHeader>
@@ -241,7 +244,7 @@ function NotificationsTabContent() {
       <CardContent>
         <CustomTabs
           key={currentView}
-          tabs={currentView === 'email' ? emailTabContent : internalTabContent}
+          tabs={visibleTabs}
           value={currentTab}
           onTabChange={handleTabChange}
         />

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * A2/A3 neutrality at the action level. The real exported actions run with their collaborators
  * mocked at the process boundary; the real seams and capability evaluator decide the route.
  *
- * - psa path (Kansas flag-off, Emerald flag-on-no-entitlement, FORCE off): the spy provider is
+ * - psa path (Kansas unregistered, Emerald registered-but-empty, FORCE off): the spy provider is
  *   never called, the knex stand-in is never used by the dispatcher, and the native body runs.
  * - served path: the spy provider is called, and the native body does not run.
  */
@@ -121,8 +121,8 @@ const reachedNative = (signals: string[]) => signals.every(s => native.reached.m
 const swallow = async (run: () => Promise<unknown>) => { try { await run(); } catch { /* the native body may throw once it is reached */ } };
 
 describe.each([
-  ['Kansas (flag off, nothing participates)', () => undefined],
-  ['Emerald (flag on, no entitlement)', () => registerCapabilityParticipation('co-managed', async () => new Set<string>())],
+  ['Kansas (no resolver, nothing participates)', () => undefined],
+  ['Emerald (resolver registered, nobody participates)', () => registerCapabilityParticipation('co-managed', async () => new Set<string>())],
   ['participating tenant with FORCE_CAPABILITIES=co-managed:off', () => {
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds));
     process.env.FORCE_CAPABILITIES = 'co-managed:off'; clearCapabilityCache();

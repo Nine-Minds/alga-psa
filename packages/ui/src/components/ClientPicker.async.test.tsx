@@ -73,7 +73,7 @@ describe('AsyncClientPicker', () => {
   const renderPicker = (props: Partial<React.ComponentProps<typeof AsyncClientPicker>> & { searchClients: any }) =>
     render(
       <ClientTagsProvider value={{ fetchClientTags, fetchClientTagOptions }}>
-        <AsyncClientPicker id="cp" onSelect={vi.fn()} selectedClientId={null} debounceMs={0} {...props} />
+        <AsyncClientPicker id="cp" onSelect={vi.fn()} selectedClientId={null} debounceMs={0} {...(props as any)} />
       </ClientTagsProvider>
     );
 
@@ -290,6 +290,23 @@ describe('ClientPicker', () => {
     fireEvent.click(screen.getByText('Beta'));
     expect(onSelect).toHaveBeenCalledWith('b');
     await waitFor(() => expect(fetchClientTags).toHaveBeenCalledWith(['a', 'b']));
+  });
+
+  it('preserves company and individual type filters for projected in-memory client options', async () => {
+    const clients: NonNullable<React.ComponentProps<typeof ClientPicker>['clients']> = [
+      { client_id: 'company-1', client_name: 'Acme', client_type: 'company', is_inactive: false },
+      { client_id: 'individual-1', client_name: 'Ada Lovelace', client_type: 'individual', is_inactive: false },
+    ];
+    render(<ClientPicker id="typed" clients={clients} onSelect={vi.fn()} selectedClientId={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Select client/ }));
+
+    fireEvent.change(screen.getByTestId('typed-type-filter'), { target: { value: 'company' } });
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+
+    fireEvent.change(screen.getByTestId('typed-type-filter'), { target: { value: 'individual' } });
+    expect(screen.getByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.queryByText('Acme')).toBeNull();
   });
 
   it('is async by default (no clients prop) and uses the context searcher', async () => {

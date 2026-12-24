@@ -388,18 +388,21 @@ export class DatabaseChargeSource implements ContractChargeSource {
       taxRateIds: [],
     });
 
+    // A recorded allowance can outlive the current client service period after
+    // a cadence correction. Settle it once, in the period where it closes:
+    // containment drops it forever; overlap would bill its total repeatedly.
     const usageRecords = await db
       .table("bucket_usage")
       .where({ tenant, client_id: clientId, bucket_id: pool.poolId })
       .where(
-        "period_start",
+        "period_end",
         ">=",
         timing?.servicePeriodStartExclusive ?? this.input.billingPeriod.startDate,
       )
       .where(
         "period_end",
-        "<=",
-        timing?.servicePeriodEnd ?? this.input.billingPeriod.endDate,
+        "<",
+        timing?.servicePeriodEndExclusive ?? this.input.billingPeriod.endDate,
       )
       .select("*");
     if (usageRecords.length === 0) return emptyState();

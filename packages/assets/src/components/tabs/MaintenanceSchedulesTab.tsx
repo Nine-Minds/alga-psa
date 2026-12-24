@@ -85,7 +85,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
             <Card className="p-6 flex-1">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-[rgb(var(--color-text-400))] uppercase font-bold tracking-wider">
-                  {t('maintenanceSchedulesTab.summary.complianceRate', { defaultValue: 'Compliance Rate' })}
+                  {t('maintenanceSchedulesTab.summary.complianceRate', { defaultValue: 'Compliance rate' })}
                 </span>
                 <span className={cn(
                   "text-2xl font-bold",
@@ -98,12 +98,12 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
             <Card className="p-6 flex-1">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-[rgb(var(--color-text-400))] uppercase font-bold tracking-wider">
-                  {t('maintenanceSchedulesTab.summary.nextMaintenance', { defaultValue: 'Next Maintenance' })}
+                  {t('maintenanceSchedulesTab.summary.nextMaintenance', { defaultValue: 'Next maintenance' })}
                 </span>
                 <span className="text-xl font-medium text-[rgb(var(--color-text-900))]">
                   {report?.next_maintenance 
                     ? formatCalendarDate(report.next_maintenance)
-                    : t('maintenanceSchedulesTab.summary.noneScheduled', { defaultValue: 'None Scheduled' })}
+                    : t('maintenanceSchedulesTab.summary.noneScheduled', { defaultValue: 'None scheduled' })}
                 </span>
               </div>
             </Card>
@@ -112,7 +112,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle className="text-base font-semibold">
-              {t('maintenanceSchedulesTab.title', { defaultValue: 'Maintenance Schedules' })}
+              {t('maintenanceSchedulesTab.title', { defaultValue: 'Maintenance schedules' })}
             </CardTitle>
             <Button 
               id="schedule-maintenance-btn" 
@@ -122,7 +122,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
             >
               <CalendarPlus size={16} />
               {t('maintenanceSchedulesTab.actions.scheduleMaintenance', {
-                defaultValue: 'Schedule Maintenance'
+                defaultValue: 'Schedule maintenance'
               })}
             </Button>
           </CardHeader>
@@ -131,11 +131,11 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('maintenanceSchedulesTab.table.scheduleName', { defaultValue: 'Schedule Name' })}</TableHead>
+                    <TableHead>{t('maintenanceSchedulesTab.table.scheduleName', { defaultValue: 'Schedule name' })}</TableHead>
                     <TableHead>{t('maintenanceSchedulesTab.table.type', { defaultValue: 'Type' })}</TableHead>
                     <TableHead>{t('maintenanceSchedulesTab.table.frequency', { defaultValue: 'Frequency' })}</TableHead>
-                    <TableHead>{t('maintenanceSchedulesTab.table.nextMaintenance', { defaultValue: 'Next Maintenance' })}</TableHead>
-                    <TableHead>{t('maintenanceSchedulesTab.table.lastMaintenance', { defaultValue: 'Last Maintenance' })}</TableHead>
+                    <TableHead>{t('maintenanceSchedulesTab.table.nextMaintenance', { defaultValue: 'Next maintenance' })}</TableHead>
+                    <TableHead>{t('maintenanceSchedulesTab.table.lastMaintenance', { defaultValue: 'Last maintenance' })}</TableHead>
                     <TableHead>{t('maintenanceSchedulesTab.table.status', { defaultValue: 'Status' })}</TableHead>
                     <TableHead>{t('maintenanceSchedulesTab.table.actions', { defaultValue: 'Actions' })}</TableHead>
                   </TableRow>
@@ -147,9 +147,9 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                         <TableCell className="font-medium text-[rgb(var(--color-text-900))]">
                           {schedule.schedule_name}
                         </TableCell>
-                        <TableCell className="text-[rgb(var(--color-text-500))] capitalize">
+                        <TableCell className="text-[rgb(var(--color-text-500))]">
                           {t(`maintenanceSchedulesTab.types.${schedule.maintenance_type}`, {
-                            defaultValue: schedule.maintenance_type
+                            defaultValue: schedule.maintenance_type.replace(/^./, (letter) => letter.toUpperCase())
                           })}
                         </TableCell>
                         <TableCell className="text-[rgb(var(--color-text-500))]">
@@ -202,7 +202,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                     <TableRow>
                       <TableCell colSpan={7} className="h-24 text-center text-[rgb(var(--color-text-400))]">
                         {t('maintenanceSchedulesTab.empty.schedules', {
-                          defaultValue: 'No maintenance schedules found. Click "Schedule Maintenance" to create one.'
+                          defaultValue: 'No maintenance schedules found. Click "Schedule maintenance" to create one.'
                         })}
                       </TableCell>
                     </TableRow>
@@ -216,7 +216,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle className="text-base font-semibold">
-              {t('maintenanceSchedulesTab.history.title', { defaultValue: 'Maintenance History' })}
+              {t('maintenanceSchedulesTab.history.title', { defaultValue: 'Maintenance history' })}
             </CardTitle>
           </CardHeader>
         <CardContent>
@@ -224,8 +224,8 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('maintenanceSchedulesTab.history.performedAt', { defaultValue: 'Performed At' })}</TableHead>
-                  <TableHead>{t('maintenanceSchedulesTab.history.performedBy', { defaultValue: 'Performed By' })}</TableHead>
+                  <TableHead>{t('maintenanceSchedulesTab.history.performedAt', { defaultValue: 'Performed at' })}</TableHead>
+                  <TableHead>{t('maintenanceSchedulesTab.history.performedBy', { defaultValue: 'Performed by' })}</TableHead>
                   <TableHead>{t('maintenanceSchedulesTab.history.notes', { defaultValue: 'Notes' })}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -291,7 +291,7 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
       onClose={() => setDeletingSchedule(null)}
       onConfirm={handleDelete}
       title={t('maintenanceSchedulesTab.dialog.delete.title', {
-        defaultValue: 'Delete Maintenance Schedule'
+        defaultValue: 'Delete maintenance schedule'
       })}
       message={t('maintenanceSchedulesTab.dialog.delete.message', {
         defaultValue: 'Are you sure you want to delete "{{name}}"? This action cannot be undone.',

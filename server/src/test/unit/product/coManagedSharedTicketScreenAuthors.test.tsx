@@ -17,8 +17,8 @@ vi.mock('@alga-psa/tickets/components/ticket/TicketDetailsContainer', async () =
   return { default: function TicketDetailsContainer({ ticketData }: any) {
     const source = useTicketDataSource();
     const author = (comment: any) => comment.user_id
-      ? ticketData.userMap[comment.user_id]?.first_name ?? 'Unknown User'
-      : comment.actor_display_name ?? 'Unknown User';
+      ? ticketData.userMap[comment.user_id]?.first_name ?? 'Unknown user'
+      : comment.actor_display_name ?? 'Unknown user';
     const comments = ticketData.comments.map((comment: any) => React.createElement('li', { key: comment.comment_id }, author(comment)));
     return React.createElement(React.Fragment, null,
       React.createElement('ul', { 'aria-label': 'Conversation data passed to ticket details' }, comments),
@@ -79,6 +79,6 @@ describe('shared ticket author refresh', () => {
     });
     expect(mocks.writeComment).toHaveBeenCalledTimes(1);
     expect(mocks.readConversation).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText('Unknown User')).toBeNull();
+    expect(screen.queryByText('Unknown user')).toBeNull();
   });
 });

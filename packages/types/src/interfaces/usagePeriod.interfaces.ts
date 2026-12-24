@@ -68,6 +68,8 @@ export type ContractLineUnitPricePolicy = 'override' | 'catalog';
 export interface IContractLineUnitPricingRevision extends TenantEntity {
   revision_id: string;
   contract_line_id: string;
+  /** Optional assignment scope when multiple client contracts share a template line. */
+  client_contract_id?: string | null;
   service_id: string;
   config_id: string;
   quantity: number;
@@ -124,6 +126,7 @@ export interface IContractLineUnitPricingRevisionHistoryEntry extends TenantEnti
   history_id: string;
   revision_id: string;
   contract_line_id: string;
+  client_contract_id?: string | null;
   service_id: string;
   config_id: string;
   quantity: number;

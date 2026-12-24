@@ -9,6 +9,7 @@ import { useRegisterUIComponent, withDataAutomationId } from '@alga-psa/ui/ui-re
 import type { FormComponent, FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection';
 import { useTranslation } from '@alga-psa/ui/lib';
 import SsoProviderButtons from '@alga-psa/auth/sso/entry';
+import type { SsoProviderId } from '../lib/sso/types';
 import CaptchaChallenge from './CaptchaChallenge';
 import { useLoginCaptcha } from './useLoginCaptcha';
 import { appendPortalDomain } from '../lib/portalDomain';
@@ -20,9 +21,11 @@ interface ClientLoginFormProps {
   onTwoFactorRequired: () => void;
   tenantSlug?: string;
   portalDomain?: string;
+  /** SSO providers the tenant offers, from the server-rendered sign-in page. */
+  offeredProviders?: readonly SsoProviderId[];
 }
 
-export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequired, tenantSlug, portalDomain }: ClientLoginFormProps) {
+export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequired, tenantSlug, portalDomain, offeredProviders }: ClientLoginFormProps) {
   const { t } = useTranslation('client-portal');
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -37,7 +40,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'client-login-form',
     type: 'form',
-    label: 'Client Login'
+    label: 'Client login'
   });
 
   // Register email field as child of form
@@ -66,7 +69,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateSignInButton = useRegisterUIComponent<ButtonComponent>({
     id: 'client-sign-in-button',
     type: 'button',
-    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
     disabled: isLoading,
     parentId: 'client-login-form'
   });
@@ -78,7 +81,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     updateEmailField({ value: email });
     updatePasswordField({ value: password });
     updateSignInButton({ 
-      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
       disabled: isLoading 
     });
   }, [email, password, isLoading, updateEmailField, updatePasswordField, updateSignInButton]);
@@ -162,7 +165,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   return (
     <>
     <form 
-      onSubmit={onSubmit} 
+      onSubmit={onSubmit}
       method="POST"
       className="space-y-4" 
       {...withDataAutomationId({ id: 'client-login-form' })}
@@ -264,7 +267,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         className="w-full"
         disabled={isLoading || (captcha.required && !!captcha.config?.siteKey && !captcha.token)}
       >
-        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In')}
+        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in')}
       </Button>
 
       {(tenantSlug || portalDomain) ? (
@@ -275,6 +278,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
           email={email}
           onError={onError}
           authSurface="client_portal"
+          offeredProviders={offeredProviders}
         />
       ) : null}
     </form>

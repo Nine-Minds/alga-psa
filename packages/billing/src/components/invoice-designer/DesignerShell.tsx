@@ -74,6 +74,7 @@ import {
   StretchHorizontal,
   Grid3X3,
 } from 'lucide-react';
+import { useDesignerFocusState } from '@alga-psa/ui/components/designer';
 import { useDesignerShortcuts } from './hooks/useDesignerShortcuts';
 import { useStructureCommands, type StructureCommand } from './hooks/useStructureCommands';
 import { planSubtreeRename, resolveInsertionTarget } from './utils/structureEditing';
@@ -102,6 +103,7 @@ import {
   resolveDocumentFieldLabel,
 } from './fields/documentBindingCatalog';
 import { getTemplateFieldDefinition, getTemplateFieldDisplayFormats } from './fields/fieldCatalog';
+import { designerLabelFallback, designerFieldTranslationKey } from './fields/fieldTranslationKey';
 
 const DROPPABLE_CANVAS_ID = 'designer-canvas';
 
@@ -368,7 +370,7 @@ type GridColumnPreset = {
 type FlexItemPreset = 'natural' | 'fill' | 'share' | 'fixed' | 'custom';
 
 const containerLayoutModeOptions = (t: DesignerT): IconToggleOption[] => [
-  { value: 'flex', label: t('designer.shell.layoutMode.flex.label', { defaultValue: 'Stack' }), tooltip: t('designer.shell.layoutMode.flex.tooltip', { defaultValue: 'Stack (Flex)' }), icon: AlignJustify },
+  { value: 'flex', label: t('designer.shell.layoutMode.flex.label', { defaultValue: 'Stack' }), tooltip: t('designer.shell.layoutMode.flex.tooltip', { defaultValue: 'Stack (flex)' }), icon: AlignJustify },
   { value: 'grid', label: t('designer.shell.layoutMode.grid.label', { defaultValue: 'Grid' }), tooltip: t('designer.shell.layoutMode.grid.tooltip', { defaultValue: 'Grid layout' }), icon: Grid3X3 },
 ];
 
@@ -425,7 +427,7 @@ const mediaObjectFitOptions = (t: DesignerT): IconToggleOption[] => [
   { value: 'cover', label: t('designer.shell.objectFit.cover.label', { defaultValue: 'Cover' }), tooltip: t('designer.shell.objectFit.cover.tooltip', { defaultValue: 'Fill the frame and crop overflow' }), icon: Maximize2 },
   { value: 'fill', label: t('designer.shell.objectFit.fill.label', { defaultValue: 'Fill' }), tooltip: t('designer.shell.objectFit.fill.tooltip', { defaultValue: 'Stretch to fill the frame' }), icon: StretchHorizontal },
   { value: 'none', label: t('designer.shell.objectFit.none.label', { defaultValue: 'None' }), tooltip: t('designer.shell.objectFit.none.tooltip', { defaultValue: 'Keep the intrinsic image size' }), icon: BoxSelect },
-  { value: 'scale-down', label: t('designer.shell.objectFit.scaleDown.label', { defaultValue: 'Scale Down' }), tooltip: t('designer.shell.objectFit.scaleDown.tooltip', { defaultValue: 'Use intrinsic size unless it needs shrinking' }), icon: Shrink },
+  { value: 'scale-down', label: t('designer.shell.objectFit.scaleDown.label', { defaultValue: 'Scale down' }), tooltip: t('designer.shell.objectFit.scaleDown.tooltip', { defaultValue: 'Use intrinsic size unless it needs shrinking' }), icon: Shrink },
 ];
 
 const INSPECTOR_TABS: DesignerInspectorTab[] = ['content', 'style', 'layout'];
@@ -730,7 +732,15 @@ const CustomPageSizeFields: React.FC<{ size: CustomPageSize; onChange: (next: Cu
   );
 };
 
-export const DesignerShell: React.FC = () => {
+export interface DesignerShellProps {
+  /**
+   * Hosts that size the designer area themselves pass this, so the shell fills the box it is
+   * given instead of budgeting for page chrome it cannot see.
+   */
+  fillParent?: boolean;
+}
+
+export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false }) => {
   const { t } = useTranslation('msp/invoicing');
   const nodes = useInvoiceDesignerStore((state) => state.nodes);
   const selectedNodeId = useInvoiceDesignerStore((state) => state.selectedNodeId);
@@ -834,6 +844,9 @@ export const DesignerShell: React.FC = () => {
     [applyHandleResizePatches]
   );
 
+  // Not a prop: the shell is rendered with none in three hosts and in many tests.
+  const { isFocused: isFocusedSurface } = useDesignerFocusState();
+
   const zoomToFit = useCallback(() => {
     const viewport = document.querySelector<HTMLElement>(DESIGNER_CANVAS_VIEWPORT_SELECTOR);
     const page = useInvoiceDesignerStore.getState().nodes.find((node) => node.type === 'page');
@@ -841,14 +854,31 @@ export const DesignerShell: React.FC = () => {
     setCanvasScale(resolveFitScale(viewport.clientWidth, page.size.width));
   }, [setCanvasScale]);
 
-  // Each document opens at a zoom where the whole page width is visible, unless it
-  // was saved at another zoom.
+  // Each document opens at a zoom where the whole page width is visible, unless it was
+  // saved at another zoom. Focus mode is the exception: the canvas has the window to
+  // itself there, so it shows the page at actual size, and the zoom the page layout was
+  // working at comes back on the way out. The live zoom is read, never watched, so a
+  // manual zoom inside focus mode is left alone.
   const workspaceLoadCount = useInvoiceDesignerStore((state) => state.workspaceLoadCount);
+  const scaleBeforeFocusRef = useRef<number | null>(null);
   useEffect(() => {
-    if (useInvoiceDesignerStore.getState().canvasScale !== 1) return;
+    const currentScale = useInvoiceDesignerStore.getState().canvasScale;
+    if (isFocusedSurface) {
+      if (currentScale === 1) return;
+      scaleBeforeFocusRef.current = currentScale;
+      setCanvasScale(1);
+      return;
+    }
+    const scaleBeforeFocus = scaleBeforeFocusRef.current;
+    scaleBeforeFocusRef.current = null;
+    if (scaleBeforeFocus !== null) {
+      setCanvasScale(scaleBeforeFocus);
+      return;
+    }
+    if (currentScale !== 1) return;
     const frame = requestAnimationFrame(zoomToFit);
     return () => cancelAnimationFrame(frame);
-  }, [workspaceLoadCount, zoomToFit]);
+  }, [isFocusedSurface, workspaceLoadCount, setCanvasScale, zoomToFit]);
 
   const handleTextEdit = useCallback(
     (id: string, text: string, commit: boolean) => {
@@ -1364,7 +1394,7 @@ export const DesignerShell: React.FC = () => {
         className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
         data-automation-id="designer-container-layout-controls"
       >
-        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutControls', { defaultValue: 'Layout Controls' })}</p>
+        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutControls', { defaultValue: 'Layout controls' })}</p>
         {renderIconButtonGroup('layout-mode', t('designer.shell.groups.layout', { defaultValue: 'Layout' }), containerLayoutModeOptions(t), layoutMode, (value) => {
           setNodeProp(selectedNode.id, 'layout.display', value, true);
         }, 2)}
@@ -1422,12 +1452,12 @@ export const DesignerShell: React.FC = () => {
             {renderIconButtonGroup('layout-direction', t('designer.shell.groups.direction', { defaultValue: 'Direction' }), containerFlexDirectionOptions(t), direction, (value) => {
               setNodeProp(selectedNode.id, 'layout.flexDirection', value, true);
             }, 2)}
-            {renderIconButtonGroup('layout-align-items', t('designer.shell.groups.alignItems', { defaultValue: 'Align Items' }), containerAlignItemsOptions(t), alignItems, (value) => {
+            {renderIconButtonGroup('layout-align-items', t('designer.shell.groups.alignItems', { defaultValue: 'Align items' }), containerAlignItemsOptions(t), alignItems, (value) => {
               setNodeProp(selectedNode.id, 'layout.alignItems', value, true);
             }, 4)}
             {renderIconButtonGroup(
               'layout-justify-content',
-              t('designer.shell.groups.justifyContent', { defaultValue: 'Justify Content' }),
+              t('designer.shell.groups.justifyContent', { defaultValue: 'Justify content' }),
               containerJustifyContentOptions(t),
               justifyContent,
               (value) => {
@@ -1676,7 +1706,7 @@ export const DesignerShell: React.FC = () => {
         data-automation-id="designer-flex-item-controls"
       >
         <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.flexItem', { defaultValue: 'Flex Item' })}</p>
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.flexItem', { defaultValue: 'Flex item' })}</p>
           <p className="text-[11px] text-slate-500">
             {t('designer.shell.flexItemHint', {
               defaultValue: 'In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.',
@@ -1686,7 +1716,7 @@ export const DesignerShell: React.FC = () => {
           </p>
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs text-slate-500">{t('designer.shell.flexBehavior', { defaultValue: '{{axis}} Behavior', axis: mainAxisLabel })}</p>
+          <p className="text-xs text-slate-500">{t('designer.shell.flexBehavior', { defaultValue: '{{axis}} behavior', axis: mainAxisLabel })}</p>
           <div className="grid grid-cols-2 gap-2">
             {flexItemPresetOptions(t).map((option) => {
               const isSelected = option.value === selectedFlexItemPreset;
@@ -1719,7 +1749,7 @@ export const DesignerShell: React.FC = () => {
         </div>
         <details data-automation-id="designer-flex-item-advanced">
           <summary className="cursor-pointer text-xs font-medium text-slate-600 dark:text-slate-300">
-            {t('designer.shell.advancedFlexValues', { defaultValue: 'Advanced Flex Values' })}
+            {t('designer.shell.advancedFlexValues', { defaultValue: 'Advanced flex values' })}
           </summary>
           <div className="mt-2 space-y-2">
             <div className="grid grid-cols-2 gap-2">
@@ -1795,9 +1825,9 @@ export const DesignerShell: React.FC = () => {
         data-automation-id="designer-field-display-controls"
       >
         <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.displayFormat', { defaultValue: 'Display Format' })}</p>
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.displayFormat', { defaultValue: 'Display format' })}</p>
           <p className="text-[11px] text-slate-500">
-            {fieldDefinition.description} {t('designer.shell.displayFormat.onlyDataField', { defaultValue: 'This only applies to Data Field nodes.' })}
+            {fieldDefinition.description} {t('designer.shell.displayFormat.onlyDataField', { defaultValue: 'This only applies to Data field nodes.' })}
           </p>
         </div>
         <div className="grid grid-cols-1 gap-2">
@@ -2083,7 +2113,7 @@ export const DesignerShell: React.FC = () => {
 	          </div>
             {renderIconButtonGroup(
               'media-object-fit',
-              t('designer.shell.groups.objectFit', { defaultValue: 'Object Fit' }),
+              t('designer.shell.groups.objectFit', { defaultValue: 'Object fit' }),
               mediaObjectFitOptions(t),
               objectFit,
               (value) => {
@@ -2097,7 +2127,7 @@ export const DesignerShell: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               {renderIconButtonGroup(
                 'media-horizontal-align',
-                t('designer.shell.groups.horizontalAlign', { defaultValue: 'Horizontal Align' }),
+                t('designer.shell.groups.horizontalAlign', { defaultValue: 'Horizontal align' }),
                 mediaHorizontalAlignOptions(t),
                 objectPosition.horizontal,
                 (value) => applyObjectPosition({ horizontal: value as 'left' | 'center' | 'right' }),
@@ -2105,7 +2135,7 @@ export const DesignerShell: React.FC = () => {
               )}
               {renderIconButtonGroup(
                 'media-vertical-align',
-                t('designer.shell.groups.verticalAlign', { defaultValue: 'Vertical Align' }),
+                t('designer.shell.groups.verticalAlign', { defaultValue: 'Vertical align' }),
                 mediaVerticalAlignOptions(t),
                 objectPosition.vertical,
                 (value) => applyObjectPosition({ vertical: value as 'top' | 'center' | 'bottom' }),
@@ -2129,7 +2159,7 @@ export const DesignerShell: React.FC = () => {
               onClick={fitParentSectionFromMedia}
               disabled={!selectedMediaParentSection}
             >
-              {t('designer.shell.media.fitParentSection', { defaultValue: 'Fit Parent Section to Media' })}
+              {t('designer.shell.media.fitParentSection', { defaultValue: 'Fit parent section to media' })}
             </Button>
             {selectedMediaParentSection ? (
               <p className="text-[11px] text-slate-500">
@@ -2514,7 +2544,14 @@ export const DesignerShell: React.FC = () => {
   return (
     // Sized so the editor page fits the window: the page never scrolls, so nothing
     // shifts under the pointer while editing (panels scroll inside themselves).
-    <div className="relative flex flex-col h-[calc(100vh-24.75rem)] min-h-[480px] border border-slate-200 rounded-lg overflow-hidden">
+    // In focus mode, or under a host that measured the room it has, the shell fills
+    // what it is given instead of budgeting for chrome that is no longer there.
+    <div
+      className={clsx(
+        'relative flex flex-col border border-slate-200 rounded-lg overflow-hidden',
+        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[calc(100vh-24.75rem)] min-h-[480px]'
+      )}
+    >
       <DesignerToolbar
         snapToGrid={snapToGrid}
         showGuides={showGuides}
@@ -2643,7 +2680,7 @@ export const DesignerShell: React.FC = () => {
               {renderArrangeControls()}
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <label htmlFor="selected-name" className="text-xs text-slate-500">{t('designer.inspector.layerName', { defaultValue: 'Layer Name' })}</label>
+                  <label htmlFor="selected-name" className="text-xs text-slate-500">{t('designer.inspector.layerName', { defaultValue: 'Layer name' })}</label>
                   <span
                     className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300"
                     data-automation-id="designer-selected-node-type"
@@ -2724,9 +2761,11 @@ export const DesignerShell: React.FC = () => {
                         className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-1"
                         data-automation-id="designer-selected-field-type-panel"
                       >
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.inspector.fieldTypeLabel', { defaultValue: 'Field Type' })}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.inspector.fieldTypeLabel', { defaultValue: 'Field type' })}</p>
                         <p className="text-sm text-slate-700 dark:text-slate-300" data-automation-id="designer-selected-field-type">
-                          {selectedFieldType.label}
+                          {t(designerFieldTranslationKey(selectedFieldType.bindingKey, 'label'), {
+                            defaultValue: designerLabelFallback(selectedFieldType.label),
+                          })}
                         </p>
                         <p className="text-[11px] text-slate-500">{selectedFieldType.bindingKey || t('designer.inspector.noBindingKey', { defaultValue: 'No binding key set' })}</p>
                       </div>
@@ -2752,7 +2791,7 @@ export const DesignerShell: React.FC = () => {
                           variant="outline"
                           onClick={fitSelectedSectionToContents}
                         >
-                          {t('designer.inspector.fitSectionToContents', { defaultValue: 'Fit Section to Contents' })}
+                          {t('designer.inspector.fitSectionToContents', { defaultValue: 'Fit section to contents' })}
                         </Button>
                         {!selectedSectionFitSize && (
                           <p className="text-[11px] text-slate-500">{t('designer.inspector.sectionNoChildContent', { defaultValue: 'Section has no child content to fit.' })}</p>
@@ -2764,7 +2803,7 @@ export const DesignerShell: React.FC = () => {
                 {selectedPreset && (
                   <div className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-slate-600 dark:text-slate-400 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutPreset', { defaultValue: 'Layout Preset' })}</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.layoutPreset', { defaultValue: 'Layout preset' })}</span>
                       <button
                         type="button"
                         className="text-blue-600 hover:underline"
@@ -2786,14 +2825,14 @@ export const DesignerShell: React.FC = () => {
                 data-automation-id="designer-page-setup-panel"
               >
                 <div className="space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.pageSetup.title', { defaultValue: 'Page Setup' })}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t('designer.pageSetup.title', { defaultValue: 'Page setup' })}</p>
                   <p className="text-sm text-slate-600 dark:text-slate-400">
                     {t('designer.pageSetup.description', { defaultValue: 'Choose a paper preset and page margin without selecting the hidden page node.' })}
                   </p>
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="designer-paper-preset-select" className="text-xs text-slate-500 block">
-                    {t('designer.pageSetup.paperPreset', { defaultValue: 'Paper Preset' })}
+                    {t('designer.pageSetup.paperPreset', { defaultValue: 'Paper preset' })}
                   </label>
                   <CustomSelect
                     showPlaceholderInDropdown={false}

@@ -67,7 +67,7 @@ vi.mock('../src/components/billing-dashboard/invoicing/InvoicePreviewPanel', () 
   default: ({ invoiceId, onEmail, onUnfinalize }: { invoiceId: string | null; onEmail: () => void; onUnfinalize: () => void }) => (
     <div>
       <span>Preview: {invoiceId}</span>
-      <button onClick={onEmail}>Send Email</button>
+      <button onClick={onEmail}>Send email</button>
       <button onClick={onUnfinalize}>Unfinalize invoice</button>
     </div>
   ),
@@ -101,7 +101,7 @@ describe('FinalizedTab deep-linked invoice email', () => {
 
     expect(await screen.findByText('Preview: deep-linked-invoice')).toBeInTheDocument();
     expect(screen.getByTestId('invoice-table')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
 
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Email invoices: deep-linked-invoice'));
   });
@@ -115,7 +115,7 @@ describe('FinalizedTab deep-linked invoice email', () => {
     render(<FinalizedTab onRefreshNeeded={vi.fn()} refreshTrigger={0} />);
 
     expect(await screen.findByText('Preview: deep-linked-invoice')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
 
     expect(await screen.findByRole('dialog')).toHaveTextContent('Email invoices: deep-linked-invoice');
   });

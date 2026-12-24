@@ -36,7 +36,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           <div className="flex items-center gap-3">
             <PlayCircle className="h-5 w-5 text-blue-600" />
             <span className="font-semibold text-[rgb(var(--color-text-900))]">
-              {t('quickStart.title', { defaultValue: 'Quick Start Guide' })}
+              {t('quickStart.title', { defaultValue: 'Quick start guide' })}
             </span>
             <Badge variant="info">
               {t('quickStart.badge.new', { defaultValue: 'New' })}
@@ -49,7 +49,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             onClick={() => setIsExpanded(true)}
             className="text-blue-600 hover:text-blue-700"
           >
-            {t('quickStart.actions.showGuide', { defaultValue: 'Show Guide' })}
+            {t('quickStart.actions.showGuide', { defaultValue: 'Show guide' })}
           </Button>
         </div>
       </Card>
@@ -63,7 +63,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           <PlayCircle className="h-6 w-6 text-blue-600" />
           <div>
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-              {t('quickStart.title', { defaultValue: 'Quick Start Guide' })}
+              {t('quickStart.title', { defaultValue: 'Quick start guide' })}
             </h3>
             <p className="text-sm text-muted-foreground">
               {t('quickStart.subtitle', { defaultValue: 'Learn how to create and manage contracts' })}
@@ -109,18 +109,18 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           </div>
           <div className="flex-1">
             <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">
-              {t('quickStart.steps.createContract.title', { defaultValue: 'Create a Contract' })}
+              {t('quickStart.steps.createContract.title', { defaultValue: 'Create a contract' })}
             </h4>
             <p className="text-sm text-muted-foreground mb-2">
               {t('quickStart.steps.createContract.description', {
-                defaultValue: 'Click "New Contract" to start the wizard. Choose a client and name your contract.',
+                defaultValue: 'Click "New contract" to start the wizard. Choose a client and name your contract.',
               })}
             </p>
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">
                 {t('quickStart.steps.createContract.requiredFields', {
-                  defaultValue: 'Required: Client, Contract Name, Start Date',
+                  defaultValue: 'Required: Client, Contract name, Start date',
                 })}
               </span>
             </div>
@@ -136,7 +136,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           </div>
           <div className="flex-1">
             <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">
-              {t('quickStart.steps.configureBilling.title', { defaultValue: 'Configure Billing' })}
+              {t('quickStart.steps.configureBilling.title', { defaultValue: 'Configure billing' })}
             </h4>
             <p className="text-sm text-muted-foreground mb-2">
               {t('quickStart.steps.configureBilling.description', {
@@ -147,7 +147,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center gap-2">
                 <Coins className="h-4 w-4 text-green-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
-                  <strong>{t('quickStart.billingModels.fixedFee.label', { defaultValue: 'Fixed Fee:' })}</strong>{' '}
+                  <strong>{t('quickStart.billingModels.fixedFee.label', { defaultValue: 'Fixed fee:' })}</strong>{' '}
                   {t('quickStart.billingModels.fixedFee.description', { defaultValue: 'Same price every month' })}
                 </span>
               </div>
@@ -161,14 +161,14 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center gap-2">
                 <Droplet className="h-4 w-4 text-blue-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
-                  <strong>{t('quickStart.billingModels.bucketHours.label', { defaultValue: 'Bucket Hours:' })}</strong>{' '}
+                  <strong>{t('quickStart.billingModels.bucketHours.label', { defaultValue: 'Bucket hours:' })}</strong>{' '}
                   {t('quickStart.billingModels.bucketHours.description', { defaultValue: 'Prepaid hours + overage' })}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <Activity className="h-4 w-4 text-orange-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
-                  <strong>{t('quickStart.billingModels.usageBased.label', { defaultValue: 'Usage-Based:' })}</strong>{' '}
+                  <strong>{t('quickStart.billingModels.usageBased.label', { defaultValue: 'Usage-based:' })}</strong>{' '}
                   {t('quickStart.billingModels.usageBased.description', { defaultValue: 'Bill by consumption/usage' })}
                 </span>
               </div>
@@ -185,7 +185,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           </div>
           <div className="flex-1">
             <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">
-              {t('quickStart.steps.reviewCreate.title', { defaultValue: 'Review & Create' })}
+              {t('quickStart.steps.reviewCreate.title', { defaultValue: 'Review & create' })}
             </h4>
             <p className="text-sm text-muted-foreground mb-2">
               {t('quickStart.steps.reviewCreate.description', {
@@ -207,12 +207,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         <div className="mt-6 pt-4 border-t border-blue-200">
           <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-2 flex items-center gap-2">
             <CheckCircle className="h-4 w-4 text-blue-600" />
-            {t('quickStart.bestPractices.title', { defaultValue: 'Best Practices' })}
+            {t('quickStart.bestPractices.title', { defaultValue: 'Best practices' })}
           </h4>
           <ul className="space-y-1 ml-6 text-sm text-muted-foreground">
             <li className="list-disc">
               {t('quickStart.bestPractices.items.clearNames', {
-                defaultValue: 'Use clear, descriptive contract names (e.g., "Acme Corp - MSP Services Q4 2024")',
+                defaultValue: 'Use clear, descriptive contract names (e.g., "Acme Corp - MSP services Q4 2024")',
               })}
             </li>
             <li className="list-disc">
@@ -242,7 +242,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               className="w-full bg-blue-600 hover:bg-blue-700"
             >
               <FileText className="h-4 w-4 mr-2" />
-              {t('quickStart.actions.createFirstContract', { defaultValue: 'Create Your First Contract' })}
+              {t('quickStart.actions.createFirstContract', { defaultValue: 'Create your first contract' })}
               <ChevronRight className="h-4 w-4 ml-2" />
             </Button>
           </div>

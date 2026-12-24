@@ -14,6 +14,7 @@ export * from './generators';
 export * from './suggestions';
 export * from './closeGates';
 export * from './opportunityWin';
+export * from './opportunityWinCore';
 export * from './opportunityHandoff';
 export * from './lessons';
 export * from './opportunityTimelineCore';

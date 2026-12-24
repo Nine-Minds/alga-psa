@@ -14,7 +14,7 @@
 import axios, { AxiosError } from 'axios';
 import type { Knex } from 'knex';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
@@ -150,7 +150,7 @@ export async function buildConfiguredTacticalClient(args: {
       const unauth = new TacticalRmmClient({ baseUrl, authMode: 'knox' });
       const { totp } = await unauth.checkCreds({ username, password });
       if (totp) {
-        throw new Error('TOTP required. Run Test Connection with a TOTP code to save a Knox token.');
+        throw new Error('TOTP required. Run Test connection with a TOTP code to save a Knox token.');
       }
       const login = await unauth.login({ username, password });
       return login.token;
@@ -519,7 +519,7 @@ export async function createTacticalAssetRecord(
     status?: string;
   }
 ): Promise<{ asset_id: string }> {
-  return knex.transaction(async (trx) => {
+  return withTransaction(knex, async (trx) => {
     const now = new Date().toISOString();
     const identity = await prepareAssetIdentity(trx, { tenant: args.tenant, clientId: args.clientId });
     const [asset] = await tenantScopedTable(trx, 'assets', args.tenant)

@@ -236,7 +236,7 @@ describe('QboOnboardingWizard flag gating', () => {
     useFeatureFlagMock.mockReturnValue(true);
     render(<QboOnboardingWizard />);
     expect(useFeatureFlagMock).toHaveBeenCalledWith('qbo-item-import');
-    expect(screen.getByText('Products & Services')).toBeInTheDocument();
+    expect(screen.getByText('Products & services')).toBeInTheDocument();
     await screen.findByText('No clients found.');
     expect(getQboCustomersMock).toHaveBeenCalledTimes(1);
   });
@@ -244,7 +244,7 @@ describe('QboOnboardingWizard flag gating', () => {
   it('omits the step when the flag is off', async () => {
     useFeatureFlagMock.mockReturnValue(false);
     render(<QboOnboardingWizard />);
-    expect(screen.queryByText('Products & Services')).not.toBeInTheDocument();
+    expect(screen.queryByText('Products & services')).not.toBeInTheDocument();
     expect(screen.getByText('Go-live')).toBeInTheDocument();
     await screen.findByText('No clients found.');
   });

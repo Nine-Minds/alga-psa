@@ -40,7 +40,7 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     await page.goto('/msp/settings/integrations?category=communication');
     await page.locator('#add-provider-btn').click();
     await page.locator('#setup-microsoft-provider-button').click();
-    const dialog = page.getByRole('dialog', { name: 'Microsoft 365 Configuration', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Microsoft 365 configuration', exact: true });
     await dialog.locator('#providerName').fill(name);
     await dialog.locator('#mailbox').fill(mailbox);
     await dialog.locator('#microsoft-inbound-defaults-select').click();
@@ -66,7 +66,7 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     }));
 
     await page.goto('/msp/settings/email');
-    await page.getByRole('tab', { name: 'Outbound Email', exact: true }).click();
+    await page.getByRole('tab', { name: 'Outbound email', exact: true }).click();
     const enterprise = process.env.E2E_EDITION === 'enterprise';
     await page.locator(enterprise ? '#outbound-provider-select' : '#provider-select').click();
     await page.getByRole('option', { name: 'Microsoft 365 (Microsoft Graph)', exact: true }).click();
@@ -93,7 +93,8 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
     // shipped email worker; no direct ticket creation or adapter interception.
     const message = await emulators.seed<{ id: string }>('msgraph', 'message', {
       subject: title, body, from: tenant.portal.email, to: mailbox,
-      authenticationResults: `graph-emulator; spf=pass smtp.mailfrom=${tenant.portal.email.split('@')[1]}; dkim=pass header.d=${tenant.portal.email.split('@')[1]}`,
+      // Only the receiving Microsoft MTA's authserv-id is trusted for Microsoft mailboxes.
+      authenticationResults: `mx.microsoft.com; spf=pass smtp.mailfrom=${tenant.portal.email.split('@')[1]}; dkim=pass header.d=${tenant.portal.email.split('@')[1]}`,
     });
     await expect.poll(async () => (await database('tickets').where({ ...scope, title })).length,
       { timeout: 120000, intervals: [1000, 2000] }).toBe(1);

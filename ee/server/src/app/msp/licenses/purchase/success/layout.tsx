@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'msp/licensing');
 
   return {
-    title: t('purchaseSuccess.metaTitle', { defaultValue: 'Purchase Success' }),
+    title: t('purchaseSuccess.metaTitle', { defaultValue: 'Purchase success' }),
   };
 }
 

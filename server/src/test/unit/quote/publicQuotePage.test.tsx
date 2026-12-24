@@ -15,7 +15,8 @@ vi.mock('@alga-psa/billing/services', () => ({
   fingerprintPublicQuoteView: () => 'fp',
   getCurrentQuoteAgreement: () => ({ version: 'v', text: 't', hash: 'h' }),
   QuoteAccessLinks: { resolve: (...a: unknown[]) => m.resolve(...a) },
-  loadPublicQuoteView: (...a: unknown[]) => m.load(...a),
+  loadPublicQuoteContent: (...a: unknown[]) => m.load(...a),
+  loadPublicQuoteImages: async () => ({ 'item-0': 'data:image/jpeg;base64,AA' }),
   recordQuoteViewedViaEmailLink: (...a: unknown[]) => m.record(...a),
   resolveQuoteRecipientLocale: (...a: unknown[]) => m.recipientLocale(...a),
   createPDFGenerationService: () => ({ generatePDF: m.generatePDF }),
@@ -45,11 +46,14 @@ const okResult = {
   recipient: { contactId: 'c1', email: 'a@example.com' },
   readOnly: false,
 };
-const view = { quote: { quote_id: 'q1', status: 'sent' }, items: [], locations: [] };
+const content = {
+  view: { quote: { quote_id: 'q1', status: 'sent' }, items: [], locations: [] },
+  imageFiles: new Map([['item-0', 'stored-file-id']]),
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.load.mockResolvedValue(view);
+  m.load.mockResolvedValue(content);
   m.recipientLocale.mockResolvedValue('en');
 });
 
@@ -63,6 +67,14 @@ describe('public quote page reader', () => {
     const el = await render();
     expect(el.props.locale).toBe('de');
     expect(m.recipientLocale).toHaveBeenCalledWith({}, 't1', okResult.recipient);
+    expect(m.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('embeds the pictures with the one link lookup, and never passes a file id on', async () => {
+    m.resolve.mockResolvedValue(okResult);
+    const el = await render();
+    expect(el.props.images).toEqual({ 'item-0': 'data:image/jpeg;base64,AA' });
+    expect(JSON.stringify(el.props)).not.toContain('stored-file-id');
     expect(m.resolve).toHaveBeenCalledTimes(1);
   });
 
