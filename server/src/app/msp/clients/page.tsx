@@ -34,7 +34,13 @@ export default async function ClientsPage({
   registerSlaIntegration();
   const { view } = await searchParams;
   return (
-    <Suspense fallback={<div className="h-10 w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />}>
+    <Suspense
+      fallback={
+        <div className="px-page-edge pt-page-top">
+          <div className="h-10 w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />
+        </div>
+      }
+    >
       <ClientsContent view={Array.isArray(view) ? view[0] : view} />
     </Suspense>
   );

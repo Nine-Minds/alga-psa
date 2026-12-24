@@ -467,7 +467,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       const message = 'permissionError' in consolidatedData
         ? consolidatedData.permissionError
         : consolidatedData.actionError;
-      return <div id="tickets-error-message">{message}</div>;
+      return <div id="tickets-error-message" className="px-page-edge pt-page-top">{message}</div>;
     }
 
     // ── The list's toolbar and header lookups ──────────────────────────────
@@ -560,7 +560,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
   } catch (error) {
     console.error('Error fetching user or tickets:', error);
     const { t } = await getServerTranslation(undefined, 'common');
-    return <div id="tickets-error-message">{t('pages.errors.genericError')}</div>;
+    return <div id="tickets-error-message" className="px-page-edge pt-page-top">{t('pages.errors.genericError')}</div>;
   }
 }
 

@@ -129,7 +129,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
   const user = await getCurrentUser();
   if (!user) {
     const { t } = await getServerTranslation(undefined, 'common');
-    return <div id="ticket-error-message">{t('pages.errors.userNotAuthenticatedError')}</div>;
+    return <div id="ticket-error-message" className="px-page-edge pt-page-top">{t('pages.errors.userNotAuthenticatedError')}</div>;
   }
 
   try {
@@ -181,7 +181,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
 
     const ticketDataError = getActionErrorMessage(ticketData);
     if (ticketDataError) {
-      return <div id="ticket-error-message">{ticketDataError}</div>;
+      return <div id="ticket-error-message" className="px-page-edge pt-page-top">{ticketDataError}</div>;
     }
     const safeLayoutPreference = isReturnedActionError(layoutPreference) ? null : layoutPreference;
     const safeTeams = isTeamActionError(teams) ? null : teams;
@@ -321,7 +321,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
   } catch (error) {
     console.error(`Error fetching ticket with id ${id}:`, error);
     return (
-      <div id="ticket-error-message">
+      <div id="ticket-error-message" className="px-page-edge pt-page-top">
         Error: {error instanceof Error ? error.message : String(error)}
       </div>
     );
