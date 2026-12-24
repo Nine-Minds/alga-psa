@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { AlgapayReconciliationDiscrepancyRow } from '@alga-psa/db';
 
 // Writer inventory in adjustmentQuoteEvidence.md. These fields establish
@@ -56,6 +57,13 @@ export function holdPolicy(reason: string | null | undefined) {
 export function staffReviewedPayment(issue: AlgapayReconciliationDiscrepancyRow, invoiceId: string) {
   if (issue.status !== 'resolved' || issue.invoice_id !== invoiceId || !issue.transaction_id || !issue.allocation_id
     || !issue.resolved_at || !issue.resolved_by || !Array.isArray(issue.history)) return false;
-  const resolution = issue.history.at(-1);
-  return resolution?.action === 'staff_resolved' && resolution.actor_id === issue.resolved_by;
+  const reviewed = issue.history.findIndex(entry => entry?.action === 'staff_resolved');
+  if (reviewed < 1 || issue.history[reviewed].actor_id !== issue.resolved_by) return false;
+
+  // Snapshot reconciliation has no event ID to deduplicate. It can append
+  // the same detection with a new timestamp without reopening the issue.
+  const detection = issue.history[reviewed - 1];
+  return detection?.action === 'detected' && issue.history.slice(reviewed + 1).every(entry =>
+    entry?.action === 'detected' && entry.actor_id === detection.actor_id && entry.note === detection.note
+    && isDeepStrictEqual(entry.metadata, detection.metadata));
 }

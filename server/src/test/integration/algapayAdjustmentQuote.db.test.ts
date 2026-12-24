@@ -1226,7 +1226,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(await quote()).toMatchObject({ code: 'ineligible_invoice' });
   });
 
-  it.each(['currency', 'overpayment', 'balance'] as const)('requires matching staff resolution for a snapshot %s hold', async kind => {
+  async function snapshotHold(kind: 'currency' | 'overpayment' | 'balance') {
     const f = await fixture(kind === 'overpayment' ? 40000 : 50000);
     const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
     const before = success(await quote());
@@ -1234,13 +1234,71 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const allocation_id = randomUUID();
     const amount = kind === 'currency' ? 5000 : 60000;
     const timestamp = date.toISOString();
-    await reconcileSnapshot(f, { reversals: [], transactions: [{
-      transaction_id, allocation_id, payment_id: randomUUID(), external_reference: f.ids.invoiceId,
-      request_id: randomUUID(), customer_reference: randomUUID(), revision: 1, status: 'succeeded', method: 'card',
+    const payment_id = randomUUID();
+    const request_id = randomUUID();
+    const customer_reference = randomUUID();
+    const replay = (paymentId = payment_id) => reconcileSnapshot(f, { reversals: [], transactions: [{
+      transaction_id, allocation_id, payment_id: paymentId, external_reference: f.ids.invoiceId,
+      request_id, customer_reference, revision: 1, status: 'succeeded', method: 'card',
       amount, net_amount: amount, fee_amount: 0, currency: kind === 'currency' ? 'EUR' : currency,
       created_at: timestamp, updated_at: timestamp, settled_at: timestamp, attempt_id: null, original_transaction_id: null,
       failure_code: null, failure_message: null, return_code: null, return_reason: null,
     }] });
+    await replay();
+    return { f, quote, before, transaction_id, allocation_id, amount, replay };
+  }
+
+  it.each(['currency', 'overpayment', 'balance'] as const)('accepts an identical snapshot after staff resolution of %s', async kind => {
+    const { f, quote, before, transaction_id, replay } = await snapshotHold(kind);
+    const issue = f.db.table('algapay_reconciliation_discrepancies').where({ transaction_id });
+    const { discrepancy_id } = await issue.clone().first();
+    expectUnresolvedEvidence(await quote());
+    await resolveReview(f.tenant, discrepancy_id);
+    const reviewed = success(await quote());
+    if (kind === 'currency') expect(reviewed).toEqual(before);
+    await replay();
+    const row = await issue.clone().first();
+    expect(row).toMatchObject({ discrepancy_id, status: 'resolved' });
+    if (kind === 'currency') {
+      expect(row.history).toMatchObject([
+        { action: 'detected' }, { action: 'staff_resolved', actor_id: row.resolved_by }, { action: 'detected' },
+      ]);
+    }
+    expect(success(await quote())).toEqual(reviewed);
+  });
+
+  it('blocks contradictory history even when an identical snapshot after staff resolution follows it', async () => {
+    const { f, quote, before, transaction_id, replay } = await snapshotHold('currency');
+    const issue = f.db.table('algapay_reconciliation_discrepancies').where({ transaction_id });
+    const { discrepancy_id } = await issue.clone().first();
+    await resolveReview(f.tenant, discrepancy_id);
+    await replay();
+    await replay();
+    expect(success(await quote())).toEqual(before);
+
+    const { history } = await issue.clone().first();
+    const [detection, resolution, repeated] = history;
+    for (const entries of [
+      [detection, { ...resolution, actor_id: randomUUID() }, repeated],
+      [resolution, repeated],
+      [detection, resolution, { ...repeated, action: 'unknown' }],
+      [detection, resolution, { ...repeated, metadata: { ...repeated.metadata, event_id: randomUUID() } }],
+    ]) {
+      await issue.clone().update({ history: JSON.stringify(entries) });
+      expectUnresolvedEvidence(await quote());
+    }
+    await issue.clone().update({ history: JSON.stringify(history) });
+    expect(success(await quote())).toEqual(before);
+
+    await replay(randomUUID());
+    expectUnresolvedEvidence(await quote());
+    await replay();
+    expect(await issue.clone().first()).toMatchObject({ discrepancy_id, status: 'resolved' });
+    expectUnresolvedEvidence(await quote());
+  });
+
+  it.each(['currency', 'overpayment', 'balance'] as const)('requires matching staff resolution for a snapshot %s hold', async kind => {
+    const { f, quote, before, transaction_id, allocation_id, amount } = await snapshotHold(kind);
     const delegation = f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation });
     const { coordination_state } = await delegation.clone().first();
     expect(coordination_state).toMatchObject({
