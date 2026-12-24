@@ -4,7 +4,7 @@
  * narrowed SQL; a contact with no client is hidden from a narrowed subject. Real authorization kernel and real
  * bundle service; only the session seam (withAuth), the DB handle and the coarse RBAC grant are stood in for.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { setContactGroups } from '../../../../test-utils/contactGroups';
@@ -329,6 +329,12 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         { tenant, group_id: ids.groupA, client_id: clients.a, name: `Group a ${mark}` },
         { tenant, group_id: ids.groupC, client_id: clients.c, name: `Group c ${mark}` },
       ]);
+      // Tests run in random order and others list the groups of these clients.
+      onTestFinished(async () => {
+        const groupIds = [ids.groupA, ids.groupC];
+        await db('tickets').where({ tenant }).whereIn('contact_group_id', groupIds).update({ contact_group_id: null });
+        await db('client_portal_visibility_groups').where({ tenant }).whereIn('group_id', groupIds).del();
+      });
       const create = (client_id: string, contact_group_id: string) => {
         const form = new FormData();
         const fields = { title: 'Scoped', description: '', board_id: ids.board, status_id: ids.status, priority_id: ids.priority, client_id, contact_group_id };
