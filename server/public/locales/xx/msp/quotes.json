@@ -866,7 +866,10 @@
       "shape": "⟦Şħȧƥḗ⟧",
       "renderFailed": "⟦Řḗƞḓḗř ƒȧīŀḗḓ.⟧",
       "shapeFailed": "⟦Şħȧƥḗ ƒȧīŀḗḓ.⟧",
-      "shapingFailed": "⟦Şħȧƥīƞɠ ƒȧīŀḗḓ.⟧"
+      "shapingFailed": "⟦Şħȧƥīƞɠ ƒȧīŀḗḓ.⟧",
+      "severities": {
+        "error": "⟦Ḗřřȯř⟧"
+      }
     },
     "tabs": {
       "code": "⟦Ƈȯḓḗ⟧",

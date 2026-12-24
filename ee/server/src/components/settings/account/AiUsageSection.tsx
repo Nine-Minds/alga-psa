@@ -49,6 +49,7 @@ import type {
   AiSubscriptionStatus,
   AiUsageEvent,
 } from '../../../lib/aiGateway/types';
+import { subscriptionStatusLabel } from './subscriptionStatusLabel';
 
 const AI_FEATURES: AiFeature[] = [
   'chat',
@@ -79,7 +80,7 @@ function formatFull(value: number): string {
 
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
 
-// A feature or status this build does not know is still shown, as sent.
+// A feature this build does not know is still shown, as sent.
 function featureLabel(t: TranslateFn, feature: string): string {
   const labels: Partial<Record<string, string>> = {
     chat: t('aiUsage.features.chat', { defaultValue: 'Chat' }),
@@ -92,18 +93,6 @@ function featureLabel(t: TranslateFn, feature: string): string {
     'document-assist': t('aiUsage.features.documentAssist', { defaultValue: 'Document assist' }),
   };
   return labels[feature] ?? feature;
-}
-
-function subscriptionStatusLabel(t: TranslateFn, status: AiSubscriptionStatus): string {
-  const labels: Partial<Record<AiSubscriptionStatus, string>> = {
-    none: t('aiUsage.status.none', { defaultValue: 'None' }),
-    active: t('aiUsage.status.active', { defaultValue: 'Active' }),
-    trialing: t('aiUsage.status.trialing', { defaultValue: 'Trialing' }),
-    past_due: t('aiUsage.status.pastDue', { defaultValue: 'Past due' }),
-    canceled: t('aiUsage.status.canceled', { defaultValue: 'Canceled' }),
-    unpaid: t('aiUsage.status.unpaid', { defaultValue: 'Unpaid' }),
-  };
-  return labels[status] ?? status;
 }
 
 function statusBadgeVariant(

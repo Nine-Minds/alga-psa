@@ -551,7 +551,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                   className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
                   data-automation-id="invoice-designer-preview-shape-diagnostic-item"
                 >
-                  <span className="font-semibold uppercase">{diagnostic.severity}</span>{' '}
+                  <span className="font-semibold uppercase">{t(`designer.workspace.preview.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
                   <span>{diagnostic.message}</span>
                   {diagnostic.code && <span className="text-amber-700"> [{diagnostic.code}]</span>}
                   {diagnostic.path && <span className="text-amber-700"> path: {diagnostic.path}</span>}

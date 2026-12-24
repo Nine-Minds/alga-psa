@@ -16,6 +16,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import ServiceCatalogPicker from '../contracts/ServiceCatalogPicker';
 import { QuoteLineImage } from './QuoteLineImage';
+import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import LocationPicker from '../locations/LocationPicker';
 import LocationAddress from '../locations/LocationAddress';
 import {
@@ -344,21 +345,6 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     [items]
   );
 
-  const formatBillingMethod = (billingMethod?: DraftQuoteItem['billing_method'] | null): string => {
-    switch (billingMethod) {
-      case 'fixed':
-        return t('quoteLineItems.billingMethods.fixed', { defaultValue: 'Fixed' });
-      case 'hourly':
-        return t('quoteLineItems.billingMethods.hourly', { defaultValue: 'Hourly' });
-      case 'usage':
-        return t('quoteLineItems.billingMethods.usage', { defaultValue: 'Usage based' });
-      case 'per_unit':
-        return t('quoteLineItems.billingMethods.perUnit', { defaultValue: 'Per unit' });
-      default:
-        return billingMethod ?? '—';
-    }
-  };
-
   const formatMoney = (minorUnits: number): string => (
     formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
   );
@@ -603,7 +589,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </span>
           ) : (
             <>
-              {formatBillingMethod(item.billing_method)}
+              {quoteBillingMethodLabel(item.billing_method, t) ?? '—'}
               {item.is_recurring && item.billing_frequency ? (
                 <div className="mt-2 text-xs text-muted-foreground">
                   {formatBillingFrequency(item.billing_frequency)}

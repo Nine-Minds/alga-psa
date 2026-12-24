@@ -50,6 +50,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import ReduceLicensesModal from '@ee/components/licensing/ReduceLicensesModal';
 import CancellationFeedbackModal from './CancellationFeedbackModal';
 import AiUsageSection from './AiUsageSection';
+import { subscriptionStatusLabel } from './subscriptionStatusLabel';
 import CoManagedPoolEditor from '@/components/co-managed/CoManagedPoolEditor';
 import { useSession } from 'next-auth/react';
 import { useTier } from 'server/src/context/TierContext';
@@ -905,7 +906,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             <CheckCircle className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="space-y-1">
-            <p className="text-2xl font-bold capitalize">{subscriptionInfo?.status || t('common.unknown')}</p>
+            <p className="text-2xl font-bold">{subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}</p>
             <p className="text-sm text-muted-foreground">{t('summary.status')}</p>
           </div>
         </Card>
@@ -1550,7 +1551,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">{t('subscriptionDetails.subscriptionStatus')}</h3>
               <Badge variant={subscriptionInfo?.status === 'active' ? 'success' : 'default-muted'}>
-                {subscriptionInfo?.status ? subscriptionInfo.status.charAt(0).toUpperCase() + subscriptionInfo.status.slice(1) : t('common.unknown')}
+                {subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}
               </Badge>
             </div>
 

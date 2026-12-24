@@ -1869,7 +1869,14 @@
     "loading": "⟦Ŀȯȧḓīƞɠ ȧŀḗřŧş...⟧",
     "empty": "⟦Ƞȯ ȧƈŧīṽḗ ȧŀḗřŧş⟧",
     "acknowledged": "⟦Ȧƈķƞȯẇŀḗḓɠḗḓ⟧",
-    "ticketCreated": "⟦Ŧīƈķḗŧ ƈřḗȧŧḗḓ⟧"
+    "ticketCreated": "⟦Ŧīƈķḗŧ ƈřḗȧŧḗḓ⟧",
+    "severities": {
+      "critical": "⟦Ƈřīŧīƈȧŀ⟧",
+      "major": "⟦Ḿȧĵȯř⟧",
+      "moderate": "⟦Ḿȯḓḗřȧŧḗ⟧",
+      "minor": "⟦Ḿīƞȯř⟧",
+      "none": "⟦Ƞȯƞḗ⟧"
+    }
   },
   "actions": {
     "print": "⟦Ƥřīƞŧ⟧",

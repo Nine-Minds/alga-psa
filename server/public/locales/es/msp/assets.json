@@ -1869,7 +1869,14 @@
     "loading": "Cargando alertas...",
     "empty": "No hay alertas activas",
     "acknowledged": "Reconocida",
-    "ticketCreated": "Ticket creado"
+    "ticketCreated": "Ticket creado",
+    "severities": {
+      "critical": "Crítica",
+      "major": "Alta",
+      "moderate": "Moderada",
+      "minor": "Baja",
+      "none": "Ninguna"
+    }
   },
   "actions": {
     "print": "Imprimir",

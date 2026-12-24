@@ -1869,7 +1869,14 @@
     "loading": "Loading alerts...",
     "empty": "No active alerts",
     "acknowledged": "Acknowledged",
-    "ticketCreated": "Ticket created"
+    "ticketCreated": "Ticket created",
+    "severities": {
+      "critical": "Critical",
+      "major": "Major",
+      "moderate": "Moderate",
+      "minor": "Minor",
+      "none": "None"
+    }
   },
   "actions": {
     "print": "Print",

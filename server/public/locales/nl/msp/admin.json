@@ -854,7 +854,8 @@
           "pass": "Geslaagd",
           "warn": "Waarschuwing",
           "fail": "Mislukt",
-          "skip": "Overgeslagen"
+          "skip": "Overgeslagen",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Editie, abonnementsniveau en toegangsgereedheid",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "Automatische synchronisatie is ingeschakeld, maar de Temporal-planning is gepauzeerd; er worden geen uitvoeringen gestart.",
           "temporalWorkerUnknown": "Temporal is bereikbaar, maar er zijn geen gegevens over de werkprocessen die de wachtrij bevragen; hun beschikbaarheid kon niet worden bevestigd.",
           "managedTenantConsentMissing": "Microsoft heeft de aanmelding geaccepteerd, maar de lijst met beheerde tenants geweigerd. Een globale beheerder moet toestemming verlenen voor de gevraagde machtigingen."
+        },
+        "connectionStatuses": {
+          "connected": "Verbonden",
+          "disconnected": "Niet verbonden",
+          "validation_failed": "Validatie mislukt"
         }
       }
     }

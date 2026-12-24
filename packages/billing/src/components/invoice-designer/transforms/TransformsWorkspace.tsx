@@ -157,6 +157,25 @@ const parsePredicateValue = (rawValue: string, operator: ComparisonPredicate['op
   return rawValue;
 };
 
+const operationTypeLabel = (type: TemplateTransformOperation['type'], t: TFunction): string => {
+  switch (type) {
+    case 'filter':
+      return t('invoiceDesigner.transforms.operationTypes.filter', { defaultValue: 'Filter' });
+    case 'sort':
+      return t('invoiceDesigner.transforms.operationTypes.sort', { defaultValue: 'Sort' });
+    case 'group':
+      return t('invoiceDesigner.transforms.operationTypes.group', { defaultValue: 'Group' });
+    case 'aggregate':
+      return t('invoiceDesigner.transforms.operationTypes.aggregate', { defaultValue: 'Aggregate' });
+    case 'computed-field':
+      return t('invoiceDesigner.transforms.operationTypes.computedField', { defaultValue: 'Computed field' });
+    case 'totals-compose':
+      return t('invoiceDesigner.transforms.operationTypes.totalsCompose', { defaultValue: 'Totals' });
+    default:
+      return type;
+  }
+};
+
 const describeOperation = (operation: TemplateTransformOperation, t: TFunction): string => {
   switch (operation.type) {
     case 'filter':
@@ -1300,7 +1319,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                           <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                             {index + 1}
                           </span>
-                          <span className="text-sm font-semibold capitalize text-slate-800 dark:text-slate-200">{operation.type}</span>
+                          <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{operationTypeLabel(operation.type, t)}</span>
                         </div>
                         <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{describeOperation(operation, t)}</p>
                       </div>

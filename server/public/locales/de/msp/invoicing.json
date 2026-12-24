@@ -1978,6 +1978,9 @@
           "verification": "Überprüfung fehlgeschlagen.",
           "pipeline": "Vorschau-Pipeline fehlgeschlagen.",
           "shaping": "Formung fehlgeschlagen."
+        },
+        "severities": {
+          "error": "Fehler"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Erweiterte Bedingung",
         "groupBy": "Nach {{field}} gruppieren",
         "readOnly": "In V1 schreibgeschützt beibehalten"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sortierung",
+        "group": "Gruppe",
+        "aggregate": "Aggregation",
+        "computedField": "Berechnetes Feld",
+        "totalsCompose": "Summen"
       },
       "source": {
         "title": "Quelldaten",

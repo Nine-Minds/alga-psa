@@ -1978,6 +1978,9 @@
           "verification": "Falha na verificação.",
           "pipeline": "Falha no pipeline de visualização.",
           "shaping": "Falha na modelagem dos dados."
+        },
+        "severities": {
+          "error": "Erro"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Predicado avançado",
         "groupBy": "Agrupar por {{field}}",
         "readOnly": "Preservado como somente leitura na V1"
+      },
+      "operationTypes": {
+        "filter": "Filtro",
+        "sort": "Ordenação",
+        "group": "Grupo",
+        "aggregate": "Agregação",
+        "computedField": "Campo calculado",
+        "totalsCompose": "Totais"
       },
       "source": {
         "title": "Dados de origem",

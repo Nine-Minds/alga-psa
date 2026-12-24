@@ -1869,7 +1869,14 @@
     "loading": "Waarschuwingen laden...",
     "empty": "Geen actieve waarschuwingen",
     "acknowledged": "Bevestigd",
-    "ticketCreated": "Ticket aangemaakt"
+    "ticketCreated": "Ticket aangemaakt",
+    "severities": {
+      "critical": "Kritiek",
+      "major": "Ernstig",
+      "moderate": "Gemiddeld",
+      "minor": "Laag",
+      "none": "Geen"
+    }
   },
   "actions": {
     "print": "Afdrukken",

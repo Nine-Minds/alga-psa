@@ -65,6 +65,26 @@ function getSeverityClasses(severity: string): string {
 }
 
 /**
+ * Providers normalize into five stored severities; anything else is shown as received.
+ */
+function getSeverityLabel(severity: string, t: TFunction): string {
+  switch (severity?.toUpperCase()) {
+    case 'CRITICAL':
+      return t('alerts.severities.critical', { defaultValue: 'Critical' });
+    case 'MAJOR':
+      return t('alerts.severities.major', { defaultValue: 'Major' });
+    case 'MODERATE':
+      return t('alerts.severities.moderate', { defaultValue: 'Moderate' });
+    case 'MINOR':
+      return t('alerts.severities.minor', { defaultValue: 'Minor' });
+    case 'NONE':
+      return t('alerts.severities.none', { defaultValue: 'None' });
+    default:
+      return severity;
+  }
+}
+
+/**
  * Asset Alerts Section
  */
 export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSectionProps) {
@@ -215,7 +235,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${getSeverityClasses(alert.severity)}`}>
-                          {alert.severity}
+                          {getSeverityLabel(alert.severity, t)}
                         </span>
                         {alert.status === 'acknowledged' && (
                           <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-600">

@@ -1869,7 +1869,14 @@
     "loading": "Caricamento avvisi...",
     "empty": "Nessun avviso attivo",
     "acknowledged": "Confermata",
-    "ticketCreated": "Ticket creato"
+    "ticketCreated": "Ticket creato",
+    "severities": {
+      "critical": "Critica",
+      "major": "Alta",
+      "moderate": "Moderata",
+      "minor": "Bassa",
+      "none": "Nessuna"
+    }
   },
   "actions": {
     "print": "Stampa",

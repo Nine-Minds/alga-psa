@@ -1978,6 +1978,9 @@
           "verification": "Échec de la vérification.",
           "pipeline": "Échec du pipeline de prévisualisation.",
           "shaping": "La mise en forme a échoué."
+        },
+        "severities": {
+          "error": "Erreur"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Prédicat avancé",
         "groupBy": "Regrouper par {{field}}",
         "readOnly": "Conservé en lecture seule dans la V1"
+      },
+      "operationTypes": {
+        "filter": "Filtre",
+        "sort": "Tri",
+        "group": "Groupe",
+        "aggregate": "Agrégation",
+        "computedField": "Champ calculé",
+        "totalsCompose": "Totaux"
       },
       "source": {
         "title": "Données sources",

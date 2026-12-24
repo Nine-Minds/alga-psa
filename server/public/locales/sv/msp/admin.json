@@ -854,7 +854,8 @@
           "pass": "Godkänd",
           "warn": "Varning",
           "fail": "Underkänd",
-          "skip": "Överhoppad"
+          "skip": "Överhoppad",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Utgåva, nivå och åtkomstförutsättningar",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "Automatisk synkronisering är aktiverad, men Temporal-schemat är pausat. Inga körningar startas.",
           "temporalWorkerUnknown": "Temporal går att nå, men uppgifter om arbetsprocessernas avsökning saknas. Det gick inte att bekräfta att arbetsprocesser är tillgängliga.",
           "managedTenantConsentMissing": "Microsoft accepterade inloggningen men nekade åtkomst till listan över hanterade klientorganisationer. En global administratör måste ge administratörssamtycke för de begärda behörigheterna."
+        },
+        "connectionStatuses": {
+          "connected": "Ansluten",
+          "disconnected": "Frånkopplad",
+          "validation_failed": "Valideringen misslyckades"
         }
       }
     }

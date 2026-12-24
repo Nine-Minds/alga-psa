@@ -2630,6 +2630,7 @@
       "SHA-256",
       "Imports",
       "Exports",
+      "Filter",
       "SKU: {{sku}}",
       "Pool",
       "Provider",

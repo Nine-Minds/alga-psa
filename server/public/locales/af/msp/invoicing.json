@@ -1978,6 +1978,9 @@
           "verification": "Verifikasie het misluk.",
           "pipeline": "Die voorskouproses het misluk.",
           "shaping": "Datavoorbereiding het misluk."
+        },
+        "severities": {
+          "error": "Fout"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Gevorderde voorwaarde",
         "groupBy": "Groepeer volgens {{field}}",
         "readOnly": "As leesalleen in V1 behou"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sortering",
+        "group": "Groep",
+        "aggregate": "Aggregasie",
+        "computedField": "Berekende veld",
+        "totalsCompose": "Totale"
       },
       "source": {
         "title": "Brondata",

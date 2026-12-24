@@ -872,7 +872,10 @@
       "shape": "Kształt",
       "renderFailed": "Renderowanie nie powiodło się.",
       "shapeFailed": "Kształtowanie nie powiodło się.",
-      "shapingFailed": "Kształtowanie nie powiodło się."
+      "shapingFailed": "Kształtowanie nie powiodło się.",
+      "severities": {
+        "error": "Błąd"
+      }
     },
     "tabs": {
       "code": "Kod",

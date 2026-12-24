@@ -1978,6 +1978,9 @@
           "verification": "⟦Ṽḗřīƒīƈȧŧīȯƞ ƒȧīŀḗḓ.⟧",
           "pipeline": "⟦Ƥřḗṽīḗẇ ƥīƥḗŀīƞḗ ƒȧīŀḗḓ.⟧",
           "shaping": "⟦Şħȧƥīƞɠ ƒȧīŀḗḓ.⟧"
+        },
+        "severities": {
+          "error": "⟦Ḗřřȯř⟧"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "⟦Ȧḓṽȧƞƈḗḓ ƥřḗḓīƈȧŧḗ⟧",
         "groupBy": "⟦Ɠřȯŭƥ ƀẏ {{field}}⟧",
         "readOnly": "⟦Ƥřḗşḗřṽḗḓ řḗȧḓ-ȯƞŀẏ īƞ Ṽ1⟧"
+      },
+      "operationTypes": {
+        "filter": "⟦Ƒīŀŧḗř⟧",
+        "sort": "⟦Şȯřŧ⟧",
+        "group": "⟦Ɠřȯŭƥ⟧",
+        "aggregate": "⟦Ȧɠɠřḗɠȧŧḗ⟧",
+        "computedField": "⟦Ƈȯḿƥŭŧḗḓ ƒīḗŀḓ⟧",
+        "totalsCompose": "⟦Ŧȯŧȧŀş⟧"
       },
       "source": {
         "title": "⟦Şȯŭřƈḗ ḓȧŧȧ⟧",

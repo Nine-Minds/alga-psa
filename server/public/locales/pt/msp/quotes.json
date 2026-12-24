@@ -866,7 +866,10 @@
       "shape": "Forma",
       "renderFailed": "Falha na renderização.",
       "shapeFailed": "A forma falhou.",
-      "shapingFailed": "A modelagem falhou."
+      "shapingFailed": "A modelagem falhou.",
+      "severities": {
+        "error": "Erro"
+      }
     },
     "tabs": {
       "code": "Código",

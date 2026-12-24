@@ -866,7 +866,10 @@
       "shape": "Berei data voor",
       "renderFailed": "Die inhoud kon nie weergegee word nie.",
       "shapeFailed": "Datavoorbereiding het misluk.",
-      "shapingFailed": "Datavoorbereiding het misluk."
+      "shapingFailed": "Datavoorbereiding het misluk.",
+      "severities": {
+        "error": "Fout"
+      }
     },
     "tabs": {
       "code": "Kode",

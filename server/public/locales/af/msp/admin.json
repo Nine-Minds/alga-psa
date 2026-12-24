@@ -854,7 +854,8 @@
           "pass": "Geslaag",
           "warn": "Waarskuwing",
           "fail": "Misluk",
-          "skip": "Oorgeslaan"
+          "skip": "Oorgeslaan",
+          "info": "Inligting"
         },
         "steps": {
           "edition_tier_rbac": "Uitgawe, vlak en gereedheid vir toegang",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "Outomatiese sinchronisasie is geaktiveer, maar die Temporal-skedule is onderbreek. Geen sinchronisasie sal begin nie.",
           "temporalWorkerUnknown": "Temporal is bereikbaar, maar daar is geen inligting oor werkprosesse wat die waglys nagaan nie. Die beskikbaarheid van werkprosesse kon dus nie bevestig word nie.",
           "managedTenantConsentMissing": "Microsoft het die aanmelding aanvaar, maar toegang tot die lys van bestuurde huurders geweier. Iemand met die rol “Global Administrator” moet administrateurstoestemming vir die aangevraagde toegangsregte verleen."
+        },
+        "connectionStatuses": {
+          "connected": "Gekoppel",
+          "disconnected": "Ontkoppel",
+          "validation_failed": "Validering het misluk"
         }
       }
     }

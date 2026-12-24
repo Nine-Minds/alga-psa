@@ -1869,7 +1869,14 @@
     "loading": "Läser in larm …",
     "empty": "Inga aktiva larm",
     "acknowledged": "Bekräftat",
-    "ticketCreated": "Ärende skapat"
+    "ticketCreated": "Ärende skapat",
+    "severities": {
+      "critical": "Kritisk",
+      "major": "Allvarlig",
+      "moderate": "Måttlig",
+      "minor": "Mindre allvarlig",
+      "none": "Ingen"
+    }
   },
   "actions": {
     "print": "Skriv ut",

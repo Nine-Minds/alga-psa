@@ -866,7 +866,10 @@
       "shape": "Vorm",
       "renderFailed": "Renderen mislukt.",
       "shapeFailed": "Shape mislukt.",
-      "shapingFailed": "Shaping mislukt."
+      "shapingFailed": "Shaping mislukt.",
+      "severities": {
+        "error": "Fout"
+      }
     },
     "tabs": {
       "code": "Code",

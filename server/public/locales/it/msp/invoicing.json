@@ -1978,6 +1978,9 @@
           "verification": "Verifica non riuscita.",
           "pipeline": "La pipeline di anteprima non è riuscita.",
           "shaping": "Shaping non riuscito."
+        },
+        "severities": {
+          "error": "Errore"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Predicato avanzato",
         "groupBy": "Raggruppa per {{field}}",
         "readOnly": "Mantenuto in sola lettura nella V1"
+      },
+      "operationTypes": {
+        "filter": "Filtro",
+        "sort": "Ordinamento",
+        "group": "Gruppo",
+        "aggregate": "Aggregazione",
+        "computedField": "Campo calcolato",
+        "totalsCompose": "Totali"
       },
       "source": {
         "title": "Dati di origine",

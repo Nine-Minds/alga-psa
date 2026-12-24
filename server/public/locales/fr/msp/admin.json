@@ -854,7 +854,8 @@
           "pass": "Réussi",
           "warn": "Avertissement",
           "fail": "Échec",
-          "skip": "Ignoré"
+          "skip": "Ignoré",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Édition, niveau et disponibilité de l’accès",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "La synchronisation automatique est activée, mais la planification Temporal est suspendue ; aucune exécution ne sera lancée.",
           "temporalWorkerUnknown": "Temporal est accessible, mais aucune donnée sur les processus interrogeant la file n’est disponible ; leur disponibilité n’a pas pu être confirmée.",
           "managedTenantConsentMissing": "Microsoft a accepté la connexion, mais a refusé la liste des locataires gérés. Un administrateur général doit consentir aux autorisations demandées."
+        },
+        "connectionStatuses": {
+          "connected": "Connecté",
+          "disconnected": "Déconnecté",
+          "validation_failed": "Échec de la validation"
         }
       }
     }

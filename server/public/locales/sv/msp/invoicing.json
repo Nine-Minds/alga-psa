@@ -1978,6 +1978,9 @@
           "verification": "Verifieringen misslyckades.",
           "pipeline": "Förhandsgranskningsprocessen misslyckades.",
           "shaping": "Dataformningen misslyckades."
+        },
+        "severities": {
+          "error": "Fel"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Avancerat predikat",
         "groupBy": "Gruppera efter {{field}}",
         "readOnly": "Bevaras skrivskyddad i V1"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sortering",
+        "group": "Gruppering",
+        "aggregate": "Aggregering",
+        "computedField": "Beräknat fält",
+        "totalsCompose": "Summor"
       },
       "source": {
         "title": "Källdata",

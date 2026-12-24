@@ -854,7 +854,8 @@
           "pass": "Aprovado",
           "warn": "Aviso",
           "fail": "Falha",
-          "skip": "Ignorado"
+          "skip": "Ignorado",
+          "info": "Informações"
         },
         "steps": {
           "edition_tier_rbac": "Edição, nível e prontidão de acesso",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "A sincronização automática está habilitada, mas o agendamento do Temporal está pausado; nenhuma execução será iniciada.",
           "temporalWorkerUnknown": "O Temporal está acessível, mas não há dados sobre os processos que consultam a fila; não foi possível confirmar sua disponibilidade.",
           "managedTenantConsentMissing": "A Microsoft aceitou a entrada, mas recusou a lista de locatários gerenciados. Um administrador global deve conceder consentimento para as permissões solicitadas."
+        },
+        "connectionStatuses": {
+          "connected": "Conectado",
+          "disconnected": "Desconectado",
+          "validation_failed": "Falha na validação"
         }
       }
     }

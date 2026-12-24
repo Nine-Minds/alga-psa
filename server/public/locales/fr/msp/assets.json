@@ -1869,7 +1869,14 @@
     "loading": "Chargement des alertes...",
     "empty": "Aucune alerte active",
     "acknowledged": "Acquittée",
-    "ticketCreated": "Ticket créé"
+    "ticketCreated": "Ticket créé",
+    "severities": {
+      "critical": "Critique",
+      "major": "Majeure",
+      "moderate": "Modérée",
+      "minor": "Mineure",
+      "none": "Aucune"
+    }
   },
   "actions": {
     "print": "Imprimer",

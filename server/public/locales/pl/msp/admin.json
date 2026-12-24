@@ -856,7 +856,8 @@
           "pass": "Powodzenie",
           "warn": "Ostrzeżenie",
           "fail": "Niepowodzenie",
-          "skip": "Pominięto"
+          "skip": "Pominięto",
+          "info": "Informacja"
         },
         "steps": {
           "edition_tier_rbac": "Edycja, poziom i gotowość dostępu",
@@ -1002,6 +1003,11 @@
           "schedulePaused": "Automatyczna synchronizacja jest włączona, ale harmonogram Temporal jest wstrzymany; żadne wykonania się nie rozpoczną.",
           "temporalWorkerUnknown": "Temporal jest dostępny, ale brak danych o procesach odpytujących kolejkę; nie udało się potwierdzić ich dostępności.",
           "managedTenantConsentMissing": "Microsoft zaakceptował logowanie, ale odmówił dostępu do listy zarządzanych organizacji. Administrator globalny musi wyrazić zgodę na żądane uprawnienia."
+        },
+        "connectionStatuses": {
+          "connected": "Połączono",
+          "disconnected": "Rozłączono",
+          "validation_failed": "Walidacja nie powiodła się"
         }
       }
     }

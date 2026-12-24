@@ -854,7 +854,8 @@
           "pass": "Pass",
           "warn": "Warn",
           "fail": "Fail",
-          "skip": "Skip"
+          "skip": "Skip",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Edition, tier, and access readiness",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "Automatic sync is enabled but the Temporal schedule is paused; no runs will fire.",
           "temporalWorkerUnknown": "Temporal is reachable but worker poller evidence is unavailable; worker availability could not be confirmed.",
           "managedTenantConsentMissing": "Microsoft accepted the sign-in but refused the managed tenant list. A Global Administrator must grant admin consent for the requested permissions."
+        },
+        "connectionStatuses": {
+          "connected": "Connected",
+          "disconnected": "Disconnected",
+          "validation_failed": "Validation failed"
         }
       }
     }

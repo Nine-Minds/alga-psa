@@ -866,7 +866,10 @@
       "shape": "Forma",
       "renderFailed": "Rendering non riuscito.",
       "shapeFailed": "Shaping non riuscito.",
-      "shapingFailed": "Shaping non riuscito."
+      "shapingFailed": "Shaping non riuscito.",
+      "severities": {
+        "error": "Errore"
+      }
     },
     "tabs": {
       "code": "Codice",

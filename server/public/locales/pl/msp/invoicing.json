@@ -2032,6 +2032,9 @@
           "verification": "Weryfikacja nie powiodła się.",
           "pipeline": "Potok podglądu nie powiódł się.",
           "shaping": "Kształtowanie nie powiodło się."
+        },
+        "severities": {
+          "error": "Błąd"
         }
       },
       "tabs": {
@@ -3330,6 +3333,14 @@
         "advancedPredicate": "Predykat zaawansowany",
         "groupBy": "Grupuj według {{field}}",
         "readOnly": "Zachowane jako tylko do odczytu w wersji V1"
+      },
+      "operationTypes": {
+        "filter": "Filtr",
+        "sort": "Sortowanie",
+        "group": "Grupa",
+        "aggregate": "Agregacja",
+        "computedField": "Pole obliczane",
+        "totalsCompose": "Sumy"
       },
       "source": {
         "title": "Dane źródłowe",

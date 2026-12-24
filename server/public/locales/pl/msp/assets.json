@@ -1871,7 +1871,14 @@
     "loading": "Ładowanie alertów...",
     "empty": "Brak aktywnych alertów",
     "acknowledged": "Potwierdzony",
-    "ticketCreated": "Utworzono zgłoszenie"
+    "ticketCreated": "Utworzono zgłoszenie",
+    "severities": {
+      "critical": "Krytyczny",
+      "major": "Wysoki",
+      "moderate": "Średni",
+      "minor": "Niski",
+      "none": "Brak"
+    }
   },
   "actions": {
     "print": "Drukuj",

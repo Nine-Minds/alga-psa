@@ -1978,6 +1978,9 @@
           "verification": "Verificatie mislukt.",
           "pipeline": "Preview-pipeline is mislukt.",
           "shaping": "Vormgeven van gegevens mislukt."
+        },
+        "severities": {
+          "error": "Fout"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Geavanceerd predicaat",
         "groupBy": "Groeperen op {{field}}",
         "readOnly": "In V1 alleen-lezen behouden"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sortering",
+        "group": "Groep",
+        "aggregate": "Aggregatie",
+        "computedField": "Berekend veld",
+        "totalsCompose": "Totalen"
       },
       "source": {
         "title": "Brongegevens",

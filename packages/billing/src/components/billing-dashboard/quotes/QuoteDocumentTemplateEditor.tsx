@@ -851,7 +851,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                           key={`${diagnostic.raw}-${index}`}
                           className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
                         >
-                          <span className="font-semibold uppercase">{diagnostic.severity}</span>{' '}
+                          <span className="font-semibold uppercase">{t(`templateEditor.pipeline.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
                           <span>{diagnostic.message}</span>
                         </li>
                       ))}

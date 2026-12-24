@@ -866,7 +866,10 @@
       "shape": "Forma",
       "renderFailed": "Error de renderizado.",
       "shapeFailed": "Error al dar forma a los datos.",
-      "shapingFailed": "Error al dar forma a los datos."
+      "shapingFailed": "Error al dar forma a los datos.",
+      "severities": {
+        "error": "Error"
+      }
     },
     "tabs": {
       "code": "Código",

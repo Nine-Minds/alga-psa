@@ -1978,6 +1978,9 @@
           "verification": "Verification failed.",
           "pipeline": "Preview pipeline failed.",
           "shaping": "Shaping failed."
+        },
+        "severities": {
+          "error": "Error"
         }
       },
       "tabs": {
@@ -3276,6 +3279,14 @@
         "advancedPredicate": "Advanced predicate",
         "groupBy": "Group by {{field}}",
         "readOnly": "Preserved read-only in V1"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sort",
+        "group": "Group",
+        "aggregate": "Aggregate",
+        "computedField": "Computed field",
+        "totalsCompose": "Totals"
       },
       "source": {
         "title": "Source data",

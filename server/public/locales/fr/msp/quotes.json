@@ -866,7 +866,10 @@
       "shape": "Forme",
       "renderFailed": "Échec du rendu.",
       "shapeFailed": "Échec de la mise en forme.",
-      "shapingFailed": "La mise en forme a échoué."
+      "shapingFailed": "La mise en forme a échoué.",
+      "severities": {
+        "error": "Erreur"
+      }
     },
     "tabs": {
       "code": "Code",

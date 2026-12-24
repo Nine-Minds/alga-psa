@@ -866,7 +866,10 @@
       "shape": "Forma data",
       "renderFailed": "Renderingen misslyckades.",
       "shapeFailed": "Dataformningen misslyckades.",
-      "shapingFailed": "Dataformningen misslyckades."
+      "shapingFailed": "Dataformningen misslyckades.",
+      "severities": {
+        "error": "Fel"
+      }
     },
     "tabs": {
       "code": "Kod",

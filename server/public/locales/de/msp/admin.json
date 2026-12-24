@@ -854,7 +854,8 @@
           "pass": "Bestanden",
           "warn": "Warnung",
           "fail": "Fehlgeschlagen",
-          "skip": "Übersprungen"
+          "skip": "Übersprungen",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Edition, Tarif und Zugriffsbereitschaft",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "Die automatische Synchronisierung ist aktiviert, aber der Temporal-Zeitplan ist pausiert; es werden keine Läufe gestartet.",
           "temporalWorkerUnknown": "Temporal ist erreichbar, aber es fehlen Nachweise über abfragende Worker; deren Verfügbarkeit konnte nicht bestätigt werden.",
           "managedTenantConsentMissing": "Microsoft hat die Anmeldung akzeptiert, aber die Liste verwalteter Mandanten verweigert. Ein globaler Administrator muss den angeforderten Berechtigungen zustimmen."
+        },
+        "connectionStatuses": {
+          "connected": "Verbunden",
+          "disconnected": "Getrennt",
+          "validation_failed": "Validierung fehlgeschlagen"
         }
       }
     }

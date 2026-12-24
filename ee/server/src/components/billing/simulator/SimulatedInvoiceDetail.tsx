@@ -3,6 +3,7 @@
 import React from "react";
 import { cn } from "@alga-psa/ui/lib/utils";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { useFormatInvoiceStatus } from "@alga-psa/ui/hooks/useInvoiceEnumOptions";
 import type {
   SimulatedInvoiceLine,
   SimulatedPeriod,
@@ -36,6 +37,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
 }) => {
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency, formatDate } = useFormatters();
+  const formatInvoiceStatus = useFormatInvoiceStatus();
 
   const money = (cents: number) => formatCurrency(cents / 100, currencyCode);
   // A recurring charge's quantity is its billed period; it arrives as structure so
@@ -293,7 +295,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 })}
               </div>
               <div className="text-[10px] text-[rgb(var(--color-text-400))]">
-                {actualInvoice.status}
+                {formatInvoiceStatus(actualInvoice.status)}
               </div>
             </div>
             <div className="text-right font-mono text-sm font-semibold text-[rgb(var(--color-text-900))]">

@@ -2015,6 +2015,9 @@
           "verification": "Error de verificación.",
           "pipeline": "Error en la canalización de vista previa.",
           "shaping": "Error al dar forma a los datos."
+        },
+        "severities": {
+          "error": "Error"
         }
       },
       "tabs": {
@@ -3313,6 +3316,14 @@
         "advancedPredicate": "Predicado avanzado",
         "groupBy": "Agrupar por {{field}}",
         "readOnly": "Conservado como solo lectura en V1"
+      },
+      "operationTypes": {
+        "filter": "Filtro",
+        "sort": "Orden",
+        "group": "Grupo",
+        "aggregate": "Agregación",
+        "computedField": "Campo calculado",
+        "totalsCompose": "Totales"
       },
       "source": {
         "title": "Datos de origen",

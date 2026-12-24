@@ -1869,7 +1869,14 @@
     "loading": "Laai tans waarskuwings…",
     "empty": "Geen aktiewe waarskuwings nie",
     "acknowledged": "Erken",
-    "ticketCreated": "Ondersteuningskaartjie geskep"
+    "ticketCreated": "Ondersteuningskaartjie geskep",
+    "severities": {
+      "critical": "Kritiek",
+      "major": "Ernstig",
+      "moderate": "Matig",
+      "minor": "Gering",
+      "none": "Geen"
+    }
   },
   "actions": {
     "print": "Druk",

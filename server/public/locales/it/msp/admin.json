@@ -854,7 +854,8 @@
           "pass": "Superato",
           "warn": "Avviso",
           "fail": "Non riuscito",
-          "skip": "Ignorato"
+          "skip": "Ignorato",
+          "info": "Informazioni"
         },
         "steps": {
           "edition_tier_rbac": "Edizione, livello e disponibilità dell’accesso",
@@ -1000,6 +1001,11 @@
           "schedulePaused": "La sincronizzazione automatica è abilitata, ma la pianificazione Temporal è in pausa; non verranno avviate esecuzioni.",
           "temporalWorkerUnknown": "Temporal è raggiungibile, ma non sono disponibili dati sui processi che interrogano la coda; la loro disponibilità non è stata confermata.",
           "managedTenantConsentMissing": "Microsoft ha accettato l’accesso, ma ha rifiutato l’elenco dei tenant gestiti. Un amministratore globale deve concedere il consenso per le autorizzazioni richieste."
+        },
+        "connectionStatuses": {
+          "connected": "Connesso",
+          "disconnected": "Disconnesso",
+          "validation_failed": "Convalida non riuscita"
         }
       }
     }

@@ -1869,7 +1869,14 @@
     "loading": "Alarme werden geladen...",
     "empty": "Keine aktiven Alarme",
     "acknowledged": "Bestätigt",
-    "ticketCreated": "Ticket erstellt"
+    "ticketCreated": "Ticket erstellt",
+    "severities": {
+      "critical": "Kritisch",
+      "major": "Schwerwiegend",
+      "moderate": "Mittel",
+      "minor": "Gering",
+      "none": "Keiner"
+    }
   },
   "actions": {
     "print": "Drucken",
