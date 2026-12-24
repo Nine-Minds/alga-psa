@@ -105,7 +105,7 @@ const stringDraft = (content: string): PartialBlock[] => [{ type: 'paragraph', c
 const inlineDraft = (text: string): PartialBlock[] => [{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }];
 const allAudiences = ['requester', 'shared_it', 'organization_private'] satisfies ComposerAudience[];
 
-function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAudiences) {
+function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAudiences, activeTab = 'all-comments') {
   const handle = createRef<TicketComposerHandle>();
   const onContent = vi.fn<(content: PartialBlock[]) => void>();
   const onSubmit = vi.fn(async () => false);
@@ -139,7 +139,7 @@ function setup(host: typeof hosts[number], audiences: ComposerAudience[] = allAu
                 ticket={{ ticket_id: 'ticket-1' } as ITicket}
                 documents={[]}
                 currentUser={{ id: 'user-1' }}
-                activeTab="all-comments"
+                activeTab={activeTab}
                 onTabChange={vi.fn()}
                 onEdit={vi.fn()}
                 onSave={vi.fn()}
@@ -234,7 +234,11 @@ describe.each(hosts)('$name composer prefill', (host) => {
 
   it.each(['closed', 'mounted'])('keeps a string prefill in sync when %s', async (initialState) => {
     const composer = setup(host);
-    if (initialState === 'mounted') await composer.open();
+    if (initialState === 'mounted') {
+      await composer.open();
+      expect(composer.editor().textContent?.trim()).toBe('');
+      expect(composer.handle.current!.hasContent()).toBe(false);
+    }
 
     expect(composer.prefill({ content: stringDraft('  Draft with spacing  '), audience: 'requester' })).toEqual({ ok: true });
     await waitFor(() => expect(composer.editor()?.textContent).toBe('  Draft with spacing  '));
@@ -360,6 +364,52 @@ describe.each(hosts)('$name composer prefill', (host) => {
     expect(composer.handle.current!.hasContent()).toBe(false);
   });
 
+  it.each([false, true])('protects an ordinary nested-only draft (deeper nesting: %s)', async (deep) => {
+    const composer = setup(host);
+    await composer.open();
+    fireEvent.change(composer.audience(), { target: { value: 'requester' } });
+    fireEvent.click(composer.resolution());
+
+    const editor = getEditor()!;
+    const text = stringDraft('Ordinary nested text');
+    act(() => {
+      editor.updateBlock(editor.document[0].id, {
+        content: [],
+        children: deep ? [{ type: 'paragraph', content: [], children: text }] : text,
+      });
+    });
+    expect(composer.editor()).toHaveTextContent('Ordinary nested text');
+    expect(composer.onContent).toHaveBeenLastCalledWith(DEFAULT_BLOCK);
+    expect(composer.handle.current!.hasContent()).toBe(false);
+    const originalDocument = structuredClone(editor.document);
+    const destination: TicketComposerPrefill = {
+      content: inlineDraft('Authorized replacement'),
+      audience: 'shared_it',
+      resolution: false,
+    };
+
+    expect(composer.prefill(destination)).toEqual({ ok: false, reason: 'dirty' });
+    expect(editor.document).toEqual(originalDocument);
+    expect(composer.editor()).toHaveTextContent('Ordinary nested text');
+    expect(composer.audience().value).toBe('requester');
+    expect(composer.resolution()).toHaveAttribute('data-state', 'checked');
+    expect(composer.onContent).toHaveBeenLastCalledWith(DEFAULT_BLOCK);
+
+    expect(composer.prefill(destination, { replace: true })).toEqual({ ok: true });
+    expect(editor.document).toMatchObject([
+      { ...destination.content[0], children: [] },
+      { type: 'paragraph', content: [], children: [] },
+    ]);
+    expect(composer.editor()).toHaveTextContent('Authorized replacement');
+    expect(composer.onContent).toHaveBeenLastCalledWith(destination.content);
+    expect(composer.audience().value).toBe('shared_it');
+    expect(composer.resolution()).toHaveAttribute('data-state', 'unchecked');
+    fireEvent.click(composer.send());
+    await waitFor(() => expect(composer.onSubmit).toHaveBeenCalledExactlyOnceWith(
+      true, false, null, undefined, null, undefined, 'shared_it',
+    ));
+  });
+
   it('preserves rich blocks and a trailing parent with nested text on mount and replacement', async () => {
     const composer = setup(host);
     const richBlocks: PartialBlock[] = [
@@ -397,3 +447,69 @@ describe.each(hosts)('$name composer prefill', (host) => {
     expectRichEditor();
   });
 });
+
+describe('Classic prefill resolution', () => {
+  it.each([
+    { tab: 'all-comments', normal: false },
+    { tab: 'resolution', normal: true },
+  ])('matches normal opening on $tab, including after cancelling with the opposite toggle', async ({ tab, normal }) => {
+    const composer = setup(hosts[0], allAudiences, tab);
+    await composer.open();
+    expect(composer.resolution()).toHaveAttribute('data-state', normal ? 'checked' : 'unchecked');
+    expect(Array.from(composer.audience().options, (option) => option.value)).toEqual(
+      ['', ...allAudiences.filter((audience) => !normal || audience !== 'shared_it')],
+    );
+    fireEvent.click(composer.resolution());
+    expect(composer.resolution()).toHaveAttribute('data-state', normal ? 'unchecked' : 'checked');
+    await act(async () => { fireEvent.click(composer.cancel()); });
+    expect(composer.handle.current!.isOpen()).toBe(false);
+    await expectClassicResolutionPrefill(composer, normal);
+  });
+
+  it.each([
+    { tab: 'all-comments', expected: false },
+    { tab: 'resolution', expected: true },
+    { tab: 'all-comments', explicit: true, expected: true },
+    { tab: 'resolution', explicit: false, expected: false },
+    { tab: 'all-comments', openToggle: true, expected: true },
+    { tab: 'resolution', openToggle: false, expected: false },
+  ])('applies resolution $expected on $tab (explicit: $explicit, open toggle: $openToggle)', async ({
+    tab, explicit, openToggle, expected,
+  }) => {
+    const composer = setup(hosts[0], allAudiences, tab);
+    if (openToggle !== undefined) {
+      await composer.open();
+      fireEvent.click(composer.resolution());
+      expect(composer.resolution()).toHaveAttribute('data-state', openToggle ? 'checked' : 'unchecked');
+    }
+    await expectClassicResolutionPrefill(composer, expected, explicit);
+  });
+});
+
+async function expectClassicResolutionPrefill(composer: ReturnType<typeof setup>, resolution: boolean, explicit?: boolean) {
+  const content = inlineDraft('Classic prefill');
+  expect(composer.prefill({ content, audience: 'shared_it', ...(explicit !== undefined && { resolution: explicit }) }))
+    .toEqual({ ok: true });
+  await waitFor(() => expect(composer.editor()).toHaveTextContent('Classic prefill'));
+  expect(composer.resolution()).toHaveAttribute('data-state', resolution ? 'checked' : 'unchecked');
+  expect(Array.from(composer.audience().options, (option) => option.value)).toEqual(
+    ['', ...allAudiences.filter((audience) => !resolution || audience !== 'shared_it')],
+  );
+  expect(composer.audience().value).toBe(resolution ? '' : 'shared_it');
+  const shortcut = { key: 'Enter', code: 'Enter', ctrlKey: true };
+  if (resolution) {
+    expect(composer.send()).toBeDisabled();
+    fireEvent.keyDown(composer.editor(), shortcut);
+    expect(composer.onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(composer.audience(), { target: { value: 'requester' } });
+  }
+  expect(composer.send()).toBeEnabled();
+  if (resolution) {
+    fireEvent.keyDown(composer.editor(), shortcut);
+  } else {
+    fireEvent.click(composer.send());
+  }
+  await waitFor(() => expect(composer.onSubmit).toHaveBeenCalledExactlyOnceWith(
+    !resolution, resolution, null, undefined, null, undefined, resolution ? 'requester' : 'shared_it',
+  ));
+}

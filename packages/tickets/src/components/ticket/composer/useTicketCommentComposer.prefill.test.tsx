@@ -68,6 +68,19 @@ describe('composer prefill handle', () => {
     expect(result.current.composer.isOpen).toBe(false);
   });
 
+  it('checks read-only before inspecting untracked content in the mounted editor', () => {
+    const { result, rerender, editor, onContentChange } = setup({ withEditor: true, readOnly: true });
+    editor.document = [{ id: 'parent', type: 'paragraph', content: [], children: text('untracked draft') }];
+    const destination = { content: text('replacement'), resolution: true };
+    expect(result.current.guard.hasContent).toBe(false);
+    expect(result.current.handle.prefill(destination)).toEqual({ ok: false, reason: 'read-only' });
+    rerender({ readOnly: false });
+    expect(result.current.handle.prefill(destination)).toEqual({ ok: false, reason: 'dirty' });
+    expect(editor.replaceBlocks).not.toHaveBeenCalled();
+    expect(onContentChange).not.toHaveBeenCalled();
+    expect(result.current.composer.isResolution).toBe(false);
+  });
+
   it('preserves the existing draft and audience if the screen becomes read-only', () => {
     const { result, rerender, onContentChange } = setup({
       configuredAudiences: ['requester', 'shared_it'], audienceSelectable: true,

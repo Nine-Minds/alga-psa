@@ -199,6 +199,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const configuredAudiences = useComposerAudiences();
   const useAudienceComposer = configuredAudiences != null && !hideInternalTab;
   const showEmailRecipients = allowEmailRecipients && !hideInternalTab;
+  const resolutionOnOpen = activeTab === RESOLUTION_TAB_ID;
   // The composer opens into the sticky slot the reader clicked and never moves mid-draft; when it opens
   // without an audience select, visibility is seeded from the active tab.
   const seedComposerVisibility = useCallback(
@@ -275,7 +276,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   // Lets a caller put text into the composer (see `useComposerPrefill`); unset hosts are unaffected.
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
   const { handle: composerPrefill, onEditorContentChange } = useComposerPrefill({
-    composer, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
+    composer, readOnly, hasContent: composeHasContent, resolutionOnOpen,
+    editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
 
@@ -339,7 +341,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   }, []);
 
   const handleAddCommentClick = (placement: 'top' | 'bottom' = 'top') => {
-    setIsResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    setIsResolutionToggle(resolutionOnOpen);
     composer.open(placement);
   };
   const handleSubmitComment = async () => {
@@ -401,10 +403,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       if (!hideInternalTab && !useAudienceComposer) {
         setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
       }
-      setIsResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      setIsResolutionToggle(resolutionOnOpen);
     }
     previousComposerTab.current = activeTab;
-  }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer]);
+  }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer, resolutionOnOpen]);
 
   // Reset close-status selection when leaving resolution mode or closing the editor.
   useEffect(() => {

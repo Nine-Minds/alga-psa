@@ -1,9 +1,14 @@
-import type { PartialBlock } from '@blocknote/core';
+export interface EditorContentBlock {
+  type?: string;
+  content?: unknown;
+  props?: Record<string, unknown>;
+  children?: readonly EditorContentBlock[];
+}
 
 // LEVERAGE: pattern block-has-content — TextEditor.tsx (blockHasContent) and RichTextViewer.tsx (hasContent) answer the same "is this block non-empty" question; kept dependency-free here so dirty-state checks do not import the whole editor
 const MEDIA_BLOCK_TYPES = new Set(['image', 'video', 'audio', 'file']);
 
-function blockHasContent(block: PartialBlock): boolean {
+function blockHasContent(block: EditorContentBlock): boolean {
   if (Array.isArray(block.content)) {
     const hasInline = (block.content as Array<{ type?: string; text?: unknown }>).some((item) =>
       item?.type === 'text' && typeof item.text === 'string' ? item.text.trim() !== '' : true,
@@ -17,7 +22,7 @@ function blockHasContent(block: PartialBlock): boolean {
   }
 
   if (typeof block.type === 'string' && MEDIA_BLOCK_TYPES.has(block.type)) {
-    const props = block.props as Record<string, unknown> | undefined;
+    const props = block.props;
     if (props?.url || props?.name) {
       return true;
     }
@@ -31,6 +36,6 @@ function blockHasContent(block: PartialBlock): boolean {
  * non-blank text, a mention, a table, or an uploaded media block. Blank
  * placeholder paragraphs do not count.
  */
-export function hasEditorContent(blocks: PartialBlock[] | null | undefined): boolean {
+export function hasEditorContent(blocks: readonly EditorContentBlock[] | null | undefined): boolean {
   return Boolean(blocks?.some(blockHasContent));
 }

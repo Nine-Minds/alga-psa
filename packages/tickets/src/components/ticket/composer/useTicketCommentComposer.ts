@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
-import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
+import { hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/hasEditorContent';
 import { audienceIsInternal, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
 import { useCommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
@@ -190,7 +190,7 @@ export interface TicketComposerHandle {
 
 /** The slice of BlockNote's editor a prefill needs; keeps this file free of editor internals. */
 export interface PrefillEditor {
-  document: ReadonlyArray<{ id: string }>;
+  document: readonly (EditorContentBlock & { id: string })[];
   replaceBlocks(blocksToRemove: string[], blocksToInsert: PartialBlock[]): void;
 }
 
@@ -200,6 +200,8 @@ export interface ComposerPrefillParams {
   readOnly: boolean;
   /** The guard's tracked state: whether the editor holds typed text. */
   hasContent: boolean;
+  /** The host's normal resolution default when opening a closed composer, if it has one. */
+  resolutionOnOpen?: boolean;
   editorRef: MutableRefObject<PrefillEditor | null>;
   /** Forward content and, for Bento, whether the editor change should arm Send. */
   onContentChange: (content: PartialBlock[], armSend: boolean) => void;
@@ -232,9 +234,9 @@ function normalizePrefillBlocks(blocks: PartialBlock[]): PartialBlock[] {
  * visibility is ignored when an audience is required or on the portal, which cannot post internally. Never
  * confirms: whether to ask first is the caller's UI.
  */
-export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, onContentChange }: ComposerPrefillParams) {
-  const latest = useRef({ composer, readOnly, hasContent, onContentChange });
-  latest.current = { composer, readOnly, hasContent, onContentChange };
+export function useComposerPrefill({ composer, readOnly, hasContent, resolutionOnOpen, editorRef, onContentChange }: ComposerPrefillParams) {
+  const latest = useRef({ composer, readOnly, hasContent, resolutionOnOpen, onContentChange });
+  latest.current = { composer, readOnly, hasContent, resolutionOnOpen, onContentChange };
   const replacingEditorContent = useRef(false);
 
   const onEditorContentChange = useCallback((content: PartialBlock[]) => {
@@ -243,15 +245,18 @@ export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, 
 
   const handle = useMemo<TicketComposerHandle>(() => ({
     prefill(prefill, opts) {
-      const { composer: c, readOnly: ro, hasContent: dirty, onContentChange: changed } = latest.current;
+      const { composer: c, readOnly: ro, hasContent: dirty, resolutionOnOpen, onContentChange: changed } = latest.current;
       if (ro) return { ok: false, reason: 'read-only' };
-      if (dirty && !opts?.replace) return { ok: false, reason: 'dirty' };
+      const editor = editorRef.current;
+      // Ordinary editor changes can trim an empty parent that still holds authored descendants.
+      if (!opts?.replace && (dirty || hasEditorContent(editor?.document))) return { ok: false, reason: 'dirty' };
 
       const content = normalizePrefillBlocks(prefill.content);
       const hasDraft = hasEditorContent(content);
+      const nextResolution = prefill.resolution ?? (c.isOpen ? undefined : resolutionOnOpen);
+      const isResolution = nextResolution ?? c.isResolution;
       if (!c.isOpen) c.open(c.placement);
-      const isResolution = prefill.resolution ?? c.isResolution;
-      if (prefill.resolution != null) c.setIsResolution(isResolution);
+      if (nextResolution !== undefined) c.setIsResolution(nextResolution);
       if (prefill.audience != null && c.audienceSelectable) {
         const offered = getOfferedAudiences(c.configuredAudiences, isResolution);
         c.handleAudienceChange(offered.includes(prefill.audience) ? prefill.audience : null);
@@ -259,7 +264,6 @@ export function useComposerPrefill({ composer, readOnly, hasContent, editorRef, 
         c.setIsInternal(prefill.visibility === 'internal');
       }
 
-      const editor = editorRef.current;
       if (editor) {
         // BlockNote emits an edit synchronously during replacement. Publish
         // the prepared draft once below, including its actual Send state.
