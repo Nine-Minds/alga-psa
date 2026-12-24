@@ -512,13 +512,30 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await f.quote(req))).toEqual(before);
   });
 
-  it('holds unclassified opaque refund evidence on the settlement connection when configuration is absent', async () => {
-    stubPublishConfig(undefined);
+  it('matches only the published opaque invoice reference when configuration is absent', async () => {
+    stubPublishConfig(originalPublishConfig.installationId);
     const f = await fixture();
-    const reference = deriveAlgaPayInvoiceExternalRef(originalPublishConfig, f.tenant, f.ids.invoiceId);
-    await quarantineRefund(f.tenant, f.ids.connectionId, reference);
-    expect(await f.quote(request('credit', 1000, 0, f.itemId)))
-      .toMatchObject({ kind: 'unavailable', code: 'unresolved_evidence' });
+    const reference = await recordSuccessfulPublication(f);
+    const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
+    const before = success(await quote());
+    expect(before.capacity.payment.remaining).toBe(50000);
+    const { otherInvoice } = await addInvoiceOnConnection(f);
+    const unpublished = deriveAlgaPayInvoiceExternalRef(originalPublishConfig, f.tenant, otherInvoice);
+    expect(unpublished).not.toBe(reference);
+
+    stubPublishConfig(undefined);
+    const eventId = await quarantineRefund(f.tenant, f.ids.connectionId, unpublished);
+    expect(success(await quote())).toEqual(before);
+
+    await f.db.table('algapay_event_inbox').where({ connection_id: f.ids.connectionId, event_id: eventId })
+      .update({ external_reference: reference });
+    expectUnresolvedEvidence(await quote());
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, event_id: eventId,
+      dedupe_key: eventId, conflict_kind: 'identity', detail: 'Resolved fixture event',
+      status: 'resolved', resolved_at: date,
+    });
+    expect(success(await quote())).toEqual(before);
   });
 
   it('preserves the quote for unrelated references with an invalid publish environment', async () => {
@@ -1139,6 +1156,39 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     expect(success(await quote(sibling))).toEqual(beforeB);
   });
 
+  it.each(['applied failure', 'acknowledgment'])(
+    'withholds both sibling quotes when a recorded opening claims a refund %s transaction', async kind => {
+      const f = await fixture(25000);
+      const sibling = await f.payment(25000);
+      const refundTxn = 'Refund-Transaction';
+      const pending = kind === 'acknowledgment' ? 3000 : 0;
+      if (pending) {
+        await f.command(pending, 'succeeded', { remote_transaction_id: ` ${refundTxn} ` });
+      } else {
+        await applyRefundFailure(f, refundTxn);
+      }
+      const win = await recordResolution({ ...f, ids: sibling }, 'won');
+      const dispute = f.db.table('algapay_disputes')
+        .where({ connection_id: f.ids.connectionId, dispute_id: win.disputeId });
+      // The handler can record an opening without inserting a separate transaction.
+      const opening = refundTxn.toLowerCase();
+      await dispute.clone().update({ transaction_id: opening, allocation_id: randomUUID(), opened_at: date });
+      const quoteA = () => f.quote(request('credit', 25000 - pending, 0, f.itemId));
+      const quoteB = () => f.quote(request('credit', 25000, 0, f.itemId), sibling);
+      const beforeA = success(await quoteA());
+      const beforeB = success(await quoteB());
+      expect(beforeA.capacity.payment).toMatchObject({ pending, remaining: 25000 - pending });
+      expect(beforeB.capacity.payment).toMatchObject({ pending: 0, remaining: 25000 });
+
+      await dispute.clone().update({ transaction_id: refundTxn });
+      expectUnresolvedEvidence(await quoteA());
+      expectUnresolvedEvidence(await quoteB());
+      await dispute.update({ transaction_id: opening });
+      expect(success(await quoteA())).toEqual(beforeA);
+      expect(success(await quoteB())).toEqual(beforeB);
+    },
+  );
+
   it('checks verified late opening identities against other disputes on the invoice', async () => {
     const f = await fixture(25000);
     const sibling = await f.payment(25000);
@@ -1151,12 +1201,16 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const late = f.db.table('algapay_reconciliation_discrepancies')
       .where({ connection_id: f.ids.connectionId, dedupe_key: `dispute:${a.disputeId}` });
 
-    await late.clone().update({ allocation_id: b.win.allocationId });
-    expectUnresolvedEvidence(await quote(f.ids));
-    expectUnresolvedEvidence(await quote(sibling));
-    await late.update({ allocation_id: opening.allocationId });
-    expect(success(await quote(f.ids))).toEqual(beforeA);
-    expect(success(await quote(sibling))).toEqual(beforeB);
+    expect(beforeA.capacity.payment.remaining).toBe(25000);
+    expect(beforeB.capacity.payment.remaining).toBe(25000);
+    for (const allocationId of [b.win.allocationId, sibling.allocationId]) {
+      await late.clone().update({ allocation_id: allocationId });
+      expectUnresolvedEvidence(await quote(f.ids));
+      expectUnresolvedEvidence(await quote(sibling));
+      await late.clone().update({ allocation_id: opening.allocationId });
+      expect(success(await quote(f.ids))).toEqual(beforeA);
+      expect(success(await quote(sibling))).toEqual(beforeB);
+    }
 
     // The late opening transaction belongs to A even though A retains its resolution IDs.
     const original = await b.dispute.clone().first('transaction_id');

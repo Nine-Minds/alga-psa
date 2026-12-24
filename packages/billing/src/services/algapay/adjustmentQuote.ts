@@ -493,10 +493,12 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   // and resolution may share a remote identity only for the same dispute.
   const disputeOwners = new Map<string, string>();
   const disputeAllocationKeys: [string, string][] = [];
+  const disputeIdentityKey = (connectionId: string, kind: 'transaction' | 'allocation', id: string) =>
+    JSON.stringify([connectionId, kind, id]);
   function claimDisputeIdentity(
     kind: 'transaction' | 'allocation', connectionId: string, id: string, disputeKey: string,
   ) {
-    const key = JSON.stringify([connectionId, kind, id]);
+    const key = disputeIdentityKey(connectionId, kind, id);
     const owner = disputeOwners.get(key);
     requireEvidence(owner === undefined || owner === disputeKey,
       `Reconcile multiple AlgaPay disputes claiming the same ${kind}.`);
@@ -590,15 +592,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   // identities paired with the connection for both discrepancy and inbox reads.
   const disputeTransactionKeys = verifiedDisputeTransactions.map(row => [row.connection_id, row.transaction_id]);
   for (const row of disputes) {
-    // The cross-invoice check excludes local postings. Only a verified loss
-    // can share its own reversal IDs, including when the resolution came first.
-    requireEvidence(!invoiceAllocations.some(allocation => allocation.applied_at
-      && allocation.connection_id === row.connection_id
-      && !(row.status === 'lost' && allocation.transaction_id === row.resolution_transaction_id
-        && allocation.allocation_id === row.resolution_allocation_id)
-      && (allocation.transaction_id === row.transaction_id || allocation.transaction_id === row.resolution_transaction_id
-        || allocation.allocation_id === row.allocation_id || allocation.allocation_id === row.resolution_allocation_id)),
-    'Reconcile a dispute that claims another posting on this invoice.');
     const disputeKey = `dispute:${row.dispute_id}`;
     // The verified resolution transaction was claimed above. The recorded
     // opening can name a different transaction from the applied opening.
@@ -622,6 +615,19 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         claimDisputeIdentity('allocation', row.connection_id, row.allocation_id, row.dedupe_key);
       }
     }
+  }
+  // Include late opening claims before excluding local postings. Only a
+  // verified loss can share its own exact reversal transaction and allocation.
+  for (const allocation of invoiceAllocations) {
+    if (!allocation.applied_at) continue;
+    const { connection_id, transaction_id, allocation_id } = allocation;
+    const transactionOwner = disputeOwners.get(disputeIdentityKey(connection_id, 'transaction', transaction_id));
+    const allocationOwner = disputeOwners.get(disputeIdentityKey(connection_id, 'allocation', allocation_id));
+    if (!transactionOwner && !allocationOwner) continue;
+    requireEvidence(transactionOwner === allocationOwner && disputes.some(row =>
+      row.connection_id === connection_id && row.status === 'lost' && `dispute:${row.dispute_id}` === transactionOwner
+      && row.resolution_transaction_id === transaction_id && row.resolution_allocation_id === allocation_id),
+    'Reconcile a dispute that claims another posting on this invoice.');
   }
   requireEvidence(delegations.every(row => !row.coordination_state?.reconciliation_required
     || !row.coordination_state.blocked_reason && !row.coordination_state.outside_settlement_mismatches?.length
@@ -676,6 +682,12 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         'Reconcile conflicting ownership of an AlgaPay refund failure.');
       addRefundId(failureIdsByConnection, failure.connection_id, refundId);
     }
+  }
+
+  // A recorded opening may have no separate posting to match during refund correlation.
+  for (const [connectionId, transactionId] of [...failureKeys, ...legacy.commandTransactionKeys]) {
+    requireEvidence(!disputeOwners.has(disputeIdentityKey(connectionId, 'transaction', transactionId)),
+      'Reconcile a dispute that claims a refund transaction on this invoice.');
   }
 
   // Share the same provider identities across stores. Exclude only verified
@@ -740,6 +752,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
   const publishedReferences = pay.commandOutbox()
     .where({ operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH, status: 'succeeded' })
     .whereIn('connection_id', settlementConnections)
+    .whereRaw("payload->>'invoice_id' = ?", [invoiceId])
     .whereRaw("payload->>'external_reference' IS NOT NULL")
     .select('connection_id', trx.raw("payload->>'external_reference'"));
   const inboxReferenceKey = ['connection_id', 'external_reference'];
@@ -754,7 +767,7 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       .whereNotIn(['connection_id', 'event_id'], resolvedEvents)
       .andWhere(query => {
         query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
-          .orWhereIn(inboxReferenceKey, publishedReferences.clone().whereRaw("payload->>'invoice_id' = ?", [invoiceId]));
+          .orWhereIn(inboxReferenceKey, publishedReferences);
         for (const { connection_id, transactionIds, allocationIds, paymentIds, refundIds, disputeIds } of evidenceByConnection) {
           const requestIds = delegations.filter(row => row.connection_id === connection_id)
             .flatMap(row => row.remote_request_id ?? []);
@@ -772,13 +785,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         }
         if (opaqueInvoiceRef) {
           query.orWhere('external_reference', opaqueInvoiceRef);
-        } else {
-          // With no current reference, hold opaque invoice evidence whose owner
-          // cannot be established from a successful publish on this connection.
-          query.orWhere(match => match
-            .whereRaw('external_reference ~ ?', ['^inv_[0-9a-f]{40}$'])
-            .whereNotIn(inboxReferenceKey, publishedReferences.clone()
-              .whereRaw("payload->>'invoice_id' ~ ?", ['^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'])));
         }
       })
       .first('event_id');
