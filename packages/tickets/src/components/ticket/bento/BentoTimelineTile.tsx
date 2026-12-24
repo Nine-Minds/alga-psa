@@ -792,7 +792,7 @@ export function BentoTimelineTile({
 
   const handleSend = useCallback(async () => {
     if (composeUploadSession.isUploading || isSubmitting || submitInFlightRef.current) return;
-    if (composerState.isPrefillPending(committedCommentContent)) return;
+    if (composerState.shouldBlockPrefilledSubmit(readOnly, committedCommentContent)) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing) return false;
     submitInFlightRef.current = true;
@@ -816,7 +816,7 @@ export function BentoTimelineTile({
     } finally {
       if (!cleanupQueued) submitInFlightRef.current = false;
     }
-  }, [isSubmitting, committedCommentContent, onAddNewComment, audienceMissing, composerState, composeUploadSession, clearComposeContent, setShowComposer, releaseSubmitAfterCommit]);
+  }, [isSubmitting, readOnly, committedCommentContent, onAddNewComment, audienceMissing, composerState, composeUploadSession, clearComposeContent, setShowComposer, releaseSubmitAfterCommit]);
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
@@ -932,9 +932,9 @@ export function BentoTimelineTile({
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
         key={editorKey}
         roomName={`ticket-${ticketId}`}
-        initialContent={composerState.pendingContent ?? DEFAULT_BLOCK}
-        preserveInitialBlocks={composerState.pendingContent !== null}
-        preserveNestedContent={composerState.isPrefilledRef}
+        initialContent={composerState.prefilledInitialContent ?? DEFAULT_BLOCK}
+        preserveInitialBlocks={composerState.prefilledInitialContent !== undefined}
+        preserveNestedContent={composerState.preservePrefilledDescendants}
         editorRef={composeEditorRef}
         onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}

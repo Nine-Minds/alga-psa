@@ -349,7 +349,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   };
   const handleSubmitComment = async () => {
     if (composeUploadSession.isUploading || isSubmittingFromParent || submitInFlightRef.current) return;
-    if (composer.isPrefillPending(committedCommentContent)) return;
+    if (composer.shouldBlockPrefilledSubmit(readOnly, committedCommentContent)) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing) return;
     submitInFlightRef.current = true;
@@ -911,9 +911,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             {...withDataAutomationId({ id: `${compId}-editor` })}
             key={editorKey}
             roomName={`ticket-${ticket.ticket_id}`}
-            initialContent={composer.pendingContent ?? DEFAULT_BLOCK}
-            preserveInitialBlocks={composer.pendingContent !== null}
-            preserveNestedContent={composer.isPrefilledRef}
+            initialContent={composer.prefilledInitialContent ?? DEFAULT_BLOCK}
+            preserveInitialBlocks={composer.prefilledInitialContent !== undefined}
+            preserveNestedContent={composer.preservePrefilledDescendants}
             editorRef={composeEditorRef}
             onContentChange={onEditorContentChange}
             searchMentions={searchUsersForMentions}

@@ -38,14 +38,14 @@ describe('composer prefill handle', () => {
     expect(res).toEqual({ ok: true });
     expect(result.current.composer.isOpen).toBe(true);
     expect(onContentChange).toHaveBeenCalledWith(text('draft'));
-    expect(result.current.composer.pendingContent).toEqual(text('draft'));
+    expect(result.current.composer.prefilledInitialContent).toEqual(text('draft'));
   });
 
-  it('writes through the editor when mounted instead of staging initial content', () => {
+  it('replaces the mounted editor and retains the same draft for remount', () => {
     const { result, editor } = setup({ withEditor: true });
     act(() => { result.current.handle.prefill({ content: text('x') }); });
     expect(editor.replaceBlocks).toHaveBeenCalledWith(['a', 'b'], text('x'));
-    expect(result.current.composer.pendingContent).toBeNull();
+    expect(result.current.composer.prefilledInitialContent).toEqual(text('x'));
   });
 
   it('refuses a dirty composer unless replace is set', () => {
@@ -54,10 +54,10 @@ describe('composer prefill handle', () => {
     let res: any;
     act(() => { res = result.current.handle.prefill({ content: text('other') }); });
     expect(res).toEqual({ ok: false, reason: 'dirty' });
-    expect(result.current.composer.pendingContent).toEqual(text('typed'));
+    expect(result.current.composer.prefilledInitialContent).toEqual(text('typed'));
     act(() => { res = result.current.handle.prefill({ content: text('other') }, { replace: true }); });
     expect(res).toEqual({ ok: true });
-    expect(result.current.composer.pendingContent).toEqual(text('other'));
+    expect(result.current.composer.prefilledInitialContent).toEqual(text('other'));
   });
 
   it('refuses on a read-only screen', () => {
@@ -94,7 +94,7 @@ describe('composer prefill handle', () => {
       { replace: true },
     )).toEqual({ ok: false, reason: 'read-only' });
     expect(onContentChange).toHaveBeenCalledExactlyOnceWith(text('existing'));
-    expect(result.current.composer.pendingContent).toEqual(text('existing'));
+    expect(result.current.composer.prefilledInitialContent).toEqual(text('existing'));
     expect(result.current.composer.chosenAudience).toBe('requester');
     expect(result.current.composer.isResolution).toBe(false);
   });

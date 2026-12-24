@@ -5,6 +5,7 @@ import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { IComment, ITicket } from '@alga-psa/types';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { UnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
 import { composeTicketDataSource } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
@@ -164,6 +165,7 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
     savedComment = { ...savedComment!, ...changes };
   });
   const updateTicket = vi.fn(async () => {});
+  const onSaved = vi.fn<() => unknown>();
   const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
   const dataSource = composeTicketDataSource(nativeTicketDataSource, {
     conversation: { audiences: multipleAudiences ? ['requester', 'organization_private'] : ['requester'] },
@@ -196,29 +198,40 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
       })),
     },
   });
-  const screenView = (
-    <KeyboardShortcutsProvider platform="other">
-      <TicketDataSourceProvider dataSource={dataSource}>
-        <TicketDetails
-          bootstrap={layout === 'entry' ? entryLayoutBootstrap : {
-            ...entryLayoutBootstrap,
-            layoutPreference: { layout, timelineOrder: 'desc' },
-          }}
-          initialTicket={ticket}
-          initialBoard={board}
-          initialComments={initialComment ? [initialComment] : []}
-          statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
-          onAddComment={writeComment}
-          onTicketUpdate={updateTicket}
-        />
-      </TicketDataSourceProvider>
-    </KeyboardShortcutsProvider>
-  );
-  const view = render(multipleAudiences ? (
-    <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:co-managed': true }}>
-      <UnsavedChangesProvider>{screenView}</UnsavedChangesProvider>
-    </FeatureFlagBootstrapProvider>
-  ) : screenView);
+  const readOnlySource = composeTicketDataSource(dataSource, { screen: { readOnly: true } });
+  const dismissRegistry = { current: null as ReturnType<typeof useDismissGuard>['registry'] | null };
+  function DismissGuardHarness({ children }: { children: React.ReactNode }) {
+    const { registry } = useDismissGuard({ id: 'ticket-test-drawer', isOpen: true, onClose: vi.fn() });
+    dismissRegistry.current = registry;
+    return <DismissGuardProvider value={registry}>{children}</DismissGuardProvider>;
+  }
+  const renderScreen = (readOnly: boolean) => {
+    const screenView = (
+      <KeyboardShortcutsProvider platform="other">
+        <TicketDataSourceProvider dataSource={readOnly ? readOnlySource : dataSource}>
+          <TicketDetails
+            bootstrap={layout === 'entry' ? entryLayoutBootstrap : {
+              ...entryLayoutBootstrap,
+              layoutPreference: { layout, timelineOrder: 'desc' },
+            }}
+            initialTicket={ticket}
+            initialBoard={board}
+            initialComments={initialComment ? [initialComment] : []}
+            statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
+            onAddComment={writeComment}
+            onTicketUpdate={updateTicket}
+            onSaved={onSaved}
+          />
+        </TicketDataSourceProvider>
+      </KeyboardShortcutsProvider>
+    );
+    return multipleAudiences ? (
+      <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:co-managed': true }}>
+        <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider>
+      </FeatureFlagBootstrapProvider>
+    ) : screenView;
+  };
+  const view = render(renderScreen(false));
   const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
   const control = (suffix: string) => document.getElementById(`${prefix}-${suffix}`)!;
   const editor = () => view.container.querySelector<HTMLElement>('.block-note-editor')!;
@@ -226,10 +239,13 @@ function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, mu
     writeComment,
     updateComment,
     updateTicket,
+    onSaved,
     checkTicketClosure,
     control,
     editor,
     unmount: view.unmount,
+    setReadOnly: (readOnly: boolean) => view.rerender(renderScreen(readOnly)),
+    dismissIsGuarded: () => dismissRegistry.current?.hasDirty(),
     send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
     async open() {
       const openButton = layout === 'entry' ? 'show-comment-editor-btn' : 'add-comment-btn';
@@ -382,6 +398,165 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefil
 
 const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
 
+describe.each([
+  { layout: 'entry', button: 'Add Comment' },
+  { layout: 'grid', button: 'Send' },
+] as const)('TicketDetails $layout prefilled draft continuity', ({ layout, button }) => {
+  const draftA = { content: paragraph('Draft A'), audience: 'requester' } as const;
+  const draftB = { content: paragraph('Draft B'), audience: 'organization_private', resolution: true } as const;
+  const draftC = '  Edited draft C  ';
+  const scenarios = [
+    { initial: 'closed', path: button },
+    { initial: 'closed', path: 'Ctrl+Enter' },
+    { initial: 'mounted', path: button },
+    { initial: 'mounted', path: 'Ctrl+Enter' },
+  ];
+
+  it.each(scenarios)('remounts the latest $initial draft and submits via $path', async ({ initial, path }) => {
+    const composer = setup(layout, undefined, true);
+    if (initial === 'mounted') await composer.open();
+    await waitFor(() => expect(composerHandleRef.current).not.toBeNull());
+    const handle = composerHandleRef.current!;
+    act(() => { expect(handle.prefill(draftA)).toEqual({ ok: true }); });
+    await waitFor(() => expect(composer.editor()?.textContent).toBe('Draft A'));
+    const audience = () => composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+    const resolution = () => composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle');
+    const closeStatus = () => composer.control(layout === 'entry' ? 'resolution-close-status-select' : 'composer-close-status-select');
+    const navigationIsGuarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(audience()).toHaveValue('requester');
+    act(() => { expect(handle.prefill(draftB, { replace: true })).toEqual({ ok: true }); });
+    const editor = getEditor()!;
+    expect(composer.editor().textContent).toBe('Draft B');
+    act(() => { editor.updateBlock(editor.document[0].id, { content: draftC }); });
+    fireEvent.change(closeStatus(), { target: { value: 'status-closed' } });
+    const displayed = editor.document;
+    const expectControlsAndGuards = () => {
+      expect(audience()).toHaveValue('organization_private');
+      expect(resolution()).toBeChecked();
+      expect(closeStatus()).toHaveValue('status-closed');
+      expect(handle.hasContent()).toBe(true);
+      expect(composer.dismissIsGuarded()).toBe(true);
+      expect(navigationIsGuarded()).toBe(true);
+    };
+    expect(getEditor()).toBe(editor);
+    expect(composer.editor().textContent).toBe(draftC);
+    expectControlsAndGuards();
+    expect(handle.prefill(draftA)).toEqual({ ok: false, reason: 'dirty' });
+
+    composer.setReadOnly(true);
+    expect(composer.editor()).toBeNull();
+    expect(getEditor()).toBeNull();
+    expect(handle.prefill(draftA, { replace: true })).toEqual({ ok: false, reason: 'read-only' });
+    expect(composer.dismissIsGuarded()).toBe(true);
+    expect(navigationIsGuarded()).toBe(true);
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter', ctrlKey: true }); });
+    expect(composer.writeComment).not.toHaveBeenCalled();
+    composer.setReadOnly(false);
+    await waitFor(() => expect(composer.editor()).toBeInTheDocument());
+    expect(composerHandleRef.current).toBe(handle);
+    expect(getEditor()).not.toBe(editor);
+    expect(composer.editor().textContent).toBe(draftC);
+    expect(getEditor()!.document).toEqual(displayed);
+    expectControlsAndGuards();
+
+    expect(composer.send()).toBeEnabled();
+    await act(async () => {
+      if (path === 'Ctrl+Enter') {
+        expect(fireEvent.keyDown(composer.editor(), { key: 'Enter', code: 'Enter', ctrlKey: true })).toBe(false);
+      } else {
+        fireEvent.click(composer.send());
+      }
+    });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify([displayed[0]]), true, true, true, null, undefined, 'organization_private',
+    );
+    expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
+    expect(handle.isOpen()).toBe(false);
+    expect(handle.hasContent()).toBe(false);
+    expect(composer.dismissIsGuarded()).toBe(false);
+    expect(navigationIsGuarded()).toBe(false);
+    composer.setReadOnly(true);
+    composer.setReadOnly(false);
+    await composer.open();
+    expect(composer.editor().textContent?.trim()).toBe('');
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards the remounted draft and starts the next ordinary draft with default controls', async () => {
+    const composer = setup(layout, undefined, true);
+    await composer.prefill(paragraph('Discard this draft'));
+    const handle = composerHandleRef.current!;
+    composer.setReadOnly(true);
+    expect(composer.editor()).toBeNull();
+    composer.setReadOnly(false);
+    await waitFor(() => expect(composer.editor()).toHaveTextContent('Discard this draft'));
+
+    const cancel = composer.control(layout === 'entry' ? 'cancel-comment-btn' : 'composer-cancel');
+    await act(async () => { fireEvent.click(cancel); });
+    expect(handle.isOpen()).toBe(false);
+    expect(handle.hasContent()).toBe(false);
+    expect(composer.dismissIsGuarded()).toBe(false);
+    expect(composer.editor()).toBeNull();
+    await composer.open();
+    expect(composer.editor().textContent?.trim()).toBe('');
+    const audience = composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+    expect(audience).toHaveValue('');
+    expect(composer.control(layout === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle')).not.toBeChecked();
+    fireEvent.change(audience, { target: { value: 'requester' } });
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock(editor.document[0].id, { content: 'New ordinary draft' }); });
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify([editor.document[0]]), false, false, false, null, undefined, 'requester',
+    );
+  });
+
+  it('retains an edited rich draft after a false-result write and retries it after remount', async () => {
+    const composer = setup(layout, undefined, true);
+    await composer.prefill([{
+      id: 'parent', type: 'paragraph', content: 'First line\nSecond line',
+      children: [{ id: 'child', type: 'paragraph', content: 'Original nested text' }],
+    }, {
+      id: 'link', type: 'paragraph',
+      content: [{ type: 'link', href: 'https://example.com', content: 'Reference' }],
+    }, {
+      id: 'table', type: 'table', content: { type: 'tableContent', rows: [{ cells: ['Cell'] }] },
+    }], false, false);
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock('child', { content: 'Edited nested text' }); });
+    const displayed = editor.document;
+    composer.writeComment.mockResolvedValueOnce(false);
+    await act(async () => { fireEvent.click(composer.send()); });
+    const expectedContent = [
+      expect.objectContaining({ ticketComposerPrefill: true, content: inlineText('First line'), children: [] }),
+      expect.objectContaining({
+        content: inlineText('Second line'),
+        children: [expect.objectContaining({ id: 'child', content: inlineText('Edited nested text') })],
+      }),
+      ...JSON.parse(JSON.stringify(displayed.filter((block) => block.id === 'link' || block.id === 'table'))),
+    ];
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    const [note, ...flags] = composer.writeComment.mock.calls[0];
+    expect(JSON.parse(note)).toEqual(expectedContent);
+    expect(flags).toEqual([false, false, false, null, undefined, 'requester']);
+    expect(composer.dismissIsGuarded()).toBe(true);
+    composer.setReadOnly(true);
+    expect(composer.editor()).toBeNull();
+    composer.setReadOnly(false);
+    await waitFor(() => expect(composer.editor()).toHaveTextContent('Edited nested text'));
+    expect(getEditor()).not.toBe(editor);
+    expect(getEditor()!.document).toEqual(displayed);
+    expect(composer.editor().querySelector('[data-id="parent"] p br')).toBeInTheDocument();
+    expect(composer.editor().querySelector('a[href="https://example.com"]')).toHaveTextContent('Reference');
+    expect(composer.editor().querySelector('td')).toHaveTextContent('Cell');
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(2);
+    expect(composer.writeComment).toHaveBeenLastCalledWith(note, ...flags);
+    expect(composer.editor()).toBeNull();
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+});
+
 describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill races', (layout) => {
   const original = 'Original sendable draft';
   const replacement = 'Accepted replacement';
@@ -453,6 +628,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
 
   it.each(['success', 'rejection', 'false'] as const)('refuses replacement while a write is pending and handles %s', async (outcome) => {
     const composer = await openSendableDraft();
+    composer.onSaved.mockImplementation(() => composer.handle.prefill(replacementPrefill, { replace: true }));
     let finishWrite!: (confirmed: boolean) => void;
     let rejectWrite!: (error: Error) => void;
     composer.writeComment.mockReturnValueOnce(new Promise((resolve, reject) => {
@@ -508,6 +684,10 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s composer prefill rac
 
     expect(composer.checkTicketClosure).toHaveBeenCalledExactlyOnceWith('ticket-1', 'status-closed');
     expect(composer.updateTicket).toHaveBeenCalledTimes(1);
+    expect(composer.onSaved).toHaveBeenCalled();
+    for (const result of composer.onSaved.mock.results) {
+      expect(result.value).toEqual({ ok: false, reason: 'submitting' });
+    }
     expect(composer.handle.isOpen()).toBe(false);
     expect(composer.handle.hasContent()).toBe(false);
     expect(unloadIsPrevented()).toBe(false);
