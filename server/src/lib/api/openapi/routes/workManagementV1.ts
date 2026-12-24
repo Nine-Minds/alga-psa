@@ -136,6 +136,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         .describe(
           'Comma-separated response fields. Accepts ticket_id, ticket_number, title, status_id, status_name, status_is_closed, priority_name, assigned_to_name, client_name, contact_name, updated_at, entered_at, closed_at, latest_activity_at, tags, master_ticket_id, bundle_master_ticket_number, bundle_child_count, or the mobile_list preset. Unknown names are rejected with 400.',
         ),
+      contact_group_id: zOpenApi.string().guid().optional().describe('Only tickets shared with this contact group.'),
       search: zOpenApi.string().optional(),
       query: zOpenApi.string().optional(),
     }),
@@ -205,6 +206,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       summary: zOpenApi.string().optional(),
       url: zOpenApi.string().url().optional().describe('Optional link-out for the ticket; any URL accepted by the ticket create schema. Omit or supply a valid URL; null is rejected.'),
       client_id: zOpenApi.string().guid().optional(),
+      contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
+        'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400.',
+      ),
       board_id: zOpenApi.string().guid().optional(),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
       assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400.'),
@@ -252,6 +256,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       client_id: zOpenApi.string().guid().optional(),
       location_id: zOpenApi.string().guid().optional(),
       contact_name_id: zOpenApi.string().guid().nullable().optional(),
+      contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
+        'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client.',
+      ),
       status_id: zOpenApi.string().guid().optional(),
       category_id: zOpenApi.string().guid().nullable().optional().describe('Parent category, or null to clear the classification.'),
       subcategory_id: zOpenApi.string().guid().nullable().optional().describe('Child of category_id, or null when the selected category has no subcategory.'),

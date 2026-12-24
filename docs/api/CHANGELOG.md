@@ -2,6 +2,17 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-24 — Tickets can be shared with a contact group
+
+**Affected endpoints:** `GET`, `POST` and `PUT /api/v1/tickets`, `DELETE /api/v1/clients/{id}/contact-groups/{groupId}`
+
+**Changes:**
+
+- **New optional field.** Ticket create and update accept `contact_group_id`, one of the contact groups of the ticket's client; `null` removes it. It sits next to `contact_name_id`, which stays the requester. A group of another client is refused with `400` against `contact_group_id`.
+- **Client change.** Moving a ticket to another client removes its contact group unless the same request sets one of the new client.
+- **Reading.** Ticket responses carry `contact_group_id` and `contact_group_name`, and the list accepts a `contact_group_id` filter. Callers signed in as client portal users never receive either field.
+- **Deleting a group.** A group that is on tickets now needs `force=true`: without it the delete answers `409`, and the details include `ticket_count`. With it, the group is removed from those tickets.
+
 ## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
 
 **Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`

@@ -14221,13 +14221,18 @@
                         "left_without_audience"
                       ]
                     }
+                  },
+                  "ticket_count": {
+                    "type": "integer",
+                    "description": "Tickets shared with the group, open and closed."
                   }
                 },
                 "required": [
                   "limits_portal_visibility",
                   "members",
                   "hidden_member_count",
-                  "service_requests"
+                  "service_requests",
+                  "ticket_count"
                 ]
               }
             },
@@ -29210,6 +29215,11 @@
             "type": "string",
             "description": "Comma-separated response fields. Accepts ticket_id, ticket_number, title, status_id, status_name, status_is_closed, priority_name, assigned_to_name, client_name, contact_name, updated_at, entered_at, closed_at, latest_activity_at, tags, master_ticket_id, bundle_master_ticket_number, bundle_child_count, or the mobile_list preset. Unknown names are rejected with 400."
           },
+          "contact_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only tickets shared with this contact group."
+          },
           "search": {
             "type": "string"
           },
@@ -29352,6 +29362,14 @@
           "client_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "contact_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact group of the ticket’s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400."
           },
           "board_id": {
             "type": "string",
@@ -29538,6 +29556,14 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "contact_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact group of the ticket’s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client."
           },
           "status_id": {
             "type": "string",
@@ -62225,7 +62251,7 @@
       },
       "delete": {
         "summary": "Delete a contact group",
-        "description": "Deletes a contact group. A group with members, or one a service request audience names, is refused with 409 and what the delete would touch unless force=true; then members leave the group and the audience drops it. Members of a deleted limiting group can see more in the client portal.",
+        "description": "Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal.",
         "tags": [
           "Contact Groups"
         ],
@@ -112608,6 +112634,17 @@
             "required": false,
             "description": "Comma-separated response fields. Accepts ticket_id, ticket_number, title, status_id, status_name, status_is_closed, priority_name, assigned_to_name, client_name, contact_name, updated_at, entered_at, closed_at, latest_activity_at, tags, master_ticket_id, bundle_master_ticket_number, bundle_child_count, or the mobile_list preset. Unknown names are rejected with 400.",
             "name": "fields",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only tickets shared with this contact group."
+            },
+            "required": false,
+            "description": "Only tickets shared with this contact group.",
+            "name": "contact_group_id",
             "in": "query"
           },
           {

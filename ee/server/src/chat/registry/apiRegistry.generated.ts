@@ -19965,7 +19965,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/contact-groups/{groupId}",
     "displayName": "Delete a contact group",
     "summary": "Delete a contact group",
-    "description": "Deletes a contact group. A group with members, or one a service request audience names, is refused with 409 and what the delete would touch unless force=true; then members leave the group and the audience drops it. Members of a deleted limiting group can see more in the client portal.",
+    "description": "Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal.",
     "tags": [
       "Contact Groups"
     ],

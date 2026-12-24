@@ -931,6 +931,28 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
     expect(titles).toEqual(['Visible Ticket']);
   });
 
+  it('never tells a portal caller which contact group a ticket is shared with', async () => {
+    const service = createService();
+    const portal = clientContext(fixture, clientA());
+    const filters = { contact_group_id: fixture.groupVisibleId };
+    const visible = tenantRows('tickets', fixture.tenantId).where({ ticket_id: fixture.ticketVisibleId });
+    await visible.clone().update(filters);
+    try {
+      const listed = await service.list({ page: 1, limit: 10 }, portal);
+      const found = await service.search({ query: 'Ticket', include_closed: true } as any, portal);
+      const read = await service.getById(fixture.ticketVisibleId, portal);
+      expect(listed.data).toHaveLength(1);
+      for (const ticket of [...listed.data, ...(found as any[]), read]) {
+        expect(Object.keys(ticket as object).filter((key) => key.startsWith('contact_group'))).toEqual([]);
+      }
+      expect((await service.list({ page: 1, limit: 10, filters } as any, portal)).data).toEqual([]);
+      const staff = { tenant: fixture.tenantId, userId: fixture.internalUserId, user: { user_id: fixture.internalUserId, user_type: 'internal', tenant: fixture.tenantId } } as any;
+      expect((await service.list({ page: 1, limit: 10, filters } as any, staff)).data).toHaveLength(1);
+    } finally {
+      await visible.clone().update({ contact_group_id: null });
+    }
+  });
+
   it('getById returns null for a hidden-board ticket and a different-client ticket', async () => {
     const service = createService();
     const ctx = clientContext(fixture, clientA());
