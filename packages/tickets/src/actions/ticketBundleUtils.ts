@@ -695,6 +695,14 @@ export type AttachChildrenParams = {
   /** When set, upserts ticket_bundle_settings for the master (create path). */
   mode?: BundleMode;
   choice?: ClosedMasterChoice | null;
+  /**
+   * The ticket whose closed-master policy governs the attach: its open/closed state, status,
+   * resolution comment and board rules decide the choices offered and what is written to the new
+   * children. Defaults to `masterTicketId`. It differs only when the tickets are attached to an
+   * existing master that is about to hand over to another ticket (the effective master). That
+   * ticket is never itself a recipient of the consequence, so it keeps its own status.
+   */
+  policyMasterTicketId?: string;
   actor: TicketActivityActorInfo;
   source?: TicketActivitySource | string;
   occurredAt?: string;
@@ -843,10 +851,14 @@ export async function attachChildrenToBundle(
     return { ok: false, code: 'children_are_masters', ticketNumbers };
   }
 
-  const context = await getBundleMasterClosedContext(trx, tenant, params.masterTicketId);
+  const policyMasterId = params.policyMasterTicketId ?? params.masterTicketId;
+  const context = await getBundleMasterClosedContext(trx, tenant, policyMasterId);
   if (!context) {
     return { ok: false, code: 'master_not_found' };
   }
+  // The consequence is written to the tickets that become children of the policy master. The
+  // policy master itself, when it is being attached here, keeps its own status and resolution.
+  const consequenceChildIds = childIds.filter((id) => id !== policyMasterId);
 
   const choice = params.choice ?? null;
   if (context.isClosed) {
@@ -867,7 +879,7 @@ export async function attachChildrenToBundle(
     const closeRuleFailure = await findChildCloseRuleFailure(
       trx,
       tenant,
-      childIds.map((childId) => byId.get(childId)!),
+      consequenceChildIds.map((childId) => byId.get(childId)!),
       params.actor,
       source
     );
@@ -955,7 +967,7 @@ export async function attachChildrenToBundle(
 
   if (context.isClosed && choice && choice !== 'keep_closed') {
     const childSnapshots = new Map<string, BundleChildCloseSnapshot>(
-      childIds.map((childId) => {
+      consequenceChildIds.map((childId) => {
         const child = byId.get(childId);
         return [
           childId,
@@ -971,8 +983,8 @@ export async function attachChildrenToBundle(
       })
     );
     const consequencePublications = await applyClosedMasterChoice(trx, tenant, {
-      master: { ...context, masterTicketId: params.masterTicketId, openStatusId },
-      childTicketIds: childIds,
+      master: { ...context, masterTicketId: policyMasterId, openStatusId },
+      childTicketIds: consequenceChildIds,
       childSnapshots,
       choice,
       actor: params.actor,
@@ -1101,8 +1113,9 @@ export async function promoteBundleMaster(
  *   tickets are attached to the existing bundle and the requested master is then promoted, in the
  *   caller's transaction (a throw in the promote step rolls the attach back). The existing
  *   bundle's settings are kept and move with the master, so `params.mode` is deliberately not
- *   written. The open/closed state of the existing and requested masters must match, because
- *   the closed-master choice is validated against the existing master.
+ *   written. The closed-master policy (choices offered, status and resolution applied to the new
+ *   children, board rules) is the requested master's, which keeps its own status. The open/closed
+ *   state of the existing and requested masters must still match.
  * - Two or more existing masters: rejected by the attach step (`children_are_masters`).
  *
  * Every publication (attach and promote) is returned for the caller to publish after commit.
@@ -1165,6 +1178,9 @@ export async function bundleTicketsUnderRequestedMaster(
       ...attachParams,
       masterTicketId: existingMasterId,
       childTicketIds: toAttach,
+      // The bundle ends up under the requested master, so its closed policy applies, not the
+      // outgoing master's (whose status the new children would otherwise inherit).
+      policyMasterTicketId: requestedMasterId,
       mode: undefined,
       mergedReason: 'bundle:added_children',
     });

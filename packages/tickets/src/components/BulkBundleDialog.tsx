@@ -62,20 +62,13 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   const existingMasterId = existingMasterIds.size === 1 ? Array.from(existingMasterIds)[0] : null;
   const changingMaster = Boolean(existingMasterId && masterId && masterId !== existingMasterId);
   // The closed-master question is about the bundle as it will be once the dialog finishes, so it
-  // follows the chosen master. The server attaches to the existing master first, so when the
-  // two are different tickets they must agree on open/closed and the offered choices are those
-  // valid for both.
+  // follows the chosen master: the server applies the chosen master's closed policy (its status,
+  // resolution and board rules) to the newly attached tickets. The existing and chosen masters
+  // must still agree on open/closed, which the server enforces.
   const closedStateMismatch = changingMaster
     && chosenClosedContext !== null && existingClosedContext !== null
     && chosenClosedContext.isClosed !== existingClosedContext.isClosed;
-  const closedContext = useMemo<BundleMasterClosedContextActionResult | null>(() => {
-    if (!chosenClosedContext) return null;
-    if (!changingMaster || !existingClosedContext) return chosenClosedContext;
-    return {
-      ...chosenClosedContext,
-      allowedChoices: chosenClosedContext.allowedChoices.filter(choice => existingClosedContext.allowedChoices.includes(choice)),
-    };
-  }, [chosenClosedContext, existingClosedContext, changingMaster]);
+  const closedContext = chosenClosedContext;
   const needsClosedChoice = closedContext?.isClosed === true;
   const ticketNumberOf = (ticketId: string | null) => members.find(member => member.ticket_id === ticketId)?.ticket_number ?? '';
   const choiceReady = !needsClosedChoice || Boolean(closedChoice);
@@ -188,7 +181,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   }, [isOpen, masterId]);
 
   // When another ticket is chosen over the existing master, also read the existing master's
-  // closed state (the server attaches the other tickets to it before promoting the chosen one).
+  // closed state: the two must agree on open/closed before the chosen one can be promoted.
   useEffect(() => {
     if (!isOpen || !existingMasterId || !masterId || masterId === existingMasterId) {
       setExistingClosedContext(null);
@@ -209,9 +202,8 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     return () => { cancelled = true; };
   }, [isOpen, existingMasterId, masterId]);
 
-  // The preselected closed-master choice always comes from the choices actually offered (when the
-  // master changes, those valid for both the existing and the chosen master), and a choice that is
-  // no longer offered is replaced by that default.
+  // The preselected closed-master choice always comes from the choices the chosen master offers,
+  // and a choice that is no longer offered is replaced by that default.
   useEffect(() => {
     setClosedChoice(previous => {
       if (!closedContext?.isClosed) return null;

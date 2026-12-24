@@ -12,11 +12,11 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(),
   closedContext: vi.fn(),
   bundle: vi.fn(),
-  translate: (key: string, fallback?: string | Record<string, unknown>) => {
+  translate: (key: string, fallback?: string | Record<string, unknown>, options?: Record<string, unknown>) => {
     const template = typeof fallback === 'string' ? fallback
       : fallback?.[fallback.count === 1 ? 'defaultValue_one' : 'defaultValue_other'] ?? fallback?.defaultValue;
     if (typeof template !== 'string') return key;
-    const values = typeof fallback === 'string' ? undefined : fallback;
+    const values = typeof fallback === 'string' ? options : fallback;
     return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(values?.[name] ?? `{{${name}}}`));
   },
 }));
@@ -309,9 +309,9 @@ describe('BulkBundleDialog', () => {
       expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
     });
 
-    it('preselects a closed-master choice valid for both closed masters and sends it', async () => {
-      // Existing master 'one' is on a board that forbids open children under a closed master, so
-      // keep_closed is allowed for the chosen master 'two' but not for the bundle being attached to.
+    it('offers the chosen master\'s closed-master choices, not the existing master\'s', async () => {
+      // Existing master 'one' is on a board that forbids open children under a closed master. The
+      // server applies the chosen master's policy, so keep_closed (allowed for 'two') is offered.
       existingMaster(['one']);
       mocks.closedContext.mockImplementation(async ({ masterTicketId }: { masterTicketId: string }) => ({
         isClosed: true,
@@ -327,15 +327,35 @@ describe('BulkBundleDialog', () => {
       await waitFor(() => expect(select.value).toBe('one'));
       fireEvent.change(select, { target: { value: 'two' } });
 
-      await waitFor(() => expect(getElement('bundle-test-bundle-closed-master-apply_resolution')).toBeChecked());
-      expect(document.getElementById('bundle-test-bundle-closed-master-keep_closed')).toBeNull();
-      expect(getElement('bundle-test-bundle-closed-master-reopen_master')).not.toBeChecked();
+      // keep_closed is offered for the chosen master although the existing master's board forbids it.
+      await waitFor(() => expect(getElement('bundle-test-bundle-closed-master-keep_closed')).toBeTruthy());
+      fireEvent.click(getElement('bundle-test-bundle-closed-master-keep_closed'));
+      expect(getElement('bundle-test-bundle-closed-master-keep_closed')).toBeChecked();
 
       fireEvent.click(screen.getByRole('button', { name: 'Bundle tickets' }));
       await waitFor(() => expect(mocks.bundle).toHaveBeenCalledWith(expect.objectContaining({
         masterTicketId: 'two',
-        onClosedMaster: 'apply_resolution',
+        onClosedMaster: 'keep_closed',
       })));
+    });
+
+    it('names the chosen master\'s closed status for apply_resolution, not the existing master\'s', async () => {
+      existingMaster(['one']);
+      mocks.closedContext.mockImplementation(async ({ masterTicketId }: { masterTicketId: string }) => ({
+        isClosed: true,
+        allowedChoices: ['apply_resolution', 'reopen_master'],
+        hasResolutionComment: false,
+        masterStatusName: masterTicketId === 'one' ? 'Existing Closed' : 'Chosen Closed',
+      }));
+      mocks.bundle.mockResolvedValue({ masterTicketId: 'two', childTicketIds: ['one'] });
+      renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+      const select = getElement('bundle-test-bundle-master-select') as HTMLSelectElement;
+      await waitFor(() => expect(select.value).toBe('one'));
+      fireEvent.change(select, { target: { value: 'two' } });
+
+      await waitFor(() => expect(getElement('bundle-test-bundle-closed-master-apply_resolution')).toBeChecked());
+      expect(screen.getAllByText(/Chosen Closed/).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/Existing Closed/)).toBeNull();
     });
 
     it('keeps the dropdown disabled with two existing masters', async () => {
