@@ -354,7 +354,7 @@ describe('ClientPicker', () => {
     expect(trigger.className).toContain('pl-0');
     expect(trigger.className).toContain('text-left');
     // size="sm", and variant="ghost" instead of the outline default.
-    expect(trigger.className).toContain('h-9');
+    expect(trigger.className).toContain('h-control-sm');
     expect(trigger.className).not.toContain('border-[rgb(var(--color-border-400))]');
     expect(trigger.getAttribute('data-automation-type')).toBe('picker');
     // fitContent shrinks the wrapper too, otherwise the row still reserves full width.

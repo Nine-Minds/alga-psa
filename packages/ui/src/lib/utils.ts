@@ -1,8 +1,23 @@
 import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES } from './uiSizes';
+
+const HEIGHT_NAMES = Object.keys(UI_HEIGHTS);
+
+/** The stock merger does not know our names: without this `h-control h-8` keeps both classes. */
+export const uiTwMerge = extendTailwindMerge({
+  extend: {
+    theme: { spacing: [...UI_SPACES], padding: Object.keys(UI_PADDINGS) },
+    classGroups: {
+      h: [{ h: HEIGHT_NAMES }],
+      'min-h': [{ 'min-h': HEIGHT_NAMES }],
+      w: [{ w: HEIGHT_NAMES }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return uiTwMerge(clsx(inputs));
 }
 
 /** Characters of a team description a picker row keeps before the ellipsis. */

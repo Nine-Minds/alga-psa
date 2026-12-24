@@ -470,8 +470,8 @@ const UserPicker = ({
         data-automation-type={dataAutomationType}
         className={`inline-flex items-center justify-between rounded-lg font-medium ${
           size === 'xs'
-            ? 'p-1 h-7 text-xs min-w-0 gap-1'
-            : 'p-2 h-10 text-sm'
+            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
+            : 'px-3 py-0 h-control text-sm'
         } ${
           buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[150px]'
         } ${triggerClassName}`}
@@ -482,7 +482,7 @@ const UserPicker = ({
               userId={currentUser.user_id}
               userName={`${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim()}
               avatarUrl={avatarUrls[currentUser.user_id] || null}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {size !== 'xs' && (

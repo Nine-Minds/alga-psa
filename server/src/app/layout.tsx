@@ -29,6 +29,7 @@ import { getServerLocale, getServerTranslation, registerServerLocaleResolver } f
 import { getRenderHierarchicalLocale } from '@/lib/i18n/getRenderHierarchicalLocale';
 import { registerPublicQuoteRouteLocale } from '@/lib/quote/publicQuoteRouteLocale';
 import { registerSurveyRespondRouteLocale } from '@/lib/surveys/surveyRespondRouteLocale';
+import { resolveUiDensity } from '@alga-psa/ui/lib/uiDensity';
 import { cookies, headers } from 'next/headers.js';
 import { generateBrandingStyles } from "@alga-psa/tenancy";
 import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
@@ -232,6 +233,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       data-theme-pair={theme.pairId}
+      data-ui-density={resolveUiDensity(pathname)}
       className={`${inter.variable} ${jetbrainsMono.variable} ${inter.className}`}
       suppressHydrationWarning
     >

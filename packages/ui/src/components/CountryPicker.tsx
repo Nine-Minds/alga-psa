@@ -232,7 +232,7 @@ const CountryPicker = ({
         onClick={toggleDropdown}
         disabled={disabled}
         variant="outline"
-        className={`inline-flex items-center justify-between rounded-lg p-2 h-10 text-sm font-medium ${
+        className={`inline-flex items-center justify-between rounded-lg px-3 py-0 h-control text-sm font-medium ${
           buttonWidth === 'full' ? 'w-full' : 'w-fit min-w-[200px]'
         }`}
       >

@@ -14,6 +14,12 @@ import { DialogComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
+import type { UiDensity } from '../lib/uiDensity';
+
+// The close button stands on the title's line in the compact set and in the corner in the comfortable
+// one; the title's right padding always leaves it room.
+const DIALOG_TITLE_BOX = 'pl-dialog-x pr-[var(--ui-dialog-title-end)] pt-dialog-y pb-[min(var(--ui-space-dialog-y),1rem)]';
+const DIALOG_CLOSE_BESIDE_TITLE = 'top-[var(--ui-dialog-close-top)] right-[var(--ui-dialog-close-right)]';
 
 function containsDialogDescription(node: ReactNode): boolean {
   if (node === null || node === undefined || typeof node === 'boolean') return false;
@@ -105,6 +111,11 @@ interface DialogProps {
    * the dialog can report the same state with `useRegisterDismissGuard`.
    */
   hasUnsavedChanges?: boolean;
+  /**
+   * The set of sizes inside the dialog, whatever page it opens over. A dialog takes
+   * `compact` when its own spacing has been reworked to the named steps.
+   */
+  density?: UiDensity;
 }
 
 export function Dialog({
@@ -125,7 +136,8 @@ export function Dialog({
   disableFocusTrap: disableFocusTrapProp = false,
   forceModal: forceModalProp = false,
   footer,
-  hasUnsavedChanges = false
+  hasUnsavedChanges = false,
+  density = 'comfortable',
 }: DialogProps & AutomationProps): React.ReactElement {
   const { t } = useTranslation('common');
   // Auto-detect when this Dialog is nested inside a Drawer or another Dialog.
@@ -445,6 +457,8 @@ export function Dialog({
     }
   }, [isDragging, dragStart, isOpen]);
 
+  const closeButtonClass = `absolute ${title ? DIALOG_CLOSE_BESIDE_TITLE : 'top-2 right-2'} text-muted-foreground hover:text-[rgb(var(--color-text-600))] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded z-10`;
+
   const dialogStyle: React.CSSProperties = {
     transform: `translate(calc(-50% + ${position.x}px), calc(-50% + ${position.y}px))`,
     cursor: isDragging ? 'move' : 'auto',
@@ -484,6 +498,7 @@ export function Dialog({
         <div
           ref={dialogRef}
           {...withDataAutomationId(updateDialog)}
+          data-ui-density={density}
           role="dialog"
           aria-modal="true"
           aria-label={title || t('dialogs.defaultTitle', { defaultValue: 'Dialog' })}
@@ -492,7 +507,7 @@ export function Dialog({
         >
           {/* Title bar */}
           {title ? (
-            <div className="px-6 pt-6 pb-4 border-b border-[rgb(var(--color-border-100))] rounded-t-lg">
+            <div className={`${DIALOG_TITLE_BOX} border-b border-[rgb(var(--color-border-100))] rounded-t-lg`}>
               <h2 className="text-xl font-semibold select-none break-words">{title}</h2>
             </div>
           ) : draggable ? (
@@ -500,7 +515,7 @@ export function Dialog({
           ) : null}
           {/* Scrollable body */}
           <div
-            className={`px-6 pt-3 pb-6 flex-1 min-h-0 ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
+            className={`px-dialog-x pt-3 pb-dialog-y flex-1 min-h-0 ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
           >
             <DismissGuardProvider value={dismissGuard.registry}>
               <ReflectionParentContext.Provider value={updateDialog.id}>
@@ -514,7 +529,7 @@ export function Dialog({
           </div>
           {/* Sticky footer — rendered outside the scrollable body */}
           {footer && (
-            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-6 py-4 rounded-b-lg [&>div:only-child]:w-full">
+            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-[min(var(--ui-space-dialog-y),1rem)] rounded-b-lg [&>div:only-child]:w-full">
               {footer}
             </div>
           )}
@@ -523,7 +538,7 @@ export function Dialog({
             <button
               onClick={requestClose}
               data-dialog-close-button="true"
-              className="absolute top-2 right-2 text-muted-foreground hover:text-[rgb(var(--color-text-600))] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded z-10"
+              className={closeButtonClass}
               aria-label={t('actions.close', { defaultValue: 'Close' })}
             >
               <X className="h-4 w-4" />
@@ -563,6 +578,7 @@ export function Dialog({
         <RadixDialog.Content
           ref={dialogRef}
           {...withDataAutomationId(updateDialog)}
+          data-ui-density={density}
           {...(!hasDescription ? { 'aria-describedby': undefined } : {})}
           className={`fixed top-1/2 left-1/2 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-primary-200))] w-full ${className || 'max-w-3xl'} z-50 max-h-[90vh] flex flex-col`}
           style={dialogStyle}
@@ -631,7 +647,7 @@ export function Dialog({
           {(title || draggable) ? (
             <div
               data-drag-handle
-              className={`${draggable ? 'cursor-move hover:bg-muted' : ''} ${title ? 'px-6 pt-6 pb-4' : 'p-2'} ${title ? 'border-b border-[rgb(var(--color-border-100))]' : ''} rounded-t-lg transition-colors`}
+              className={`${draggable ? 'cursor-move hover:bg-muted' : ''} ${title ? DIALOG_TITLE_BOX : 'p-2'} ${title ? 'border-b border-[rgb(var(--color-border-100))]' : ''} rounded-t-lg transition-colors`}
               onMouseDown={handleMouseDown}
             >
               {title ? (
@@ -653,7 +669,7 @@ export function Dialog({
             </VisuallyHidden.Root>
           )}
           <div
-            className={`px-6 pt-3 pb-6 flex-1 min-h-0 ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
+            className={`px-dialog-x pt-3 pb-dialog-y flex-1 min-h-0 ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
           >
             <DismissGuardProvider value={dismissGuard.registry}>
               <ReflectionParentContext.Provider value={updateDialog.id}>
@@ -667,7 +683,7 @@ export function Dialog({
           </div>
           {/* Sticky footer — rendered outside the scrollable body */}
           {footer && (
-            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-6 py-4 rounded-b-lg [&>div:only-child]:w-full">
+            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-[min(var(--ui-space-dialog-y),1rem)] rounded-b-lg [&>div:only-child]:w-full">
               {footer}
             </div>
           )}
@@ -676,7 +692,7 @@ export function Dialog({
               <button
                 onClick={requestClose}
                 data-dialog-close-button="true"
-                className="absolute top-2 right-2 text-muted-foreground hover:text-[rgb(var(--color-text-600))] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded z-10"
+                className={closeButtonClass}
                 aria-label={t('actions.close', { defaultValue: 'Close' })}
               >
                 <X className="h-4 w-4" />
@@ -685,7 +701,7 @@ export function Dialog({
               <RadixDialog.Close asChild>
                 <button
                   data-dialog-close-button="true"
-                  className="absolute top-2 right-2 text-muted-foreground hover:text-[rgb(var(--color-text-600))] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded z-10"
+                  className={closeButtonClass}
                   aria-label={t('actions.close', { defaultValue: 'Close' })}
                 >
                   <X className="h-4 w-4" />
@@ -711,11 +727,11 @@ export function DialogTitle({ children }: { children: ReactNode }): React.ReactE
 }
 
 export function DialogContent({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
-  return <div className={`mt-2 ${className || ''}`}>{children}</div>;
+  return <div className={`mt-[var(--ui-dialog-body-top)] ${className || ''}`}>{children}</div>;
 }
 
 export function DialogFooter({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
-  return <div className={`mt-6 flex justify-end space-x-2 ${className || ''}`}>{children}</div>;
+  return <div className={`mt-block flex justify-end space-x-2 ${className || ''}`}>{children}</div>;
 }
 
 export const DialogTrigger = RadixDialog.Trigger;

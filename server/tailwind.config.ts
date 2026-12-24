@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 import typography from '@tailwindcss/typography';
 import containerQueries from '@tailwindcss/container-queries';
+import { UI_HEIGHTS, UI_PADDINGS, UI_SPACING } from '../packages/ui/src/lib/uiSizes';
 
 const config: Config = {
   darkMode: 'class',
@@ -28,6 +29,13 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // The named sizes and distances; values in globals.css, rules in
+      // docs/ui/design_guidelines.md ("Sizes and spacing").
+      spacing: UI_SPACING,
+      padding: UI_PADDINGS,
+      height: UI_HEIGHTS,
+      minHeight: UI_HEIGHTS,
+      width: UI_HEIGHTS,
       fontFamily: {
         sans: [
           'var(--font-inter)',

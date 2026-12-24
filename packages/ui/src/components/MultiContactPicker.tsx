@@ -265,7 +265,7 @@ const MultiContactPicker = ({
         variant="outline"
         onClick={toggleDropdown}
         disabled={disabled}
-        className="inline-flex h-auto min-h-[38px] w-full items-start justify-between py-2"
+        className="inline-flex h-auto min-h-control w-full items-center justify-between py-[3px]"
       >
         {renderTriggerContent()}
         <ChevronDown className="ml-2 h-4 w-4 flex-shrink-0 text-gray-500" />

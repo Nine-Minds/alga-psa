@@ -15,15 +15,35 @@ import { PageHeader } from './PageHeader';
  * native dashboard has always rendered.
  */
 
-// These MUST be literal strings so Tailwind's scanner generates the arbitrary utilities; do not build
-// them via interpolation. Applied to the first filter row and to a `display:contents` wrapper where a row
-// holds non-filter controls.
-const FILTER_CONTROL_SHARED = '[&_button]:!min-h-0 [&_button]:!py-0 [&_button]:!items-center';
-const FILTER_CONTROL_30_12 = `[&_button]:!h-[30px] [&_input]:!h-[30px] [&_button]:!text-[12px] [&_input]:!text-[12px] ${FILTER_CONTROL_SHARED}`;
-const FILTER_CONTROL_32_12 = `[&_button]:!h-[32px] [&_input]:!h-[32px] [&_button]:!text-[12px] [&_input]:!text-[12px] ${FILTER_CONTROL_SHARED}`;
-const FILTER_CONTROL_34_13 = `[&_button]:!h-[34px] [&_input]:!h-[34px] [&_button]:!text-[13px] [&_input]:!text-[13px] ${FILTER_CONTROL_SHARED}`;
-const FILTER_CONTROL_36_13 = `[&_button]:!h-[36px] [&_input]:!h-[36px] [&_button]:!text-[13px] [&_input]:!text-[13px] ${FILTER_CONTROL_SHARED}`;
-const FILTER_CONTROL_38_14 = `[&_button]:!h-[38px] [&_input]:!h-[38px] [&_button]:!text-[14px] [&_input]:!text-[14px] ${FILTER_CONTROL_SHARED}`;
+// These MUST be literal strings so Tailwind's scanner generates the utilities; do not build them via
+// interpolation. Applied to the first filter row and to a `display:contents` wrapper where a row holds
+// non-filter controls. The height is an offset from the app's control height, so the middle steps are
+// exactly as tall as every other field.
+const FILTER_CONTROL_SHARED =
+  '[&_button]:!h-[var(--ui-list-control-height)] [&_input]:!h-[var(--ui-list-control-height)] [&_.dtf-field]:!h-[var(--ui-list-control-height)] [&_button]:!min-h-0 [&_button]:!py-0 [&_button]:!items-center';
+const FILTER_TEXT_12 = '[&_button]:!text-[12px] [&_input]:!text-[12px]';
+const FILTER_TEXT_13 = '[&_button]:!text-[13px] [&_input]:!text-[13px]';
+const FILTER_TEXT_14 = '[&_button]:!text-[14px] [&_input]:!text-[14px]';
+const FILTER_CONTROL_MINUS_4 = `[--ui-list-control-height:calc(var(--ui-control-height)-4px)] ${FILTER_TEXT_12} ${FILTER_CONTROL_SHARED}`;
+const FILTER_CONTROL_MINUS_2 = `[--ui-list-control-height:calc(var(--ui-control-height)-2px)] ${FILTER_TEXT_12} ${FILTER_CONTROL_SHARED}`;
+const FILTER_CONTROL_BASE = `[--ui-list-control-height:var(--ui-control-height)] ${FILTER_TEXT_13} ${FILTER_CONTROL_SHARED}`;
+const FILTER_CONTROL_PLUS_2 = `[--ui-list-control-height:calc(var(--ui-control-height)+2px)] ${FILTER_TEXT_13} ${FILTER_CONTROL_SHARED}`;
+const FILTER_CONTROL_PLUS_4 = `[--ui-list-control-height:calc(var(--ui-control-height)+4px)] ${FILTER_TEXT_14} ${FILTER_CONTROL_SHARED}`;
+
+// The same for the padding around the toolbar and the list under it: an offset from `list-x` / `list-y`.
+const LIST_PADDING_MINUS_8 = 'px-[calc(var(--ui-space-list-x)-8px)] py-[calc(var(--ui-space-list-y)-8px)]';
+const LIST_PADDING_MINUS_6 = 'px-[calc(var(--ui-space-list-x)-6px)] py-[calc(var(--ui-space-list-y)-6px)]';
+const LIST_PADDING_MINUS_4 = 'px-[calc(var(--ui-space-list-x)-4px)] py-[calc(var(--ui-space-list-y)-4px)]';
+const LIST_PADDING_BASE = 'px-list-x py-list-y';
+const LIST_PADDING_PLUS_4 = 'px-[calc(var(--ui-space-list-x)+4px)] py-[calc(var(--ui-space-list-y)+4px)]';
+const LIST_PADDING_PLUS_8 = 'px-[calc(var(--ui-space-list-x)+8px)] py-[calc(var(--ui-space-list-y)+8px)]';
+const LIST_PADDING_PLUS_12 = 'px-[calc(var(--ui-space-list-x)+12px)] py-[calc(var(--ui-space-list-y)+12px)]';
+
+const FILTER_GAP_MINUS_4 = 'gap-[calc(var(--ui-space-toolbar)-4px)]';
+const FILTER_GAP_MINUS_2 = 'gap-[calc(var(--ui-space-toolbar)-2px)]';
+const FILTER_GAP_BASE = 'gap-toolbar';
+const FILTER_GAP_PLUS_4 = 'gap-[calc(var(--ui-space-toolbar)+4px)]';
+const FILTER_GAP_PLUS_8 = 'gap-[calc(var(--ui-space-toolbar)+8px)]';
 
 export interface ListFilterDensity {
   filterPadding: string;
@@ -33,17 +53,17 @@ export interface ListFilterDensity {
 
 /** Indexed by density level / 10. The toolbar's padding, gap and control size for each density step. */
 export const LIST_FILTER_DENSITY_PRESETS: ReadonlyArray<ListFilterDensity> = [
-  { filterPadding: 'p-3',   filterGap: 'gap-2',   filterControlClass: FILTER_CONTROL_30_12 },
-  { filterPadding: 'p-3',   filterGap: 'gap-2',   filterControlClass: FILTER_CONTROL_30_12 },
-  { filterPadding: 'p-3.5', filterGap: 'gap-2.5', filterControlClass: FILTER_CONTROL_32_12 },
-  { filterPadding: 'p-3.5', filterGap: 'gap-2.5', filterControlClass: FILTER_CONTROL_32_12 },
-  { filterPadding: 'p-4',   filterGap: 'gap-3',   filterControlClass: FILTER_CONTROL_34_13 },
-  { filterPadding: 'p-5',   filterGap: 'gap-4',   filterControlClass: FILTER_CONTROL_34_13 },
-  { filterPadding: 'p-5',   filterGap: 'gap-4',   filterControlClass: FILTER_CONTROL_36_13 },
-  { filterPadding: 'p-6',   filterGap: 'gap-5',   filterControlClass: FILTER_CONTROL_36_13 },
-  { filterPadding: 'p-6',   filterGap: 'gap-5',   filterControlClass: FILTER_CONTROL_38_14 },
-  { filterPadding: 'p-7',   filterGap: 'gap-6',   filterControlClass: FILTER_CONTROL_38_14 },
-  { filterPadding: 'p-8',   filterGap: 'gap-6',   filterControlClass: FILTER_CONTROL_38_14 },
+  { filterPadding: LIST_PADDING_MINUS_8, filterGap: FILTER_GAP_MINUS_4, filterControlClass: FILTER_CONTROL_MINUS_4 },
+  { filterPadding: LIST_PADDING_MINUS_8, filterGap: FILTER_GAP_MINUS_4, filterControlClass: FILTER_CONTROL_MINUS_4 },
+  { filterPadding: LIST_PADDING_MINUS_6, filterGap: FILTER_GAP_MINUS_2, filterControlClass: FILTER_CONTROL_MINUS_2 },
+  { filterPadding: LIST_PADDING_MINUS_6, filterGap: FILTER_GAP_MINUS_2, filterControlClass: FILTER_CONTROL_MINUS_2 },
+  { filterPadding: LIST_PADDING_MINUS_4, filterGap: FILTER_GAP_BASE, filterControlClass: FILTER_CONTROL_BASE },
+  { filterPadding: LIST_PADDING_BASE, filterGap: FILTER_GAP_BASE, filterControlClass: FILTER_CONTROL_BASE },
+  { filterPadding: LIST_PADDING_BASE, filterGap: FILTER_GAP_BASE, filterControlClass: FILTER_CONTROL_PLUS_2 },
+  { filterPadding: LIST_PADDING_PLUS_4, filterGap: FILTER_GAP_PLUS_4, filterControlClass: FILTER_CONTROL_PLUS_2 },
+  { filterPadding: LIST_PADDING_PLUS_4, filterGap: FILTER_GAP_PLUS_4, filterControlClass: FILTER_CONTROL_PLUS_4 },
+  { filterPadding: LIST_PADDING_PLUS_8, filterGap: FILTER_GAP_PLUS_8, filterControlClass: FILTER_CONTROL_PLUS_4 },
+  { filterPadding: LIST_PADDING_PLUS_12, filterGap: FILTER_GAP_PLUS_8, filterControlClass: FILTER_CONTROL_PLUS_4 },
 ];
 
 /** The preset index for a 0-100 density level on a step-10 slider. */
@@ -102,7 +122,7 @@ export function useDebouncedSearchField(committed: string, onCommit: (value: str
  * A `PageHeader` with the spacing the list pages use.
  */
 export function ListPageHeading({ title, subtitle, actions }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
-  return <PageHeader title={title} subtitle={subtitle} actions={actions} className="mb-6" />;
+  return <PageHeader title={title} subtitle={subtitle} actions={actions} className="mb-page-head" />;
 }
 
 /** The raised card that holds a list's toolbar and results. */
@@ -110,11 +130,14 @@ export function ListCard({ children, ...rest }: React.HTMLAttributes<HTMLDivElem
   return <div className="bg-[rgb(var(--color-card))] shadow rounded-lg" {...rest}>{children}</div>;
 }
 
-/** The sticky toolbar band at the top of a ListCard. */
+/**
+ * The sticky toolbar band at the top of a ListCard. It owns the distance to the list it heads: the
+ * list under it takes the same `filterPadding` with `pt-0`.
+ */
 export function ListToolbarSurface({ density, children, ...rest }: { density: Pick<ListFilterDensity, 'filterPadding'> } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg border-b border-[rgb(var(--color-border-200))] ${density.filterPadding}`}
+      className={`sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg ${density.filterPadding} pb-head`}
       {...rest}
     >
       {children}
@@ -124,15 +147,15 @@ export function ListToolbarSurface({ density, children, ...rest }: { density: Pi
 
 /** First toolbar row: search, Filters, Reset on the left and view controls pushed right by ListToolbarEnd. */
 export function ListToolbarRow({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-2 flex-wrap">{children}</div>;
+  return <div className="flex items-center gap-toolbar flex-wrap">{children}</div>;
 }
 
 export function ListToolbarEnd({ children }: { children: React.ReactNode }) {
-  return <div className="ml-auto flex items-center gap-2 shrink-0">{children}</div>;
+  return <div className="ml-auto flex items-center gap-toolbar shrink-0">{children}</div>;
 }
 
 export function ListToolbarSearchInput(props: React.ComponentProps<typeof Input>) {
-  return <Input className="h-[38px] w-full text-sm" containerClassName="flex-1 min-w-[260px] max-w-[460px]" {...props} />;
+  return <Input className="w-full text-sm" containerClassName="flex-1 min-w-[260px] max-w-[460px]" {...props} />;
 }
 
 export function ListToolbarFiltersToggle({ id, open, activeCount, label, onToggle, ...rest }: {
@@ -147,7 +170,7 @@ export function ListToolbarFiltersToggle({ id, open, activeCount, label, onToggl
       id={id}
       variant={open ? 'soft' : 'outline'}
       onClick={onToggle}
-      className="shrink-0 flex items-center gap-1.5 h-[38px]"
+      className="shrink-0 flex items-center gap-1.5"
       {...rest}
     >
       <Filter className="h-4 w-4" />
@@ -233,7 +256,7 @@ export function ListFilterChips({ chips, clearLabel, onClear }: {
 
 /** The collapsible filter panel under the toolbar row; hold one or more ListFilterRow. */
 export function ListFilterPanel({ children }: { children: React.ReactNode }) {
-  return <div className="space-y-3 pt-1 border-t border-gray-100 dark:border-[rgb(var(--color-border-200))]">{children}</div>;
+  return <div className="space-y-head pt-head border-t border-gray-100 dark:border-[rgb(var(--color-border-200))]">{children}</div>;
 }
 
 export function ListFilterRow({ density, children }: { density: Pick<ListFilterDensity, 'filterGap' | 'filterControlClass'>; children: React.ReactNode }) {

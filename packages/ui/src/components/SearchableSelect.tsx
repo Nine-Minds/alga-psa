@@ -29,9 +29,9 @@ export interface SelectOption {
 type SelectSize = 'sm' | 'md' | 'lg';
 
 const sizeClasses: Record<SelectSize, string> = {
-  sm: 'h-8 text-xs px-2',
-  md: 'h-10 text-sm px-4',
-  lg: 'h-12 text-base px-4',
+  sm: 'h-control-sm text-xs px-2',
+  md: 'h-control text-sm px-3',
+  lg: 'h-control-lg text-base px-4',
 };
 
 interface SearchableSelectProps {
@@ -40,6 +40,8 @@ interface SearchableSelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** Classes for the box around label and trigger, e.g. `mb-0` when help text follows. */
+  containerClassName?: string;
   disabled?: boolean;
   label?: string;
   /** Unique identifier for UI reflection system */
@@ -206,6 +208,7 @@ export function SearchableSelect({
   onChange,
   placeholder,
   className = '',
+  containerClassName,
   disabled = false,
   label,
   id,
@@ -532,9 +535,9 @@ export function SearchableSelect({
   );
 
   return (
-    <div className={label ? 'mb-4' : ''} data-automation-type="searchable-select">
+    <div className={cn(label && 'mb-field', containerClassName)} data-automation-type="searchable-select">
       {label && (
-        <label id={labelId} className="block text-sm font-medium text-foreground mb-1">
+        <label id={labelId} className="block text-sm font-medium text-foreground mb-label">
           {label}
         </label>
       )}

@@ -510,7 +510,6 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search clients..."
               autoFocus
-              className="h-9"
             />
             {showTagFilter && (
               <TagFilter
@@ -654,7 +653,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
                     clientId={selectedClient.client_id}
                     clientName={selectedClient.client_name}
                     logoUrl={(selectedClient as any).logoUrl}
-                    size={size === 'xs' ? 'xs' : 'sm'}
+                    size="xs"
                   />
                   <span className="truncate">{selectedClient.client_name}</span>
                   <EntityTagBadges tags={selectedClient.displayTags} maxBadges={2} />

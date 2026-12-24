@@ -30,11 +30,11 @@ const buttonVariants = cva(
         icon: 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]',
       },
       size: {
-        default: 'h-10 py-2 px-4',
+        default: 'h-control py-2 px-control-x',
         icon: 'h-4 w-4 p-0',
-        xs: 'h-7 px-2 text-xs',
-        sm: 'h-9 px-3 rounded-md',
-        lg: 'h-11 px-8 rounded-md',
+        xs: 'h-control-xs px-2 text-xs',
+        sm: 'h-control-sm px-control-x-sm rounded-md',
+        lg: 'h-control-lg px-[calc(var(--ui-space-control-x)*2)] rounded-md',
       },
       tooltip: {
         true: 'group',

@@ -479,7 +479,7 @@ export const ContactPicker = ({
             aria-controls={`${id || 'contact-picker'}-listbox`}
             className={`
               inline-flex items-center justify-between
-              rounded-lg p-2 h-10
+              rounded-lg px-3 h-control
               text-sm font-medium transition-colors
               bg-[rgb(var(--color-card))] cursor-pointer
               border border-[rgb(var(--color-border-400))] text-[rgb(var(--color-text-700))]

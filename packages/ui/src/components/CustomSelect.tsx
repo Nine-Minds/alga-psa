@@ -32,9 +32,9 @@ export interface StyleProps {
 type SelectSize = 'sm' | 'md' | 'lg';
 
 const sizeClasses: Record<SelectSize, string> = {
-  sm: 'h-8 text-xs px-2',
-  md: 'h-9 text-sm px-3',
-  lg: 'h-12 text-base px-4',
+  sm: 'h-control-sm text-xs px-2',
+  md: 'h-control text-sm px-3',
+  lg: 'h-control-lg text-base px-4',
 };
 
 interface CustomSelectProps {
@@ -43,6 +43,8 @@ interface CustomSelectProps {
   onValueChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** Classes for the box around label and trigger, e.g. `mb-0` when help text follows. */
+  containerClassName?: string;
   disabled?: boolean;
   customStyles?: StyleProps;
   label?: string;
@@ -91,6 +93,7 @@ const CustomSelect = ({
   onValueChange,
   placeholder,
   className = '',
+  containerClassName,
   disabled = false,
   customStyles,
   label,
@@ -232,12 +235,12 @@ const CustomSelect = ({
   const containerId = finalAutomationProps.id ? `${finalAutomationProps.id}-container` : undefined;
 
   return (
-    <div className={label ? 'mb-4' : ''} id={containerId} data-automation-type={dataAutomationType} suppressHydrationWarning>
+    <div className={cn(label && 'mb-field', containerClassName)} id={containerId} data-automation-type={dataAutomationType} suppressHydrationWarning>
       {label && (
         <label
           id={`${selectId}-label`}
           htmlFor={selectId}
-          className="block text-sm font-medium text-foreground mb-1"
+          className="block text-sm font-medium text-foreground mb-label"
         >
           {label}
           {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true">*</span>}

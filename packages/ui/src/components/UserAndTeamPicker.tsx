@@ -621,13 +621,13 @@ const UserAndTeamPicker = ({
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex items-center justify-between rounded-lg font-medium ${
+        className={`inline-flex align-top items-center justify-between rounded-lg font-medium ${
           size === 'xs'
-            ? 'p-1 h-7 text-xs min-w-0 gap-1'
+            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
             : size === 'sm'
               // Matches CustomSelect's trigger so a row of mixed pickers reads as one control family.
-              ? 'p-2 h-9 text-sm !font-normal !border-border'
-              : 'p-2 h-10 text-sm'
+              ? 'px-3 py-0 h-control-sm text-sm !font-normal !border-border'
+              : 'px-3 py-0 h-control text-sm'
         } ${
           buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[min(150px,100%)] max-w-full'
         }`}
@@ -638,7 +638,7 @@ const UserAndTeamPicker = ({
               userId={currentUser.user_id}
               userName={`${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim()}
               avatarUrl={resolveUserAvatar(currentUser.user_id)}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {currentTeam && (
@@ -646,7 +646,7 @@ const UserAndTeamPicker = ({
               teamId={currentTeam.team_id}
               teamName={currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed team')}
               avatarUrl={resolveTeamAvatar(currentTeam.team_id)}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {size !== 'xs' && (

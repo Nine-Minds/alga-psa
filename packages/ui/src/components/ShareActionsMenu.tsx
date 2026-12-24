@@ -37,10 +37,10 @@ type ShareActionsMenuProps = {
 };
 
 const SIZE_SQUARE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
-  default: 'w-10 px-0',
-  sm: 'w-9 px-0',
-  xs: 'w-7 px-0',
-  lg: 'w-11 px-0',
+  default: 'w-control px-0',
+  sm: 'w-control-sm px-0',
+  xs: 'w-control-xs px-0',
+  lg: 'w-control-lg px-0',
   icon: '',
 };
 
