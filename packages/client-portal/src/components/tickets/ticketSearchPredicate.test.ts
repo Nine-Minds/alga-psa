@@ -331,10 +331,15 @@ describe('buildTicketSearchPredicate', () => {
       { id: 'literal', title: 'Unrelated printer', ticket_number: 'TICKET-NO-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
       { id: 'numeric', title: 'Unrelated VPN', ticket_number: '2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
     ];
-    for (const query of ['TICKET NO-2026-0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
+    for (const query of ['TICKET NO-2026-0002826', 'TICKET NO 2026 0002826', 'TICKET-NO-2026-0002826', 'TICKETNO20260002826']) {
       expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['literal']);
       expect(rows.slice(1).filter(buildTicketSearchPredicate(query, rows.slice(1))).map(({ id }) => id)).toEqual([]);
     }
+  });
+
+  it('rejects longer-only ALGAX numeric lookalikes by row identity', () => {
+    const rows = [{ id: 'long', title: 'Different subject', ticket_number: 'ALGAX1234', status_name: 'Waiting', priority_name: 'Low' }];
+    expect(rows.filter(buildTicketSearchPredicate('ALGAX123', rows)).map(({ id }) => id)).toEqual([]);
   });
 
   it('uses padded ALGA references without allowing unrelated fields to satisfy the lookup', () => {
