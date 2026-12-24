@@ -88,9 +88,10 @@ type SettlementEvidence = {
 
 // Legacy reverseExternalPayment writes a billing transaction without a cash
 // effect. Use the same exact posting pair for local and cross-invoice reads.
-function billingRefundPostings(db: ReturnType<typeof tenantDb>) {
+function billingReversalPostings(db: ReturnType<typeof tenantDb>) {
   const query = db.table('transactions as billing')
-    .where({ 'billing.type': 'payment_reversal', 'billing.status': 'completed', 'posting.transaction_kind': 'refund' })
+    .where({ 'billing.type': 'payment_reversal', 'billing.status': 'completed' })
+    .whereIn('posting.transaction_kind', [...REVERSALS])
     .whereNotNull('posting.applied_at').whereNotNull('allocation.applied_at')
     .whereRaw("billing.metadata->>'algapay_connection_id' = posting.connection_id::text")
     .whereRaw("billing.metadata->>'algapay_transaction_id' = posting.transaction_id")
@@ -134,19 +135,20 @@ async function requireUniqueOwnership(
 
   // A billing reversal can claim another settlement independently of
   // whether either settlement has a provider refund ID.
-  const billingConflict = await billingRefundPostings(db)
+  const billingConflict = await billingReversalPostings(db)
     .whereNotIn(['posting.connection_id', 'posting.transaction_id'], verifiedTransactions)
     .andWhere(query => {
-      for (const { connection_id, localPaymentIds, transactionIds, paymentIds, refundIds } of evidence) {
+      for (const { connection_id, localPaymentIds, transactionIds, paymentIds, refundIds, disputeIds } of evidence) {
         query.orWhere(match => match.where('posting.connection_id', connection_id).andWhere(ids => {
           ids.whereRaw("billing.metadata->>'algapay_original_payment_id' = ANY(?::text[])", [localPaymentIds])
             .orWhereRaw("billing.metadata->>'algapay_original_transaction_id' = ANY(?::text[])", [transactionIds])
-            .orWhereRaw("billing.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds]);
+            .orWhereRaw("billing.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds])
+            .orWhereRaw("billing.metadata->>'algapay_dispute_id' = ANY(?::text[])", [disputeIds]);
           addRefundReferenceMatches(ids, 'billing.metadata', refundIds, ['algapay_refund_id']);
         }));
       }
     }).first('billing.transaction_id');
-  requireEvidence(!billingConflict, 'Reconcile conflicting ownership of a billing refund.');
+  requireEvidence(!billingConflict, 'Reconcile conflicting ownership of a billing reversal.');
 
   // Openings and wins can claim remote IDs without a negative payment or
   // allocation posting. Exclude only the disputes verified on this connection.
@@ -185,6 +187,7 @@ async function requireUniqueOwnership(
         addRefundReferenceMatches(ids, 'posting.metadata', refundIds);
         ids.orWhere(posting => posting.whereNot('posting.transaction_kind', 'refund_failed').andWhere(remote => {
           remote.whereIn('allocation.allocation_id', allocationIds)
+            .orWhereRaw("posting.metadata->>'alga_payment_id' = ANY(?::text[])", [localPaymentIds])
             .orWhereRaw("posting.metadata->>'payment_id' = ANY(?::text[])", [paymentIds])
             .orWhereRaw("payment.metadata->>'algapay_payment_id' = ANY(?::text[])", [paymentIds])
             .orWhereRaw("payment.metadata->>'algapay_transaction_id' = ANY(?::text[])", [transactionIds])
@@ -673,24 +676,29 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
       && row.resolution_transaction_id === transaction_id && row.resolution_allocation_id === allocation_id),
     'Reconcile a dispute that claims another posting on this invoice.');
   }
-  if (refundPostings.size) {
-    const billingRows = await billingRefundPostings(db).where('billing.invoice_id', invoiceId)
+  if (reversals.size) {
+    const billingRows = await billingReversalPostings(db).where('billing.invoice_id', invoiceId)
       .select('billing.metadata', 'allocation.alga_payment_id');
     for (const { metadata, alga_payment_id } of billingRows) {
       const reversal = reversals.get(alga_payment_id);
-      if (!reversal || reversal.kind !== 'refund') continue;
+      if (!reversal) continue;
       const { source } = reversal;
       const txn = matchingTxn(source.connectionId, reversal.transactionId);
-      const posting = txn && refundPostings.get(txn);
-      requireEvidence(posting && metadata.algapay_connection_id === source.connectionId
+      requireEvidence(txn && metadata.algapay_connection_id === source.connectionId
         && metadata.algapay_transaction_id === reversal.transactionId && metadata.algapay_allocation_id === reversal.allocationId
         && (metadata.algapay_original_transaction_id == null || metadata.algapay_original_transaction_id === source.transactionId)
         && (metadata.algapay_original_payment_id == null || metadata.algapay_original_payment_id === source.paymentId)
         && (metadata.algapay_payment_id == null || metadata.algapay_payment_id === source.remotePaymentId)
         && (metadata.algapay_delegation_id == null || metadata.algapay_delegation_id === source.delegationId)
-        && (metadata.correction_kind == null || metadata.correction_kind === reversal.kind),
-      'Reconcile the billing refund with its original settlement.');
-      posting.references.push(...refundReferences({ algapay_refund_id: metadata.algapay_refund_id }));
+        && (metadata.correction_kind == null || metadata.correction_kind === reversal.kind)
+        && (metadata.algapay_dispute_id == null || metadata.algapay_dispute_id === txn.metadata?.algapay_dispute_id)
+        && (reversal.kind !== 'dispute_lost' || metadata.dispute_outcome == null || metadata.dispute_outcome === 'lost'),
+      'Reconcile the billing reversal with its original settlement.');
+      if (reversal.kind === 'refund') {
+        const posting = refundPostings.get(txn);
+        requireEvidence(posting, 'Reconcile the billing refund with its applied posting.');
+        posting.references.push(...refundReferences({ algapay_refund_id: metadata.algapay_refund_id }));
+      }
     }
   }
   const postedRefundIds = new Map<AlgapayTransactionIdentityRow, string>();
@@ -808,34 +816,57 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
 
   // Processing can own first_event_id. Staff resolves the later quarantined
   // success, leaving the delegation blocked and the inbox row unchanged.
-  const currencyIssues = discrepancies.filter(issue => issue.status === 'resolved' && issue.conflict_kind === 'currency'
-    && issue.invoice_id === invoiceId && issue.event_id && issue.transaction_id && issue.allocation_id);
-  const currencyEvents = currencyIssues.length ? await pay.eventInbox()
+  const resolvedPayments = discrepancies.filter(issue => issue.status === 'resolved' && issue.invoice_id === invoiceId
+    && issue.transaction_id && issue.allocation_id && ['currency', 'balance', 'overpayment'].includes(issue.conflict_kind));
+  const currencyEventKeys = resolvedPayments.filter(issue => issue.conflict_kind === 'currency' && issue.event_id)
+    .map(issue => [issue.connection_id, issue.event_id]);
+  const currencyEvents = currencyEventKeys.length ? await pay.eventInbox()
     .where({ event_type: 'payment.succeeded', status: 'quarantined' })
-    .whereIn(['connection_id', 'event_id'], currencyIssues.map(issue => [issue.connection_id, issue.event_id])) : [];
+    .whereIn(['connection_id', 'event_id'], currencyEventKeys) : [];
 
   function matchesResolvedCurrency(issue: AlgapayReconciliationDiscrepancyRow) {
     const txn = issue.transaction_id && matchingTxn(issue.connection_id, issue.transaction_id);
-    const event = currencyEvents.find(row => row.connection_id === issue.connection_id && row.event_id === issue.event_id);
     if (!txn || txn.applied_at || txn.transaction_kind !== 'payment_quarantined'
-      || txn.delegation_id !== issue.delegation_id || txn.metadata?.quarantine_reason !== 'currency_mismatch'
-      || !event || event.payload.transaction_id !== txn.transaction_id
-      || event.payload.payment_id !== txn.metadata.payment_id || event.payload.allocation_id !== issue.allocation_id
-      || event.payload.currency !== txn.currency_code || event.payload.amount !== minor(txn.amount_minor, 'quarantined payment', 1)) {
-      return false;
-    }
-    return invoiceAllocations.some(row => row.connection_id === issue.connection_id && !row.applied_at
+      || txn.delegation_id !== issue.delegation_id || txn.metadata?.quarantine_reason !== 'currency_mismatch') return false;
+    const amount = minor(txn.amount_minor, 'quarantined payment', 1);
+    const paymentId = txn.metadata.payment_id;
+    if (!invoiceAllocations.some(row => row.connection_id === issue.connection_id && !row.applied_at && !row.alga_payment_id
       && row.transaction_id === txn.transaction_id && row.allocation_id === issue.allocation_id
-      && row.currency_code === txn.currency_code && minor(row.amount_minor, 'quarantined allocation', 1) === event.payload.amount);
+      && row.currency_code === txn.currency_code && minor(row.amount_minor, 'quarantined allocation', 1) === amount)) return false;
+    if (issue.event_id == null) {
+      // Snapshot repair records the provider payment in detection history instead of the inbox.
+      return typeof paymentId === 'string' && paymentId.trim() !== '' && txn.currency_code !== currency
+        && issue.expected_currency === currency && issue.actual_currency === txn.currency_code
+        && Number(issue.actual_amount_minor) === amount && Array.isArray(issue.history)
+        && issue.history.some(entry => entry?.action === 'detected' && entry.metadata?.event_id === null
+          && entry.metadata.payment_id === paymentId);
+    }
+    const event = currencyEvents.find(row => row.connection_id === issue.connection_id && row.event_id === issue.event_id);
+    return event && event.payload.transaction_id === txn.transaction_id
+      && event.payload.payment_id === paymentId && event.payload.allocation_id === issue.allocation_id
+      && event.payload.currency === txn.currency_code && event.payload.amount === amount;
+  }
+
+  function matchesResolvedBalance(issue: AlgapayReconciliationDiscrepancyRow) {
+    const payment = sourceByTxn(issue.connection_id, issue.transaction_id);
+    if (!payment || payment.delegationId !== issue.delegation_id || payment.allocationId !== issue.allocation_id
+      || issue.expected_currency !== currency || issue.actual_currency !== currency
+      || Number(issue.actual_amount_minor) !== payment.settled || issue.expected_amount_minor == null) return false;
+    const due = Number(issue.expected_amount_minor);
+    return (issue.conflict_kind === 'balance' ? due === 0 : due > 0 && due < payment.settled)
+      && Array.isArray(issue.history) && issue.history.some(entry => entry?.action === 'detected'
+        && entry.metadata?.payment_id === payment.remotePaymentId && entry.metadata.alga_payment_id === payment.paymentId);
   }
 
   requireEvidence(delegations.every(row => {
     const state = row.coordination_state;
     if (!state?.reconciliation_required) return true;
     if (state.outside_settlement_mismatches?.length) return false;
-    if (state.blocked_reason === 'currency_mismatch') {
-      return currencyIssues.some(issue => issue.connection_id === row.connection_id
-        && issue.delegation_id === row.delegation_id && matchesResolvedCurrency(issue));
+    const reason = state.blocked_reason;
+    if (reason === 'currency_mismatch' || reason === 'balance' || reason === 'overpayment') {
+      return resolvedPayments.some(issue => issue.connection_id === row.connection_id && issue.delegation_id === row.delegation_id
+        && (reason === 'currency_mismatch' ? issue.conflict_kind === 'currency' && matchesResolvedCurrency(issue)
+          : issue.conflict_kind === reason && matchesResolvedBalance(issue)));
     }
     return !state.blocked_reason
       && (disputes.some(dispute => dispute.status !== 'opened' && dispute.delegation_id === row.delegation_id)

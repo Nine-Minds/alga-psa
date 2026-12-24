@@ -656,6 +656,198 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     },
   );
 
+  async function resolveReview(tenant: string, discrepancy_id: string) {
+    // Run the staff action on the fixture's savepoint with an authorized internal user.
+    const user = { user_id: await createUser(trx, tenant), user_type: 'internal' };
+    vi.doMock('@alga-psa/auth', () => ({
+      withAuth: (action: (actor: typeof user, context: { tenant: string }, input: unknown) => unknown) =>
+        (input: unknown) => action(user, { tenant }, input),
+    }));
+    vi.doMock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+    vi.doMock('@alga-psa/core/server', () => ({ featureFlags: { isEnabled: async () => true } }));
+    vi.doMock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+      createClientScopeContext: async () => ({ permits: async () => true }),
+    }));
+    vi.doMock('@alga-psa/db', async importOriginal => ({
+      ...await importOriginal<typeof import('@alga-psa/db')>(), createTenantKnex: async () => ({ knex: trx, tenant }),
+    }));
+    try {
+      const { resolveAlgaPayReviewDiscrepancyAction } = await import('../../../../packages/billing/src/actions/algapayOperationsActions');
+      expect(await resolveAlgaPayReviewDiscrepancyAction({
+        discrepancyId: discrepancy_id, resolutionNote: 'Verified the payment against the invoice.',
+      })).toMatchObject({ discrepancy: { status: 'resolved' } });
+    } finally {
+      vi.doUnmock('@alga-psa/auth');
+      vi.doUnmock('@alga-psa/auth/rbac');
+      vi.doUnmock('@alga-psa/core/server');
+      vi.doUnmock('@alga-psa/authorization/clientScopeAuthorization');
+      vi.doUnmock('@alga-psa/db');
+      vi.resetModules();
+    }
+  }
+
+  async function reconcileSnapshot(
+    f: Awaited<ReturnType<typeof fixture>>,
+    records: Pick<import('@alga-psa/shared/lib/algapay').AlgaPayCompleteSnapshot, 'transactions' | 'reversals'>,
+  ) {
+    const { reconcileMoneyFromSnapshot } = await import('@alga-psa/billing/services/algapay/moneyPostingHandlers');
+    const { createKnexAlgaPaySyncTx } = await import('@alga-psa/billing/services/algapay/syncStore');
+    await reconcileMoneyFromSnapshot({
+      tenant: f.tenant, connectionId: f.ids.connectionId, tx: createKnexAlgaPaySyncTx(trx), rootKnex: conn,
+      clock: () => date, recordDiscrepancy: () => undefined,
+      snapshot: {
+        snapshot_id: randomUUID(), generated_at: date.toISOString(), high_water_cursor: '1', high_water_sequence: 1,
+        page_count: 1, open_payment_requests: [], ...records,
+      },
+    });
+  }
+
+  it('blocks both invoices for an applied posting claiming another local payment ID', async () => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const quote = (f: typeof a) => f.quote(request('credit', 1000, 0, f.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    const posting = b.db.table('algapay_transaction_identities').where({ transaction_id: b.ids.transactionId });
+    const { metadata } = await posting.clone().first();
+    const claim = (alga_payment_id: string) => posting.clone().update({ metadata: { ...metadata, alga_payment_id } });
+    await claim(a.ids.paymentId);
+    expectUnresolvedEvidence(await quote(a));
+    expectUnresolvedEvidence(await quote(b));
+    for (const other of [await fixture(50000, false, undefined, a.tenant), await fixture(50000, false, a.ids.connectionId)]) {
+      const isolated = success(await quote(other));
+      await claim(other.ids.paymentId);
+      expect(success(await quote(other))).toEqual(isolated);
+    }
+    for (const unrelated of [a.ids.remotePaymentId, randomUUID()]) {
+      await claim(unrelated);
+      expect(success(await quote(a))).toEqual(beforeA);
+    }
+    await claim(b.ids.paymentId);
+    expect(success(await quote(a))).toEqual(beforeA);
+    expect(success(await quote(b))).toEqual(beforeB);
+  });
+
+  it.each(['return', 'dispute'] as const)('checks completed billing ownership for a snapshot %s', async kind => {
+    const a = await fixture();
+    const b = await fixture(50000, false, a.ids.connectionId, a.tenant);
+    const amount = kind === 'return' ? 4000 : 5000;
+    const reversal_id = randomUUID();
+    await reconcileSnapshot(b, { transactions: [], reversals: [{
+      kind, amount, reversal_id, currency, status: kind === 'return' ? 'returned' : 'lost',
+      transaction_id: randomUUID(), allocation_id: randomUUID(), original_transaction_id: b.ids.transactionId,
+      payment_id: b.ids.remotePaymentId, request_id: randomUUID(), external_reference: b.ids.invoiceId,
+      reason: 'Fixture reversal', occurred_at: date.toISOString(),
+    }] });
+    const billing = b.db.table('transactions').where({ invoice_id: b.ids.invoiceId, type: 'payment_reversal', status: 'completed' });
+    const { metadata } = await billing.clone().first();
+    expect(metadata).not.toHaveProperty('algapay_refund_id');
+    const quote = (f: typeof a) => f.quote(request('credit', 1000, 0, f.itemId));
+    const beforeA = success(await quote(a));
+    const beforeB = success(await quote(b));
+    expect(beforeA.capacity.payment.remaining).toBe(50000);
+    expect(beforeB.capacity.payment.remaining).toBe(50000 - amount);
+    expect(beforeB.capacity.invoice.remaining).toBe(50000 - amount);
+    const claims = [
+      { algapay_original_transaction_id: a.ids.transactionId }, { algapay_payment_id: a.ids.remotePaymentId },
+      { algapay_original_payment_id: a.ids.paymentId },
+    ];
+    for (const claim of claims) {
+      await billing.clone().update({ metadata: { ...metadata, ...claim } });
+      expectUnresolvedEvidence(await quote(a));
+      expectUnresolvedEvidence(await quote(b));
+      await billing.clone().update({ metadata });
+      expect(success(await quote(a))).toEqual(beforeA);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+    if (kind === 'dispute') {
+      const win = await recordResolution(a, 'won', randomUUID());
+      const withWin = success(await quote(a));
+      expect(metadata.algapay_dispute_id).toBe(reversal_id);
+      await billing.clone().update({ metadata: { ...metadata, algapay_dispute_id: win.disputeId } });
+      expectUnresolvedEvidence(await quote(a));
+      expectUnresolvedEvidence(await quote(b));
+      await billing.clone().update({ metadata });
+      expect(success(await quote(a))).toEqual(withWin);
+      expect(success(await quote(b))).toEqual(beforeB);
+    }
+  });
+
+  it.each(['currency', 'overpayment', 'balance'] as const)('requires matching staff resolution for a snapshot %s hold', async kind => {
+    const f = await fixture(kind === 'overpayment' ? 40000 : 50000);
+    const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
+    const before = success(await quote());
+    const transaction_id = randomUUID();
+    const allocation_id = randomUUID();
+    const amount = kind === 'currency' ? 5000 : 60000;
+    const timestamp = date.toISOString();
+    await reconcileSnapshot(f, { reversals: [], transactions: [{
+      transaction_id, allocation_id, payment_id: randomUUID(), external_reference: f.ids.invoiceId,
+      request_id: randomUUID(), customer_reference: randomUUID(), revision: 1, status: 'succeeded', method: 'card',
+      amount, net_amount: amount, fee_amount: 0, currency: kind === 'currency' ? 'EUR' : currency,
+      created_at: timestamp, updated_at: timestamp, settled_at: timestamp, attempt_id: null, original_transaction_id: null,
+      failure_code: null, failure_message: null, return_code: null, return_reason: null,
+    }] });
+    const delegation = f.db.table('algapay_invoice_delegations').where({ delegation_id: f.delegation });
+    const { coordination_state } = await delegation.clone().first();
+    expect(coordination_state).toMatchObject({
+      reconciliation_required: true, blocked_reason: kind === 'currency' ? 'currency_mismatch' : kind,
+    });
+    const issue = f.db.table('algapay_reconciliation_discrepancies').where({ transaction_id });
+    const row = await issue.clone().first();
+    expect(row).toMatchObject({ conflict_kind: kind, status: 'open', event_id: null, allocation_id });
+    expectUnresolvedEvidence(await quote());
+    await resolveReview(f.tenant, row.discrepancy_id);
+    const txn = f.db.table('algapay_transaction_identities').where({ transaction_id });
+    const allocation = f.db.table('algapay_allocation_identities').where({ allocation_id });
+    const posted = await txn.clone().first();
+    const allocated = await allocation.clone().first();
+    if (kind === 'currency') {
+      expect(posted).toMatchObject({ transaction_kind: 'payment_quarantined', applied_at: null, first_event_id: null });
+      expect(allocated).toMatchObject({ applied_at: null, alga_payment_id: null });
+      expect(success(await quote())).toEqual(before);
+    } else {
+      // A rolled-back savepoint supplies a control with identical financial records.
+      const control = await trx.transaction();
+      let expected;
+      try {
+        await tenantDb(control, f.tenant).table('algapay_invoice_delegations').where({ delegation_id: f.delegation })
+          .update({ coordination_state: {} });
+        expected = success(await quoteAlgaPayAdjustment(control, f.tenant, f.ids, request('credit', 1000, 0, f.itemId)));
+      } finally {
+        await control.rollback();
+      }
+      expect(success(await quote())).toEqual(expected);
+      const second = { ...f.ids, paymentId: allocated.alga_payment_id, allocationId: allocation_id, transactionId: transaction_id,
+        remotePaymentId: posted.metadata.payment_id };
+      const capped = success(await f.quote(request('credit', 50000, 0, f.itemId), second));
+      expect(capped.capacity.invoice.remaining).toBe(50000);
+      expect(capped.capacity.payment.remaining).toBe(amount);
+      expect(capped.capacity.maximumGross).toBe(50000);
+      // Reserve $10 on the first settlement so the invoice cap binds before the line limit.
+      await f.command(1000);
+      expect(success(await f.quote(request('credit', 49000, 0, f.itemId), second)).capacity.maximumGross).toBe(49000);
+      expect(await f.quote(request('credit', 49001, 0, f.itemId), second)).toMatchObject({ code: 'capacity_exceeded' });
+    }
+    expect(await delegation.clone().first()).toMatchObject({ coordination_state });
+    expect(await txn.first()).toEqual(posted);
+    expect(await allocation.first()).toEqual(allocated);
+    const restored = success(await quote());
+    const { history } = await issue.clone().first();
+    await issue.clone().update({ history: JSON.stringify([]) });
+    expectUnresolvedEvidence(await quote());
+    await issue.clone().update({ history: JSON.stringify(history) });
+    await issue.clone().update({ actual_amount_minor: amount + 1 });
+    expectUnresolvedEvidence(await quote());
+    await issue.clone().update({ actual_amount_minor: amount });
+    expect(success(await quote())).toEqual(restored);
+    await f.db.table('algapay_reconciliation_discrepancies').insert({
+      tenant: f.tenant, connection_id: f.ids.connectionId, invoice_id: f.ids.invoiceId, conflict_kind: 'balance',
+      status: 'open', detail: 'Independent conflict', dedupe_key: randomUUID(),
+    });
+    expectUnresolvedEvidence(await quote());
+  });
+
   it.each([false, true])('releases only the staff-resolved currency quarantine (processing first: %s)', async processingFirst => {
     const f = await fixture();
     const quote = () => f.quote(request('credit', 50000, 0, f.itemId));
@@ -704,33 +896,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     }).returning('discrepancy_id');
     expectUnresolvedEvidence(await quote());
 
-    // Run the staff action on the fixture's savepoint with an authorized internal user.
-    const user = { user_id: await createUser(trx, tenant), user_type: 'internal' };
-    vi.doMock('@alga-psa/auth', () => ({
-      withAuth: (action: (actor: typeof user, context: { tenant: string }, input: unknown) => unknown) =>
-        (input: unknown) => action(user, { tenant }, input),
-    }));
-    vi.doMock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
-    vi.doMock('@alga-psa/core/server', () => ({ featureFlags: { isEnabled: async () => true } }));
-    vi.doMock('@alga-psa/authorization/clientScopeAuthorization', () => ({
-      createClientScopeContext: async () => ({ permits: async () => true }),
-    }));
-    vi.doMock('@alga-psa/db', async importOriginal => ({
-      ...await importOriginal<typeof import('@alga-psa/db')>(), createTenantKnex: async () => ({ knex: trx, tenant }),
-    }));
-    try {
-      const { resolveAlgaPayReviewDiscrepancyAction } = await import('../../../../packages/billing/src/actions/algapayOperationsActions');
-      expect(await resolveAlgaPayReviewDiscrepancyAction({
-        discrepancyId: discrepancy_id, resolutionNote: 'Verified no second settlement was applied.',
-      })).toMatchObject({ discrepancy: { status: 'resolved' } });
-    } finally {
-      vi.doUnmock('@alga-psa/auth');
-      vi.doUnmock('@alga-psa/auth/rbac');
-      vi.doUnmock('@alga-psa/core/server');
-      vi.doUnmock('@alga-psa/authorization/clientScopeAuthorization');
-      vi.doUnmock('@alga-psa/db');
-      vi.resetModules();
-    }
+    await resolveReview(tenant, discrepancy_id);
     expect(await delegation.clone().first()).toMatchObject({ coordination_state });
     expect(await f.db.table('algapay_event_inbox').where({ event_id }).first()).toMatchObject({ status: 'quarantined' });
     expect(success(await quote())).toEqual(before);
