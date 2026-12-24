@@ -559,18 +559,21 @@ export class PaymentService {
     if (!observed) return;
 
     const { session } = observed;
-    const settled = session?.payment_status === 'paid';
-    const row = claim.clone();
-    let intent = observed.intent;
+    // A later empty search cannot supersede an exact paid observation.
+    const paidReceipt = creditProtected && session === null ? await this.paidCheckoutCreationReceipt(creation) : undefined;
+    const sessionId = session?.id ?? paidReceipt?.session_id;
+    const settled = session?.payment_status === 'paid' || Boolean(paidReceipt);
+    const row = paidReceipt ? this.checkoutCreationSnapshot(creation) : claim.clone();
+    let intent = observed.intent ?? paidReceipt?.payment_intent;
     if (creditProtected) {
-      intent = await this.readCheckoutCreationIntent(creation, session?.id, intent);
+      intent = await this.readCheckoutCreationIntent(creation, sessionId, intent);
       if (intent) await this.fenceAbandonedCheckoutReads(creation, creation.external_link_id, intent);
       const corroboratedReads = !intent && abandoned?.sessionId && session?.id === abandoned.sessionId
         && session.status === 'expired' && session.payment_status === 'unpaid' && session.payment_intent == null
         && this.matchesCheckoutMetadata(creation, session.metadata)
         && session.amount_total === Number(creation.amount) && session.currency?.toUpperCase() === creation.currency
         ? abandoned.readIds : session === null && fixedExpiryPassed ? abandoned?.readIds : undefined;
-      this.guardCheckoutCreation(row, creation, session?.id, intent, corroboratedReads);
+      this.guardCheckoutCreation(row, creation, sessionId, intent, corroboratedReads);
       if (session?.status === 'open') {
         row.whereNotExists(this.checkoutIntentReceipts(creation, session.id).select(this.knex.raw('1')));
       }
@@ -580,7 +583,7 @@ export class PaymentService {
       : !session || expiredWithoutPayment ? 'expired'
       : session.status === 'open' ? 'active' : 'expire_pending';
     const finish = (query: typeof row) => query.update({
-      external_link_id: session?.id ?? creation.external_link_id,
+      external_link_id: sessionId ?? creation.external_link_id,
       url: session?.url ?? '',
       status,
       completed_at: settled ? this.knex.fn.now() : null,
@@ -590,7 +593,7 @@ export class PaymentService {
         ...(status === 'expire_pending' ? { expire_state: 'awaiting_checkout_outcome' } : {}),
       },
     }).returning<IInvoicePaymentLink[]>('*');
-    const [updated] = creditProtected && session === null
+    const [updated] = creditProtected && session === null && !paidReceipt
       ? await this.knex.transaction(async (trx) => {
         // Serialize absence with other creation read reservations. Check the
         // receipts in a new statement after taking the original claim lock.
@@ -737,29 +740,40 @@ export class PaymentService {
 
       const { result, sessionId, intent, paymentStatus, uncertain } = await observe(trx);
       if (intent) {
+        const evidence = {
+          event_data: { data: { object: {
+            ...session, id: sessionId ?? session.id, payment_intent: intent, payment_status: paymentStatus,
+          } } },
+          processed: true,
+          processing_status: 'completed' as const,
+          processed_at: this.knex.fn.now(),
+        };
         try {
-          // A savepoint lets a failed receipt write fall back to the link
-          // while the same transaction still owns the reservation.
+          // A savepoint lets a failed receipt write fall back while the same
+          // transaction still owns the reservation.
           await trx.transaction(async (savepoint) => {
-            const recorded = await read.clone().transacting(savepoint).update({
-              event_data: { data: { object: {
-                ...session, id: sessionId ?? session.id, payment_intent: intent, payment_status: paymentStatus,
-              } } },
-              processed: true,
-              processing_status: 'completed',
-              processed_at: this.knex.fn.now(),
-            });
+            const recorded = await read.clone().transacting(savepoint).update(evidence);
             if (!recorded) throw new Error('Stripe Checkout recovery read could not be recorded');
           });
         } catch (error) {
-          // A creation read starts with a reservation ID in place of a
-          // session ID. Keep its unfinished receipt if the promotion fails.
-          if (sessionId !== undefined) return { result: null, receiptFailure: { error } };
-          const write = options?.obligation
-            ? this.observeLegacyCheckoutIntent(link, options.obligation, intent)
-            : this.observeCheckoutIntent(link, intent);
-          if (await write.transacting(trx)) {
+          if (creation && sessionId) {
+            // Replace the placeholder atomically with a durable receipt for
+            // the exact session. An empty search can fence only placeholders.
+            await this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events').transacting(trx).insert({
+              ...event,
+              external_event_id: `psa:checkout-read:${randomUUID()}`,
+              tenant: this.tenantId,
+              invoice_id: link.invoice_id,
+              ...evidence,
+            });
             await read.clone().transacting(trx).delete();
+          } else {
+            const write = options?.obligation
+              ? this.observeLegacyCheckoutIntent(link, options.obligation, intent)
+              : this.observeCheckoutIntent(link, intent);
+            if (await write.transacting(trx)) {
+              await read.clone().transacting(trx).delete();
+            }
           }
           return { result: null, receiptFailure: { error } };
         }
@@ -859,6 +873,18 @@ export class PaymentService {
 
   private checkoutIntentReceipts(link: CheckoutReceiptOwner, sessionId: string) {
     return stripeCheckoutIntentReceipts(this.knex, this.tenantId, link.invoice_id, link.link_id, sessionId);
+  }
+
+  private paidCheckoutCreationReceipt(creation: CheckoutCreation) {
+    return this.checkoutReceiptRows(creation)
+      .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: true, processing_status: 'completed' })
+      .whereRaw("event_data #>> '{data,object,metadata,payment_link_id}' = ?", [creation.link_id])
+      .whereRaw("event_data #>> '{data,object,id}' NOT IN (?, ?)", [creation.link_id, `creating:${creation.link_id}`])
+      .whereRaw("event_data #>> '{data,object,payment_status}' = 'paid'")
+      .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`)
+      .first<{ session_id: string; payment_intent: string }>(
+        this.knex.raw("event_data #>> '{data,object,id}' AS session_id, " + EXPIRATION_RECEIPT_INTENT + ' AS payment_intent'),
+      );
   }
 
   private async readCheckoutCreationIntent(

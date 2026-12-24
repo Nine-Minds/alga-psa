@@ -582,6 +582,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'legacy interrupted webhook lookup then fully paid',
     'creation interrupted lookup then canceled', 'creation interrupted lookup then paid',
     'creation interrupted lookup then fully paid',
+    'creation failed receipt promotion then paid', 'creation failed receipt promotion then fully paid',
     'signed unpaid expiration lookup then canceled', 'signed unpaid expiration lookup then paid',
     'signed unpaid expiration lookup then fully paid',
   ])(
@@ -595,7 +596,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const legacy = scenario.startsWith('legacy');
     const legacyStatus = scenario.startsWith('legacy status first');
     const legacyLookup = scenario.startsWith('legacy interrupted webhook lookup');
-    const creationLookup = scenario.startsWith('creation interrupted lookup');
+    const creationPromotion = scenario.startsWith('creation failed receipt promotion');
+    const creationLookup = creationPromotion || scenario.startsWith('creation interrupted lookup');
     const signedLookup = scenario.startsWith('signed unpaid expiration lookup');
     const liveRead = scenario.includes('live Checkout read');
     const conflictingCompletion = scenario.endsWith('conflicting completion');
@@ -815,46 +817,73 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             const row = db('invoice_payment_links').where({ tenant, link_id: linkId });
             if (creationLookup) {
               await row.update({
-                status: 'creating', external_link_id: `creating:${linkId}`, amount: 50_000,
+                status: 'creating', external_link_id: `creating:${linkId}`, amount: creationPromotion ? paid : 50_000,
                 expires_at: new Date(0), metadata: { request },
               });
               const session = {
                 id: sessionId, status: 'expired', payment_status: 'unpaid', payment_intent: null,
+                amount_total: creationPromotion ? paid : 50_000, currency: 'usd',
                 metadata: request.metadata,
               };
-              stripe.reconcileReservation.mockReset().mockResolvedValue(session).mockResolvedValueOnce({
+              stripe.reconcileReservation.mockReset().mockResolvedValue(creationPromotion ? null : session).mockResolvedValueOnce({
                 ...session, status: 'complete', payment_intent: intentId,
+                payment_status: creationPromotion ? 'paid' : 'unpaid',
               });
             } else {
               if (legacyLookup) await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
               stripe.lookup.mockResolvedValueOnce(processing);
             }
-            await db.raw(`
-              CREATE FUNCTION fail_t022_lookup_link_write() RETURNS trigger LANGUAGE plpgsql AS $$
-              BEGIN RAISE EXCEPTION 'T022 interrupted lookup link write'; END; $$;
-              CREATE TRIGGER fail_t022_lookup_link_write AFTER UPDATE ON invoice_payment_links
-              FOR EACH ROW WHEN (
-                NEW.metadata->>'payment_intent' = '${intentId}' OR
-                NEW.credit_recovery_checkout->>'payment_intent' = '${intentId}'
-              ) EXECUTE FUNCTION fail_t022_lookup_link_write();
-            `);
-            try {
-              if (creationLookup) {
-                await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted lookup link write/);
-                expect(stripe.reconcileReservation).toHaveBeenCalledExactlyOnceWith(request, linkId, true);
-              } else {
-                expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
-                expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+            if (creationPromotion) {
+              await db.raw(`
+                CREATE FUNCTION fail_t022_creation_receipt_promotion() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 interrupted creation receipt promotion'; END; $$;
+                CREATE TRIGGER fail_t022_creation_receipt_promotion BEFORE UPDATE ON payment_webhook_events
+                FOR EACH ROW WHEN (NEW.event_type = 'psa.checkout.credit_recovery_read' AND NEW.processed)
+                EXECUTE FUNCTION fail_t022_creation_receipt_promotion();
+              `);
+              try {
+                await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted creation receipt promotion/);
+              } finally {
+                await db.raw('DROP FUNCTION fail_t022_creation_receipt_promotion() CASCADE');
               }
-            } finally {
-              await db.raw('DROP FUNCTION fail_t022_lookup_link_write() CASCADE');
+              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+            } else {
+              await db.raw(`
+                CREATE FUNCTION fail_t022_lookup_link_write() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'T022 interrupted lookup link write'; END; $$;
+                CREATE TRIGGER fail_t022_lookup_link_write AFTER UPDATE ON invoice_payment_links
+                FOR EACH ROW WHEN (
+                  NEW.metadata->>'payment_intent' = '${intentId}' OR
+                  NEW.credit_recovery_checkout->>'payment_intent' = '${intentId}'
+                ) EXECUTE FUNCTION fail_t022_lookup_link_write();
+              `);
+              try {
+                if (creationLookup) {
+                  await expect(service.recoverExpiredCheckoutCreations(invoiceId)).rejects.toThrow(/interrupted lookup link write/);
+                  expect(stripe.reconcileReservation).toHaveBeenCalledExactlyOnceWith(request, linkId, true);
+                } else {
+                  expect((await deliverCheckoutEvent(linkId)).status).toBe(503);
+                  expect(stripe.lookup).toHaveBeenCalledExactlyOnceWith(sessionId);
+                }
+              } finally {
+                await db.raw('DROP FUNCTION fail_t022_lookup_link_write() CASCADE');
+              }
             }
             await syncDue();
             await expectDelayed();
+            if (creationPromotion) {
+              expect(stripe.reconcileReservation).toHaveBeenCalledTimes(2);
+              expect(stripe.reconcileReservation).toHaveBeenLastCalledWith(request, linkId, true);
+              expect(await link()).toMatchObject({
+                status: 'completed', external_link_id: sessionId, metadata: { payment_intent: intentId },
+              });
+            }
             expect(await db('payment_webhook_events').where({
               tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
             })).toMatchObject([{
-              processed: true, event_data: { data: { object: { id: sessionId, payment_intent: intentId } } },
+              processed: true, event_data: { data: { object: {
+                id: sessionId, payment_intent: intentId, ...(creationPromotion ? { payment_status: 'paid' } : {}),
+              } } },
             }]);
           }
 
