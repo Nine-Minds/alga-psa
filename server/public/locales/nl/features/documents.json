@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} map",
     "folderCount_other": "{{count}} mappen",
-    "entityTypes": {
-      "ticket": "Ticket",
-      "projectTask": "Projecttaak",
-      "client": "Klant",
-      "contact": "Contact",
-      "asset": "Asset",
-      "contract": "Contract",
-      "product": "Product"
-    },
     "help": {
       "visibleFolders": "Mappen met {{icon}} zijn zichtbaar in het klantenportaal.",
       "title": "Zo werken standaardmappen",

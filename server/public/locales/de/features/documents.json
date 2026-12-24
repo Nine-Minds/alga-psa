@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} Ordner",
     "folderCount_other": "{{count}} Ordner",
-    "entityTypes": {
-      "ticket": "Ticket",
-      "projectTask": "Projektaufgabe",
-      "client": "Kunde",
-      "contact": "Kontakt",
-      "asset": "Asset",
-      "contract": "Vertrag",
-      "product": "Produkt"
-    },
     "help": {
       "visibleFolders": "Mit {{icon}} markierte Ordner sind im Kundenportal sichtbar.",
       "title": "So funktionieren Standardordner",

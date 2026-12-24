@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "⟦{{count}} ƒȯŀḓḗř⟧",
     "folderCount_other": "⟦{{count}} ƒȯŀḓḗřş⟧",
-    "entityTypes": {
-      "ticket": "⟦Ŧīƈķḗŧ⟧",
-      "projectTask": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧",
-      "client": "⟦Ƈŀīḗƞŧ⟧",
-      "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
-      "asset": "⟦Ȧşşḗŧ⟧",
-      "contract": "⟦Ƈȯƞŧřȧƈŧ⟧",
-      "product": "⟦Ƥřȯḓŭƈŧ⟧"
-    },
     "help": {
       "visibleFolders": "⟦Ƒȯŀḓḗřş ḿȧřķḗḓ ẇīŧħ {{icon}} ȧřḗ ṽīşīƀŀḗ īƞ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ.⟧",
       "title": "⟦Ħȯẇ ḓḗƒȧŭŀŧ ƒȯŀḓḗřş ẇȯřķ⟧",

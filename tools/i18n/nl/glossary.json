@@ -2631,6 +2631,7 @@
       "Imports",
       "Exports",
       "Filter",
+      "product",
       "SKU: {{sku}}",
       "Pool",
       "Provider",

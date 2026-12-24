@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "Pasta {{count}}",
     "folderCount_other": "Pastas {{count}}",
-    "entityTypes": {
-      "ticket": "Ticket",
-      "projectTask": "Tarefa do projeto",
-      "client": "Cliente",
-      "contact": "Contato",
-      "asset": "Ativo",
-      "contract": "Contrato",
-      "product": "Produto"
-    },
     "help": {
       "visibleFolders": "As pastas marcadas com {{icon}} ficam visíveis no portal do cliente.",
       "title": "Como funcionam as pastas padrão",

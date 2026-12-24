@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { DocumentFilters as DocumentFilterType } from '@alga-psa/types';
 import Documents from './Documents';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -19,7 +19,7 @@ import { DocumentTemplatesSettings } from './settings';
 import { ChevronRight, Settings2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
-import { formatEntityTypeLabel } from '../lib/documentUtils';
+import { documentEntityTypeLabel } from '../lib/entityTypeLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -53,7 +53,12 @@ export default function DocumentsPage() {
   const [initialized, setInitialized] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
   const [allUsersData, setAllUsersData] = useState<IUser[]>([]);
-  const [entityTypeOptions, setEntityTypeOptions] = useState<SelectOption[]>([]);
+  const [entityTypes, setEntityTypes] = useState<string[] | null>(null);
+  // Empty until the types are known: the picker then offers its own standard types.
+  const entityTypeOptions = useMemo<SelectOption[]>(() => entityTypes === null ? [] : [
+    { value: 'all_entities', label: t('documents.filters.entityOptions.allTypes', { defaultValue: 'All entity types' }) },
+    ...entityTypes.map((value) => ({ value, label: documentEntityTypeLabel(value, t) })),
+  ], [entityTypes, t]);
   const [error, setError] = useState<string | null>(null);
 
   // Use a ref to track if this is the first render to avoid unnecessary filter updates
@@ -193,25 +198,13 @@ export default function DocumentsPage() {
         if (dbEntityTypes && Array.isArray(dbEntityTypes)) {
           // The standard types are offered only where the viewer holds the permission to search them.
           const permitted = new Set(permittedEntityTypes);
-          const availableEntityTypes = Array.from(new Set([
+          setEntityTypes(Array.from(new Set([
             ...DOCUMENT_FILTER_ENTITY_TYPES.filter((entityType) => permitted.has(entityType)),
             ...dbEntityTypes
-          ]));
-          const options = availableEntityTypes.map(et => ({
-            value: et,
-            label: formatEntityTypeLabel(et)
-          }));
-          setEntityTypeOptions([
-            { value: 'all_entities', label: t('documents.filters.entityOptions.allTypes', {
-              defaultValue: 'All entity types',
-            }) },
-            ...options
-          ]);
+          ])));
         } else {
           console.error('Failed to fetch entity types or response was not an array:', dbEntityTypes);
-          setEntityTypeOptions([{ value: 'all_entities', label: t('documents.filters.entityOptions.allTypes', {
-            defaultValue: 'All entity types',
-          }) }]);
+          setEntityTypes([]);
         }
       } catch (error) {
         if (mounted) {

@@ -846,6 +846,22 @@
     "downloadAsPdf": "Downloaden als PDF",
     "downloadAsMarkdown": "Downloaden als Markdown",
     "move": "Verplaatsen",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Projecttaak",
+      "client": "Klant",
+      "contact": "Contact",
+      "asset": "Asset",
+      "contract": "Contract",
+      "product": "Product",
+      "quote": "Offerte",
+      "opportunity": "Kans",
+      "invoice": "Factuur",
+      "salesOrder": "Verkooporder",
+      "document": "Document",
+      "user": "Gebruiker",
+      "tenant": "Tenant"
+    },
     "associatedEntityPicker": {
       "allEntities": "Alle entiteiten",
       "loadingClients": "Klanten laden...",
@@ -856,8 +872,19 @@
       "typeSearchPlaceholder": "Entiteitstypen zoeken...",
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Selecteer {{entityType}}",
-      "entitySearchPlaceholder": "{{entityType}} zoeken...",
-      "noEntities": "Geen {{entityType}} gevonden"
+      "entitySearchPlaceholder": "Zoek {{entityType}}...",
+      "noEntities": "Geen {{entityType}} gevonden",
+      "entityNouns": {
+        "client": "klant",
+        "contact": "contact",
+        "ticket": "ticket",
+        "asset": "asset",
+        "projectTask": "projecttaak",
+        "contract": "contract",
+        "quote": "offerte",
+        "opportunity": "kans",
+        "product": "product"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documenten",

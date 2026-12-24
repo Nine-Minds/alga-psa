@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} folder",
     "folderCount_other": "{{count}} folders",
-    "entityTypes": {
-      "ticket": "Ticket",
-      "projectTask": "Project task",
-      "client": "Client",
-      "contact": "Contact",
-      "asset": "Asset",
-      "contract": "Contract",
-      "product": "Product"
-    },
     "help": {
       "visibleFolders": "Folders marked with {{icon}} are visible in the client portal.",
       "title": "How default folders work",

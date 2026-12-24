@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} vouer",
     "folderCount_other": "{{count}} vouers",
-    "entityTypes": {
-      "ticket": "Ondersteuningskaartjie",
-      "projectTask": "Projektaak",
-      "client": "Kliënt",
-      "contact": "Kontakpersoon",
-      "asset": "Bate",
-      "contract": "Kontrak",
-      "product": "Produk"
-    },
     "help": {
       "visibleFolders": "Vouers wat met {{icon}} gemerk is, is in die kliënteportaal sigbaar.",
       "title": "Hoe verstekvouers werk",

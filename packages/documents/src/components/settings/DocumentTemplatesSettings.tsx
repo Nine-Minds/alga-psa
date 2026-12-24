@@ -26,6 +26,7 @@ import {
   loadSuggestedDefaults,
   IDefaultFolder,
 } from '../../actions/defaultFolderActions';
+import { documentEntityTypeLabel } from '../../lib/entityTypeLabel';
 
 const ENTITY_TYPES = ['ticket', 'project_task', 'client', 'contact', 'asset', 'contract', 'product'];
 
@@ -58,15 +59,6 @@ interface EntitySection {
 export default function DocumentTemplatesSettings() {
   const { t } = useTranslation('features/documents');
   const { t: tCommon } = useTranslation('common');
-  const entityTypeLabels: Record<string, string> = {
-    ticket: t('templatesSettings.entityTypes.ticket', { defaultValue: 'Ticket' }),
-    project_task: t('templatesSettings.entityTypes.projectTask', { defaultValue: 'Project task' }),
-    client: t('templatesSettings.entityTypes.client', { defaultValue: 'Client' }),
-    contact: t('templatesSettings.entityTypes.contact', { defaultValue: 'Contact' }),
-    asset: t('templatesSettings.entityTypes.asset', { defaultValue: 'Asset' }),
-    contract: t('templatesSettings.entityTypes.contract', { defaultValue: 'Contract' }),
-    product: t('templatesSettings.entityTypes.product', { defaultValue: 'Product' }),
-  };
   const [sections, setSections] = useState<EntitySection[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingSuggested, setIsLoadingSuggested] = useState(false);
@@ -93,7 +85,7 @@ export default function DocumentTemplatesSettings() {
       }
 
       const entityTypes = Object.keys(grouped).sort((a, b) =>
-        (entityTypeLabels[a] || a).localeCompare(entityTypeLabels[b] || b)
+        documentEntityTypeLabel(a, tCommon).localeCompare(documentEntityTypeLabel(b, tCommon))
       );
 
       setSections(entityTypes.map(et => ({
@@ -196,7 +188,7 @@ export default function DocumentTemplatesSettings() {
           return;
         }
         setSections(prev => prev.filter(s => s.entityType !== entityType));
-        toast.success(t('messages.defaultsRemoved', { entity: entityTypeLabels[entityType] || entityType }));
+        toast.success(t('messages.defaultsRemoved', { entity: documentEntityTypeLabel(entityType, tCommon) }));
       } else {
         const result = await saveDefaultFolders(entityType, items);
         if (isActionPermissionError(result)) {
@@ -204,7 +196,7 @@ export default function DocumentTemplatesSettings() {
           return;
         }
         updateSection(entityType, { isDirty: false });
-        toast.success(t('messages.defaultsSaved', { entity: entityTypeLabels[entityType] || entityType }));
+        toast.success(t('messages.defaultsSaved', { entity: documentEntityTypeLabel(entityType, tCommon) }));
       }
     } catch (error) {
       handleError(error, t('messages.defaultsSaveFailed'));
@@ -330,7 +322,7 @@ export default function DocumentTemplatesSettings() {
                     <ChevronRight className="w-4 h-4 text-gray-400" />
                   )}
                   <Badge className={ENTITY_TYPE_COLORS[section.entityType] || 'bg-gray-100 text-gray-800'}>
-                    {entityTypeLabels[section.entityType] || section.entityType}
+                    {documentEntityTypeLabel(section.entityType, tCommon)}
                   </Badge>
                   <span className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-400))]">
                     {t('templatesSettings.folderCount', { defaultValue: '{{count}} folders', count: section.folders.length })}

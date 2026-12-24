@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} cartella",
     "folderCount_other": "{{count}} cartelle",
-    "entityTypes": {
-      "ticket": "Ticket",
-      "projectTask": "Attività di progetto",
-      "client": "Cliente",
-      "contact": "Contatto",
-      "asset": "Asset",
-      "contract": "Contratto",
-      "product": "Prodotto"
-    },
     "help": {
       "visibleFolders": "Le cartelle contrassegnate con {{icon}} sono visibili nel portale clienti.",
       "title": "Come funzionano le cartelle predefinite",

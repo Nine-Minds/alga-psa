@@ -1023,6 +1023,22 @@
     "downloadAsPdf": "Ladda ner som PDF",
     "downloadAsMarkdown": "Ladda ner som Markdown",
     "move": "Flytta",
+    "entityTypes": {
+      "ticket": "Ärende",
+      "projectTask": "Projektuppgift",
+      "client": "Kund",
+      "contact": "Kontakt",
+      "asset": "Tillgång",
+      "contract": "Avtal",
+      "product": "Produkt",
+      "quote": "Offert",
+      "opportunity": "Affärsmöjlighet",
+      "invoice": "Faktura",
+      "salesOrder": "Försäljningsorder",
+      "document": "Dokument",
+      "user": "Användare",
+      "tenant": "Organisation"
+    },
     "associatedEntityPicker": {
       "allEntities": "Alla entiteter",
       "loadingClients": "Läser in kunder…",
@@ -1034,7 +1050,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Välj {{entityType}}",
       "entitySearchPlaceholder": "Sök {{entityType}}…",
-      "noEntities": "Inga {{entityType}} hittades"
+      "noEntities": "Inga träffar för {{entityType}}",
+      "entityNouns": {
+        "client": "kund",
+        "contact": "kontakt",
+        "ticket": "ärende",
+        "asset": "tillgång",
+        "projectTask": "projektuppgift",
+        "contract": "avtal",
+        "quote": "offert",
+        "opportunity": "affärsmöjlighet",
+        "product": "produkt"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Dokument",

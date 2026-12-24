@@ -4,15 +4,6 @@
     "folderCount_few": "{{count}} foldery",
     "folderCount_many": "{{count}} folderów",
     "folderCount_other": "{{count}} folderów",
-    "entityTypes": {
-      "ticket": "Zgłoszenie",
-      "projectTask": "Zadanie projektu",
-      "client": "Klient",
-      "contact": "Kontakt",
-      "asset": "Zasób",
-      "contract": "Umowa",
-      "product": "Produkt"
-    },
     "help": {
       "visibleFolders": "Foldery oznaczone {{icon}} są widoczne w portalu klienta.",
       "title": "Jak działają foldery domyślne",

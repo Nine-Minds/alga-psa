@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} mapp",
     "folderCount_other": "{{count}} mappar",
-    "entityTypes": {
-      "ticket": "Ärende",
-      "projectTask": "Projektuppgift",
-      "client": "Kund",
-      "contact": "Kontakt",
-      "asset": "Tillgång",
-      "contract": "Avtal",
-      "product": "Produkt"
-    },
     "help": {
       "visibleFolders": "Mappar markerade med {{icon}} är synliga i kundportalen.",
       "title": "Så fungerar standardmappar",

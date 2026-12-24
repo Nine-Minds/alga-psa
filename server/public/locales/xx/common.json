@@ -1023,6 +1023,22 @@
     "downloadAsPdf": "⟦Ḓȯẇƞŀȯȧḓ ȧş ƤḒƑ⟧",
     "downloadAsMarkdown": "⟦Ḓȯẇƞŀȯȧḓ ȧş Ḿȧřķḓȯẇƞ⟧",
     "move": "⟦Ḿȯṽḗ⟧",
+    "entityTypes": {
+      "ticket": "⟦Ŧīƈķḗŧ⟧",
+      "projectTask": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "contract": "⟦Ƈȯƞŧřȧƈŧ⟧",
+      "product": "⟦Ƥřȯḓŭƈŧ⟧",
+      "quote": "⟦Ɋŭȯŧḗ⟧",
+      "opportunity": "⟦Ȯƥƥȯřŧŭƞīŧẏ⟧",
+      "invoice": "⟦Īƞṽȯīƈḗ⟧",
+      "salesOrder": "⟦Şȧŀḗş ȯřḓḗř⟧",
+      "document": "⟦Ḓȯƈŭḿḗƞŧ⟧",
+      "user": "⟦Ŭşḗř⟧",
+      "tenant": "⟦Ŧḗƞȧƞŧ⟧"
+    },
     "associatedEntityPicker": {
       "allEntities": "⟦Ȧŀŀ ḗƞŧīŧīḗş⟧",
       "loadingClients": "⟦Ŀȯȧḓīƞɠ ƈŀīḗƞŧş...⟧",
@@ -1034,7 +1050,18 @@
       "entityLabel": "⟦{{entityType}}⟧",
       "entityPlaceholder": "⟦Şḗŀḗƈŧ {{entityType}}⟧",
       "entitySearchPlaceholder": "⟦Şḗȧřƈħ {{entityType}}...⟧",
-      "noEntities": "⟦Ƞȯ {{entityType}} ƒȯŭƞḓ⟧"
+      "noEntities": "⟦Ƞȯ {{entityType}} ƒȯŭƞḓ⟧",
+      "entityNouns": {
+        "client": "⟦ƈŀīḗƞŧ⟧",
+        "contact": "⟦ƈȯƞŧȧƈŧ⟧",
+        "ticket": "⟦ŧīƈķḗŧ⟧",
+        "asset": "⟦ȧşşḗŧ⟧",
+        "projectTask": "⟦ƥřȯĵḗƈŧ ŧȧşķ⟧",
+        "contract": "⟦ƈȯƞŧřȧƈŧ⟧",
+        "quote": "⟦ʠŭȯŧḗ⟧",
+        "opportunity": "⟦ȯƥƥȯřŧŭƞīŧẏ⟧",
+        "product": "⟦ƥřȯḓŭƈŧ⟧"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "⟦Ḓȯƈŭḿḗƞŧş⟧",

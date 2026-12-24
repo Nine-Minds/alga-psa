@@ -1023,6 +1023,22 @@
     "downloadAsPdf": "Laai as PDF af",
     "downloadAsMarkdown": "Laai as Markdown af",
     "move": "Skuif",
+    "entityTypes": {
+      "ticket": "Ondersteuningskaartjie",
+      "projectTask": "Projektaak",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "asset": "Bate",
+      "contract": "Kontrak",
+      "product": "Produk",
+      "quote": "Kwotasie",
+      "opportunity": "Verkoopsgeleentheid",
+      "invoice": "Faktuur",
+      "salesOrder": "Verkoopsbestelling",
+      "document": "Dokument",
+      "user": "Gebruiker",
+      "tenant": "Huurder"
+    },
     "associatedEntityPicker": {
       "allEntities": "Alle entiteite",
       "loadingClients": "Kliënte word gelaai...",
@@ -1034,7 +1050,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Kies {{entityType}}",
       "entitySearchPlaceholder": "Soek {{entityType}}...",
-      "noEntities": "Geen {{entityType}} gevind nie"
+      "noEntities": "Geen {{entityType}} gevind nie",
+      "entityNouns": {
+        "client": "kliënt",
+        "contact": "kontakpersoon",
+        "ticket": "ondersteuningskaartjie",
+        "asset": "bate",
+        "projectTask": "projektaak",
+        "contract": "kontrak",
+        "quote": "kwotasie",
+        "opportunity": "verkoopsgeleentheid",
+        "product": "produk"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Dokumente",

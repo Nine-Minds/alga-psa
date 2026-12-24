@@ -846,6 +846,22 @@
     "downloadAsPdf": "Télécharger en PDF",
     "downloadAsMarkdown": "Télécharger en Markdown",
     "move": "Déplacer",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tâche de projet",
+      "client": "Client",
+      "contact": "Contact",
+      "asset": "Actif",
+      "contract": "Contrat",
+      "product": "Produit",
+      "quote": "Devis",
+      "opportunity": "Opportunité",
+      "invoice": "Facture",
+      "salesOrder": "Commande client",
+      "document": "Document",
+      "user": "Utilisateur",
+      "tenant": "Locataire"
+    },
     "associatedEntityPicker": {
       "allEntities": "Toutes les entités",
       "loadingClients": "Chargement des clients...",
@@ -857,7 +873,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Sélectionner {{entityType}}",
       "entitySearchPlaceholder": "Rechercher {{entityType}}...",
-      "noEntities": "Aucun {{entityType}} trouvé"
+      "noEntities": "Aucun résultat pour {{entityType}}",
+      "entityNouns": {
+        "client": "client",
+        "contact": "contact",
+        "ticket": "ticket",
+        "asset": "actif",
+        "projectTask": "tâche de projet",
+        "contract": "contrat",
+        "quote": "devis",
+        "opportunity": "opportunité",
+        "product": "produit"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documents",

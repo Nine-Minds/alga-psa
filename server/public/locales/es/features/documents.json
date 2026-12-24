@@ -2,15 +2,6 @@
   "templatesSettings": {
     "folderCount_one": "{{count}} carpeta",
     "folderCount_other": "{{count}} carpetas",
-    "entityTypes": {
-      "ticket": "Ticket",
-      "projectTask": "Tarea del proyecto",
-      "client": "Cliente",
-      "contact": "Contacto",
-      "asset": "Activo",
-      "contract": "Contrato",
-      "product": "Producto"
-    },
     "help": {
       "visibleFolders": "Las carpetas marcadas con {{icon}} son visibles en el portal del cliente.",
       "title": "Cómo funcionan las carpetas predeterminadas",

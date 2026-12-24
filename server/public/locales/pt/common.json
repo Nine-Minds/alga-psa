@@ -1023,6 +1023,22 @@
     "downloadAsPdf": "Baixe como PDF",
     "downloadAsMarkdown": "Baixar como Markdown",
     "move": "Mover",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tarefa do projeto",
+      "client": "Cliente",
+      "contact": "Contato",
+      "asset": "Ativo",
+      "contract": "Contrato",
+      "product": "Produto",
+      "quote": "Cotação",
+      "opportunity": "Oportunidade",
+      "invoice": "Fatura",
+      "salesOrder": "Pedido de venda",
+      "document": "Documento",
+      "user": "Usuário",
+      "tenant": "Inquilino"
+    },
     "associatedEntityPicker": {
       "allEntities": "Todas as entidades",
       "loadingClients": "Carregando clientes...",
@@ -1034,7 +1050,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Selecione {{entityType}}",
       "entitySearchPlaceholder": "Procurar {{entityType}}...",
-      "noEntities": "Nenhum {{entityType}} encontrado"
+      "noEntities": "Nenhum resultado para {{entityType}}",
+      "entityNouns": {
+        "client": "cliente",
+        "contact": "contato",
+        "ticket": "ticket",
+        "asset": "ativo",
+        "projectTask": "tarefa do projeto",
+        "contract": "contrato",
+        "quote": "cotação",
+        "opportunity": "oportunidade",
+        "product": "produto"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documentos",
