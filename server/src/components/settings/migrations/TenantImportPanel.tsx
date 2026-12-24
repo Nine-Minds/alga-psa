@@ -38,8 +38,9 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
   const [view, setView] = useState<TenantImportView | null>(null);
   const [error, setError] = useState<Extract<TenantImportResult, { ok: false }> | null>(null);
   const [busy, setBusy] = useState(false);
-  const [accepted, setAccepted] = useState(false);
-  const [replacing, setReplacing] = useState(false);
+  // The review fingerprint each agreement was given for.
+  const [acceptedFor, setAcceptedFor] = useState<string | null>(null);
+  const [replacingFor, setReplacingFor] = useState<string | null>(null);
   const [asking, setAsking] = useState<'start' | 'pause' | null>(null);
   const { migrationJobId, updatedAt } = details;
   const stage = details.tenantImport;
@@ -51,8 +52,11 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
   }, [migrationJobId, updatedAt, stage]);
 
   // What was agreed to is the review that was on the screen, not the next one.
-  const fingerprint = view?.review?.fingerprint;
-  useEffect(() => { setAccepted(false); setReplacing(false); }, [fingerprint]);
+  // Derived rather than reset in an effect, which left one render where a changed
+  // list was shown with Start still enabled.
+  const fingerprint = view?.review?.fingerprint ?? null;
+  const accepted = fingerprint !== null && acceptedFor === fingerprint;
+  const replacing = fingerprint !== null && replacingFor === fingerprint;
 
   const run = useCallback(async (action: () => Promise<TenantImportResult>) => {
     setBusy(true);
@@ -176,11 +180,11 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           {canManage && (
             <div className="space-y-3">
               {review.gaps.length > 0 && (
-                <Checkbox id="tenant-import-accept-checkbox" checked={accepted} onChange={event => setAccepted((event.target as HTMLInputElement).checked)}
+                <Checkbox id="tenant-import-accept-checkbox" checked={accepted} onChange={event => setAcceptedFor((event.target as HTMLInputElement).checked ? fingerprint : null)}
                   label={t('importExport.tenantImport.review.accept', { defaultValue: 'I have read what will not come across as it was, and I accept it. The import will stay marked as partial.' })} />
               )}
               {review.replaces && (
-                <Checkbox id="tenant-import-replace-checkbox" checked={replacing} onChange={event => setReplacing((event.target as HTMLInputElement).checked)}
+                <Checkbox id="tenant-import-replace-checkbox" checked={replacing} onChange={event => setReplacingFor((event.target as HTMLInputElement).checked ? fingerprint : null)}
                   label={t('importExport.tenantImport.review.replaces.accept', { defaultValue: 'I agree that the import changes the records listed above. What they hold now cannot be restored.' })} />
               )}
               <div className="flex flex-wrap gap-3">
