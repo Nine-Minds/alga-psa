@@ -8,6 +8,7 @@ const NEW_SORT_KEYS = [
   'assigned_team_name',
   'updated_at',
   'latest_activity_at',
+  'contact_group_name',
 ] as const;
 
 describe('ticketListFiltersSchema sortBy', () => {

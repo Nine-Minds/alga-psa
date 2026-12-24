@@ -15,7 +15,8 @@ import {
  *
  * Aliases come from `buildTicketListBaseQuery`:
  *   au → users on t.assigned_to, tm → teams on t.assigned_team_id,
- *   cn → contacts on t.contact_name_id.
+ *   cn → contacts on t.contact_name_id,
+ *   tcg → client_portal_visibility_groups on t.contact_group_id.
  */
 export interface TicketListSortSpec {
   column?: string;
@@ -76,6 +77,7 @@ export const TICKET_LIST_SORT_SQL: Record<TicketListSortKey, TicketListSortSpec>
   category_name: { column: 'cat.category_name' },
   client_name: { column: 'comp.client_name' },
   contact_name: { column: 'cn.full_name' },
+  contact_group_name: { column: 'tcg.name' },
   entered_at: { column: 't.entered_at' },
   entered_by_name: { rawExpression: "COALESCE(CONCAT(u.first_name, ' ', u.last_name), '')" },
   due_date: { column: 't.due_date' },

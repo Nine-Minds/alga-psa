@@ -204,7 +204,7 @@ async function seedFixture(): Promise<void> {
   const g2 = uuidv4();
   await db('client_portal_visibility_groups').insert([
     { tenant: tenantId, group_id: g1, client_id: c1, name: 'Approvers', limits_portal_visibility: false },
-    { tenant: tenantId, group_id: g2, client_id: c2, name: 'Approvers', limits_portal_visibility: false },
+    { tenant: tenantId, group_id: g2, client_id: c2, name: 'Billing contacts', limits_portal_visibility: false },
   ]);
 
   // Where people work: K1 at the warehouse, K3 at the head office, K2 nowhere in particular.
@@ -563,6 +563,17 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     } finally {
       await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T2 }).update({ contact_group_id: fx.g2 });
     }
+  });
+
+  it('sorts by the Contact group column in both directions', async () => {
+    const where: PredicateGroup = { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'is_not_empty' }] };
+    const positionOfT2 = async (sortDirection: 'asc' | 'desc') => {
+      const { tickets } = await list({ ...base, bundleView: 'individual', where, sortBy: 'contact_group_name', sortDirection });
+      return tickets.map((row) => idToName.get(row.ticket_id)).indexOf('T2');
+    };
+    // T2 is the only ticket of "Billing contacts"; the other three carry "Approvers".
+    expect(await positionOfT2('asc')).toBe(3);
+    expect(await positionOfT2('desc')).toBe(0);
   });
 
   it('paginates a filtered result without losing or repeating rows (totals hold on every page)', async () => {
