@@ -1908,6 +1908,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         { scenario: 'interrupted reservation', includeLinkId: true },
         { scenario: 'interrupted ordinary Checkout reservation', includeLinkId: false },
         { scenario: 'interrupted at receipt ownership', includeLinkId: false },
+        { scenario: 'interrupted at marker acknowledgement', includeLinkId: false },
         { scenario: 'live read', includeLinkId: true },
       ])('T022 recovers an unused session after a signed $scenario', async ({ scenario, includeLinkId }) => {
         const tenant = await createTenant(db, 'T022 unused signed expiration');
@@ -1947,12 +1948,17 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         directPayment.linkStatus.mockResolvedValue(unused);
         if (scenario !== 'live read') {
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
+          const markerInterrupted = scenario === 'interrupted at marker acknowledgement';
           expect((await interruptStripeCheckoutRead(
-            receiptKnex, deliver, scenario === 'interrupted at receipt ownership' ? 'ownership' : 'reservation',
+            receiptKnex, deliver, markerInterrupted ? 'marker acknowledgement'
+              : scenario === 'interrupted at receipt ownership' ? 'ownership' : 'reservation',
           )).status).toBe(503);
           expect(await reads()).toMatchObject([{
             processed: false, processing_status: 'processing',
-            event_data: { data: { object: { id: externalLinkId } } },
+            event_data: {
+              data: { object: { id: externalLinkId } },
+              ...(markerInterrupted ? { checkout_expiration_before_provider: true } : {}),
+            },
           }]);
           expect(directPayment.linkStatus).not.toHaveBeenCalled();
           await assertHeld();
@@ -2004,7 +2010,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(await link()).toMatchObject({ status: 'expired' });
         expect(await reads().where({ processing_status: 'processing' })).toEqual([]);
         expect(directPayment.charge).not.toHaveBeenCalled();
-        expect((await deliver()).status).toBe(200);
+        if (scenario !== 'interrupted at marker acknowledgement') expect((await deliver()).status).toBe(200);
       });
 
       it.each([

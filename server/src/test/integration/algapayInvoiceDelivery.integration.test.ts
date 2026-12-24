@@ -587,6 +587,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'signed unpaid expiration lookup then canceled', 'signed unpaid expiration lookup then paid',
     'signed unpaid expiration lookup then fully paid', 'signed expiration interrupted before provider lookup',
     'signed expiration interrupted at legacy receipt ownership', 'signed expiration interrupted at tenant receipt ownership',
+    'signed expiration interrupted at legacy marker acknowledgement', 'signed expiration interrupted at tenant marker acknowledgement',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -788,7 +789,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             } },
           });
           const signature = Stripe.webhooks.generateTestHeaderString({ payload: body, secret });
-          if (scenario.includes('legacy receipt ownership')) {
+          if (scenario.startsWith('signed expiration interrupted at legacy')) {
             const { POST: legacyPost } = await import('../../app/api/webhooks/stripe/payments/route');
             return legacyPost(new NextRequest('http://localhost/api/webhooks/stripe/payments', {
               method: 'POST', body, headers: { 'stripe-signature': signature },
@@ -803,16 +804,21 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
           const service = await PaymentService.create(tenant);
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
+          const markerInterrupted = scenario.endsWith('marker acknowledgement');
           stripe.lookup.mockReset();
           expect((await interruptStripeCheckoutRead(
             receiptKnex, () => deliverCheckoutEvent(linkId),
-            scenario.endsWith('receipt ownership') ? 'ownership' : 'reservation',
+            markerInterrupted ? 'marker acknowledgement'
+              : scenario.endsWith('receipt ownership') ? 'ownership' : 'reservation',
           )).status).toBe(503);
           expect(stripe.lookup).not.toHaveBeenCalled();
           const reads = db('payment_webhook_events').where({
             tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
           });
-          expect(await reads.clone()).toMatchObject([{ processed: false, processing_status: 'processing' }]);
+          expect(await reads.clone()).toMatchObject([{
+            processed: false, processing_status: 'processing',
+            ...(markerInterrupted ? { event_data: { checkout_expiration_before_provider: true } } : {}),
+          }]);
           await expectDelayed();
 
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);

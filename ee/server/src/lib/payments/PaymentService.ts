@@ -778,12 +778,29 @@ export class PaymentService {
         .first('event_id');
       if (!owned) return { result: null };
 
-      // Make the reservation ambiguous immediately before provider I/O. Keep
-      // that transition durable even if the observation and fallback roll back.
-      const startProviderRead = options?.expirationReconciliation ? () => read.clone().update({
-        event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
-      }) : undefined;
+      let startFailure: { error: unknown } | undefined;
+      // Keep this transition durable if provider I/O starts and both evidence
+      // writes fail. A rejected acknowledgement can also mean the update
+      // committed, but this callback knows that Stripe has not been called.
+      const startProviderRead = options?.expirationReconciliation ? async () => {
+        try {
+          return await read.clone().update({
+            event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
+          });
+        } catch (error) {
+          // Restore the reservation before releasing ownership. Return the
+          // original error only after the outer transaction commits the repair.
+          await read.clone().transacting(trx).update({
+            event_data: this.knex.raw('event_data || ?::jsonb', [
+              JSON.stringify({ [EXPIRATION_READ_BEFORE_PROVIDER]: true }),
+            ]),
+          });
+          startFailure = { error };
+          return 0;
+        }
+      } : undefined;
       const { result, sessionId, intent, paymentStatus, uncertain } = await observe(trx, startProviderRead);
+      if (startFailure) return { result: null, receiptFailure: startFailure };
       if (intent) {
         const evidence = {
           event_data: { data: { object: {
