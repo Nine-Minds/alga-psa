@@ -38,6 +38,7 @@ import {
   extractSnapshotWatermarkFromLinkMetadata,
   isEntraStaleTransitionError,
 } from '@ee/lib/integrations/entra/sync/transitionCommitGuards';
+import { ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE } from '@ee/lib/integrations/entra/sync/clientPortalTransitionEffect';
 import { ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE } from '@ee/lib/integrations/entra/sync/coManagedSeatTransitionEffect';
 import {
   EntraTransitionEffectRegistry,
@@ -447,9 +448,10 @@ describe('Entra stale-worker re-evaluation and failed-transition recovery (S8 â€
     await s8Migration.up(db);
     await verifyTableAndIndexes();
 
-    // Verify default registry includes the built-in S11 co-managed seat handler
-    expect(defaultEntraTransitionEffectRegistry.size).toBe(1);
+    // Verify default registry includes the built-in S10 client-portal and S11 co-managed seat handlers
+    expect(defaultEntraTransitionEffectRegistry.size).toBe(2);
     expect(defaultEntraTransitionEffectRegistry.listEffectTypes()).toEqual([
+      ENTRA_CLIENT_PORTAL_TRANSITION_EFFECT_TYPE,
       ENTRA_CO_MANAGED_SEAT_RECONCILIATION_EFFECT_TYPE,
     ]);
   }, HOOK_TIMEOUT);
