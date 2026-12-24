@@ -142,7 +142,8 @@
     "checkoutBody": "Voltooi die betaling om hierdie byvoeging vir u huurder te aktiveer.",
     "cancelTitle": "Kanselleer die byvoeging {{name}}?",
     "cancelBody": "Dit sal hierdie huurder se intekening op die byvoeging {{name}} kanselleer.",
-    "cancelAccessNote": "Toegang word steeds deur die aktiewe byvoegingsinskrywing beheer en kan eindig wanneer Stripe die kansellasie bevestig."
+    "cancelAccessNote": "Toegang word steeds deur die aktiewe byvoegingsinskrywing beheer en kan eindig wanneer Stripe die kansellasie bevestig.",
+    "removed": "Byvoeging {{name}} verwyder"
   },
   "aiAssistant": {
     "statusActive": "Aktief",
@@ -440,6 +441,24 @@
       "empty": "Nog geen verbruik aangeteken nie.",
       "loading": "Laai tans…",
       "loadMore": "Laai meer"
+    },
+    "status": {
+      "none": "Geen",
+      "active": "Aktief",
+      "trialing": "In proeftydperk",
+      "pastDue": "Agterstallig",
+      "canceled": "Gekanselleer",
+      "unpaid": "Onbetaal"
+    },
+    "features": {
+      "chat": "Klets",
+      "chatTitle": "Kletstitel",
+      "emailReplyAck": "Erkenning van e-posantwoorde",
+      "emailRuleClassifier": "Klassifiseerder van e-posreëls",
+      "opportunityDrafting": "Opstel van geleenthede",
+      "workflowInference": "Werkvloei-inferensie",
+      "inventoryClassifier": "Voorraadklassifiseerder",
+      "documentAssist": "Dokumenthulp"
     }
   },
   "communityEdition": {

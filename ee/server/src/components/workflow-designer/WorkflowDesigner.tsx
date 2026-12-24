@@ -4949,7 +4949,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       return { value: ref, label: `${ref}${title}` };
                                     });
                                     if (current && !schemaRefs.includes(current)) {
-                                      return [{ value: current, label: `${current} (unknown)` }, ...base];
+                                      return [{ value: current, label: t('designer.schemaSettings.unknownSchema', { schema: current, defaultValue: '{{schema}} (unknown)' }) }, ...base];
                                     }
                                     return [{ value: '', label: t('designer.trigger.useCatalogSchemaDefault') }, ...base];
                                   })()}
@@ -5006,7 +5006,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                         ))}
                                       </ul>
                                       {mappingErrors.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">+{mappingErrors.length - 5} more</div>
+                                        <div className="mt-1 text-[11px] opacity-80">
+                                          {t('designer.trigger.moreIssues', { count: mappingErrors.length - 5, defaultValue: '+{{count}} more' })}
+                                        </div>
                                       )}
                                     </div>
                                   )}
@@ -5019,7 +5021,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                         ))}
                                       </ul>
                                       {mappingWarnings.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">+{mappingWarnings.length - 5} more</div>
+                                        <div className="mt-1 text-[11px] opacity-80">
+                                          {t('designer.trigger.moreIssues', { count: mappingWarnings.length - 5, defaultValue: '+{{count}} more' })}
+                                        </div>
                                       )}
                                     </div>
                                   )}
@@ -5277,7 +5281,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       return { value: ref, label: `${ref}${title}` };
                                     });
                                     if (current && !schemaRefs.includes(current)) {
-                                      return [{ value: current, label: `${current} (unknown)` }, ...base];
+                                      return [{ value: current, label: t('designer.schemaSettings.unknownSchema', { schema: current, defaultValue: '{{schema}} (unknown)' }) }, ...base];
                                     }
                                     return base;
                                   })()}
@@ -5432,9 +5436,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         </div>
                         {schemaPreviewExpanded && (
                           <div id="workflow-designer-schema-preview-content" className="mt-2 text-xs text-gray-600">
-                            {payloadSchemaStatus === 'loading' && 'Loading schema…'}
+                            {payloadSchemaStatus === 'loading' && t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}
                             {payloadSchemaStatus === 'error' && t('designer.schemaSettings.loadPreviewFailed')}
-                            {payloadSchemaStatus === 'idle' && 'Schema preview is available once loaded.'}
+                            {payloadSchemaStatus === 'idle' && t('designer.schemaSettings.previewWhenLoaded', { defaultValue: 'Schema preview is available once loaded.' })}
                             {payloadSchemaStatus === 'loaded' && payloadSchema && (() => {
                               // Follow $ref/definitions so payload.X.v1 schemas (which are emitted as
                               // { $ref, definitions } by zod-to-json-schema) show their fields here.
@@ -5452,7 +5456,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                     </span>
                                   ))}
                                   {keys.length > shown.length && (
-                                    <span className="text-gray-500">+{keys.length - shown.length} more</span>
+                                    <span className="text-gray-500">
+                                      {t('designer.schemaSettings.moreFields', { count: keys.length - shown.length, defaultValue: '+{{count}} more' })}
+                                    </span>
                                   )}
                                 </div>
                               );

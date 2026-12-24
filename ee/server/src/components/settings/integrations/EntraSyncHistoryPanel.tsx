@@ -198,13 +198,14 @@ export default function EntraSyncHistoryPanel() {
                             })}
                           </p>
                           <p className="text-muted-foreground">
-                            {`${t('integrations.entra.syncHistory.details.stats', {
+                            {t('integrations.entra.syncHistory.details.stats', {
                               created: tenant.created,
                               linked: tenant.linked,
                               updated: tenant.updated,
                               ambiguous: tenant.ambiguous,
                               inactivated: tenant.inactivated,
-                            })}, skipped ${tenant.skipped ?? 0}`}
+                              skipped: tenant.skipped ?? 0,
+                            })}
                           </p>
                           {tenant.errorMessage ? (
                             <p className="text-destructive">{tenant.errorMessage}</p>

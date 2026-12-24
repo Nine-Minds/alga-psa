@@ -1240,7 +1240,7 @@
             "link": "łączenie",
             "match": "dopasowanie"
           },
-          "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}",
+          "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}, pominięte {{skipped}}",
           "summaryFailed": "Kontakty z błędami: {{count}}",
           "summarySkipped": "Pominięte wyniki inicjowania obsługi: {{count}}",
           "tenantHeader": "Organizacja {{tenant}} · {{status}}",

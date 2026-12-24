@@ -142,7 +142,8 @@
     "checkoutBody": "Dokończ płatność, aby aktywować ten dodatek dla swojej organizacji.",
     "cancelTitle": "Anulować dodatek {{name}}?",
     "cancelBody": "Spowoduje to anulowanie subskrypcji dodatku {{name}} dla tej organizacji.",
-    "cancelAccessNote": "Dostęp nadal zależy od aktywnego wpisu dodatku i może się zakończyć, gdy Stripe potwierdzi anulowanie."
+    "cancelAccessNote": "Dostęp nadal zależy od aktywnego wpisu dodatku i może się zakończyć, gdy Stripe potwierdzi anulowanie.",
+    "removed": "Usunięto dodatek {{name}}"
   },
   "aiAssistant": {
     "statusActive": "Aktywny",
@@ -440,6 +441,24 @@
       "empty": "Nie zarejestrowano jeszcze użycia.",
       "loading": "Ładowanie…",
       "loadMore": "Załaduj więcej"
+    },
+    "status": {
+      "none": "Brak",
+      "active": "Aktywna",
+      "trialing": "W okresie próbnym",
+      "pastDue": "Zaległa",
+      "canceled": "Anulowana",
+      "unpaid": "Nieopłacona"
+    },
+    "features": {
+      "chat": "Czat",
+      "chatTitle": "Tytuł czatu",
+      "emailReplyAck": "Potwierdzenie odpowiedzi e-mail",
+      "emailRuleClassifier": "Klasyfikator reguł e-mail",
+      "opportunityDrafting": "Tworzenie szans sprzedaży",
+      "workflowInference": "Wnioskowanie w workflow",
+      "inventoryClassifier": "Klasyfikator magazynu",
+      "documentAssist": "Asystent dokumentów"
     }
   },
   "communityEdition": {

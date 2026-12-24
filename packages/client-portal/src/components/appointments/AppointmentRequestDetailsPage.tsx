@@ -10,7 +10,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { format } from 'date-fns';
 import { fromZonedTime } from 'date-fns-tz';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -369,7 +368,7 @@ export function AppointmentRequestDetailsPage() {
                     if (!isNaN(date.getTime())) {
                       return (
                         <div className="text-xs text-gray-500">
-                          {t('details.created', 'Requested')}: {format(date, 'MMM d, yyyy h:mm a')}
+                          {t('details.created', 'Requested')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                         </div>
                       );
                     }
@@ -382,7 +381,11 @@ export function AppointmentRequestDetailsPage() {
                     if (!isNaN(date.getTime())) {
                       return (
                         <div className="text-xs text-gray-500 mt-1">
-                          {t('details.approved', 'Approved')}: {format(date, 'MMM d, yyyy h:mm a')} by {approverName}
+                          {t('details.approvedBy', {
+                            date: formatDate(date, { dateStyle: 'medium', timeStyle: 'short' }),
+                            name: approverName,
+                            defaultValue: 'Approved: {{date}} by {{name}}',
+                          })}
                         </div>
                       );
                     }

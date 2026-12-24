@@ -1326,7 +1326,8 @@
       "mapDataFromPrefix": "Mapear dados de",
       "mapDataFromSuffix": "para a entrada do fluxo de trabalho.",
       "viewSchema": "Ver esquema",
-      "viewEffective": "Ver esquema efetivo"
+      "viewEffective": "Ver esquema efetivo",
+      "moreIssues": "+{{count}} mais"
     },
     "schemaSettings": {
       "lockVersion": "Bloquear versão do esquema",
@@ -1363,7 +1364,10 @@
       "publishedSnapshotMissing": "O instantâneo do esquema publicado está ausente; exibindo o resultado atual do registro de esquemas.",
       "publishedLoadFailed": "Falha ao carregar o esquema publicado.",
       "noPublishedSnapshot": "Nenhum instantâneo do esquema publicado está armazenado para a versão {{version}}.",
-      "noPublishedSnapshotWithRef": "Nenhum instantâneo do esquema publicado está armazenado para a versão {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Nenhum instantâneo do esquema publicado está armazenado para a versão {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "A visualização do esquema fica disponível após o carregamento.",
+      "unknownSchema": "{{schema}} (desconhecido)",
+      "moreFields": "+{{count}} mais"
     },
     "expression": {
       "insertField": "Inserir campo",
@@ -1932,7 +1936,15 @@
     "emptyActivePrompt": "Novas etapas entram aqui. Escolha uma na paleta.",
     "stepCount": "({{count}} etapas)",
     "stepCount_few": "(etapas {{count}})",
-    "stepCount_many": "(etapas {{count}})"
+    "stepCount_many": "(etapas {{count}})",
+    "summary": {
+      "iterateAs": "iterar como",
+      "catchAs": "capturar como",
+      "filters": "filtros: {{total}}",
+      "timeout": "tempo limite: {{ms}} ms",
+      "waitFor": "por {{duration}}",
+      "untilExpression": "até a expressão"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Editor de expressão",

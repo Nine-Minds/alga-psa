@@ -142,7 +142,8 @@
     "checkoutBody": "Complete checkout to activate this add-on for your tenant.",
     "cancelTitle": "Cancel {{name}} add-on?",
     "cancelBody": "This will cancel the {{name}} add-on subscription for this tenant.",
-    "cancelAccessNote": "Access remains controlled by the active add-on row and may end when Stripe confirms cancellation."
+    "cancelAccessNote": "Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.",
+    "removed": "{{name}} add-on removed"
   },
   "aiAssistant": {
     "statusActive": "Active",
@@ -440,6 +441,24 @@
       "empty": "No usage recorded yet.",
       "loading": "Loading…",
       "loadMore": "Load more"
+    },
+    "status": {
+      "none": "None",
+      "active": "Active",
+      "trialing": "Trialing",
+      "pastDue": "Past due",
+      "canceled": "Canceled",
+      "unpaid": "Unpaid"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Chat title",
+      "emailReplyAck": "Email reply ack",
+      "emailRuleClassifier": "Email rule classifier",
+      "opportunityDrafting": "Opportunity drafting",
+      "workflowInference": "Workflow inference",
+      "inventoryClassifier": "Inventory classifier",
+      "documentAssist": "Document assist"
     }
   },
   "communityEdition": {

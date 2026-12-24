@@ -932,8 +932,9 @@
             "other": "Other"
           },
           "details": {
-            "completed": "Complete",
-            "latestSyncFailure": "Latest sync failure"
+            "latestSyncFailure": "Latest sync failure",
+            "completeYes": "Complete: yes",
+            "completeNo": "Complete: no"
           },
           "columns": {
             "client": "Client",
@@ -944,7 +945,8 @@
             "details": "Details"
           },
           "complete": "Complete",
-          "partial": "Partial"
+          "partial": "Partial",
+          "partialRun": "(partial)"
         },
         "remedies": {
           "connectEntra": "Connect Microsoft Entra from Settings > Integrations > Entra.",

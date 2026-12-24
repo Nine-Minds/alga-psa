@@ -1448,7 +1448,8 @@
       "mapDataFromPrefix": "Mappa i dati da",
       "mapDataFromSuffix": "all'input del workflow.",
       "viewSchema": "Visualizza schema",
-      "viewEffective": "Visualizza schema effettivo"
+      "viewEffective": "Visualizza schema effettivo",
+      "moreIssues": "+{{count}} altri"
     },
     "schemaSettings": {
       "lockVersion": "Blocca versione schema",
@@ -1485,7 +1486,10 @@
       "publishedSnapshotMissing": "Snapshot dello schema pubblicato mancante; viene mostrato lo schema attualmente restituito dal registro degli schemi.",
       "publishedLoadFailed": "Impossibile caricare lo schema pubblicato.",
       "noPublishedSnapshot": "Nessuno snapshot dello schema pubblicato salvato per la versione {{version}}.",
-      "noPublishedSnapshotWithRef": "Nessuno snapshot dello schema pubblicato salvato per la versione {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Nessuno snapshot dello schema pubblicato salvato per la versione {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "L'anteprima dello schema è disponibile dopo il caricamento.",
+      "unknownSchema": "{{schema}} (sconosciuto)",
+      "moreFields": "+{{count}} altri"
     },
     "expression": {
       "insertField": "Inserisci campo",
@@ -2054,7 +2058,15 @@
     "emptyActivePrompt": "I nuovi passaggi vanno qui. Scegline uno dalla palette.",
     "stepCount": "({{count}} passaggi)",
     "stepCount_few": "({{count}} passaggi)",
-    "stepCount_many": "({{count}} passaggi)"
+    "stepCount_many": "({{count}} passaggi)",
+    "summary": {
+      "iterateAs": "itera come",
+      "catchAs": "intercetta come",
+      "filters": "filtri: {{total}}",
+      "timeout": "timeout: {{ms}} ms",
+      "waitFor": "per {{duration}}",
+      "untilExpression": "fino all'espressione"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Editor di espressioni",

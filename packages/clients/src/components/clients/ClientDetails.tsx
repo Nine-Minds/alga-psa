@@ -245,14 +245,6 @@ interface ClientDetailsProps {
   initialSoftware?: Promise<any>;
 }
 
-const mapInboundDestinationOptions = (rows: any[]): SelectOption[] =>
-  rows.map((row: any) => ({
-    value: row.id,
-    label: row.is_active
-      ? `${row.display_name} (${row.short_name})`
-      : `${row.display_name} (${row.short_name}) [inactive]`,
-  })) as SelectOption[];
-
 /**
  * Mounted only while the Tickets tab content is rendered; triggers the lazy
  * ticket form options fetch the first time it is shown.
@@ -1437,8 +1429,19 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   );
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<SelectOption[]>(
-    []
+  const [inboundDestinations, setInboundDestinations] = useState<any[]>([]);
+  const inboundDestinationOptions = useMemo<SelectOption[]>(
+    () => inboundDestinations.map((row) => ({
+      value: row.id,
+      label: row.is_active
+        ? `${row.display_name} (${row.short_name})`
+        : t('clientDetails.inboundDestinationInactive', {
+            name: row.display_name,
+            shortName: row.short_name,
+            defaultValue: '{{name}} ({{shortName}}) [inactive]',
+          }),
+    })),
+    [inboundDestinations, t]
   );
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(commandCenterMode);
 
@@ -1474,14 +1477,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         if (cancelled) return;
         if (isClientActionError(rows)) {
           console.error('Failed to load inbound ticket destination options:', getErrorMessage(rows));
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
           return;
         }
-        setInboundDestinationOptions(mapInboundDestinationOptions(rows ?? []));
+        setInboundDestinations(rows ?? []);
       } catch (error) {
         if (cancelled) return;
         console.error('Failed to load inbound ticket destination options:', error);
-        setInboundDestinationOptions([]);
+        setInboundDestinations([]);
       } finally {
         if (!cancelled) {
           setIsInboundDestinationOptionsLoading(false);

@@ -93,7 +93,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
                   {t('detail.title', { defaultValue: 'Hour block details' })}
                 </h3>
-                <Badge>{data.block.status}</Badge>
+                <Badge>{t(`status.${data.block.status}`, { defaultValue: data.block.status })}</Badge>
               </div>
               <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
                 {data.block.service_name ?? data.block.service_id}
@@ -112,19 +112,19 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.total', { defaultValue: 'Total' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {(Number(data.block.total_minutes) / 60).toFixed(1)} hrs
+                  {t('detail.hours', { hours: (Number(data.block.total_minutes) / 60).toFixed(1), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.remaining', { defaultValue: 'Remaining' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {remainingHours.toFixed(1)} hrs
+                  {t('detail.hours', { hours: remainingHours.toFixed(1), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.used', { defaultValue: 'Used' })}</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {usedHours.toFixed(1)} hrs
+                  {t('detail.hours', { hours: usedHours.toFixed(1), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
             </div>
@@ -191,7 +191,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                     <li key={allocation.allocation_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
-                          {(allocation.minutes / 60).toFixed(1)} hrs
+                          {t('detail.hours', { hours: (allocation.minutes / 60).toFixed(1), defaultValue: '{{hours}} hrs' })}
                         </p>
                         <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
                           {allocation.user_name ?? ''}{allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date) ?? ''}` : ''}

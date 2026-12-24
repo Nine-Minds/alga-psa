@@ -332,7 +332,8 @@
     "serviceSummary": "Serviceöversikt",
     "marketplaceAllocations": "Prenumerationer & tilldelningar",
     "taxId": "Skatte-ID",
-    "tags": "Taggar"
+    "tags": "Taggar",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Lägg till snabbt",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Inte tilldelad",
-    "billingProfileUpdated": "Faktureringsprofilen har uppdaterats"
+    "billingProfileUpdated": "Faktureringsprofilen har uppdaterats",
+    "billingProfileDefault": "{{name}} (standard)"
   },
   "clientContractDialog": {
     "assignTitle": "Tilldela avtal till kund",

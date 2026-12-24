@@ -19,7 +19,6 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { AppointmentsCalendar } from './AppointmentsCalendar';
-import { format } from 'date-fns';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -573,7 +572,7 @@ export default function AppointmentsPage() {
                       if (!isNaN(date.getTime())) {
                         return (
                           <div className="text-xs text-gray-500">
-                            {t('details.created')}: {format(date, 'MMM d, yyyy h:mm a')}
+                            {t('details.created')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                           </div>
                         );
                       }
@@ -586,7 +585,7 @@ export default function AppointmentsPage() {
                       if (!isNaN(date.getTime())) {
                         return (
                           <div className="text-xs text-gray-500 mt-1">
-                            {t('details.approved')}: {format(date, 'MMM d, yyyy h:mm a')}
+                            {t('details.approved')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                           </div>
                         );
                       }

@@ -856,7 +856,8 @@
       "userNotFound": "Benutzer nicht gefunden",
       "loadError": "Profil konnte nicht geladen werden",
       "loading": "Profil wird geladen...",
-      "avatarDescription": "Dieser Avatar wird dem MSP-Team angezeigt, wenn es Ihre Kontaktinformationen ansieht."
+      "avatarDescription": "Dieser Avatar wird dem MSP-Team angezeigt, wenn es Ihre Kontaktinformationen ansieht.",
+      "scimManagedInactive": "Dieser Benutzer ist im verbundenen Verzeichnis inaktiv. Reaktivieren Sie ihn zuerst dort oder heben Sie die SCIM-Verwaltung auf."
     },
     "imageUpload": {
       "uploadAvatar": "Avatar hochladen",

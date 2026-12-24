@@ -332,7 +332,8 @@
     "serviceSummary": "Resumo de serviço",
     "marketplaceAllocations": "Subscrições e alocações",
     "taxId": "ID fiscal",
-    "tags": "Etiquetas"
+    "tags": "Etiquetas",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inativo]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Adição rápida",
     "billingProfile": "Perfil de faturamento",
     "billingProfileUnassigned": "Não atribuído",
-    "billingProfileUpdated": "Perfil de faturamento atualizado"
+    "billingProfileUpdated": "Perfil de faturamento atualizado",
+    "billingProfileDefault": "{{name}} (padrão)"
   },
   "clientContractDialog": {
     "assignTitle": "Atribuir contrato ao cliente",

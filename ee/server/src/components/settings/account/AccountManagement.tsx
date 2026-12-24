@@ -755,7 +755,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await cancelAddOnAction(addOn);
       if (result.success) {
-        toast.success(`${ADD_ON_LABELS[addOn]} add-on removed`);
+        toast.success(t('addOns.removed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: '{{name}} add-on removed',
+        }));
         setCancelAddOnConfirm(null);
         await refreshTier();
       } else {

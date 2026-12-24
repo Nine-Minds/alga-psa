@@ -733,7 +733,8 @@
       "moveDocumentsSuccess_few": "{{count}} documenti spostati in {{destination}}",
       "moveDocumentsSuccess_many": "{{count}} documenti spostati in {{destination}}",
       "deleteValidationFailed": "Impossibile convalidare l'eliminazione. Riprova.",
-      "openFailed": "Impossibile aprire il documento"
+      "openFailed": "Impossibile aprire il documento",
+      "visibilityToggleFailed": "Impossibile aggiornare la visibilità"
     },
     "empty": {
       "default": "Nessun documento trovato",
@@ -790,7 +791,8 @@
       "showAllFolders": "Mostra tutte le cartelle",
       "showEntityFolders": "Mostra cartelle dell'entità",
       "bulkMoveDescription_few": "Seleziona la cartella di destinazione per {{count}} documenti",
-      "bulkMoveDescription_many": "Seleziona la cartella di destinazione per {{count}} documenti"
+      "bulkMoveDescription_many": "Seleziona la cartella di destinazione per {{count}} documenti",
+      "createTitle": "Crea nuova cartella"
     },
     "filters": {
       "searchLabel": "Cerca documenti",
@@ -1017,7 +1019,8 @@
       "unknownUser": "Utente sconosciuto",
       "type": "Tipo: {{type}}",
       "size": "Dimensione: {{size}} KB"
-    }
+    },
+    "offlineManualSave": "Offline — salvataggio manuale"
   },
   "surveys": {
     "common": {

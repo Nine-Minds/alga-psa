@@ -614,7 +614,8 @@
       "moveDocumentsSuccess_few": "{{count}} documenten zijn verplaatst naar {{destination}}",
       "moveDocumentsSuccess_many": "{{count}} documenten zijn verplaatst naar {{destination}}",
       "deleteValidationFailed": "Kan de verwijdering niet valideren. Probeer het opnieuw.",
-      "openFailed": "Kan document niet openen"
+      "openFailed": "Kan document niet openen",
+      "visibilityToggleFailed": "Kan zichtbaarheid niet bijwerken"
     },
     "empty": {
       "default": "Geen documenten gevonden",
@@ -671,7 +672,8 @@
       "showAllFolders": "Alle mappen tonen",
       "showEntityFolders": "Entiteitsmappen tonen",
       "bulkMoveDescription_few": "Selecteer de doelmap voor {{count}} documenten",
-      "bulkMoveDescription_many": "Selecteer de doelmap voor {{count}} documenten"
+      "bulkMoveDescription_many": "Selecteer de doelmap voor {{count}} documenten",
+      "createTitle": "Nieuwe map maken"
     },
     "filters": {
       "searchLabel": "Documenten zoeken",
@@ -898,7 +900,8 @@
       "unknownUser": "Onbekende gebruiker",
       "type": "Soort: {{type}}",
       "size": "Grootte: {{size}} KB"
-    }
+    },
+    "offlineManualSave": "Offline — handmatig opslaan"
   },
   "fields": {
     "notes": "Notities",

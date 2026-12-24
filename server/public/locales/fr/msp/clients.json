@@ -332,7 +332,8 @@
     "serviceSummary": "Synthèse de service",
     "marketplaceAllocations": "Abonnements et allocations",
     "taxId": "Numéro fiscal",
-    "tags": "Étiquettes"
+    "tags": "Étiquettes",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactif]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Ajout rapide",
     "billingProfile": "Profil de facturation",
     "billingProfileUnassigned": "Non attribué",
-    "billingProfileUpdated": "Profil de facturation mis à jour"
+    "billingProfileUpdated": "Profil de facturation mis à jour",
+    "billingProfileDefault": "{{name}} (par défaut)"
   },
   "clientContractDialog": {
     "assignTitle": "Attribuer un contrat au client",

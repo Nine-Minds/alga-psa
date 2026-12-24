@@ -142,7 +142,8 @@
     "checkoutBody": "Completa il pagamento per attivare questo componente aggiuntivo per il tuo tenant.",
     "cancelTitle": "Annullare il componente aggiuntivo {{name}}?",
     "cancelBody": "Verrà annullato l'abbonamento al componente aggiuntivo {{name}} per questo tenant.",
-    "cancelAccessNote": "L'accesso resta determinato dalla registrazione attiva del componente aggiuntivo e potrebbe terminare quando Stripe conferma l'annullamento."
+    "cancelAccessNote": "L'accesso resta determinato dalla registrazione attiva del componente aggiuntivo e potrebbe terminare quando Stripe conferma l'annullamento.",
+    "removed": "Componente aggiuntivo {{name}} rimosso"
   },
   "aiAssistant": {
     "statusActive": "Attivo",
@@ -440,6 +441,24 @@
       "empty": "Nessun utilizzo registrato finora.",
       "loading": "Caricamento…",
       "loadMore": "Carica altro"
+    },
+    "status": {
+      "none": "Nessuno",
+      "active": "Attivo",
+      "trialing": "In prova",
+      "pastDue": "Scaduto",
+      "canceled": "Annullato",
+      "unpaid": "Non pagato"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Titolo della chat",
+      "emailReplyAck": "Conferma delle risposte e-mail",
+      "emailRuleClassifier": "Classificatore di regole e-mail",
+      "opportunityDrafting": "Redazione di opportunità",
+      "workflowInference": "Inferenza dei flussi di lavoro",
+      "inventoryClassifier": "Classificatore di inventario",
+      "documentAssist": "Assistenza documenti"
     }
   },
   "communityEdition": {

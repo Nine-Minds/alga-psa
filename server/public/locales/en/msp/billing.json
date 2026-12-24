@@ -1080,7 +1080,8 @@
       "oldestStuck": "Oldest age:",
       "discrepancies": "Discrepancies",
       "openReview": "open in review",
-      "quarantinedEvents": "quarantined events"
+      "quarantinedEvents": "quarantined events",
+      "sequence": "Seq #{{sequence}}"
     },
     "feeLedger": {
       "title": "Separate AlgaPay fee totals",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "e.g. Partial SLA credit approved for client",
       "ledgerNotice": "Original payment records are preserved. An offsetting refund entry is posted once AlgaPay confirms settlement.",
       "queued": "Refund request submitted to AlgaPay.",
-      "error": "Could not submit refund request."
+      "error": "Could not submit refund request.",
+      "paymentOption": "{{paymentId}} — {{amount}} remaining"
     }
   },
   "marketplaceIssues": {

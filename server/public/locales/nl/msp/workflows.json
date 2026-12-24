@@ -1448,7 +1448,8 @@
       "mapDataFromPrefix": "Koppel gegevens uit",
       "mapDataFromSuffix": "aan de workflowinvoer.",
       "viewSchema": "Schema bekijken",
-      "viewEffective": "Effectief schema bekijken"
+      "viewEffective": "Effectief schema bekijken",
+      "moreIssues": "+{{count}} meer"
     },
     "schemaSettings": {
       "lockVersion": "Schemaversie vergrendelen",
@@ -1485,7 +1486,10 @@
       "publishedSnapshotMissing": "De momentopname van het gepubliceerde schema ontbreekt; de huidige uitvoer van het schemaregister wordt weergegeven.",
       "publishedLoadFailed": "Laden van het gepubliceerde schema mislukt.",
       "noPublishedSnapshot": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}.",
-      "noPublishedSnapshotWithRef": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Er is geen momentopname van het gepubliceerde schema opgeslagen voor versie {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Het schemavoorbeeld is beschikbaar zodra het schema is geladen.",
+      "unknownSchema": "{{schema}} (onbekend)",
+      "moreFields": "+{{count}} meer"
     },
     "expression": {
       "insertField": "Veld invoegen",
@@ -2054,7 +2058,15 @@
     "emptyActivePrompt": "Nieuwe stappen komen hier. Kies er een uit het palet.",
     "stepCount": "({{count}} stappen)",
     "stepCount_few": "({{count}} stappen)",
-    "stepCount_many": "({{count}} stappen)"
+    "stepCount_many": "({{count}} stappen)",
+    "summary": {
+      "iterateAs": "doorlopen als",
+      "catchAs": "opvangen als",
+      "filters": "filters: {{total}}",
+      "timeout": "time-out: {{ms}} ms",
+      "waitFor": "gedurende {{duration}}",
+      "untilExpression": "tot expressie"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Expressie-editor",

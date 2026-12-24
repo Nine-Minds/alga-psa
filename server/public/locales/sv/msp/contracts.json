@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × katalogpris (återkommande användarlicenser)",
       "bundleAllocation": "Fördelning av paketpriset – inte debiterbara användarlicenser",
       "setUpRecurringSeats": "Konfigurera återkommande användarlicenser",
-      "reportPeriodCount": "Rapportera periodens antal"
+      "reportPeriodCount": "Rapportera periodens antal",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Avtalsrader",

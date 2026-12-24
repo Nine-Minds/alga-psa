@@ -332,7 +332,8 @@
     "serviceSummary": "〖Şḗřṽīƈḗ şŭḿḿȧřẏ ······〗",
     "marketplaceAllocations": "〖Şŭƀşƈřīƥŧīȯƞş & ȧŀŀȯƈȧŧīȯƞş ···········〗",
     "taxId": "〖Ŧȧẋ ĪḒ ···〗",
-    "tags": "〖Ŧȧɠş ··〗"
+    "tags": "〖Ŧȧɠş ··〗",
+    "inboundDestinationInactive": "〖{{name}} ({{shortName}}) [īƞȧƈŧīṽḗ] ··············〗"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "〖Ɋŭīƈķ ȧḓḓ ····〗",
     "billingProfile": "〖Ɓīŀŀīƞɠ ƥřȯƒīŀḗ ······〗",
     "billingProfileUnassigned": "〖Ƞȯŧ ȧşşīɠƞḗḓ ·····〗",
-    "billingProfileUpdated": "〖Ɓīŀŀīƞɠ ƥřȯƒīŀḗ ŭƥḓȧŧḗḓ ··········〗"
+    "billingProfileUpdated": "〖Ɓīŀŀīƞɠ ƥřȯƒīŀḗ ŭƥḓȧŧḗḓ ··········〗",
+    "billingProfileDefault": "〖{{name}} (ḓḗƒȧŭŀŧ) ········〗"
   },
   "clientContractDialog": {
     "assignTitle": "〖Ȧşşīɠƞ ƈȯƞŧřȧƈŧ ŧȯ ƈŀīḗƞŧ ··········〗",

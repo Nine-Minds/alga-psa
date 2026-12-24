@@ -932,8 +932,9 @@
             "other": "Overig"
           },
           "details": {
-            "completed": "Voltooid",
-            "latestSyncFailure": "Laatste synchronisatiefout"
+            "latestSyncFailure": "Laatste synchronisatiefout",
+            "completeYes": "Voltooid: ja",
+            "completeNo": "Voltooid: nee"
           },
           "columns": {
             "client": "Klant",
@@ -944,7 +945,8 @@
             "details": "Details"
           },
           "complete": "Voltooid",
-          "partial": "Gedeeltelijk"
+          "partial": "Gedeeltelijk",
+          "partialRun": "(gedeeltelijk)"
         },
         "remedies": {
           "connectEntra": "Verbind Microsoft Entra via Instellingen > Integraties > Entra.",

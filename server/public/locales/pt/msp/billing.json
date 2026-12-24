@@ -1080,7 +1080,8 @@
       "oldestStuck": "Maior tempo parado:",
       "discrepancies": "Divergências",
       "openReview": "em revisão aberta",
-      "quarantinedEvents": "eventos em quarentena"
+      "quarantinedEvents": "eventos em quarentena",
+      "sequence": "Seq. nº {{sequence}}"
     },
     "feeLedger": {
       "title": "Totais separados de taxas do AlgaPay",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "ex.: Crédito parcial de SLA aprovado para o cliente",
       "ledgerNotice": "Os registros do pagamento original são preservados. Um lançamento compensatório de reembolso é contabilizado assim que o AlgaPay confirmar a liquidação.",
       "queued": "Solicitação de reembolso enviada ao AlgaPay.",
-      "error": "Não foi possível enviar a solicitação de reembolso."
+      "error": "Não foi possível enviar a solicitação de reembolso.",
+      "paymentOption": "{{paymentId}} — {{amount}} restantes"
     }
   },
   "marketplaceIssues": {

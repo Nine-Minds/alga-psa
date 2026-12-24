@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × catalogusprijs (terugkerende plaatsen)",
       "bundleAllocation": "Verdeling van de bundelprijs — geen factureerbare plaatsen",
       "setUpRecurringSeats": "Terugkerende plaatsen instellen",
-      "reportPeriodCount": "Periodeaantal doorgeven"
+      "reportPeriodCount": "Periodeaantal doorgeven",
+      "hourlyRate": "{{amount}}/u"
     },
     "stats": {
       "contractLines": "Contractregels",

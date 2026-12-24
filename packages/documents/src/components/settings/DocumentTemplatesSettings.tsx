@@ -336,7 +336,9 @@ export default function DocumentTemplatesSettings() {
                     {t('templatesSettings.folderCount', { defaultValue: '{{count}} folders', count: section.folders.length })}
                   </span>
                   {section.isDirty && (
-                    <span className="text-xs text-amber-600 font-medium">unsaved</span>
+                    <span className="text-xs text-amber-600 font-medium">
+                      {t('templatesSettings.unsaved', { defaultValue: 'unsaved' })}
+                    </span>
                   )}
                 </div>
               </button>

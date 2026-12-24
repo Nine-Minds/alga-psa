@@ -332,7 +332,8 @@
     "serviceSummary": "Riepilogo servizio",
     "marketplaceAllocations": "Abbonamenti e allocazioni",
     "taxId": "Partita IVA",
-    "tags": "Tag"
+    "tags": "Tag",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inattivo]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Aggiunta rapida",
     "billingProfile": "Profilo di fatturazione",
     "billingProfileUnassigned": "Non assegnato",
-    "billingProfileUpdated": "Profilo di fatturazione aggiornato"
+    "billingProfileUpdated": "Profilo di fatturazione aggiornato",
+    "billingProfileDefault": "{{name}} (predefinito)"
   },
   "clientContractDialog": {
     "assignTitle": "Assegnare contratto al cliente",

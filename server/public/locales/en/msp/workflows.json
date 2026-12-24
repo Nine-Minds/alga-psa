@@ -1326,7 +1326,8 @@
       "mapDataFromPrefix": "Map data from",
       "mapDataFromSuffix": "to workflow input.",
       "viewSchema": "View schema",
-      "viewEffective": "View effective"
+      "viewEffective": "View effective",
+      "moreIssues": "+{{count}} more"
     },
     "schemaSettings": {
       "lockVersion": "Lock schema version",
@@ -1363,7 +1364,10 @@
       "publishedSnapshotMissing": "Published schema snapshot missing; showing current schema registry output.",
       "publishedLoadFailed": "Failed to load published schema.",
       "noPublishedSnapshot": "No published schema snapshot is stored for version {{version}}.",
-      "noPublishedSnapshotWithRef": "No published schema snapshot is stored for version {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "No published schema snapshot is stored for version {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Schema preview is available once loaded.",
+      "unknownSchema": "{{schema}} (unknown)",
+      "moreFields": "+{{count}} more"
     },
     "expression": {
       "insertField": "Insert field",
@@ -1932,7 +1936,15 @@
     "emptyActivePrompt": "New steps go here. Pick one from the palette.",
     "stepCount": "({{count}} steps)",
     "stepCount_few": "({{count}} steps)",
-    "stepCount_many": "({{count}} steps)"
+    "stepCount_many": "({{count}} steps)",
+    "summary": {
+      "iterateAs": "iterate as",
+      "catchAs": "catch as",
+      "filters": "filters: {{total}}",
+      "timeout": "timeout: {{ms}}ms",
+      "waitFor": "for {{duration}}",
+      "untilExpression": "until expression"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Expression editor",

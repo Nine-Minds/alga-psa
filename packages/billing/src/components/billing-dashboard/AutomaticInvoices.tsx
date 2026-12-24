@@ -2742,14 +2742,18 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                               </div>
                               <div className="text-muted-foreground">{gap.detail}</div>
                               <div>
-                                {t('automaticInvoices.materializationGap.labels.servicePeriod', {
-                                  defaultValue: 'Service period',
-                                })}: {gap.servicePeriodStart} to {gap.servicePeriodEnd}
+                                {t('automaticInvoices.materializationGap.servicePeriodRange', {
+                                  start: gap.servicePeriodStart,
+                                  end: gap.servicePeriodEnd,
+                                  defaultValue: 'Service period: {{start}} to {{end}}',
+                                })}
                               </div>
                               <div>
-                                {t('automaticInvoices.materializationGap.labels.invoiceWindow', {
-                                  defaultValue: 'Invoice window',
-                                })}: {gap.invoiceWindowStart} to {gap.invoiceWindowEnd}
+                                {t('automaticInvoices.materializationGap.invoiceWindowRange', {
+                                  start: gap.invoiceWindowStart,
+                                  end: gap.invoiceWindowEnd,
+                                  defaultValue: 'Invoice window: {{start}} to {{end}}',
+                                })}
                               </div>
                               <div className="break-all text-xs text-muted-foreground">
                                 {t('automaticInvoices.materializationGap.labels.scheduleKey', {

@@ -1326,7 +1326,8 @@
       "mapDataFromPrefix": "Karteer data uit",
       "mapDataFromSuffix": "na die werkvloei se invoervelde.",
       "viewSchema": "Bekyk skema",
-      "viewEffective": "Bekyk geldende skema"
+      "viewEffective": "Bekyk geldende skema",
+      "moreIssues": "+{{count}} meer"
     },
     "schemaSettings": {
       "lockVersion": "Lê skemaweergawe vas",
@@ -1363,7 +1364,10 @@
       "publishedSnapshotMissing": "Die momentopname van die gepubliseerde skema ontbreek. Die huidige uitvoer van die skemaregister word gewys.",
       "publishedLoadFailed": "Kon nie die gepubliseerde skema laai nie.",
       "noPublishedSnapshot": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie.",
-      "noPublishedSnapshotWithRef": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Die skemavoorskou is beskikbaar sodra die skema gelaai is.",
+      "unknownSchema": "{{schema}} (onbekend)",
+      "moreFields": "+{{count}} meer"
     },
     "expression": {
       "insertField": "Voeg veld in",
@@ -1932,7 +1936,15 @@
     "emptyActivePrompt": "Nuwe stappe kom hier. Kies een uit die palet.",
     "stepCount": "({{count}} stappe)",
     "stepCount_few": "({{count}} stappe)",
-    "stepCount_many": "({{count}} stappe)"
+    "stepCount_many": "({{count}} stappe)",
+    "summary": {
+      "iterateAs": "itereer as",
+      "catchAs": "vang op as",
+      "filters": "filters: {{total}}",
+      "timeout": "tydsbeperking: {{ms}} ms",
+      "waitFor": "vir {{duration}}",
+      "untilExpression": "tot uitdrukking"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Uitdrukkingsredigeerder",

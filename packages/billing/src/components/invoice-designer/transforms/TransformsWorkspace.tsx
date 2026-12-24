@@ -392,7 +392,7 @@ const TransformsWorkspace: React.FC<Props> = ({
       const value = getPathValue(previewData, path);
       options.push({
         value: path,
-        label: `${path} (preview data)`,
+        label: t('invoiceDesigner.transforms.source.previewDataOption', { path, defaultValue: '{{path}} (preview data)' }),
         path,
         rowCount: Array.isArray(value) ? value.length : null,
         source: 'preview-data',
@@ -405,7 +405,7 @@ const TransformsWorkspace: React.FC<Props> = ({
     ) {
       options.unshift({
         value: transforms.sourceBindingId,
-        label: `${transforms.sourceBindingId} (current)`,
+        label: t('invoiceDesigner.transforms.source.currentOption', { path: transforms.sourceBindingId, defaultValue: '{{path}} (current)' }),
         path: collectionPathById.get(transforms.sourceBindingId) ?? transforms.sourceBindingId,
         rowCount: sourceCollection.length,
         source: 'current',

@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Échec du chargement des articles",
       "createError": "Échec de la création de l'article",
-      "userLoadError": "Échec du chargement de l'utilisateur. La modification de l'article n'est pas disponible."
+      "userLoadError": "Échec du chargement de l'utilisateur. La modification de l'article n'est pas disponible.",
+      "categoryLoadError": "Échec du chargement des catégories"
     },
     "newArticleTitle": "Nouvel article"
   },
@@ -158,7 +159,9 @@
       "archiveSuccess": "Article archivé",
       "deleteError": "Échec de la suppression de l'article",
       "deleteSuccess": "Article supprimé définitivement",
-      "snapshotSyncFailed": "Échec de la synchronisation de l’instantané"
+      "snapshotSyncFailed": "Échec de la synchronisation de l’instantané",
+      "contentSaveSuccess": "Contenu de l'article enregistré",
+      "contentSaveError": "Échec de l'enregistrement du contenu de l'article"
     },
     "badges": {
       "reviewOverdue": "Examen en retard"

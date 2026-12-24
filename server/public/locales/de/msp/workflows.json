@@ -1448,7 +1448,8 @@
       "mapDataFromPrefix": "Ordnen Sie Daten aus",
       "mapDataFromSuffix": "der Workflow-Eingabe zu.",
       "viewSchema": "Schema anzeigen",
-      "viewEffective": "Wirksames Schema anzeigen"
+      "viewEffective": "Wirksames Schema anzeigen",
+      "moreIssues": "+{{count}} weitere"
     },
     "schemaSettings": {
       "lockVersion": "Schemaversion sperren",
@@ -1485,7 +1486,10 @@
       "publishedSnapshotMissing": "Der veröffentlichte Schema-Snapshot fehlt; die aktuelle Ausgabe der Schema-Registry wird angezeigt.",
       "publishedLoadFailed": "Das veröffentlichte Schema konnte nicht geladen werden.",
       "noPublishedSnapshot": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert.",
-      "noPublishedSnapshotWithRef": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Die Schemavorschau ist verfügbar, sobald das Schema geladen ist.",
+      "unknownSchema": "{{schema}} (unbekannt)",
+      "moreFields": "+{{count}} weitere"
     },
     "expression": {
       "insertField": "Feld einfügen",
@@ -2054,7 +2058,15 @@
     "emptyActivePrompt": "Neue Schritte kommen hierhin. Wählen Sie einen aus der Palette.",
     "stepCount": "({{count}} Schritte)",
     "stepCount_few": "({{count}} Schritte)",
-    "stepCount_many": "({{count}} Schritte)"
+    "stepCount_many": "({{count}} Schritte)",
+    "summary": {
+      "iterateAs": "durchlaufen als",
+      "catchAs": "abfangen als",
+      "filters": "Filter: {{total}}",
+      "timeout": "Zeitlimit: {{ms}} ms",
+      "waitFor": "für {{duration}}",
+      "untilExpression": "bis zum Ausdruck"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Ausdruckseditor",

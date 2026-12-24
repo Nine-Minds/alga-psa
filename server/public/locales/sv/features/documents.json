@@ -22,7 +22,8 @@
     "noFolders": "Inga mappar ännu",
     "visibleInPortal": "Synlig i kundportalen",
     "hiddenFromPortal": "Dold i kundportalen",
-    "folderPathPlaceholder": "{{folder}} eller {{nested}}"
+    "folderPathPlaceholder": "{{folder}} eller {{nested}}",
+    "unsaved": "osparat"
   },
   "title": "Dokument",
   "noDocuments": "Inga bifogade dokument",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Alla objekttyper har redan konfigurerade standardmappar",
     "defaultFoldersLoadFailed": "Det gick inte att läsa in standardmapparna",
     "parseContentFailed": "Det gick inte att tolka dokumentets innehåll",
-    "openFailed": "Det gick inte att öppna dokumentet"
+    "openFailed": "Det gick inte att öppna dokumentet",
+    "visibilityToggleFailed": "Det gick inte att uppdatera synligheten"
   },
   "validation": {
     "nameRequired": "Dokumentnamn krävs",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Ange mappnamn",
     "loading": "Läser in mappar…",
     "rootOption": "Rot (ingen mapp)",
-    "empty": "Inga mappar är tillgängliga. Dokument sparas i roten."
+    "empty": "Inga mappar är tillgängliga. Dokument sparas i roten.",
+    "createTitle": "Skapa ny mapp",
+    "showEntityFolders": "Visa entitetsmappar",
+    "showAllFolders": "Visa alla mappar"
   },
   "filters": {
     "searchLabel": "Sök dokument",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Dolt för kunder"
   },
   "empty": {
-    "default": "Inga dokument hittades"
+    "default": "Inga dokument hittades",
+    "folder": "Inga dokument hittades i den här mappen"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
   },
   "skeleton": {
     "cardLabel": "Platshållare för dokumentkort"
-  }
+  },
+  "offlineManualSave": "Offline – spara manuellt"
 }

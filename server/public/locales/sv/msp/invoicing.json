@@ -247,8 +247,6 @@
       "title": "Dessa faktureringsscheman behöver byggas om",
       "description": "Ett faktureringsschema har ändrats för dessa kunder, så deras kommande debiteringar är inaktuella och kan inte faktureras ännu. En ombyggnad uppdaterar debiteringarna så att de följer det aktuella schemat. Redan fakturerade debiteringar påverkas inte.",
       "labels": {
-        "servicePeriod": "Tjänsteperiod",
-        "invoiceWindow": "Faktureringsperiod",
         "scheduleKey": "Schemanyckel"
       },
       "reviewLink": "Granska tjänsteperioder",
@@ -259,7 +257,9 @@
       "fixAllNoop": "Alla faktureringsscheman är redan uppdaterade. Det som fortfarande visas nedan behöver granskas individuellt.",
       "fixAllError": "Det gick inte att bygga om tjänsteperioderna. Försök igen.",
       "fixAllDenied": "Du har inte behörighet att bygga om tjänsteperioder.",
-      "fixAllManualReview": "{{count}} timbaserade eller användningsbaserade perioder måste granskas individuellt."
+      "fixAllManualReview": "{{count}} timbaserade eller användningsbaserade perioder måste granskas individuellt.",
+      "servicePeriodRange": "Tjänsteperiod: {{start}} till {{end}}",
+      "invoiceWindowRange": "Faktureringsperiod: {{start}} till {{end}}"
     },
     "errors": {
       "title": "Fel uppstod när fakturorna fastställdes:",
@@ -504,7 +504,8 @@
         "increase": "{{description}} — ytterligare {{units}} {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — kreditering för {{units}} färre {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Tjänstejustering"
+      "sourceDescriptionFallback": "Tjänstejustering",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, avrundat per enhet)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: konfigurera rabattmappningen innan du exporterar {{description}}.",
@@ -987,7 +988,11 @@
         "online-payments-off": "Onlinebetalningar är inte aktiverade för det här kontot, så det finns ingen betalningslänk.",
         "no-public-origin": "Ingen offentlig webbadress är konfigurerad för kundportalen, så en betalningslänk kan inte skapas.",
         "link-unavailable": "Betalningslänken kunde inte skapas just nu. Försök igen.",
-        "algapay-provisioning-pending": "Betalningslänken från AlgaPay förbereds fortfarande. Försök igen om en stund."
+        "algapay-provisioning-pending": "Betalningslänken från AlgaPay förbereds fortfarande. Försök igen om en stund.",
+        "algapay-payment-pending": "En betalning behandlas för den här fakturan, så ingen ny betalningslänk är tillgänglig.",
+        "algapay-authority-expired": "AlgaPays behörighet att ta betalt för den här fakturan har löpt ut. Stäm av fakturan och förnya behörigheten innan du delar en betalningslänk.",
+        "algapay-withdrawal-pending": "Återkallandet av AlgaPay-betalningen för den här fakturan väntar, så ingen aktiv betalningslänk är tillgänglig.",
+        "algapay-reconciliation-required": "Saldot för den här AlgaPay-fakturan måste stämmas av innan en betalningslänk kan delas."
       },
       "retry": "Försök igen"
     },
@@ -1047,7 +1052,15 @@
         "alreadySettled": "Fakturan var redan reglerad eller under inkassering i AlgaPay",
         "amendBelowPaid": "Det lokala saldot sjönk under det belopp som AlgaPay redan har inkasserat",
         "other": "Det lokala saldot och AlgaPay-saldot måste stämmas av manuellt"
-      }
+      },
+      "payoutStatuses": {
+        "pending": "Väntande",
+        "inTransit": "På väg",
+        "paid": "Utbetald",
+        "failed": "Misslyckad",
+        "canceled": "Avbruten"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
     },
     "acceptTaxDialog": {
       "title": "Godkänn skatt från {{provider}}",
@@ -1550,7 +1563,8 @@
           "customer": "Kund",
           "tenant": "Organisation",
           "work-tag": "Arbetsetikett",
-          "asset": "Tillgång"
+          "asset": "Tillgång",
+          "sales-order": "Försäljningsorder"
         }
       },
       "noFieldsMatch": "Inga fält matchar sökningen.",
@@ -1899,6 +1913,13 @@
         "reflowsPrefix": "Anpassar layouten i",
         "reflowsSuffix": "för att ta bort extra tomrum.",
         "notInSection": "Det här medieblocket finns inte i ett avsnitt."
+      },
+      "gridPreset": {
+        "single": "1 kolumn",
+        "two-equal": "2 lika breda kolumner",
+        "sidebar-main": "Sidofält + huvudyta",
+        "main-sidebar": "Huvudyta + sidofält",
+        "three-equal": "3 lika breda kolumner"
       }
     },
     "pageSetup": {
@@ -2061,6 +2082,17 @@
       "container": {
         "label": "Rutbehållare",
         "description": "Formaterad behållare för att gruppera innehåll (kantlinjer, bakgrunder)."
+      },
+      "richText": {
+        "label": "Formaterad text",
+        "description": "Villkor eller text skriven som strukturerad formaterad text (länkar, fetstil, stycken)."
+      },
+      "barcode": {
+        "label": "Streckkod / QR-kod",
+        "description": "En skanningsbar QR-kod eller Code 128-streckkod som skapas från ett värde."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2171,7 +2203,8 @@
               "options": {
                 "flex": "Stapel (flex)",
                 "grid": "Rutnät"
-              }
+              },
+              "label": "Läge"
             }
           }
         },
@@ -2215,6 +2248,9 @@
             },
             "containerPadding": {
               "label": "Inre marginal"
+            },
+            "backgroundColor": {
+              "label": "Bakgrund"
             }
           }
         },
@@ -2226,7 +2262,8 @@
                 "light": "Svag",
                 "strong": "Stark",
                 "none": "Inget"
-              }
+              },
+              "label": "Kantlinjestil"
             }
           }
         },
@@ -2239,22 +2276,64 @@
                 "number": "Tal",
                 "currency": "Valuta",
                 "date": "Datum"
-              }
+              },
+              "label": "Format"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Understrykning",
                 "box": "Ruta",
                 "none": "Inget"
-              }
+              },
+              "label": "Kantlinjestil"
+            },
+            "label": {
+              "label": "Etikett",
+              "placeholder": "Fakturanr"
+            },
+            "bindingKey": {
+              "label": "Bindningsnyckel"
+            },
+            "emptyValue": {
+              "label": "Tomt värde"
+            },
+            "placeholder": {
+              "label": "Platshållare i designverktyget"
             }
           }
         },
         "field-layout": {
-          "title": "Fältlayout"
+          "title": "Fältlayout",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Justering av etikett / värde",
+              "options": {
+                "space-between": "Utrymme mellan",
+                "flex-start": "Start",
+                "center": "Centrera",
+                "flex-end": "Slut",
+                "space-around": "Utrymme runt",
+                "space-evenly": "Jämnt utrymme"
+              },
+              "tooltips": {
+                "space-between": "Placera etikett och värde vid motsatta kanter",
+                "flex-start": "Håll ihop etikett och värde i början",
+                "center": "Centrera etikett och värde tillsammans",
+                "flex-end": "Placera etikett och värde tillsammans i slutet",
+                "space-around": "Fördela etikett och värde med utrymme runt vardera",
+                "space-evenly": "Fördela etikett och värde med jämna mellanrum"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Textinnehåll"
+          "title": "Textinnehåll",
+          "fields": {
+            "text": {
+              "label": "Text",
+              "placeholder": "Ange text eller {{binding.path}}"
+            }
+          }
         },
         "label-style": {
           "title": "Etikettext",
@@ -2266,11 +2345,65 @@
                 "medium": "Medel",
                 "normal": "Normal"
               }
+            },
+            "text": {
+              "label": "Text",
+              "placeholder": "Etikett"
+            },
+            "labelFontWeight": {
+              "label": "Teckenvikt",
+              "options": {
+                "default": "Standard",
+                "400": "Normal (400)",
+                "500": "Medel (500)",
+                "600": "Halvfet (600)",
+                "700": "Fet (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Storlek"
+            },
+            "labelColor": {
+              "label": "Färg"
+            },
+            "labelFontFamily": {
+              "label": "Teckensnittsfamilj"
+            },
+            "labelLineHeight": {
+              "label": "Radhöjd"
+            },
+            "labelFontStyle": {
+              "label": "Stil",
+              "options": {
+                "default": "Standard",
+                "normal": "Normal",
+                "italic": "Kursiv"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Textjustering",
+              "options": {
+                "default": "Standard",
+                "left": "Vänster",
+                "center": "Centrerad",
+                "right": "Höger"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Summeringsrad"
+          "title": "Summeringsrad",
+          "fields": {
+            "label": {
+              "label": "Etikett"
+            },
+            "bindingKey": {
+              "label": "Bindningsnyckel"
+            },
+            "notes": {
+              "label": "Beräkningsanteckningar"
+            }
+          }
         },
         "action-button": {
           "title": "Knapp",
@@ -2279,12 +2412,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "E-post"
-              }
+              },
+              "label": "Åtgärdstyp"
+            },
+            "label": {
+              "label": "Etikett",
+              "placeholder": "Knapp"
+            },
+            "actionValue": {
+              "label": "Åtgärdsvärde"
             }
           }
         },
         "signature": {
-          "title": "Signaturblock"
+          "title": "Signaturblock",
+          "fields": {
+            "signerLabel": {
+              "label": "Etikett för undertecknare",
+              "placeholder": "Behörig underskrift"
+            },
+            "includeDate": {
+              "label": "Ta med datum för undertecknande"
+            }
+          }
         },
         "table": {
           "title": "Tabell"
@@ -2297,6 +2447,9 @@
             },
             "att-1": {
               "label": "Contract.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Bakgrund"
             }
           }
         },
@@ -2315,7 +2468,8 @@
                 "400": "Normal (400)",
                 "500": "Medel (500)",
                 "600": "Halvfet (600)",
-                "700": "Fet (700)"
+                "700": "Fet (700)",
+                "default": "Standard"
               }
             },
             "lineHeight": {
@@ -2334,7 +2488,8 @@
               "label": "Stil",
               "options": {
                 "normal": "Normal",
-                "italic": "Kursiv"
+                "italic": "Kursiv",
+                "default": "Standard"
               }
             },
             "color": {
@@ -2354,7 +2509,8 @@
                 "400": "Normal (400)",
                 "500": "Medel (500)",
                 "600": "Halvfet (600)",
-                "700": "Fet (700)"
+                "700": "Fet (700)",
+                "default": "Standard"
               }
             },
             "lineHeight": {
@@ -2373,7 +2529,8 @@
               "label": "Stil",
               "options": {
                 "normal": "Normal",
-                "italic": "Kursiv"
+                "italic": "Kursiv",
+                "default": "Standard"
               }
             },
             "color": {
@@ -2391,6 +2548,9 @@
               "label": "Håll ihop på en sida"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Rader för paketkomponenter"
         }
       }
     },
@@ -2582,6 +2742,326 @@
       "tenant_brandText": {
         "label": "Företagsnamn utan logotyp",
         "description": "Datasökväg: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "Delsumma för engångsbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "Moms på engångsbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "Totalt engångsbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "Delsumma för engångsbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "Moms på engångsbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "Totalt engångsbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Återkommande delsumma",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Återkommande moms",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Återkommande totalbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Återkommande delsumma",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Återkommande moms",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Återkommande totalbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Delsumma för tillval",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Moms på tillval",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Totalbelopp för tillval",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Delsumma för produkter",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Moms på produkter",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Totalbelopp för produkter",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Delsumma för tjänster",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Moms på tjänster",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Totalbelopp för tjänster",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Anteckningar",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Anteckningar",
+        "description": "Datasökväg: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Betalningssätt",
+        "description": "Hur kunden betalar den här fakturan, enligt faktureringsprofilen när fakturan skapades."
+      },
+      "quote_subtotal": {
+        "label": "Delsumma",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Delsumma",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Moms",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Moms",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_total": {
+        "label": "Att betala",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Att betala",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "Inköpsordernummer",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "Inköpsordernummer",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Godkänd den",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Namn på den som godkände",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Anteckningar till kund",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Offertdatum",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Giltig till",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Totalt rabattbelopp",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Offertnummer",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Omfattning",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Villkor",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Villkor (formaterade)",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_title": {
+        "label": "Titel",
+        "description": "Datasökväg: {{path}}"
+      },
+      "quote_version": {
+        "label": "Version",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Valutakod",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Beräknat avsändningsdatum",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Orderdatum",
+        "description": "Datasökväg: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Ordernummer",
+        "description": "Datasökväg: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Radens faktureringstidpunkt",
+        "description": "Radens faktureringstidpunkt, om det finns."
+      },
+      "item_description": {
+        "label": "Radbeskrivning",
+        "description": "Beskrivning av raden."
+      },
+      "item_quantity": {
+        "label": "Radens antal",
+        "description": "Antal på raden."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Slut på radens tjänsteperiod",
+        "description": "Slutdatum för radens återkommande tjänsteperiod, om det finns."
+      },
+      "item_servicePeriodStart": {
+        "label": "Start på radens tjänsteperiod",
+        "description": "Startdatum för radens återkommande tjänsteperiod, om det finns."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Text för radens tjänsteperiod",
+        "description": "Radens återkommande tjänsteperiod som datumintervall; tom för engångsrader."
+      },
+      "item_total": {
+        "label": "Radens totalbelopp",
+        "description": "Radens totalbelopp."
+      },
+      "item_unitPrice": {
+        "label": "Radens enhetspris",
+        "description": "Radens enhetspris."
+      },
+      "item_unit_price": {
+        "label": "Radens enhetspris",
+        "description": "Radens enhetspris."
+      },
+      "item_billing_frequency": {
+        "label": "Radens faktureringsintervall",
+        "description": "Intervall för återkommande fakturering."
+      },
+      "item_catalog_description": {
+        "label": "Radens katalogbeskrivning",
+        "description": "Katalogartikelns beskrivning när offerten skapades."
+      },
+      "item_is_optional": {
+        "label": "Raden är ett tillval",
+        "description": "Anger om raden är ett tillval."
+      },
+      "item_is_recurring": {
+        "label": "Raden är återkommande",
+        "description": "Anger om raden är återkommande."
+      },
+      "item_is_selected": {
+        "label": "Raden är vald",
+        "description": "Anger om en tillvalsrad är vald (ingår)."
+      },
+      "item_net_amount": {
+        "label": "Radens nettobelopp",
+        "description": "Offertradens totalbelopp inklusive moms."
+      },
+      "item_optional_label": {
+        "label": "Tillvalstext för raden",
+        "description": "Översatt markering ”Valfri” för en tillvalsrad; tom när raden inte är ett tillval."
+      },
+      "item_service_name": {
+        "label": "Radens tjänstenamn",
+        "description": "Produktens eller tjänstens namn."
+      },
+      "item_tax_amount": {
+        "label": "Radens momsbelopp",
+        "description": "Offertradens momsbelopp."
+      },
+      "item_total_price": {
+        "label": "Radens totalpris",
+        "description": "Offertradens totalbelopp."
+      },
+      "item_allocated_serials": {
+        "label": "Radens tilldelade serienummer",
+        "description": "Serienummer som just nu är tilldelade raden."
+      },
+      "item_allocated_serials_display": {
+        "label": "Radens tilldelade serienummer (lista)",
+        "description": "Kommaseparerade serienummer som just nu är tilldelade raden."
+      },
+      "item_amount": {
+        "label": "Radbelopp",
+        "description": "Radbelopp (antal × enhetspris)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Radens levererade antal",
+        "description": "Antal som har levererats hittills."
+      },
+      "item_quantity_ordered": {
+        "label": "Radens beställda antal",
+        "description": "Beställt antal."
+      },
+      "item_service_sku": {
+        "label": "Radens artikelnummer",
+        "description": "Produktens artikelnummer."
+      },
+      "item_sku": {
+        "label": "Radens artikelnummer",
+        "description": "Produktens artikelnummer eller kundens tillgångstagg."
+      },
+      "item_owner": {
+        "label": "Artikelns ägare",
+        "description": "Vem som äger artikeln: MSP eller kund."
+      },
+      "item_serial": {
+        "label": "Artikelns serienummer",
+        "description": "Serienummer (fullständigt för MSP:ns lagerenheter, bara slutet för kundens tillgångar)."
+      },
+      "item_taskName": {
+        "label": "Artikelns uppgiftsnamn",
+        "description": "Projektuppgiften som artikeln förbereds för."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Formaterad ärendebeskrivning",
+        "description": "Strukturerad ärendebeskrivning för element med formaterad text på helsidiga kundarbetsblad."
       }
     },
     "canvas": {
@@ -2604,7 +3084,8 @@
       "localeChip": "Översatta etiketter visas på {{language}} (förhandsgranskningsspråk)",
       "badgeDragHint": "Dra för att flytta det här blocket",
       "emptyText": "Text",
-      "discounts": "Rabatter"
+      "discounts": "Rabatter",
+      "placeholderContent": "Platshållarinnehåll"
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -2802,7 +3283,9 @@
         "sampleScenario": "Exempelscenario",
         "selectInvoice": "Välj faktura",
         "collection": "Källsamling",
-        "outputBindingId": "Utdatabindningens ID"
+        "outputBindingId": "Utdatabindningens ID",
+        "previewDataOption": "{{path}} (förhandsgranskningsdata)",
+        "currentOption": "{{path}} (aktuell)"
       },
       "metadata": {
         "title": "Källmetadata",
@@ -3033,7 +3516,14 @@
       "remove": "Ta bort {{row}}",
       "label": "Etikett",
       "emphasize": "Framhäv (som slutsumma)",
-      "hideWhenZero": "Dölj när noll"
+      "hideWhenZero": "Dölj när noll",
+      "presets": {
+        "subtotal": "Delsumma",
+        "tax": "Moms",
+        "total": "Totalt",
+        "discountTotal": "Rabatter",
+        "grossSubtotal": "Delsumma före rabatter"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3163,7 +3653,14 @@
       "productManufacturerBarcode": "Tillverkarens streckkod",
       "productVendor": "Leverantör",
       "productCategory": "Produktkategori",
-      "productUnitOfMeasure": "Måttenhet"
+      "productUnitOfMeasure": "Måttenhet",
+      "assetName": "Tillgångens namn",
+      "assetManufacturer": "Tillgångens tillverkare",
+      "assetModel": "Tillgångens modell",
+      "assetOs": "Operativsystem",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Lagring"
     }
   },
   "errors": {
@@ -3327,7 +3824,8 @@
       "manual": "Registrerad i AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Betalleverantör"
+      "gateway": "Betalleverantör",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Orsak"

@@ -932,8 +932,9 @@
             "other": "Altro"
           },
           "details": {
-            "completed": "Completato",
-            "latestSyncFailure": "Ultimo errore di sincronizzazione"
+            "latestSyncFailure": "Ultimo errore di sincronizzazione",
+            "completeYes": "Completato: sì",
+            "completeNo": "Completato: no"
           },
           "columns": {
             "client": "Cliente",
@@ -944,7 +945,8 @@
             "details": "Dettagli"
           },
           "complete": "Completato",
-          "partial": "Parziale"
+          "partial": "Parziale",
+          "partialRun": "(parziale)"
         },
         "remedies": {
           "connectEntra": "Connetti Microsoft Entra da Impostazioni > Integrazioni > Entra.",

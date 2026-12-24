@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × catalog price (recurring seats)",
       "bundleAllocation": "Allocation of the bundle price — not billable seats",
       "setUpRecurringSeats": "Set up recurring seats",
-      "reportPeriodCount": "Report a period count"
+      "reportPeriodCount": "Report a period count",
+      "hourlyRate": "{{amount}}/hr"
     },
     "stats": {
       "contractLines": "Contract lines",

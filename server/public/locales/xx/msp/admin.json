@@ -932,8 +932,9 @@
             "other": "⟦Ȯŧħḗř⟧"
           },
           "details": {
-            "completed": "⟦Ƈȯḿƥŀḗŧḗ⟧",
-            "latestSyncFailure": "⟦Ŀȧŧḗşŧ şẏƞƈ ƒȧīŀŭřḗ⟧"
+            "latestSyncFailure": "⟦Ŀȧŧḗşŧ şẏƞƈ ƒȧīŀŭřḗ⟧",
+            "completeYes": "⟦Ƈȯḿƥŀḗŧḗ: ẏḗş⟧",
+            "completeNo": "⟦Ƈȯḿƥŀḗŧḗ: ƞȯ⟧"
           },
           "columns": {
             "client": "⟦Ƈŀīḗƞŧ⟧",
@@ -944,7 +945,8 @@
             "details": "⟦Ḓḗŧȧīŀş⟧"
           },
           "complete": "⟦Ƈȯḿƥŀḗŧḗ⟧",
-          "partial": "⟦Ƥȧřŧīȧŀ⟧"
+          "partial": "⟦Ƥȧřŧīȧŀ⟧",
+          "partialRun": "⟦(ƥȧřŧīȧŀ)⟧"
         },
         "remedies": {
           "connectEntra": "⟦Ƈȯƞƞḗƈŧ Ḿīƈřȯşȯƒŧ Ḗƞŧřȧ ƒřȯḿ Şḗŧŧīƞɠş > Īƞŧḗɠřȧŧīȯƞş > Ḗƞŧřȧ.⟧",

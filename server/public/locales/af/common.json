@@ -791,7 +791,8 @@
       "moveDocumentsSuccess_few": "{{count}} dokumente is na {{destination}} geskuif.",
       "moveDocumentsSuccess_many": "{{count}} dokumente is na {{destination}} geskuif.",
       "deleteValidationFailed": "Die skrapping kon nie gevalideer word nie. Probeer weer.",
-      "openFailed": "Kon nie die dokument oopmaak nie."
+      "openFailed": "Kon nie die dokument oopmaak nie.",
+      "visibilityToggleFailed": "Kon nie sigbaarheid bywerk nie"
     },
     "empty": {
       "default": "Geen dokumente gevind nie",
@@ -848,7 +849,8 @@
       "showAllFolders": "Wys alle vouers",
       "showEntityFolders": "Wys entiteitsvouers",
       "bulkMoveDescription_few": "Kies bestemmingsvouer vir {{count}} dokumente",
-      "bulkMoveDescription_many": "Kies bestemmingsvouer vir {{count}} dokumente"
+      "bulkMoveDescription_many": "Kies bestemmingsvouer vir {{count}} dokumente",
+      "createTitle": "Skep nuwe vouer"
     },
     "filters": {
       "searchLabel": "Soek dokumente",
@@ -1075,7 +1077,8 @@
       "unknownUser": "Onbekende gebruiker",
       "type": "Soort: {{type}}",
       "size": "Grootte: {{size}} KB"
-    }
+    },
+    "offlineManualSave": "Vanlyn – stoor self"
   },
   "surveys": {
     "common": {

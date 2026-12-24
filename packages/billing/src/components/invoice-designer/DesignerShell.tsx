@@ -79,7 +79,7 @@ import { useDesignerShortcuts } from './hooks/useDesignerShortcuts';
 import { useStructureCommands, type StructureCommand } from './hooks/useStructureCommands';
 import { planSubtreeRename, resolveInsertionTarget } from './utils/structureEditing';
 import { canNestWithinParent, getAllowedParentsForType, getComponentSchema } from './schema/componentSchema';
-import type { DesignerInspectorTab } from './schema/inspectorSchema';
+import { INSPECTOR_TAB_LABELS, type DesignerInspectorTab } from './schema/inspectorSchema';
 import { useDropTargeting, type DropPreview, type DropTargetingSubject } from './hooks/useDropTargeting';
 import { DropPreviewOverlay, captureDragGhost, type DragGhost } from './canvas/DropPreviewOverlay';
 import type { HandleResetSize, HandleResize } from './canvas/SelectionAdorner';
@@ -431,11 +431,6 @@ const mediaObjectFitOptions = (t: DesignerT): IconToggleOption[] => [
 ];
 
 const INSPECTOR_TABS: DesignerInspectorTab[] = ['content', 'style', 'layout'];
-const INSPECTOR_TAB_LABELS: Record<DesignerInspectorTab, string> = {
-  content: 'Content',
-  style: 'Style',
-  layout: 'Layout & size',
-};
 // Blocks whose content is edited by shell controls rather than schema panels.
 const SHELL_CONTENT_TYPES = new Set<DesignerComponentType>(['image', 'logo', 'barcode', 'attachment-list', 'field']);
 
@@ -489,7 +484,7 @@ const flexItemPresetOptions = (t: DesignerT): Array<{
   },
 ];
 
-const GRID_COLUMN_PRESETS: GridColumnPreset[] = [
+export const GRID_COLUMN_PRESETS: GridColumnPreset[] = [
   { id: 'single', label: '1 column', template: '1fr', tracks: [1] },
   { id: 'two-equal', label: '2 equal columns', template: '1fr 1fr', tracks: [1, 1] },
   { id: 'sidebar-main', label: 'Sidebar + main', template: '1fr 2fr', tracks: [1, 2] },
@@ -1404,6 +1399,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             <div className="grid grid-cols-2 gap-2" data-automation-id="designer-container-layout-grid-presets">
               {GRID_COLUMN_PRESETS.map((preset) => {
                 const isSelected = normalizeGridTemplateColumns(preset.template) === activeGridTemplateColumns;
+                const presetLabel = t(`designer.shell.gridPreset.${preset.id}`, { defaultValue: preset.label });
                 return (
                   <button
                     key={preset.id}
@@ -1418,7 +1414,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
                     )}
                     aria-pressed={isSelected}
-                    aria-label={t('designer.shell.columnsAria', { defaultValue: 'Columns: {{preset}}', preset: preset.label })}
+                    aria-label={t('designer.shell.columnsAria', { defaultValue: 'Columns: {{preset}}', preset: presetLabel })}
                     data-automation-id={`designer-container-layout-grid-preset-${preset.id}`}
                   >
                     <div
@@ -1440,7 +1436,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         />
                       ))}
                     </div>
-                    <div className="text-xs font-medium">{preset.label}</div>
+                    <div className="text-xs font-medium">{presetLabel}</div>
                   </button>
                 );
               })}

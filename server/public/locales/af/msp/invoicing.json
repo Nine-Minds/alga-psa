@@ -247,8 +247,6 @@
       "title": "Hierdie faktureringskedules moet herbou word",
       "description": "Die faktureringskedule vir hierdie kliënte het verander. Hul komende heffings is dus verouderd en kan nog nie gefaktureer word nie. Wanneer u die skedule herbou, word die heffings by die huidige skedule aangepas. Heffings wat reeds gefaktureer is, bly onveranderd.",
       "labels": {
-        "servicePeriod": "Dienstydperk",
-        "invoiceWindow": "Faktureringsvenster",
         "scheduleKey": "Skedulesleutel"
       },
       "reviewLink": "Gaan dienstydperke na",
@@ -259,7 +257,9 @@
       "fixAllNoop": "Alle faktureringskedules is reeds op datum. Gaan elke item wat nog hieronder verskyn, afsonderlik na.",
       "fixAllError": "Die dienstydperke kon nie herbou word nie. Probeer weer.",
       "fixAllDenied": "U het nie toestemming om dienstydperke te herbou nie.",
-      "fixAllManualReview": "Tydperke vir uur- of verbruiksgebaseerde fakturering wat afsonderlik nagegaan moet word: {{count}}."
+      "fixAllManualReview": "Tydperke vir uur- of verbruiksgebaseerde fakturering wat afsonderlik nagegaan moet word: {{count}}.",
+      "servicePeriodRange": "Dienstydperk: {{start}} tot {{end}}",
+      "invoiceWindowRange": "Faktureringsvenster: {{start}} tot {{end}}"
     },
     "errors": {
       "title": "Foute het voorgekom tydens die finalisering van fakture:",
@@ -504,7 +504,8 @@
         "increase": "{{description}} — {{units}} bykomende {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — krediet vir {{units}} minder {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Diensaanpassing"
+      "sourceDescriptionFallback": "Diensaanpassing",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, per eenheid afgerond)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: stel die afslagkartering op voordat u {{description}} uitvoer.",
@@ -987,7 +988,11 @@
         "online-payments-off": "Aanlyn betalings is nie vir hierdie rekening geaktiveer nie. Daar is dus geen betalingskakel nie.",
         "no-public-origin": "Geen openbare webadres is vir die kliënteportaal ingestel nie. ’n Betalingskakel kan dus nie geskep word nie.",
         "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer.",
-        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
+        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer.",
+        "algapay-payment-pending": "’n Betaling word tans vir hierdie faktuur verwerk, dus is geen nuwe betalingskakel beskikbaar nie.",
+        "algapay-authority-expired": "AlgaPay se invorderingsmagtiging vir hierdie faktuur het verval. Rekonsilieer die faktuur en hernu die magtiging voordat ’n betalingskakel gedeel word.",
+        "algapay-withdrawal-pending": "Die onttrekking van die AlgaPay-invordering vir hierdie faktuur is hangend, dus is geen aktiewe betalingskakel beskikbaar nie.",
+        "algapay-reconciliation-required": "Die saldo van hierdie AlgaPay-faktuur moet gerekonsilieer word voordat ’n betalingskakel gedeel kan word."
       },
       "retry": "Probeer weer"
     },
@@ -1047,7 +1052,15 @@
         "alreadySettled": "Die faktuur was reeds vereffen of word reeds deur AlgaPay ingevorder",
         "amendBelowPaid": "Die plaaslike saldo het laer geword as die bedrag wat AlgaPay reeds ingevorder het",
         "other": "Die plaaslike saldo en AlgaPay-saldo moet met die hand gerekonsilieer word"
-      }
+      },
+      "payoutStatuses": {
+        "pending": "Hangend",
+        "inTransit": "Onderweg",
+        "paid": "Betaal",
+        "failed": "Misluk",
+        "canceled": "Gekanselleer"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
     },
     "acceptTaxDialog": {
       "title": "Aanvaar {{provider}}-belasting",
@@ -1550,7 +1563,8 @@
           "customer": "Klant",
           "tenant": "Huurder",
           "work-tag": "Werketiket",
-          "asset": "Bate"
+          "asset": "Bate",
+          "sales-order": "Verkoopsbestelling"
         }
       },
       "noFieldsMatch": "Geen velde pas by hierdie soektog nie.",
@@ -1899,6 +1913,13 @@
         "reflowsPrefix": "Herrangskik",
         "reflowsSuffix": "om oortollige witruimte te verwyder.",
         "notInSection": "Hierdie mediablok is nie binne ’n afdeling nie."
+      },
+      "gridPreset": {
+        "single": "1 kolom",
+        "two-equal": "2 gelyke kolomme",
+        "sidebar-main": "Sybalk + hoofdarea",
+        "main-sidebar": "Hoofdarea + sybalk",
+        "three-equal": "3 gelyke kolomme"
       }
     },
     "pageSetup": {
@@ -2061,6 +2082,17 @@
       "container": {
         "label": "Kassie",
         "description": "Houer met stilering om inhoud te groepeer (rande, agtergronde)."
+      },
+      "richText": {
+        "label": "Geformateerde teks",
+        "description": "Bepalings of teks as gestruktureerde geformateerde teks (skakels, vetdruk, paragrawe)."
+      },
+      "barcode": {
+        "label": "Strepieskode / QR-kode",
+        "description": "’n Skandeerbare QR-kode of Code 128-strepieskode wat uit ’n waarde gegenereer word."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2171,7 +2203,8 @@
               "options": {
                 "flex": "Stapel (flex)",
                 "grid": "Rooster"
-              }
+              },
+              "label": "Modus"
             }
           }
         },
@@ -2215,6 +2248,9 @@
             },
             "containerPadding": {
               "label": "Binneruimte"
+            },
+            "backgroundColor": {
+              "label": "Agtergrond"
             }
           }
         },
@@ -2226,7 +2262,8 @@
                 "light": "Lig",
                 "strong": "Sterk",
                 "none": "Geen"
-              }
+              },
+              "label": "Randstyl"
             }
           }
         },
@@ -2239,22 +2276,64 @@
                 "number": "Getal",
                 "currency": "Geldeenheid",
                 "date": "Datum"
-              }
+              },
+              "label": "Formaat"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Onderstreep",
                 "box": "Kassie",
                 "none": "Geen"
-              }
+              },
+              "label": "Randstyl"
+            },
+            "label": {
+              "label": "Etiket",
+              "placeholder": "Faktuurnr."
+            },
+            "bindingKey": {
+              "label": "Bindingsleutel"
+            },
+            "emptyValue": {
+              "label": "Leë waarde"
+            },
+            "placeholder": {
+              "label": "Plekhouer in die ontwerper"
             }
           }
         },
         "field-layout": {
-          "title": "Velduitleg"
+          "title": "Velduitleg",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Belyning van etiket / waarde",
+              "options": {
+                "space-between": "Ruimte tussen items",
+                "flex-start": "Begin",
+                "center": "Middel",
+                "flex-end": "Einde",
+                "space-around": "Ruimte rondom items",
+                "space-evenly": "Eweredige spasiëring"
+              },
+              "tooltips": {
+                "space-between": "Skuif etiket en waarde na teenoorgestelde rande",
+                "flex-start": "Hou etiket en waarde saam aan die begin",
+                "center": "Sentreer etiket en waarde saam",
+                "flex-end": "Plaas etiket en waarde saam aan die einde",
+                "space-around": "Versprei etiket en waarde met spasie om elkeen",
+                "space-evenly": "Versprei etiket en waarde met eweredige spasiëring"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Teksinhoud"
+          "title": "Teksinhoud",
+          "fields": {
+            "text": {
+              "label": "Teks",
+              "placeholder": "Voer teks of {{binding.path}} in"
+            }
+          }
         },
         "label-style": {
           "title": "Etiketteks",
@@ -2266,11 +2345,65 @@
                 "medium": "Middelslag",
                 "normal": "Normaal"
               }
+            },
+            "text": {
+              "label": "Teks",
+              "placeholder": "Etiket"
+            },
+            "labelFontWeight": {
+              "label": "Skrifgewig",
+              "options": {
+                "default": "Verstek",
+                "400": "Normaal (400)",
+                "500": "Middelslag (500)",
+                "600": "Halfvet (600)",
+                "700": "Vet (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Grootte"
+            },
+            "labelColor": {
+              "label": "Kleur"
+            },
+            "labelFontFamily": {
+              "label": "Lettertipefamilie"
+            },
+            "labelLineHeight": {
+              "label": "Reëlhoogte"
+            },
+            "labelFontStyle": {
+              "label": "Styl",
+              "options": {
+                "default": "Verstek",
+                "normal": "Normaal",
+                "italic": "Kursief"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Teksbelyning",
+              "options": {
+                "default": "Verstek",
+                "left": "Links",
+                "center": "Middel",
+                "right": "Regs"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Ry met totale"
+          "title": "Ry met totale",
+          "fields": {
+            "label": {
+              "label": "Etiket"
+            },
+            "bindingKey": {
+              "label": "Bindingsleutel"
+            },
+            "notes": {
+              "label": "Notas oor die berekening"
+            }
+          }
         },
         "action-button": {
           "title": "Knoppie",
@@ -2279,12 +2412,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "E-pos"
-              }
+              },
+              "label": "Aksietipe"
+            },
+            "label": {
+              "label": "Etiket",
+              "placeholder": "Knoppie"
+            },
+            "actionValue": {
+              "label": "Aksiewaarde"
             }
           }
         },
         "signature": {
-          "title": "Handtekeningblok"
+          "title": "Handtekeningblok",
+          "fields": {
+            "signerLabel": {
+              "label": "Etiket vir ondertekenaar",
+              "placeholder": "Gemagtigde handtekening"
+            },
+            "includeDate": {
+              "label": "Sluit datum van ondertekening in"
+            }
+          }
         },
         "table": {
           "title": "Tabel"
@@ -2297,6 +2447,9 @@
             },
             "att-1": {
               "label": "Contract.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Agtergrond"
             }
           }
         },
@@ -2315,7 +2468,8 @@
                 "400": "Normaal (400)",
                 "500": "Middelslag (500)",
                 "600": "Halfvet (600)",
-                "700": "Vet (700)"
+                "700": "Vet (700)",
+                "default": "Verstek"
               }
             },
             "lineHeight": {
@@ -2334,7 +2488,8 @@
               "label": "Styl",
               "options": {
                 "normal": "Normaal",
-                "italic": "Kursief"
+                "italic": "Kursief",
+                "default": "Verstek"
               }
             },
             "color": {
@@ -2354,7 +2509,8 @@
                 "400": "Normaal (400)",
                 "500": "Middelslag (500)",
                 "600": "Halfvet (600)",
-                "700": "Vet (700)"
+                "700": "Vet (700)",
+                "default": "Verstek"
               }
             },
             "lineHeight": {
@@ -2373,7 +2529,8 @@
               "label": "Styl",
               "options": {
                 "normal": "Normaal",
-                "italic": "Kursief"
+                "italic": "Kursief",
+                "default": "Verstek"
               }
             },
             "color": {
@@ -2391,6 +2548,9 @@
               "label": "Hou op een bladsy bymekaar"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Rye vir bondelkomponente"
         }
       }
     },
@@ -2582,6 +2742,326 @@
       "tenant_brandText": {
         "label": "Ondernemingsnaam sonder logo",
         "description": "Datapad: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "Eenmalige subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "Eenmalige belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "Eenmalige totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "Eenmalige subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "Eenmalige belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "Eenmalige totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Herhalende subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Herhalende belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Herhalende totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Herhalende subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Herhalende belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Herhalende totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Opsionele subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Opsionele belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Opsionele totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Subtotaal vir produkte",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Belasting op produkte",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Totaal vir produkte",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Subtotaal vir dienste",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Belasting op dienste",
+        "description": "Datapad: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Totaal vir dienste",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notas",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notas",
+        "description": "Datapad: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Betaalmetode",
+        "description": "Hoe die kliënt hierdie faktuur betaal, soos aangeteken uit die faktureringsprofiel toe dit gegenereer is."
+      },
+      "quote_subtotal": {
+        "label": "Subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Belasting",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_total": {
+        "label": "Totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Totaal",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "Aankoopbestelnommer",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "Aankoopbestelnommer",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Aanvaar op",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Naam van persoon wat aanvaar het",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Notas aan kliënt",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Kwotasiedatum",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Geldig tot",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Totale afslag",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Kwotasienommer",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Omvang",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Bepalings en voorwaardes",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Bepalings en voorwaardes (geformateer)",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_title": {
+        "label": "Titel",
+        "description": "Datapad: {{path}}"
+      },
+      "quote_version": {
+        "label": "Weergawe",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Geldeenheidkode",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Verwagte versendingsdatum",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Besteldatum",
+        "description": "Datapad: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Bestelnommer",
+        "description": "Datapad: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Faktureringstydstip van item",
+        "description": "Faktureringstydstip van die lynitem, indien beskikbaar."
+      },
+      "item_description": {
+        "label": "Itembeskrywing",
+        "description": "Beskrywing van die lynitem."
+      },
+      "item_quantity": {
+        "label": "Itemhoeveelheid",
+        "description": "Hoeveelheid van die lynitem."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Einde van item se dienstydperk",
+        "description": "Einddatum van die lynitem se herhalende dienstydperk, indien beskikbaar."
+      },
+      "item_servicePeriodStart": {
+        "label": "Begin van item se dienstydperk",
+        "description": "Begindatum van die lynitem se herhalende dienstydperk, indien beskikbaar."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Teks van item se dienstydperk",
+        "description": "Die lynitem se herhalende dienstydperk as ’n datumreeks; leeg vir eenmalige lyne."
+      },
+      "item_total": {
+        "label": "Itemtotaal",
+        "description": "Totaal van die lynitem."
+      },
+      "item_unitPrice": {
+        "label": "Itemeenheidsprys",
+        "description": "Eenheidsprys van die lynitem."
+      },
+      "item_unit_price": {
+        "label": "Itemeenheidsprys",
+        "description": "Eenheidsprys van die lynitem."
+      },
+      "item_billing_frequency": {
+        "label": "Faktureringsfrekwensie van item",
+        "description": "Frekwensie van die herhalende fakturering."
+      },
+      "item_catalog_description": {
+        "label": "Katalogusbeskrywing van item",
+        "description": "Beskrywing van die katalogusitem ten tyde van die kwotasie."
+      },
+      "item_is_optional": {
+        "label": "Item is opsioneel",
+        "description": "Of die lynitem ’n opsionele byvoeging is."
+      },
+      "item_is_recurring": {
+        "label": "Item is herhalend",
+        "description": "Of die lynitem herhalend is."
+      },
+      "item_is_selected": {
+        "label": "Item is gekies",
+        "description": "Of ’n opsionele lynitem gekies (ingesluit) is."
+      },
+      "item_net_amount": {
+        "label": "Netto bedrag van item",
+        "description": "Totaal van die kwotasielynitem, belasting ingesluit."
+      },
+      "item_optional_label": {
+        "label": "Aanduiding van opsionele item",
+        "description": "Vertaalde merker “Opsioneel” vir ’n opsionele lynitem; leeg wanneer die item nie opsioneel is nie."
+      },
+      "item_service_name": {
+        "label": "Diensnaam van item",
+        "description": "Naam van die produk of diens."
+      },
+      "item_tax_amount": {
+        "label": "Belastingbedrag van item",
+        "description": "Belastingbedrag van die kwotasielynitem."
+      },
+      "item_total_price": {
+        "label": "Totale prys van item",
+        "description": "Totaal van die kwotasielynitem."
+      },
+      "item_allocated_serials": {
+        "label": "Toegekende reeksnommers van item",
+        "description": "Reeksnommers wat tans aan hierdie lyn toegeken is."
+      },
+      "item_allocated_serials_display": {
+        "label": "Toegekende reeksnommers van item (lys)",
+        "description": "Kommageskeide reeksnommers wat tans aan hierdie lyn toegeken is."
+      },
+      "item_amount": {
+        "label": "Itembedrag",
+        "description": "Lynbedrag (hoeveelheid × eenheidsprys)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Gelewerde hoeveelheid van item",
+        "description": "Hoeveelheid tot dusver gelewer."
+      },
+      "item_quantity_ordered": {
+        "label": "Bestelde hoeveelheid van item",
+        "description": "Bestelde hoeveelheid."
+      },
+      "item_service_sku": {
+        "label": "SKU van item",
+        "description": "SKU van die produk."
+      },
+      "item_sku": {
+        "label": "SKU van item",
+        "description": "SKU van die produk, of die kliënt se bate-etiket."
+      },
+      "item_owner": {
+        "label": "Itemeienaar",
+        "description": "Wie die item besit: MSP of kliënt."
+      },
+      "item_serial": {
+        "label": "Reeksnommer van item",
+        "description": "Reeksnommer (volledig vir die MSP se voorraadeenhede, slegs die laaste deel vir kliëntbates)."
+      },
+      "item_taskName": {
+        "label": "Taaknaam van item",
+        "description": "Die projektaak waarvoor die item voorberei word."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Geformateerde beskrywing van ondersteuningskaartjie",
+        "description": "Gestruktureerde beskrywing van die ondersteuningskaartjie vir geformateerde tekselemente op volbladwerkvelle vir kliënte."
       }
     },
     "canvas": {
@@ -2604,7 +3084,8 @@
       "localeChip": "Vertaalde etikette word in {{language}} gewys (voorskoutaal)",
       "badgeDragHint": "Sleep om hierdie blok te skuif",
       "emptyText": "Teks",
-      "discounts": "Afslag"
+      "discounts": "Afslag",
+      "placeholderContent": "Plekhouerinhoud"
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -2802,7 +3283,9 @@
         "sampleScenario": "Voorbeeldscenario",
         "selectInvoice": "Kies faktuur",
         "collection": "Bronversameling",
-        "outputBindingId": "ID van uitvoerbinding"
+        "outputBindingId": "ID van uitvoerbinding",
+        "previewDataOption": "{{path}} (voorskoudata)",
+        "currentOption": "{{path}} (huidig)"
       },
       "metadata": {
         "title": "Bronmetadata",
@@ -3033,7 +3516,14 @@
       "remove": "Verwyder {{row}}",
       "label": "Etiket",
       "emphasize": "Beklemtoon (eindtotaalstyl)",
-      "hideWhenZero": "Versteek as die waarde nul is"
+      "hideWhenZero": "Versteek as die waarde nul is",
+      "presets": {
+        "subtotal": "Subtotaal",
+        "tax": "Belasting",
+        "total": "Totaal",
+        "discountTotal": "Afslag",
+        "grossSubtotal": "Subtotaal voor afslag"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3163,7 +3653,14 @@
       "productManufacturerBarcode": "Vervaardiger se strepieskode",
       "productVendor": "Verskaffer",
       "productCategory": "Produkkategorie",
-      "productUnitOfMeasure": "Maateenheid"
+      "productUnitOfMeasure": "Maateenheid",
+      "assetName": "Batenaam",
+      "assetManufacturer": "Bate se vervaardiger",
+      "assetModel": "Bate se model",
+      "assetOs": "Bedryfstelsel",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Berging"
     }
   },
   "errors": {
@@ -3327,7 +3824,8 @@
       "manual": "In AlgaPSA aangeteken",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Betalingsverskaffer"
+      "gateway": "Betalingsverskaffer",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Rede"

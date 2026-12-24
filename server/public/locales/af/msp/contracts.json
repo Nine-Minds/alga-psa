@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × katalogusprys (herhalende gebruikersplekke)",
       "bundleAllocation": "Verdeling van die bondelprys — gebruikersplekke word nie afsonderlik gefaktureer nie",
       "setUpRecurringSeats": "Stel herhalende gebruikersplekke op",
-      "reportPeriodCount": "Gee aantal eenhede per tydperk op"
+      "reportPeriodCount": "Gee aantal eenhede per tydperk op",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Kontrakreëls",

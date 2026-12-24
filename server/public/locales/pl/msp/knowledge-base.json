@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Nie udało się załadować artykułów",
       "createError": "Nie udało się utworzyć artykułu",
-      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna."
+      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna.",
+      "categoryLoadError": "Nie udało się załadować kategorii"
     },
     "newArticleTitle": "Nowy artykuł"
   },
@@ -158,7 +159,9 @@
       "archiveSuccess": "Artykuł zarchiwizowany",
       "deleteError": "Nie udało się usunąć artykułu",
       "deleteSuccess": "Artykuł trwale usunięty",
-      "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się"
+      "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się",
+      "contentSaveSuccess": "Treść artykułu została zapisana",
+      "contentSaveError": "Nie udało się zapisać treści artykułu"
     },
     "badges": {
       "reviewOverdue": "Recenzja zaległa"

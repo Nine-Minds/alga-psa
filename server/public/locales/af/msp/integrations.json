@@ -1232,7 +1232,7 @@
             "link": "koppeling",
             "match": "passing"
           },
-          "stats": "geskep {{created}}, gekoppel {{linked}}, bygewerk {{updated}}, onduidelik {{ambiguous}}, onaktief gemaak {{inactivated}}",
+          "stats": "geskep {{created}}, gekoppel {{linked}}, bygewerk {{updated}}, onduidelik {{ambiguous}}, onaktief gemaak {{inactivated}}, oorgeslaan {{skipped}}",
           "summaryFailed": "Kontakpersone waarvoor sinchronisasie misluk het: {{count}}",
           "summarySkipped": "Voorsieningsresultate oorgeslaan: {{count}}",
           "tenantHeader": "Huurder {{tenant}} · {{status}}",

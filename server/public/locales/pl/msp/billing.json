@@ -1080,7 +1080,8 @@
       "oldestStuck": "Najwyższy wiek:",
       "discrepancies": "Rozbieżności",
       "openReview": "otwarte do weryfikacji",
-      "quarantinedEvents": "zdarzenia w kwarantannie"
+      "quarantinedEvents": "zdarzenia w kwarantannie",
+      "sequence": "Nr sekw. {{sequence}}"
     },
     "feeLedger": {
       "title": "Osobne sumy opłat AlgaPay",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "np. Częściowy kredyt SLA zatwierdzony dla klienta",
       "ledgerNotice": "Pierwotne zapisy płatności są zachowywane. Zapis korygujący zwrotu zostanie zaksięgowany po potwierdzeniu rozliczenia przez AlgaPay.",
       "queued": "Żądanie zwrotu przesłano do AlgaPay.",
-      "error": "Nie udało się przesłać żądania zwrotu."
+      "error": "Nie udało się przesłać żądania zwrotu.",
+      "paymentOption": "{{paymentId}} — pozostało {{amount}}"
     }
   },
   "marketplaceIssues": {

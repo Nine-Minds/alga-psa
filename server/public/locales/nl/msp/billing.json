@@ -1080,7 +1080,8 @@
       "oldestStuck": "Oudste leeftijd:",
       "discrepancies": "Afwijkingen",
       "openReview": "open ter beoordeling",
-      "quarantinedEvents": "gebeurtenissen in quarantaine"
+      "quarantinedEvents": "gebeurtenissen in quarantaine",
+      "sequence": "Volgnr. {{sequence}}"
     },
     "feeLedger": {
       "title": "Afzonderlijke AlgaPay-kostentotalen",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "bijv. Gedeeltelijke SLA-creditering goedgekeurd voor klant",
       "ledgerNotice": "Oorspronkelijke betalingsgegevens blijven behouden. Een compenserende terugbetalingsboeking wordt verwerkt zodra AlgaPay de verrekening bevestigt.",
       "queued": "Terugbetalingsverzoek ingediend bij AlgaPay.",
-      "error": "Kan terugbetalingsverzoek niet indienen."
+      "error": "Kan terugbetalingsverzoek niet indienen.",
+      "paymentOption": "{{paymentId}} — {{amount}} resterend"
     }
   },
   "marketplaceIssues": {

@@ -332,7 +332,8 @@
     "serviceSummary": "Serviceoverzicht",
     "marketplaceAllocations": "Abonnementen & toewijzingen",
     "taxId": "Btw-nummer",
-    "tags": "Labels"
+    "tags": "Labels",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactief]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Snel toevoegen",
     "billingProfile": "Facturatieprofiel",
     "billingProfileUnassigned": "Niet toegewezen",
-    "billingProfileUpdated": "Facturatieprofiel bijgewerkt"
+    "billingProfileUpdated": "Facturatieprofiel bijgewerkt",
+    "billingProfileDefault": "{{name}} (standaard)"
   },
   "clientContractDialog": {
     "assignTitle": "Wijs contract toe aan klant",

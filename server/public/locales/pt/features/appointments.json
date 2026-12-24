@@ -12,7 +12,8 @@
     "nextMonth": "Próximo mês",
     "cellWithCount": "Nomeações {{date}}, {{count}}",
     "moreAria": "Mostre {{count}} mais em {{date}}",
-    "requestOnDate": "Solicitar agendamento em {{date}}"
+    "requestOnDate": "Solicitar agendamento em {{date}}",
+    "eventAtTime": "{{name}} às {{time}}"
   },
   "modal": {
     "title": "Solicitar agendamento",
@@ -140,7 +141,8 @@
     "approved": "Aprovado",
     "cancelButton": "Cancelar compromisso",
     "downloadRecording": "Baixar gravação",
-    "viewTranscript": "Ver transcrição"
+    "viewTranscript": "Ver transcrição",
+    "approvedBy": "Aprovado: {{date}} por {{name}}"
   },
   "cancel": {
     "title": "Cancelar compromisso",

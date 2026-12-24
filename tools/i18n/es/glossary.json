@@ -2243,6 +2243,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "true",
       "A4",
       ", ",

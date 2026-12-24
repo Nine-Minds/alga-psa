@@ -247,8 +247,6 @@
       "title": "Essas programações de faturamento precisam ser reconstruídas",
       "description": "Uma programação de faturamento foi alterada para esses clientes, portanto, as cobranças futuras estão desatualizadas e ainda não podem ser faturadas. A reconstrução atualiza as cobranças para corresponder à programação atual. Os encargos que já foram faturados não serão afetados.",
       "labels": {
-        "servicePeriod": "Período de serviço",
-        "invoiceWindow": "Janela de fatura",
         "scheduleKey": "Chave de agendamento"
       },
       "reviewLink": "Revise os períodos de serviço",
@@ -259,7 +257,9 @@
       "fixAllNoop": "Todas as programações de faturamento já estão atualizadas. Qualquer item ainda listado abaixo precisa de revisão individual.",
       "fixAllError": "Não foi possível reconstruir os períodos de serviço. Por favor, tente novamente.",
       "fixAllDenied": "Você não tem permissão para reconstruir períodos de serviço.",
-      "fixAllManualReview": "{{count}} período(s) por hora ou de uso precisam de revisão individual."
+      "fixAllManualReview": "{{count}} período(s) por hora ou de uso precisam de revisão individual.",
+      "servicePeriodRange": "Período de serviço: de {{start}} a {{end}}",
+      "invoiceWindowRange": "Janela de fatura: de {{start}} a {{end}}"
     },
     "errors": {
       "title": "Ocorreram erros ao finalizar faturas:",
@@ -504,7 +504,8 @@
         "increase": "{{description}} — mais {{units}} {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — crédito por {{units}} {{unitLabel}} a menos, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Ajuste de serviço"
+      "sourceDescriptionFallback": "Ajuste de serviço",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, arredondado por unidade)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: configure a associação de descontos antes de exportar {{description}}.",
@@ -987,7 +988,11 @@
         "online-payments-off": "Os pagamentos online não estão ativados para esta conta, por isso não há link de pagamento.",
         "no-public-origin": "Não há um endereço web público configurado para o portal do cliente, por isso não é possível criar um link de pagamento.",
         "link-unavailable": "Não foi possível criar o link de pagamento agora. Tente novamente.",
-        "algapay-provisioning-pending": "O link de pagamento do AlgaPay ainda está sendo preparado. Tente novamente em instantes."
+        "algapay-provisioning-pending": "O link de pagamento do AlgaPay ainda está sendo preparado. Tente novamente em instantes.",
+        "algapay-payment-pending": "Há um pagamento em processamento para esta fatura, por isso não há um novo link de pagamento disponível.",
+        "algapay-authority-expired": "A autorização de cobrança do AlgaPay para esta fatura expirou. Concilie a fatura e renove a autorização antes de compartilhar um link de pagamento.",
+        "algapay-withdrawal-pending": "A retirada da cobrança do AlgaPay está pendente para esta fatura, por isso não há um link de pagamento ativo disponível.",
+        "algapay-reconciliation-required": "O saldo desta fatura do AlgaPay precisa ser conciliado antes que um link de pagamento possa ser compartilhado."
       },
       "retry": "Tentar novamente"
     },
@@ -1047,7 +1052,15 @@
         "alreadySettled": "A fatura já estava liquidada ou em cobrança no AlgaPay",
         "amendBelowPaid": "O saldo local ficou abaixo do valor já cobrado pelo AlgaPay",
         "other": "O saldo local e o do AlgaPay exigem conciliação manual"
-      }
+      },
+      "payoutStatuses": {
+        "pending": "Pendente",
+        "inTransit": "Em trânsito",
+        "paid": "Pago",
+        "failed": "Falhou",
+        "canceled": "Cancelado"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Líquido {{amount}} ({{date}})"
     },
     "acceptTaxDialog": {
       "title": "Aceitar imposto do {{provider}}",
@@ -1550,7 +1563,8 @@
           "customer": "Cliente",
           "tenant": "Inquilino",
           "work-tag": "Etiqueta de trabalho",
-          "asset": "Ativo"
+          "asset": "Ativo",
+          "sales-order": "Pedido de venda"
         }
       },
       "noFieldsMatch": "Nenhum campo corresponde a esta pesquisa.",
@@ -1899,6 +1913,13 @@
         "reflowsPrefix": "Reorganiza",
         "reflowsSuffix": "para remover o espaço em branco excedente.",
         "notInSection": "Este bloco de mídia não está dentro de uma seção."
+      },
+      "gridPreset": {
+        "single": "1 coluna",
+        "two-equal": "2 colunas iguais",
+        "sidebar-main": "Barra lateral + principal",
+        "main-sidebar": "Principal + barra lateral",
+        "three-equal": "3 colunas iguais"
       }
     },
     "pageSetup": {
@@ -2061,6 +2082,17 @@
       "container": {
         "label": "Caixa recipiente",
         "description": "Contêiner estilizado para agrupar conteúdo (bordas, planos de fundo)."
+      },
+      "richText": {
+        "label": "Texto formatado",
+        "description": "Termos ou textos escritos como texto formatado estruturado (links, negrito, parágrafos)."
+      },
+      "barcode": {
+        "label": "Código de barras / código QR",
+        "description": "Um código QR ou código de barras Code 128 escaneável gerado a partir de um valor."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2171,7 +2203,8 @@
               "options": {
                 "flex": "Pilha (flexível)",
                 "grid": "Grade"
-              }
+              },
+              "label": "Modo"
             }
           }
         },
@@ -2215,6 +2248,9 @@
             },
             "containerPadding": {
               "label": "Preenchimento"
+            },
+            "backgroundColor": {
+              "label": "Plano de fundo"
             }
           }
         },
@@ -2226,7 +2262,8 @@
                 "light": "Luz",
                 "strong": "Forte",
                 "none": "Nenhum"
-              }
+              },
+              "label": "Estilo da borda"
             }
           }
         },
@@ -2239,22 +2276,64 @@
                 "number": "Número",
                 "currency": "Moeda",
                 "date": "Data"
-              }
+              },
+              "label": "Formato"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Sublinhado",
                 "box": "Caixa",
                 "none": "Nenhum"
-              }
+              },
+              "label": "Estilo da borda"
+            },
+            "label": {
+              "label": "Rótulo",
+              "placeholder": "Nº da fatura"
+            },
+            "bindingKey": {
+              "label": "Chave de vinculação"
+            },
+            "emptyValue": {
+              "label": "Valor vazio"
+            },
+            "placeholder": {
+              "label": "Texto de espaço reservado do designer"
             }
           }
         },
         "field-layout": {
-          "title": "Layout de campo"
+          "title": "Layout de campo",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Alinhamento de rótulo / valor",
+              "options": {
+                "space-between": "Espaço entre",
+                "flex-start": "Começar",
+                "center": "Centro",
+                "flex-end": "Fim",
+                "space-around": "Espaço ao redor",
+                "space-evenly": "Espaço uniformemente"
+              },
+              "tooltips": {
+                "space-between": "Levar o rótulo e o valor para bordas opostas",
+                "flex-start": "Manter o rótulo e o valor juntos no início",
+                "center": "Centralizar juntos o rótulo e o valor",
+                "flex-end": "Colocar o rótulo e o valor juntos no final",
+                "space-around": "Distribuir o rótulo e o valor com espaço ao redor de cada um",
+                "space-evenly": "Distribuir o rótulo e o valor com espaçamento uniforme"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Conteúdo de texto"
+          "title": "Conteúdo de texto",
+          "fields": {
+            "text": {
+              "label": "Texto",
+              "placeholder": "Digite um texto ou {{binding.path}}"
+            }
+          }
         },
         "label-style": {
           "title": "Texto da etiqueta",
@@ -2266,11 +2345,65 @@
                 "medium": "Médio",
                 "normal": "Normal"
               }
+            },
+            "text": {
+              "label": "Texto",
+              "placeholder": "Rótulo"
+            },
+            "labelFontWeight": {
+              "label": "Espessura",
+              "options": {
+                "default": "Padrão",
+                "400": "Normal (400)",
+                "500": "Médio (500)",
+                "600": "Seminegrito (600)",
+                "700": "Negrito (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Tamanho"
+            },
+            "labelColor": {
+              "label": "Cor"
+            },
+            "labelFontFamily": {
+              "label": "Família de fontes"
+            },
+            "labelLineHeight": {
+              "label": "Altura da linha"
+            },
+            "labelFontStyle": {
+              "label": "Estilo",
+              "options": {
+                "default": "Padrão",
+                "normal": "Normal",
+                "italic": "Itálico"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Alinhamento do texto",
+              "options": {
+                "default": "Padrão",
+                "left": "Esquerda",
+                "center": "Centro",
+                "right": "Direita"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Linha de totais"
+          "title": "Linha de totais",
+          "fields": {
+            "label": {
+              "label": "Rótulo"
+            },
+            "bindingKey": {
+              "label": "Chave de vinculação"
+            },
+            "notes": {
+              "label": "Notas de cálculo"
+            }
+          }
         },
         "action-button": {
           "title": "Botão",
@@ -2279,12 +2412,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "E-mail"
-              }
+              },
+              "label": "Tipo de ação"
+            },
+            "label": {
+              "label": "Rótulo",
+              "placeholder": "Botão"
+            },
+            "actionValue": {
+              "label": "Valor da ação"
             }
           }
         },
         "signature": {
-          "title": "Bloco de assinatura"
+          "title": "Bloco de assinatura",
+          "fields": {
+            "signerLabel": {
+              "label": "Rótulo do signatário",
+              "placeholder": "Assinatura autorizada"
+            },
+            "includeDate": {
+              "label": "Incluir a data da assinatura"
+            }
+          }
         },
         "table": {
           "title": "Mesa"
@@ -2297,6 +2447,9 @@
             },
             "att-1": {
               "label": "Contrato.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Plano de fundo"
             }
           }
         },
@@ -2315,7 +2468,8 @@
                 "400": "Normal (400)",
                 "500": "Médio (500)",
                 "600": "Seminegrito (600)",
-                "700": "Negrito (700)"
+                "700": "Negrito (700)",
+                "default": "Padrão"
               }
             },
             "lineHeight": {
@@ -2334,7 +2488,8 @@
               "label": "Estilo",
               "options": {
                 "normal": "Normal",
-                "italic": "Itálico"
+                "italic": "Itálico",
+                "default": "Padrão"
               }
             },
             "color": {
@@ -2354,7 +2509,8 @@
                 "400": "Normal (400)",
                 "500": "Médio (500)",
                 "600": "Seminegrito (600)",
-                "700": "Negrito (700)"
+                "700": "Negrito (700)",
+                "default": "Padrão"
               }
             },
             "lineHeight": {
@@ -2373,7 +2529,8 @@
               "label": "Estilo",
               "options": {
                 "normal": "Normal",
-                "italic": "Itálico"
+                "italic": "Itálico",
+                "default": "Padrão"
               }
             },
             "color": {
@@ -2391,6 +2548,9 @@
               "label": "Manter junto em uma única página"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Linhas de componentes do pacote"
         }
       }
     },
@@ -2582,6 +2742,326 @@
       "tenant_brandText": {
         "label": "Nome da empresa sem logotipo",
         "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "Subtotal único",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "Imposto único",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "Total único",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "Subtotal único",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "Imposto único",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "Total único",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Subtotal recorrente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Imposto recorrente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Total recorrente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Subtotal recorrente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Imposto recorrente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Total recorrente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Subtotal opcional",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Imposto opcional",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Total opcional",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Subtotal de produtos",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Imposto sobre produtos",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Total de produtos",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Subtotal de serviços",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Imposto sobre serviços",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Total de serviços",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Observações",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Observações",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Forma de pagamento",
+        "description": "Como o cliente paga esta fatura, conforme o perfil de faturamento no momento da geração."
+      },
+      "quote_subtotal": {
+        "label": "Subtotal",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotal",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Imposto",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Imposto",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_total": {
+        "label": "Total",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Total",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "Número do pedido de compra",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "Número do pedido de compra",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Aceita em",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Nome de quem aceitou",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Notas do cliente",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Data da cotação",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Válido até",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Total de descontos",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Número da cotação",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Escopo",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Termos e condições",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Termos e condições (formatados)",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_title": {
+        "label": "Título",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "quote_version": {
+        "label": "Versão",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Código da moeda",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Data de envio prevista",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Data do pedido",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Número do pedido",
+        "description": "Caminho dos dados: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Momento de cobrança do item",
+        "description": "Momento de cobrança do item, quando disponível."
+      },
+      "item_description": {
+        "label": "Descrição do item",
+        "description": "Descrição do item."
+      },
+      "item_quantity": {
+        "label": "Quantidade do item",
+        "description": "Quantidade do item."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Fim do período de serviço do item",
+        "description": "Data final do período de serviço recorrente do item, quando disponível."
+      },
+      "item_servicePeriodStart": {
+        "label": "Início do período de serviço do item",
+        "description": "Data inicial do período de serviço recorrente do item, quando disponível."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Texto do período de serviço do item",
+        "description": "Período de serviço recorrente do item como intervalo de datas; em branco para itens únicos."
+      },
+      "item_total": {
+        "label": "Total do item",
+        "description": "Total do item."
+      },
+      "item_unitPrice": {
+        "label": "Preço unitário do item",
+        "description": "Preço unitário do item."
+      },
+      "item_unit_price": {
+        "label": "Preço unitário do item",
+        "description": "Preço unitário do item."
+      },
+      "item_billing_frequency": {
+        "label": "Frequência de cobrança do item",
+        "description": "Frequência da cobrança recorrente."
+      },
+      "item_catalog_description": {
+        "label": "Descrição do item no catálogo",
+        "description": "Descrição do item do catálogo no momento da cotação."
+      },
+      "item_is_optional": {
+        "label": "Item é opcional",
+        "description": "Indica se o item é um complemento opcional."
+      },
+      "item_is_recurring": {
+        "label": "Item é recorrente",
+        "description": "Indica se o item é recorrente."
+      },
+      "item_is_selected": {
+        "label": "Item está selecionado",
+        "description": "Indica se um item opcional está selecionado (incluído)."
+      },
+      "item_net_amount": {
+        "label": "Valor líquido do item",
+        "description": "Total do item da cotação, incluindo impostos."
+      },
+      "item_optional_label": {
+        "label": "Texto de item opcional",
+        "description": "Texto \"Opcional\" traduzido para um item opcional; em branco quando o item não é opcional."
+      },
+      "item_service_name": {
+        "label": "Nome do serviço do item",
+        "description": "Nome do produto ou serviço."
+      },
+      "item_tax_amount": {
+        "label": "Valor do imposto do item",
+        "description": "Valor do imposto do item da cotação."
+      },
+      "item_total_price": {
+        "label": "Preço total do item",
+        "description": "Total do item da cotação."
+      },
+      "item_allocated_serials": {
+        "label": "Números de série alocados ao item",
+        "description": "Números de série atualmente alocados a este item."
+      },
+      "item_allocated_serials_display": {
+        "label": "Números de série alocados ao item (lista)",
+        "description": "Números de série atualmente alocados a este item, separados por vírgulas."
+      },
+      "item_amount": {
+        "label": "Valor do item",
+        "description": "Valor do item (quantidade × preço unitário)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Quantidade atendida do item",
+        "description": "Quantidade atendida até o momento."
+      },
+      "item_quantity_ordered": {
+        "label": "Quantidade pedida do item",
+        "description": "Quantidade pedida."
+      },
+      "item_service_sku": {
+        "label": "SKU do item",
+        "description": "SKU do produto."
+      },
+      "item_sku": {
+        "label": "SKU do item",
+        "description": "SKU do produto ou etiqueta do ativo do cliente."
+      },
+      "item_owner": {
+        "label": "Proprietário do item",
+        "description": "A quem pertence o item: MSP ou cliente."
+      },
+      "item_serial": {
+        "label": "Número de série do item",
+        "description": "Número de série (completo para unidades de estoque do MSP, apenas o final para ativos do cliente)."
+      },
+      "item_taskName": {
+        "label": "Nome da tarefa do item",
+        "description": "A tarefa do projeto para a qual o item foi preparado."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Descrição formatada do ticket",
+        "description": "Descrição estruturada do ticket para elementos de texto formatado em folhas de trabalho do cliente de página inteira."
       }
     },
     "canvas": {
@@ -2604,7 +3084,8 @@
       "localeChip": "Rótulos traduzidos exibidos em {{language}} (Idioma de visualização)",
       "badgeDragHint": "Arraste para mover este bloco",
       "emptyText": "Texto",
-      "discounts": "Descontos"
+      "discounts": "Descontos",
+      "placeholderContent": "Conteúdo provisório"
     },
     "dragOverlay": {
       "component": "Componente"
@@ -2802,7 +3283,9 @@
         "sampleScenario": "Cenário de exemplo",
         "selectInvoice": "Selecionar fatura",
         "collection": "Coleção de origem",
-        "outputBindingId": "ID da vinculação de saída"
+        "outputBindingId": "ID da vinculação de saída",
+        "previewDataOption": "{{path}} (dados de visualização)",
+        "currentOption": "{{path}} (atual)"
       },
       "metadata": {
         "title": "Metadados de origem",
@@ -3033,7 +3516,14 @@
       "remove": "Remover {{row}}",
       "label": "Rótulo",
       "emphasize": "Destacar (estilo de total geral)",
-      "hideWhenZero": "Ocultar quando zero"
+      "hideWhenZero": "Ocultar quando zero",
+      "presets": {
+        "subtotal": "Subtotal",
+        "tax": "Imposto",
+        "total": "Total",
+        "discountTotal": "Descontos",
+        "grossSubtotal": "Subtotal antes dos descontos"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3163,7 +3653,14 @@
       "productManufacturerBarcode": "Código de barras do fabricante",
       "productVendor": "Fornecedor",
       "productCategory": "Categoria do produto",
-      "productUnitOfMeasure": "Unidade de medida"
+      "productUnitOfMeasure": "Unidade de medida",
+      "assetName": "Nome do ativo",
+      "assetManufacturer": "Fabricante do ativo",
+      "assetModel": "Modelo do ativo",
+      "assetOs": "Sistema operacional",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Armazenamento"
     }
   },
   "errors": {
@@ -3327,7 +3824,8 @@
       "manual": "Registrado no AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Provedor de pagamentos"
+      "gateway": "Provedor de pagamentos",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Motivo"

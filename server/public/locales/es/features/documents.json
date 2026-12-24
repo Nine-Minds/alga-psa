@@ -22,7 +22,8 @@
     "noFolders": "Aún no hay carpetas",
     "visibleInPortal": "Visible en el portal del cliente",
     "hiddenFromPortal": "Oculta en el portal del cliente",
-    "folderPathPlaceholder": "{{folder}} o {{nested}}"
+    "folderPathPlaceholder": "{{folder}} o {{nested}}",
+    "unsaved": "sin guardar"
   },
   "title": "Documentos",
   "noDocuments": "No hay documentos adjuntos",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Todos los tipos de entidad ya tienen carpetas predeterminadas configuradas",
     "defaultFoldersLoadFailed": "Error al cargar las carpetas predeterminadas",
     "parseContentFailed": "No se pudo interpretar el contenido del documento",
-    "openFailed": "No se pudo abrir el documento"
+    "openFailed": "No se pudo abrir el documento",
+    "visibilityToggleFailed": "No se pudo actualizar la visibilidad"
   },
   "validation": {
     "nameRequired": "El nombre del documento es obligatorio",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Ingrese el nombre de la carpeta",
     "loading": "Cargando carpetas...",
     "rootOption": "Raíz (sin carpeta)",
-    "empty": "No hay carpetas disponibles. Los documentos se guardarán en la raíz."
+    "empty": "No hay carpetas disponibles. Los documentos se guardarán en la raíz.",
+    "createTitle": "Crear nueva carpeta",
+    "showEntityFolders": "Mostrar carpetas de la entidad",
+    "showAllFolders": "Mostrar todas las carpetas"
   },
   "filters": {
     "searchLabel": "Buscar documentos",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Oculto para los clientes"
   },
   "empty": {
-    "default": "No se encontraron documentos"
+    "default": "No se encontraron documentos",
+    "folder": "No se encontraron documentos en esta carpeta"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
     "maxDownloadsPlaceholder": "Máximo de descargas",
     "create": "Crear enlace",
     "createNew": "Crear nuevo enlace para compartir"
-  }
+  },
+  "offlineManualSave": "Sin conexión: guardado manual"
 }

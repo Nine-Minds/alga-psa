@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ȧřŧīƈŀḗş⟧",
       "createError": "⟦Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ȧřŧīƈŀḗ⟧",
-      "userLoadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŭşḗř. Ȧřŧīƈŀḗ ḗḓīŧīƞɠ īş ŭƞȧṽȧīŀȧƀŀḗ.⟧"
+      "userLoadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŭşḗř. Ȧřŧīƈŀḗ ḗḓīŧīƞɠ īş ŭƞȧṽȧīŀȧƀŀḗ.⟧",
+      "categoryLoadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈȧŧḗɠȯřīḗş⟧"
     },
     "newArticleTitle": "⟦Ƞḗẇ ȧřŧīƈŀḗ⟧"
   },
@@ -158,7 +159,9 @@
       "archiveSuccess": "⟦Ȧřŧīƈŀḗ ȧřƈħīṽḗḓ⟧",
       "deleteError": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ȧřŧīƈŀḗ⟧",
       "deleteSuccess": "⟦Ȧřŧīƈŀḗ ḓḗŀḗŧḗḓ ƥḗřḿȧƞḗƞŧŀẏ⟧",
-      "snapshotSyncFailed": "⟦Şƞȧƥşħȯŧ şẏƞƈ ƒȧīŀḗḓ⟧"
+      "snapshotSyncFailed": "⟦Şƞȧƥşħȯŧ şẏƞƈ ƒȧīŀḗḓ⟧",
+      "contentSaveSuccess": "⟦Ȧřŧīƈŀḗ ƈȯƞŧḗƞŧ şȧṽḗḓ⟧",
+      "contentSaveError": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ȧřŧīƈŀḗ ƈȯƞŧḗƞŧ⟧"
     },
     "dialogs": {
       "delete": {

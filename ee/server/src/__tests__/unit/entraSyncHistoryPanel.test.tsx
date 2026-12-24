@@ -34,7 +34,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
         return `Tenant ${vars?.tenant} · ${vars?.status}`;
       }
       if (key === 'integrations.entra.syncHistory.details.stats') {
-        return `created ${vars?.created}, linked ${vars?.linked}, updated ${vars?.updated}, ambiguous ${vars?.ambiguous}, inactivated ${vars?.inactivated}`;
+        return `created ${vars?.created}, linked ${vars?.linked}, updated ${vars?.updated}, ambiguous ${vars?.ambiguous}, inactivated ${vars?.inactivated}, skipped ${vars?.skipped}`;
       }
       if (key === 'integrations.entra.syncHistory.details.summarySkipped') {
         return `Skipped provisioning outcomes: ${vars?.count}`;

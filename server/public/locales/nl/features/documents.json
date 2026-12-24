@@ -22,7 +22,8 @@
     "noFolders": "Nog geen mappen",
     "visibleInPortal": "Zichtbaar in het klantenportaal",
     "hiddenFromPortal": "Verborgen in het klantenportaal",
-    "folderPathPlaceholder": "{{folder}} of {{nested}}"
+    "folderPathPlaceholder": "{{folder}} of {{nested}}",
+    "unsaved": "niet opgeslagen"
   },
   "title": "Documenten",
   "noDocuments": "Geen documenten toegevoegd",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Alle entiteitstypes hebben al standaardmappen geconfigureerd",
     "defaultFoldersLoadFailed": "Kan standaardmappen niet laden",
     "parseContentFailed": "Documentinhoud kon niet worden verwerkt",
-    "openFailed": "Kan document niet openen"
+    "openFailed": "Kan document niet openen",
+    "visibilityToggleFailed": "Kan zichtbaarheid niet bijwerken"
   },
   "validation": {
     "nameRequired": "Documentnaam is verplicht",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Voer de mapnaam in",
     "loading": "Mappen laden...",
     "rootOption": "Hoofdmap (geen map)",
-    "empty": "Geen mappen beschikbaar. Documenten worden in de hoofdmap opgeslagen."
+    "empty": "Geen mappen beschikbaar. Documenten worden in de hoofdmap opgeslagen.",
+    "createTitle": "Nieuwe map maken",
+    "showEntityFolders": "Entiteitsmappen tonen",
+    "showAllFolders": "Alle mappen tonen"
   },
   "filters": {
     "searchLabel": "Documenten zoeken",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Verborgen voor klanten"
   },
   "empty": {
-    "default": "Geen documenten gevonden"
+    "default": "Geen documenten gevonden",
+    "folder": "Geen documenten gevonden in deze map"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
   },
   "skeleton": {
     "cardLabel": "Laadplaceholder voor documentkaart"
-  }
+  },
+  "offlineManualSave": "Offline — handmatig opslaan"
 }

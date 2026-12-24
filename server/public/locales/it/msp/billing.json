@@ -1080,7 +1080,8 @@
       "oldestStuck": "Età massima:",
       "discrepancies": "Discrepanze",
       "openReview": "aperte in revisione",
-      "quarantinedEvents": "eventi in quarantena"
+      "quarantinedEvents": "eventi in quarantena",
+      "sequence": "Seq. n. {{sequence}}"
     },
     "feeLedger": {
       "title": "Totali separati commissioni AlgaPay",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "es. Credito SLA parziale approvato per il cliente",
       "ledgerNotice": "I record del pagamento originale vengono conservati. Una registrazione di rimborso compensativa verrà contabilizzata alla conferma del regolamento da AlgaPay.",
       "queued": "Richiesta di rimborso inviata ad AlgaPay.",
-      "error": "Impossibile inviare la richiesta di rimborso."
+      "error": "Impossibile inviare la richiesta di rimborso.",
+      "paymentOption": "{{paymentId}} — {{amount}} rimanenti"
     }
   },
   "marketplaceIssues": {

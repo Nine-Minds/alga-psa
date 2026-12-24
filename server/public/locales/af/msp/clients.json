@@ -332,7 +332,8 @@
     "serviceSummary": "Diensopsomming",
     "marketplaceAllocations": "Intekeninge en toekennings",
     "taxId": "Belasting-ID",
-    "tags": "Etikette"
+    "tags": "Etikette",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [onaktief]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Voeg vinnig by",
     "billingProfile": "Faktureringsprofiel",
     "billingProfileUnassigned": "Nie toegewys nie",
-    "billingProfileUpdated": "Faktureringsprofiel bygewerk"
+    "billingProfileUpdated": "Faktureringsprofiel bygewerk",
+    "billingProfileDefault": "{{name}} (verstek)"
   },
   "clientContractDialog": {
     "assignTitle": "Wys kontrak aan kliënt toe",

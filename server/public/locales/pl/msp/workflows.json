@@ -1448,7 +1448,8 @@
       "mapDataFromPrefix": "Mapuj dane z",
       "mapDataFromSuffix": "na dane wejściowe workflow.",
       "viewSchema": "Zobacz schemat",
-      "viewEffective": "Zobacz obowiązujący schemat"
+      "viewEffective": "Zobacz obowiązujący schemat",
+      "moreIssues": "+{{count}} więcej"
     },
     "schemaSettings": {
       "lockVersion": "Zablokuj wersję schematu",
@@ -1485,7 +1486,10 @@
       "publishedSnapshotMissing": "Brak opublikowanej migawki schematu; wyświetlane są bieżące dane z rejestru schematów.",
       "publishedLoadFailed": "Nie udało się załadować opublikowanego schematu.",
       "noPublishedSnapshot": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}.",
-      "noPublishedSnapshotWithRef": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Podgląd schematu będzie dostępny po jego załadowaniu.",
+      "unknownSchema": "{{schema}} (nieznany)",
+      "moreFields": "+{{count}} więcej"
     },
     "expression": {
       "insertField": "Wstaw pole",
@@ -2054,7 +2058,15 @@
     "emptyActivePrompt": "Nowe kroki trafiają tutaj. Wybierz jeden z palety.",
     "stepCount": "(kroków: {{count}})",
     "stepCount_few": "({{count}} kroki)",
-    "stepCount_many": "({{count}} kroków)"
+    "stepCount_many": "({{count}} kroków)",
+    "summary": {
+      "iterateAs": "iteruj jako",
+      "catchAs": "przechwyć jako",
+      "filters": "filtry: {{total}}",
+      "timeout": "limit czasu: {{ms}} ms",
+      "waitFor": "przez {{duration}}",
+      "untilExpression": "do wyrażenia"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Edytor wyrażeń",

@@ -791,7 +791,8 @@
       "moveDocumentsSuccess_few": "{{count}} dokument har flyttats till {{destination}}",
       "moveDocumentsSuccess_many": "{{count}} dokument har flyttats till {{destination}}",
       "deleteValidationFailed": "Det gick inte att validera raderingen. Försök igen.",
-      "openFailed": "Det gick inte att öppna dokumentet"
+      "openFailed": "Det gick inte att öppna dokumentet",
+      "visibilityToggleFailed": "Det gick inte att uppdatera synligheten"
     },
     "empty": {
       "default": "Inga dokument hittades",
@@ -848,7 +849,8 @@
       "showAllFolders": "Visa alla mappar",
       "showEntityFolders": "Visa entitetsmappar",
       "bulkMoveDescription_few": "Välj målmapp för {{count}} dokument",
-      "bulkMoveDescription_many": "Välj målmapp för {{count}} dokument"
+      "bulkMoveDescription_many": "Välj målmapp för {{count}} dokument",
+      "createTitle": "Skapa ny mapp"
     },
     "filters": {
       "searchLabel": "Sök dokument",
@@ -1075,7 +1077,8 @@
       "unknownUser": "Okänd användare",
       "type": "Typ: {{type}}",
       "size": "Storlek: {{size}} kB"
-    }
+    },
+    "offlineManualSave": "Offline – spara manuellt"
   },
   "surveys": {
     "common": {

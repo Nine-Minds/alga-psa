@@ -932,8 +932,9 @@
             "other": "Annat"
           },
           "details": {
-            "completed": "Slutförd",
-            "latestSyncFailure": "Senaste synkroniseringsfel"
+            "latestSyncFailure": "Senaste synkroniseringsfel",
+            "completeYes": "Slutförd: ja",
+            "completeNo": "Slutförd: nej"
           },
           "columns": {
             "client": "Kund",
@@ -944,7 +945,8 @@
             "details": "Detaljer"
           },
           "complete": "Slutförd",
-          "partial": "Delvis"
+          "partial": "Delvis",
+          "partialRun": "(delvis)"
         },
         "remedies": {
           "connectEntra": "Anslut Microsoft Entra via Inställningar > Integrationer > Entra.",

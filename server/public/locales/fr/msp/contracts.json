@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × prix du catalogue (postes récurrents)",
       "bundleAllocation": "Répartition du prix forfaitaire — ce ne sont pas des postes facturables",
       "setUpRecurringSeats": "Configurer des postes récurrents",
-      "reportPeriodCount": "Déclarer un décompte de période"
+      "reportPeriodCount": "Déclarer un décompte de période",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Lignes de contrat",

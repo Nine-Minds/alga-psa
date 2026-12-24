@@ -142,7 +142,8 @@
     "checkoutBody": "Finalisez le paiement pour activer ce module complémentaire pour votre locataire.",
     "cancelTitle": "Résilier le module {{name}} ?",
     "cancelBody": "Cette action résiliera l’abonnement au module {{name}} pour ce locataire.",
-    "cancelAccessNote": "L’accès reste déterminé par l’enregistrement actif du module complémentaire et peut prendre fin lorsque Stripe confirme la résiliation."
+    "cancelAccessNote": "L’accès reste déterminé par l’enregistrement actif du module complémentaire et peut prendre fin lorsque Stripe confirme la résiliation.",
+    "removed": "Module {{name}} supprimé"
   },
   "aiAssistant": {
     "statusActive": "Actif",
@@ -440,6 +441,24 @@
       "empty": "Aucune utilisation enregistrée pour l'instant.",
       "loading": "Chargement…",
       "loadMore": "Charger plus"
+    },
+    "status": {
+      "none": "Aucun",
+      "active": "Actif",
+      "trialing": "En période d'essai",
+      "pastDue": "En retard",
+      "canceled": "Résilié",
+      "unpaid": "Impayé"
+    },
+    "features": {
+      "chat": "Discussion",
+      "chatTitle": "Titre de la discussion",
+      "emailReplyAck": "Accusé de réception des réponses par e-mail",
+      "emailRuleClassifier": "Classificateur de règles d'e-mail",
+      "opportunityDrafting": "Rédaction d'opportunités",
+      "workflowInference": "Inférence de workflow",
+      "inventoryClassifier": "Classificateur d'inventaire",
+      "documentAssist": "Assistance documentaire"
     }
   },
   "communityEdition": {

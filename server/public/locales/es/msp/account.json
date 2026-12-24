@@ -142,7 +142,8 @@
     "checkoutBody": "Complete el pago para activar este complemento en su inquilino.",
     "cancelTitle": "¿Cancelar el complemento {{name}}?",
     "cancelBody": "Esto cancelará la suscripción al complemento {{name}} de este inquilino.",
-    "cancelAccessNote": "El acceso sigue dependiendo del registro activo del complemento y puede terminar cuando Stripe confirme la cancelación."
+    "cancelAccessNote": "El acceso sigue dependiendo del registro activo del complemento y puede terminar cuando Stripe confirme la cancelación.",
+    "removed": "Complemento {{name}} eliminado"
   },
   "aiAssistant": {
     "statusActive": "Activo",
@@ -440,6 +441,24 @@
       "empty": "Aún no se ha registrado uso.",
       "loading": "Cargando…",
       "loadMore": "Cargar más"
+    },
+    "status": {
+      "none": "Ninguna",
+      "active": "Activa",
+      "trialing": "En período de prueba",
+      "pastDue": "Vencida",
+      "canceled": "Cancelada",
+      "unpaid": "Sin pagar"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Título del chat",
+      "emailReplyAck": "Acuse de recibo de respuestas por correo electrónico",
+      "emailRuleClassifier": "Clasificador de reglas de correo electrónico",
+      "opportunityDrafting": "Redacción de oportunidades",
+      "workflowInference": "Inferencia de flujos de trabajo",
+      "inventoryClassifier": "Clasificador de inventario",
+      "documentAssist": "Asistencia con documentos"
     }
   },
   "communityEdition": {

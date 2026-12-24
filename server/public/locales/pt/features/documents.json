@@ -22,7 +22,8 @@
     "noFolders": "Nenhuma pasta ainda",
     "visibleInPortal": "Visível no portal do cliente",
     "hiddenFromPortal": "Oculta no portal do cliente",
-    "folderPathPlaceholder": "{{folder}} ou {{nested}}"
+    "folderPathPlaceholder": "{{folder}} ou {{nested}}",
+    "unsaved": "não salvo"
   },
   "title": "Documentos",
   "noDocuments": "Nenhum documento anexado",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Todos os tipos de entidade já possuem pastas padrão configuradas",
     "defaultFoldersLoadFailed": "Falha ao carregar pastas padrão",
     "parseContentFailed": "Não foi possível analisar o conteúdo do documento",
-    "openFailed": "Falha ao abrir o documento"
+    "openFailed": "Falha ao abrir o documento",
+    "visibilityToggleFailed": "Falha ao atualizar a visibilidade"
   },
   "validation": {
     "nameRequired": "O nome do documento é obrigatório",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Digite o nome da pasta",
     "loading": "Carregando pastas...",
     "rootOption": "Raiz (sem pasta)",
-    "empty": "Nenhuma pasta disponível. Os documentos serão salvos na raiz."
+    "empty": "Nenhuma pasta disponível. Os documentos serão salvos na raiz.",
+    "createTitle": "Criar nova pasta",
+    "showEntityFolders": "Mostrar pastas de entidades",
+    "showAllFolders": "Mostrar todas as pastas"
   },
   "filters": {
     "searchLabel": "Pesquisar documentos",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Oculto para os clientes"
   },
   "empty": {
-    "default": "Nenhum documento encontrado"
+    "default": "Nenhum documento encontrado",
+    "folder": "Nenhum documento encontrado nesta pasta"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
   },
   "skeleton": {
     "cardLabel": "Cartão de carregamento de documento"
-  }
+  },
+  "offlineManualSave": "Offline — salvamento manual"
 }

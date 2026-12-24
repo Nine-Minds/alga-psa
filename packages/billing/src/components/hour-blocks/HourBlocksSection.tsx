@@ -131,7 +131,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         return (
           <div className="flex flex-col items-end gap-1">
             <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-              {(remaining / 60).toFixed(1)} / {(total / 60).toFixed(1)} hrs
+              {t('columns.remainingOfTotal', { remaining: (remaining / 60).toFixed(1), total: (total / 60).toFixed(1), defaultValue: '{{remaining}} / {{total}} hrs' })}
             </span>
             <div className="h-1.5 w-24 rounded-full bg-[rgb(var(--color-border-100))]">
               <div

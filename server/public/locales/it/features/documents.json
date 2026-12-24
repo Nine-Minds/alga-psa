@@ -22,7 +22,8 @@
     "noFolders": "Ancora nessuna cartella",
     "visibleInPortal": "Visibile nel portale clienti",
     "hiddenFromPortal": "Nascosta dal portale clienti",
-    "folderPathPlaceholder": "{{folder}} o {{nested}}"
+    "folderPathPlaceholder": "{{folder}} o {{nested}}",
+    "unsaved": "non salvato"
   },
   "title": "Documenti",
   "noDocuments": "Nessun documento allegato",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Tutti i tipi di entità hanno già cartelle predefinite configurate",
     "defaultFoldersLoadFailed": "Impossibile caricare le cartelle predefinite",
     "parseContentFailed": "Impossibile analizzare il contenuto del documento",
-    "openFailed": "Impossibile aprire il documento"
+    "openFailed": "Impossibile aprire il documento",
+    "visibilityToggleFailed": "Impossibile aggiornare la visibilità"
   },
   "validation": {
     "nameRequired": "Il nome del documento è obbligatorio",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Inserisci il nome della cartella",
     "loading": "Caricamento cartelle...",
     "rootOption": "Radice (nessuna cartella)",
-    "empty": "Nessuna cartella disponibile. I documenti saranno salvati nella radice."
+    "empty": "Nessuna cartella disponibile. I documenti saranno salvati nella radice.",
+    "createTitle": "Crea nuova cartella",
+    "showEntityFolders": "Mostra cartelle dell'entità",
+    "showAllFolders": "Mostra tutte le cartelle"
   },
   "filters": {
     "searchLabel": "Cerca documenti",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Nascosto ai clienti"
   },
   "empty": {
-    "default": "Nessun documento trovato"
+    "default": "Nessun documento trovato",
+    "folder": "Nessun documento trovato in questa cartella"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
   },
   "skeleton": {
     "cardLabel": "Scheda di caricamento del documento"
-  }
+  },
+  "offlineManualSave": "Offline — salvataggio manuale"
 }

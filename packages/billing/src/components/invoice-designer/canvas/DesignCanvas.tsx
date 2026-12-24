@@ -1359,7 +1359,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
         };
       }
 	    default:
-	      return { content: `Placeholder content · ${node.size.width.toFixed(0)}×${node.size.height.toFixed(0)}` };
+	      return { content: `${t?.('designer.canvas.placeholderContent', { defaultValue: 'Placeholder content' }) ?? 'Placeholder content'} · ${node.size.width.toFixed(0)}×${node.size.height.toFixed(0)}` };
 	  }
 	};
 

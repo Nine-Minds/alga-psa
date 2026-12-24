@@ -142,7 +142,8 @@
     "checkoutBody": "Slutför betalningen för att aktivera tillägget för din organisation.",
     "cancelTitle": "Vill du säga upp tillägget {{name}}?",
     "cancelBody": "Detta säger upp abonnemanget på tillägget {{name}} för organisationen.",
-    "cancelAccessNote": "Åtkomsten styrs fortfarande av den aktiva tilläggsposten och kan upphöra när Stripe bekräftar uppsägningen."
+    "cancelAccessNote": "Åtkomsten styrs fortfarande av den aktiva tilläggsposten och kan upphöra när Stripe bekräftar uppsägningen.",
+    "removed": "Tillägget {{name}} har tagits bort"
   },
   "aiAssistant": {
     "statusActive": "Aktiv",
@@ -440,6 +441,24 @@
       "empty": "Ingen förbrukning har registrerats ännu.",
       "loading": "Läser in…",
       "loadMore": "Läs in fler"
+    },
+    "status": {
+      "none": "Ingen",
+      "active": "Aktiv",
+      "trialing": "Provperiod",
+      "pastDue": "Betalning förfallen",
+      "canceled": "Uppsagd",
+      "unpaid": "Obetald"
+    },
+    "features": {
+      "chat": "Chatt",
+      "chatTitle": "Chattens titel",
+      "emailReplyAck": "Bekräftelse av e-postsvar",
+      "emailRuleClassifier": "Klassificering av e-postregler",
+      "opportunityDrafting": "Utkast till affärsmöjligheter",
+      "workflowInference": "Inferens i arbetsflöden",
+      "inventoryClassifier": "Lagerklassificering",
+      "documentAssist": "Dokumenthjälp"
     }
   },
   "communityEdition": {

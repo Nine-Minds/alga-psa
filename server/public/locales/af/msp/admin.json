@@ -932,8 +932,9 @@
             "other": "Ander"
           },
           "details": {
-            "completed": "Voltooi",
-            "latestSyncFailure": "Jongste mislukte sinchronisasie"
+            "latestSyncFailure": "Jongste mislukte sinchronisasie",
+            "completeYes": "Voltooi: ja",
+            "completeNo": "Voltooi: nee"
           },
           "columns": {
             "client": "Kliënt",
@@ -944,7 +945,8 @@
             "details": "Besonderhede"
           },
           "complete": "Voltooi",
-          "partial": "Gedeeltelik"
+          "partial": "Gedeeltelik",
+          "partialRun": "(gedeeltelik)"
         },
         "remedies": {
           "connectEntra": "Koppel Microsoft Entra onder Instellings > Integrasies > Entra.",

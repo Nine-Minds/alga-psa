@@ -80,6 +80,14 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const payoutStatusLabels: Record<string, string> = {
+    pending: t('invoicePreview.algapay.payoutStatuses.pending', { defaultValue: 'Pending' }),
+    in_transit: t('invoicePreview.algapay.payoutStatuses.inTransit', { defaultValue: 'In transit' }),
+    paid: t('invoicePreview.algapay.payoutStatuses.paid', { defaultValue: 'Paid' }),
+    failed: t('invoicePreview.algapay.payoutStatuses.failed', { defaultValue: 'Failed' }),
+    canceled: t('invoicePreview.algapay.payoutStatuses.canceled', { defaultValue: 'Canceled' }),
+  };
+
   const loadTimeline = useCallback(async () => {
     if (!algaPayEnabled || !isFinalized || !invoiceId) {
       setData(null);
@@ -232,8 +240,13 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                   variant={p.status === 'paid' ? 'success' : p.status === 'failed' ? 'error' : 'info'}
                   size="sm"
                 >
-                  {p.payoutId} · {p.status} · Net{' '}
-                  {formatMinorAmount(p.netAmountMinor, p.currencyCode, locale)} ({p.arrivalDate})
+                  {t('invoicePreview.algapay.payoutSummary', {
+                    payoutId: p.payoutId,
+                    status: payoutStatusLabels[p.status] ?? p.status,
+                    amount: formatMinorAmount(p.netAmountMinor, p.currencyCode, locale),
+                    date: p.arrivalDate,
+                    defaultValue: '{{payoutId}} · {{status}} · Net {{amount}} ({{date}})',
+                  })}
                 </Badge>
               ))}
             </div>

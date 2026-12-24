@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × prezzo di catalogo (postazioni ricorrenti)",
       "bundleAllocation": "Ripartizione del prezzo del pacchetto — non sono postazioni fatturabili",
       "setUpRecurringSeats": "Configura postazioni ricorrenti",
-      "reportPeriodCount": "Comunica un conteggio di periodo"
+      "reportPeriodCount": "Comunica un conteggio di periodo",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Linee contrattuali",

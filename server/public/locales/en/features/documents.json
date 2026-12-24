@@ -22,7 +22,8 @@
     "noFolders": "No folders yet",
     "visibleInPortal": "Visible in client portal",
     "hiddenFromPortal": "Hidden from client portal",
-    "folderPathPlaceholder": "{{folder}} or {{nested}}"
+    "folderPathPlaceholder": "{{folder}} or {{nested}}",
+    "unsaved": "unsaved"
   },
   "title": "Documents",
   "noDocuments": "No documents attached",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "All entity types already have default folders configured",
     "defaultFoldersLoadFailed": "Failed to load default folders",
     "parseContentFailed": "Failed to parse document content",
-    "openFailed": "Failed to open document"
+    "openFailed": "Failed to open document",
+    "visibilityToggleFailed": "Failed to update visibility"
   },
   "validation": {
     "nameRequired": "Document name is required",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Enter folder name",
     "loading": "Loading folders...",
     "rootOption": "Root (no folder)",
-    "empty": "No folders available. Documents will be saved to root."
+    "empty": "No folders available. Documents will be saved to root.",
+    "createTitle": "Create new folder",
+    "showEntityFolders": "Show entity folders",
+    "showAllFolders": "Show all folders"
   },
   "filters": {
     "searchLabel": "Search documents",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Hidden from clients"
   },
   "empty": {
-    "default": "No documents found"
+    "default": "No documents found",
+    "folder": "No documents found in this folder"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
     "maxDownloadsPlaceholder": "Max downloads",
     "create": "Create link",
     "createNew": "Create new share link"
-  }
+  },
+  "offlineManualSave": "Offline — manual save mode"
 }

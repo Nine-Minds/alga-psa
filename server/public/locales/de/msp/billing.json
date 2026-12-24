@@ -1080,7 +1080,8 @@
       "oldestStuck": "Höchstes Alter:",
       "discrepancies": "Abweichungen",
       "openReview": "in Prüfung offen",
-      "quarantinedEvents": "isolierte Ereignisse"
+      "quarantinedEvents": "isolierte Ereignisse",
+      "sequence": "Seq.-Nr. {{sequence}}"
     },
     "feeLedger": {
       "title": "Getrennte AlgaPay-Gebührensummen",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "z. B. Teilweise SLA-Gutschrift für Kunden genehmigt",
       "ledgerNotice": "Ursprüngliche Zahlungsdatensätze bleiben erhalten. Eine Gegenbuchung für die Erstattung erfolgt, sobald AlgaPay die Abrechnung bestätigt.",
       "queued": "Erstattungsanfrage an AlgaPay übermittelt.",
-      "error": "Erstattungsanfrage konnte nicht übermittelt werden."
+      "error": "Erstattungsanfrage konnte nicht übermittelt werden.",
+      "paymentOption": "{{paymentId}} — {{amount}} verbleibend"
     }
   },
   "marketplaceIssues": {

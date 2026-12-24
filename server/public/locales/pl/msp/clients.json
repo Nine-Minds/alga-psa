@@ -362,7 +362,8 @@
     "serviceSummary": "Podsumowanie usług",
     "marketplaceAllocations": "Subskrypcje i alokacje",
     "taxId": "NIP",
-    "tags": "Tagi"
+    "tags": "Tagi",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [nieaktywny]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -857,7 +858,8 @@
     "quickAdd": "Szybkie dodawanie",
     "billingProfile": "Profil rozliczeniowy",
     "billingProfileUnassigned": "Nieprzypisany",
-    "billingProfileUpdated": "Zaktualizowano profil rozliczeniowy"
+    "billingProfileUpdated": "Zaktualizowano profil rozliczeniowy",
+    "billingProfileDefault": "{{name}} (domyślny)"
   },
   "clientContractDialog": {
     "assignTitle": "Przypisz umowę do klienta",

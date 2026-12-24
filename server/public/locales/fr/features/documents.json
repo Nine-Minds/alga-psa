@@ -22,7 +22,8 @@
     "noFolders": "Aucun dossier pour le moment",
     "visibleInPortal": "Visible dans le portail client",
     "hiddenFromPortal": "Masqué dans le portail client",
-    "folderPathPlaceholder": "{{folder}} ou {{nested}}"
+    "folderPathPlaceholder": "{{folder}} ou {{nested}}",
+    "unsaved": "non enregistré"
   },
   "title": "Documents",
   "noDocuments": "Aucun document joint",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Tous les types d'entités ont déjà des dossiers par défaut configurés",
     "defaultFoldersLoadFailed": "Échec du chargement des dossiers par défaut",
     "parseContentFailed": "Impossible d’analyser le contenu du document",
-    "openFailed": "Impossible d’ouvrir le document"
+    "openFailed": "Impossible d’ouvrir le document",
+    "visibilityToggleFailed": "Échec de la mise à jour de la visibilité"
   },
   "validation": {
     "nameRequired": "Le nom du document est obligatoire",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Saisissez le nom du dossier",
     "loading": "Chargement des dossiers...",
     "rootOption": "Racine (aucun dossier)",
-    "empty": "Aucun dossier disponible. Les documents seront enregistrés à la racine."
+    "empty": "Aucun dossier disponible. Les documents seront enregistrés à la racine.",
+    "createTitle": "Créer un nouveau dossier",
+    "showEntityFolders": "Afficher les dossiers de l'entité",
+    "showAllFolders": "Afficher tous les dossiers"
   },
   "filters": {
     "searchLabel": "Rechercher des documents",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Masqué pour les clients"
   },
   "empty": {
-    "default": "Aucun document trouvé"
+    "default": "Aucun document trouvé",
+    "folder": "Aucun document trouvé dans ce dossier"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
   },
   "skeleton": {
     "cardLabel": "Carte de chargement de document"
-  }
+  },
+  "offlineManualSave": "Hors ligne — enregistrement manuel"
 }

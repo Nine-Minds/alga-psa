@@ -1326,7 +1326,8 @@
       "mapDataFromPrefix": "Mappa data från",
       "mapDataFromSuffix": "till arbetsflödets indata.",
       "viewSchema": "Visa schema",
-      "viewEffective": "Visa gällande schema"
+      "viewEffective": "Visa gällande schema",
+      "moreIssues": "+{{count}} till"
     },
     "schemaSettings": {
       "lockVersion": "Lås schemaversion",
@@ -1363,7 +1364,10 @@
       "publishedSnapshotMissing": "Publicerad ögonblicksbild av schemat saknas. Aktuellt schema från schemaregistret visas.",
       "publishedLoadFailed": "Det gick inte att läsa in det publicerade schemat.",
       "noPublishedSnapshot": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}.",
-      "noPublishedSnapshotWithRef": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Ingen publicerad ögonblicksbild av schemat finns sparad för version {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Förhandsgranskningen av schemat är tillgänglig när det har lästs in.",
+      "unknownSchema": "{{schema}} (okänt)",
+      "moreFields": "+{{count}} till"
     },
     "expression": {
       "insertField": "Infoga fält",
@@ -1932,7 +1936,15 @@
     "emptyActivePrompt": "Nya steg hamnar här. Välj ett från paletten.",
     "stepCount": "({{count}} steg)",
     "stepCount_few": "({{count}} steg)",
-    "stepCount_many": "({{count}} steg)"
+    "stepCount_many": "({{count}} steg)",
+    "summary": {
+      "iterateAs": "iterera som",
+      "catchAs": "fånga som",
+      "filters": "filter: {{total}}",
+      "timeout": "tidsgräns: {{ms}} ms",
+      "waitFor": "i {{duration}}",
+      "untilExpression": "tills uttryck"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Uttrycksredigerare",

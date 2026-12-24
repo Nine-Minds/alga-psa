@@ -22,7 +22,8 @@
     "noFolders": "Noch keine Ordner",
     "visibleInPortal": "Im Kundenportal sichtbar",
     "hiddenFromPortal": "Im Kundenportal ausgeblendet",
-    "folderPathPlaceholder": "{{folder}} oder {{nested}}"
+    "folderPathPlaceholder": "{{folder}} oder {{nested}}",
+    "unsaved": "nicht gespeichert"
   },
   "title": "Dokumente",
   "noDocuments": "Keine Dokumente angehängt",
@@ -92,7 +93,8 @@
     "entityTypesAllConfigured": "Alle Entitätstypen haben bereits Standardordner konfiguriert",
     "defaultFoldersLoadFailed": "Standardordner konnten nicht geladen werden",
     "parseContentFailed": "Dokumentinhalt konnte nicht analysiert werden",
-    "openFailed": "Dokument konnte nicht geöffnet werden"
+    "openFailed": "Dokument konnte nicht geöffnet werden",
+    "visibilityToggleFailed": "Sichtbarkeit konnte nicht aktualisiert werden"
   },
   "validation": {
     "nameRequired": "Dokumentname ist erforderlich",
@@ -139,7 +141,10 @@
     "namePlaceholder": "Ordnernamen eingeben",
     "loading": "Ordner werden geladen...",
     "rootOption": "Stamm (kein Ordner)",
-    "empty": "Keine Ordner vorhanden. Dokumente werden im Stammverzeichnis gespeichert."
+    "empty": "Keine Ordner vorhanden. Dokumente werden im Stammverzeichnis gespeichert.",
+    "createTitle": "Neuen Ordner erstellen",
+    "showEntityFolders": "Zugehörige Ordner anzeigen",
+    "showAllFolders": "Alle Ordner anzeigen"
   },
   "filters": {
     "searchLabel": "Dokumente suchen",
@@ -284,7 +289,8 @@
     "hiddenFromClients": "Für Kunden ausgeblendet"
   },
   "empty": {
-    "default": "Keine Dokumente gefunden"
+    "default": "Keine Dokumente gefunden",
+    "folder": "In diesem Ordner wurden keine Dokumente gefunden"
   },
   "shared": {
     "statusLabels": {
@@ -442,5 +448,6 @@
     "maxDownloadsPlaceholder": "Max. Downloads",
     "create": "Link erstellen",
     "createNew": "Neuen Freigabelink erstellen"
-  }
+  },
+  "offlineManualSave": "Offline — manuelles Speichern"
 }

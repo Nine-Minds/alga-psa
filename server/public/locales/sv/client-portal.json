@@ -858,7 +858,8 @@
       "userNotFound": "Användaren hittades inte",
       "loadError": "Det gick inte att läsa in profilen",
       "loading": "Läser in profil…",
-      "avatarDescription": "Den här profilbilden visas för leverantörens personal när de tittar på dina kontaktuppgifter."
+      "avatarDescription": "Den här profilbilden visas för leverantörens personal när de tittar på dina kontaktuppgifter.",
+      "scimManagedInactive": "Den här användaren är inaktiv i den anslutna katalogen. Återaktivera användaren där först eller koppla bort SCIM-hanteringen."
     },
     "imageUpload": {
       "uploadAvatar": "Ladda upp profilbild",

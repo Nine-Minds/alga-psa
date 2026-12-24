@@ -294,7 +294,9 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
           },
           ...billingProfiles.map((profile) => ({
             value: profile.billing_profile_id,
-            label: profile.is_default ? `${profile.name} (default)` : profile.name,
+            label: profile.is_default
+              ? t('clientContractAssignment.billingProfileDefault', { name: profile.name, defaultValue: '{{name}} (default)' })
+              : profile.name,
           })),
         ]}
         size="sm"

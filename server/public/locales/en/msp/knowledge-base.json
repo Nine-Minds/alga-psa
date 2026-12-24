@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Failed to load articles",
       "createError": "Failed to create article",
-      "userLoadError": "Failed to load user. Article editing is unavailable."
+      "userLoadError": "Failed to load user. Article editing is unavailable.",
+      "categoryLoadError": "Failed to load categories"
     },
     "newArticleTitle": "New article"
   },
@@ -158,7 +159,9 @@
       "archiveSuccess": "Article archived",
       "deleteError": "Failed to delete article",
       "deleteSuccess": "Article deleted permanently",
-      "snapshotSyncFailed": "Snapshot sync failed"
+      "snapshotSyncFailed": "Snapshot sync failed",
+      "contentSaveSuccess": "Article content saved",
+      "contentSaveError": "Failed to save article content"
     },
     "dialogs": {
       "delete": {

@@ -791,7 +791,8 @@
       "moveDocumentsSuccess_few": "{{count}} documents moved to {{destination}}",
       "moveDocumentsSuccess_many": "{{count}} documents moved to {{destination}}",
       "deleteValidationFailed": "Failed to validate deletion. Please try again.",
-      "openFailed": "Failed to open document"
+      "openFailed": "Failed to open document",
+      "visibilityToggleFailed": "Failed to update visibility"
     },
     "empty": {
       "default": "No documents found",
@@ -848,7 +849,8 @@
       "showAllFolders": "Show all folders",
       "showEntityFolders": "Show entity folders",
       "bulkMoveDescription_few": "Select destination folder for {{count}} documents",
-      "bulkMoveDescription_many": "Select destination folder for {{count}} documents"
+      "bulkMoveDescription_many": "Select destination folder for {{count}} documents",
+      "createTitle": "Create new folder"
     },
     "filters": {
       "searchLabel": "Search documents",
@@ -1075,7 +1077,8 @@
       "unknownUser": "Unknown user",
       "type": "Type: {{type}}",
       "size": "Size: {{size}} KB"
-    }
+    },
+    "offlineManualSave": "Offline — manual save mode"
   },
   "surveys": {
     "common": {

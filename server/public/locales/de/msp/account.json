@@ -142,7 +142,8 @@
     "checkoutBody": "Schließen Sie den Bezahlvorgang ab, um dieses Add-on für Ihren Mandanten zu aktivieren.",
     "cancelTitle": "Add-on {{name}} kündigen?",
     "cancelBody": "Damit wird das Abonnement für das Add-on {{name}} dieses Mandanten gekündigt.",
-    "cancelAccessNote": "Der Zugriff richtet sich weiterhin nach dem aktiven Add-on-Eintrag und kann enden, sobald Stripe die Kündigung bestätigt."
+    "cancelAccessNote": "Der Zugriff richtet sich weiterhin nach dem aktiven Add-on-Eintrag und kann enden, sobald Stripe die Kündigung bestätigt.",
+    "removed": "Add-on {{name}} entfernt"
   },
   "aiAssistant": {
     "statusActive": "Aktiv",
@@ -440,6 +441,24 @@
       "empty": "Noch keine Nutzung erfasst.",
       "loading": "Wird geladen…",
       "loadMore": "Mehr laden"
+    },
+    "status": {
+      "none": "Keines",
+      "active": "Aktiv",
+      "trialing": "In der Testphase",
+      "pastDue": "Überfällig",
+      "canceled": "Gekündigt",
+      "unpaid": "Unbezahlt"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Chat-Titel",
+      "emailReplyAck": "Bestätigung von E-Mail-Antworten",
+      "emailRuleClassifier": "E-Mail-Regelklassifizierung",
+      "opportunityDrafting": "Entwurf von Verkaufschancen",
+      "workflowInference": "Workflow-Inferenz",
+      "inventoryClassifier": "Inventarklassifizierung",
+      "documentAssist": "Dokumentassistent"
     }
   },
   "communityEdition": {

@@ -2218,6 +2218,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "filters: {{total}}",
       "Modern dashboard",
       "Single sign-on",
       "Open status",

@@ -12,7 +12,8 @@
     "nextMonth": "Volgende maand",
     "cellWithCount": "{{date}}, aantal afsprake: {{count}}",
     "moreAria": "Wys nog {{count}} vir {{date}}",
-    "requestOnDate": "Vra ’n afspraak aan vir {{date}}"
+    "requestOnDate": "Vra ’n afspraak aan vir {{date}}",
+    "eventAtTime": "{{name}} om {{time}}"
   },
   "modal": {
     "title": "Vra ’n afspraak aan",
@@ -140,7 +141,8 @@
     "approved": "Goedgekeur",
     "cancelButton": "Kanselleer afspraak",
     "downloadRecording": "Laai opname af",
-    "viewTranscript": "Bekyk transkripsie"
+    "viewTranscript": "Bekyk transkripsie",
+    "approvedBy": "Goedgekeur: {{date}} deur {{name}}"
   },
   "cancel": {
     "title": "Kanselleer afspraak",

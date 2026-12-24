@@ -614,7 +614,8 @@
       "moveDocumentsSuccess_few": "{{count}} Dokumente wurden nach {{destination}} verschoben",
       "moveDocumentsSuccess_many": "{{count}} Dokumente wurden nach {{destination}} verschoben",
       "deleteValidationFailed": "Der Löschvorgang konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
-      "openFailed": "Dokument konnte nicht geöffnet werden"
+      "openFailed": "Dokument konnte nicht geöffnet werden",
+      "visibilityToggleFailed": "Sichtbarkeit konnte nicht aktualisiert werden"
     },
     "empty": {
       "default": "Keine Dokumente gefunden",
@@ -671,7 +672,8 @@
       "showAllFolders": "Alle Ordner anzeigen",
       "showEntityFolders": "Zugehörige Ordner anzeigen",
       "bulkMoveDescription_few": "Zielordner für {{count}} Dokumente auswählen",
-      "bulkMoveDescription_many": "Zielordner für {{count}} Dokumente auswählen"
+      "bulkMoveDescription_many": "Zielordner für {{count}} Dokumente auswählen",
+      "createTitle": "Neuen Ordner erstellen"
     },
     "filters": {
       "searchLabel": "Dokumente suchen",
@@ -898,7 +900,8 @@
       "unknownUser": "Unbekannter Benutzer",
       "type": "Typ: {{type}}",
       "size": "Größe: {{size}} KB"
-    }
+    },
+    "offlineManualSave": "Offline — manuelles Speichern"
   },
   "fields": {
     "notes": "Notizen",

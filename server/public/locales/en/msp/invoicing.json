@@ -247,8 +247,6 @@
       "title": "These billing schedules need to be rebuilt",
       "description": "A billing schedule changed for these clients, so their upcoming charges are out of date and cannot be invoiced yet. Rebuilding updates the charges to match the current schedule. Charges that were already invoiced are not affected.",
       "labels": {
-        "servicePeriod": "Service period",
-        "invoiceWindow": "Invoice window",
         "scheduleKey": "Schedule key"
       },
       "reviewLink": "Review service periods",
@@ -259,7 +257,9 @@
       "fixAllNoop": "All billing schedules are already up to date. Anything still listed below needs individual review.",
       "fixAllError": "Could not rebuild service periods. Please try again.",
       "fixAllDenied": "You do not have permission to rebuild service periods.",
-      "fixAllManualReview": "{{count}} hourly or usage period(s) need individual review."
+      "fixAllManualReview": "{{count}} hourly or usage period(s) need individual review.",
+      "servicePeriodRange": "Service period: {{start}} to {{end}}",
+      "invoiceWindowRange": "Invoice window: {{start}} to {{end}}"
     },
     "errors": {
       "title": "Errors occurred while finalizing invoices:",
@@ -504,7 +504,8 @@
         "increase": "{{description}} — additional {{units}} {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — credit for {{units}} fewer {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Service adjustment"
+      "sourceDescriptionFallback": "Service adjustment",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, rounded per unit)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: configure the discount mapping before exporting {{description}}.",
@@ -987,7 +988,11 @@
         "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
         "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
         "link-unavailable": "The payment link could not be created right now. Please try again.",
-        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment."
+        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment.",
+        "algapay-payment-pending": "A payment is currently processing for this invoice, so no new payment link is available.",
+        "algapay-authority-expired": "AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.",
+        "algapay-withdrawal-pending": "AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.",
+        "algapay-reconciliation-required": "This AlgaPay invoice requires balance reconciliation before a payment link can be shared."
       },
       "retry": "Retry"
     },
@@ -1047,7 +1052,15 @@
         "alreadySettled": "Invoice was already settled or collecting in AlgaPay",
         "amendBelowPaid": "Local balance dropped below the amount already collected by AlgaPay",
         "other": "Local and AlgaPay balances require manual reconciliation"
-      }
+      },
+      "payoutStatuses": {
+        "pending": "Pending",
+        "inTransit": "In transit",
+        "paid": "Paid",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})"
     },
     "acceptTaxDialog": {
       "title": "Accept {{provider}} tax",
@@ -1550,7 +1563,8 @@
           "customer": "Customer",
           "tenant": "Tenant",
           "work-tag": "Work tag",
-          "asset": "Asset"
+          "asset": "Asset",
+          "sales-order": "Sales order"
         }
       },
       "noFieldsMatch": "No fields match this search.",
@@ -1899,6 +1913,13 @@
         "reflowsPrefix": "Reflows",
         "reflowsSuffix": "to remove extra whitespace.",
         "notInSection": "This media block is not inside a section."
+      },
+      "gridPreset": {
+        "single": "1 column",
+        "two-equal": "2 equal columns",
+        "sidebar-main": "Sidebar + main",
+        "main-sidebar": "Main + sidebar",
+        "three-equal": "3 equal columns"
       }
     },
     "pageSetup": {
@@ -2061,6 +2082,17 @@
       "container": {
         "label": "Box container",
         "description": "Styled container for grouping content (borders, backgrounds)."
+      },
+      "richText": {
+        "label": "Rich text",
+        "description": "Terms or copy authored as structured rich text (links, bold, paragraphs)."
+      },
+      "barcode": {
+        "label": "Barcode / QR code",
+        "description": "A scannable QR code or Code 128 barcode generated from a value."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2171,7 +2203,8 @@
               "options": {
                 "flex": "Stack (flex)",
                 "grid": "Grid"
-              }
+              },
+              "label": "Mode"
             }
           }
         },
@@ -2215,6 +2248,9 @@
             },
             "containerPadding": {
               "label": "Padding"
+            },
+            "backgroundColor": {
+              "label": "Background"
             }
           }
         },
@@ -2226,7 +2262,8 @@
                 "light": "Light",
                 "strong": "Strong",
                 "none": "None"
-              }
+              },
+              "label": "Border style"
             }
           }
         },
@@ -2239,22 +2276,64 @@
                 "number": "Number",
                 "currency": "Currency",
                 "date": "Date"
-              }
+              },
+              "label": "Format"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Underline",
                 "box": "Box",
                 "none": "None"
-              }
+              },
+              "label": "Border style"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Invoice #"
+            },
+            "bindingKey": {
+              "label": "Binding key"
+            },
+            "emptyValue": {
+              "label": "Empty value"
+            },
+            "placeholder": {
+              "label": "Designer placeholder"
             }
           }
         },
         "field-layout": {
-          "title": "Field layout"
+          "title": "Field layout",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Label / value alignment",
+              "options": {
+                "space-between": "Space between",
+                "flex-start": "Start",
+                "center": "Center",
+                "flex-end": "End",
+                "space-around": "Space around",
+                "space-evenly": "Space evenly"
+              },
+              "tooltips": {
+                "space-between": "Push label and value to opposite edges",
+                "flex-start": "Keep label and value packed at the start",
+                "center": "Center label and value together",
+                "flex-end": "Pack label and value at the end",
+                "space-around": "Distribute label and value with space around each",
+                "space-evenly": "Distribute label and value with even spacing"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Text content"
+          "title": "Text content",
+          "fields": {
+            "text": {
+              "label": "Text",
+              "placeholder": "Enter text or {{binding.path}}"
+            }
+          }
         },
         "label-style": {
           "title": "Label text",
@@ -2266,11 +2345,65 @@
                 "medium": "Medium",
                 "normal": "Normal"
               }
+            },
+            "text": {
+              "label": "Text",
+              "placeholder": "Label"
+            },
+            "labelFontWeight": {
+              "label": "Weight",
+              "options": {
+                "default": "Default",
+                "400": "Normal (400)",
+                "500": "Medium (500)",
+                "600": "Semibold (600)",
+                "700": "Bold (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Size"
+            },
+            "labelColor": {
+              "label": "Color"
+            },
+            "labelFontFamily": {
+              "label": "Font family"
+            },
+            "labelLineHeight": {
+              "label": "Line height"
+            },
+            "labelFontStyle": {
+              "label": "Style",
+              "options": {
+                "default": "Default",
+                "normal": "Normal",
+                "italic": "Italic"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Text align",
+              "options": {
+                "default": "Default",
+                "left": "Left",
+                "center": "Center",
+                "right": "Right"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Totals row"
+          "title": "Totals row",
+          "fields": {
+            "label": {
+              "label": "Label"
+            },
+            "bindingKey": {
+              "label": "Binding key"
+            },
+            "notes": {
+              "label": "Computation notes"
+            }
+          }
         },
         "action-button": {
           "title": "Button",
@@ -2279,12 +2412,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "Email"
-              }
+              },
+              "label": "Action type"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Button"
+            },
+            "actionValue": {
+              "label": "Action value"
             }
           }
         },
         "signature": {
-          "title": "Signature block"
+          "title": "Signature block",
+          "fields": {
+            "signerLabel": {
+              "label": "Signer label",
+              "placeholder": "Authorized signature"
+            },
+            "includeDate": {
+              "label": "Include signing date"
+            }
+          }
         },
         "table": {
           "title": "Table"
@@ -2297,6 +2447,9 @@
             },
             "att-1": {
               "label": "Contract.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Background"
             }
           }
         },
@@ -2315,7 +2468,8 @@
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "lineHeight": {
@@ -2334,7 +2488,8 @@
               "label": "Style",
               "options": {
                 "normal": "Normal",
-                "italic": "Italic"
+                "italic": "Italic",
+                "default": "Default"
               }
             },
             "color": {
@@ -2354,7 +2509,8 @@
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "lineHeight": {
@@ -2373,7 +2529,8 @@
               "label": "Style",
               "options": {
                 "normal": "Normal",
-                "italic": "Italic"
+                "italic": "Italic",
+                "default": "Default"
               }
             },
             "color": {
@@ -2391,6 +2548,9 @@
               "label": "Keep together on one page"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Bundle component rows"
         }
       }
     },
@@ -2582,6 +2742,326 @@
       "tenant_brandText": {
         "label": "Company name without logo",
         "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "One-time subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "One-time tax",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "One-time total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "One-time subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "One-time tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "One-time total",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Recurring subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Recurring tax",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Recurring total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Recurring subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Recurring tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Recurring total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Optional subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Optional tax",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Optional total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Product subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Product tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Product total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Service subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Service tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Service total",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notes",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notes",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Payment method",
+        "description": "How the customer pays this invoice, as recorded from its billing profile when it was generated."
+      },
+      "quote_subtotal": {
+        "label": "Subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Tax",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Tax",
+        "description": "Data path: {{path}}"
+      },
+      "quote_total": {
+        "label": "Total",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "PO number",
+        "description": "Data path: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "PO number",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Data path: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Accepted at",
+        "description": "Data path: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Accepted by name",
+        "description": "Data path: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Client notes",
+        "description": "Data path: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Quote date",
+        "description": "Data path: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Valid until",
+        "description": "Data path: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Discount total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Quote number",
+        "description": "Data path: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Scope",
+        "description": "Data path: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Terms and conditions",
+        "description": "Data path: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Terms and conditions (formatted)",
+        "description": "Data path: {{path}}"
+      },
+      "quote_title": {
+        "label": "Title",
+        "description": "Data path: {{path}}"
+      },
+      "quote_version": {
+        "label": "Version",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Currency code",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Expected ship date",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Order date",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Order number",
+        "description": "Data path: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Item billing timing",
+        "description": "Line item billing timing when available."
+      },
+      "item_description": {
+        "label": "Item description",
+        "description": "Line item description."
+      },
+      "item_quantity": {
+        "label": "Item quantity",
+        "description": "Line item quantity."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Item service period end",
+        "description": "Line item recurring service period end date when available."
+      },
+      "item_servicePeriodStart": {
+        "label": "Item service period start",
+        "description": "Line item recurring service period start date when available."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Item service period label",
+        "description": "Line item recurring service period as a date range; blank for one-time lines."
+      },
+      "item_total": {
+        "label": "Item total",
+        "description": "Line item total."
+      },
+      "item_unitPrice": {
+        "label": "Item unit price",
+        "description": "Line item unit price."
+      },
+      "item_unit_price": {
+        "label": "Item unit price",
+        "description": "Line item unit price."
+      },
+      "item_billing_frequency": {
+        "label": "Item billing frequency",
+        "description": "Recurring billing frequency."
+      },
+      "item_catalog_description": {
+        "label": "Item catalog description",
+        "description": "Quote-time snapshot of the catalog item description."
+      },
+      "item_is_optional": {
+        "label": "Item is optional",
+        "description": "Whether the line item is an optional add-on."
+      },
+      "item_is_recurring": {
+        "label": "Item is recurring",
+        "description": "Whether the line item is recurring."
+      },
+      "item_is_selected": {
+        "label": "Item is selected",
+        "description": "Whether an optional line item is selected (included)."
+      },
+      "item_net_amount": {
+        "label": "Item net amount",
+        "description": "Quote line item total including tax."
+      },
+      "item_optional_label": {
+        "label": "Item optional label",
+        "description": "Localized \"Optional\" marker text for an optional line item; blank when the item is not optional."
+      },
+      "item_service_name": {
+        "label": "Item service name",
+        "description": "Product or service name."
+      },
+      "item_tax_amount": {
+        "label": "Item tax amount",
+        "description": "Quote line item tax amount."
+      },
+      "item_total_price": {
+        "label": "Item total price",
+        "description": "Quote line item total."
+      },
+      "item_allocated_serials": {
+        "label": "Item allocated serials",
+        "description": "Serial numbers currently allocated to this line."
+      },
+      "item_allocated_serials_display": {
+        "label": "Item allocated serials (list)",
+        "description": "Comma-separated serial numbers currently allocated to this line."
+      },
+      "item_amount": {
+        "label": "Item amount",
+        "description": "Line amount (qty × unit price)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Item quantity fulfilled",
+        "description": "Quantity fulfilled so far."
+      },
+      "item_quantity_ordered": {
+        "label": "Item quantity ordered",
+        "description": "Quantity ordered."
+      },
+      "item_service_sku": {
+        "label": "Item SKU",
+        "description": "Product SKU."
+      },
+      "item_sku": {
+        "label": "Item SKU",
+        "description": "Product SKU, or the client asset tag."
+      },
+      "item_owner": {
+        "label": "Item owner",
+        "description": "Who owns the item: MSP or client."
+      },
+      "item_serial": {
+        "label": "Item serial",
+        "description": "Serial number (full for MSP stock units, a suffix for client assets)."
+      },
+      "item_taskName": {
+        "label": "Item task name",
+        "description": "The project task the item is staged for."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Rich ticket description",
+        "description": "Structured ticket description for rich-text nodes on full-page customer worksheets."
       }
     },
     "canvas": {
@@ -2604,7 +3084,8 @@
       "localeChip": "Translated labels shown in {{language}} (Preview language)",
       "badgeDragHint": "Drag to move this block",
       "emptyText": "Text",
-      "discounts": "Discounts"
+      "discounts": "Discounts",
+      "placeholderContent": "Placeholder content"
     },
     "dragOverlay": {
       "component": "Component"
@@ -2802,7 +3283,9 @@
         "sampleScenario": "Sample scenario",
         "selectInvoice": "Select invoice",
         "collection": "Source collection",
-        "outputBindingId": "Output binding ID"
+        "outputBindingId": "Output binding ID",
+        "previewDataOption": "{{path}} (preview data)",
+        "currentOption": "{{path}} (current)"
       },
       "metadata": {
         "title": "Source metadata",
@@ -3033,7 +3516,14 @@
       "remove": "Remove {{row}}",
       "label": "Label",
       "emphasize": "Emphasize (grand total style)",
-      "hideWhenZero": "Hide when zero"
+      "hideWhenZero": "Hide when zero",
+      "presets": {
+        "subtotal": "Subtotal",
+        "tax": "Tax",
+        "total": "Total",
+        "discountTotal": "Discounts",
+        "grossSubtotal": "Subtotal before discounts"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3163,7 +3653,14 @@
       "productManufacturerBarcode": "Manufacturer barcode",
       "productVendor": "Vendor",
       "productCategory": "Product category",
-      "productUnitOfMeasure": "Unit of measure"
+      "productUnitOfMeasure": "Unit of measure",
+      "assetName": "Asset name",
+      "assetManufacturer": "Asset manufacturer",
+      "assetModel": "Asset model",
+      "assetOs": "Operating system",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Storage"
     }
   },
   "errors": {
@@ -3327,7 +3824,8 @@
       "manual": "Recorded in AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Payment provider"
+      "gateway": "Payment provider",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Reason"

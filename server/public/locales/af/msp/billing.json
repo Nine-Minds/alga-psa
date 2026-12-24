@@ -1080,7 +1080,8 @@
       "oldestStuck": "Oudste ouderdom:",
       "discrepancies": "Teenstrydighede",
       "openReview": "oop vir hersiening",
-      "quarantinedEvents": "gekarantyniseerde gebeurtenisse"
+      "quarantinedEvents": "gekarantyniseerde gebeurtenisse",
+      "sequence": "Volgnr. {{sequence}}"
     },
     "feeLedger": {
       "title": "Afsonderlike AlgaPay-fooitotale",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "bv. Gedeeltelike SLA-krediet vir kliënt goedgekeur",
       "ledgerNotice": "Oorspronklike betalingsrekords word bewaar. 'n Teenstellende terugbetalingsinskrywing word gepos sodra AlgaPay vereffening bevestig.",
       "queued": "Terugbetalingsversoek by AlgaPay ingedien.",
-      "error": "Kon nie terugbetalingsversoek indien nie."
+      "error": "Kon nie terugbetalingsversoek indien nie.",
+      "paymentOption": "{{paymentId}} — {{amount}} oor"
     }
   },
   "marketplaceIssues": {

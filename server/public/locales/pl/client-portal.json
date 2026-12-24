@@ -862,7 +862,8 @@
       "userNotFound": "Nie znaleziono użytkownika",
       "loadError": "Nie udało się wczytać profilu",
       "loading": "Ładowanie profilu...",
-      "avatarDescription": "Ten awatar jest widoczny dla personelu MSP podczas przeglądania danych kontaktowych."
+      "avatarDescription": "Ten awatar jest widoczny dla personelu MSP podczas przeglądania danych kontaktowych.",
+      "scimManagedInactive": "Ten użytkownik jest nieaktywny w połączonym katalogu. Najpierw należy go tam ponownie aktywować lub odłączyć zarządzanie SCIM."
     },
     "imageUpload": {
       "uploadAvatar": "Prześlij awatar",

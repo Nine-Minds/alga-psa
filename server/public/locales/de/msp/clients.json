@@ -332,7 +332,8 @@
     "serviceSummary": "Leistungsübersicht",
     "marketplaceAllocations": "Abonnements & Zuweisungen",
     "taxId": "Steuer-ID",
-    "tags": "Tags"
+    "tags": "Tags",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Schnell hinzufügen",
     "billingProfile": "Abrechnungsprofil",
     "billingProfileUnassigned": "Nicht zugeordnet",
-    "billingProfileUpdated": "Abrechnungsprofil aktualisiert"
+    "billingProfileUpdated": "Abrechnungsprofil aktualisiert",
+    "billingProfileDefault": "{{name}} (Standard)"
   },
   "clientContractDialog": {
     "assignTitle": "Vertrag dem Kunden zuordnen",

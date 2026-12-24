@@ -858,7 +858,8 @@
       "userNotFound": "Utilisateur introuvable",
       "loadError": "Échec du chargement du profil",
       "loading": "Chargement du profil...",
-      "avatarDescription": "Cet avatar est affiché au personnel MSP lorsqu'il consulte vos informations de contact."
+      "avatarDescription": "Cet avatar est affiché au personnel MSP lorsqu'il consulte vos informations de contact.",
+      "scimManagedInactive": "Cet utilisateur est inactif dans l'annuaire connecté. Réactivez-le d'abord dans cet annuaire ou dissociez la gestion SCIM."
     },
     "imageUpload": {
       "uploadAvatar": "Téléverser un avatar",

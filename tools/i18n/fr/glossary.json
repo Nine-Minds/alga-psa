@@ -2081,6 +2081,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})",
       "Teams app ID URI",
       "{{name}} (standard)",
       "true",

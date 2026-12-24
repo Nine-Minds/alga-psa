@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × cena katalogowa (cykliczne stanowiska)",
       "bundleAllocation": "Podział ceny pakietu — to nie są fakturowane stanowiska",
       "setUpRecurringSeats": "Skonfiguruj cykliczne stanowiska",
-      "reportPeriodCount": "Zgłoś liczbę dla okresu"
+      "reportPeriodCount": "Zgłoś liczbę dla okresu",
+      "hourlyRate": "{{amount}}/godz."
     },
     "stats": {
       "contractLines": "Linie kontraktowe",

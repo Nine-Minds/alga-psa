@@ -1080,7 +1080,8 @@
       "oldestStuck": "Äldsta ålder:",
       "discrepancies": "Avvikelser",
       "openReview": "öppna för granskning",
-      "quarantinedEvents": "karantänsatta händelser"
+      "quarantinedEvents": "karantänsatta händelser",
+      "sequence": "Sekvensnr {{sequence}}"
     },
     "feeLedger": {
       "title": "Separata AlgaPay-avgiftssummor",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "t.ex. Delvis SLA-kredit godkänd för kund",
       "ledgerNotice": "Ursprungliga betalningsposter bevaras. En motbokföring för återbetalningen bokförs när AlgaPay bekräftar avräkningen.",
       "queued": "Begäran om återbetalning skickad till AlgaPay.",
-      "error": "Kunde inte skicka begäran om återbetalning."
+      "error": "Kunde inte skicka begäran om återbetalning.",
+      "paymentOption": "{{paymentId}} — {{amount}} återstår"
     }
   },
   "marketplaceIssues": {

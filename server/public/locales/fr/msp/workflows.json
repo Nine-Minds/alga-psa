@@ -1448,7 +1448,8 @@
       "mapDataFromPrefix": "Mapper les données de",
       "mapDataFromSuffix": "vers l’entrée du workflow.",
       "viewSchema": "Voir le schéma",
-      "viewEffective": "Voir le schéma utilisé"
+      "viewEffective": "Voir le schéma utilisé",
+      "moreIssues": "+{{count}} de plus"
     },
     "schemaSettings": {
       "lockVersion": "Verrouiller la version du schéma",
@@ -1485,7 +1486,10 @@
       "publishedSnapshotMissing": "L’instantané du schéma publié est manquant ; le schéma actuel fourni par le registre est affiché.",
       "publishedLoadFailed": "Échec du chargement du schéma publié.",
       "noPublishedSnapshot": "Aucun instantané du schéma publié n’est enregistré pour la version {{version}}.",
-      "noPublishedSnapshotWithRef": "Aucun instantané du schéma publié n’est enregistré pour la version {{version}}. (payloadSchemaRef : {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Aucun instantané du schéma publié n’est enregistré pour la version {{version}}. (payloadSchemaRef : {{schemaRef}})",
+      "previewWhenLoaded": "L'aperçu du schéma est disponible une fois le schéma chargé.",
+      "unknownSchema": "{{schema}} (inconnu)",
+      "moreFields": "+{{count}} de plus"
     },
     "expression": {
       "insertField": "Insérer un champ",
@@ -2054,7 +2058,15 @@
     "emptyActivePrompt": "Les nouvelles étapes vont ici. Choisissez-en une dans la palette.",
     "stepCount": "({{count}} étapes)",
     "stepCount_few": "({{count}} étapes)",
-    "stepCount_many": "({{count}} étapes)"
+    "stepCount_many": "({{count}} étapes)",
+    "summary": {
+      "iterateAs": "itérer en tant que",
+      "catchAs": "intercepter en tant que",
+      "filters": "filtres : {{total}}",
+      "timeout": "délai d'attente : {{ms}} ms",
+      "waitFor": "pendant {{duration}}",
+      "untilExpression": "jusqu'à l'expression"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Éditeur d’expression",

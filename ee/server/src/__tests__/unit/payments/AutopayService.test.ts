@@ -189,3 +189,31 @@ describe('AutopayService single-attempt executor', () => {
     expect(publishWorkflowEvent).toHaveBeenCalled();
   });
 });
+
+describe('AutopayService profile overview', () => {
+  const overviewFor = async (user: Record<string, unknown> | undefined) => {
+    const rows: Record<string, any> = {
+      client_billing_profiles: { client_id: 'client-1' },
+      billing_profile_autopay: { is_enabled: true, authorized_by_user_id: 'user-1' },
+      users: user,
+    };
+    const table = (name: string) => {
+      const query: any = {
+        where: () => query,
+        orderBy: () => query,
+        select: async () => [],
+        limit: async () => [],
+        first: async () => rows[name],
+      };
+      return query;
+    };
+    vi.mocked(getConnection).mockResolvedValue({ table } as any);
+    const service = await AutopayService.create('tenant-1');
+    return (await service.getProfileOverview('profile-1')) as any;
+  };
+
+  it('leaves an authorizer without a name or record unnamed, so the screen can translate it', async () => {
+    expect((await overviewFor(undefined)).enrollment.authorized_by_display_name).toBeNull();
+    expect((await overviewFor({ email: 'ada@example.test' })).enrollment.authorized_by_display_name).toBe('ada@example.test');
+  });
+});

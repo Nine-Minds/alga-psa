@@ -1232,7 +1232,7 @@
             "link": "collegamento",
             "match": "corrispondenza"
           },
-          "stats": "creati {{created}}, collegati {{linked}}, aggiornati {{updated}}, ambigui {{ambiguous}}, disattivati {{inactivated}}",
+          "stats": "creati {{created}}, collegati {{linked}}, aggiornati {{updated}}, ambigui {{ambiguous}}, disattivati {{inactivated}}, ignorati {{skipped}}",
           "summaryFailed": "Contatti non riusciti: {{count}}",
           "summarySkipped": "Esiti del provisioning ignorati: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",

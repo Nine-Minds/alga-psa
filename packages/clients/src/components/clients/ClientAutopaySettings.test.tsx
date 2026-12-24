@@ -97,6 +97,23 @@ describe('ClientAutopaySettings auto-pay card selection', () => {
     expect(screen.getAllByRole('option')[0]).toHaveTextContent('· Aktiv');
   });
 
+  it('names an authorizer without a name or record in the reader language', async () => {
+    mocks.labels = {
+      'clientAutopay.authorization': de.clientAutopay.authorization,
+      'clientAutopay.unknownUser': de.clientAutopay.unknownUser,
+    };
+    mocks.getClientAutopaySettings.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1',
+      enrollment: { is_enabled: true, payment_method_id: 'card-a', authorized_at: '2026-09-21T15:05:00Z', authorization_source: 'msp', authorized_by_user_id: 'user-1', authorized_by_display_name: null },
+      methods: [], chargeableMethods: [], attempts: [],
+    });
+
+    render(<ClientAutopaySettings clientId="client-1" billingProfileId="profile-1" profileName="Main" />);
+
+    expect(await screen.findByText(new RegExp(`Autorisiert von ${de.clientAutopay.unknownUser} am`))).toBeInTheDocument();
+    expect(screen.queryByText(/Unknown user/)).not.toBeInTheDocument();
+  });
+
   it('reports a missing setup link with the translated message', async () => {
     mocks.labels = { 'clientAutopay.setupLinkFailed': de.clientAutopay.setupLinkFailed };
     mocks.getClientAutopaySettings.mockResolvedValue({ enabled: true, consentText: '', consentTextVersion: 'v1', enrollment: null, methods: [], chargeableMethods: [], attempts: [] });

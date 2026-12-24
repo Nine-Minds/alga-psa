@@ -791,7 +791,8 @@
       "moveDocumentsSuccess_few": "Documentos {{count}} movidos para {{destination}}",
       "moveDocumentsSuccess_many": "Documentos {{count}} movidos para {{destination}}",
       "deleteValidationFailed": "Falha ao validar a exclusão. Por favor, tente novamente.",
-      "openFailed": "Falha ao abrir o documento"
+      "openFailed": "Falha ao abrir o documento",
+      "visibilityToggleFailed": "Falha ao atualizar a visibilidade"
     },
     "empty": {
       "default": "Nenhum documento encontrado",
@@ -848,7 +849,8 @@
       "showAllFolders": "Mostrar todas as pastas",
       "showEntityFolders": "Mostrar pastas de entidades",
       "bulkMoveDescription_few": "Selecione a pasta de destino para documentos {{count}}",
-      "bulkMoveDescription_many": "Selecione a pasta de destino para documentos {{count}}"
+      "bulkMoveDescription_many": "Selecione a pasta de destino para documentos {{count}}",
+      "createTitle": "Criar nova pasta"
     },
     "filters": {
       "searchLabel": "Pesquisar documentos",
@@ -1075,7 +1077,8 @@
       "unknownUser": "Usuário desconhecido",
       "type": "Tipo: {{type}}",
       "size": "Tamanho: {{size}} KB"
-    }
+    },
+    "offlineManualSave": "Offline — salvamento manual"
   },
   "surveys": {
     "common": {

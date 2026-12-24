@@ -12,7 +12,8 @@
     "nextMonth": "Nästa månad",
     "cellWithCount": "{{date}}, antal bokningar: {{count}}",
     "moreAria": "Visa {{count}} fler för {{date}}",
-    "requestOnDate": "Begär bokning den {{date}}"
+    "requestOnDate": "Begär bokning den {{date}}",
+    "eventAtTime": "{{name}} kl. {{time}}"
   },
   "modal": {
     "title": "Begär bokning",
@@ -140,7 +141,8 @@
     "approved": "Godkänd",
     "cancelButton": "Avboka",
     "downloadRecording": "Ladda ner inspelning",
-    "viewTranscript": "Visa transkription"
+    "viewTranscript": "Visa transkription",
+    "approvedBy": "Godkänd: {{date}} av {{name}}"
   },
   "cancel": {
     "title": "Avboka",

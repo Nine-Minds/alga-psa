@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Die artikels kon nie gelaai word nie.",
       "createError": "Die artikel kon nie geskep word nie.",
-      "userLoadError": "U gebruikersbesonderhede kon nie gelaai word nie. U kan tans nie artikels wysig nie."
+      "userLoadError": "U gebruikersbesonderhede kon nie gelaai word nie. U kan tans nie artikels wysig nie.",
+      "categoryLoadError": "Kategorieë kon nie gelaai word nie."
     },
     "newArticleTitle": "Nuwe artikel"
   },
@@ -158,7 +159,9 @@
       "archiveSuccess": "Die artikel is geargiveer.",
       "deleteError": "Die artikel kon nie geskrap word nie.",
       "deleteSuccess": "Die artikel is permanent geskrap.",
-      "snapshotSyncFailed": "Sinchronisasie van momentopname het misluk"
+      "snapshotSyncFailed": "Sinchronisasie van momentopname het misluk",
+      "contentSaveSuccess": "Die artikel se inhoud is gestoor.",
+      "contentSaveError": "Die artikel se inhoud kon nie gestoor word nie."
     },
     "dialogs": {
       "delete": {

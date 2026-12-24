@@ -132,7 +132,20 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [inboundDestinations, setInboundDestinations] = useState<any[]>([]);
+  const inboundDestinationOptions = useMemo(
+    () => inboundDestinations.map((row) => ({
+      value: row.id as string,
+      label: row.is_active
+        ? `${row.display_name} (${row.short_name})`
+        : t('clientDetails.inboundDestinationInactive', {
+            name: row.display_name,
+            shortName: row.short_name,
+            defaultValue: '{{name}} ({{shortName}}) [inactive]',
+          }),
+    })),
+    [inboundDestinations, t]
+  );
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
   const [clientNameAliases, setClientNameAliases] = useState<Array<{ id: string; alias: string }>>([]);
   const [aliasDraft, setAliasDraft] = useState('');
@@ -298,19 +311,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         if (cancelled) return;
         if (isClientActionError(rows)) {
           toast.error(getErrorMessage(rows));
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
           return;
         }
-        setInboundDestinationOptions((rows ?? []).map((row: any) => ({
-          value: row.id,
-          label: row.is_active
-            ? `${row.display_name} (${row.short_name})`
-            : `${row.display_name} (${row.short_name}) [inactive]`,
-        })));
+        setInboundDestinations(rows ?? []);
       } catch (err) {
         if (!cancelled) {
           console.error('Failed to load inbound ticket destination options:', err);
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
         }
       } finally {
         if (!cancelled) {

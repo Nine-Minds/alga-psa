@@ -858,7 +858,8 @@
       "userNotFound": "Usuario no encontrado",
       "loadError": "No se pudo cargar el perfil",
       "loading": "Cargando perfil...",
-      "avatarDescription": "Este avatar se muestra al personal del MSP cuando consultan su información de contacto."
+      "avatarDescription": "Este avatar se muestra al personal del MSP cuando consultan su información de contacto.",
+      "scimManagedInactive": "Este usuario está inactivo en el directorio conectado. Primero hay que reactivarlo en ese directorio o desvincular la administración SCIM."
     },
     "imageUpload": {
       "uploadAvatar": "Subir avatar",

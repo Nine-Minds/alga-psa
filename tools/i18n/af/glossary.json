@@ -2977,6 +2977,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "filters: {{total}}",
       "{{count}}",
       "{{count}} {{licenseLabel}}",
       "{{amount}}/{{interval}}",

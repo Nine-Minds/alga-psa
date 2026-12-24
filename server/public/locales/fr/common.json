@@ -614,7 +614,8 @@
       "moveDocumentsSuccess_few": "{{count}} documents ont été déplacés vers {{destination}}",
       "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}",
       "deleteValidationFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
-      "openFailed": "Impossible d’ouvrir le document"
+      "openFailed": "Impossible d’ouvrir le document",
+      "visibilityToggleFailed": "Échec de la mise à jour de la visibilité"
     },
     "empty": {
       "default": "Aucun document trouvé",
@@ -671,7 +672,8 @@
       "showAllFolders": "Afficher tous les dossiers",
       "showEntityFolders": "Afficher les dossiers de l'entité",
       "bulkMoveDescription_few": "Sélectionnez le dossier de destination pour {{count}} documents",
-      "bulkMoveDescription_many": "Sélectionnez le dossier de destination pour {{count}} documents"
+      "bulkMoveDescription_many": "Sélectionnez le dossier de destination pour {{count}} documents",
+      "createTitle": "Créer un nouveau dossier"
     },
     "filters": {
       "searchLabel": "Rechercher des documents",
@@ -898,7 +900,8 @@
       "unknownUser": "Utilisateur inconnu",
       "type": "Type : {{type}}",
       "size": "Taille : {{size}} Ko"
-    }
+    },
+    "offlineManualSave": "Hors ligne — enregistrement manuel"
   },
   "fields": {
     "notes": "Notes",

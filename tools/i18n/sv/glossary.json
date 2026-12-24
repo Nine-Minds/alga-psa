@@ -533,6 +533,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "true",
       "Import/export",
       "MacBook Air 13\"",

@@ -858,7 +858,8 @@
       "userNotFound": "Die gebruiker is nie gevind nie.",
       "loadError": "Die profiel kon nie gelaai word nie.",
       "loading": "Profiel word gelaai...",
-      "avatarDescription": "MSP-personeel sien hierdie profielprent wanneer hulle u kontakbesonderhede bekyk."
+      "avatarDescription": "MSP-personeel sien hierdie profielprent wanneer hulle u kontakbesonderhede bekyk.",
+      "scimManagedInactive": "Hierdie gebruiker is onaktief in die gekoppelde gids. Heraktiveer die gebruiker eers daar of ontkoppel die SCIM-bestuur."
     },
     "imageUpload": {
       "uploadAvatar": "Laai profielprent op",

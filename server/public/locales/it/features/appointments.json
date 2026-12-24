@@ -125,7 +125,8 @@
     "teamsMeeting": "Riunione Teams",
     "joinTeamsMeeting": "Partecipa alla riunione Teams",
     "downloadRecording": "Scarica registrazione",
-    "viewTranscript": "Visualizza trascrizione"
+    "viewTranscript": "Visualizza trascrizione",
+    "approvedBy": "Approvato: {{date}} da {{name}}"
   },
   "cancel": {
     "title": "Annulla appuntamento",
@@ -158,6 +159,7 @@
     "nextMonth": "Mese successivo",
     "cellWithCount": "{{date}}, {{count}} appuntamenti",
     "moreAria": "Mostra altri {{count}} il {{date}}",
-    "requestOnDate": "Richiedi appuntamento il {{date}}"
+    "requestOnDate": "Richiedi appuntamento il {{date}}",
+    "eventAtTime": "{{name}} alle {{time}}"
   }
 }

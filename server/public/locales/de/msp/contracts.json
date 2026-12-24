@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × Katalogpreis (wiederkehrende Plätze)",
       "bundleAllocation": "Verteilung des Paketpreises — keine abrechenbaren Plätze",
       "setUpRecurringSeats": "Wiederkehrende Plätze einrichten",
-      "reportPeriodCount": "Menge für den Zeitraum melden"
+      "reportPeriodCount": "Menge für den Zeitraum melden",
+      "hourlyRate": "{{amount}}/Std."
     },
     "stats": {
       "contractLines": "Vertragslinien",

@@ -142,7 +142,8 @@
     "checkoutBody": "Rond het afrekenen af om deze add-on voor uw tenant te activeren.",
     "cancelTitle": "Add-on {{name}} opzeggen?",
     "cancelBody": "Hiermee wordt het abonnement op de add-on {{name}} voor deze tenant opgezegd.",
-    "cancelAccessNote": "De toegang blijft afhankelijk van de actieve add-onregistratie en kan eindigen wanneer Stripe de opzegging bevestigt."
+    "cancelAccessNote": "De toegang blijft afhankelijk van de actieve add-onregistratie en kan eindigen wanneer Stripe de opzegging bevestigt.",
+    "removed": "Add-on {{name}} verwijderd"
   },
   "aiAssistant": {
     "statusActive": "Actief",
@@ -440,6 +441,24 @@
       "empty": "Nog geen gebruik geregistreerd.",
       "loading": "Laden…",
       "loadMore": "Meer laden"
+    },
+    "status": {
+      "none": "Geen",
+      "active": "Actief",
+      "trialing": "In proefperiode",
+      "pastDue": "Achterstallig",
+      "canceled": "Opgezegd",
+      "unpaid": "Onbetaald"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Chattitel",
+      "emailReplyAck": "Bevestiging van e-mailantwoorden",
+      "emailRuleClassifier": "Classificatie van e-mailregels",
+      "opportunityDrafting": "Opstellen van verkoopkansen",
+      "workflowInference": "Workflowinferentie",
+      "inventoryClassifier": "Classificatie van voorraad",
+      "documentAssist": "Documenthulp"
     }
   },
   "communityEdition": {

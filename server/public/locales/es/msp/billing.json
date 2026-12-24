@@ -1080,7 +1080,8 @@
       "oldestStuck": "Antigüedad máxima:",
       "discrepancies": "Discrepancias",
       "openReview": "abiertas para revisión",
-      "quarantinedEvents": "eventos en cuarentena"
+      "quarantinedEvents": "eventos en cuarentena",
+      "sequence": "Sec. n.º {{sequence}}"
     },
     "feeLedger": {
       "title": "Totales separados de comisiones de AlgaPay",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "p. ej., Crédito parcial de SLA aprobado para el cliente",
       "ledgerNotice": "Se conservan los registros del pago original. Se contabilizará un asiento compensatorio cuando AlgaPay confirme la liquidación.",
       "queued": "Solicitud de reembolso enviada a AlgaPay.",
-      "error": "No se pudo enviar la solicitud de reembolso."
+      "error": "No se pudo enviar la solicitud de reembolso.",
+      "paymentOption": "{{paymentId}} — quedan {{amount}}"
     }
   },
   "marketplaceIssues": {

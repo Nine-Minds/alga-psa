@@ -683,7 +683,8 @@
       "emailAlreadyExists": "Er bestaat al een gebruiker met dit e-mailadres",
       "reportsToSelf": "Een gebruiker kan niet aan zichzelf rapporteren",
       "reportsToCycle": "Dit zou een circulaire rapportagelijn creëren",
-      "invalidTimezone": "Kies een tijdzone op basis van een stad, zoals America/New_York."
+      "invalidTimezone": "Kies een tijdzone op basis van een stad, zoals America/New_York.",
+      "scimManagedInactive": "Deze gebruiker is inactief in de gekoppelde directory. Activeer de gebruiker eerst daar of ontkoppel het SCIM-beheer."
     },
     "imageUpload": {
       "uploadAvatar": "Avatar uploaden",

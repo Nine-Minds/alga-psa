@@ -332,7 +332,8 @@
     "serviceSummary": "Service summary",
     "marketplaceAllocations": "Subscriptions & allocations",
     "taxId": "Tax ID",
-    "tags": "Tags"
+    "tags": "Tags",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactive]"
   },
   "clientCommandCenter": {
     "cards": {
@@ -799,7 +800,8 @@
     "quickAdd": "Quick add",
     "billingProfile": "Billing profile",
     "billingProfileUnassigned": "Not assigned",
-    "billingProfileUpdated": "Billing profile updated"
+    "billingProfileUpdated": "Billing profile updated",
+    "billingProfileDefault": "{{name}} (default)"
   },
   "clientContractDialog": {
     "assignTitle": "Assign contract to client",

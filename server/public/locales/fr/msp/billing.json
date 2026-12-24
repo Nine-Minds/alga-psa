@@ -1080,7 +1080,8 @@
       "oldestStuck": "Âge maximal :",
       "discrepancies": "Écarts",
       "openReview": "ouverts à l’examen",
-      "quarantinedEvents": "événements mis en quarantaine"
+      "quarantinedEvents": "événements mis en quarantaine",
+      "sequence": "Séq. n° {{sequence}}"
     },
     "feeLedger": {
       "title": "Totaux distincts des frais AlgaPay",
@@ -1242,7 +1243,8 @@
       "reasonPlaceholder": "ex. Avoir SLA partiel approuvé pour le client",
       "ledgerNotice": "Les écritures du paiement d’origine sont conservées. Une écriture de remboursement compensatoire est passée dès que AlgaPay confirme le règlement.",
       "queued": "Demande de remboursement soumise à AlgaPay.",
-      "error": "Impossible de soumettre la demande de remboursement."
+      "error": "Impossible de soumettre la demande de remboursement.",
+      "paymentOption": "{{paymentId}} — {{amount}} restants"
     }
   },
   "marketplaceIssues": {

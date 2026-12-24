@@ -267,8 +267,6 @@
       "title": "Wymagana naprawa okresowa",
       "description": "W tych oknach kadencji klienta brakuje utrwalonych, powtarzających się okresów usług, dlatego nie można w nich pracować w trybie gotowości do fakturowania do czasu naprawy harmonogramu kanonicznego.",
       "labels": {
-        "servicePeriod": "Okres świadczenia usług",
-        "invoiceWindow": "Okno faktury",
         "scheduleKey": "Klucz harmonogramu"
       },
       "reviewLink": "Przejrzyj okresy świadczenia usług",
@@ -279,7 +277,9 @@
       "fixAllNoop": "Wszystkie harmonogramy rozliczeń są już aktualne. Wszystko, co nadal znajduje się poniżej, wymaga indywidualnego sprawdzenia.",
       "fixAllError": "Nie udało się przebudować okresów usług. Spróbuj ponownie.",
       "fixAllDenied": "Nie masz uprawnień do przebudowy okresów usług.",
-      "fixAllManualReview": "Liczba okresów godzinowych lub zużycia wymagających indywidualnego przeglądu: {{count}}."
+      "fixAllManualReview": "Liczba okresów godzinowych lub zużycia wymagających indywidualnego przeglądu: {{count}}.",
+      "servicePeriodRange": "Okres świadczenia usług: od {{start}} do {{end}}",
+      "invoiceWindowRange": "Okno faktury: od {{start}} do {{end}}"
     },
     "errors": {
       "title": "Wystąpiły błędy podczas finalizowania faktur:",
@@ -524,7 +524,8 @@
         "increase": "{{description}} — dodatkowe {{units}} {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — korekta za {{units}} mniej {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Korekta usługi"
+      "sourceDescriptionFallback": "Korekta usługi",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, zaokrąglone na jednostkę)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: skonfiguruj przypisanie rabatów przed eksportem {{description}}.",
@@ -1017,7 +1018,11 @@
         "online-payments-off": "Płatności online nie są włączone dla tego konta, więc nie ma linku do płatności.",
         "no-public-origin": "Dla portalu klienta nie skonfigurowano publicznego adresu internetowego, więc nie można utworzyć linku do płatności.",
         "link-unavailable": "Nie udało się teraz utworzyć linku do płatności. Spróbuj ponownie.",
-        "algapay-provisioning-pending": "Link do płatności AlgaPay jest jeszcze przygotowywany. Spróbuj ponownie za chwilę."
+        "algapay-provisioning-pending": "Link do płatności AlgaPay jest jeszcze przygotowywany. Spróbuj ponownie za chwilę.",
+        "algapay-payment-pending": "Trwa przetwarzanie płatności za tę fakturę, więc nowy link do płatności nie jest dostępny.",
+        "algapay-authority-expired": "Upoważnienie AlgaPay do pobrania płatności za tę fakturę wygasło. Przed udostępnieniem linku do płatności należy uzgodnić saldo i odnowić upoważnienie.",
+        "algapay-withdrawal-pending": "Wycofanie pobrania AlgaPay dla tej faktury jest w toku, więc aktywny link do płatności nie jest dostępny.",
+        "algapay-reconciliation-required": "Saldo tej faktury AlgaPay wymaga uzgodnienia, zanim będzie można udostępnić link do płatności."
       },
       "retry": "Spróbuj ponownie"
     },
@@ -1077,7 +1082,15 @@
         "alreadySettled": "Faktura była już rozliczona lub w trakcie inkasa w AlgaPay",
         "amendBelowPaid": "Lokalne saldo spadło poniżej kwoty już pobranej przez AlgaPay",
         "other": "Saldo lokalne i saldo AlgaPay wymagają ręcznego uzgodnienia"
-      }
+      },
+      "payoutStatuses": {
+        "pending": "Oczekująca",
+        "inTransit": "W drodze",
+        "paid": "Wypłacona",
+        "failed": "Nieudana",
+        "canceled": "Anulowana"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})"
     },
     "acceptTaxDialog": {
       "title": "Zaakceptuj podatek z {{provider}}",
@@ -1604,7 +1617,8 @@
           "customer": "Klient",
           "tenant": "Organizacja",
           "work-tag": "Etykieta robocza",
-          "asset": "Zasób"
+          "asset": "Zasób",
+          "sales-order": "Zamówienie sprzedaży"
         }
       },
       "noFieldsMatch": "Brak pasujących pól.",
@@ -1953,6 +1967,13 @@
         "reflowsPrefix": "Dostosowuje układ sekcji",
         "reflowsSuffix": "w celu usunięcia zbędnego pustego miejsca.",
         "notInSection": "Ten blok multimediów nie znajduje się wewnątrz sekcji."
+      },
+      "gridPreset": {
+        "single": "1 kolumna",
+        "two-equal": "2 równe kolumny",
+        "sidebar-main": "Pasek boczny + część główna",
+        "main-sidebar": "Część główna + pasek boczny",
+        "three-equal": "3 równe kolumny"
       }
     },
     "pageSetup": {
@@ -2115,6 +2136,17 @@
       "container": {
         "label": "Kontener",
         "description": "Stylizowany kontener do grupowania treści (ramki, tła)."
+      },
+      "richText": {
+        "label": "Tekst sformatowany",
+        "description": "Warunki lub treść w postaci ustrukturyzowanego tekstu sformatowanego (linki, pogrubienie, akapity)."
+      },
+      "barcode": {
+        "label": "Kod kreskowy / kod QR",
+        "description": "Kod QR lub kod kreskowy Code 128 do skanowania, generowany na podstawie wartości."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2225,7 +2257,8 @@
               "options": {
                 "flex": "Stos (flex)",
                 "grid": "Siatka"
-              }
+              },
+              "label": "Tryb"
             }
           }
         },
@@ -2269,6 +2302,9 @@
             },
             "containerPadding": {
               "label": "Dopełnienie"
+            },
+            "backgroundColor": {
+              "label": "Tło"
             }
           }
         },
@@ -2280,7 +2316,8 @@
                 "light": "Lekki",
                 "strong": "Mocny",
                 "none": "Brak"
-              }
+              },
+              "label": "Styl obramowania"
             }
           }
         },
@@ -2293,22 +2330,64 @@
                 "number": "Liczba",
                 "currency": "Waluta",
                 "date": "Data"
-              }
+              },
+              "label": "Format"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Podkreślenie",
                 "box": "Ramka",
                 "none": "Brak"
-              }
+              },
+              "label": "Styl obramowania"
+            },
+            "label": {
+              "label": "Etykieta",
+              "placeholder": "Nr faktury"
+            },
+            "bindingKey": {
+              "label": "Klucz powiązania"
+            },
+            "emptyValue": {
+              "label": "Pusta wartość"
+            },
+            "placeholder": {
+              "label": "Tekst zastępczy w projektancie"
             }
           }
         },
         "field-layout": {
-          "title": "Układ pola"
+          "title": "Układ pola",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Wyrównanie etykiety / wartości",
+              "options": {
+                "space-between": "Rozmieść między",
+                "flex-start": "Początek",
+                "center": "Środek",
+                "flex-end": "Koniec",
+                "space-around": "Rozmieść wokół",
+                "space-evenly": "Rozmieść równomiernie"
+              },
+              "tooltips": {
+                "space-between": "Dosuń etykietę i wartość do przeciwległych krawędzi",
+                "flex-start": "Trzymaj etykietę i wartość razem na początku",
+                "center": "Wyśrodkuj razem etykietę i wartość",
+                "flex-end": "Umieść etykietę i wartość razem na końcu",
+                "space-around": "Rozmieść etykietę i wartość z odstępem wokół każdej z nich",
+                "space-evenly": "Rozmieść etykietę i wartość w równych odstępach"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Treść tekstu"
+          "title": "Treść tekstu",
+          "fields": {
+            "text": {
+              "label": "Tekst",
+              "placeholder": "Wpisz tekst lub {{binding.path}}"
+            }
+          }
         },
         "label-style": {
           "title": "Tekst etykiety",
@@ -2320,11 +2399,65 @@
                 "medium": "Średni",
                 "normal": "Zwykły"
               }
+            },
+            "text": {
+              "label": "Tekst",
+              "placeholder": "Etykieta"
+            },
+            "labelFontWeight": {
+              "label": "Grubość",
+              "options": {
+                "default": "Domyślne",
+                "400": "Zwykły (400)",
+                "500": "Średni (500)",
+                "600": "Półgruby (600)",
+                "700": "Pogrubiony (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Rozmiar"
+            },
+            "labelColor": {
+              "label": "Kolor"
+            },
+            "labelFontFamily": {
+              "label": "Rodzina czcionek"
+            },
+            "labelLineHeight": {
+              "label": "Interlinia"
+            },
+            "labelFontStyle": {
+              "label": "Styl",
+              "options": {
+                "default": "Domyślne",
+                "normal": "Zwykły",
+                "italic": "Kursywa"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Wyrównanie tekstu",
+              "options": {
+                "default": "Domyślne",
+                "left": "Do lewej",
+                "center": "Do środka",
+                "right": "Do prawej"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Wiersz sum"
+          "title": "Wiersz sum",
+          "fields": {
+            "label": {
+              "label": "Etykieta"
+            },
+            "bindingKey": {
+              "label": "Klucz powiązania"
+            },
+            "notes": {
+              "label": "Uwagi do obliczeń"
+            }
+          }
         },
         "action-button": {
           "title": "Przycisk",
@@ -2333,12 +2466,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "E-mail"
-              }
+              },
+              "label": "Typ akcji"
+            },
+            "label": {
+              "label": "Etykieta",
+              "placeholder": "Przycisk"
+            },
+            "actionValue": {
+              "label": "Wartość akcji"
             }
           }
         },
         "signature": {
-          "title": "Blok podpisu"
+          "title": "Blok podpisu",
+          "fields": {
+            "signerLabel": {
+              "label": "Etykieta podpisującego",
+              "placeholder": "Podpis osoby upoważnionej"
+            },
+            "includeDate": {
+              "label": "Dołącz datę podpisania"
+            }
+          }
         },
         "table": {
           "title": "Tabela"
@@ -2351,6 +2501,9 @@
             },
             "att-1": {
               "label": "Umowa.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Tło"
             }
           }
         },
@@ -2369,7 +2522,8 @@
                 "400": "Zwykły (400)",
                 "500": "Średni (500)",
                 "600": "Półgruby (600)",
-                "700": "Pogrubiony (700)"
+                "700": "Pogrubiony (700)",
+                "default": "Domyślne"
               }
             },
             "lineHeight": {
@@ -2388,7 +2542,8 @@
               "label": "Styl",
               "options": {
                 "normal": "Zwykły",
-                "italic": "Kursywa"
+                "italic": "Kursywa",
+                "default": "Domyślne"
               }
             },
             "color": {
@@ -2408,7 +2563,8 @@
                 "400": "Zwykły (400)",
                 "500": "Średni (500)",
                 "600": "Półgruby (600)",
-                "700": "Pogrubiony (700)"
+                "700": "Pogrubiony (700)",
+                "default": "Domyślne"
               }
             },
             "lineHeight": {
@@ -2427,7 +2583,8 @@
               "label": "Styl",
               "options": {
                 "normal": "Zwykły",
-                "italic": "Kursywa"
+                "italic": "Kursywa",
+                "default": "Domyślne"
               }
             },
             "color": {
@@ -2445,6 +2602,9 @@
               "label": "Utrzymaj razem na jednej stronie"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Wiersze składników pakietu"
         }
       }
     },
@@ -2636,6 +2796,326 @@
       "tenant_brandText": {
         "label": "Nazwa firmy bez logo",
         "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "Suma częściowa pozycji jednorazowych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "Podatek od pozycji jednorazowych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "Razem pozycje jednorazowe",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "Suma częściowa pozycji jednorazowych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "Podatek od pozycji jednorazowych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "Razem pozycje jednorazowe",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Suma częściowa pozycji cyklicznych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Podatek od pozycji cyklicznych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Razem pozycje cykliczne",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Suma częściowa pozycji cyklicznych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Podatek od pozycji cyklicznych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Razem pozycje cykliczne",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Suma częściowa pozycji opcjonalnych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Podatek od pozycji opcjonalnych",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Razem pozycje opcjonalne",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Suma częściowa produktów",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Podatek od produktów",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Razem produkty",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Suma częściowa usług",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Podatek od usług",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Razem usługi",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notatki",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notatki",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Metoda płatności",
+        "description": "Sposób zapłaty za tę fakturę, zapisany na podstawie profilu rozliczeniowego klienta w chwili jej wygenerowania."
+      },
+      "quote_subtotal": {
+        "label": "Suma częściowa",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Suma częściowa",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Podatek",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Podatek",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_total": {
+        "label": "Razem",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Razem",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "Numer zamówienia",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "Numer zamówienia",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Data akceptacji",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Imię i nazwisko osoby akceptującej",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Notatki klienta",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Data wyceny",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Ważne do",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Suma rabatów",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Numer wyceny",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Zakres",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Regulamin",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Regulamin (sformatowany)",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_title": {
+        "label": "Tytuł",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "quote_version": {
+        "label": "Wersja",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Kod waluty",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Przewidywana data wysyłki",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Data zamówienia",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Numer zamówienia",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Termin rozliczenia pozycji",
+        "description": "Termin rozliczenia pozycji, jeśli jest dostępny."
+      },
+      "item_description": {
+        "label": "Opis pozycji",
+        "description": "Opis pozycji."
+      },
+      "item_quantity": {
+        "label": "Ilość pozycji",
+        "description": "Ilość w pozycji."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Koniec okresu usługi pozycji",
+        "description": "Data końcowa cyklicznego okresu usługi pozycji, jeśli jest dostępna."
+      },
+      "item_servicePeriodStart": {
+        "label": "Początek okresu usługi pozycji",
+        "description": "Data początkowa cyklicznego okresu usługi pozycji, jeśli jest dostępna."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Tekst okresu usługi pozycji",
+        "description": "Cykliczny okres usługi pozycji jako zakres dat; puste dla pozycji jednorazowych."
+      },
+      "item_total": {
+        "label": "Wartość pozycji",
+        "description": "Łączna wartość pozycji."
+      },
+      "item_unitPrice": {
+        "label": "Cena jednostkowa pozycji",
+        "description": "Cena jednostkowa pozycji."
+      },
+      "item_unit_price": {
+        "label": "Cena jednostkowa pozycji",
+        "description": "Cena jednostkowa pozycji."
+      },
+      "item_billing_frequency": {
+        "label": "Częstotliwość rozliczania pozycji",
+        "description": "Częstotliwość rozliczeń cyklicznych."
+      },
+      "item_catalog_description": {
+        "label": "Opis pozycji z katalogu",
+        "description": "Opis pozycji katalogu z chwili sporządzenia wyceny."
+      },
+      "item_is_optional": {
+        "label": "Pozycja jest opcjonalna",
+        "description": "Określa, czy pozycja jest opcjonalnym dodatkiem."
+      },
+      "item_is_recurring": {
+        "label": "Pozycja jest cykliczna",
+        "description": "Określa, czy pozycja jest cykliczna."
+      },
+      "item_is_selected": {
+        "label": "Pozycja jest wybrana",
+        "description": "Określa, czy pozycja opcjonalna jest wybrana (uwzględniona)."
+      },
+      "item_net_amount": {
+        "label": "Kwota netto pozycji",
+        "description": "Łączna wartość pozycji wyceny z podatkiem."
+      },
+      "item_optional_label": {
+        "label": "Oznaczenie pozycji opcjonalnej",
+        "description": "Przetłumaczone oznaczenie „Opcjonalna” dla pozycji opcjonalnej; puste, gdy pozycja nie jest opcjonalna."
+      },
+      "item_service_name": {
+        "label": "Nazwa usługi pozycji",
+        "description": "Nazwa produktu lub usługi."
+      },
+      "item_tax_amount": {
+        "label": "Kwota podatku pozycji",
+        "description": "Kwota podatku pozycji wyceny."
+      },
+      "item_total_price": {
+        "label": "Cena łączna pozycji",
+        "description": "Łączna wartość pozycji wyceny."
+      },
+      "item_allocated_serials": {
+        "label": "Numery seryjne przydzielone do pozycji",
+        "description": "Numery seryjne obecnie przydzielone do tej pozycji."
+      },
+      "item_allocated_serials_display": {
+        "label": "Numery seryjne przydzielone do pozycji (lista)",
+        "description": "Oddzielone przecinkami numery seryjne obecnie przydzielone do tej pozycji."
+      },
+      "item_amount": {
+        "label": "Kwota pozycji",
+        "description": "Kwota pozycji (ilość × cena jednostkowa)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Zrealizowana ilość pozycji",
+        "description": "Ilość zrealizowana do tej pory."
+      },
+      "item_quantity_ordered": {
+        "label": "Zamówiona ilość pozycji",
+        "description": "Zamówiona ilość."
+      },
+      "item_service_sku": {
+        "label": "SKU pozycji",
+        "description": "SKU produktu."
+      },
+      "item_sku": {
+        "label": "SKU pozycji",
+        "description": "SKU produktu lub znacznik zasobu klienta."
+      },
+      "item_owner": {
+        "label": "Właściciel pozycji",
+        "description": "Do kogo należy pozycja: MSP lub klient."
+      },
+      "item_serial": {
+        "label": "Numer seryjny pozycji",
+        "description": "Numer seryjny (pełny dla jednostek magazynowych MSP, końcówka dla zasobów klienta)."
+      },
+      "item_taskName": {
+        "label": "Nazwa zadania pozycji",
+        "description": "Zadanie projektu, dla którego pozycja jest przygotowana."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Sformatowany opis zgłoszenia",
+        "description": "Ustrukturyzowany opis zgłoszenia dla elementów tekstu sformatowanego na całostronicowych kartach pracy klienta."
       }
     },
     "canvas": {
@@ -2658,7 +3138,8 @@
       "localeChip": "Przetłumaczone etykiety wyświetlane w języku: {{language}} (Język podglądu)",
       "badgeDragHint": "Przeciągnij, aby przenieść ten blok",
       "emptyText": "Tekst",
-      "discounts": "Rabaty"
+      "discounts": "Rabaty",
+      "placeholderContent": "Treść zastępcza"
     },
     "dragOverlay": {
       "component": "Komponent"
@@ -2856,7 +3337,9 @@
         "sampleScenario": "Przykładowy scenariusz",
         "selectInvoice": "Wybierz fakturę",
         "collection": "Kolekcja źródłowa",
-        "outputBindingId": "Identyfikator powiązania wyjściowego"
+        "outputBindingId": "Identyfikator powiązania wyjściowego",
+        "previewDataOption": "{{path}} (dane podglądu)",
+        "currentOption": "{{path}} (bieżące)"
       },
       "metadata": {
         "title": "Metadane źródłowe",
@@ -3087,7 +3570,14 @@
       "remove": "Usuń {{row}}",
       "label": "Etykieta",
       "emphasize": "Wyróżnij (styl sumy końcowej)",
-      "hideWhenZero": "Ukryj, gdy zero"
+      "hideWhenZero": "Ukryj, gdy zero",
+      "presets": {
+        "subtotal": "Suma częściowa",
+        "tax": "Podatek",
+        "total": "Razem",
+        "discountTotal": "Rabaty",
+        "grossSubtotal": "Suma częściowa przed rabatami"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3217,7 +3707,14 @@
       "productManufacturerBarcode": "Kod kreskowy producenta",
       "productVendor": "Dostawca",
       "productCategory": "Kategoria produktu",
-      "productUnitOfMeasure": "Jednostka miary"
+      "productUnitOfMeasure": "Jednostka miary",
+      "assetName": "Nazwa zasobu",
+      "assetManufacturer": "Producent zasobu",
+      "assetModel": "Model zasobu",
+      "assetOs": "System operacyjny",
+      "assetCpu": "Procesor",
+      "assetRam": "RAM",
+      "assetStorage": "Pamięć masowa"
     }
   },
   "errors": {
@@ -3381,7 +3878,8 @@
       "manual": "Zarejestrowano w AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Dostawca płatności"
+      "gateway": "Dostawca płatności",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Powód"

@@ -751,7 +751,9 @@ export function EntraDiagnosticsDialog({
                   <span className="text-xs text-muted-foreground" id="entra-diag-client-run-window">
                     {clientRunStartedAt}
                     {clientRunCompletedAt ? ` → ${clientRunCompletedAt}` : ' …'}
-                    {!clientRunComplete && clientProgress ? ' (partial)' : ''}
+                    {!clientRunComplete && clientProgress
+                      ? ` ${t('integrations.entra.diagnostics.clients.partialRun', { defaultValue: '(partial)' })}`
+                      : ''}
                   </span>
                 )}
               </div>
@@ -840,10 +842,9 @@ export function EntraDiagnosticsDialog({
                   expandedRowRender={(record) => expandedClients.has(record.clientId) ? (
                     <div className="space-y-2 p-2 text-xs">
                       <div className="text-muted-foreground">
-                        {t('integrations.entra.diagnostics.clients.details.completed', {
-                          defaultValue: 'Complete',
-                        })}
-                        : {record.isComplete ? 'yes' : 'no'}
+                        {record.isComplete
+                          ? t('integrations.entra.diagnostics.clients.details.completeYes', { defaultValue: 'Complete: yes' })
+                          : t('integrations.entra.diagnostics.clients.details.completeNo', { defaultValue: 'Complete: no' })}
                       </div>
                       {latestFailuresByClient.get(record.clientId) && (
                         <div className="rounded bg-muted p-2">
