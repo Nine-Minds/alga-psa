@@ -233,8 +233,8 @@ export function GoogleCalendarProviderForm({
   const getOAuthBadgeLabel = () => {
     if (oauthStatus === 'success') return t('calendar.providers.common.oauth.badge.authorized', { defaultValue: 'Authorized' });
     if (oauthStatus === 'authorizing') return t('calendar.providers.common.oauth.badge.authorizing', { defaultValue: 'Authorizing' });
-    if (oauthStatus === 'error') return t('calendar.providers.common.oauth.badge.error', { defaultValue: 'Authorization Error' });
-    return t('calendar.providers.common.oauth.badge.notAuthorized', { defaultValue: 'Not Authorized' });
+    if (oauthStatus === 'error') return t('calendar.providers.common.oauth.badge.error', { defaultValue: 'Authorization error' });
+    return t('calendar.providers.common.oauth.badge.notAuthorized', { defaultValue: 'Not authorized' });
   };
 
   return (
@@ -242,7 +242,7 @@ export function GoogleCalendarProviderForm({
       {/* Basic Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('calendar.providers.google.config.title', { defaultValue: 'Google Calendar Configuration' })}</CardTitle>
+          <CardTitle>{t('calendar.providers.google.config.title', { defaultValue: 'Google Calendar configuration' })}</CardTitle>
           <CardDescription>
             {t('calendar.providers.google.config.description', { defaultValue: 'Connect your Google Calendar to sync schedule entries' })}
           </CardDescription>
@@ -250,7 +250,7 @@ export function GoogleCalendarProviderForm({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="google-provider-name-input">{t('calendar.providers.google.fields.providerName', { defaultValue: 'Provider Name *' })}</Label>
+              <Label htmlFor="google-provider-name-input">{t('calendar.providers.google.fields.providerName', { defaultValue: 'Provider name *' })}</Label>
               <Input
                 id="google-provider-name-input"
                 {...form.register('providerName')}
@@ -278,7 +278,7 @@ export function GoogleCalendarProviderForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="google-sync-direction-select">{t('calendar.providers.google.fields.syncDirection', { defaultValue: 'Sync Direction *' })}</Label>
+            <Label htmlFor="google-sync-direction-select">{t('calendar.providers.google.fields.syncDirection', { defaultValue: 'Sync direction *' })}</Label>
             <CustomSelect
               id="google-sync-direction-select"
               value={form.watch('syncDirection')}
@@ -308,7 +308,7 @@ export function GoogleCalendarProviderForm({
       {/* OAuth Section */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('calendar.providers.google.oauth.title', { defaultValue: 'Google OAuth Authorization' })}</CardTitle>
+          <CardTitle>{t('calendar.providers.google.oauth.title', { defaultValue: 'Google OAuth authorization' })}</CardTitle>
           <CardDescription>
             {t('calendar.providers.google.oauth.description', { defaultValue: 'Authorize access to your Google Calendar' })}
           </CardDescription>
@@ -337,7 +337,7 @@ export function GoogleCalendarProviderForm({
                           window.location.href = '/msp/settings?tab=integrations&category=providers';
                         }}
                       >
-                        {t('calendar.providers.google.configAlert.openSettings', { defaultValue: 'Open Google Settings' })}
+                        {t('calendar.providers.google.configAlert.openSettings', { defaultValue: 'Open Google settings' })}
                       </Button>
                     </div>
                   </div>
@@ -350,7 +350,7 @@ export function GoogleCalendarProviderForm({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection Status' })}</h4>
+                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</h4>
                     <Badge
                       id="google-oauth-status-badge"
                       variant={getOAuthBadgeVariant()}
@@ -423,8 +423,8 @@ export function GoogleCalendarProviderForm({
           {isSubmitting
             ? t('common:actions.saving')
             : isEditing
-              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create Provider' })}
+              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update provider' })
+              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create provider' })}
         </Button>
       </div>
     </form>

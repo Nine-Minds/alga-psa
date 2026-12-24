@@ -9,7 +9,6 @@
  *   node tools/i18n/sentence-case.cjs --report [language] [namespace…]   # dry run
  *   node tools/i18n/sentence-case.cjs --write [language] <namespace…>    # rewrite values and defaults
  *   node tools/i18n/sentence-case.cjs --write-defaults [namespace…]     # copy current English labels
- *   node tools/i18n/sentence-case.cjs --write-baseline        # deliberate, reviewed
  *   node tools/i18n/sentence-case.cjs --locales es,pt,it,fr   # count copies of English title case
  *
  * Shared names and language-specific exceptions live in sentence-case-names.json.
@@ -20,11 +19,10 @@ const ts = require('typescript');
 
 const ROOT = path.join(__dirname, '../..');
 const LOCALES_DIR = path.join(ROOT, 'server/public/locales');
-const BASELINE_FILE = path.join(__dirname, 'sentence-case-baseline.json');
 const NAMES_FILE = path.join(__dirname, 'sentence-case-names.json');
 // German nouns need human review. Pseudo-locales are generated from English.
 const LANGUAGES = ['en', ...Object.keys(require('./locales.registry.json')).filter((code) => code !== 'de').sort()];
-const CODE_ROOTS = ['server/src', 'packages', 'ee/server/src'];
+const CODE_ROOTS = ['server/src', 'packages', 'ee/server/src', 'ee/packages'];
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', '.next', '__tests__', '__mocks__', 'test', 'tests']);
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 
@@ -521,26 +519,16 @@ function groupFindings(titleCase, drift) {
   return findings;
 }
 
-function toBaseline(findings) {
-  return Object.fromEntries(Object.keys(findings).sort().map((namespace) => [
-    namespace,
-    { titleCase: findings[namespace].titleCase.length, defaults: findings[namespace].defaults.length },
-  ]));
-}
-
-function compareFindings(findings, baseline) {
+function describeFindings(findings) {
   const problems = [];
-  for (const namespace of [...new Set([...Object.keys(baseline), ...Object.keys(findings)])].sort()) {
+  for (const namespace of Object.keys(findings).sort()) {
     for (const [measure, { label, fix, describe }] of Object.entries(MEASURES)) {
-      const found = findings[namespace]?.[measure] ?? [];
-      const ceiling = baseline[namespace]?.[measure] ?? 0;
-      if (found.length > ceiling) {
+      const found = findings[namespace][measure];
+      if (found.length) {
         problems.push([
-          `${namespace}: ${found.length} ${label}, baseline allows ${ceiling}. ${fix(namespace)}. Candidates:`,
+          `${namespace}: ${found.length} ${label}. ${fix(namespace)}. Candidates:`,
           ...found.map((entry) => `    ${describe(entry)}`),
         ].join('\n'));
-      } else if (found.length < ceiling) {
-        problems.push(`${namespace}: baseline says ${ceiling} ${label}, now ${found.length}. Lower the baseline: node tools/i18n/sentence-case.cjs --write-baseline`);
       }
     }
   }
@@ -566,11 +554,10 @@ function countTitleCaseCopies(english, translated, rules) {
 // ---------------------------------------------------------------------------
 
 const USAGE = `Usage: node tools/i18n/sentence-case.cjs <command>
-  --check                  compare with sentence-case-baseline.json
+  --check                  reject title case and mismatched English defaults
   --report [language] [namespace…]    show what --write would change, and what needs a person
   --write [language] <namespace…>     rewrite values (and code defaults for English)
   --write-defaults [namespace…]      copy current English labels into code only
-  --write-baseline         record the current counts
   --locales <code,…>       count translations that copy English title case`;
 
 function scan(names, language) {
@@ -609,8 +596,7 @@ function languageFindings({ rules, locale, titleCase, files }) {
 
 function main(args) {
   const [command, ...operands] = args;
-  const relative = (file) => path.relative(process.cwd(), file);
-  if (!['--check', '--report', '--write', '--write-defaults', '--write-baseline', '--locales'].includes(command)
+  if (!['--check', '--report', '--write', '--write-defaults', '--locales'].includes(command)
     || (['--write', '--locales'].includes(command) && operands.length === 0)) {
     console.error(USAGE);
     return 2;
@@ -666,24 +652,16 @@ function main(args) {
     printReviewList(state, changes, defaults, namespaces, manual);
     const editCount = [...edits.values()].reduce((sum, fileEdits) => sum + fileEdits.length, 0);
     console.log(`\n${command !== '--report' ? 'Rewrote' : 'Would rewrite'} ${changes.length} values and ${editCount} defaults in ${edits.size} code files.`);
-    if (command === '--write' && language === 'en') console.log('Next: npm run generate:pseudo-locales, then --write-baseline.');
+    if (command === '--write' && language === 'en') console.log('Next: npm run generate:pseudo-locales, then --check.');
     return 0;
   }
 
-  const writing = command === '--write-baseline';
-  const baseline = writing ? {} : JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8'));
   const problems = [];
   for (const code of LANGUAGES) {
     const current = code === 'en' ? state : scan(names, code);
     const findings = languageFindings(current);
     problems.push(...staleKeeps(current.locale, current.rules).map((message) => `${code}/${message}`));
-    if (writing) baseline[code] = toBaseline(findings);
-    else problems.push(...compareFindings(findings, baseline[code] ?? {}).map((message) => `${code}/${message}`));
-  }
-  if (writing && !problems.length) {
-    fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
-    console.log(`Wrote ${relative(BASELINE_FILE)}; review the diff, ceilings should only fall.`);
-    return 0;
+    problems.push(...describeFindings(findings).map((message) => `${code}/${message}`));
   }
   if (problems.length > 0) {
     console.error(`Sentence case check failed (docs/ui/design_guidelines.md#capitalisation):\n\n  ${problems.join('\n\n  ')}`);
@@ -694,8 +672,8 @@ function main(args) {
 }
 
 module.exports = {
-  compareFindings, compileNames, countTitleCaseCopies, findDefaults, findTitleCase, findTitleCaseValues,
-  groupFindings, planDefaultEdits, applyEdits, readLocale, recaseLiteral, rewriteLocaleFile, staleKeeps, toBaseline, toSentenceCase,
+  describeFindings, compileNames, countTitleCaseCopies, findDefaults, findTitleCase, findTitleCaseValues,
+  groupFindings, planDefaultEdits, applyEdits, readLocale, recaseLiteral, rewriteLocaleFile, staleKeeps, toSentenceCase,
 };
 
 if (require.main === module) {

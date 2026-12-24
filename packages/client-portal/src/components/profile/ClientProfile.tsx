@@ -294,7 +294,7 @@ export function ClientProfile() {
     },
     {
       id: 'notification-settings',
-      label: tProfile('profile.notificationSettings', 'Notification Settings'),
+      label: tProfile('profile.notificationSettings', 'Notification settings'),
       content: (
         <Card>
           <CardHeader>

@@ -4,6 +4,7 @@
     "3CX",
     "Acme Corp",
     "Action1",
+    "Ada Lovelace",
     "AI Assistant",
     "AI Assistant add-on",
     "Alga",
@@ -17,6 +18,7 @@
     "Android",
     "App Store",
     "Apple",
+    "Application Access Policy",
     "Australian",
     "Auth0",
     "Authentication-Results",
@@ -43,9 +45,12 @@
     "ConnectWise Manage",
     "Ctrl",
     "CyberDrain Improved Partner Portal",
+    "Dana",
     "Datto",
     "Datto RMM",
     "Delete key",
+    "Dell",
+    "Dell Latitude",
     "Directory.Read.All",
     "Endpoint Manager",
     "Enterprise",
@@ -55,6 +60,7 @@
     "Excel",
     "Exchange",
     "Freshdesk",
+    "Galaxy",
     "Galaxy Store",
     "Gmail",
     "GoDaddy",
@@ -74,11 +80,13 @@
     "Japanese",
     "Java",
     "Jira",
+    "JSON Schema",
     "Kanban",
     "Keycloak",
     "Knox",
     "Lighthouse",
     "Linux",
+    "MacBook Air",
     "Mail.Send",
     "ManagedTenants.Read.All",
     "Markdown",
@@ -92,14 +100,18 @@
     "Microsoft Entra",
     "Microsoft Graph",
     "Microsoft Outlook",
+    "Microsoft Outlook Calendar",
     "Microsoft Partner Center",
     "Microsoft Teams",
+    "Monterey",
     "MSP Manager",
     "Namecheap",
     "New York",
     "Nine Minds",
     "NinjaOne",
+    "NinjaOne Remote",
     "Office 365",
+    "OnlineMeetings.ReadWrite.All",
     "OpenID Connect",
     "Outlook",
     "Outlook Calendar",
@@ -139,6 +151,7 @@
     "TeamsActivity.Send",
     "Temporal",
     "Ubuntu",
+    "Ubuntu Server",
     "UniFi",
     "United Kingdom",
     "United States",
@@ -146,6 +159,7 @@
     "Web Remote",
     "Wi-Fi",
     "Windows",
+    "Windows Server",
     "X-Alga-Signature",
     "X-Forwarded-Proto",
     "X-Source",
@@ -677,6 +691,86 @@
     },
     "msp/credentials": {
       "credentials.form.errors.huduUnmapped": ["Integrations"]
+    },
+    "documents": {
+      "labels.*": "*",
+      "time.quantityHours": "*"
+    },
+    "client-portal": {
+      "account.licenseManagement.step2": ["Settings"],
+      "licenses.pageDescription": ["Documents"],
+      "errors.roles.lastMspAdmin": "*"
+    },
+    "features/appointments": {
+      "details.joinTeamsMeeting": ["Teams"]
+    },
+    "msp/assets": {
+      "remoteAccess.links.tokens": ["Settings"]
+    },
+    "msp/calendar": {
+      "calendar.integrations.errors.notAuthorized": ["Authorize"],
+      "calendar.sync.conflictAlert": ["Calendar"],
+      "calendar.providers.google.configAlert.body": ["Settings"],
+      "calendar.providers.microsoft.configAlert.body": ["Providers", "Settings"],
+      "calendar.providers.microsoft.configAlert.openSettings": ["Providers"],
+      "calendar.providers.microsoft.setupReason.*": ["Calendar", "Providers"],
+      "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+      "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+    },
+    "msp/dispatch": {
+      "dashboard.messages.accessDenied": ["Technician"]
+    },
+    "msp/opportunities": {
+      "opportunities.createDialog.missing": ["Create"],
+      "opportunities.detail.noQuotes": ["Proposed"],
+      "opportunities.loseDialog.missing": ["Mark"],
+      "opportunities.snapshot.unavailable": ["Opportunities"]
+    },
+    "msp/schedule": {
+      "requests.detail.*": ["Teams"],
+      "availabilitySettings.general.defaultApprover.help": ["User"],
+      "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Service"],
+      "availabilitySettings.serviceRules.editor.defaultDuration.help": ["User"],
+      "availabilitySettings.teamsMeetings.*": ["Teams"],
+      "availabilitySettings.teamsMeetings.prerequisites.steps.step1.title": ["Graph"],
+      "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Verify"],
+      "entryPopup.appointmentRequest.approved.joinTeamsMeeting": ["Teams"],
+      "entryPopup.teamsMeeting.*": ["Teams"],
+      "errors.meetingArtifacts.*": ["Teams"],
+      "fallback.*": ["Scheduling"]
+    },
+    "msp/service-requests": {
+      "editor.submissions.mapping.noPublishedMapping": ["Answer"],
+      "messages.error.publishBlockedByValidation": ["Publish"],
+      "formBuilder.canvas.emptyHint": ["Add"],
+      "formBuilder.inspector.rating.defaultLabels.*": "*",
+      "formBuilder.templates.newEmployee.departments.customerSuccess": "*"
+    },
+    "msp/surveys": {
+      "rating.defaults.*": "*",
+      "settings.templateForm.placeholders.ratingLabels": "*"
+    },
+    "msp/workflows": {
+      "runDialog.validation.summaryDescription": ["Form"],
+      "runDialog.issues.mappedDescription": ["Check"],
+      "designer.form.triggerTypeHelp": ["Workflow"],
+      "designer.form.manualTriggerNote": ["Workflow"],
+      "designer.form.inputDataManualSuffix": ["Advanced"],
+      "designer.form.triggerMappingRequired": ["Advanced"],
+      "designer.form.unknownSchemaRef": ["Advanced"],
+      "designer.stepConfig.notFoundInTry": ["Catch", "Try"],
+      "designer.stepConfig.notFoundFailAction": ["Catch"],
+      "designer.conditionBuilder.emptyHint": ["Else", "Then"],
+      "designer.firstPublish.messageManual": ["Run", "Workflow"],
+      "aiSchemaSection.advancedFallback": ["Advanced"],
+      "graph.errors.switchToList": ["List"],
+      "expressionEditor.syntaxHelp.transformsPointer": ["Transform", "Truncate Text", "Compose Text", "Split Text", "Regex Extract", "Regex Replace"],
+      "inputMappingEditor.askAi.shortcutHint": ["Quick"],
+      "inputMappingEditor.removeMapping": ["Delete"],
+      "groupedAction.disconnected.message": ["Settings"],
+      "textTemplateEditor.placeholder": ["Insert"],
+      "notificationRecipientsEditor.roleNamesPlaceholder": "*",
+      "emailUserRecipientsEditor.roleNamesPlaceholder": "*"
     }
   },
   "localizedNames": {
@@ -684,12 +778,12 @@
     "all": ["AlgaPSA Mobile", "Black Friday", "Enter", "Teams"],
     "af": ["Afrikaans", "April", "Augustus", "Australiese", "Boole", "Brasiliaanse", "Brasilië", "Britse", "Desember", "Dinsdag", "Donderdag", "Duits", "Duitse", "Edge", "Engels", "Februarie", "Frans", "Franse", "Indiese", "Italiaans", "Italiaanse", "Januarie", "Japannese", "Julie", "Junie", "Kalifornië", "Kanadese", "Kanbanbord", "Maandag", "Maart", "Mei", "Nederlands", "Nederlandse", "November", "Oktober", "Pools", "Portugees", "Saterdag", "September", "Sondag", "Spaans", "Spaanse", "Sweeds", "Switserse", "Vrydag", "Woensdag"],
     "es": ["Brasil", "California", "Cco", "Mayús", "Nueva York"],
-    "fr": ["Brésil", "Californie", "Cci", "Ko", "Maj", "Mio", "Mo", "États-Unis"],
-    "it": ["Brasile", "California", "Ccn", "Maiusc", "Mln", "Sua", "Suoi"],
+    "fr": ["Brésil", "Californie", "Cci", "Go", "Ko", "Maj", "Mio", "Mo", "États-Unis"],
+    "it": ["Brasile", "California", "Ccn", "Le", "Maiusc", "Mln", "Sua", "Suoi"],
     "nl": ["Afrikaans", "Australische", "Braziliaanse", "Brazilië", "Britse", "Californië", "Canadese", "Duits", "Duitse", "Engels", "Frans", "Franse", "Indiase", "Italiaans", "Italiaanse", "Japanse", "Nederlands", "Nederlandse", "Pools", "Portugees", "Spaans", "Spaanse", "Zweeds", "Zwitserse"],
-    "pl": ["Algi", "Algą", "Algę", "Brazylia", "Ci", "Ciebie", "Cię", "Dw", "Gmaila", "Gmailem", "Kalifornii", "Kanbana", "Microsofcie", "Microsoftem", "Microsoftu", "Nowy Jork", "Outlookiem", "Państwo", "Tobie", "Tobą", "Twoi", "Twoich", "Twoim", "Twoimi", "Twoja", "Twoje", "Twojego", "Twojej", "Twoją", "Twój", "Ty", "Udw"],
-    "pt": ["Brasil", "Califórnia", "Cco", "Nova York"],
-    "sv": ["Algas", "Apples", "Brasilien", "Entras", "Hudus", "Intuits", "Kalifornien", "Levels", "Microsofts", "Salesbuildrs", "Skift", "Storbritannien", "Tacticals", "Taniums", "Temporals", "Xeros"]
+    "pl": ["Aldze", "Algi", "Algą", "Algę", "Brazylia", "Ci", "Ciebie", "Cię", "Daną", "Dw", "Gmaila", "Gmailem", "Kalifornii", "Kanbana", "Microsofcie", "Microsoftem", "Microsoftu", "Nowy Jork", "Outlookiem", "Pan", "Pani", "Państwo", "Tobie", "Tobą", "Twoi", "Twoich", "Twoim", "Twoimi", "Twoja", "Twoje", "Twojego", "Twojej", "Twojemu", "Twoją", "Twój", "Ty", "Udw", "Vima"],
+    "pt": ["Brasil", "Califórnia", "Cco", "Google Agenda", "Nova York", "Política de Acesso ao Aplicativo"],
+    "sv": ["Algas", "Apples", "Brasilien", "Entras", "Google Kalender", "Hudus", "Intuits", "Kalifornien", "Levels", "Microsofts", "Salesbuildrs", "Skift", "Storbritannien", "Tacticals", "Taniums", "Temporals", "Xeros"]
   },
   "translationKeep": {
     "common": {
@@ -900,6 +994,20 @@
       "security.scim.connection.description": "*",
       "security.webhooks.form.customHeadersPlaceholder": "*",
       "security.webhooks.inbound.idempotency.headerNamePlaceholder": "*"
+    },
+    "documents": {
+      "labels.*": "*",
+      "time.quantityHours": "*"
+    },
+    "client-portal": {
+      "errors.roles.lastMspAdmin": "*"
+    },
+    "msp/workflows": {
+      "notificationRecipientsEditor.roleNamesPlaceholder": "*",
+      "emailUserRecipientsEditor.roleNamesPlaceholder": "*"
+    },
+    "msp/schedule": {
+      "availabilitySettings.teamsMeetings.prerequisites.steps.step1.title": ["Graph"]
     }
   },
   "localizedKeep": {
@@ -1035,6 +1143,26 @@
       },
       "msp/extensions": {
         "settings.links.debugConsole": ["Service"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Instellings"]
+      },
+      "msp/assets": {
+        "assetForm.errors.mspDefaultCompanyMissing": ["Instellings"],
+        "remoteAccess.links.tokens": ["Instellings"]
+      },
+      "msp/calendar": {
+        "calendar.providers.google.configAlert.body": ["Instellings"],
+        "calendar.providers.microsoft.configAlert.body": ["Instellings"],
+        "calendar.providers.microsoft.setupReason.*": ["Kalender"],
+        "calendar.providers.microsoft.setup.tenancy": ["Kalender"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Kalender"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Gaan"],
+        "inputMappingEditor.removeMapping": ["Delete"],
+        "groupedAction.disconnected.message": ["Instellings"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "es": {
@@ -1323,6 +1451,54 @@
       },
       "msp/profile": {
         "security.webhooks.inbound.*": ["Bearer"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Configuración"],
+        "licenses.pageDescription": ["Documentos"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Configuración"],
+        "deleteAssetButton.title": ["Eliminar"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Autorizar"],
+        "calendar.providers.google.configAlert.body": ["Configuración"],
+        "calendar.providers.microsoft.configAlert.body": ["Configuración"],
+        "calendar.providers.microsoft.setupReason.*": ["Proveedores"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/keyboard-shortcuts": {
+        "actions.navigation.backToParent.description": ["Atrás"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Crear"],
+        "opportunities.detail.noQuotes": ["Propuesto"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.general.defaultApprover.help": ["Horas"],
+        "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Reglas"],
+        "availabilitySettings.serviceRules.editor.defaultDuration.help": ["Horas"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Verificar"],
+        "fallback.*": ["Programación"]
+      },
+      "msp/service-requests": {
+        "formBuilder.canvas.emptyHint": ["Añadir"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Revise"],
+        "designer.stepConfig.notFoundInTry": ["Try", "Catch"],
+        "designer.stepConfig.notFoundFailAction": ["Catch"],
+        "designer.conditionBuilder.emptyHint": ["Then", "Else"],
+        "designer.firstPublish.messageManual": ["Ejecutar", "Panel"],
+        "aiSchemaSection.advancedHelperText": ["Avanzado"],
+        "aiSchemaSection.advancedFallback": ["Avanzado"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Transform", "Truncate Text", "Compose Text", "Split Text", "Regex Extract", "Regex Replace"],
+        "inputMappingEditor.removeMapping": ["Supr", "Retroceso"],
+        "groupedAction.disconnected.message": ["Configuración"],
+        "graph.errors.switchToList": ["Lista"],
+        "textTemplateEditor.placeholder": ["Insertar"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "fr": {
@@ -1582,6 +1758,54 @@
       },
       "msp/profile": {
         "security.webhooks.inbound.*": ["Bearer"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Paramètres"],
+        "licenses.pageDescription": ["Documents"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Paramètres"],
+        "deleteAssetButton.title": ["Supprimer"],
+        "serviceHistoryTab.description": ["Historique"],
+        "softwareInventoryTab.description": ["Inventaire"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Autoriser"],
+        "calendar.providers.google.configAlert.body": ["Paramètres"],
+        "calendar.providers.microsoft.configAlert.body": ["Paramètres"],
+        "calendar.providers.microsoft.setupReason.*": ["Fournisseurs"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/chat": {
+        "chat.hintSingleLine": ["Entrée"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Créer"],
+        "opportunities.detail.noQuotes": ["Proposé"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Vérifier"],
+        "fallback.*": ["Planification"]
+      },
+      "msp/service-requests": {
+        "formBuilder.canvas.emptyHint": ["Ajouter"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Vérifiez"],
+        "designer.stepConfig.notFoundInTry": ["Tenter", "Capturer"],
+        "designer.stepConfig.notFoundFailAction": ["Capturer"],
+        "designer.conditionBuilder.emptyHint": ["Alors", "Sinon"],
+        "designer.firstPublish.messageManual": ["Exécuter"],
+        "aiSchemaSection.advancedHelperText": ["Avancé"],
+        "aiSchemaSection.advancedFallback": ["Avancé"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Transformer", "Composer", "Fractionner", "Extraction", "Remplacement"],
+        "inputMappingEditor.removeMapping": ["Suppr"],
+        "groupedAction.disconnected.message": ["Paramètres"],
+        "graph.errors.switchToList": ["Liste"],
+        "textTemplateEditor.placeholder": ["Insérer"],
+        "emailRecipientsEditor.placeholder": ["Entrée"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "it": {
@@ -1870,6 +2094,55 @@
       },
       "msp/profile": {
         "security.webhooks.inbound.*": ["Bearer"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Impostazioni"],
+        "licenses.pageDescription": ["Documenti"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Impostazioni"],
+        "deleteAssetButton.title": ["Elimina"],
+        "serviceHistoryTab.description": ["Cronologia"],
+        "softwareInventoryTab.description": ["Inventario"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Autorizza"],
+        "calendar.providers.google.configAlert.body": ["Impostazioni"],
+        "calendar.providers.microsoft.configAlert.body": ["Impostazioni"],
+        "calendar.providers.microsoft.setupReason.*": ["Provider"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/chat": {
+        "chat.hintSingleLine": ["Invio"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Crea"],
+        "opportunities.detail.noQuotes": ["Proposta"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.general.defaultApprover.help": ["Orario"],
+        "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Regole"],
+        "availabilitySettings.serviceRules.editor.defaultDuration.help": ["Orari"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step1.item1": ["Centro"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Verifica"],
+        "fallback.*": ["Pianificazione"]
+      },
+      "msp/service-requests": {
+        "formBuilder.canvas.emptyHint": ["Aggiungi"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Controlla"],
+        "designer.stepConfig.notFoundInTry": ["Try", "Catch"],
+        "designer.stepConfig.notFoundFailAction": ["Catch"],
+        "designer.conditionBuilder.emptyHint": ["Allora", "Altrimenti"],
+        "designer.firstPublish.messageManual": ["Esegui", "Pannello"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Trasforma", "Componi", "Dividi", "Estrai", "Sostituisci"],
+        "inputMappingEditor.removeMapping": ["Canc"],
+        "groupedAction.disconnected.message": ["Impostazioni"],
+        "textTemplateEditor.placeholder": ["Inserisci"],
+        "emailRecipientsEditor.placeholder": ["Invio"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "nl": {
@@ -2137,6 +2410,58 @@
       },
       "msp/credentials": {
         "credentials.form.errors.huduUnmapped": ["Integraties"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Instellingen"],
+        "licenses.pageDescription": ["Documenten"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Instellingen"],
+        "deleteAssetButton.title": ["Asset"],
+        "serviceHistoryTab.description": ["Servicegeschiedenis"],
+        "softwareInventoryTab.description": ["Software"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Autoriseren"],
+        "calendar.providers.google.configAlert.body": ["Instellingen"],
+        "calendar.providers.microsoft.configAlert.body": ["Instellingen"],
+        "calendar.providers.microsoft.setupReason.unsupported_consumer": ["Agenda"],
+        "calendar.providers.microsoft.setupReason.*": ["Providers"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/keyboard-shortcuts": {
+        "actions.navigation.goBilling.description": ["Facturatie"],
+        "actions.navigation.goSettings.description": ["Instellingen"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Kans"],
+        "opportunities.detail.noQuotes": ["Voorgesteld"],
+        "opportunities.snapshot.unavailable": ["Kansen"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.general.defaultApprover.help": ["Gebruikersureninstellingen"],
+        "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Serviceregels"],
+        "availabilitySettings.serviceRules.editor.defaultDuration.help": ["Gebruikersuren"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Verifiëren"],
+        "fallback.*": ["Planning"]
+      },
+      "msp/service-requests": {
+        "formBuilder.canvas.emptyHint": ["Toevoegen"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Controleer"],
+        "designer.form.triggerTypeHelp": ["Workflow"],
+        "designer.form.manualTriggerNote": ["Workflow"],
+        "designer.stepConfig.notFoundInTry": ["Try", "Catch"],
+        "designer.stepConfig.notFoundFailAction": ["Catch"],
+        "designer.conditionBuilder.emptyHint": ["Then", "Else"],
+        "designer.firstPublish.messageManual": ["Uitvoeren", "Workflow"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Transform", "Tekst", "Regex"],
+        "inputMappingEditor.removeMapping": ["Delete"],
+        "groupedAction.disconnected.message": ["Instellingen"],
+        "textTemplateEditor.placeholder": ["Veld"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "pl": {
@@ -2418,6 +2743,45 @@
       },
       "msp/profile": {
         "security.webhooks.inbound.*": ["Bearer"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Ustawienia"],
+        "licenses.pageDescription": ["Dokumenty"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Ustawienia"],
+        "deleteAssetButton.title": ["Usuń"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Autoryzuj"],
+        "calendar.providers.google.configAlert.body": ["Ustawienia"],
+        "calendar.providers.microsoft.configAlert.body": ["Ustawienia"],
+        "calendar.providers.microsoft.setupReason.*": ["Dostawcach"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Utwórz"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Regulaminu"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Weryfikuj"],
+        "fallback.*": ["Planowanie"]
+      },
+      "msp/service-requests": {
+        "formBuilder.canvas.emptyHint": ["Dodaj"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Sprawdź"],
+        "designer.stepConfig.notFoundInTry": ["Try", "Catch"],
+        "designer.stepConfig.notFoundFailAction": ["Catch"],
+        "designer.conditionBuilder.emptyHint": ["Then", "Else"],
+        "designer.firstPublish.messageManual": ["Uruchom", "Panelu"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Transform", "Truncate Text", "Compose Text", "Split Text", "Regex Extract", "Regex Replace"],
+        "inputMappingEditor.removeMapping": ["Delete"],
+        "groupedAction.disconnected.message": ["Ustawienia"],
+        "textTemplateEditor.placeholder": ["Wstaw"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "pt": {
@@ -2735,6 +3099,65 @@
       },
       "msp/profile": {
         "security.scim.setup.description": ["Bearer"]
+      },
+      "metadata": {
+        "teams.tab.title": ["Equipes"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Configurações"],
+        "licenses.pageDescription": ["Documentos"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Configurações"],
+        "deleteAssetButton.title": ["Excluir"],
+        "rmmVitalsPanel.fields.taniumCriticality": ["Tânio"],
+        "serviceHistoryTab.description": ["Histórico"],
+        "softwareInventoryTab.description": ["Inventário"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Autorizar"],
+        "calendar.providers.google.configAlert.body": ["Configurações"],
+        "calendar.providers.microsoft.configAlert.body": ["Configurações", "Calendário"],
+        "calendar.providers.microsoft.setupReason.unsupported_consumer": ["Calendário"],
+        "calendar.providers.microsoft.setupReason.binding_not_configured": ["Calendário"],
+        "calendar.providers.microsoft.setupReason.*": ["Calendário", "Provedores"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/dispatch": {
+        "dashboard.messages.accessDenied": ["Technician"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Criar"],
+        "opportunities.detail.noQuotes": ["Proposta"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Regras"],
+        "availabilitySettings.serviceRules.editor.defaultDuration.help": ["Horário"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Verificar"],
+        "fallback.*": ["Agendamento"]
+      },
+      "msp/service-requests": {
+        "messages.error.publishBlockedByValidation": ["Validação"],
+        "formBuilder.canvas.emptyHint": ["Adicionar"]
+      },
+      "msp/workflows": {
+        "runDialog.validation.summaryDescription": ["Form"],
+        "runDialog.issues.mappedDescription": ["Verifique"],
+        "designer.form.triggerTypeHelp": ["Painel"],
+        "designer.form.manualTriggerNote": ["Painel"],
+        "designer.form.triggerMappingRequired": ["Configurações"],
+        "designer.form.unknownSchemaRef": ["Configurações"],
+        "designer.stepConfig.notFoundInTry": ["Try", "Catch"],
+        "designer.stepConfig.notFoundFailAction": ["Catch"],
+        "designer.conditionBuilder.emptyHint": ["Then", "Else"],
+        "designer.firstPublish.messageManual": ["Executar", "Painel"],
+        "aiSchemaSection.advancedFallback": ["Avançado"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Transform", "Truncate Text", "Compose Text", "Split Text", "Regex Extract", "Regex Replace"],
+        "inputMappingEditor.removeMapping": ["Excluir"],
+        "groupedAction.disconnected.message": ["Configurações"],
+        "textTemplateEditor.placeholder": ["Inserir"],
+        "inputMappingEditor.askAi.shortcutHint": ["Quick"]
       }
     },
     "sv": {
@@ -2961,6 +3384,49 @@
       },
       "msp/credentials": {
         "credentials.form.errors.huduUnmapped": ["Integrationer"]
+      },
+      "client-portal": {
+        "account.licenseManagement.step2": ["Inställningar"],
+        "licenses.pageDescription": ["Dokument"]
+      },
+      "msp/assets": {
+        "remoteAccess.links.tokens": ["Inställningar"]
+      },
+      "msp/calendar": {
+        "calendar.integrations.errors.notAuthorized": ["Auktorisera"],
+        "calendar.providers.google.configAlert.body": ["Inställningar"],
+        "calendar.providers.microsoft.configAlert.body": ["Inställningar"],
+        "calendar.providers.microsoft.setupReason.*": ["Leverantörer"],
+        "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
+        "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
+      },
+      "msp/opportunities": {
+        "opportunities.createDialog.missing": ["Skapa"],
+        "opportunities.detail.noQuotes": ["Offert"],
+        "opportunities.loseDialog.missing": ["Markera"],
+        "opportunities.snapshot.unavailable": ["Affärsmöjligheter"]
+      },
+      "msp/schedule": {
+        "availabilitySettings.general.defaultApprover.help": ["Bokningsbara"],
+        "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Tjänsteregler"],
+        "availabilitySettings.serviceRules.editor.defaultDuration.help": ["Bokningsbara"],
+        "availabilitySettings.teamsMeetings.prerequisites.steps.step2.note": ["Verifiera"],
+        "fallback.*": ["Schemaläggning"]
+      },
+      "msp/service-requests": {
+        "editor.submissions.mapping.noPublishedMapping": ["Svarsmappning"],
+        "formBuilder.canvas.emptyHint": ["Lägg"]
+      },
+      "msp/workflows": {
+        "runDialog.issues.mappedDescription": ["Kontrollera"],
+        "designer.stepConfig.notFoundInTry": ["Try", "Catch"],
+        "designer.stepConfig.notFoundFailAction": ["Catch"],
+        "designer.conditionBuilder.emptyHint": ["Then", "Else"],
+        "designer.firstPublish.messageManual": ["Kör"],
+        "expressionEditor.syntaxHelp.transformsPointer": ["Transform", "Truncate Text", "Compose Text", "Split Text", "Regex Extract", "Regex Replace"],
+        "inputMappingEditor.removeMapping": ["Delete"],
+        "groupedAction.disconnected.message": ["Inställningar"],
+        "textTemplateEditor.placeholder": ["Infoga"]
       }
     }
   }

@@ -1,53 +1,53 @@
 {
   "app": {
-    "description": "Managed Service Provider Application",
-    "keywords": "MSP, Managed Service Provider, IT Services, Network Management, Cloud Services"
+    "description": "Managed service provider application",
+    "keywords": "MSP, managed service provider, IT services, network management, cloud services"
   },
   "auth": {
     "checkEmail": {
       "layout": {
-        "title": "Check Email"
+        "title": "Check email"
       }
     },
     "clientPortal": {
       "forgotPassword": {
         "layout": {
-          "title": "Forgot Password"
+          "title": "Forgot password"
         }
       },
       "handoff": {
-        "title": "Signing In"
+        "title": "Signing in"
       },
       "signin": {
-        "title": "Client Portal Sign In"
+        "title": "Client portal sign in"
       }
     },
     "msp": {
       "forgotPassword": {
         "layout": {
-          "title": "Forgot Password"
+          "title": "Forgot password"
         }
       },
       "signin": {
-        "title": "MSP Sign In"
+        "title": "MSP sign in"
       }
     },
     "passwordReset": {
       "confirmation": {
         "layout": {
-          "title": "Password Reset"
+          "title": "Password reset"
         }
       },
       "setNewPassword": {
         "layout": {
-          "title": "Set New Password"
+          "title": "Set new password"
         }
       }
     },
     "portal": {
       "setup": {
         "layout": {
-          "title": "Portal Setup"
+          "title": "Portal setup"
         }
       }
     },
@@ -57,28 +57,28 @@
       }
     },
     "signin": {
-      "title": "Sign In"
+      "title": "Sign in"
     },
     "team": {
       "setup": {
         "layout": {
-          "title": "Team Setup"
+          "title": "Team setup"
         }
       }
     },
     "verify": {
       "layout": {
         "description": "Verify your email address to complete registration",
-        "title": "Verify Email"
+        "title": "Verify email"
       }
     },
     "verifyEmail": {
       "layout": {
-        "title": "Verify Email"
+        "title": "Verify email"
       }
     },
     "layout": {
-      "defaultTitle": "Sign In | AlgaPSA"
+      "defaultTitle": "Sign in | AlgaPSA"
     }
   },
   "clientPortal": {
@@ -90,7 +90,7 @@
     "appointments": {
       "detail": {
         "layout": {
-          "title": "Appointment Details"
+          "title": "Appointment details"
         }
       },
       "layout": {
@@ -101,22 +101,22 @@
       "invoices": {
         "detail": {
           "pay": {
-            "title": "Pay Invoice"
+            "title": "Pay invoice"
           },
           "paymentSuccess": {
-            "title": "Payment Success"
+            "title": "Payment success"
           }
         }
       },
       "quotes": {
         "detail": {
-          "title": "Quote Details"
+          "title": "Quote details"
         }
       },
       "title": "Billing",
       "paymentMethods": {
         "setupComplete": {
-          "title": "Card Setup"
+          "title": "Card setup"
         }
       }
     },
@@ -125,7 +125,7 @@
     },
     "clientSettings": {
       "description": "Manage your company settings and configurations",
-      "title": "Company Settings"
+      "title": "Company settings"
     },
     "dashboard": {
       "title": "Dashboard"
@@ -146,7 +146,7 @@
     },
     "knowledgeBase": {
       "layout": {
-        "title": "Knowledge Base"
+        "title": "Knowledge base"
       }
     },
     "licenses": {
@@ -159,25 +159,25 @@
     },
     "projects": {
       "detail": {
-        "fallbackTitle": "Project Details"
+        "fallbackTitle": "Project details"
       },
       "title": "Projects"
     },
     "requestServices": {
       "detail": {
-        "title": "Service Request"
+        "title": "Service request"
       },
       "myRequests": {
         "detail": {
-          "title": "Request Details"
+          "title": "Request details"
         },
-        "title": "My Requests"
+        "title": "My requests"
       },
-      "title": "Request Services"
+      "title": "Request services"
     },
     "tickets": {
       "detail": {
-        "fallbackTitle": "Ticket Details",
+        "fallbackTitle": "Ticket details",
         "title": "Ticket #{{ticketNumber}} - {{ticketTitle}}"
       },
       "layout": {
@@ -185,8 +185,8 @@
       }
     },
     "layout": {
-      "titleTemplate": "%s | Client Portal",
-      "defaultTitle": "Dashboard | Client Portal"
+      "titleTemplate": "%s | Client portal",
+      "defaultTitle": "Dashboard | Client portal"
     },
     "reports": {
       "title": "Reports",
@@ -216,26 +216,26 @@
     },
     "assets": {
       "automation": {
-        "title": "Asset Automation"
+        "title": "Asset automation"
       },
       "detail": {
         "edit": {
           "description": "Edit asset details",
-          "title": "Edit Asset"
+          "title": "Edit asset"
         },
-        "fallbackTitle": "Asset Details"
+        "fallbackTitle": "Asset details"
       },
       "imports": {
-        "title": "Asset Imports"
+        "title": "Asset imports"
       },
       "integrations": {
-        "title": "Asset Integrations"
+        "title": "Asset integrations"
       },
       "maintenance": {
-        "title": "Asset Maintenance"
+        "title": "Asset maintenance"
       },
       "policies": {
-        "title": "Asset Policies"
+        "title": "Asset policies"
       },
       "title": "Assets",
       "custody": {
@@ -264,64 +264,64 @@
     },
     "clients": {
       "detail": {
-        "fallbackTitle": "Client Details"
+        "fallbackTitle": "Client details"
       },
       "title": "Clients"
     },
     "contacts": {
       "title": "Contacts",
       "detail": {
-        "fallbackTitle": "Contact Details",
+        "fallbackTitle": "Contact details",
         "activity": {
           "title": "{{contactName}} - Activity",
-          "fallbackTitle": "Contact Activity"
+          "fallbackTitle": "Contact activity"
         }
       }
     },
     "createAsset": {
-      "title": "Create Asset"
+      "title": "Create asset"
     },
     "createClient": {
-      "title": "Create Client"
+      "title": "Create client"
     },
     "createContact": {
-      "title": "Create Contact"
+      "title": "Create contact"
     },
     "createOpportunity": {
-      "title": "Create Opportunity"
+      "title": "Create opportunity"
     },
     "createProduct": {
-      "title": "Create Product"
+      "title": "Create product"
     },
     "createProject": {
-      "title": "Create Project"
+      "title": "Create project"
     },
     "createService": {
-      "title": "Create Service"
+      "title": "Create service"
     },
     "createTicket": {
-      "title": "Create Ticket"
+      "title": "Create ticket"
     },
     "dashboard": {
       "title": "Dashboard"
     },
     "documentTemplates": {
       "detail": {
-        "fallbackTitle": "Document Layouts",
-        "title": "{{documentType}} Layouts"
+        "fallbackTitle": "Document layouts",
+        "title": "{{documentType}} layouts"
       }
     },
     "documents": {
       "title": "Documents"
     },
     "emailLogs": {
-      "title": "Email Logs"
+      "title": "Email logs"
     },
     "extensions": {
       "detail": {
         "debug": {
           "layout": {
-            "title": "Extension Debug"
+            "title": "Extension debug"
           }
         }
       },
@@ -331,10 +331,10 @@
     },
     "inventory": {
       "counts": {
-        "title": "Cycle Counts"
+        "title": "Cycle counts"
       },
       "ghostUsage": {
-        "title": "Ghost Usage"
+        "title": "Ghost usage"
       },
       "kits": {
         "title": "Kits"
@@ -343,19 +343,19 @@
         "title": "Loaners"
       },
       "locations": {
-        "title": "Stock Locations"
+        "title": "Stock locations"
       },
       "margin": {
-        "title": "Margin Report"
+        "title": "Margin report"
       },
       "purchaseOrders": {
-        "title": "Purchase Orders"
+        "title": "Purchase orders"
       },
       "rma": {
         "title": "RMA"
       },
       "salesOrders": {
-        "title": "Sales Orders"
+        "title": "Sales orders"
       },
       "stock": {
         "title": "Stock"
@@ -365,10 +365,10 @@
         "title": "Transfers"
       },
       "units": {
-        "title": "Stock Units"
+        "title": "Stock units"
       },
       "vendorBills": {
-        "title": "Vendor Bills"
+        "title": "Vendor bills"
       },
       "vendors": {
         "title": "Vendors"
@@ -377,7 +377,7 @@
         "title": "Write-offs"
       },
       "value": {
-        "title": "Inventory Value"
+        "title": "Inventory value"
       }
     },
     "invoices": {
@@ -390,31 +390,31 @@
     },
     "knowledgeBase": {
       "review": {
-        "title": "Knowledge Base Review"
+        "title": "Knowledge base review"
       },
-      "title": "Knowledge Base"
+      "title": "Knowledge base"
     },
     "marketing": {
       "calendar": {
-        "title": "Marketing Calendar"
+        "title": "Marketing calendar"
       },
       "campaigns": {
-        "title": "Marketing Campaigns"
+        "title": "Marketing campaigns"
       },
       "channels": {
-        "title": "Marketing Channels"
+        "title": "Marketing channels"
       },
       "content": {
-        "title": "Marketing Content"
+        "title": "Marketing content"
       },
       "forms": {
-        "title": "Marketing Forms"
+        "title": "Marketing forms"
       },
       "posts": {
-        "title": "Marketing Posts"
+        "title": "Marketing posts"
       },
       "sequences": {
-        "title": "Marketing Sequences"
+        "title": "Marketing sequences"
       },
       "title": "Marketing"
     },
@@ -425,7 +425,7 @@
     },
     "platformUpdates": {
       "detail": {
-        "title": "Platform Update"
+        "title": "Platform update"
       }
     },
     "profile": {
@@ -435,38 +435,38 @@
     },
     "projects": {
       "detail": {
-        "fallbackTitle": "Project Details",
+        "fallbackTitle": "Project details",
         "tasks": {
           "detail": {
-            "title": "Project Task"
+            "title": "Project task"
           }
         },
         "staging": {
-          "title": "Project Staging"
+          "title": "Project staging"
         }
       },
       "templates": {
         "detail": {
           "layout": {
-            "title": "Template Details"
+            "title": "Template details"
           }
         },
         "layout": {
-          "title": "Project Templates"
+          "title": "Project templates"
         }
       },
       "title": "Projects"
     },
     "quoteApprovals": {
-      "title": "Quote Approvals"
+      "title": "Quote approvals"
     },
     "quoteDocumentTemplates": {
-      "title": "Quote Layouts"
+      "title": "Quote layouts"
     },
     "reports": {
       "title": "Reports",
       "deferredRevenue": {
-        "title": "Deferred Revenue"
+        "title": "Deferred revenue"
       }
     },
     "schedule": {
@@ -476,18 +476,18 @@
       "title": "Search"
     },
     "securitySettings": {
-      "title": "Security Settings"
+      "title": "Security settings"
     },
     "serviceRequests": {
       "detail": {
-        "fallbackTitle": "Service Request"
+        "fallbackTitle": "Service request"
       },
-      "title": "Service Requests",
+      "title": "Service requests",
       "formBuilder": {
         "title": "Form builder"
       },
       "submit": {
-        "title": "Submit Service Request"
+        "title": "Submit service request"
       }
     },
     "settings": {
@@ -496,52 +496,52 @@
         "detail": {
           "description": "View extension details",
           "layout": {
-            "title": "Extension Settings"
+            "title": "Extension settings"
           },
           "settings": {
             "description": "Configure extension settings",
             "layout": {
-              "title": "Extension Configuration"
+              "title": "Extension configuration"
             },
-            "title": "Extension Settings"
+            "title": "Extension settings"
           },
-          "title": "Extension Details"
+          "title": "Extension details"
         },
         "layout": {
-          "title": "Extension Settings"
+          "title": "Extension settings"
         },
         "title": "Extensions"
       },
       "notifications": {
         "layout": {
-          "title": "Notification Settings"
+          "title": "Notification settings"
         }
       },
       "sla": {
         "layout": {
-          "title": "SLA Settings"
+          "title": "SLA settings"
         }
       },
       "title": "Settings"
     },
     "shareDocument": {
-      "title": "Share Document"
+      "title": "Share document"
     },
     "surveys": {
       "analytics": {
-        "title": "Survey Analytics"
+        "title": "Survey analytics"
       },
       "dashboard": {
-        "title": "Survey Dashboard"
+        "title": "Survey dashboard"
       },
       "responses": {
         "detail": {
-          "title": "Response Details"
+          "title": "Response details"
         },
-        "title": "Survey Responses"
+        "title": "Survey responses"
       },
       "settings": {
-        "title": "Survey Settings"
+        "title": "Survey settings"
       },
       "title": "Surveys",
       "formBuilder": {
@@ -549,52 +549,52 @@
       }
     },
     "technicianDispatch": {
-      "title": "Technician Dispatch"
+      "title": "Technician dispatch"
     },
     "test": {
       "collab": {
-        "title": "Collaboration Test"
+        "title": "Collaboration test"
       },
       "layout": {
         "title": "Test"
       },
       "onboarding": {
         "layout": {
-          "title": "Onboarding Test"
+          "title": "Onboarding test"
         }
       },
       "uiKit": {
         "layout": {
-          "title": "UI Kit"
+          "title": "UI kit"
         }
       }
     },
     "tickets": {
       "bulkAssign": {
-        "title": "Assign Tickets"
+        "title": "Assign tickets"
       },
       "bulkDueDate": {
-        "title": "Set Due Date"
+        "title": "Set due date"
       },
       "bulkPriority": {
-        "title": "Set Priority"
+        "title": "Set priority"
       },
       "bulkStatus": {
-        "title": "Set Status"
+        "title": "Set status"
       },
       "bulkTags": {
-        "title": "Set Tags"
+        "title": "Set tags"
       },
       "export": {
-        "title": "Export Tickets"
+        "title": "Export tickets"
       },
       "import": {
-        "title": "Import Tickets"
+        "title": "Import tickets"
       },
       "title": "Tickets",
       "detail": {
         "title": "Ticket #{{ticketNumber}} - {{ticketTitle}}",
-        "fallbackTitle": "Ticket Details"
+        "fallbackTitle": "Ticket details"
       },
       "recurring": {
         "title": "Recurring tickets"
@@ -612,31 +612,31 @@
           "title": "Timesheet"
         }
       },
-      "title": "Time Entry"
+      "title": "Time entry"
     },
     "timeSheetApprovals": {
-      "title": "Timesheet Approvals"
+      "title": "Timesheet approvals"
     },
     "userActivities": {
-      "title": "User Activities"
+      "title": "User activities"
     },
     "workflowControl": {
-      "title": "Workflow Control"
+      "title": "Workflow control"
     },
     "workflowEditor": {
       "detail": {
-        "title": "Edit Workflow"
+        "title": "Edit workflow"
       },
       "new": {
-        "title": "New Workflow"
+        "title": "New workflow"
       },
-      "title": "Workflow Editor"
+      "title": "Workflow editor"
     },
     "workflows": {
       "runs": {
         "detail": {
           "layout": {
-            "title": "Workflow Run"
+            "title": "Workflow run"
           }
         }
       },
@@ -652,32 +652,32 @@
       }
     },
     "coManagement": {
-      "title": "Co-Managed Access",
+      "title": "Co-managed access",
       "administration": {
-        "title": "Co-Managed Administration"
+        "title": "Co-managed administration"
       },
       "customerTickets": {
-        "title": "Customer Tickets"
+        "title": "Customer tickets"
       },
       "sharedTicket": {
-        "title": "Shared Ticket"
+        "title": "Shared ticket"
       },
       "providers": {
-        "title": "Email and Identity Providers"
+        "title": "Email and identity providers"
       },
       "sharedTasks": {
-        "title": "Shared Tasks",
-        "taskTitle": "Shared Task",
-        "projectTitle": "Shared Project"
+        "title": "Shared tasks",
+        "taskTitle": "Shared task",
+        "projectTitle": "Shared project"
       },
       "departure": {
-        "title": "End Co-Managed IT"
+        "title": "End co-managed IT"
       },
       "sla": {
         "title": "SLA priority mappings"
       },
       "export": {
-        "title": "Export Workspace"
+        "title": "Export workspace"
       },
       "upgrade": {
         "title": "Upgrade to AlgaPSA"
@@ -687,7 +687,7 @@
   "share": {
     "detail": {
       "layout": {
-        "title": "Shared Document"
+        "title": "Shared document"
       }
     }
   },
@@ -697,19 +697,19 @@
     },
     "masterTerms": {
       "layout": {
-        "title": "Master Terms"
+        "title": "Master terms"
       }
     },
     "privacyPolicy": {
       "layout": {
-        "title": "Privacy Policy"
+        "title": "Privacy policy"
       }
     }
   },
   "teams": {
     "auth": {
       "popupComplete": {
-        "title": "Teams Authentication"
+        "title": "Teams authentication"
       }
     },
     "tab": {
@@ -718,10 +718,10 @@
   },
   "paymentMethods": {
     "setupComplete": {
-      "title": "Card Setup"
+      "title": "Card setup"
     }
   },
   "pay": {
-    "title": "Pay Invoice"
+    "title": "Pay invoice"
   }
 }

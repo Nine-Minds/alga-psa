@@ -61,7 +61,7 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
   const byStatus = report.byStatus.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
   const byPriority = report.byPriority.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
   const byAssignee = report.byAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
-  const printTitle = t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' });
+  const printTitle = t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket workload' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   return (
@@ -111,7 +111,7 @@ export function buildCsv(report: TicketWorkloadReport, t: TranslateFn): CsvDocum
     filename: csvFilename(['ticket-workload', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' }),
+        title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket workload' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.created', { defaultValue: 'Created' }), report.summary.created],

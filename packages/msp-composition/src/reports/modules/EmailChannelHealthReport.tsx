@@ -63,7 +63,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
     ...bucket,
     label: t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }),
   }));
-  const printTitle = t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email Channel Health' });
+  const printTitle = t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email channel health' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type ChannelRow = (typeof report.channels)[number];
@@ -211,7 +211,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
     filename: csvFilename(['email-channel-health', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email Channel Health' }),
+        title: t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email channel health' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.activeChannels', { defaultValue: 'Active channels' }), report.summary.activeChannels],

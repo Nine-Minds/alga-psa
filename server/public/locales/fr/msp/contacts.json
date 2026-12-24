@@ -303,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Numéros de téléphone",
-    "description": "Éditeur de numéros de téléphone avec gestion des types, validation, valeurs par défaut et prise en charge des extensions",
+    "description": "Ajoutez un ou plusieurs numéros de téléphone et choisissez exactement un numéro par défaut.",
     "actions": {
       "addPhone": "Ajouter un numéro"
     },
@@ -354,7 +354,7 @@
     "boardCount_one": "{{count}} tableau",
     "boardCount_other": "{{count}} tableaux",
     "title": "Accès au portail",
-    "description": "Gestion de l’accès au portail client pour un contact, y compris les invitations et les mises à jour de rôles",
+    "description": "Gérez l’accès au portail client et les autorisations de ce contact",
     "loadingDescription": "Chargement des informations du portail...",
     "information": "Les e-mails d’invitation seront envoyés depuis le système de messagerie de votre organisation. Les réponses iront à l’adresse e-mail par défaut de l’emplacement du client.",
     "activeAccess": "Accès au portail actif",

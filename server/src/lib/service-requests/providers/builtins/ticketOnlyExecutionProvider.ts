@@ -266,7 +266,7 @@ function validateTicketOnlyExecutionConfig(config: Record<string, unknown>) {
 
 export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'ticket-only',
-  displayName: 'Ticket Only',
+  displayName: 'Ticket only',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.TICKET_ONLY,
   validateConfig: validateTicketOnlyExecutionConfig,
   async execute(context) {

@@ -301,7 +301,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefoonnommers",
-    "description": "Redigeerder vir telefoonnommers met tipebestuur, validering, verstekinstellings en ondersteuning vir bynommers",
+    "description": "Voeg een of meer telefoonnommers by en kies presies een as die versteknommer.",
     "actions": {
       "addPhone": "Voeg telefoonnommer by"
     },
@@ -352,7 +352,7 @@
     "boardCount_one": "{{count}} bord",
     "boardCount_other": "{{count}} borde",
     "title": "Portaaltoegang",
-    "description": "Bestuur van ’n kontakpersoon se toegang tot die kliënteportaal, insluitend uitnodigings en rolwysigings",
+    "description": "Bestuur hierdie kontakpersoon se toegang tot die kliënteportaal en toestemmings",
     "loadingDescription": "Portaalinligting word gelaai...",
     "information": "Uitnodigings word via u organisasie se e-posstelsel gestuur. Antwoorde gaan na die e-posadres van u kliënt se verstekligging.",
     "activeAccess": "Portaaltoegang aktief",

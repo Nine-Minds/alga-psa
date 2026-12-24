@@ -107,7 +107,7 @@ test.describe('Workflow Designer UI - external schedules', () => {
       await page.locator('#workflow-designer-run').click();
 
       await expect(page.getByRole('dialog', { name: /Run Workflow/i })).toBeVisible();
-      await expect(page.getByText('Start Run')).toBeVisible();
+      await expect(page.getByText('Start run')).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantData.tenant.tenantId).catch(() => undefined);
       await db.destroy();

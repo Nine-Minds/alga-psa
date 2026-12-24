@@ -272,7 +272,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
 
   const copyCheatsheet = useCallback(async () => {
     const groups = buildCheatsheetGroups();
-    const title = t('settings.title', { defaultValue: 'Keyboard Shortcuts' });
+    const title = t('settings.title', { defaultValue: 'Keyboard shortcuts' });
     const lines: string[] = [`# ${title}`, ''];
     for (const [gk, rows] of groups) {
       lines.push(`## ${t(gk, { defaultValue: gk.replace('groups.', '') })}`);
@@ -288,7 +288,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
 
   const printCheatsheet = useCallback(() => {
     const groups = buildCheatsheetGroups();
-    const title = t('settings.title', { defaultValue: 'Keyboard Shortcuts' });
+    const title = t('settings.title', { defaultValue: 'Keyboard shortcuts' });
     const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
     const sections = Array.from(groups.entries()).map(([gk, rows]) => `
       <section>
@@ -341,7 +341,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderBottom: '1px solid rgb(var(--color-border-200))' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 17, fontWeight: 600, color: 'rgb(var(--color-text-900))', letterSpacing: '-0.01em' }}>
-            {t('settings.title', { defaultValue: 'Keyboard Shortcuts' })}
+            {t('settings.title', { defaultValue: 'Keyboard shortcuts' })}
           </div>
           <div style={{ fontSize: 13, color: 'rgb(var(--color-text-500))' }}>
             {t('settings.description', { defaultValue: 'Customize keyboard shortcuts for this device and account.' })}

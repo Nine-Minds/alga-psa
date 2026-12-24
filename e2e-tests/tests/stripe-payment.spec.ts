@@ -46,10 +46,10 @@ if (process.env.E2E_EDITION !== 'enterprise') {
       metadata: { tenant_id: tenant.tenantId, invoice_id: invoice.id } });
     await page.getByRole('button', { name: 'Pay', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/invoices/${invoice.id}/payment-success\\?`));
-    await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment successful!' })).toBeVisible();
     await expect(page.getByText(invoice.number, { exact: false })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Payment Successful!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment successful!' })).toBeVisible();
 
     await expect.poll(async () => (await database('invoices').where(where).first())?.status).toBe('paid');
     const payments = await database('invoice_payments').where(where);

@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.clientPortal.forgotPassword.layout.title', { defaultValue: 'Forgot Password' }),
+    title: t('auth.clientPortal.forgotPassword.layout.title', { defaultValue: 'Forgot password' }),
   };
 }
 

@@ -285,10 +285,10 @@ export function AssetBentoLayout({
         />
       ),
     },
-    { id: 'service-history', label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service History' }), icon: Activity, content: <ServiceHistoryTab asset={asset} /> },
+    { id: 'service-history', label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service history' }), icon: Activity, content: <ServiceHistoryTab asset={asset} /> },
     { id: 'software', label: t('assetDetailTabs.tabs.software', { defaultValue: 'Software' }), icon: Boxes, content: <SoftwareInventoryTab asset={asset} /> },
     { id: 'maintenance', label: t('assetDetailTabs.tabs.maintenance', { defaultValue: 'Maintenance' }), icon: CalendarDays, content: <MaintenanceSchedulesTab assetId={asset.asset_id} /> },
-    { id: 'related-assets', label: t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related Assets' }), icon: Network, content: <RelatedAssetsTab asset={asset} /> },
+    { id: 'related-assets', label: t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related assets' }), icon: Network, content: <RelatedAssetsTab asset={asset} /> },
     ...(asset.group
       ? [{
           id: 'group',
@@ -299,7 +299,7 @@ export function AssetBentoLayout({
           content: <AssetGroupDrawer groupId={asset.group.group_id} onDeleted={() => onFocusChange(null)} />,
         }]
       : []),
-    { id: 'documents-passwords', label: t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & Passwords' }), icon: Lock, content: <DocumentsPasswordsTab asset={asset} /> },
+    { id: 'documents-passwords', label: t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & passwords' }), icon: Lock, content: <DocumentsPasswordsTab asset={asset} /> },
   ], [asset, t, onFocusChange, editSaving]);
 
   // Editing, maintenance schedules and related-asset links are writes; the documents and credentials view is the
@@ -538,20 +538,20 @@ export function AssetBentoLayout({
                 <div id="asset-bento-network-device" className="space-y-1.5 text-sm">
                   <BentoLabelValue
                     id="asset-bento-network-device-type"
-                    label={t('assetForm.fields.deviceType', { defaultValue: 'Device Type' })}
+                    label={t('assetForm.fields.deviceType', { defaultValue: 'Device type' })}
                     value={networkDevice.device_type
                       ? t(`assetDetails.deviceTypes.${networkDevice.device_type}`, { defaultValue: networkDevice.device_type })
                       : undefined}
                   />
                   <BentoLabelValue label={t('assetDetails.fields.managementIp', { defaultValue: 'Management IP' })} value={networkDevice.management_ip || undefined} mono />
-                  <BentoLabelValue label={t('assetDetails.fields.portCount', { defaultValue: 'Port Count' })} value={networkDevice.port_count ?? undefined} />
-                  <BentoLabelValue label={t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware Version' })} value={networkDevice.firmware_version || undefined} />
+                  <BentoLabelValue label={t('assetDetails.fields.portCount', { defaultValue: 'Port count' })} value={networkDevice.port_count ?? undefined} />
+                  <BentoLabelValue label={t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware version' })} value={networkDevice.firmware_version || undefined} />
                   <BentoLabelValue
-                    label={t('assetDetails.fields.powerDraw', { defaultValue: 'Power Draw' })}
+                    label={t('assetDetails.fields.powerDraw', { defaultValue: 'Power draw' })}
                     value={networkDevice.power_draw_watts != null ? `${networkDevice.power_draw_watts} W` : undefined}
                   />
                   <BentoLabelValue
-                    label={t('assetDetails.fields.poeSupport', { defaultValue: 'PoE Support' })}
+                    label={t('assetDetails.fields.poeSupport', { defaultValue: 'PoE support' })}
                     value={networkDevice.supports_poe ? t('common.yes', { defaultValue: 'Yes' }) : t('common.no', { defaultValue: 'No' })}
                   />
                 </div>
@@ -745,7 +745,7 @@ export function AssetBentoLayout({
 
             <BentoTile
               id="asset-bento-related"
-              title={t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related Assets' })}
+              title={t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related assets' })}
               icon={<Network className="h-4 w-4" />}
               action={canUpdate ? (
                 <button id="asset-bento-related-manage" type="button" onClick={() => onFocusChange('related-assets')} className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">
@@ -812,7 +812,7 @@ export function AssetBentoLayout({
                 bare list of links — previously only Related assets had one. */}
             <BentoTile
               id="asset-bento-service"
-              title={t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service History' })}
+              title={t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service history' })}
               icon={<Activity className="h-4 w-4" />}
               action={
                 <button id="asset-bento-service-open" type="button" onClick={() => onFocusChange('service-history')} className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">
@@ -868,7 +868,7 @@ export function AssetBentoLayout({
             {!readOnly && (
             <BentoTile
               id="asset-bento-docs"
-              title={t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & Passwords' })}
+              title={t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & passwords' })}
               icon={<Lock className="h-4 w-4" />}
               action={
                 <button id="asset-bento-docs-open" type="button" onClick={() => onFocusChange('documents-passwords')} className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">

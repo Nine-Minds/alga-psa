@@ -8,7 +8,7 @@ const source = readFileSync(
 
 describe('ContractReports expiration copy wiring', () => {
   it('references renewal decision language alongside expiration language', () => {
-    expect(source).toContain('Contract Expiration and Renewal Decisions');
+    expect(source).toContain('Contract expiration and renewal decisions');
     expect(source).toContain('Track upcoming contract expirations and renewal decision due dates.');
     expect(source).toContain('No upcoming contract expirations or renewal decisions in the near term');
   });

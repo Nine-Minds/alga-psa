@@ -64,7 +64,7 @@
     "custom": "Personalizado"
   },
   "commandPalette": {
-    "title": "Paleta de Comandos",
+    "title": "Paleta de comandos",
     "placeholder": "Navegação e ações de pesquisa",
     "placeholderFulltext": "Pesquise registros, comentários, documentos…",
     "loading": "Procurando…",
@@ -205,11 +205,11 @@
     },
     "dialog": {
       "cancel": {
-        "label": "Caixa de diálogo Cancelar",
+        "label": "Caixa de diálogo cancelar",
         "description": "Feche ou cancele a caixa de diálogo ativa."
       },
       "submit": {
-        "label": "Caixa de diálogo Enviar",
+        "label": "Caixa de diálogo enviar",
         "description": "Envie o formulário de diálogo ativo."
       }
     },

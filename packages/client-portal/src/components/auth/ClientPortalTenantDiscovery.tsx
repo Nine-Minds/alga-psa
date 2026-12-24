@@ -73,7 +73,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
               </div>
             </div>
             <CardTitle className="text-2xl font-bold text-center">
-              {t('auth.tenantDiscovery.sent.title', 'Check Your Email')}
+              {t('auth.tenantDiscovery.sent.title', 'Check your email')}
             </CardTitle>
             <CardDescription className="text-center">
               {t('auth.tenantDiscovery.sent.description', "If an account exists with that email address, we've sent you login links for each organization you have access to.")}
@@ -97,7 +97,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
                 setEmail('');
               }}
             >
-              {t('auth.tenantDiscovery.sent.tryAnother', 'Try Another Email')}
+              {t('auth.tenantDiscovery.sent.tryAnother', 'Try another email')}
             </Button>
           </CardContent>
         </Card>
@@ -111,7 +111,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
       <Card className="max-w-md w-full bg-white shadow-xl">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">
-            {t('auth.tenantDiscovery.title', 'Find Your Organization')}
+            {t('auth.tenantDiscovery.title', 'Find your organization')}
           </CardTitle>
           <CardDescription className="text-center">
             {t('auth.tenantDiscovery.description', "Enter your email address and we'll send you login links for all organizations you have access to.")}
@@ -120,7 +120,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
         <CardContent>
           <form id="tenant-discovery-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="tenant-discovery-email">{t('auth.tenantDiscovery.emailLabel', 'Email Address')}</Label>
+              <Label htmlFor="tenant-discovery-email">{t('auth.tenantDiscovery.emailLabel', 'Email address')}</Label>
               <Input
                 id="tenant-discovery-email"
                 type="email"
@@ -147,7 +147,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
               ) : (
                 <>
                   <Mail className="w-4 h-4 mr-2" />
-                  {t('auth.tenantDiscovery.submit', 'Send Login Links')}
+                  {t('auth.tenantDiscovery.submit', 'Send login links')}
                 </>
               )}
             </Button>
@@ -155,7 +155,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
 
           <div className="mt-6 pt-6 border-t text-center">
             <a href="/auth/msp/signin" className="text-sm text-gray-600 hover:text-indigo-600">
-              {t('auth.mspStaffLogin', 'MSP Staff? Login here →')}
+              {t('auth.mspStaffLogin', 'MSP staff? Login here →')}
             </a>
           </div>
         </CardContent>

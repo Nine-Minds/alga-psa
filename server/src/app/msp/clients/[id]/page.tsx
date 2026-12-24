@@ -71,7 +71,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
   emitTiming('generateMetadata', performance.now() - metaT0);
-  return { title: t('msp.clients.detail.fallbackTitle', { defaultValue: 'Client Details' }) };
+  return { title: t('msp.clients.detail.fallbackTitle', { defaultValue: 'Client details' }) };
 }
 
 const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {

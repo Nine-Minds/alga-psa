@@ -26,6 +26,8 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Monitor, Server, Smartphone, Printer, Network, Boxes } from 'lucide-react';
 import { getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { useAssetStatusLabel } from '../lib/assetStatus';
+import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
+import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
 import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { ContentCard } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -36,8 +38,7 @@ import {
     tabToPanelParam,
 } from './AssetDetailDrawer.types';
 
-/** Asset types with dedicated local icons (mirrors the switch in getAssetTypeIcon). */
-const BUILTIN_ICON_TYPES = new Set(['workstation', 'server', 'mobile_device', 'printer', 'network_device', 'unknown']);
+const hasCustomType = (asset: Asset) => !!asset.asset_type && !isBuiltinAssetTypeSlug(asset.asset_type);
 
 interface AssociatedAssetsProps {
     id: string;
@@ -117,15 +118,6 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
     const isLoading = linkedAssets === undefined && !linkedAssetsError;
     const loadAssociatedAssets = () => revalidateLinkedAssets();
 
-    // The type registry only informs CUSTOM asset-type icons; builtin types
-    // render local icons. Fetch it lazily, and only when a custom-typed asset
-    // is actually on screen — most tickets never pay this request.
-    const needsTypeRegistry = associatedAssets.some((association) => {
-        const type = association.asset?.asset_type;
-        return Boolean(type) && !BUILTIN_ICON_TYPES.has(type as string);
-    });
-    const assetTypeEntries = useAssetTypeRegistry(needsTypeRegistry);
-
     // Multi-select state for asset selection
     const [selectedAssets, setSelectedAssets] = useState<Map<string, SelectedAsset>>(new Map());
     const [defaultRelationshipType, setDefaultRelationshipType] = useState<'affected' | 'related'>('affected');
@@ -137,6 +129,10 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
     const [pageSize] = useState(10);
     const [searchTerm, setSearchTerm] = useState('');
     const [isLoadingAssets, setIsLoadingAssets] = useState(false);
+
+    // Both linked rows and the Add asset dialog need custom names from the registry.
+    const needsTypeRegistry = linkedAssets?.some(hasCustomType) || availableAssets.some(hasCustomType);
+    const assetTypeEntries = useAssetTypeRegistry(needsTypeRegistry);
 
     // Asset detail drawer state
     const [drawerAssetId, setDrawerAssetId] = useState<string | null>(null);
@@ -151,10 +147,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
     const getAssetTypeLabel = (type: string) =>
         t(`associatedAssets.assetTypes.${type}`, {
-            defaultValue: type
-                .split('_')
-                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                .join(' ')
+            defaultValue: resolveAssetTypeLabel(assetTypeEntries, type)
         });
 
     const getRelationshipTypeLabel = (type: string) =>
@@ -471,7 +464,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                 count={associatedAssets.length}
                 addButton={readOnly ? undefined : {
                     id: 'add-asset-button',
-                    label: t('associatedAssets.actions.addAsset', { defaultValue: 'Add Asset' }),
+                    label: t('associatedAssets.actions.addAsset', { defaultValue: 'Add asset' }),
                     onClick: handleOpenDialog
                 }}
             >
@@ -514,7 +507,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 ) : (
                                     <span className="min-w-0 flex-1 text-sm font-medium text-gray-900 truncate">
                                         {t('associatedAssets.empty.unknownAsset', {
-                                            defaultValue: 'Unknown Asset'
+                                            defaultValue: 'Unknown asset'
                                                 })}
                                             </span>
                                         )}
@@ -575,7 +568,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                         {association.asset ? getAssetTypeLabel(association.asset.asset_type) : ''}
                                     </span>
                                     <span className="flex-shrink-0">•</span>
-                                    <span className="min-w-0 truncate capitalize" title={getRelationshipTypeLabel(association.relationship_type)}>
+                                    <span className="min-w-0 truncate" title={getRelationshipTypeLabel(association.relationship_type)}>
                                         {getRelationshipTypeLabel(association.relationship_type)}
                                     </span>
                                 </div>
@@ -616,7 +609,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                     id={`${id}-dialog`}
                     isOpen={isAddDialogOpen}
                     onClose={handleCloseDialog}
-                    title={t('associatedAssets.dialog.title', { defaultValue: 'Add Asset' })}
+                    title={t('associatedAssets.dialog.title', { defaultValue: 'Add asset' })}
                     footer={(
                         <div className="flex justify-end space-x-3">
                             <Button
@@ -632,7 +625,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 disabled={selectedAssets.size === 0}
                             >
                                 {t('associatedAssets.dialog.actions.addAssets', {
-                                    defaultValue: 'Add Assets',
+                                    defaultValue: 'Add assets',
                                     count: selectedAssets.size
                                 })}
                             </Button>
@@ -643,7 +636,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         {/* Search input */}
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">
-                                {t('associatedAssets.dialog.search.label', { defaultValue: 'Search Assets' })}
+                                {t('associatedAssets.dialog.search.label', { defaultValue: 'Search assets' })}
                             </label>
                             <SearchInput
                                 id={`${id}-search`}
@@ -688,7 +681,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                 {t('associatedAssets.table.name', { defaultValue: 'Name' })}
                                             </th>
                                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                {t('associatedAssets.table.assetTag', { defaultValue: 'Asset Tag' })}
+                                                {t('associatedAssets.table.assetTag', { defaultValue: 'Asset tag' })}
                                             </th>
                                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 {t('associatedAssets.table.type', { defaultValue: 'Type' })}
@@ -724,7 +717,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                                     <td className="px-4 py-3 text-gray-600">
                                                         {asset.asset_tag}
                                                     </td>
-                                                    <td className="px-4 py-3 text-gray-600 capitalize">
+                                                    <td className="px-4 py-3 text-gray-600">
                                                         {getAssetTypeLabel(asset.asset_type)}
                                                     </td>
                                                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>

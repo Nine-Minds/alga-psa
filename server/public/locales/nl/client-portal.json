@@ -620,7 +620,7 @@
       "client": "Bedrijf",
       "address": "Adres",
       "city": "Stad",
-      "state": "Staat/Provincie",
+      "state": "Staat/provincie",
       "postalCode": "Postcode",
       "country": "Land",
       "timezone": "Tijdzone",

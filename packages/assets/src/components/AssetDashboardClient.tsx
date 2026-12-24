@@ -187,20 +187,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     {
       value: 'managed',
       label: t('assetDashboardClient.filters.rmmManaged.managed', {
-        defaultValue: 'RMM Managed'
+        defaultValue: 'RMM managed'
       })
     },
     {
       value: 'unmanaged',
       label: t('assetDashboardClient.filters.rmmManaged.unmanaged', {
-        defaultValue: 'Not Managed'
+        defaultValue: 'Not managed'
       })
     }
   ], [t]);
   useRegisterUIComponent({
     id: 'asset-dashboard',
     type: 'container',
-    label: t('assetDashboardClient.reflection.label', { defaultValue: 'Asset Dashboard' })
+    label: t('assetDashboardClient.reflection.label', { defaultValue: 'Asset dashboard' })
   });
 
   const [assets, setAssets] = useState<Asset[]>(initialAssets.assets);
@@ -1079,7 +1079,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
 
   const getAssetTypeLabel = useCallback((type: string) => {
     // Built-ins keep their existing i18n labels; custom slugs resolve to the
-    // registry name; unknown slugs keep the historical title-cased fallback.
+    // registry name; unknown slugs use sentence case.
     if (isBuiltinAssetTypeSlug(type)) {
       return t(`assetDashboardClient.types.${type}`, {
         defaultValue: fallbackAssetTypeLabel(type)
@@ -1729,7 +1729,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     <div className="relative p-6">
       <div className="space-y-6">
           <PageHeader
-            title={t('assetDashboardClient.title', { defaultValue: 'Asset Workspace' })}
+            title={t('assetDashboardClient.title', { defaultValue: 'Asset workspace' })}
             subtitle={t('assetDashboardClient.description', {
               defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
             })}
@@ -1841,7 +1841,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
                           className="mr-2"
                         />
-                        <span className="capitalize">{getAssetStatusLabel(status)}</span>
+                        <span>{getAssetStatusLabel(status)}</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -1952,7 +1952,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
                           className="mr-2"
                         />
-                        <span className="capitalize">{getAssetTypeLabel(type)}</span>
+                        <span>{getAssetTypeLabel(type)}</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -2009,7 +2009,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleColumn(key)}
                           className="mr-2"
                         />
-                        <span className="capitalize">
+                        <span className="inline-block first-letter:uppercase">
                           {t(`assetDashboardClient.columns.${key}`, {
                             defaultValue: key.replace('_', ' ')
                           })}
@@ -2175,7 +2175,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-4" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
               <SummaryTile
                 id="metric-total-assets"
-                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total Assets' })}
+                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
                 helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
                 icon={<Boxes className="h-4 w-4 text-blue-500" />}
                 value={totalAssets}
@@ -2183,7 +2183,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               />
               <SummaryTile
                 id="metric-active-schedules"
-                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active Schedules' })}
+                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
                 helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
                 icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
                 value={maintenanceStats.totalSchedules}
@@ -2191,7 +2191,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               />
               <SummaryTile
                 id="metric-overdue-maintenance"
-                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance Overdue' })}
+                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
                 helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
                 icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
                 value={maintenanceStats.overdueMaintenances}
@@ -2199,7 +2199,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               />
               <SummaryTile
                 id="metric-upcoming-maintenance"
-                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming Maintenance' })}
+                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
                 helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
                 icon={<Clock className="h-4 w-4 text-violet-500" />}
                 value={maintenanceStats.upcomingMaintenances}
@@ -2239,7 +2239,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                 title={selectedAssetIds.length > 0
                   ? t('assetDashboardClient.print.selectedTitle', {
                       count: selectedAssetIds.length,
-                      defaultValue: 'Selected Assets',
+                      defaultValue: 'Selected assets',
                     })
                   : t('assetDashboardClient.print.title', { defaultValue: 'Assets' })}
                 subtitle={t('assetDashboardClient.print.subtitle', {
@@ -2710,7 +2710,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id: ticketDialogAsset.client_id,
               name:
                 ticketDialogAsset.client?.client_name ||
-                t('assetDetailHeader.values.unknownClient', { defaultValue: 'Unknown Client' }),
+                t('assetDetailHeader.values.unknownClient', { defaultValue: 'Unknown client' }),
             }
           : undefined,
         assetId: ticketDialogAsset?.asset_id,

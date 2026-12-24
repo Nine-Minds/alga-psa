@@ -85,7 +85,7 @@ export async function generateMetadata({ params }: TicketDetailsPageProps): Prom
   try {
     const { id } = await params;
     if (!TICKET_ID_PATTERN.test(id)) {
-      return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }) };
+      return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }) };
     }
     const ticket = await getCachedTicket(id);
     if (ticket && 'ticket_number' in ticket) {
@@ -100,7 +100,7 @@ export async function generateMetadata({ params }: TicketDetailsPageProps): Prom
   } catch (error) {
     console.error('[generateMetadata] Failed to fetch ticket title:', error);
   }
-  return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }) };
+  return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }) };
 }
 
 interface TicketDetailsPageProps {

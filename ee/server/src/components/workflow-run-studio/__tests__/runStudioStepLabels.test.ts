@@ -19,7 +19,7 @@ describe('run studio step labels', () => {
     expect(getRunStudioStepLabel(named, t)).toBe('Find Ticket');
     expect(getRunStudioStepLabel(unnamed, t, new Map([['transform.truncate_text', 'Truncate Text']]))).toBe('Truncate Text');
     expect(getRunStudioStepLabel(unnamed, t)).toBe('transform.truncate_text');
-    expect(getRunStudioStepLabel(ifStep, t)).toBe('If Condition');
+    expect(getRunStudioStepLabel(ifStep, t)).toBe('If condition');
   });
 
   it('shows the action id as the subtitle for actions and the type otherwise', () => {

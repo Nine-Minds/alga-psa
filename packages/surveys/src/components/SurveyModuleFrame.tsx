@@ -41,14 +41,14 @@ export default function SurveyModuleFrame({ children }: SurveyModuleFrameProps) 
     <div className="mx-auto flex w-full max-w-6xl flex-col space-y-6 pb-12">
       <div className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-sm">
         <PageHeader
-          title={t('moduleFrame.title', { defaultValue: 'Customer Satisfaction Surveys' })}
+          title={t('moduleFrame.title', { defaultValue: 'Customer satisfaction surveys' })}
           subtitle={t('moduleFrame.description', {
             defaultValue: 'Monitor response quality, analyse satisfaction trends, and follow up on feedback.',
           })}
           actions={
             <div className="hidden items-center rounded-full bg-primary-50 px-4 py-2 text-primary-600 sm:flex">
               <BarChart3 className="mr-2 h-4 w-4" />
-              {t('moduleFrame.badge', { defaultValue: 'Satisfaction Insights' })}
+              {t('moduleFrame.badge', { defaultValue: 'Satisfaction insights' })}
             </div>
           }
         />

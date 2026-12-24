@@ -21,13 +21,15 @@ decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
 | 8 | Sentence case, part 1: the written rule, `tools/i18n/sentence-case.cjs` with a CI check, and the most-used screens converted. | In review |
 | 9 | Sentence case for billing, contracts, invoicing, quotes, inventory and client portal billing. | Implemented |
 | 12 | Copy English labels into code fallbacks and supply missing values. | Implemented |
+| 13 | Sentence case for the remaining screens and a strict check for labels and fallbacks. | Implemented |
 
-Every later card updates this table and lowers the baselines it affects:
+Every later card updates this table, lowers the affected chrome baselines
+and runs the sentence case check.
 
 ```sh
 npm run lint:ui-chrome:baseline
 node tools/i18n/check-chrome-labels.cjs --write-baseline
-node tools/i18n/sentence-case.cjs --write-baseline
+node tools/i18n/sentence-case.cjs --check
 ```
 
 ## Starting totals
@@ -413,8 +415,8 @@ verbs and need no change.
    and menu comparisons for English, update translated assertions, and compare
    keys, placeholders and case-folded text. Generate pseudo-locales from English.
 4. Run `node scripts/validate-translations.cjs`, `node tools/i18n/audit-all.cjs`,
-   `node scripts/find-missing-i18n-keys.cjs` and the i18n self-tests. Review the
-   changes from `--write-baseline`, run `--check`, and record counts by language.
+   `node scripts/find-missing-i18n-keys.cjs` and the i18n self-tests. Run the
+   sentence case check with `--check` and record counts by language.
 
 ## After card 9
 
@@ -661,3 +663,144 @@ count and quote lines get their phase. Draft quotes use `quoteId` in all
 languages. Tax rate creation, contacts CSV reading and task dismissal pass
 the error message. Invoice preview supplies the missing template explanation.
 Client tax settings also display the translated effective source.
+
+## After card 13
+
+“Manage Requests” now reads “Manage requests” and “Asset Tag” reads
+“Asset tag”. The asset list opens with “Asset workspace”. Browser tabs
+follow the same rule as page titles. The four English feature references
+use “AI Assistant”. The greeting still says “Your favorite AI assistant”.
+
+### Title case applied at render time
+
+The schedule legend and entry popup now share the translated work item
+labels. CSS and formatting helpers can bring title case back even when the
+locale check passes. The following places outside card 13 still use
+`capitalize` or capitalise each word in code. Review them on a later card,
+keeping tenant names and exported data intact.
+
+| Area | Places to review |
+|---|---|
+| Time entry | `SelectedWorkItem.tsx:32`, `time-sheet/utils.ts:211` (`formatWorkItemType`), `TimeSheetApproval.tsx:151,399` |
+| Priorities and permissions | `PrioritySettings.tsx:246`, `PermissionsMatrix.tsx:73,575,648,741` |
+| Clients | `ServiceCatalog.tsx:95`, `OverallInteractionsFeed.tsx:371`, `QuickAddInteraction.tsx:992` |
+| Tickets | `TicketEmailNotifications.tsx:99`, `TicketDetails.tsx:4025,4055`, `TicketExternalLinksSection.tsx:85` |
+| Inventory | `PoLandedCostDialog.tsx:232,237` |
+| Projects | `TemplateTasksStep.tsx:602`, `projectTaskExportActions.ts:91` (export) |
+| Billing | `TransformsWorkspace.tsx:1303`, `QuoteExternalSourceLine.tsx:13`, `quoteItemCadence.ts:116`, `QuoteDocumentTemplateEditor.tsx:355`, `documentBindingCatalog.ts:460` |
+| Marketplace billing | `MarketplaceBillingIssueQueueTab.tsx:84`, `marketplace/operationsService.ts:165` |
+| Email log and migration | `EmailLogsClient.tsx:216`, `MigrationRunPanel.tsx:115` |
+| Account and profile settings | `AccountManagement.tsx:887`, `AiUsageSection.tsx:83`, `ConnectSsoClient.tsx:552` |
+| Core chat context | `product-chat/context.tsx:50` (screen names in `msp/core`) |
+
+### Values changed by namespace
+
+These counts compare the locale files with `f8b324f490`. They include the
+[six approved wording changes](./2026-12-23-sentence-case-fallbacks.md#held-for-the-operator-resolved-in-card-13)
+in each language. All other changes to language packs are case only.
+The generated `xx` and `yy` packs follow English.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | de |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `client-portal` | 190 | 0 | 4 | 1 | 5 | 1 | 0 | 13 | 0 | 0 |
+| `client-portal/service-requests` | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `common` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `documents` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `features/appointments` | 31 | 0 | 1 | 1 | 1 | 1 | 0 | 2 | 0 | 0 |
+| `features/documents` | 61 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `metadata` | 133 | 0 | 0 | 0 | 2 | 0 | 0 | 10 | 0 | 0 |
+| `msp/assets` | 249 | 2 | 20 | 17 | 10 | 14 | 6 | 30 | 2 | 2 |
+| `msp/calendar` | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `msp/chat` | 9 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/contacts` | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| `msp/dispatch` | 21 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
+| `msp/hour-blocks` | 2 | 0 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
+| `msp/keyboard-shortcuts` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `msp/knowledge-base` | 41 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 0 |
+| `msp/opportunities` | 3 | 0 | 2 | 1 | 1 | 1 | 1 | 7 | 0 | 0 |
+| `msp/reports` | 63 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/schedule` | 105 | 0 | 1 | 1 | 4 | 2 | 2 | 8 | 0 | 0 |
+| `msp/service-requests` | 72 | 0 | 11 | 11 | 11 | 11 | 1 | 13 | 0 | 0 |
+| `msp/settings` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/surveys` | 49 | 0 | 2 | 2 | 2 | 2 | 2 | 10 | 0 | 0 |
+| `msp/user-activities` | 48 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
+| `msp/workflows` | 223 | 5 | 7 | 8 | 7 | 6 | 7 | 41 | 4 | 2 |
+| **Total** | 1347 | 9 | 52 | 45 | 46 | 42 | 22 | 156 | 9 | 6 |
+
+The check now requires zero findings in every namespace. It checks English
+and eight translations, plus English code defaults, including calendar and
+workflow components under `ee/packages`. The baseline has been removed.
+The four claim and unclaim messages now include the error returned by the
+action. The four shared smart search calls described in card 12 still choose
+a namespace at runtime.
+
+### Capitals kept
+
+[The names list](../../tools/i18n/sentence-case-names.json) records the exact
+keys and spellings for English and each translation.
+
+| Where | Reason |
+|---|---|
+| `documents` under `labels.*` and `time.quantityHours` | The 34 English findings and their translations are printed on customer documents, including invoices, quotes, sales orders and packing slips. The screen namespace `features/documents` follows sentence case. |
+| Document name | “Untitled Document” is saved as an editable name. Its placeholder matches the saved default. |
+| Assets and service request examples | Dell Latitude, MacBook Air, Galaxy, Monterey, Windows Server, Ubuntu Server and NinjaOne Remote are product names. Customer Success is a sample department. |
+| Calendar, schedule and appointments | Microsoft Outlook Calendar, Google Calendar, Teams, Graph, Application Access Policy and OnlineMeetings.ReadWrite.All refer to products, a policy or a permission. References to Providers, Settings, Calendar, Authorize, User hours, Service rules, Verify and Scheduling name controls or sections. |
+| Client portal, assets, dispatch and opportunities | Settings, Documents, Technician dispatch, Create opportunity, Proposed, Mark lost and Opportunities name destinations, controls or a stage. Dana is a person. MSP Admin names a role. |
+| Service requests and surveys | Answer mapping, Publish validation and Add tab name controls. The form builder and survey creation paths save the rating defaults as authored text. Both sets keep “Very Poor”, “Below Average”, “Above Average” and “Very Good”. The example rating list mirrors those values. |
+| Workflows | JSON Schema names the standard. Ada Lovelace and the example roles are names. Delete and Backspace are keys. Workflow control panel, Form builder, Advanced, Try, Catch, Then, Else, Run, Transform and its listed actions, List, Quick ask, Settings and Insert field identify controls or steps. A new sentence follows the issues placeholder. |
+| Other languages | Localised references retain the first word of the named control. Keyboard keys, units such as French “Go”, inflected names, Polish forms of address and Italian “Le” follow local usage. |
+
+### Workflow names outside the locale files
+
+The shared catalog now matches the English labels for the Data store group,
+seven nodes and 18 actions. The designer recognises both the older English
+defaults and the displayed labels when changing an action. It leaves custom
+names alone. No saved workflow is rewritten.
+
+The 147 action names below still appear in title case in search and action
+lists. They have no `designer.actions` label in `msp/workflows`. The runtime
+uses them as saved step names, so changing them requires tracking their old
+defaults too. This card limits that change to actions with translated labels.
+The files are under `shared/workflow/runtime/actions` and its
+`businessOperations` directory.
+
+| Source | Action names kept |
+|---|---|
+| `activities.ts` | Find Activity Group, Add to Activity Group, Remove from Activity Groups |
+| `assets.ts` | Find Tickets for Asset |
+| `clients.ts` | Find Client, Search Clients, Create Client, Edit Client, Archive Client, Delete Client, Duplicate Client, Add Tag to Client, Assign Client to Ticket, Add Note to Client, Add Interaction to Client |
+| `contacts.ts` | Find Contact, Search Contacts, Create Contact, Edit Contact, Deactivate Contact, Delete Contact, Duplicate Contact, Add Tag to Contact, Assign Contact to Ticket, Add Note to Contact, Add Interaction to Contact, Add Contact to Client, Move Contact to Client |
+| `crm.ts` | Create Activity Type, Update Activity Status, Create Quote, Add Quote Item, Create Quote from Template, Find Quotes, Submit Quote for Approval, Convert Quote, Tag CRM Activity, Create Activity Note, Find CRM Activities, Update CRM Activity, Schedule CRM Activity, Send Quote |
+| `email.ts` | Send Email |
+| `inventory.ts` | Get Inventory Availability, Find Inventory Units, Adjust Inventory Stock, Create Purchase Order Draft |
+| `notifications.ts` | Send In-App Notification |
+| `opportunities.ts` | Create Opportunity, Generate Opportunity Suggestions, Find Opportunities, Update Opportunity, Set Opportunity Next Action |
+| `projects.ts` | Create Project Task, Find Project, Search Projects, Find Project Phase, Search Project Phases, Find Project Task, Search Project Tasks, Update Project, Update Project Phase, Update Project Task, Move Project Task, Assign Project Task, Duplicate Project Task, Delete Project Task, Delete Project Phase, Delete Project, Link Ticket to Project Task, Add Tag to Project, Add Tag to Project Task |
+| `scheduling.ts` | Assign User (Schedule Entry), Create Schedule Entry, Find Schedule Entry, Search Schedule Entries, Reschedule Entry, Reassign Entry, Cancel Entry, Complete Entry |
+| `tags.ts` | Add Tags, Remove Tags |
+| `tickets.ts` | Create Ticket, Add Ticket Comment, Update Ticket Fields, Assign Ticket, Close Ticket, Link Ticket Entity, Find Ticket Linked Entities, Add Ticket Attachment, Find Ticket |
+| `time.ts` | Create Time Entry, Summarize Time Entries, Find Time Billing Blockers, Validate Time Entries, Submit Time Sheet, Approve Time Sheet, Request Time Sheet Changes, Reverse Time Sheet Approval, Add Time Sheet Comment, Find or Create Time Sheet, Get Time Sheet, Find Time Sheets, Set Time Entry Approval Status, Request Time Entry Changes, Get Time Entry, Find Time Entries, Update Time Entry, Delete Time Entry |
+| `registerEmailWorkflowActions.ts` | Parse Email Reply, Find Ticket by Reply Token, Find Ticket by Thread, Resolve Existing Ticket, Find Contact by Email, Resolve Ticket Defaults, Resolve Ticket Context, Create Ticket from Email, Create Ticket + Initial Comment, Create Comment from Email, Create Comment from Parsed Email, Process Email Attachment, Process Email Attachments (Batch), Convert HTML to Blocks, Create Human Task (Email Failure), Send Ticket Acknowledgement, Create Client from Email, Get Client by ID, Create or Find Contact, Save Email-Client Association |
+| `registerTransformActions.ts` | Compose Text, Regex Match, Regex Extract, Regex Replace, Truncate Text, Concat Text, Replace Text, Split Text, Join Text, Lowercase Text, Uppercase Text, Trim Text, Coalesce Value, Build Object, Pick Fields, Rename Fields, Append Array, Build Array |
+
+### German labels for human review
+
+Only the six approved wording changes were translated. Review the following
+capitalisation separately. German nouns and nominalised verbs keep capitals.
+
+| Namespace and key | Text to review |
+|---|---|
+| `msp/assets:assetDashboardClient.filters.rmmManaged.managed` | RMM Verwaltet |
+| `msp/assets:assetMetricsBanner.securityStatuses.missingPatches` | {{count}} Fehlende Patches |
+| `msp/assets:assetMetricsBanner.openTickets.active` | [{{count}} Aktiv] |
+| `msp/assets:securityPatchingPanel.patchStatus.missingPatches` | - {{count}} Kritisch OS Patches fehlen. |
+| `msp/service-requests:editor.execution.itilImpact` and `itilUrgency`, options 2 and 4 | Mittel-Hoch and Mittel-Niedrig |
+| `itilImpact`, options 1, 2, 4 and 5, and `itilUrgency`, option 4 | Check Kritische, Wichtige, Minimale, Keine and Geringfügige inside the parentheses. |
+| `msp/schedule:availabilitySettings.exceptions.form.user.label` and `features/appointments:step1.ticketLabel` | Check Optional inside the parentheses. |
+| `msp/workflows:schedules.dialog.fields.nonBusinessDaysOnly` | Confirm the compound noun in “Nur Nicht-Werktage”. |
+
+### Wording for human review
+
+Portuguese still refers to Tanium as “Tânio” in the asset vitals panel and
+Teams as “Equipes” in the tab title. The portal sign-in link reads “Acesse o
+portal entrar”. These translations need a wording review separate from casing.

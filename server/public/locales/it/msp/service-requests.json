@@ -171,7 +171,7 @@
         "urgencyPlaceholder": "Seleziona urgenza",
         "priorityCalculated": "Priorità (calcolata)",
         "selectImpactAndUrgency": "Seleziona impatto e urgenza",
-        "priorityFormula": "{{label}} (Impatto {{impact}} x Urgenza {{urgency}})",
+        "priorityFormula": "{{label}} (impatto {{impact}} x urgenza {{urgency}})",
         "ticketSubject": "Oggetto del ticket",
         "ticketSubjectHelp": "Le risposte vengono inserite quando la richiesta viene inviata. Lasciare vuoto per usare la prima risposta.",
         "insertField": "Inserisci campo",
@@ -292,18 +292,18 @@
         "visibilityProvider": "Provider di visibilità"
       },
       "itilImpact": {
-        "1": "1 - Alto (Funzione aziendale critica compromessa)",
-        "2": "2 - Medio-Alto (Funzione importante compromessa)",
-        "3": "3 - Medio (Funzione minore compromessa)",
-        "4": "4 - Medio-Basso (Impatto minimo)",
-        "5": "5 - Basso (Nessun impatto sul business)"
+        "1": "1 - Alto (funzione aziendale critica compromessa)",
+        "2": "2 - Medio-alto (funzione importante compromessa)",
+        "3": "3 - Medio (funzione minore compromessa)",
+        "4": "4 - Medio-basso (impatto minimo)",
+        "5": "5 - Basso (nessun impatto sul business)"
       },
       "itilUrgency": {
-        "1": "1 - Alta (Il lavoro non può proseguire)",
-        "2": "2 - Medio-Alta (Lavoro gravemente compromesso)",
-        "3": "3 - Media (Il lavoro prosegue con limitazioni)",
-        "4": "4 - Medio-Bassa (Lieve disagio)",
-        "5": "5 - Bassa (Il lavoro prosegue normalmente)"
+        "1": "1 - Alta (il lavoro non può proseguire)",
+        "2": "2 - Medio-alta (lavoro gravemente compromesso)",
+        "3": "3 - Media (il lavoro prosegue con limitazioni)",
+        "4": "4 - Medio-bassa (lieve disagio)",
+        "5": "5 - Bassa (il lavoro prosegue normalmente)"
       }
     },
     "publishSection": {

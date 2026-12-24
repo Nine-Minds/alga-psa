@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssetTypeRegistryEntry } from '@alga-psa/types';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { fallbackAssetTypeLabel } from '../../lib/assetTypeDisplay';
 import { getAssetTypes } from '../../actions/assetTypeRegistryActions';
 import {
   getErrorMessage,
@@ -20,15 +21,8 @@ const BUILTIN_TYPE_SLUGS = [
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
-function defaultBuiltinLabel(slug: string): string {
-  return slug
-    .split('_')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
 export function builtinAssetTypeLabel(t: TranslateFn, slug: string): string {
-  return t(`quickAddAsset.assetTypes.${slug}`, { defaultValue: defaultBuiltinLabel(slug) });
+  return t(`quickAddAsset.assetTypes.${slug}`, { defaultValue: fallbackAssetTypeLabel(slug) });
 }
 
 /** F308: fetches the tenant asset-type registry once per mount (when enabled). */

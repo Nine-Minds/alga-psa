@@ -1131,13 +1131,13 @@ describe('InputMappingEditor picker-backed fields', () => {
     });
 
     expect(screen.getByTestId('mapping-step-missing-scope-contact_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Client first to load contact options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load contact options.')).toBeVisible();
     expect(screen.getByTestId('mapping-step-missing-scope-location_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Client first to load location options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load location options.')).toBeVisible();
     expect(screen.getByTestId('mapping-step-missing-scope-category_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Board first to load category options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed board first to load category options.')).toBeVisible();
     expect(screen.getByTestId('mapping-step-missing-scope-subcategory_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Board first to load subcategory options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed board first to load subcategory options.')).toBeVisible();
   });
 
   it('loads ticket status options from a fixed ticket context when the picker depends on ticket_id', async () => {
@@ -1242,9 +1242,9 @@ describe('InputMappingEditor picker-backed fields', () => {
     expect(screen.getByTestId('mapping-step-project-picker-dependencies-phase_id-literal-picker')).toBeDisabled();
     expect(screen.getByTestId('mapping-step-project-picker-dependencies-task_id-literal-picker')).toBeDisabled();
     expect(screen.getByTestId('mapping-step-project-picker-dependencies-status_mapping_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Project first to load phase options.')).toBeVisible();
-    expect(screen.getByText('Choose a fixed Project first to load task options.')).toBeVisible();
-    expect(screen.getByText('Choose a fixed Project first to load status options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed project first to load phase options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed project first to load task options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed project first to load status options.')).toBeVisible();
   });
 
   it('T210/T211/T212/T213/T218/T219/T312: dynamic upstream references keep dependent fixed pickers disabled while still allowing a switch back to Reference mode', async () => {
@@ -1300,8 +1300,8 @@ describe('InputMappingEditor picker-backed fields', () => {
 
     expect(screen.getByTestId('mapping-step-dynamic-client-scope-contact_id-literal-picker')).toBeDisabled();
     expect(screen.getByTestId('mapping-step-dynamic-client-scope-location_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Client first to load contact options.')).toBeVisible();
-    expect(screen.getByText('Choose a fixed Client first to load location options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load contact options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load location options.')).toBeVisible();
 
     await act(async () => {
       fireEvent.change(screen.getByTestId('mapping-step-dynamic-client-scope-contact_id-value-source'), {
@@ -1347,7 +1347,7 @@ describe('InputMappingEditor picker-backed fields', () => {
     });
 
     expect(screen.getByTestId('mapping-step-dynamic-board-scope-category_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Board first to load category options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed board first to load category options.')).toBeVisible();
 
     cleanup();
 
@@ -1395,7 +1395,7 @@ describe('InputMappingEditor picker-backed fields', () => {
     expect(
       screen.getByTestId('mapping-step-dynamic-category-scope-subcategory_id-literal-picker')
     ).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Category first to load subcategory options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed category first to load subcategory options.')).toBeVisible();
   });
 
   it('T215: invalid dependent selections clear when an upstream fixed picker value changes scope', async () => {

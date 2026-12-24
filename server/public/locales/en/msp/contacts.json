@@ -303,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Phone numbers",
-    "description": "Phone number editor with type management, validation, defaults, and extension support",
+    "description": "Add one or more phone numbers and choose exactly one default.",
     "actions": {
       "addPhone": "Add phone"
     },
@@ -354,7 +354,7 @@
     "boardCount_one": "{{count}} board",
     "boardCount_other": "{{count}} boards",
     "title": "Portal access",
-    "description": "Client portal access management for a contact, including invitations and role updates",
+    "description": "Manage client portal access and permissions for this contact",
     "loadingDescription": "Loading portal information...",
     "information": "Invitation emails will be sent from your organization's email system. Replies will go to your client's default location email address.",
     "activeAccess": "Portal access active",

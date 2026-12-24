@@ -439,7 +439,7 @@
     },
     "serviceRules": {
       "serviceSelect": {
-        "label": "Selecteer Service om te configureren",
+        "label": "Selecteer service om te configureren",
         "placeholder": "Selecteer een service om te configureren"
       },
       "editor": {
@@ -508,7 +508,7 @@
       "form": {
         "title": "Uitzondering toevoegen",
         "date": {
-          "label": "Selecteer Datum"
+          "label": "Selecteer datum"
         },
         "user": {
           "label": "Gebruiker (optioneel - laat leeg voor het hele bedrijf)",

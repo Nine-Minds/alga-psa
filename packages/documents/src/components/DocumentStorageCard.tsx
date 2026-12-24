@@ -631,7 +631,7 @@ function DocumentStorageCardComponent({
     };
 
     return (<>
-        <ReflectionContainer id={id} label={`Document Card - ${document.document_name}`}>
+        <ReflectionContainer id={id} label={`Document card - ${document.document_name}`}>
             <div
                 ref={cardRef}
                 className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''

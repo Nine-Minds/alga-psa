@@ -339,7 +339,7 @@
         "rating": "Note",
         "comment": "Commentaire",
         "ticket": "Ticket",
-        "subject": "Ticket / Projet"
+        "subject": "Ticket / projet"
       },
       "fallbacks": {
         "unknownClient": "Client inconnu",
@@ -477,7 +477,7 @@
       "technician": "Technicien",
       "submitted": "Soumis le",
       "comment": "Commentaire",
-      "subject": "Ticket / Projet",
+      "subject": "Ticket / projet",
       "answers": "Réponses"
     },
     "metrics": {
