@@ -12,10 +12,11 @@
 import type { Knex } from 'knex';
 import type { IProject, IProjectPhase, IProjectStatusMapping, IProjectTask, IStatus, IStandardStatus, ItemType } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+import { deleteProjectTasks, type ProjectTaskActor } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 
 /**
  * Every physical `projects` column a masked row emits. `tenant`, `project_id` (identifiers: hiding one drops the
@@ -38,6 +39,8 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
 ): Knex.QueryBuilder<Row, any[]> {
   return tenantDb(conn, tenant).table<Row>(table) as Knex.QueryBuilder<Row, any[]>;
 }
+
+const timeEntries = (count: number): string => `${count} time ${count === 1 ? 'entry exists' : 'entries exist'}`;
 
 /**
  * Stable semantic identity of a status mapping. Standard mappings are keyed by
@@ -437,130 +440,51 @@ const ProjectModel = {
 
   /**
    * Delete a project.
-   * Note: This performs cascading deletes of phases, tasks, and related entities.
+   * Note: This performs cascading deletes of phases, tasks, and related entities. Each task's deletion is announced.
    */
   delete: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    projectId: string
+    projectId: string,
+    actor: ProjectTaskActor = null,
   ): Promise<void> => {
     if (!tenant) {
       throw new Error('Tenant context is required for deleting project');
     }
 
-    const isTransaction = (knexOrTrx as any).isTransaction || false;
-    const trx = isTransaction ? knexOrTrx as Knex.Transaction : await knexOrTrx.transaction();
-
     try {
-      // First, get all phases for this project
-      const phases = await tenantScopedTable(trx, 'project_phases', tenant)
-        .where('project_id', projectId)
-        .select('phase_id') as Array<{ phase_id: string }>;
-
-      const phaseIds = phases.map((phase): string => phase.phase_id);
-
-      // Build subquery for task IDs in this project's phases
-      const taskIdsSubquery = tenantScopedTable(trx, 'project_tasks', tenant)
-        .select('task_id')
-        .whereIn('phase_id', phaseIds);
-
-      // Check for time entries linked to tasks in this project
-      if (phaseIds.length > 0) {
-        const timeEntriesCount = await tenantScopedTable(trx, 'time_entries', tenant)
-          .whereIn('work_item_id', taskIdsSubquery)
-          .andWhere('work_item_type', 'project_task')
-          .count('* as count')
-          .first();
-
-        if (timeEntriesCount && Number(timeEntriesCount.count) > 0) {
-          throw new Error(
-            `Cannot delete project: ${timeEntriesCount.count} time ${Number(timeEntriesCount.count) === 1 ? 'entry exists' : 'entries exist'} for tasks in this project.`
-          );
-        }
-      }
-
-      // C6: return every staging claim of the project before its tasks go (task FKs are NO ACTION)
-      await releaseStagingForProject(trx, tenant, projectId, null);
-
-      // Delete task dependencies (both predecessor and successor references)
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-          .where(function() {
-            this.whereIn('predecessor_task_id', taskIdsSubquery)
-              .orWhereIn('successor_task_id', taskIdsSubquery);
-          })
-          .del();
-      }
-
-      // Delete task comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
-      if (phaseIds.length > 0) {
-        const commentIdsSubquery = tenantScopedTable(trx, 'project_task_comments', tenant)
-          .select('task_comment_id')
-          .whereIn('task_id', taskIdsSubquery);
-        await tenantScopedTable(trx, 'project_task_comment_reactions', tenant)
-          .whereIn('task_comment_id', commentIdsSubquery)
-          .del();
-      }
-
-      // Delete task comments
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'project_task_comments', tenant)
-          .whereIn('task_id', taskIdsSubquery)
-          .del();
-      }
-
-      // Delete task resources (additional assignees)
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'task_resources', tenant)
-          .whereIn('task_id', taskIdsSubquery)
-          .del();
-      }
-
-      // Delete checklist items for all tasks in all phases
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'task_checklist_items', tenant)
-          .whereIn('task_id', taskIdsSubquery)
-          .del();
-      }
-
-      // Delete all tasks in all phases
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'project_tasks', tenant)
+      await withTransaction(knexOrTrx, async (trx) => {
+        const phaseIds = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where('project_id', projectId)
+          .pluck('phase_id') as string[];
+        const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
           .whereIn('phase_id', phaseIds)
+          .pluck('task_id') as string[];
+
+        // C6: return every staging claim of the project before its tasks go (task FKs are NO ACTION)
+        await releaseStagingForProject(trx, tenant, projectId, actor?.userId ?? null);
+        await deleteProjectTasks(trx, tenant, actor, taskIds, {
+          timeEntriesMessage: (count) => `Cannot delete project: ${timeEntries(count)} for tasks in this project.`,
+        });
+
+        await tenantScopedTable(trx, 'project_ticket_links', tenant)
+          .where('project_id', projectId)
           .del();
-      }
+        await tenantScopedTable(trx, 'project_phases', tenant)
+          .where('project_id', projectId)
+          .del();
+        await tenantScopedTable(trx, 'project_status_mappings', tenant)
+          .where('project_id', projectId)
+          .del();
+        const deleted = await tenantScopedTable(trx, 'projects', tenant)
+          .where('project_id', projectId)
+          .del();
 
-      // Delete project ticket links
-      await tenantScopedTable(trx, 'project_ticket_links', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      // Delete all phases
-      await tenantScopedTable(trx, 'project_phases', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      // Delete project status mappings
-      await tenantScopedTable(trx, 'project_status_mappings', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      // Finally, delete the project
-      const deleted = await tenantScopedTable(trx, 'projects', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      if (deleted === 0) {
-        throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
-      }
-
-      if (!isTransaction) {
-        await trx.commit();
-      }
+        if (deleted === 0) {
+          throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
+        }
+      });
     } catch (error) {
-      if (!isTransaction) {
-        await trx.rollback();
-      }
       console.error('Error deleting project:', error);
       throw error;
     }
@@ -676,97 +600,38 @@ const ProjectModel = {
   },
 
   /**
-   * Delete a project phase.
+   * Delete a project phase with its tasks. Each task's deletion is announced.
    */
   deletePhase: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    phaseId: string
+    phaseId: string,
+    actor: ProjectTaskActor = null,
   ): Promise<void> => {
     if (!tenant) {
       throw new Error('Tenant context is required for deleting project phase');
     }
 
-    const isTransaction = (knexOrTrx as any).isTransaction || false;
-    const trx = isTransaction ? knexOrTrx as Knex.Transaction : await knexOrTrx.transaction();
-
     try {
-      // Build subquery for task IDs in this phase
-      const taskIdsSubquery = tenantScopedTable(trx, 'project_tasks', tenant)
-        .select('task_id')
-        .where('phase_id', phaseId);
+      await withTransaction(knexOrTrx, async (trx) => {
+        const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
+          .where('phase_id', phaseId)
+          .pluck('task_id') as string[];
+        await deleteProjectTasks(trx, tenant, actor, taskIds, {
+          timeEntriesMessage: (count) => `Cannot delete phase: ${timeEntries(count)} for tasks in this phase.`,
+          // C6: release staging claims on the phase's tasks (installed lines/boxes are detached)
+          beforeDelete: (ids) => releaseStagingForTasks(trx, tenant, ids, actor?.userId ?? null),
+        });
 
-      // Check for time entries linked to tasks in this phase
-      const timeEntriesCount = await tenantScopedTable(trx, 'time_entries', tenant)
-        .whereIn('work_item_id', taskIdsSubquery)
-        .andWhere('work_item_type', 'project_task')
-        .count('* as count')
-        .first();
+        const deleted = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where('phase_id', phaseId)
+          .del();
 
-      if (timeEntriesCount && Number(timeEntriesCount.count) > 0) {
-        throw new Error(
-          `Cannot delete phase: ${timeEntriesCount.count} time ${Number(timeEntriesCount.count) === 1 ? 'entry exists' : 'entries exist'} for tasks in this phase.`
-        );
-      }
-
-      // C6: release staging claims on the phase's tasks (installed lines/boxes are detached)
-      const phaseTaskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where('phase_id', phaseId)
-        .pluck('task_id') as string[];
-      await releaseStagingForTasks(trx, tenant, phaseTaskIds, null);
-
-      // Delete task dependencies (both predecessor and successor references)
-      await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-        .where(function() {
-          this.whereIn('predecessor_task_id', taskIdsSubquery)
-            .orWhereIn('successor_task_id', taskIdsSubquery);
-        })
-        .del();
-
-      // Delete task comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
-      const commentIdsSubquery = tenantScopedTable(trx, 'project_task_comments', tenant)
-        .select('task_comment_id')
-        .whereIn('task_id', taskIdsSubquery);
-      await tenantScopedTable(trx, 'project_task_comment_reactions', tenant)
-        .whereIn('task_comment_id', commentIdsSubquery)
-        .del();
-
-      // Delete task comments
-      await tenantScopedTable(trx, 'project_task_comments', tenant)
-        .whereIn('task_id', taskIdsSubquery)
-        .del();
-
-      // Delete task resources (additional assignees)
-      await tenantScopedTable(trx, 'task_resources', tenant)
-        .whereIn('task_id', taskIdsSubquery)
-        .del();
-
-      // Delete all checklist items for tasks in this phase
-      await tenantScopedTable(trx, 'task_checklist_items', tenant)
-        .whereIn('task_id', taskIdsSubquery)
-        .del();
-
-      // Delete all tasks in the phase
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where('phase_id', phaseId)
-        .del();
-
-      // Finally, delete the phase itself
-      const deleted = await tenantScopedTable(trx, 'project_phases', tenant)
-        .where('phase_id', phaseId)
-        .del();
-
-      if (deleted === 0) {
-        throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
-      }
-
-      if (!isTransaction) {
-        await trx.commit();
-      }
+        if (deleted === 0) {
+          throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
+        }
+      });
     } catch (error) {
-      if (!isTransaction) {
-        await trx.rollback();
-      }
       console.error('Error deleting phase:', error);
       throw error;
     }

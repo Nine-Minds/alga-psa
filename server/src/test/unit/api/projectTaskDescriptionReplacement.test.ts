@@ -16,13 +16,17 @@ vi.mock('@alga-psa/db', async original => ({
     const query: any = {
       where: () => query, whereRaw: () => query, whereIn: () => query, orWhereIn: () => query,
       orderBy: () => query, forUpdate: () => query, select: () => query,
-      onConflict: () => query, ignore: () => query,
-      then: (resolve: any) => Promise.resolve(table === 'documents' ? state.documents : []).then(resolve),
+      onConflict: () => query, ignore: () => query, whereNotNull: () => query, pluck: async () => [],
+      then: (resolve: any) => Promise.resolve(table === 'documents' ? state.documents
+        : table === 'project_tasks' ? [{ ...state.task }]
+        : table === 'project_phases' ? [{ phase_id: 'phase', project_id: 'project' }]
+        : table.startsWith('project_status_mappings') ? [{ project_status_mapping_id: 'status', project_id: 'project' }]
+        : []).then(resolve),
       first: async () => table === 'project_tasks' ? { ...state.task }
         : table === 'users' ? { user_id: 'user', tenant: 'tenant', user_type: 'internal' }
         : table === 'project_phases' ? { project_id: 'project', wbs_code: '1' } : undefined,
       insert: (row: any) => {
-        if (table === 'project_tasks') state.task = { task_id: 'task', ...row };
+        if (table === 'project_tasks') state.task = { ...row, task_id: 'task' };
         if (table === 'document_associations') state.associations.push(row);
         return query;
       },
@@ -68,7 +72,7 @@ beforeEach(() => {
   state.associationAllowed.mockReset().mockResolvedValue(true);
   state.associations = [];
   state.documents = [{ document_id: '346fa4f7-46c1-4473-9994-4b715a8b9308', mime_type: 'image/png' }];
-  state.task = { task_id: 'task', ...serializeTaskDescriptions(blocks) };
+  state.task = { task_id: 'task', phase_id: 'phase', ...serializeTaskDescriptions(blocks) };
 });
 
 describe('REST task description replacement', () => {

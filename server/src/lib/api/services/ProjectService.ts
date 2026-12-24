@@ -6,7 +6,6 @@ import { hasApiContextPermission } from '../middleware/apiContextPermission';
  * Handles all project-related database operations for the REST API
  */
 
-import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { billableTicketProjectsQuery } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import { Knex } from 'knex';
 import {
@@ -16,7 +15,6 @@ import {
   listMaterials,
   MaterialValidationError,
   releaseStagingForTask,
-  releaseStagingForTasks,
 } from '@alga-psa/inventory/lib';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, registerAfterCommit, withViaPrincipal } from '@alga-psa/db';
 import { 
@@ -54,22 +52,23 @@ import { createPredicateGuard } from '../controllers/authorizationKernel';
 import { ProjectModel, ProjectTaskModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
-import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { OrderingService } from 'server/src/lib/services/orderingService';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 import {
+  createProjectTask,
+  deleteProjectTasks,
+  ProjectTaskWriteError,
+  updateProjectTask,
+  type NewProjectTask,
+  type ProjectTaskPatch,
+} from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import {
   buildProjectCreatedPayload,
   buildProjectStatusChangedPayload,
   buildProjectUpdatedPayload,
   buildProjectAssignedPayload,
-} from '@alga-psa/workflow-streams';
-import {
-  buildProjectTaskAssignedPayload,
-  buildProjectTaskCompletedPayload,
-  buildProjectTaskCreatedPayload,
-  buildProjectTaskStatusChangedPayload,
 } from '@alga-psa/workflow-streams';
 
 type InternalUpdateProjectTaskData = UpdateProjectTaskData & {
@@ -107,38 +106,6 @@ export interface TicketProjectLink {
   project_is_closed: boolean;
 }
 
-type DeferredTaskEventType =
-  | 'PROJECT_TASK_CREATED'
-  | 'PROJECT_TASK_ASSIGNED'
-  | 'PROJECT_TASK_STATUS_CHANGED'
-  | 'PROJECT_TASK_COMPLETED';
-
-type DeferredWorkflowEvent = {
-  [T in DeferredTaskEventType]: { eventType: T; payload: BuiltWorkflowPayload<T> };
-}[DeferredTaskEventType];
-
-// LEVERAGE: friction correlated-event-payload — BuiltWorkflowPayload<T> is contravariant, so a union of
-// {eventType, payload} pairs cannot be passed to the generic publishWorkflowEvent without narrowing per case.
-async function publishDeferredWorkflowEvent(
-  event: DeferredWorkflowEvent,
-  ctx: Parameters<typeof publishWorkflowEvent>[0]['ctx'],
-): Promise<void> {
-  switch (event.eventType) {
-    case 'PROJECT_TASK_CREATED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-    case 'PROJECT_TASK_ASSIGNED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-    case 'PROJECT_TASK_STATUS_CHANGED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-    case 'PROJECT_TASK_COMPLETED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-  }
-}
-
 /** Hierarchy and `service_catalog` aliases used by `getTaskById`'s service fallback. */
 const TASK_SERVICE_ALIASES = { task: 'project_tasks', phase: 'project_phases', project: 'projects' };
 const TASK_SERVICE_CATALOG_ALIASES = { task: 'task_service', phase: 'phase_service', project: 'project_service' };
@@ -156,47 +123,18 @@ function normalizeProjectMaterial<T extends { rate?: unknown }>(material: T): T 
   return { ...material, rate: Number(material.rate) };
 }
 
-async function resolveUserName(
-  trx: Knex.Transaction,
-  tenant: string,
-  userId: string | undefined
-): Promise<string | undefined> {
-  if (!userId) return undefined;
-  const user = await scopedTable<{ first_name: string; last_name: string }>(trx, tenant, 'users')
-    .where({ user_id: userId, is_inactive: false })
-    .select('first_name', 'last_name')
-    .first<{ first_name: string; last_name: string }>();
-  if (user?.first_name && user?.last_name) {
-    return `${user.first_name} ${user.last_name}`;
+/** The shared write core's refusals as REST errors. */
+async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof ProjectTaskWriteError) {
+      if (error.code === 'has_time_entries') throw new ConflictError(error.message);
+      if (error.code === 'status_not_in_phase') throw new ValidationError(error.message);
+      throw new NotFoundError(error.code === 'phase_not_found' ? 'Project phase not found' : 'Project task not found');
+    }
+    throw error;
   }
-  return undefined;
-}
-
-async function resolveProjectStatusInfo(
-  trx: Knex.Transaction,
-  tenant: string,
-  projectStatusMappingId: string
-): Promise<{ status: string; isClosed: boolean }> {
-  const db = tenantDb(trx, tenant);
-  const query = db.table('project_status_mappings as psm');
-  db.tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-  db.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-
-  const row = await query
-    .where({ 'psm.project_status_mapping_id': projectStatusMappingId })
-    .select(
-      trx.raw(
-        'COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as status_name'
-      ),
-      trx.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed')
-    )
-    .first<{ status_name: string; is_closed: boolean }>();
-
-  if (!row) {
-    return { status: projectStatusMappingId, isClosed: false };
-  }
-
-  return { status: row.status_name, isClosed: Boolean(row.is_closed) };
 }
 
 export class ProjectService extends BaseService<IProject> {
@@ -603,7 +541,7 @@ export class ProjectService extends BaseService<IProject> {
         await db.table('project_ticket_links').where({ project_id: id }).delete();
         await db.table('email_reply_tokens').where({ project_id: id }).delete();
         await db.table('user_preferences').where({ setting_name: projectKanbanHiddenStatusesKey(id) }).delete();
-        await ProjectModel.delete(deleteTrx, tenant, id);
+        await ProjectModel.delete(deleteTrx, tenant, id, { userId: context.userId });
       });
       if (!result.deleted) {
         throw new ConflictError(result.message ?? 'Project has blocking dependencies', { dependencies: result.dependencies });
@@ -716,20 +654,15 @@ export class ProjectService extends BaseService<IProject> {
   async deletePhase(phaseId: string, context: ServiceContext): Promise<void> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
-        // C6: tasks in the phase may carry staging claims/boxes; release them before the delete.
-        const taskIds = await scopedTable(trx, context.tenant, 'project_tasks')
+      await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const phase = await scopedTable(trx, context.tenant, 'project_phases')
           .where({ phase_id: phaseId })
-          .pluck('task_id');
-        await releaseStagingForTasks(trx, context.tenant, taskIds, context.userId ?? null);
-        return scopedTable(trx, context.tenant, 'project_phases')
-          .where({ phase_id: phaseId })
-          .del();
-      });
-  
-      if (result === 0) {
-        throw new NotFoundError('Project phase not found');
-      }
+          .first('phase_id');
+        if (!phase) {
+          throw new NotFoundError('Project phase not found');
+        }
+        await ProjectModel.deletePhase(trx, context.tenant, phaseId, { userId: context.userId });
+      }));
     }
 
 
@@ -882,7 +815,7 @@ export class ProjectService extends BaseService<IProject> {
   async createTask(phaseId: string, data: CreateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
+      return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
         const db = tenantDb(trx, context.tenant);
         const phase = await db.table('project_phases')
           .where({ phase_id: phaseId })
@@ -914,247 +847,58 @@ export class ProjectService extends BaseService<IProject> {
           throw new ValidationError('Task status is not in the selected phase\'s status scope');
         }
   
-        const tasks = await db.table('project_tasks')
-          .where({ phase_id: phaseId });
-  
-        // Generate WBS code
-        const taskNumbers = tasks
-          .map(task => {
-            const parts = task.wbs_code.split('.');
-            return parseInt(parts[parts.length - 1]);
-          })
-          .filter(num => !isNaN(num));
-  
-        const maxTaskNumber = taskNumbers.length > 0 ? Math.max(...taskNumbers) : 0;
-        const newWbsCode = `${phase.wbs_code}.${maxTaskNumber + 1}`;
-  
-        // Generate order key
-        let orderKey: string;
-        if (tasks.length === 0) {
-          orderKey = OrderingService.generateKeyForPosition(null, null);
-        } else {
-          const sortedTasks = [...tasks].sort((a, b) => {
-            if (a.order_key && b.order_key) {
-              return a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0;
-            }
-            return 0;
-          });
-          const lastTask = sortedTasks[sortedTasks.length - 1];
-          orderKey = OrderingService.generateKeyForPosition(lastTask.order_key || null, null);
-        }
-  
-        const taskData = {
-          ...data,
-          actual_hours: 0,
-          phase_id: phaseId,
-          wbs_code: newWbsCode,
-          order_key: orderKey,
-          tenant: context.tenant,
-          created_at: new Date(),
-          updated_at: new Date()
-        };
-  
-        // Human-work guard: a task's assignee must be an active internal user.
-        await assertHumanWorkAssignee(trx, context.tenant, [(taskData as { assigned_to?: string | null }).assigned_to], { kind: 'project_phase', phaseId });
-
-        const [task] = await db.table('project_tasks')
-          .insert(withViaPrincipal(context, taskData, 'created_via_principal_id'))
-          .returning('*');
-
-        const occurredAt = task.created_at instanceof Date ? task.created_at : new Date();
-        const ctx = {
-          tenantId: context.tenant,
-          occurredAt,
-          actor: { actorType: 'USER' as const, actorUserId: context.userId },
-        };
-
-        const statusInfo = await resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id);
-
+        // The WBS code is always generated.
+        const { wbs_code: _wbsCode, ...taskData } = data;
+        const task = await createProjectTask(trx, context.tenant, { userId: context.userId }, {
+          phaseId,
+          data: withViaPrincipal(context, taskData, 'created_via_principal_id') as unknown as NewProjectTask,
+        }) as IProjectTask;
         await this.associateTaskDescriptionImages(trx, context, task);
-
-        const workflowEvents: DeferredWorkflowEvent[] = [
-          {
-            eventType: 'PROJECT_TASK_CREATED',
-            payload: buildProjectTaskCreatedPayload({
-              projectId: phase.project_id,
-              taskId: task.task_id,
-              title: task.task_name,
-              dueDate: task.due_date,
-              status: statusInfo.status,
-              createdByUserId: context.userId,
-              createdAt: occurredAt,
-            }),
-          },
-        ];
-
-        if (task.assigned_to) {
-          const assignedByName = await resolveUserName(trx, context.tenant, context.userId);
-          workflowEvents.push({
-            eventType: 'PROJECT_TASK_ASSIGNED',
-            payload: buildProjectTaskAssignedPayload({
-              projectId: phase.project_id,
-              taskId: task.task_id,
-              assignedToId: task.assigned_to,
-              assignedToType: 'user',
-              assignedByUserId: context.userId,
-              assignedByName,
-              assignedAt: occurredAt,
-            }),
-          });
-        }
-
-        const mutation = { task, ctx, workflowEvents };
-        registerAfterCommit(trx, async () => {
-          for (const event of mutation.workflowEvents) {
-            await publishDeferredWorkflowEvent(event, mutation.ctx);
-          }
-        }, `PROJECT_TASK_EVENTS tenant=${context.tenant} task=${task.task_id}`);
-        return mutation;
-      });
-
-      return result.task as IProjectTask;
+        return task;
+      }));
     }
 
 
   async updateTask(taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
-        const db = tenantDb(trx, context.tenant);
-        const beforeTask = await db.table('project_tasks')
-          .where({ task_id: taskId })
-          .first();
-
-        if (!beforeTask) {
-          throw new NotFoundError('Project task not found');
-        }
-
-        const { actual_hours: _derivedActualHours, ...writableData } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
-        const updateData = {
-          ...writableData,
-          updated_at: new Date()
-        };
+      return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const { actual_hours: _derivedActualHours, ...patch } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
         // REST supplies Markdown and clears the internal editor field. Preserve
         // the richer representation when the projection itself did not change.
-        if (writableData.description !== undefined && writableData.description === beforeTask.description) {
-          updateData.description_rich_text = beforeTask.description_rich_text;
-        }
-  
-        // Human-work guard: only when this write changes assigned_to (legacy references untouched).
-        const requestedAssignee = (updateData as { assigned_to?: string | null }).assigned_to;
-        if (requestedAssignee && requestedAssignee !== beforeTask.assigned_to) {
-          await assertHumanWorkAssignee(trx, context.tenant, [requestedAssignee], { kind: 'project_task', taskId });
+        if (patch.description !== undefined) {
+          const stored = await scopedTable(trx, context.tenant, 'project_tasks')
+            .where({ task_id: taskId })
+            .forUpdate()
+            .first('description');
+          if (stored && stored.description === patch.description) delete patch.description_rich_text;
         }
 
-        const [task] = await db.table('project_tasks')
-          .where({ task_id: taskId })
-          .update(updateData)
-          .returning('*');
-  
-        if (!task) {
-          throw new NotFoundError('Project task not found');
+        const { before, task } = await updateProjectTask(trx, context.tenant, { userId: context.userId }, {
+          taskId,
+          patch: patch as ProjectTaskPatch,
+        }) as { before: IProjectTask; task: IProjectTask };
+        if (patch.description !== undefined || patch.description_rich_text !== undefined) {
+          await this.associateTaskDescriptionImages(trx, context, task, before);
         }
-
-        if (writableData.description !== undefined || writableData.description_rich_text !== undefined) {
-          await this.associateTaskDescriptionImages(trx, context, task, beforeTask);
-        }
-
-        const phase = await db.table('project_phases')
-          .where({ phase_id: task.phase_id })
-          .select('project_id')
-          .first<{ project_id: string }>();
-
-        const workflowEvents: DeferredWorkflowEvent[] = [];
-        let ctx: {
-          tenantId: string;
-          occurredAt: Date;
-          actor: { actorType: 'USER'; actorUserId: string };
-        } | null = null;
-
-        if (phase) {
-          const occurredAt = task.updated_at instanceof Date ? task.updated_at : new Date();
-          ctx = {
-            tenantId: context.tenant,
-            occurredAt,
-            actor: { actorType: 'USER' as const, actorUserId: context.userId },
-          };
-
-          if (beforeTask.assigned_to !== task.assigned_to && task.assigned_to) {
-            const assignedByName = await resolveUserName(trx, context.tenant, context.userId);
-            workflowEvents.push({
-              eventType: 'PROJECT_TASK_ASSIGNED',
-              payload: buildProjectTaskAssignedPayload({
-                projectId: phase.project_id,
-                taskId: task.task_id,
-                assignedToId: task.assigned_to,
-                assignedToType: 'user',
-                assignedByUserId: context.userId,
-                assignedByName,
-                assignedAt: occurredAt,
-              }),
-            });
-          }
-
-          if (beforeTask.project_status_mapping_id !== task.project_status_mapping_id) {
-            const [beforeStatus, afterStatus] = await Promise.all([
-              resolveProjectStatusInfo(trx, context.tenant, beforeTask.project_status_mapping_id),
-              resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id),
-            ]);
-
-            workflowEvents.push({
-              eventType: 'PROJECT_TASK_STATUS_CHANGED',
-              payload: buildProjectTaskStatusChangedPayload({
-                projectId: phase.project_id,
-                taskId: task.task_id,
-                previousStatus: beforeStatus.status,
-                newStatus: afterStatus.status,
-                changedAt: occurredAt,
-              }),
-            });
-
-            if (!beforeStatus.isClosed && afterStatus.isClosed) {
-              workflowEvents.push({
-                eventType: 'PROJECT_TASK_COMPLETED',
-                payload: buildProjectTaskCompletedPayload({
-                  projectId: phase.project_id,
-                  taskId: task.task_id,
-                  completedByUserId: context.userId,
-                  completedAt: occurredAt,
-                }),
-              });
-            }
-          }
-        }
-  
-        const mutation = { task, ctx, workflowEvents };
-        registerAfterCommit(trx, async () => {
-          if (mutation.ctx) {
-            for (const event of mutation.workflowEvents) {
-              await publishDeferredWorkflowEvent(event, mutation.ctx);
-            }
-          }
-        }, `PROJECT_TASK_EVENTS tenant=${context.tenant} task=${task.task_id}`);
-        return mutation;
-      });
-
-      return result.task as IProjectTask;
+        return task;
+      }));
     }
 
 
+  /** Same rules as the web app: refused while time is logged, otherwise the task goes with everything attached to it. */
   async deleteTask(taskId: string, context: ServiceContext): Promise<void> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
-        // C6: release staging claims/boxes on the task (task FKs are NO ACTION) before the delete.
-        await releaseStagingForTask(trx, context.tenant, taskId, context.userId ?? null);
-        return scopedTable(trx, context.tenant, 'project_tasks')
-          .where({ task_id: taskId })
-          .del();
-      });
-  
-      if (result === 0) {
-        throw new NotFoundError('Project task not found');
-      }
+      await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const deleted = await deleteProjectTasks(trx, context.tenant, { userId: context.userId }, [taskId], {
+          // C6: release staging claims/boxes on the task (task FKs are NO ACTION) before the delete.
+          beforeDelete: () => releaseStagingForTask(trx, context.tenant, taskId, context.userId ?? null),
+        });
+        if (deleted === 0) {
+          throw new NotFoundError('Project task not found');
+        }
+      }));
     }
 
 
