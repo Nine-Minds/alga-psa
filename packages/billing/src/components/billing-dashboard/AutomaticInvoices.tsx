@@ -594,7 +594,6 @@ const CHARGE_TAG_META: Record<RecurringChargeTypeKey, {
   },
 };
 
-// Full names for the charge-tag tooltips (terse codes show in the column).
 const isRecurringChargeTypeKey = (value: unknown): value is RecurringChargeTypeKey =>
   value === 'Fixed' || value === 'Hourly' || value === 'Usage' || value === 'Bucket' || value === 'PrepaidBlock';
 

@@ -241,6 +241,13 @@ describe('ContactEmailAddressesEditor helpers', () => {
       .toEqual({ ...value, additional_email_addresses: [] });
   });
 
+  it('lets the language decide how a row label and its message are joined', () => {
+    const t = (key: string, options: Record<string, unknown> = {}) =>
+      key.endsWith('.labeledMessage') ? `${options.label} : ${options.message}` : String(options.defaultValue);
+
+    expect(validateContactEmailAddresses({ email: '' }, t)).toEqual(['Primary email : Enter an email address.']);
+  });
+
   it('allows reusing a custom email label across rows because custom labels are tenant-scoped suggestions', () => {
     expect(
       validateContactEmailAddresses({

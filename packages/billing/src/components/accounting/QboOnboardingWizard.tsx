@@ -13,7 +13,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { QboCustomerMappingPanel } from './QboCustomerMappingPanel';
 import { QboItemImportStep } from './QboItemImportStep';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getHistoricalInvoiceMatches,
   bulkLinkHistoricalInvoices,
@@ -607,6 +607,7 @@ export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
 
 export function QboOnboardingWizardEntry() {
   const { t } = useTranslation('msp/integrations');
+  const { formatDate } = useFormatters();
   const [state, setState] = React.useState<{
     completedAt: string | null;
     lastRunAt: string | null;
@@ -672,12 +673,11 @@ export function QboOnboardingWizardEntry() {
   }
 
   // Completed — subtle re-run link
-  const completedDate = new Date(state.completedAt).toLocaleDateString();
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
       <span className="text-muted-foreground">
         {t('integrations.qbo.onboardingWizard.entry.completed', {
-          date: completedDate,
+          date: formatDate(state.completedAt),
           defaultValue: 'Reconciliation wizard completed {{date}}',
         })}
       </span>

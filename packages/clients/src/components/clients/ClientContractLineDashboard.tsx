@@ -19,7 +19,7 @@ import {
 } from '@alga-psa/reporting/actions'; // Import actions and types
 import ChartSkeleton from '@alga-psa/ui/components/skeletons/ChartSkeleton';
 import { BucketUsageChart } from '@alga-psa/ui/components';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -58,6 +58,8 @@ const PolarAngleAxis = dynamic<PolarAngleAxisProps>(
 );
 // Removed Progress import
 
+const HOURS_FORMAT: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 interface ClientContractLineDashboardProps {
   clientId: string;
 }
@@ -71,21 +73,22 @@ interface CustomBucketTooltipProps {
 // Custom Tooltip Component for Bucket Chart
 const CustomBucketTooltip = ({ active, payload, label }: CustomBucketTooltipProps) => {
   const { t } = useTranslation('msp/clients');
+  const { formatNumber } = useFormatters();
   if (active && payload && payload.length) {
     const data = payload[0].payload; // Access the full data point for the hovered bar
     return (
       <div className="bg-[rgb(var(--color-card))] p-2 border border-[rgb(var(--color-border-300))] rounded shadow-md text-sm">
         <p className="font-medium">{label}</p> {/* display_label */}
         <p className="text-primary-600">{t('clientContractLineDashboard.bucketTooltip.used', {
-          hours: (data.minutes_used / 60).toFixed(2),
+          hours: formatNumber(data.minutes_used / 60, HOURS_FORMAT),
           defaultValue: 'Used: {{hours}} hours',
         })}</p>
         <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.remaining', {
-          hours: (data.remaining_minutes / 60).toFixed(2),
+          hours: formatNumber(data.remaining_minutes / 60, HOURS_FORMAT),
           defaultValue: 'Remaining: {{hours}} hours',
         })}</p>
         <p className="text-[rgb(var(--color-text-600))]">{t('clientContractLineDashboard.bucketTooltip.total', {
-          hours: (data.total_minutes / 60).toFixed(2),
+          hours: formatNumber(data.total_minutes / 60, HOURS_FORMAT),
           defaultValue: 'Total: {{hours}} hours',
         })}</p>
       </div>
@@ -100,6 +103,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
   const { renderClientBillingProfileSpend, renderClientUnresolvedChargeReview } = useClientCrossFeature();
  const { money } = useCurrencyFormat();
  const { t } = useTranslation('msp/clients');
+ const { formatNumber } = useFormatters();
  const { t: billingT } = useTranslation('features/billing');
  const notAvailable = t('common.states.na', { defaultValue: 'N/A' });
 
@@ -162,7 +166,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    title: t('clientContractLineDashboard.totalDurationHours', { defaultValue: 'Hours' }),
    dataIndex: 'total_duration',
    render: (value: number) => {
-     const hours = (value / 60).toFixed(2);
+     const hours = formatNumber(value / 60, HOURS_FORMAT);
      return <div className="text-right">{hours}</div>;
    },
 },
@@ -501,8 +505,8 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                  <span className="text-xs text-[rgb(var(--color-text-500))]">
                    {t('clientContractLineDashboard.hoursUsedSummary', {
                      defaultValue: '{{used}} / {{total}} hours used',
-                     used: (bucket.minutes_used / 60).toFixed(2),
-                     total: ((bucket.total_minutes + bucket.rolled_over_minutes) / 60).toFixed(2)
+                     used: formatNumber(bucket.minutes_used / 60, HOURS_FORMAT),
+                     total: formatNumber((bucket.total_minutes + bucket.rolled_over_minutes) / 60, HOURS_FORMAT)
                    })}
                  </span>
                </div>

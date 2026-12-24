@@ -298,7 +298,15 @@ function collectContactEmailValidationIssues(
     defaultValue: 'Use the canonical type picker for this label.',
   });
   const primaryLabel = t('msp/contacts:contactEmailAddressesEditor.primary.title', { defaultValue: 'Primary email' });
-  const pushPrimary = (message: string) => issues.push({ rowIndex: null, message: `${primaryLabel}: ${message}` });
+  const pushIssue = (rowIndex: number | null, label: string, message: string) => issues.push({
+    rowIndex,
+    message: t('msp/contacts:contactEmailAddressesEditor.validation.labeledMessage', {
+      label,
+      message,
+      defaultValue: '{{label}}: {{message}}',
+    }),
+  });
+  const pushPrimary = (message: string) => pushIssue(null, primaryLabel, message);
   const normalizedPrimaryEmail = normalizeEmailAddress(normalized.email);
 
   if (!normalized.email) {
@@ -323,7 +331,7 @@ function collectContactEmailValidationIssues(
       number: index + 1,
       defaultValue: 'Additional email {{number}}',
     });
-    const pushRow = (message: string) => issues.push({ rowIndex: index, message: `${rowLabel}: ${message}` });
+    const pushRow = (message: string) => pushIssue(index, rowLabel, message);
     const normalizedRowEmail = normalizeEmailAddress(row.email_address);
 
     if (!row.email_address) {

@@ -36,6 +36,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String, formatNumber: String }),
   useTranslation: () => ({
     t: (_key: string, options?: Record<string, any> | string) =>
       typeof options === 'string' ? options : (options?.defaultValue ?? _key),

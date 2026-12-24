@@ -10,7 +10,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     Download,
     Trash2,
@@ -331,6 +331,7 @@ function DocumentStorageCardComponent({
     forceRefresh
 }: DocumentStorageCardProps): React.JSX.Element {
     const { t } = useTranslation('common');
+    const { formatDate, formatNumber } = useFormatters();
     const [previewContent, setPreviewContent] = useState<{
         content?: string;
         previewImage?: string;
@@ -668,12 +669,12 @@ function DocumentStorageCardComponent({
                                     : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.entered_at).toLocaleDateString()}
+                                        • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.updated_at).toLocaleDateString()}
+                                        • {formatDate(document.updated_at)}
                                     </span>
                                 )}
                             </p>
@@ -730,7 +731,7 @@ function DocumentStorageCardComponent({
                         {document.file_size && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
                                 {t('documents.card.size', {
-                                  size: (document.file_size / 1024).toFixed(1),
+                                  size: formatNumber(document.file_size / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
                                   defaultValue: 'Size: {{size}} KB',
                                 })}
                             </p>
