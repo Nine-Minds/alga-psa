@@ -45,8 +45,10 @@ vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared',
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 import { tenantDb } from '@alga-psa/db';
-import { addTicket, updateTicket } from '@alga-psa/tickets/actions/ticketActions';
-import { getConsolidatedTicketData, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { addTicket, getTicketById, updateTicket } from '@alga-psa/tickets/actions/ticketActions';
+import { fetchBundleChildrenForMaster, getConsolidatedTicketData, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { exportTicketsToCSV } from '@alga-psa/tickets/actions/ticketExportActions';
 import { listTicketContactGroupOptions } from '@alga-psa/tickets/actions/clientLookupActions';
 import { TicketService } from '../../lib/api/services/TicketService';
 
@@ -194,6 +196,34 @@ describe('ticket contact group (migrated database)', () => {
         const kept = await addSharedTicket();
         expect(await update(kept, { title: 'Renamed' })).toBe('success');
         expect(await stored(kept)).toMatchObject({ contact_group_id: fx.approvers });
+      }
+    );
+
+    it('names the group on an expanded bundle child, in the CSV export and on a re-read ticket', async () => {
+      const master = await addSharedTicket('');
+      const shared = await addSharedTicket();
+      const plain = await addSharedTicket('');
+      await table('tickets').whereIn('ticket_id', [shared, plain]).update({ master_ticket_id: master });
+
+      const children = await fetchBundleChildrenForMaster(master) as any;
+      expect(new Map(children.tickets.map((row: any) => [row.ticket_id, row.contact_group_name])))
+        .toEqual(new Map([[shared, 'Approvers'], [plain, null]]));
+
+      const exported = await exportTicketsToCSV({ boardFilterState: 'all', bundleView: 'individual' } as any, ['title', 'contact_group'], [shared, plain]) as any;
+      expect(exported.csv.split('\n').sort()).toEqual(['Shared ticket,', 'Shared ticket,Approvers', 'Title,Contact Group']);
+
+      expect(await getTicketById(shared)).toMatchObject({ contact_group_id: fx.approvers, contact_group_name: 'Approvers' });
+    });
+
+    it.each([['updateTicketWithCache', updateTicketWithCache], ['updateTicket', updateTicket]] as const)(
+      '%s names the group change in the update event',
+      async (_name, update) => {
+        const ticketId = await addSharedTicket();
+        vi.mocked(publishWorkflowEvent).mockClear();
+        expect(await update(ticketId, { contact_group_id: null })).toBe('success');
+        const events = vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event as any).filter((event) => event.eventType === 'TICKET_UPDATED');
+        expect(events).toHaveLength(1);
+        expect(events[0].payload.changes).toMatchObject({ contact_group_id: { old: fx.approvers, new: null } });
       }
     );
 

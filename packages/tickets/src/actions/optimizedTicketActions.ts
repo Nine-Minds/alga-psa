@@ -3537,6 +3537,12 @@ export async function updateTicketInTransaction(
       };
     }
 
+    if (updateData.contact_group_id !== undefined) {
+      Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
+        trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
+      ));
+    }
+
     // Keep the ticket row's denormalized close flag aligned with the selected status.
     if (updateData.status_id !== undefined && updateData.status_id !== currentTicket.status_id) {
       const nextIsClosed = !!newStatus?.is_closed;
@@ -4658,6 +4664,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
       tenantLeftJoin(trx, tenant, childrenQuery, 'categories as cat', 't.category_id', 'cat.category_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'clients as comp', 't.client_id', 'comp.client_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'contacts as cn', 't.contact_name_id', 'cn.contact_name_id');
+      tenantLeftJoin(trx, tenant, childrenQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'users as u', 't.entered_by', 'u.user_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'users as au', 't.assigned_to', 'au.user_id');
       tenantLeftJoin(trx, tenant, childrenQuery, 'teams as tm', 't.assigned_team_id', 'tm.team_id');
@@ -4672,6 +4679,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
           'cat.category_name',
           'comp.client_name as client_name',
           'cn.full_name as contact_name',
+          'tcg.name as contact_group_name',
           displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'contact', 't.contact_name_id').as('contact_tags'),
           displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'client', 't.client_id').as('client_tags'),
           trx.raw("CONCAT(u.first_name, ' ', u.last_name) as entered_by_name"),

@@ -171,6 +171,8 @@ function makeTicketQueryResult(overrides: Record<string, unknown> = {}) {
     assigned_to_first_name: null,
     assigned_to_last_name: null,
     contact_name: null,
+    contact_group_id: 'group-1',
+    contact_group_name: 'Approvers',
     client_name: 'Client A',
     source: null,
     email_metadata: null,
@@ -301,6 +303,7 @@ describe('getTicketById never serializes credential-bearing user rows', () => {
 
     expect(result.ticket_id).toBe('ticket-1');
     expect(result.availableAgents).toBeDefined();
+    expect(result).toMatchObject({ contact_group_id: 'group-1', contact_group_name: 'Approvers' });
     expectNoCredentials(result);
   });
 
@@ -342,6 +345,8 @@ describe('getTicketById never serializes credential-bearing user rows', () => {
     expect(result.availableAgents).toBeUndefined();
     expect('availableAgents' in result).toBe(false);
     expect(usersQueries).toHaveLength(0);
+    expect(result).not.toHaveProperty('contact_group_id');
+    expect(result).not.toHaveProperty('contact_group_name');
     // additionalAgents is a different table and stays as-is.
     expect(result.additionalAgents).toHaveLength(1);
     expectNoCredentials(result);

@@ -3228,6 +3228,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
         'u_assignee.last_name as assigned_to_last_name',
         'u_creator.user_type as entered_by_user_type',
         'ct.full_name as contact_name',
+        'tcg.name as contact_group_name',
         'co.client_name',
         'src.ticket_number as duplicated_from_ticket_number',
         'tt.name as created_from_template_name'
@@ -3238,6 +3239,7 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
       tenantFacade.tenantJoin(ticketQuery, 'users as u_assignee', 't.assigned_to', 'u_assignee.user_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'users as u_creator', 't.entered_by', 'u_creator.user_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'contacts as ct', 't.contact_name_id', 'ct.contact_name_id', { type: 'left' });
+      tenantFacade.tenantJoin(ticketQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'clients as co', 't.client_id', 'co.client_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'tickets as src', 't.duplicated_from_ticket_id', 'src.ticket_id', { type: 'left' });
       tenantFacade.tenantJoin(ticketQuery, 'ticket_templates as tt', 't.created_from_template_id', 'tt.template_id', { type: 'left' });
@@ -3300,6 +3302,11 @@ export const getTicketById = withAuth(async (user, { tenant }, id: string): Prom
     delete (detailedTicket as any).assigned_to_first_name;
     delete (detailedTicket as any).assigned_to_last_name;
     delete (detailedTicket as any).entered_by_user_type;
+    // The contact group is staff information, withheld from portal callers as in the REST API.
+    if (isClientUserType(user.user_type)) {
+      delete detailedTicket.contact_group_id;
+      delete detailedTicket.contact_group_name;
+    }
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {
