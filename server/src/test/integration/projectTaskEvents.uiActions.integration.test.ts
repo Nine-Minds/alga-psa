@@ -36,6 +36,7 @@ import { createProjectTask, deleteProjectTasks, updateProjectTask } from '@alga-
 import {
   addTaskToPhase,
   assignTeamToProjectTask,
+  cleanupOrderKeysForStatus,
   deleteTask,
   duplicateTaskToPhase,
   moveTaskToPhase,
@@ -144,6 +145,18 @@ describe('project task events from the web actions', () => {
     expect(column.map((row) => row.task_id)).toEqual([b, c, a, d]);
     expect(new Set(column.map((row) => row.order_key)).size).toBe(4);
     expect(events).toEqual([]);
+  });
+
+  it('reads a long column in the order the board shows it, when it appends and when it checks the keys', async () => {
+    const seedCard = (order_key: string) => seedProjectTask(db, world, { phase_id: world.phaseB, project_status_mapping_id: world.done, order_key });
+    const cards = [await seedCard('aZ'), await seedCard('aa'), await seedCard('ab')];
+    const dropped = await seedProjectTask(db, world, { phase_id: world.phaseB });
+    await updateTaskStatus(dropped, world.done, null, null);
+    expect((await stored(dropped)).order_key).toBe('ac');
+    expect(await cleanupOrderKeysForStatus(world.phaseB, world.done)).toEqual({
+      success: true, message: 'Order keys are already valid, no changes needed',
+    });
+    expect(await Promise.all([...cards, dropped].map(async (taskId) => (await stored(taskId)).order_key))).toEqual(['aZ', 'aa', 'ab', 'ac']);
   });
 
   it('reports a move to another phase as an update of the phase', async () => {

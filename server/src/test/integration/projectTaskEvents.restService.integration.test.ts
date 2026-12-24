@@ -63,6 +63,20 @@ describe('project task events from the REST service', () => {
     });
   });
 
+  it('gives every task of a long column its own position, in the order they were created', async () => {
+    const phaseId = await seedPhase();
+    const keys: string[] = [];
+    // Past the 36th card the keys go from aZ to aa, which a locale collation sorts the other way round.
+    for (let index = 0; index < 42; index += 1) {
+      const task = await service.createTask(phaseId, {
+        task_name: `Rose ${index}`, task_type_key: 'general', project_status_mapping_id: world.todo,
+      }, context);
+      keys.push((await stored(task.task_id)).order_key);
+    }
+    expect(new Set(keys).size).toBe(42);
+    expect(keys).toEqual([...keys].sort());
+  });
+
   it('announces a title-only change', async () => {
     const taskId = await seedProjectTask(db, world);
     await service.updateTask(taskId, { task_name: 'Paint them red' }, context);

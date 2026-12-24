@@ -183,7 +183,8 @@ async function endOfColumnKey(
   const last = await table(trx, tenant, 'project_tasks')
     .where({ phase_id: phaseId, project_status_mapping_id: statusMappingId })
     .whereNotNull('order_key')
-    .orderBy('order_key', 'desc')
+    // Order keys sort by byte; a locale collation puts aZ after aa and would hand out aa again and again.
+    .orderByRaw('order_key COLLATE "C" DESC')
     .first('order_key');
   try {
     return generateKeyBetween(last?.order_key ?? null, null);
