@@ -353,7 +353,7 @@ export default function CostRatesSettings(): React.JSX.Element {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <p className="text-sm text-muted-foreground">
           {defaultRate

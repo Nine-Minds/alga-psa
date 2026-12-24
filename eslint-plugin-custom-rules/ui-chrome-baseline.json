@@ -406,9 +406,6 @@
     "ui-page-heading": 1,
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/settings/billing/BillingSettings.tsx": {
-    "ui-raw-button": 1
-  },
   "packages/billing/src/components/settings/billing/PriceChangeRolloutDialog.tsx": {
     "ui-raw-button": 1
   },

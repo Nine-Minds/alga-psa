@@ -174,23 +174,23 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
   );
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
+    <div className="bg-white p-card rounded-lg shadow-sm">
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-field">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {/* Section Header */}
-      <div className="mb-6">
+      <div className="mb-card-head">
         <h3 className="text-base font-semibold text-gray-900">{t('numbering.section.title')}</h3>
-        <p className="text-sm text-gray-500 mt-1">{t('numbering.section.description')}</p>
+        <p className="text-sm text-gray-500 mt-title">{t('numbering.section.description')}</p>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-field">
         {/* Prefix Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-label">
             <Label htmlFor={`${entityId}-prefix-input`} className="text-sm font-medium text-gray-700">
               {t('numbering.fields.prefix.label')}
             </Label>
@@ -220,7 +220,7 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
 
         {/* Date Format Field (optional — empty means no date in the number) */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-label">
             <Label htmlFor={`${entityId}-prefix-date-format-input`} className="text-sm font-medium text-gray-700">
               {t('numbering.fields.dateFormat.label')}
             </Label>
@@ -236,12 +236,12 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
               placeholder="{YYYY}-{MM}-"
             />
           </div>
-          <p className="text-xs text-gray-500 mt-1">{t('numbering.fields.dateFormat.tokensHint')}</p>
+          <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.dateFormat.tokensHint')}</p>
         </div>
 
         {/* Minimum Digits Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-label">
             <Label htmlFor={`${entityId}-padding-length-input`} className="text-sm font-medium text-gray-700">
               {t('numbering.fields.minimumDigits.label')}
             </Label>
@@ -264,7 +264,7 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
         {/* Initial Value Field (only if not yet set) */}
         {settings?.initial_value === null && (
           <div>
-            <div className="flex items-center mb-2">
+            <div className="flex items-center mb-label">
               <Label htmlFor={`${entityId}-initial-value-input`} className="text-sm font-medium text-gray-700">
                 {t('numbering.fields.initialValue.label')}
               </Label>
@@ -287,7 +287,7 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
 
         {/* Last Used Number Field */}
         <div>
-          <div className="flex items-center mb-2">
+          <div className="flex items-center mb-label">
             <Label htmlFor={`${entityId}-last-number-input`} className="text-sm font-medium text-gray-700">
               {t('numbering.fields.lastUsedNumber.label')}
             </Label>
@@ -307,12 +307,12 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
         </div>
 
         {/* Preview Section */}
-        <div className="pt-4 border-t">
-          <div className="mb-2">
+        <div className="pt-field border-t">
+          <div className="mb-label">
             <Label className="text-sm font-medium text-gray-700">
               {t('numbering.fields.nextPreview.label')}
             </Label>
-            <p className="text-xs text-gray-500 mt-1">{t('numbering.fields.nextPreview.help')}</p>
+            <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.nextPreview.help')}</p>
           </div>
           <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
             <span className="text-lg font-mono">{previewNumber}</span>
@@ -329,7 +329,7 @@ const NumberingSettings = ({ entityType }: NumberingSettingsProps): React.JSX.El
             saveDisabled={!canEdit}
             onCancel={handleCancel}
             onSave={() => setShowConfirmation(true)}
-            className="justify-start pt-4"
+            className="justify-start"
           />
         )}
       </div>

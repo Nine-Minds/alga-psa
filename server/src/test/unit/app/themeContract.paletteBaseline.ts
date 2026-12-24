@@ -220,7 +220,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/billing/src/components/project-billing/PhaseRateOverridesEditor.tsx', 3],
   ['packages/billing/src/components/project-billing/ProjectBilledBar.tsx', 7],
   ['packages/billing/src/components/project-billing/ScheduleTable.tsx', 25],
-  ['packages/billing/src/components/settings/billing/BillingSettings.tsx', 1],
   ['packages/billing/src/components/settings/billing/CostRatesSettings.tsx', 3],
   ['packages/billing/src/components/settings/billing/ProductsManager.tsx', 5],
   ['packages/billing/src/components/settings/billing/QuickAddProduct.tsx', 2],

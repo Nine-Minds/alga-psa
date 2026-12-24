@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { ChevronDown } from 'lucide-react';
 import { useCollapsiblePreference, useFeatureFlag } from '@alga-psa/ui/hooks';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
@@ -40,7 +40,7 @@ const PaymentSettingsSkeleton: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-field">
       {/* Form Fields Skeleton */}
       <div className="flex items-center justify-between">
         <div className="space-y-2">
@@ -59,7 +59,7 @@ const PaymentSettingsSkeleton: React.FC = () => {
       <div className="space-y-2">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-control w-48" />
       </div>
 
       {/* Loading Indicator */}
@@ -113,24 +113,13 @@ const CollapsibleNumberingCard: React.FC<{
 }> = ({ id, preferenceKey, title, description, children }) => {
   const { isCollapsed, setIsCollapsed } = useCollapsiblePreference(preferenceKey, true);
   return (
-    <Card>
-      <button
-        id={id}
-        type="button"
-        onClick={() => setIsCollapsed((prev) => !prev)}
-        aria-expanded={!isCollapsed}
-        className="flex w-full items-start gap-3 p-6 text-left"
-      >
-        <ChevronDown
-          className={`mt-1 h-4 w-4 shrink-0 text-gray-400 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
-        />
-        <div className="space-y-1.5">
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
-      </button>
-      {!isCollapsed && <CardContent>{children}</CardContent>}
-    </Card>
+    <SettingsSection
+      title={title}
+      description={description}
+      collapse={{ id, collapsed: isCollapsed, onToggle: () => setIsCollapsed((prev) => !prev) }}
+    >
+      {children}
+    </SettingsSection>
   );
 };
 
@@ -213,114 +202,64 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
         // Every card below reads the same tenant billing settings row; the
         // provider reads it once for the tab instead of eight times over.
         <DefaultBillingSettingsProvider>
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.currency.title', { defaultValue: 'Default currency' })}</CardTitle>
-              <CardDescription>
-                {t('general.currency.description', {
-                  defaultValue: 'Set the default currency for new products, services, contracts, and quotes. This can be overridden per client in their billing configuration.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DefaultCurrencySettings />
-            </CardContent>
-          </Card>
+        <SettingsSections>
+          <SettingsSection
+            title={t('general.currency.title', { defaultValue: 'Default currency' })}
+            description={t('general.currency.description', { defaultValue: 'Set the default currency for new products, services, contracts, and quotes. This can be overridden per client in their billing configuration.' })}
+          >
+            <DefaultCurrencySettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.paymentTerms.title', { defaultValue: 'Default payment terms' })}</CardTitle>
-              <CardDescription>
-                {t('general.paymentTerms.description', {
-                  defaultValue: 'Set the payment terms new invoices use when neither the client nor its billing profile sets any.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* LEVERAGE: pattern tenant-settings-card — self-loading, independently-saving settings section (QuoteSettings, DefaultPaymentTermsSettings); a shared card/section hook would remove the load/save/toast boilerplate. */}
-              <DefaultPaymentTermsSettings />
-            </CardContent>
-          </Card>
+          <SettingsSection
+            title={t('general.paymentTerms.title', { defaultValue: 'Default payment terms' })}
+            description={t('general.paymentTerms.description', { defaultValue: 'Set the payment terms new invoices use when neither the client nor its billing profile sets any.' })}
+          >
+            {/* LEVERAGE: pattern tenant-settings-card — self-loading, independently-saving settings section (QuoteSettings, DefaultPaymentTermsSettings); a shared card/section hook would remove the load/save/toast boilerplate. */}
+            <DefaultPaymentTermsSettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.timeEntryService.title', { defaultValue: 'Default time-entry service' })}</CardTitle>
-              <CardDescription>
-                {t('general.timeEntryService.description', {
-                  defaultValue: 'Fallback service used for new ticket time entries. Per-client defaults take precedence.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DefaultTimeEntryServiceSettings />
-            </CardContent>
-          </Card>
+          <SettingsSection
+            title={t('general.timeEntryService.title', { defaultValue: 'Default time-entry service' })}
+            description={t('general.timeEntryService.description', { defaultValue: 'Fallback service used for new ticket time entries. Per-client defaults take precedence.' })}
+          >
+            <DefaultTimeEntryServiceSettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.quotes.title', { defaultValue: 'Quotes' })}</CardTitle>
-              <CardDescription>{t('general.quotes.description', { defaultValue: 'Set the default validity period for new quotes.' })}</CardDescription>
-            </CardHeader>
-            <CardContent><QuoteSettings /></CardContent>
-          </Card>
+          <SettingsSection
+            title={t('general.quotes.title', { defaultValue: 'Quotes' })}
+            description={t('general.quotes.description', { defaultValue: 'Set the default validity period for new quotes.' })}
+          >
+            <QuoteSettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.zeroDollar.title', { defaultValue: 'Zero-dollar invoices' })}</CardTitle>
-              <CardDescription>
-                {t('general.zeroDollar.description', {
-                  defaultValue: 'Control how invoices with no charges are handled.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ZeroDollarInvoiceSettings />
-            </CardContent>
-          </Card>
+          <SettingsSection
+            title={t('general.zeroDollar.title', { defaultValue: 'Zero-dollar invoices' })}
+            description={t('general.zeroDollar.description', { defaultValue: 'Control how invoices with no charges are handled.' })}
+          >
+            <ZeroDollarInvoiceSettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.creditExpiration.title', { defaultValue: 'Credit expiration' })}</CardTitle>
-              <CardDescription>
-                {t('general.creditExpiration.description', {
-                  defaultValue: 'Configure when and how client credits expire.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <CreditExpirationSettings />
-            </CardContent>
-          </Card>
+          <SettingsSection
+            title={t('general.creditExpiration.title', { defaultValue: 'Credit expiration' })}
+            description={t('general.creditExpiration.description', { defaultValue: 'Configure when and how client credits expire.' })}
+          >
+            <CreditExpirationSettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.creditDrawdown.title', { defaultValue: 'Credit draw-down' })}</CardTitle>
-              <CardDescription>
-                {t('general.creditDrawdown.description', {
-                  defaultValue: 'Control when client credits are applied to invoices and how they are consumed.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <CreditDrawdownSettings />
-            </CardContent>
-          </Card>
+          <SettingsSection
+            title={t('general.creditDrawdown.title', { defaultValue: 'Credit draw-down' })}
+            description={t('general.creditDrawdown.description', { defaultValue: 'Control when client credits are applied to invoices and how they are consumed.' })}
+          >
+            <CreditDrawdownSettings />
+          </SettingsSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('general.renewal.title', { defaultValue: 'Renewal automation' })}</CardTitle>
-              <CardDescription>
-                {t('general.renewal.description', {
-                  defaultValue: 'Configure default behavior when contracts reach their renewal date.'
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <RenewalAutomationSettings />
-            </CardContent>
-          </Card>
-        </div>
+          <SettingsSection
+            title={t('general.renewal.title', { defaultValue: 'Renewal automation' })}
+            description={t('general.renewal.description', { defaultValue: 'Configure default behavior when contracts reach their renewal date.' })}
+          >
+            <RenewalAutomationSettings />
+          </SettingsSection>
+        </SettingsSections>
         </DefaultBillingSettingsProvider>
       ),
     },
@@ -347,14 +286,12 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
       id: 'numbering',
       label: t('tabs.numbering', { defaultValue: 'Numbering' }),
       content: (
-        <div className="space-y-6">
+        <SettingsSections>
           <CollapsibleNumberingCard
             id="billing-numbering-invoice"
             preferenceKey="billing_numbering_invoice_collapsed"
             title={t('general.invoiceNumbering.title', { defaultValue: 'Invoice numbering' })}
-            description={t('general.invoiceNumbering.description', {
-              defaultValue: 'Customize how invoice numbers are generated and displayed.'
-            })}
+            description={t('general.invoiceNumbering.description', { defaultValue: 'Customize how invoice numbers are generated and displayed.' })}
           >
             <NumberingSettings entityType="INVOICE" />
           </CollapsibleNumberingCard>
@@ -363,9 +300,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             id="billing-numbering-credit-note"
             preferenceKey="billing_numbering_credit_note_collapsed"
             title={t('general.creditNoteNumbering.title', { defaultValue: 'Credit note numbering' })}
-            description={t('general.creditNoteNumbering.description', {
-              defaultValue: 'Customize how credit note numbers are generated and displayed.'
-            })}
+            description={t('general.creditNoteNumbering.description', { defaultValue: 'Customize how credit note numbers are generated and displayed.' })}
           >
             <NumberingSettings entityType="CREDIT_NOTE" />
           </CollapsibleNumberingCard>
@@ -374,9 +309,7 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             id="billing-numbering-quote"
             preferenceKey="billing_numbering_quote_collapsed"
             title={t('quoting.quoteNumbering.title', { defaultValue: 'Quote numbering' })}
-            description={t('quoting.quoteNumbering.description', {
-              defaultValue: 'Customize how quote numbers are generated and displayed.'
-            })}
+            description={t('quoting.quoteNumbering.description', { defaultValue: 'Customize how quote numbers are generated and displayed.' })}
           >
             <NumberingSettings entityType="QUOTE" />
           </CollapsibleNumberingCard>
@@ -385,32 +318,23 @@ const BillingSettings: React.FC<BillingSettingsProps> = ({ priceBooksTab }) => {
             id="billing-numbering-sales-order"
             preferenceKey="billing_numbering_sales_order_collapsed"
             title={t('quoting.salesOrderNumbering.title', { defaultValue: 'Sales order numbering' })}
-            description={t('quoting.salesOrderNumbering.description', {
-              defaultValue: 'Customize how sales order numbers are generated and displayed.'
-            })}
+            description={t('quoting.salesOrderNumbering.description', { defaultValue: 'Customize how sales order numbers are generated and displayed.' })}
           >
             <NumberingSettings entityType="SALES_ORDER" />
           </CollapsibleNumberingCard>
-        </div>
+        </SettingsSections>
       ),
     },
     {
       id: 'payments',
       label: t('tabs.payments', { defaultValue: 'Payments' }),
       content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('payments.title', { defaultValue: 'Payment settings' })}</CardTitle>
-            <CardDescription>
-              {t('payments.description', {
-                defaultValue: 'Configure how payment links work with your invoices.'
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <PaymentSettingsConfig />
-          </CardContent>
-        </Card>
+        <SettingsSection
+          title={t('payments.title', { defaultValue: 'Payment settings' })}
+          description={t('payments.description', { defaultValue: 'Configure how payment links work with your invoices.' })}
+        >
+          <PaymentSettingsConfig />
+        </SettingsSection>
       ),
     },
     ...(priceBooksEnabled

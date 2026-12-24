@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import toast from 'react-hot-toast';
@@ -97,21 +98,23 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="space-y-3">
-      <CustomSelect
-        id="default-payment-terms-select"
-        data-automation-id="default-payment-terms-select"
-        label={t('general.paymentTerms.fields.terms.label', { defaultValue: 'Payment terms' })}
-        options={[...paymentTermsOptions(tBilling, catalog, terms), { value: '', label: tBilling('namedTerms.system') }]}
-        value={terms}
-        onValueChange={setTerms}
-        disabled={loadError}
-      />
-      <p className="text-sm text-muted-foreground">
-        {t('general.paymentTerms.fields.terms.help', {
+    <div className="space-y-field">
+      <SettingsField
+        help={t('general.paymentTerms.fields.terms.help', {
           defaultValue: 'Applies to new invoices only. Existing invoices and clients that already have their own terms keep them.',
         })}
-      </p>
+      >
+        <CustomSelect
+          id="default-payment-terms-select"
+          data-automation-id="default-payment-terms-select"
+          label={t('general.paymentTerms.fields.terms.label', { defaultValue: 'Payment terms' })}
+          options={[...paymentTermsOptions(tBilling, catalog, terms), { value: '', label: tBilling('namedTerms.system') }]}
+          value={terms}
+          onValueChange={setTerms}
+          disabled={loadError}
+          containerClassName="mb-0"
+        />
+      </SettingsField>
       <FormActions
         id="default-payment-terms"
         saveId="save-default-payment-terms"
