@@ -149,7 +149,9 @@
       "serviceUsageRecord": "registro de uso del servicio",
       "serviceUsageRecords": "registros de uso del servicio",
       "bucketUsageRecord": "registro de uso de la bolsa de horas",
-      "bucketUsageRecords": "registros de uso de bolsas de horas"
+      "bucketUsageRecords": "registros de uso de bolsas de horas",
+      "invoiceCopyRecipient": "destinatario de copias de facturas",
+      "invoiceCopyRecipients": "destinatarios de copias de facturas"
     },
     "deleteSelectedPrompt_one": "¿Está seguro de que desea eliminar {{count}} cliente seleccionado? Esta acción no se puede deshacer.",
     "deleteSelectedPrompt_other": "¿Está seguro de que desea eliminar {{count}} clientes seleccionados? Esta acción no se puede deshacer.",
@@ -2039,7 +2041,35 @@
     "cardExpiry": ", caduca {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» no es una condición de pago reconocida y nunca se ha aplicado. Se elimina al guardar.",
     "cardOnFile": "{{type}} terminada en {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Predeterminado del inquilino: {{value}}"
+    "tenantDefaultValue": "Predeterminado del inquilino: {{value}}",
+    "usingClientCopyList": "Se usa la lista del cliente. Agregue a alguien aquí para usar una lista propia de este perfil.",
+    "noInvoiceCopies": "No enviar copias para este perfil",
+    "noInvoiceCopiesHint": "Las facturas de este perfil se envían solo a su destinatario principal. Al guardar se vacía la lista de este perfil."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Enviar también las facturas a",
+    "help": "Estas personas reciben una copia de cada correo de factura y de cada recibo de pago. La factura sigue dirigida al contacto de facturación.",
+    "remove": "Quitar {{name}}",
+    "contact": "Contacto",
+    "selectContact": "Seleccione un contacto",
+    "primaryEmail": "Correo electrónico principal: {{email}}",
+    "noPrimaryEmail": "Correo electrónico principal (ninguno todavía)",
+    "name": "Nombre (opcional)",
+    "email": "Correo electrónico",
+    "add": "Agregar a la lista",
+    "addContact": "Agregar contacto",
+    "addAddress": "Agregar dirección",
+    "full": "La lista está llena: admite {{limit}} personas.",
+    "duplicate": "{{email}} ya está en la lista.",
+    "invalidEmail": "Introduzca una dirección de correo electrónico válida.",
+    "chooseContact": "Elija un contacto.",
+    "skipped": {
+      "inactiveContact": "No se envía: el contacto está inactivo",
+      "addressRemoved": "No se envía: el contacto ya no tiene esta dirección",
+      "contactNotOnClient": "No se envía: el contacto ya no pertenece a este cliente",
+      "duplicate": "No se envía dos veces: esta dirección ya está en la lista",
+      "invalidEmail": "No se envía: no hay una dirección de correo electrónico válida"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alertas de saldo prepagado",
@@ -2214,6 +2244,15 @@
     "profileContacts": {
       "duplicateManager": "Un perfil de facturación solo puede tener un responsable.",
       "notThisClient": "Uno de los contactos seleccionados no pertenece al cliente de este perfil de facturación."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Una lista admite como máximo {{limit}} personas.",
+      "invalidRecipient": "Cada destinatario necesita un contacto o una dirección de correo electrónico.",
+      "invalidEmail": "«{{email}}» no es una dirección de correo electrónico válida.",
+      "contactNotOnClient": "Uno de los contactos seleccionados no pertenece a este cliente. Actualice la página e inténtelo de nuevo.",
+      "addressNotOnContact": "«{{email}}» ya no es una de las direcciones de correo electrónico de {{name}}. Actualice la página e inténtelo de nuevo.",
+      "duplicate": "«{{email}}» ya está en la lista.",
+      "noCopiesWithRecipients": "No se pueden desactivar las copias mientras haya personas en la lista."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

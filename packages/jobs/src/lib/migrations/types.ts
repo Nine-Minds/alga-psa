@@ -373,6 +373,8 @@ export interface TenantImportScope extends TransferScope {
   admission: 'tenant_admin';
   /** Everything the admin accepted doing without, who accepted it and when. */
   gaps: TransferGap[];
+  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor or stock location. */
+  replaces?: TenantImportReplacements;
   admittedBy: string;
   admittedAt: string;
 }
@@ -458,6 +460,15 @@ export interface ReviewedRole {
   side: 'staff' | 'client_portal';
 }
 
+/** Products, vendors and stock locations of this tenant that the import would change, by both names. */
+export interface TenantImportReplacements {
+  /** Each becomes the packaged record: all its fields, and what was set up for a product. `code` is what two products share. */
+  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations'; id: string; name: string; packageRecordId: string; incoming: string;
+    code?: 'sku' | 'barcode'; value?: string }>;
+  /** Products that stay as they are but give this code up to the packaged product. */
+  codes: Array<{ id: string; name: string; code: 'sku' | 'barcode'; value: string; incoming: string }>;
+}
+
 /** `transfer_review`: what an admin reads before a whole-tenant import starts. */
 export interface TenantImportReview {
   state: 'ready' | 'not_fresh' | 'blocked';
@@ -481,8 +492,27 @@ export interface TenantImportReview {
   };
   /** Records that will exist twice under one name. */
   duplicates: NamedRecords[];
+  /** Absent when nothing here is written over. */
+  replaces?: TenantImportReplacements;
+  /** The list grew after the admin had agreed to it, so the start was withdrawn. */
+  replacesChanged?: true;
   /** Roles of this tenant whose permissions become the source's. Reviews stored earlier hold them as text. */
   rolesChanging: Array<ReviewedRole | string>;
+}
+
+/** What stock, orders, bills and materials add up to, as restored; the source adds up to the same. Money is in minor units. */
+export interface CommerceTotals {
+  stock: {
+    onHand: string; reserved: string; held: string;
+    /** Levels that disagree with the movement history. They are copied, not repaired, so both numbers are the same. */
+    levelsOffLedger: { source: number; restored: number };
+  };
+  money: Record<string, {
+    ordered: string; received: string; landedCosts: string;
+    /** Vendor bills, without the void ones. */
+    billed: string;
+    sold: string; soldInvoiced: string; materialsBilled: string; materialsUnbilled: string;
+  }>;
 }
 
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
@@ -491,6 +521,8 @@ export interface TenantImportReport {
   packageId: string;
   counts: Record<string, number>;
   currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
+  /** Absent when the package has none of these records. */
+  commerce?: CommerceTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];

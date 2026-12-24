@@ -720,6 +720,31 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
+  it('contacts.add_to_client, move_to_client and delete leave no invoice copy recipient behind', async () => {
+    const clientA = await createClient(db, runtimeState.tenantId, 'Copies A');
+    const clientB = await createClient(db, runtimeState.tenantId, 'Copies B');
+    const copies = (contactId: string) =>
+      tenantTable(db, runtimeState.tenantId, 'client_invoice_copy_recipients').where({ contact_name_id: contactId });
+    const addCopy = (contactId: string, clientId: string) => copies(contactId).insert({
+      tenant: runtimeState.tenantId, client_id: clientId, contact_name_id: contactId,
+    });
+
+    const moving = await createContactRaw(db, runtimeState.tenantId, { client_id: clientA });
+    await addCopy(moving, clientA);
+    await invokeAction('contacts.move_to_client', { contact_id: moving, target_client_id: clientB });
+    expect(await copies(moving)).toEqual([]);
+
+    await addCopy(moving, clientB);
+    await invokeAction('contacts.delete', { contact_id: moving, confirm: true });
+    expect(await copies(moving)).toEqual([]);
+
+    // A row left on a contact that has no client yet does not survive joining one.
+    const unassigned = await createContactRaw(db, runtimeState.tenantId, { client_id: null });
+    await addCopy(unassigned, clientA);
+    await invokeAction('contacts.add_to_client', { contact_id: unassigned, client_id: clientB });
+    expect(await copies(unassigned)).toEqual([]);
+  });
+
   it('T006: contacts.move_to_client moves contact, no-ops when repeated, and enforces expected_current_client_id', async () => {
     const clientA = await createClient(db, runtimeState.tenantId, 'Client A');
     const clientB = await createClient(db, runtimeState.tenantId, 'Client B');

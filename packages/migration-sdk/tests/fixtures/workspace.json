@@ -805,7 +805,15 @@
       "available_requested_active": null,
       "unit_code": "unit_code example",
       "cost_minor": 1,
-      "cost_currency_code": "USD"
+      "cost_currency_code": "USD",
+      "item_kind": "product",
+      "vendor_name": "vendor_name example",
+      "manufacturer": "manufacturer example",
+      "product_category": "product_category example",
+      "barcode": "barcode example",
+      "is_license": 1,
+      "license_term": "license_term example",
+      "license_billing_cadence": "license_billing_cadence example"
     }
   ],
   "team_memberships": [
@@ -1696,7 +1704,8 @@
       "payment_term_name": "payment_term_name example",
       "payment_term_rule": "{\"example\":true}",
       "payment_term_source": "payment_term_source example",
-      "due_date_overridden": 1
+      "due_date_overridden": 1,
+      "layout_package_record_id": "invoice_layouts-example"
     }
   ],
   "invoice_charges": [
@@ -1736,7 +1745,8 @@
       "adjustment_period_start": "2026-11-01",
       "adjustment_period_end": "2026-11-01",
       "manual_details": "{\"example\":true}",
-      "bundle": "{\"example\":true}"
+      "bundle": "{\"example\":true}",
+      "sales_order_line_package_record_id": "sales_order_lines-example"
     }
   ],
   "quotes": [
@@ -1775,7 +1785,8 @@
       "cancelled_at": "2026-11-01T12:00:00Z",
       "archived_at": "2026-11-01T12:00:00Z",
       "accepted_by_package_record_id": "people-example",
-      "rejection_reason": "rejection_reason example"
+      "rejection_reason": "rejection_reason example",
+      "layout_package_record_id": "quote_layouts-example"
     }
   ],
   "quote_items": [
@@ -1811,7 +1822,10 @@
       "cost_currency_code": "USD",
       "location_package_record_id": "loc-acme-hq",
       "catalog_description": "catalog_description example",
-      "unit_code": "unit_code example"
+      "unit_code": "unit_code example",
+      "image_document_package_record_id": "documents-example",
+      "image_file_package_record_id": "files-example",
+      "image_hidden": 1
     }
   ],
   "invoice_charge_details": [
@@ -1839,7 +1853,8 @@
       "name": "Accounts receivable",
       "default": 1,
       "active": 1,
-      "billing_email": "billing@example.invalid"
+      "billing_email": "billing@example.invalid",
+      "layout_package_record_id": "invoice_layouts-example"
     }
   ],
   "invoice_payments": [
@@ -2262,6 +2277,606 @@
       "description": "description example",
       "billed": 1,
       "billed_at": "2026-11-01T12:00:00Z"
+    }
+  ],
+  "suppliers": [
+    {
+      "package_record_id": "suppliers-example",
+      "source_record_id": "source-suppliers",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "contact_name": "contact_name example",
+      "email": "email example",
+      "phone": "phone example",
+      "website": "website example",
+      "payment_terms": "payment_terms example",
+      "account_number": "account_number example",
+      "notes": "notes example",
+      "active": 1
+    }
+  ],
+  "supplier_items": [
+    {
+      "package_record_id": "supplier_items-example",
+      "source_record_id": "source-supplier_items",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "supplier_package_record_id": "suppliers-example",
+      "service_package_record_id": "services-example",
+      "supplier_sku": "supplier_sku example",
+      "unit_cost_minor": 1000,
+      "currency_code": "USD",
+      "lead_time_days": 1,
+      "preferred": 1
+    }
+  ],
+  "inventory_locations": [
+    {
+      "package_record_id": "inventory_locations-example",
+      "source_record_id": "source-inventory_locations",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "kind": "kind example",
+      "organization_package_record_id": "org-acme",
+      "assignee_package_record_id": "people-example",
+      "manager_package_record_id": "people-example",
+      "default": 1,
+      "active": 1,
+      "address_line1": "address_line1 example",
+      "address_line2": "address_line2 example",
+      "city": "city example",
+      "region": "region example",
+      "postal_code": "postal_code example",
+      "country_code": "country_code example"
+    }
+  ],
+  "inventory_settings": [
+    {
+      "package_record_id": "inventory_settings-example",
+      "source_record_id": "source-inventory_settings",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "service_package_record_id": "services-example",
+      "track_stock": 1,
+      "serialized": 1,
+      "kit": 1,
+      "creates_asset": 1,
+      "reorder_point": 1,
+      "reorder_quantity": 1,
+      "average_cost_minor": 1000,
+      "currency_code": "USD",
+      "kit_pricing": "kit_pricing example",
+      "kit_price_minor": 1,
+      "location_package_record_id": "inventory_locations-example",
+      "supplier_package_record_id": "suppliers-example",
+      "asset_kind": "asset_kind example",
+      "asset_details": "{\"example\":true}",
+      "asset_ownership": "asset_ownership example",
+      "asset_role": "asset_role example",
+      "requestable": 1
+    }
+  ],
+  "kit_components": [
+    {
+      "package_record_id": "kit_components-example",
+      "source_record_id": "source-kit_components",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "kit_package_record_id": "services-example",
+      "component_package_record_id": "services-example",
+      "quantity": 1
+    }
+  ],
+  "inventory_levels": [
+    {
+      "package_record_id": "inventory_levels-example",
+      "source_record_id": "source-inventory_levels",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "service_package_record_id": "services-example",
+      "location_package_record_id": "inventory_locations-example",
+      "on_hand": 1,
+      "reserved": 1,
+      "held": 1,
+      "reorder_point": 1
+    }
+  ],
+  "inventory_units": [
+    {
+      "package_record_id": "inventory_units-example",
+      "source_record_id": "source-inventory_units",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "service_package_record_id": "services-example",
+      "serial_number": "serial_number example",
+      "mac_address": "mac_address example",
+      "state": "state example",
+      "location_package_record_id": "inventory_locations-example",
+      "organization_package_record_id": "org-acme",
+      "asset_package_record_id": "asset-fw-1",
+      "sales_order_line_package_record_id": "sales_order_lines-example",
+      "staging_line_package_record_id": "staging_lines-example",
+      "purchase_order_package_record_id": "purchase_orders-example",
+      "warranty_expires_at": "2026-11-01T12:00:00Z",
+      "warranty_term": "warranty_term example",
+      "loan_due_at": "2026-11-01T12:00:00Z",
+      "unit_cost_minor": 1000,
+      "currency_code": "USD",
+      "received_at": "2026-11-01T12:00:00Z",
+      "delivered_at": "2026-11-01T12:00:00Z",
+      "notes": "notes example"
+    }
+  ],
+  "inventory_movements": [
+    {
+      "package_record_id": "inventory_movements-example",
+      "source_record_id": "source-inventory_movements",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "kind": "kind example",
+      "occurred_at": "2026-11-01T12:00:00Z",
+      "service_package_record_id": "services-example",
+      "unit_package_record_id": "inventory_units-example",
+      "from_location_package_record_id": "inventory_locations-example",
+      "to_location_package_record_id": "inventory_locations-example",
+      "quantity": 1,
+      "unit_cost_minor": 1000,
+      "cost_of_goods_minor": 1000,
+      "currency_code": "USD",
+      "reason": "reason example",
+      "person_package_record_id": "people-example",
+      "source_kind": "purchase_order",
+      "purchase_order_package_record_id": "purchase_orders-example"
+    }
+  ],
+  "inventory_transfers": [
+    {
+      "package_record_id": "inventory_transfers-example",
+      "source_record_id": "source-inventory_transfers",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "from_location_package_record_id": "inventory_locations-example",
+      "to_location_package_record_id": "inventory_locations-example",
+      "state": "state example",
+      "dispatched_by_package_record_id": "people-example",
+      "dispatched_at": "2026-11-01T12:00:00Z",
+      "received_by_package_record_id": "people-example",
+      "received_at": "2026-11-01T12:00:00Z",
+      "notes": "notes example"
+    }
+  ],
+  "inventory_transfer_lines": [
+    {
+      "package_record_id": "inventory_transfer_lines-example",
+      "source_record_id": "source-inventory_transfer_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "transfer_package_record_id": "inventory_transfers-example",
+      "service_package_record_id": "services-example",
+      "unit_package_record_id": "inventory_units-example",
+      "quantity": 1
+    }
+  ],
+  "inventory_counts": [
+    {
+      "package_record_id": "inventory_counts-example",
+      "source_record_id": "source-inventory_counts",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "location_package_record_id": "inventory_locations-example",
+      "state": "state example",
+      "creator_package_record_id": "people-example",
+      "approved_by_package_record_id": "people-example",
+      "started_at": "2026-11-01T12:00:00Z",
+      "submitted_at": "2026-11-01T12:00:00Z",
+      "approved_at": "2026-11-01T12:00:00Z",
+      "notes": "notes example"
+    }
+  ],
+  "inventory_count_lines": [
+    {
+      "package_record_id": "inventory_count_lines-example",
+      "source_record_id": "source-inventory_count_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "count_package_record_id": "inventory_counts-example",
+      "service_package_record_id": "services-example",
+      "expected": 1,
+      "expected_serials": "{\"example\":true}",
+      "counted": 1,
+      "counted_serials": "{\"example\":true}",
+      "counted_at": "2026-11-01T12:00:00Z",
+      "counted_by_package_record_id": "people-example"
+    }
+  ],
+  "returns": [
+    {
+      "package_record_id": "returns-example",
+      "source_record_id": "source-returns",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "number": "number example",
+      "kind": "kind example",
+      "state": "state example",
+      "organization_package_record_id": "org-acme",
+      "service_package_record_id": "services-example",
+      "supplier_package_record_id": "suppliers-example",
+      "asset_package_record_id": "asset-fw-1",
+      "ticket_package_record_id": "ticket-1001",
+      "returned_unit_package_record_id": "inventory_units-example",
+      "replacement_unit_package_record_id": "inventory_units-example",
+      "replacement_serial_number": "replacement_serial_number example",
+      "charge_invoice_package_record_id": "invoices-example",
+      "supplier_reference": "supplier_reference example",
+      "reason": "reason example",
+      "opened_at": "2026-11-01T12:00:00Z",
+      "closed_at": "2026-11-01T12:00:00Z",
+      "closed_reason": "closed_reason example",
+      "unit_due_at": "2026-11-01T12:00:00Z",
+      "unit_returned_at": "2026-11-01T12:00:00Z",
+      "return_by": "2026-11-01",
+      "return_address": "return_address example",
+      "warranty_outcome": "warranty_outcome example",
+      "warranty_decided_at": "2026-11-01T12:00:00Z",
+      "warranty_decided_by_package_record_id": "people-example",
+      "denial_reason": "denial_reason example",
+      "outbound_carrier": "outbound_carrier example",
+      "outbound_tracking_number": "outbound_tracking_number example",
+      "outbound_shipped_at": "2026-11-01T12:00:00Z",
+      "inbound_carrier": "inbound_carrier example",
+      "inbound_tracking_number": "inbound_tracking_number example",
+      "inbound_received_at": "2026-11-01T12:00:00Z",
+      "replacement_received_at": "2026-11-01T12:00:00Z",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "return_events": [
+    {
+      "package_record_id": "return_events-example",
+      "source_record_id": "source-return_events",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "return_package_record_id": "returns-example",
+      "kind": "kind example",
+      "previous_state": "previous_state example",
+      "state": "state example",
+      "occurred_at": "2026-11-01T12:00:00Z",
+      "recorded_at": "2026-11-01T12:00:00Z",
+      "person_package_record_id": "people-example",
+      "carrier": "carrier example",
+      "tracking_number": "tracking_number example",
+      "note": "note example",
+      "details": "{\"example\":true}",
+      "documents": "{\"example\":true}"
+    }
+  ],
+  "staging_lines": [
+    {
+      "package_record_id": "staging_lines-example",
+      "source_record_id": "source-staging_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "project_package_record_id": "projects-example",
+      "work_item_package_record_id": "work_items-example",
+      "kind": "kind example",
+      "state": "state example",
+      "service_package_record_id": "services-example",
+      "unit_package_record_id": "inventory_units-example",
+      "location_package_record_id": "inventory_locations-example",
+      "asset_package_record_id": "asset-fw-1",
+      "description": "description example",
+      "quantity": 1,
+      "rate_minor": 1000,
+      "currency_code": "USD",
+      "billing_destination": "billing_destination example",
+      "billing_entry_package_record_id": "project_billing_entries-example",
+      "material_package_record_id": "project_materials-example",
+      "reserved_at": "2026-11-01T12:00:00Z",
+      "reserved_by_package_record_id": "people-example",
+      "staged_at": "2026-11-01T12:00:00Z",
+      "staged_by_package_record_id": "people-example",
+      "installed_at": "2026-11-01T12:00:00Z",
+      "installed_by_package_record_id": "people-example",
+      "released_at": "2026-11-01T12:00:00Z",
+      "released_by_package_record_id": "people-example",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "staging_containers": [
+    {
+      "package_record_id": "staging_containers-example",
+      "source_record_id": "source-staging_containers",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "project_package_record_id": "projects-example",
+      "work_item_package_record_id": "work_items-example",
+      "sequence": 1,
+      "name": "name example",
+      "state": "state example",
+      "location_package_record_id": "inventory_locations-example",
+      "location_note": "location_note example",
+      "notes": "notes example",
+      "sealed_at": "2026-11-01T12:00:00Z",
+      "sealed_by_package_record_id": "people-example",
+      "deleted_at": "2026-11-01T12:00:00Z",
+      "deleted_by_package_record_id": "people-example",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "staging_container_items": [
+    {
+      "package_record_id": "staging_container_items-example",
+      "source_record_id": "source-staging_container_items",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "container_package_record_id": "staging_containers-example",
+      "line_package_record_id": "staging_lines-example",
+      "quantity": 1,
+      "person_package_record_id": "people-example"
+    }
+  ],
+  "purchase_orders": [
+    {
+      "package_record_id": "purchase_orders-example",
+      "source_record_id": "source-purchase_orders",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "number": "number example",
+      "supplier_package_record_id": "suppliers-example",
+      "state": "state example",
+      "ordered_at": "2026-11-01T12:00:00Z",
+      "expected_at": "2026-11-01T12:00:00Z",
+      "location_package_record_id": "inventory_locations-example",
+      "drop_ship": 1,
+      "drop_ship_organization_package_record_id": "org-acme",
+      "drop_ship_address": "{\"example\":true}",
+      "currency_code": "USD",
+      "notes": "notes example",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "purchase_order_lines": [
+    {
+      "package_record_id": "purchase_order_lines-example",
+      "source_record_id": "source-purchase_order_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "purchase_order_package_record_id": "purchase_orders-example",
+      "service_package_record_id": "services-example",
+      "quantity_ordered": 1,
+      "quantity_received": 1,
+      "unit_cost_minor": 1000,
+      "currency_code": "USD",
+      "supplier_sku": "supplier_sku example",
+      "sales_order_line_package_record_id": "sales_order_lines-example"
+    }
+  ],
+  "purchase_order_costs": [
+    {
+      "package_record_id": "purchase_order_costs-example",
+      "source_record_id": "source-purchase_order_costs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "purchase_order_package_record_id": "purchase_orders-example",
+      "kind": "kind example",
+      "amount_minor": 1000,
+      "currency_code": "USD",
+      "allocation": "allocation example",
+      "description": "description example",
+      "applied": 1,
+      "applied_at": "2026-11-01T12:00:00Z"
+    }
+  ],
+  "supplier_bills": [
+    {
+      "package_record_id": "supplier_bills-example",
+      "source_record_id": "source-supplier_bills",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "supplier_package_record_id": "suppliers-example",
+      "purchase_order_package_record_id": "purchase_orders-example",
+      "number": "number example",
+      "billed_at": "2026-11-01T12:00:00Z",
+      "due_at": "2026-11-01T12:00:00Z",
+      "currency_code": "USD",
+      "state": "state example",
+      "total_minor": 1000,
+      "paid_at": "2026-11-01T12:00:00Z",
+      "notes": "notes example",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "supplier_bill_lines": [
+    {
+      "package_record_id": "supplier_bill_lines-example",
+      "source_record_id": "source-supplier_bill_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "bill_package_record_id": "supplier_bills-example",
+      "service_package_record_id": "services-example",
+      "description": "description example",
+      "quantity": 1,
+      "unit_cost_minor": 1000,
+      "amount_minor": 1000
+    }
+  ],
+  "sales_orders": [
+    {
+      "package_record_id": "sales_orders-example",
+      "source_record_id": "source-sales_orders",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "number": "number example",
+      "organization_package_record_id": "org-acme",
+      "quote_package_record_id": "quotes-example",
+      "state": "state example",
+      "ordered_at": "2026-11-01T12:00:00Z",
+      "expected_ship_at": "2026-11-01T12:00:00Z",
+      "ship_to": "{\"example\":true}",
+      "currency_code": "USD",
+      "purchase_order_number": "purchase_order_number example",
+      "invoice_mode": "invoice_mode example",
+      "allocation_mode": "allocation_mode example",
+      "notes": "notes example",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "sales_order_lines": [
+    {
+      "package_record_id": "sales_order_lines-example",
+      "source_record_id": "source-sales_order_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "sales_order_package_record_id": "sales_orders-example",
+      "service_package_record_id": "services-example",
+      "quantity_ordered": 1,
+      "quantity_fulfilled": 1,
+      "quantity_invoiced": 1,
+      "quantity_reserved": 1,
+      "unit_price_minor": 1000,
+      "cost_minor": 1,
+      "tax_rate_package_record_id": "tax_rates-example",
+      "fulfillment": "fulfillment example",
+      "location_package_record_id": "inventory_locations-example"
+    }
+  ],
+  "ticket_materials": [
+    {
+      "package_record_id": "ticket_materials-example",
+      "source_record_id": "source-ticket_materials",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "ticket_package_record_id": "ticket-1001",
+      "organization_package_record_id": "org-acme",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "rate_minor": 1000,
+      "currency_code": "USD",
+      "description": "description example",
+      "billing_mode": "billing_mode example",
+      "contract_package_record_id": "billing_contracts-example",
+      "quote_item_package_record_id": "quote_items-example",
+      "billed": 1,
+      "invoice_package_record_id": "invoices-example",
+      "billed_at": "2026-11-01T12:00:00Z"
+    }
+  ],
+  "project_materials": [
+    {
+      "package_record_id": "project_materials-example",
+      "source_record_id": "source-project_materials",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "project_package_record_id": "projects-example",
+      "organization_package_record_id": "org-acme",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "rate_minor": 1000,
+      "currency_code": "USD",
+      "description": "description example",
+      "billing_destination": "billing_destination example",
+      "billing_entry_package_record_id": "project_billing_entries-example",
+      "quote_item_package_record_id": "quote_items-example",
+      "billed": 1,
+      "invoice_package_record_id": "invoices-example",
+      "billed_at": "2026-11-01T12:00:00Z"
+    }
+  ],
+  "invoice_layouts": [
+    {
+      "package_record_id": "invoice_layouts-example",
+      "source_record_id": "source-invoice_layouts",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "revision": 1,
+      "default": 1,
+      "layout": "{\"example\":true}"
+    }
+  ],
+  "invoice_layout_assignments": [
+    {
+      "package_record_id": "invoice_layout_assignments-example",
+      "source_record_id": "source-invoice_layout_assignments",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "scope": "scope example",
+      "organization_package_record_id": "org-acme",
+      "source": "source example",
+      "standard_layout_code": "standard_layout_code example",
+      "layout_package_record_id": "invoice_layouts-example",
+      "creator_package_record_id": "people-example"
+    }
+  ],
+  "invoice_layout_sections": [
+    {
+      "package_record_id": "invoice_layout_sections-example",
+      "source_record_id": "source-invoice_layout_sections",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "layout_package_record_id": "invoice_layouts-example",
+      "kind": "kind example",
+      "name": "name example",
+      "rows": 1,
+      "columns": 1,
+      "position": 1
+    }
+  ],
+  "invoice_layout_blocks": [
+    {
+      "package_record_id": "invoice_layout_blocks-example",
+      "source_record_id": "source-invoice_layout_blocks",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "section_package_record_id": "invoice_layout_sections-example",
+      "kind": "kind example",
+      "content": "content example",
+      "column": 1,
+      "row": 1,
+      "column_span": 1,
+      "row_span": 1,
+      "styles": "{\"example\":true}"
+    }
+  ],
+  "invoice_layout_rules": [
+    {
+      "package_record_id": "invoice_layout_rules-example",
+      "source_record_id": "source-invoice_layout_rules",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "layout_package_record_id": "invoice_layouts-example",
+      "condition": "{\"example\":true}",
+      "action": "action example",
+      "target": "target example",
+      "format": "{\"example\":true}"
+    }
+  ],
+  "quote_layouts": [
+    {
+      "package_record_id": "quote_layouts-example",
+      "source_record_id": "source-quote_layouts",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "revision": 1,
+      "default": 1,
+      "layout": "{\"example\":true}"
+    }
+  ],
+  "quote_layout_assignments": [
+    {
+      "package_record_id": "quote_layout_assignments-example",
+      "source_record_id": "source-quote_layout_assignments",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "scope": "scope example",
+      "organization_package_record_id": "org-acme",
+      "source": "source example",
+      "standard_layout_code": "standard_layout_code example",
+      "layout_package_record_id": "quote_layouts-example",
+      "creator_package_record_id": "people-example"
     }
   ]
 }

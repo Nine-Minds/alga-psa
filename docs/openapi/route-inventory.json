@@ -3178,11 +3178,35 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/invoice-copy-recipients/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/clients/{id}/contacts",
     "methods": [
       "GET"
     ],
     "route_file": "server/src/app/api/v1/clients/[id]/contacts/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/invoice-copy-recipients/route.ts",
     "controller": "ApiClientController",
     "controller_import": "@/lib/api/controllers/ApiClientController",
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"

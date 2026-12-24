@@ -1,7 +1,7 @@
 # Schema Coverage Snapshot
 
-- Total routes: 975
-- Routes with canonical schemas: 478 (49%)
+- Total routes: 977
+- Routes with canonical schemas: 480 (49%)
 - Routes missing canonical schemas: 497
 - Routes handled without controllers (likely Next.js handlers): 475
 

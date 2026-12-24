@@ -3121,10 +3121,44 @@
     ]
   },
   {
+    "route_path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
+    ]
+  },
+  {
     "route_path": "/api/v1/clients/{id}/contacts",
     "edition": "CE",
     "methods": [
       "GET"
+    ],
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
+    "schema_imports": [
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
+    ],
+    "canonical_schemas": [
+      "server/src/lib/api/schemas/client.ts",
+      "server/src/lib/api/schemas/contact.ts"
+    ]
+  },
+  {
+    "route_path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "edition": "CE",
+    "methods": [
+      "GET",
+      "PUT"
     ],
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts",
     "schema_imports": [

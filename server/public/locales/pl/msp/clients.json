@@ -171,7 +171,9 @@
       "serviceUsageRecord": "zapis korzystania z usługi",
       "serviceUsageRecords": "zapisy korzystania z usług",
       "bucketUsageRecord": "rekord użycia łyżki",
-      "bucketUsageRecords": "zapisy użycia łyżek"
+      "bucketUsageRecords": "zapisy użycia łyżek",
+      "invoiceCopyRecipient": "odbiorca kopii faktur",
+      "invoiceCopyRecipients": "odbiorcy kopii faktur"
     },
     "deleteSelectedPrompt_one": "Czy na pewno chcesz usunąć {{count}} wybranego klienta? Tej akcji nie można cofnąć.",
     "deleteSelectedPrompt_few": "Czy na pewno chcesz usunąć {{count}} wybranych klientów? Tej akcji nie można cofnąć.",
@@ -2099,7 +2101,35 @@
     "cardExpiry": ", ważna do {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}” nie jest rozpoznawanym warunkiem płatności i nigdy nie został zastosowany. Zapisanie spowoduje jego usunięcie.",
     "cardOnFile": "{{type}} z końcówką {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Domyślne dla organizacji: {{value}}"
+    "tenantDefaultValue": "Domyślne dla organizacji: {{value}}",
+    "usingClientCopyList": "Używana jest lista klienta. Dodaj tu kogoś, aby ten profil miał własną listę.",
+    "noInvoiceCopies": "Nie wysyłaj kopii dla tego profilu",
+    "noInvoiceCopiesHint": "Faktury z tego profilu trafiają tylko do głównego odbiorcy. Zapisanie czyści listę tego profilu."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Wysyłaj faktury także do",
+    "help": "Te osoby otrzymują kopię każdego e-maila z fakturą i każdego potwierdzenia płatności. Faktura jest nadal adresowana do kontaktu ds. rozliczeń.",
+    "remove": "Usuń: {{name}}",
+    "contact": "Kontakt",
+    "selectContact": "Wybierz kontakt",
+    "primaryEmail": "Główny e-mail: {{email}}",
+    "noPrimaryEmail": "Główny e-mail (jeszcze brak)",
+    "name": "Nazwa (opcjonalnie)",
+    "email": "E-mail",
+    "add": "Dodaj do listy",
+    "addContact": "Dodaj kontakt",
+    "addAddress": "Dodaj adres",
+    "full": "Lista jest pełna (limit osób: {{limit}}).",
+    "duplicate": "Adres {{email}} jest już na liście.",
+    "invalidEmail": "Wpisz prawidłowy adres e-mail.",
+    "chooseContact": "Wybierz kontakt.",
+    "skipped": {
+      "inactiveContact": "Nie wysłano: kontakt jest nieaktywny",
+      "addressRemoved": "Nie wysłano: kontakt nie ma już tego adresu",
+      "contactNotOnClient": "Nie wysłano: kontakt nie należy już do tego klienta",
+      "duplicate": "Nie wysłano podwójnie: ten adres jest już na liście",
+      "invalidEmail": "Nie wysłano: brak prawidłowego adresu e-mail"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alerty salda przedpłaconego",
@@ -2274,6 +2304,15 @@
     "profileContacts": {
       "duplicateManager": "Profil rozliczeniowy może mieć tylko jednego kierownika.",
       "notThisClient": "Jeden z wybranych kontaktów nie należy do klienta tego profilu rozliczeniowego."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Przekroczono limit osób na liście: {{limit}}.",
+      "invalidRecipient": "Każdy odbiorca musi mieć kontakt albo adres e-mail.",
+      "invalidEmail": "„{{email}}” nie jest prawidłowym adresem e-mail.",
+      "contactNotOnClient": "Jeden z wybranych kontaktów nie należy do tego klienta. Odśwież stronę i spróbuj ponownie.",
+      "addressNotOnContact": "„{{email}}” nie jest już adresem e-mail kontaktu {{name}}. Odśwież stronę i spróbuj ponownie.",
+      "duplicate": "Adres „{{email}}” jest już na liście.",
+      "noCopiesWithRecipients": "Nie można wyłączyć kopii, gdy na liście są osoby."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

@@ -13,6 +13,11 @@ import { closeOpenAssignmentsForContact } from './assetAssignmentModel';
 import { clearGroupContactLinksForContact } from './assetGroupContactModel';
 import { removeAllForContact } from './contactGroupMembership';
 import {
+  captureAddressesUsedByInvoiceCopies,
+  reconcileInvoiceCopyRecipientsForContactEmails,
+  removeInvoiceCopyRecipientsForContact,
+} from '../billingClients/invoiceCopyRecipients';
+import {
   CONTACT_PHONE_CANONICAL_TYPES,
   type ContactPhoneCanonicalType,
   type ContactPhoneNumberInput,
@@ -141,6 +146,7 @@ export async function deleteContactCascade(
   await options.deleteTags?.(trx, contactId);
 
   // Child records owned by the contact
+  await removeInvoiceCopyRecipientsForContact(trx, tenant, contactId);
   await tenantScopedTable(trx, 'contact_phone_numbers', tenant).where({ contact_name_id: contactId }).delete();
   await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant).where({ contact_name_id: contactId }).delete();
   await tenantScopedTable(trx, 'comments', tenant).where({ contact_id: contactId }).delete();
@@ -1277,6 +1283,9 @@ export class ContactModel {
       removedLocationCount = await tenantScopedTable(trx, 'contact_locations', tenant)
         .where('contact_name_id', contactId)
         .delete();
+
+      // A copy of one client's invoices must not follow the contact to another client.
+      await removeInvoiceCopyRecipientsForContact(trx, tenant, contactId);
     }
 
     const now = new Date().toISOString();
@@ -1313,6 +1322,12 @@ export class ContactModel {
       }
     }
 
+    // Rewriting the additional addresses replaces every row, so the ones invoice copies point at
+    // are read before and matched up again after.
+    const addressesUsedByInvoiceCopies = updateData.additional_email_addresses !== undefined
+      ? await captureAddressesUsedByInvoiceCopies(trx, tenant, contactId)
+      : null;
+
     if (shouldClearAdditionalEmailAddressesBeforePrimarySwap) {
       // Whenever the primary email changes (promotion or replacement) and the rows are being
       // rewritten anyway, clear the stored additional rows before updating contacts.email so
@@ -1332,7 +1347,14 @@ export class ContactModel {
         await this.replacePhoneNumbers(contactId, tenant, updateData.phone_numbers, trx, now);
       }
       if (updateData.additional_email_addresses !== undefined) {
-        await this.replaceAdditionalEmailAddresses(contactId, tenant, updateData.additional_email_addresses, trx, now);
+        const savedAddresses = await this.replaceAdditionalEmailAddresses(contactId, tenant, updateData.additional_email_addresses, trx, now);
+        if (addressesUsedByInvoiceCopies) {
+          await reconcileInvoiceCopyRecipientsForContactEmails(trx, tenant, contactId, {
+            previousRows: addressesUsedByInvoiceCopies,
+            nextRows: savedAddresses,
+            nextPrimaryEmail: updateData.email ?? existingContact.email,
+          });
+        }
       }
     } catch (err) {
       const emailConflict = contactEmailConflictMessage(err);

@@ -31,9 +31,12 @@ export {
   AMP_FORMAT_SERIES,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
+  AMP_28_COLUMNS,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
+  tablesRequiringAmp28,
+  columnsRequiringAmp28,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
@@ -90,7 +93,7 @@ export type {
   AmpPackageRows,
 } from './types';
 
-export { AMP_BILLING_TABLES, AMP_MONEY_CURRENCY_SOURCES, AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, moneyFields, workspaceFields } from './workspace';
+export { AMP_27_TABLES, AMP_28_TABLES, AMP_BILLING_TABLES, AMP_MONEY_CURRENCY_SOURCES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, moneyFields, workspaceFields } from './workspace';
 export type { AmpWorkspaceEntity, WorkspaceField } from './workspace';
 export { orderAmpRecords } from './graph';
 export { AMP_CONTENT_COLUMNS, ampContentFields, ampContentUri, parseAmpContentUri } from './content';
