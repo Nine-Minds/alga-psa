@@ -325,21 +325,23 @@ export class ApiTimeSheetController extends ApiBaseController {
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasApiContextPermission(
+        const hasSubmitPermission = await hasApiContextPermission(
           apiAuthContext,
           'time_sheet',
-          'update',
+          'submit',
           db
         );
 
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update time sheets');
+        if (!hasSubmitPermission) {
+          throw new ForbiddenError('Permission denied: Cannot submit time sheets');
         }
 
-        // Extract ID from path
-        const pathParts = req.url.split('/');
-        const submitIndex = pathParts.findIndex(part => part === 'submit');
-        const id = pathParts[submitIndex - 1];
+        const params = await (req as any).params;
+        const parsedId = uuidSchema.safeParse(params?.id);
+        if (!parsedId.success) {
+          throw new ValidationError('Invalid time sheet id', parsedId.error.issues);
+        }
+        const id = parsedId.data;
 
         // Parse and validate request body
         const body = await req.json();
@@ -356,7 +358,8 @@ export class ApiTimeSheetController extends ApiBaseController {
         // Submit time sheet within tenant context
         const timeSheet = await runWithTenant(tenantId!, async () => {
           return await this.timeSheetService.submitTimeSheet(id, submitData, {
-            userId: user.user_id,
+            userId: apiAuthContext.userId,
+            viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
             user,
             tenant: tenantId!,
           });
