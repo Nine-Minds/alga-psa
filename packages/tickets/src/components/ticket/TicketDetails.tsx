@@ -4007,15 +4007,19 @@ const handleClose = () => {
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
 
+    const [bundledUnderLead, bundledUnderTail = ''] = t('details.bundle.childBanner', 'This ticket is bundled under {{ticket}}.', {
+        ticket: '\u0000',
+    }).split('\u0000');
+
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
                                     <div className="mb-3 rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-4 py-2 text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
-                                        This ticket is bundled under{' '}
+                                        {bundledUnderLead}
                                         <a className="font-medium underline" href={`/msp/tickets/${bundle.masterTicket.ticket_id}`}>
                                             {bundle.masterTicket.ticket_number}
                                         </a>
-                                        .{' '}
+                                        {bundledUnderTail}{' '}
                                         {bundleWorkflowLocked
                                             ? t('details.bundle.childLockedNotice', 'Workflow fields are locked; work from the master ticket.')
                                             : t('details.bundle.childLinkedNotice', 'It is linked to the master and managed on its own.')}
@@ -4207,7 +4211,10 @@ const handleClose = () => {
                                                         ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                                                 }
                                             >
-                                                {`${checklistSummary.requiredDone} of ${checklistSummary.requiredTotal} required checklist items done`}
+                                                {t('details.checklistProgress', '{{done}} of {{count}} required checklist items done', {
+                                                    done: checklistSummary.requiredDone,
+                                                    count: checklistSummary.requiredTotal,
+                                                })}
                                             </button>
                                         )}
                                     </div>

@@ -324,7 +324,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
                   style={{ color: 'rgb(var(--color-secondary-700))', backgroundColor: 'rgb(var(--color-secondary-100))' }}
                 >
-                  Bundle · {record.bundle_child_count}
+                  {t('bundle.masterCount', 'Bundle · {{childCount}}').replace('{{childCount}}', String(record.bundle_child_count))}
                 </span>
               )}
               {showTicketNumberSubtitle &&
