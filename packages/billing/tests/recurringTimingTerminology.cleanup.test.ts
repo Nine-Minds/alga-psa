@@ -27,16 +27,19 @@ describe('recurring timing terminology cleanup', () => {
       'utf8'
     );
 
+    // Only the license purchase fallback mirrors the existing msp/licensing label.
+    const invoiceFallback = "defaultValue: 'Your next invoice will include the prorated charges'";
+    expect(mspSuccessSource).toContain(invoiceFallback);
+
     const combined = [
       ...billingUiSources,
       portalSummarySource,
-      mspSuccessSource,
+      mspSuccessSource.replace(invoiceFallback, ''),
       actionCommentsSource,
     ].join('\n');
 
-    expect(combined).toContain('Adjust for Partial Periods');
-    expect(combined).toContain('Partial-Period Adjustment');
-    expect(combined).toContain('partial-period charge adjustments');
+    expect(combined).toContain('Adjust for partial periods');
+    expect(combined).toContain('Partial-period adjustment');
     expect(combined).toContain('legacy partial-period compatibility');
 
     expect(combined).not.toContain('Enable Proration');

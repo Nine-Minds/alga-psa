@@ -72,7 +72,7 @@
           "help": "Cuando esté habilitado, los créditos caducarán después del período especificado."
         },
         "expirationDays": {
-          "label": "Periodo de Vencimiento (Días)",
+          "label": "Periodo de vencimiento (días)",
           "help": "Número de días después de los cuales caducan los créditos"
         },
         "notificationDays": {
@@ -293,7 +293,7 @@
           "description": "Los impuestos se calculan automáticamente en función de las tasas impositivas configuradas en AlgaPSA."
         },
         "external": {
-          "label": "Externo (Paquete de Contabilidad)",
+          "label": "Externo (paquete de contabilidad)",
           "description": "Las facturas se exportan sin impuestos. El impuesto lo calcula su sistema contable y lo importa nuevamente."
         }
       },
@@ -433,7 +433,7 @@
         "title": "Vista previa de cálculo",
         "amount": "Cantidad:",
         "taxable": "{{amount}} sujeto a impuestos = {{tax}}",
-        "totalTax": "Impuesto Total:",
+        "totalTax": "Impuesto total:",
         "effective": "Efectivo: {{rate}}%"
       },
       "dialog": {
@@ -486,7 +486,7 @@
       "preview": {
         "title": "Vista previa del cálculo ({{amount}} base)",
         "compoundSuffix": ", compuesto",
-        "totalTax": "Impuesto Total:",
+        "totalTax": "Impuesto total:",
         "effective": "Efectivo: {{rate}}%"
       },
       "dialog": {
@@ -831,7 +831,7 @@
       },
       "taxRate": {
         "label": "Tasa impositiva (opcional)",
-        "placeholder": "Seleccione Tasa impositiva (o déjela en blanco para No sujeto a impuestos)",
+        "placeholder": "Seleccione tasa impositiva (o déjela en blanco para no sujeto a impuestos)",
         "loading": "Cargando tarifas..."
       },
       "sku": {
@@ -1291,12 +1291,12 @@
         "placeholder": "Seleccione la fuente del impuesto...",
         "options": {
           "default": "Usar valor predeterminado de inquilino",
-          "internal": "AlgaPSA Calcula Impuestos",
+          "internal": "AlgaPSA calcula impuestos",
           "external": "Paquete de contabilidad calcula impuestos"
         },
         "effective": {
           "label": "Fuente tributaria efectiva actual:",
-          "pendingExternal": "Pendiente Externa",
+          "pendingExternal": "Pendiente externa",
           "overridden": "(anulado)"
         },
         "notAvailable": {
@@ -2011,9 +2011,9 @@
         "columns": {
           "product": "Producto",
           "offer": "Oferta del proveedor",
-          "wholesale": "Coste mayorista (Oferta)",
+          "wholesale": "Coste mayorista (oferta)",
           "msrp": "PVP sugerido (Solo referencia)",
-          "sell": "Precio de venta MSP (Catálogo)",
+          "sell": "Precio de venta MSP (catálogo)",
           "authority": "Fuente de autoridad"
         },
         "competingBadge": "En conflicto: {{sources}}",

@@ -287,7 +287,7 @@ export function AccountingMappingDialog({
       >
         {isSaving
           ? t('common:actions.saving')
-          : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save Mapping' })}
+          : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save mapping' })}
       </Button>
     </div>
   );

@@ -43,6 +43,10 @@ import {
   findPriorVerifiedContactInClientFromHistory,
   recordEntraContactLinkTransition,
 } from './contactTransitionHistory';
+import {
+  buildPortalTransitionUserSnapshot,
+} from './clientPortalTransitionEffect';
+import type { ResolvedMappingClientPortalPolicy } from './clientPortalEntitlementResolution';
 import type { EntraSyncUser } from './types';
 import {
   EMPTY_ENTRA_USER_FILTER_CONFIG,
@@ -86,6 +90,8 @@ export interface ExecuteEntraContactTransferInput {
   nowMs?: number;
   syncRunId?: string | null;
   effectRegistry?: EntraTransitionEffectRegistry;
+  sourcePortalPolicy?: ResolvedMappingClientPortalPolicy | null;
+  destinationPortalPolicy?: ResolvedMappingClientPortalPolicy | null;
   /**
    * Internal flag for multi-link callers (e.g. `remapEntraMappingWithDb`) that defer
    * `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
@@ -1039,6 +1045,13 @@ export async function executeEntraContactTransferWithDb(
         snapshotId: input.snapshotId ?? null,
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
+        metadata: {
+          user: buildPortalTransitionUserSnapshot(input.user),
+          ...(input.sourcePortalPolicy ? { sourcePortalPolicy: input.sourcePortalPolicy } : {}),
+          ...(input.destinationPortalPolicy
+            ? { destinationPortalPolicy: input.destinationPortalPolicy }
+            : {}),
+        },
       };
       const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const hasPendingEffects = plannedEffects.length > 0;

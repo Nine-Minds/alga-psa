@@ -2179,7 +2179,7 @@ export const DesignCanvas: React.FC<DesignCanvasProps> = ({
             }}
           >
             <div className="absolute left-3 top-2 z-20 rounded bg-slate-900/80 px-2 py-0.5 text-[10px] uppercase tracking-wide text-white pointer-events-none">
-              {t('designer.canvas.templateBoundary', { defaultValue: 'Template Boundary' })}
+              {t('designer.canvas.templateBoundary', { defaultValue: 'Template boundary' })}
             </div>
             {canvasLocaleLabel && (
               // Translated labels follow the Preview language; say so, or a German canvas looks like a bug.

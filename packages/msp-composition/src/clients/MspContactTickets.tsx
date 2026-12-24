@@ -382,18 +382,18 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
   }
 
   return (
-    <ReflectionContainer id="contact-tickets" label="Contact Tickets">
+    <ReflectionContainer id="contact-tickets" label="Contact tickets">
       <div className="bg-white shadow rounded-lg">
         {/* Sticky Header and Filters */}
         <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">{t('contactTabs.tickets.title', { defaultValue: 'Contact Tickets' })}</h3>
+            <h3 className="text-lg font-semibold text-gray-900">{t('contactTabs.tickets.title', { defaultValue: 'Contact tickets' })}</h3>
             <Button
               id="add-contact-ticket-btn"
               onClick={() => router.push(buildCreateTicketHref({ client: { id: clientId, name: clientName }, contact: { id: contactId, name: contactName } }))}
               className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors"
             >
-              {t('contactTabs.tickets.addTicket', { defaultValue: 'Add Ticket' })}
+              {t('contactTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
             </Button>
           </div>
 
@@ -416,7 +416,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
                 options={initialStatuses}
                 value={selectedStatus}
                 onValueChange={(value) => setSelectedStatus(value)}
-                placeholder={t('contactTabs.tickets.filters.statusPlaceholder', { defaultValue: 'Select Status' })}
+                placeholder={t('contactTabs.tickets.filters.statusPlaceholder', { defaultValue: 'Select status' })}
               />
             )}
 
@@ -426,7 +426,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
                 options={initialPriorities}
                 value={selectedPriority}
                 onValueChange={(value) => setSelectedPriority(value)}
-                placeholder={t('contactTabs.tickets.filters.allPriorities', { defaultValue: 'All Priorities' })}
+                placeholder={t('contactTabs.tickets.filters.allPriorities', { defaultValue: 'All priorities' })}
               />
             )}
 
@@ -439,7 +439,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
                 filterMode={true}
                 includeUnassigned={includeUnassigned}
                 onUnassignedChange={setIncludeUnassigned}
-                placeholder={t('contactTabs.tickets.filters.allAssignees', { defaultValue: 'All Assignees' })}
+                placeholder={t('contactTabs.tickets.filters.allAssignees', { defaultValue: 'All assignees' })}
                 showSearch={true}
                 compactDisplay={true}
               />
@@ -550,7 +550,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
                     disabled={isLoading}
                     variant="outline"
                   >
-                    {isLoading ? t('contactTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('contactTabs.tickets.loadMore.label', { defaultValue: 'Load More Tickets' })}
+                    {isLoading ? t('contactTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('contactTabs.tickets.loadMore.label', { defaultValue: 'Load more tickets' })}
                   </Button>
                 </div>
               )}

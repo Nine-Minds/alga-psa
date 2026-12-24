@@ -10,11 +10,11 @@ export default function CustomerTicketsUnavailable() {
   return (
     <div id="customer-tickets-unavailable" className="p-6">
       <PageHeader
-        title={t('coManaged.customerTickets.title', 'Customer Tickets')}
+        title={t('coManaged.customerTickets.title', 'Customer tickets')}
         subtitle={
           <>
             {t('coManaged.customerTickets.unavailable', 'This view is not available for your account yet.')}{' '}
-            <Link href="/msp/tickets" className="text-primary underline">{t('coManaged.customerTickets.allTickets', 'All Tickets')}</Link>
+            <Link href="/msp/tickets" className="text-primary underline">{t('coManaged.customerTickets.allTickets', 'All tickets')}</Link>
           </>
         }
       />

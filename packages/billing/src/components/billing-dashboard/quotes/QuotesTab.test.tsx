@@ -227,7 +227,7 @@ describe('QuotesTab sent quote actions', () => {
   it('sends a sent quote reminder with sendQuoteReminder instead of sendQuote', async () => {
     render(<QuotesTab />);
 
-    fireEvent.click(await screen.findByText('Send Reminder'));
+    fireEvent.click(await screen.findByText('Send reminder'));
 
     await waitFor(() => expect(actionMocks.sendQuoteReminder).toHaveBeenCalledWith(sentQuote.quote_id));
     expect(actionMocks.sendQuote).not.toHaveBeenCalled();

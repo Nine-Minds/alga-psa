@@ -168,7 +168,7 @@ describe('contract detail tab switching', () => {
   it('keeps the contract mounted when only the contractView param changes', async () => {
     const { rerender } = render(<ContractDetailSwitcher />);
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Contract Lines' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Contract lines' })).toBeInTheDocument());
     const callsAfterMount = getContractById.mock.calls.length;
 
     // Next hands back a fresh searchParams object on every URL change.
@@ -176,7 +176,7 @@ describe('contract detail tab switching', () => {
     rerender(<ContractDetailSwitcher />);
 
     expect(screen.queryByText('Loading contract...')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Contract Lines' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Contract lines' })).toBeInTheDocument();
     // A remount of the detail view would re-run both the switcher resolution and
     // the detail's own contract load.
     await waitFor(() => expect(getContractById.mock.calls.length).toBe(callsAfterMount));
@@ -187,7 +187,7 @@ describe('contract detail tab switching', () => {
 
     render(<ContractDetail resolvedContractId="contract-1" resolvedClientContractId={null} />);
 
-    const linesTab = await screen.findByRole('tab', { name: 'Contract Lines' });
+    const linesTab = await screen.findByRole('tab', { name: 'Contract lines' });
     replaceStateSpy.mockClear();
 
     fireEvent.click(linesTab);

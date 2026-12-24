@@ -67,12 +67,12 @@ describe('ComponentPalette quote fields tab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'FIELDS' }));
 
-    expect(screen.getByText('Quote Totals')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Quote Totals Recurring Total/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Quote Totals Onetime Total/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Quote Totals Service Total/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Quote Totals Product Total/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Quote Totals Recurring Total/i }));
+    expect(screen.getByText('Quote totals')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Quote totals recurring total/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Quote totals onetime total/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Quote totals service total/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Quote totals product total/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Quote totals recurring total/i }));
 
     expect(onInsertTemplateVariable).toHaveBeenCalledWith('quoteTotals.recurringTotal');
   });

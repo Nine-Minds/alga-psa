@@ -293,7 +293,7 @@ describe('AutomaticInvoices duplicate execution identity dedupe', () => {
     });
     fireEvent.click(childCheckbox);
 
-    const previewButton = await screen.findByRole('button', { name: 'Preview Selected' });
+    const previewButton = await screen.findByRole('button', { name: 'Preview selected' });
     fireEvent.click(previewButton);
 
     await waitFor(() => {
@@ -323,7 +323,7 @@ describe('AutomaticInvoices duplicate execution identity dedupe', () => {
     });
     fireEvent.click(childCheckbox);
 
-    const generateButton = await screen.findByRole('button', { name: 'Generate Invoices (1)' });
+    const generateButton = await screen.findByRole('button', { name: 'Generate invoices (1)' });
     fireEvent.click(generateButton);
 
     await waitFor(() => {

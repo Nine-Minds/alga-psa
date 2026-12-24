@@ -113,7 +113,7 @@ export function ClientNotificationFiltersDialog({
       <Button id="notification-filter-clear" variant="outline" onClick={handleClear}>{t('notifications.filters.reset', { defaultValue: 'Reset' })}</Button>
       <div>
         <Button id="notification-filter-cancel" variant="ghost" className="mr-2" onClick={() => onOpenChange(false)}>{t('notifications.filters.cancel', { defaultValue: 'Cancel' })}</Button>
-        <Button id="notification-filter-apply" onClick={handleApply}>{t('notifications.filters.apply', { defaultValue: 'Apply Filters' })}</Button>
+        <Button id="notification-filter-apply" onClick={handleApply}>{t('notifications.filters.apply', { defaultValue: 'Apply filters' })}</Button>
       </div>
     </div>
   );
@@ -122,7 +122,7 @@ export function ClientNotificationFiltersDialog({
     <Dialog isOpen={isOpen} onClose={() => onOpenChange(false)} footer={footer}>
       <DialogContent className="sm:max-w-[700]">
         <DialogHeader>
-          <DialogTitle>{t('notifications.filters.title', { defaultValue: 'Filter Notifications' })}</DialogTitle>
+          <DialogTitle>{t('notifications.filters.title', { defaultValue: 'Filter notifications' })}</DialogTitle>
           <DialogDescription>{t('notifications.filters.description', { defaultValue: 'Select criteria to filter notification activities.' })}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -131,7 +131,7 @@ export function ClientNotificationFiltersDialog({
             <div className="flex items-center space-x-4 pt-1">
               <Checkbox
                 id="show-unread-only"
-                label={t('notifications.filters.unreadOnly', { defaultValue: 'Unread Only' })}
+                label={t('notifications.filters.unreadOnly', { defaultValue: 'Unread only' })}
                 checked={!localFilters.isClosed}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setLocalFilters((prev) => ({ ...prev, isClosed: !e.target.checked }))
@@ -139,7 +139,7 @@ export function ClientNotificationFiltersDialog({
               />
               <Checkbox
                 id="show-read-notifications"
-                label={t('notifications.filters.showRead', { defaultValue: 'Show Read' })}
+                label={t('notifications.filters.showRead', { defaultValue: 'Show read' })}
                 checked={localFilters.isClosed === true}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setLocalFilters((prev) => ({ ...prev, isClosed: e.target.checked }))
@@ -154,8 +154,8 @@ export function ClientNotificationFiltersDialog({
               id="notification-category-select"
               value={selectedCategory}
               onValueChange={setSelectedCategory}
-              options={[{ value: 'all', label: t('notifications.filters.allCategories', { defaultValue: 'All Categories' }) }, ...notificationCategories]}
-              placeholder={t('notifications.filters.categoryPlaceholder', { defaultValue: 'Select Category...' })}
+              options={[{ value: 'all', label: t('notifications.filters.allCategories', { defaultValue: 'All categories' }) }, ...notificationCategories]}
+              placeholder={t('notifications.filters.categoryPlaceholder', { defaultValue: 'Select category...' })}
             />
           </div>
 
@@ -166,17 +166,17 @@ export function ClientNotificationFiltersDialog({
               value={selectedPriority}
               onValueChange={(value) => setSelectedPriority(value as PriorityFilterKey)}
               options={[
-                { value: 'all', label: t('notifications.filters.allPriorities', { defaultValue: 'All Priorities' }) },
+                { value: 'all', label: t('notifications.filters.allPriorities', { defaultValue: 'All priorities' }) },
                 { value: 'high', label: t('notifications.preferences.priority.high', { defaultValue: 'High' }) },
                 { value: 'normal', label: t('notifications.preferences.priority.normal', { defaultValue: 'Normal' }) },
                 { value: 'low', label: t('notifications.preferences.priority.low', { defaultValue: 'Low' }) },
               ]}
-              placeholder={t('notifications.filters.priorityPlaceholder', { defaultValue: 'Select Priority...' })}
+              placeholder={t('notifications.filters.priorityPlaceholder', { defaultValue: 'Select priority...' })}
             />
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="notification-date-range" className="text-base font-semibold">{t('notifications.filters.dateRangeLabel', { defaultValue: 'Date Range' })}</Label>
+            <Label htmlFor="notification-date-range" className="text-base font-semibold">{t('notifications.filters.dateRangeLabel', { defaultValue: 'Date range' })}</Label>
             <StringDateRangePicker
               id="notification-date-range"
               value={{

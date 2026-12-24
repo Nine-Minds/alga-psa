@@ -247,16 +247,16 @@ describe('Quick Add asset numbering', () => {
     await screen.findByText('FTS00001');
     await user.type(screen.getByLabelText('asset-name-input'), 'Equipment one');
     await user.selectOptions(screen.getByLabelText('asset-type-select'), 'printer');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Create Asset' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Create asset' })).toBeNull());
     mockPreviewAssetNumber.mockResolvedValue({ tag: 'FTS00002' });
-    await user.click(screen.getByRole('button', { name: 'Add Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Add asset' }));
     await screen.findByText('FTS00002');
     expect((screen.getByLabelText('asset-name-input') as HTMLInputElement).value).toBe('');
     await user.type(screen.getByLabelText('asset-name-input'), 'Equipment two');
     await user.selectOptions(screen.getByLabelText('asset-type-select'), 'printer');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(2));
     expect(mockCreateAsset.mock.calls.map(([payload]) => payload.asset_tag)).toEqual(['', '']);
   });
@@ -267,7 +267,7 @@ describe('Quick Add asset numbering', () => {
     await user.type(screen.getByLabelText('asset-name-input'), 'Existing equipment');
     await user.type(screen.getByLabelText('asset-tag-input'), ' old-FTS-0042 ');
     await user.selectOptions(screen.getByLabelText('asset-type-select'), 'printer');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ asset_tag: ' old-FTS-0042 ' })));
   });
 });
@@ -325,7 +325,7 @@ describe('QuickAddAsset custom asset types', () => {
     expect((screen.getByLabelText('MFA Enabled') as HTMLInputElement).type).toBe('checkbox');
 
     // Required enforcement blocks submit with an inline error.
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     expect(mockCreateAsset).not.toHaveBeenCalled();
     expect(
       document.getElementById('quick-add-asset-field-account_name-error')?.textContent
@@ -336,7 +336,7 @@ describe('QuickAddAsset custom asset types', () => {
     await user.selectOptions(screen.getByLabelText('quick-add-asset-field-environment'), 'prod');
     await user.type(screen.getByLabelText('quick-add-asset-field-seats'), '25');
     await user.click(screen.getByLabelText('MFA Enabled'));
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
 
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset).toHaveBeenCalledWith(
@@ -370,7 +370,7 @@ describe('QuickAddAsset custom asset types', () => {
 
     await user.selectOptions(osTypeInput, 'windows');
     await user.type(screen.getByLabelText('workstation-os-version-input'), '11');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
 
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     const payload = mockCreateAsset.mock.calls[0][0];
@@ -403,7 +403,7 @@ describe('QuickAddAsset custom asset types', () => {
     expect(screen.getByText('Assigned to')).toBeTruthy();
     await waitFor(() => expect(picker.options.length).toBeGreaterThan(1));
     await user.selectOptions(picker, CONTACT_ID);
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
 
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset.mock.calls[0][0].contact_name_id).toBe(CONTACT_ID);
@@ -420,7 +420,7 @@ describe('QuickAddAsset custom asset types', () => {
     await user.selectOptions(typeSelect, 'workstation');
     expect(await screen.findByLabelText('workstation-os-type-input')).toBeTruthy();
     await user.type(screen.getByLabelText('quick-add-asset-additional-field-sc_session'), 'sess-2562-abc');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset.mock.calls[0][0].attributes).toEqual({ sc_session: 'sess-2562-abc' });
   });
@@ -445,7 +445,7 @@ describe('QuickAddAsset custom asset types', () => {
     )) as HTMLInputElement;
     expect(restored.value).toBe('Kept Value');
 
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset.mock.calls[0][0].attributes).toEqual({ account_name: 'Kept Value' });
   });

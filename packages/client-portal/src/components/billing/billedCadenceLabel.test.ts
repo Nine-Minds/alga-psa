@@ -43,11 +43,11 @@ describe('formatBilledCadence', () => {
 
   it('keeps the English names English', () => {
     const t = translatorFor('en');
-    expect(formatBilledCadence(t, 'bi-weekly')).toBe('Bi-Weekly');
+    expect(formatBilledCadence(t, 'bi-weekly')).toBe('Bi-weekly');
     expect(formatBilledCadence(t, 'annually')).toBe('Annually');
   });
 
   it('falls back to a readable label for a cadence no locale carries', () => {
-    expect(formatBilledCadence(translatorFor('de'), 'bi-monthly')).toBe('Bi-Monthly');
+    expect(formatBilledCadence(translatorFor('de'), 'bi-monthly')).toBe('Bi-monthly');
   });
 });

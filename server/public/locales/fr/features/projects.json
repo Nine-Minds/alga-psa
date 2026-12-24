@@ -9,7 +9,7 @@
   "onHold": "En pause",
   "timeline": "Chronologie",
   "milestones": "Jalons",
-  "phasesAndTasks": "Phases et Tâches",
+  "phasesAndTasks": "Phases et tâches",
   "kanbanView": "Kanban",
   "listView": "Liste",
   "ganttView": "Chronologie",
@@ -857,12 +857,12 @@
       "openFailed": "Impossible d'ouvrir la tâche",
       "task": "Tâche",
       "tasks": "Tâches",
-      "badgeCount_other": "{{count}} Tâches",
-      "badgeCount_one": "{{count}} Tâche",
+      "badgeCount_other": "{{count}} tâches",
+      "badgeCount_one": "{{count}} tâche",
       "billsToProject": "Le temps est facturé comme temps de projet",
       "billsToClient": "Le temps est facturé au niveau du client",
-      "badgeCount_few": "{{count}} Tâches",
-      "badgeCount_many": "{{count}} Tâches"
+      "badgeCount_few": "{{count}} tâches",
+      "badgeCount_many": "{{count}} tâches"
     },
     "bulkMoveTask": {
       "title": "Déplacer les tâches",
@@ -1958,7 +1958,7 @@
   },
   "gantt": {
     "title": "Chronologie",
-    "taskColumn": "Phase / Tâche",
+    "taskColumn": "Phase / tâche",
     "zoomLabel": "Échelle de la chronologie",
     "zoomDay": "Jour",
     "zoomWeek": "Semaine",

@@ -35,7 +35,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       const translations: Record<string, string> = {
         'conversation.systemAuthor': 'System',
         'conversation.bundledUpdate': 'Bundled update',
-        'conversation.unknownUser': 'Unknown User',
+        'conversation.unknownUser': 'Unknown user',
       };
       return translations[key] ?? fallback ?? key;
     },

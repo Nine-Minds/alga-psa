@@ -1149,7 +1149,7 @@ export const validateClientDeletion = withAuth(async (
     return {
       canDelete: false,
       code: 'IS_DEFAULT',
-      message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+      message: 'Cannot delete the default client. Please set another client as default in General settings first.',
       dependencies: [],
       alternatives: []
     };
@@ -1181,11 +1181,11 @@ function tailorClientDeleteAlternatives(
       return [
         {
           action: 'deactivate_client_only',
-          label: 'Client Only',
+          label: 'Client only',
           description: 'Deactivate the client but leave its contacts active.',
           warning: alt.warning
         },
-        { ...alt, label: 'Client & Contacts' }
+        { ...alt, label: 'Client & contacts' }
       ];
     }
     return [alt];
@@ -1245,7 +1245,7 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
         success: false,
         canDelete: false,
         code: 'IS_DEFAULT',
-        message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+        message: 'Cannot delete the default client. Please set another client as default in General settings first.',
         dependencies: [],
         alternatives: []
       };

@@ -166,7 +166,7 @@ export const EscalationManagerSettings: React.FC = () => {
       ),
     },
     {
-      title: 'Level 1 Manager',
+      title: 'Level 1 manager',
       dataIndex: 'level_1',
       render: (_, record) => (
         <UserPicker
@@ -182,7 +182,7 @@ export const EscalationManagerSettings: React.FC = () => {
       ),
     },
     {
-      title: 'Level 2 Manager',
+      title: 'Level 2 manager',
       dataIndex: 'level_2',
       render: (_, record) => (
         <UserPicker
@@ -198,7 +198,7 @@ export const EscalationManagerSettings: React.FC = () => {
       ),
     },
     {
-      title: 'Level 3 Manager',
+      title: 'Level 3 manager',
       dataIndex: 'level_3',
       render: (_, record) => (
         <UserPicker
@@ -226,7 +226,7 @@ export const EscalationManagerSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-medium text-gray-900">Escalation Managers</h3>
+        <h3 className="text-lg font-medium text-gray-900">Escalation managers</h3>
         <p className="text-sm text-gray-600 mt-1">
           Configure escalation managers for each board. When a ticket reaches an escalation threshold,
           the assigned manager will be added to the ticket and notified via in-app notification and email.
@@ -236,7 +236,7 @@ export const EscalationManagerSettings: React.FC = () => {
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
-          <strong>Escalation Levels:</strong>
+          <strong>Escalation levels:</strong>
           <ul className="list-disc list-inside mt-2 space-y-1">
             <li><strong>Level 1:</strong> Typically triggered at 70% of SLA time elapsed</li>
             <li><strong>Level 2:</strong> Typically triggered at 90% of SLA time elapsed</li>

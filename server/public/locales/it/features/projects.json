@@ -9,7 +9,7 @@
   "onHold": "In attesa",
   "timeline": "Cronologia",
   "milestones": "Traguardi",
-  "phasesAndTasks": "Fasi e Attività",
+  "phasesAndTasks": "Fasi e attività",
   "kanbanView": "Kanban",
   "listView": "Elenco",
   "ganttView": "Cronologia",
@@ -857,12 +857,12 @@
       "openFailed": "Impossibile aprire l'attività",
       "task": "Attività",
       "tasks": "Attività",
-      "badgeCount_other": "{{count}} Attività",
-      "badgeCount_one": "{{count}} Attività",
+      "badgeCount_other": "{{count}} attività",
+      "badgeCount_one": "{{count}} attività",
       "billsToProject": "Le ore sono fatturate come ore di progetto",
       "billsToClient": "Le ore sono fatturate a livello cliente",
-      "badgeCount_few": "{{count}} Attività",
-      "badgeCount_many": "{{count}} Attività"
+      "badgeCount_few": "{{count}} attività",
+      "badgeCount_many": "{{count}} attività"
     },
     "bulkMoveTask": {
       "title": "Sposta attività",
@@ -1958,7 +1958,7 @@
   },
   "gantt": {
     "title": "Cronologia",
-    "taskColumn": "Fase / Attività",
+    "taskColumn": "Fase / attività",
     "zoomLabel": "Scala della cronologia",
     "zoomDay": "Giorno",
     "zoomWeek": "Settimana",

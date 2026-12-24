@@ -197,7 +197,7 @@ describe('contract wizard client projection', () => {
         })}
       />,
     );
-    const total = screen.getByText('Estimated Monthly Total').closest('div')!.parentElement!;
+    const total = screen.getByText('Estimated monthly total').closest('div')!.parentElement!;
     expect(total).toHaveTextContent('$3000');
   });
 });

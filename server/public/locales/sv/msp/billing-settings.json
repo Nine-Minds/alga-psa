@@ -2011,9 +2011,9 @@
         "columns": {
           "product": "Produkt",
           "offer": "Leverantörserbjudande",
-          "wholesale": "Inköpskostnad (Erbjudande)",
-          "msrp": "Rekommenderat pris (Endast ref.)",
-          "sell": "MSP-försäljningspris (Katalog)",
+          "wholesale": "Inköpskostnad (erbjudande)",
+          "msrp": "Rekommenderat pris (endast ref.)",
+          "sell": "MSP-försäljningspris (katalog)",
           "authority": "Styrande källa"
         },
         "competingBadge": "Konkurrerande: {{sources}}",

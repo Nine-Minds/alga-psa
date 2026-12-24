@@ -99,7 +99,7 @@
         "metadataLabel": "Metadane (JSON)",
         "metadataPlaceholder": "Opcjonalne metadane w formacie JSON",
         "noKindOptions": "Nie znaleziono użytecznych rekordów tego typu w połączonej organizacji.",
-        "realmIdLabel": "Identyfikator Realm",
+        "realmIdLabel": "Identyfikator realm",
         "saveMapping": "Zapisz mapowanie",
         "selectPlaceholder": "Wybierz {{field}}..."
       },
@@ -175,7 +175,7 @@
       "modules": {
         "tabs": {
           "clients": "Klienci",
-          "itemsServices": "Pozycje / Usługi",
+          "itemsServices": "Pozycje / usługi",
           "taxCodes": "Kody podatkowe",
           "paymentTerms": "Warunki płatności",
           "discounts": "Rabaty"
@@ -380,7 +380,7 @@
           "errorsTitle": "Błędy ({{count}})",
           "matched": "Dopasowano",
           "matchedInvoices": "Dopasowane faktury",
-          "notPendingDescription": "Te faktury zostały utworzone z wewnętrznym obliczaniem podatku. Aby importować podatki z Xero, faktury muszą być skonfigurowane ze źródłem podatku „Pending External” podczas eksportu.",
+          "notPendingDescription": "Te faktury zostały utworzone z wewnętrznym obliczaniem podatku. Aby importować podatki z Xero, faktury muszą być skonfigurowane ze źródłem podatku „Pending external” podczas eksportu.",
           "notPendingSkip": "{{count}} faktur(a) nie ma oczekującego podatku zewnętrznego i zostanie pominięte.",
           "notPendingTitle": "{{count}} faktur(a) nie używa zewnętrznego obliczania podatku.",
           "showingFirst20": "Wyświetlanie pierwszych 20 z {{count}} wierszy",
@@ -864,13 +864,13 @@
         "actions": {
           "cancel": "Anuluj",
           "disconnect": "Rozłącz",
-          "hideReviewRemap": "Ukryj Przejrzyj / Zmapuj ponownie",
+          "hideReviewRemap": "Ukryj Przejrzyj / zmapuj ponownie",
           "reconnect": "Połącz ponownie: {{connectionType}}",
           "reconnecting": "Ponowne łączenie…",
           "refresh": "Odśwież",
           "resetFieldSync": "Resetuj",
           "reviewMappings": "Przejrzyj mapowania",
-          "reviewRemap": "Przejrzyj / Zmapuj ponownie",
+          "reviewRemap": "Przejrzyj / zmapuj ponownie",
           "runDiscovery": "Uruchom wykrywanie",
           "runDiscoveryAgain": "Uruchom wykrywanie ponownie",
           "runDiscoveryRunning": "Uruchamianie wykrywania…",
@@ -1404,8 +1404,8 @@
           "calendarClientId": "Identyfikator klienta OAuth Kalendarza",
           "calendarClientSecret": "Klucz tajny klienta OAuth Kalendarza",
           "enterSecret": "Wprowadź client secret",
-          "gmailClientId": "Gmail OAuth Client ID",
-          "gmailClientSecret": "Gmail OAuth Client Secret",
+          "gmailClientId": "Gmail OAuth client ID",
+          "gmailClientSecret": "Gmail OAuth client secret",
           "sectionTitle": "Aplikacja OAuth",
           "shareApp": "Użyj tej samej aplikacji OAuth dla Gmail i Calendar",
           "shareAppHelp": "Zalecane. Nadal można autoryzować oddzielne konta Google dla poszczególnych integracji.",
@@ -1929,7 +1929,7 @@
         "complete": {
           "consentDone": "Administrator Microsoft 365 zatwierdził dostęp. Możesz teraz połączyć skrzynkę pocztową.",
           "consentPending": "Administrator Microsoft 365 w Twojej organizacji musi zatwierdzić dostęp, zanim będzie można połączyć skrzynki pocztowe.",
-          "profileCreated": "Microsoft Email profile created and bound",
+          "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft jest gotowy",
           "waiting": "Oczekiwanie na zatwierdzenie przez administratora"
         },
@@ -2128,7 +2128,7 @@
           "mspSsoTitle": "Wskazówki dotyczące MSP SSO",
           "notConfigured": "Nie skonfigurowano",
           "redirectUri": "Identyfikator URI przekierowania",
-          "requiresBaseUrl": "Wymaga bazowego URL i Client ID",
+          "requiresBaseUrl": "Wymaga bazowego URL i client ID",
           "scopes": "Zakresy",
           "teamsBotRedirect": "Redirect URI bota osobistego",
           "teamsMessageRedirect": "Redirect URI message extension",
@@ -2151,7 +2151,7 @@
           "readyNoCapabilities": "Ta aplikacja jest gotowa, ale nie włączono dla niej jeszcze żadnych usług.",
           "setDefault": "Ustaw jako domyślny",
           "storedSecret": "Zapisany secret",
-          "teamsAppIdUri": "Teams Application ID URI",
+          "teamsAppIdUri": "Teams application ID URI",
           "tenantIdLabel": "Identyfikator organizacji Microsoft:",
           "updating": "Aktualizowanie…",
           "enabledCapabilities": "Enabled capabilities",
@@ -2163,7 +2163,7 @@
         },
         "readiness": {
           "archived": "Zarchiwizowane profile nie mogą być używane do nowych powiązań Microsoft.",
-          "clientIdMissing": "Brak Client ID.",
+          "clientIdMissing": "Brak client ID.",
           "clientSecretMissing": "Client secret nie został skonfigurowany.",
           "tenantIdMissing": "Dodaj identyfikator organizacji Microsoft.",
           "adminConsentPending": "Poproś administratora Microsoft 365 o zatwierdzenie dostępu do poczty e-mail."
@@ -2196,8 +2196,8 @@
           "setDefaultFailedTitle": "Nie można ustawić domyślnego profilu"
         },
         "validation": {
-          "clientIdRequired": "Microsoft OAuth Client ID jest wymagany",
-          "clientSecretRequired": "Microsoft OAuth Client Secret jest wymagany",
+          "clientIdRequired": "Microsoft OAuth client ID jest wymagany",
+          "clientSecretRequired": "Microsoft OAuth client secret jest wymagany",
           "displayNameRequired": "Nazwa wyświetlana profilu Microsoft jest wymagana",
           "tenantIdRequired": "Identyfikator organizacji Microsoft jest wymagany"
         },
@@ -2237,7 +2237,7 @@
         },
         "callback": {
           "accessDenied": "Dostęp do QuickBooks został odmówiony przed ukończeniem połączenia.",
-          "configMissing": "Nie można uruchomić QuickBooks OAuth, ponieważ Client ID i Client Secret nie zostały w pełni skonfigurowane.",
+          "configMissing": "Nie można uruchomić QuickBooks OAuth, ponieważ client ID i client secret nie zostały w pełni skonfigurowane.",
           "disconnectInProgress": "Trwa rozłączanie QuickBooks. Zakończ rozłączanie przed ponownym połączeniem.",
           "forbidden": "Nie masz już uprawnień do zarządzania połączeniami księgowymi. Poproś administratora o dostęp.",
           "generic": "QuickBooks zwróciło błąd OAuth: {{code}}",
@@ -2251,9 +2251,9 @@
           "userMismatch": "To żądanie połączenia QuickBooks należy do innego użytkownika. Zaloguj się jako użytkownik, który je rozpoczął, i spróbuj ponownie."
         },
         "clientIdLabel": "Identyfikator klienta QuickBooks",
-        "clientIdPlaceholder": "Wklej Client ID swojej aplikacji Intuit",
+        "clientIdPlaceholder": "Wklej client ID swojej aplikacji Intuit",
         "clientSecretLabel": "Klucz tajny klienta QuickBooks",
-        "clientSecretPlaceholder": "Wklej Client Secret swojej aplikacji Intuit",
+        "clientSecretPlaceholder": "Wklej client secret swojej aplikacji Intuit",
         "connectSuccess": "QuickBooks połączone pomyślnie. Połączona firma jest teraz domyślnym kontekstem QuickBooks na żywo.",
         "connection": {
           "defaultCompany": "Połączona firma",
@@ -2297,13 +2297,13 @@
           "title": "Mapowanie i konfiguracja QuickBooks na żywo",
           "permissionNotice": "Możesz wyświetlić połączoną firmę, ale edytowanie mapowań wymaga uprawnienia manage-mappings. Poproś administratora o jego przyznanie."
         },
-        "noClientId": "Dla tego tenanta nie zapisano jeszcze żadnego Client ID.",
-        "noClientSecret": "Dla tego tenanta nie zapisano jeszcze żadnego Client Secret.",
+        "noClientId": "Dla tego tenanta nie zapisano jeszcze żadnego client ID.",
+        "noClientSecret": "Dla tego tenanta nie zapisano jeszcze żadnego client secret.",
         "quickbooksCsv": "Plik CSV QuickBooks",
         "redirectUri": "Identyfikator URI przekierowania",
         "requiredScopes": "Wymagane zakresy",
-        "storedClientId": "Zapisany Client ID: {{value}}",
-        "storedClientSecret": "Zapisany Client Secret: {{value}}",
+        "storedClientId": "Zapisany client ID: {{value}}",
+        "storedClientSecret": "Zapisany client secret: {{value}}",
         "tenantOauthDescription": "AlgaPSA łączy się z QuickBooks przez aplikację Intuit: rejestrację dewelopera w developer.intuit.com, a nie ustawienie w QuickBooks ani w AlgaPSA. Ta karta informuje, czy taka aplikacja jest już dla Ciebie udostępniona.",
         "tenantOauthTitle": "Aplikacja Intuit",
         "title": "QuickBooks Online",
@@ -2933,13 +2933,13 @@
           "notConfigured": "Status: Nie skonfigurowano"
         },
         "success": {
-          "alertBackfillCompleted": "Uzupełnianie alertów zakończone. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}, Nieudane: {{failed}}",
+          "alertBackfillCompleted": "Uzupełnianie alertów zakończone. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}, nieudane: {{failed}}",
           "connection": "Połączenie pomyślne.",
-          "deviceSyncCompleted": "Synchronizacja urządzeń zakończona. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}, Usunięte: {{deleted}}, Nieudane: {{failed}}",
+          "deviceSyncCompleted": "Synchronizacja urządzeń zakończona. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}, usunięte: {{deleted}}, nieudane: {{failed}}",
           "disconnected": "Rozłączono.",
-          "orgSyncCompleted": "Synchronizacja organizacji zakończona. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}, Nieudane: {{failed}}",
+          "orgSyncCompleted": "Synchronizacja organizacji zakończona. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}, nieudane: {{failed}}",
           "saved": "Konfiguracja Tactical RMM zapisana.",
-          "softwareIngestionCompleted": "Pobieranie oprogramowania zakończone. Przetworzone: {{processed}}, Zainstalowane/Zaktualizowane: {{created}}, Zaktualizowane zasoby: {{updated}}, Nieudane: {{failed}}"
+          "softwareIngestionCompleted": "Pobieranie oprogramowania zakończone. Przetworzone: {{processed}}, zainstalowane/zaktualizowane: {{created}}, zaktualizowane zasoby: {{updated}}, nieudane: {{failed}}"
         },
         "tacticalIdLabel": "ID Tactical: {{id}}",
         "title": "Tactical RMM",
@@ -3038,13 +3038,13 @@
         "success": {
           "saved": "Zapisano konfigurację Datto RMM. Uruchom „Testuj połączenie”, aby ją aktywować.",
           "unnamedAccount": "Twoje konto",
-          "connection": "Połączenie zakończone powodzeniem. Konto: {{account}}. Lokalizacje: {{sites}}, Urządzenia: {{devices}}.",
+          "connection": "Połączenie zakończone powodzeniem. Konto: {{account}}. Lokalizacje: {{sites}}, urządzenia: {{devices}}.",
           "disconnected": "Rozłączono.",
-          "siteSyncCompleted": "Synchronizacja lokalizacji zakończona. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}, Nieudane: {{failed}}",
-          "deviceSyncCompleted": "Synchronizacja urządzeń zakończona. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}, Nieudane: {{failed}}",
-          "alertBackfillCompleted": "Uzupełnianie alertów zakończone. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}, Nieudane: {{failed}}",
-          "softwareIngestionCompleted": "Pobieranie oprogramowania zakończone. Przetworzone: {{processed}}, Zainstalowane/Zaktualizowane: {{created}}, Zaktualizowane zasoby: {{updated}}, Nieudane: {{failed}}",
-          "clientsCreated": "Utworzono {{created}} klientów i powiązano {{linked}} istniejących. Pominięto: {{skipped}}, Niepowodzenia: {{failed}}"
+          "siteSyncCompleted": "Synchronizacja lokalizacji zakończona. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}, nieudane: {{failed}}",
+          "deviceSyncCompleted": "Synchronizacja urządzeń zakończona. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}, nieudane: {{failed}}",
+          "alertBackfillCompleted": "Uzupełnianie alertów zakończone. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}, nieudane: {{failed}}",
+          "softwareIngestionCompleted": "Pobieranie oprogramowania zakończone. Przetworzone: {{processed}}, zainstalowane/zaktualizowane: {{created}}, zaktualizowane zasoby: {{updated}}, nieudane: {{failed}}",
+          "clientsCreated": "Utworzono {{created}} klientów i powiązano {{linked}} istniejących. Pominięto: {{skipped}}, niepowodzenia: {{failed}}"
         },
         "mappings": {
           "site": "Lokalizacja Datto",
@@ -3246,8 +3246,8 @@
           "configurationSaved": "Zapisano konfigurację Tanium.",
           "connectionTestSucceeded": "Test połączenia Tanium powiódł się.",
           "disconnected": "Rozłączono integrację Tanium.",
-          "inventorySyncCompleted": "Synchronizacja inwentarza zakończona. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}",
-          "scopeDiscoveryCompleted": "Wykrywanie zakresu zakończone. Przetworzone: {{processed}}, Utworzone: {{created}}, Zaktualizowane: {{updated}}"
+          "inventorySyncCompleted": "Synchronizacja inwentarza zakończona. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}",
+          "scopeDiscoveryCompleted": "Wykrywanie zakresu zakończone. Przetworzone: {{processed}}, utworzone: {{created}}, zaktualizowane: {{updated}}"
         },
         "sync": {
           "description": "Wykryj zakresy z grup komputerów Tanium, zmapuj je do klientów, a następnie uruchom synchronizację inwentarza.",
@@ -3949,7 +3949,7 @@
           "rejected": "Odrzucony",
           "revoked": "Unieważniony",
           "verified": "Zweryfikowany",
-          "verifiedLegacy": "Zweryfikowany (Legacy)"
+          "verifiedLegacy": "Zweryfikowany (legacy)"
         },
         "descriptionCe": "Zarejestruj domeny doradcze dla wykrywania SSO logowania MSP. Weryfikacja własności nie jest wymuszana w edycji Community, a niezarządzane domeny korzystają z dostawców Nine Minds na poziomie aplikacji.",
         "descriptionEe": "Zarządzaj cyklem życia zgłoszeń domen dla wykrywania dostawców SSO logowania MSP. Niezgłoszone lub niekwalifikujące się domeny korzystają z dostawców Nine Minds na poziomie aplikacji.",
@@ -4073,7 +4073,7 @@
           },
           "needsAction": "Wymaga działania",
           "profileReady": {
-            "completed": "Wybrany profil posiada Client ID, Tenant ID i zapisany materiał secret.",
+            "completed": "Wybrany profil posiada client ID, tenant ID i zapisany materiał secret.",
             "label": "Profil gotowy do instalacji Teams",
             "pending": "Żaden wybrany profil Teams nie jest jeszcze gotowy."
           },
@@ -4098,7 +4098,7 @@
           "personalTab": "Osobisty tab",
           "redirectUris": "Redirect URI",
           "requiredScopes": "Wymagane zakresy",
-          "teamsAppIdUri": "Teams App ID URI",
+          "teamsAppIdUri": "Teams app ID URI",
           "unavailable": "Niedostępne"
         },
         "installStatus": {
@@ -4579,8 +4579,8 @@
           "dateFormat": "Format daty",
           "dateFormatHelp": "Dopasuj to do ustawień regionalnych Xero.",
           "dateFormatOptions": {
-            "dmy": "DD/MM/RRRR (Dzień/Miesiąc/Rok)",
-            "mdy": "MM/DD/RRRR (Miesiąc/Dzień/Rok)"
+            "dmy": "DD/MM/RRRR (dzień/miesiąc/rok)",
+            "mdy": "MM/DD/RRRR (miesiąc/dzień/rok)"
           },
           "defaultCurrency": "Waluta domyślna",
           "defaultCurrencyHelp": "Pozostaw puste, aby użyć waluty faktury.",
@@ -4680,7 +4680,7 @@
         },
         "callback": {
           "accessDenied": "Dostęp do Xero został odmówiony przed ukończeniem połączenia.",
-          "configMissing": "Nie można uruchomić Xero OAuth, ponieważ Client ID i Client Secret tenanta nie zostały w pełni skonfigurowane.",
+          "configMissing": "Nie można uruchomić Xero OAuth, ponieważ client ID i client secret tenanta nie zostały w pełni skonfigurowane.",
           "connectionsUnmapped": "Xero zwróciło organizacje, ale żadna nie zawierała identyfikatorów wymaganych do zapisania połączenia.",
           "disconnectInProgress": "Trwa rozłączanie Xero. Zakończ rozłączanie przed ponownym połączeniem.",
           "forbidden": "Nie masz już uprawnień do zarządzania połączeniami księgowymi. Poproś administratora o dostęp.",
@@ -4726,7 +4726,7 @@
           "load": "Nie udało się załadować ustawień Xero.",
           "saveCredentials": "Nie udało się zapisać poświadczeń Xero."
         },
-        "howItWorksDescription": "Zapisz tutaj Xero Client ID i Client Secret należące do tenanta, ukończ przepływ OAuth Xero, a AlgaPSA użyje wybranej organizacji Xero jako domyślnej dla eksportów na żywo i synchronizacji.",
+        "howItWorksDescription": "Zapisz tutaj Xero client ID i client secret należące do tenanta, ukończ przepływ OAuth Xero, a AlgaPSA użyje wybranej organizacji Xero jako domyślnej dla eksportów na żywo i synchronizacji.",
         "howItWorksTitle": "Jak działa Xero na żywo w tej wersji",
         "loading": "Ładowanie ustawień Xero…",
         "mapping": {
@@ -4737,15 +4737,15 @@
           "title": "Mapowanie i konfiguracja Xero na żywo",
           "permissionNotice": "Możesz wyświetlić domyślnie połączoną organizację, ale edytowanie mapowań wymaga uprawnienia manage-mappings. Poproś administratora o jego przyznanie."
         },
-        "noClientId": "Dla tego tenanta nie zapisano jeszcze żadnego Client ID.",
-        "noClientSecret": "Dla tego tenanta nie zapisano jeszcze żadnego Client Secret.",
+        "noClientId": "Dla tego tenanta nie zapisano jeszcze żadnego client ID.",
+        "noClientSecret": "Dla tego tenanta nie zapisano jeszcze żadnego client secret.",
         "redirectUri": "Identyfikator URI przekierowania",
         "requiredScopes": "Wymagane zakresy",
         "scopeOverride": "Nadpisanie wdrożenia (XERO_OAUTH_SCOPES)",
         "scopeOverrideInvalid": "Nadpisanie XERO_OAUTH_SCOPES zostało zignorowane, ponieważ zawiera nieprawidłowe wpisy ({{scopes}}). Zamiast niego używane są domyślne zakresy.",
         "scopeReconnectNote": "Te zakresy dotyczą nowych autoryzacji. Istniejące połączenie zachowuje zakresy przyznane mu pierwotnie. Aby zastosować bieżący zestaw, rozłącz i ponownie połącz Xero. Odświeżenie tokena zachowuje istniejące uprawnienia — nowe uprawnienia przyznaje wyłącznie nowa autoryzacja. Możesz także usunąć tę aplikację z sekcji Connected apps w Xero, aby cofnąć wcześniejsze uprawnienia.",
-        "storedClientId": "Zapisany Client ID: {{value}}",
-        "storedClientSecret": "Zapisany Client Secret: {{value}}",
+        "storedClientId": "Zapisany client ID: {{value}}",
+        "storedClientSecret": "Zapisany client secret: {{value}}",
         "tenantOauthDescription": "Wklej poświadczenia aplikacji Xero zarejestrowane dla tego tenanta. Wartości secret nigdy nie są zwracane do przeglądarki po zapisaniu.",
         "tenantOauthTitle": "Aplikacja OAuth należąca do tenanta",
         "title": "Xero",
@@ -4852,7 +4852,7 @@
         "label": "Microsoft"
       },
       "selectorLabel": "Provider credential paths",
-      "title": "Provider Credentials"
+      "title": "Provider credentials"
     },
     "telephony": {
       "status": {

@@ -60,8 +60,8 @@ type AnchorDraft = {
 
 /** English fallback for a cycle name, shared by the picker and the copy below. */
 function cycleLabelFallback(cycle: BillingCycleType): string {
-  if (cycle === 'bi-weekly') return 'Bi-Weekly';
-  if (cycle === 'semi-annually') return 'Semi-Annually';
+  if (cycle === 'bi-weekly') return 'Bi-weekly';
+  if (cycle === 'semi-annually') return 'Semi-annually';
   return cycle.charAt(0).toUpperCase() + cycle.slice(1);
 }
 
@@ -551,7 +551,7 @@ export function ClientBillingSchedule(props: {
           </div>
 
           <div className="space-y-2">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle Type' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
               options={billingCycleOptions}
@@ -629,11 +629,11 @@ export function ClientBillingSchedule(props: {
           )}
 
           <div className="space-y-2 border-t pt-3">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
-              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
-              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
+              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
+              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}

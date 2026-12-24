@@ -83,13 +83,13 @@ export function BaseServiceConfigPanel({
   const formatModeLabel = (mode: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket') => {
     switch (mode) {
       case 'Fixed':
-        return t('serviceConfig.modes.Fixed', { defaultValue: 'Fixed Price' });
+        return t('serviceConfig.modes.Fixed', { defaultValue: 'Fixed price' });
       case 'Hourly':
-        return t('serviceConfig.modes.Hourly', { defaultValue: 'Hourly Rate' });
+        return t('serviceConfig.modes.Hourly', { defaultValue: 'Hourly rate' });
       case 'Usage':
-        return t('serviceConfig.modes.Usage', { defaultValue: 'Usage-Based' });
+        return t('serviceConfig.modes.Usage', { defaultValue: 'Usage-based' });
       case 'Bucket':
-        return t('serviceConfig.modes.Bucket', { defaultValue: 'Bucket Hours' });
+        return t('serviceConfig.modes.Bucket', { defaultValue: 'Bucket hours' });
     }
   };
 
@@ -116,7 +116,7 @@ export function BaseServiceConfigPanel({
       <div className="space-y-4">
         <div className="flex justify-between items-center">
           <h3 className="text-md font-medium">
-            {t('serviceConfig.title', { defaultValue: 'Service Configuration' })}
+            {t('serviceConfig.title', { defaultValue: 'Service configuration' })}
           </h3>
           {service && (
             <div className="text-sm text-muted-foreground">
@@ -152,7 +152,7 @@ export function BaseServiceConfigPanel({
           <div>
             <Label>
               {t('serviceConfig.fields.configurationType', {
-                defaultValue: 'Configuration Type',
+                defaultValue: 'Configuration type',
               })}
             </Label>
             <ConfigurationTypeSelector
@@ -202,7 +202,7 @@ export function BaseServiceConfigPanel({
           <div>
             <Label htmlFor="service-custom-rate">
               {t('serviceConfig.fields.customRate.label', {
-                defaultValue: 'Custom Rate',
+                defaultValue: 'Custom rate',
               })}
             </Label>
             <Input

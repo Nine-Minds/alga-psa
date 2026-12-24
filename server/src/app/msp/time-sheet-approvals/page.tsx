@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.timeSheetApprovals.title', { defaultValue: 'Timesheet Approvals' }),
+    title: t('msp.timeSheetApprovals.title', { defaultValue: 'Timesheet approvals' }),
   };
 }
 
@@ -32,7 +32,7 @@ export default async function TimeSheetApprovalsPage() {
               {t('pages.errors.teamLeadAccessDetail', { defaultValue: 'To approve time sheets for your team members, you need to be a team lead.' })}
             </p>
             <Button id="go-to-team-settings" asChild>
-              <Link href="/msp/settings?tab=teams">{t('pages.actions.goToTeamSettings', { defaultValue: 'Go to Team Settings' })}</Link>
+              <Link href="/msp/settings?tab=teams">{t('pages.actions.goToTeamSettings', { defaultValue: 'Go to team settings' })}</Link>
             </Button>
           </CardContent>
         </Card>

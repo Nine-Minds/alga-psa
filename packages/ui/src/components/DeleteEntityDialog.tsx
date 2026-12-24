@@ -66,7 +66,7 @@ export const DeleteEntityDialog = ({
     if (alternative.action === 'deactivate' && alternative.label === 'Mark as Inactive') {
       return {
         ...alternative,
-        label: t('deleteEntity.alternatives.deactivate.label', { defaultValue: 'Mark as Inactive' }),
+        label: t('deleteEntity.alternatives.deactivate.label', { defaultValue: 'Mark as inactive' }),
         description: alternative.description
           ? t('deleteEntity.alternatives.deactivate.description', {
               defaultValue: 'Deactivates the record without deleting its data.',
@@ -108,10 +108,10 @@ export const DeleteEntityDialog = ({
   const secondaryAlternatives = alternatives.slice(1);
 
   const title = isValidating
-    ? t('deleteEntity.checkingDependenciesTitle', { defaultValue: 'Checking Dependencies' })
+    ? t('deleteEntity.checkingDependenciesTitle', { defaultValue: 'Checking dependencies' })
     : canDelete
       ? t('deleteEntity.deleteTitle', { defaultValue: 'Delete {{entityName}}', entityName })
-      : t('deleteEntity.cannotDeleteTitle', { defaultValue: 'Cannot Delete' });
+      : t('deleteEntity.cannotDeleteTitle', { defaultValue: 'Cannot delete' });
 
   const confirmLabel = isDeleting
     ? t('deleteEntity.deleting', { defaultValue: 'Deleting...' })

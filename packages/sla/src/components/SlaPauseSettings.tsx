@@ -237,7 +237,7 @@ export function SlaPauseSettings() {
       {/* Global SLA Settings */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.pauseSettings.global.title', { defaultValue: 'Global SLA Settings' })}</CardTitle>
+          <CardTitle>{t('sla.pauseSettings.global.title', { defaultValue: 'Global SLA settings' })}</CardTitle>
           <CardDescription>
             {t('sla.pauseSettings.global.description', { defaultValue: 'Configure global behavior for SLA timer pausing' })}
           </CardDescription>
@@ -288,7 +288,7 @@ export function SlaPauseSettings() {
       {/* Per-Status Pause Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.pauseSettings.perStatus.title', { defaultValue: 'Per-Status Pause Configuration' })}</CardTitle>
+          <CardTitle>{t('sla.pauseSettings.perStatus.title', { defaultValue: 'Per-status pause configuration' })}</CardTitle>
           <CardDescription>
             {t('sla.pauseSettings.perStatus.description', { defaultValue: 'Configure which ticket statuses should pause the SLA timer. When a ticket is moved to a status with pausing enabled, the SLA timer will stop until the ticket is moved to another status.' })}
           </CardDescription>
@@ -348,7 +348,7 @@ export function SlaPauseSettings() {
                       onClick={handleResetChanges}
                       disabled={isSaving}
                     >
-                      {t('sla.pauseSettings.perStatus.resetChanges', { defaultValue: 'Reset Changes' })}
+                      {t('sla.pauseSettings.perStatus.resetChanges', { defaultValue: 'Reset changes' })}
                     </Button>
                   )}
                 </FormActions>

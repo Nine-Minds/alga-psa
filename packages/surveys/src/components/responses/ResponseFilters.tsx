@@ -132,7 +132,7 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
       </div>
       {!hideDateRange ? <div className={`${FIELD_CLASS} min-w-[250px]`}>
         <span className="text-sm font-medium text-gray-700">
-          {t('responses.filters.labels.dateRange', { defaultValue: 'Date Range' })}
+          {t('responses.filters.labels.dateRange', { defaultValue: 'Date range' })}
         </span>
         <DateRangePicker id="survey-response-date-range" value={dateRange} onChange={setDateRange} />
       </div> : null}

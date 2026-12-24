@@ -45,7 +45,7 @@
       },
       "placeholders": {
         "loadingRegions": "Caricamento regioni...",
-        "selectRegion": "Seleziona Regione fiscale",
+        "selectRegion": "Seleziona regione fiscale",
         "percentage": "Inserisci la percentuale"
       },
       "addTitle": "Aggiungi nuova aliquota fiscale",
@@ -146,11 +146,11 @@
       },
       "serviceType": {
         "label": "Tipo di servizio",
-        "placeholder": "Seleziona Tipo di servizio"
+        "placeholder": "Seleziona tipo di servizio"
       },
       "billingMethod": {
         "label": "Metodo di fatturazione",
-        "placeholder": "Seleziona Metodo di fatturazione"
+        "placeholder": "Seleziona metodo di fatturazione"
       },
       "description": {
         "label": "Descrizione",

@@ -350,16 +350,16 @@ describe('QuoteForm template instantiation', () => {
     });
     const view = renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
-    expect(screen.getByRole('link', { name: 'Open Converted Invoice' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'Open converted invoice' }).getAttribute('href'))
       .toBe('/msp/billing?tab=invoicing&subtab=drafts&invoiceId=invoice-1');
     expect(screen.queryByText('Convert to…')).toBeNull();
 
     view.unmount();
     actions.getQuote.mockResolvedValue(convertedQuote);
     renderForm({ quoteId: 'quote-1' });
-    await screen.findByRole('link', { name: 'Open Converted Invoice' });
+    await screen.findByRole('link', { name: 'Open converted invoice' });
     expect(screen.queryByText('Convert to…')).toBeNull();
   });
 
@@ -371,10 +371,10 @@ describe('QuoteForm template instantiation', () => {
     actions.convertQuoteToInvoice.mockRejectedValue(new Error('Invoice creation failed'));
     renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Invoice creation failed'));
-    expect(screen.getByText('Create Draft Invoice').hasAttribute('disabled')).toBe(false);
-    expect(screen.queryByRole('link', { name: 'Open Converted Invoice' })).toBeNull();
+    expect(screen.getByText('Create draft invoice').hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByRole('link', { name: 'Open converted invoice' })).toBeNull();
   });
 
   it('T002: deep link prefills terms, notes, description, PO number, currency and line items', async () => {
@@ -510,7 +510,7 @@ describe('QuoteForm template instantiation', () => {
     expect(payload.title).toBe('Opportunity Title');
   });
 
-  it('T007: the "+ From template" picker still prefills after the rename', async () => {
+  it('T007: the "Create from template" picker still prefills after the rename', async () => {
     actions.getQuote.mockResolvedValue(template);
     renderForm({ initialContext: { clientId: 'client-1' } });
 
@@ -727,7 +727,7 @@ describe('QuoteForm quote status change callback', () => {
     fireEvent.click(document.getElementById('quote-form-send') as HTMLButtonElement);
     const senderSelect = await screen.findByLabelText('From') as HTMLSelectElement;
     expect(senderSelect.value).toBe('__default__');
-    expect(screen.getByRole('option', { name: 'Use default (provider@example.test)' })).not.toBeNull();
+    expect(screen.getByRole('option', { name: 'Use default sender (provider@example.test)' })).not.toBeNull();
     await waitFor(() => expect(document.getElementById('quote-form-send-confirm')).not.toBeNull());
     fireEvent.click(document.getElementById('quote-form-send-confirm') as HTMLButtonElement);
 

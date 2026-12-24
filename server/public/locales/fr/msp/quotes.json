@@ -54,7 +54,7 @@
       "client": "Client",
       "contact": "Contact",
       "currency": "Devise",
-      "description": "Description/Portée",
+      "description": "Description/portée",
       "discounts": "Réductions",
       "lineItems": "Éléments de campagne",
       "poNumber": "Numéro de bon de commande",
@@ -83,6 +83,11 @@
       "approval": "File d'attente d'approbation",
       "closed": "Fermé ({{count}})",
       "sent": "Envoyé ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Actif",
+      "sent": "Envoyé",
+      "closed": "Fermé"
     },
     "filters": {
       "allClients": "Tous les clients",
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Total du devis"
     },
     "breadcrumb": {
-      "billing": "Facturation",
-      "quoteTemplates": "Modèles de devis",
-      "quotes": "Devis",
-      "newQuote": "Nouveau devis"
+      "newQuote": "Nouveau devis",
+      "newQuoteTemplate": "Nouveau modèle de devis"
     },
     "subtitle": {
       "template": "Modèle · {{description}}",
@@ -300,7 +303,7 @@
       "title": "Essentiels",
       "subtitle": "Affiché au client sur le document du devis.",
       "titleField": "Titre",
-      "descriptionField": "Description / Portée",
+      "descriptionField": "Description / portée",
       "descriptionHelp": "Un court paragraphe qui apparaît juste sous le titre du PDF.",
       "client": "Client",
       "clientPlaceholder": "Sélectionner un client",
@@ -544,7 +547,7 @@
       "itemCountOther": "Articles {{count}}",
       "noPriceInCurrency": "Pas de prix en {{currencyCode}}",
       "optional": "Facultatif",
-      "phaseSection": "Phase / Section",
+      "phaseSection": "Phase / section",
       "preselected": "Présélectionné",
       "recurring": "Récurrent",
       "service": "service",

@@ -269,7 +269,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       render: (value: number) => `${value}%`,
     },
     {
-      title: t('tax.components.fields.compound.label', { defaultValue: 'Compound Tax' }),
+      title: t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' }),
       dataIndex: 'is_compound',
       render: (value: boolean) => (
         <Badge variant={value ? 'default' : 'outline'}>
@@ -280,7 +280,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       ),
     },
     {
-      title: t('common.columns.dateRange', { defaultValue: 'Date Range' }),
+      title: t('common.columns.dateRange', { defaultValue: 'Date range' }),
       dataIndex: 'start_date',
       render: (_: any, component: ITaxComponent) => {
         if (!component.start_date && !component.end_date) {
@@ -350,7 +350,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h4 className="text-sm font-medium">
-            {t('tax.components.title', { defaultValue: 'Tax Components' })}
+            {t('tax.components.title', { defaultValue: 'Tax components' })}
           </h4>
           <Tooltip content={t('tax.components.tooltip', {
             defaultValue: 'Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.'
@@ -366,7 +366,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             disabled={isSubmitting}
           >
             <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.components.actions.add', { defaultValue: 'Add Component' })}
+            {t('tax.components.actions.add', { defaultValue: 'Add component' })}
           </Button>
         )}
       </div>
@@ -404,7 +404,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             <h5 className="text-sm font-medium mb-2">
               {t('tax.components.preview.title', {
                 amount: money(Math.round(calculatePreview.baseAmount * 100)),
-                defaultValue: 'Calculation Preview ({{amount}} base)'
+                defaultValue: 'Calculation preview ({{amount}} base)'
               })}
             </h5>
             <div className="space-y-1 text-sm">
@@ -419,7 +419,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                 </div>
               ))}
               <div className="border-t pt-1 mt-1 flex justify-between font-medium">
-                <span>{t('tax.components.preview.totalTax', { defaultValue: 'Total Tax:' })}</span>
+                <span>{t('tax.components.preview.totalTax', { defaultValue: 'Total tax:' })}</span>
                 <span>
                   {money(Math.round(calculatePreview.totalTax * 100))} (
                   {t('tax.components.preview.effective', {
@@ -440,8 +440,8 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
         onClose={handleCloseDialog}
         title={
           editingComponent
-            ? t('tax.components.dialog.editTitle', { defaultValue: 'Edit Tax Component' })
-            : t('tax.components.dialog.addTitle', { defaultValue: 'Add Tax Component' })
+            ? t('tax.components.dialog.editTitle', { defaultValue: 'Edit tax component' })
+            : t('tax.components.dialog.addTitle', { defaultValue: 'Add tax component' })
         }
         id="tax-component-dialog"
       >
@@ -453,7 +453,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             <Input
               id="tax-component-name-field"
               placeholder={t('tax.components.fields.name.placeholder', {
-                defaultValue: 'e.g., Federal Tax, State Tax'
+                defaultValue: 'e.g., Federal tax, State tax'
               })}
               {...form.register('name')}
               disabled={isSubmitting}
@@ -535,7 +535,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
               <div className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                 <div className="space-y-0.5">
                   <Label htmlFor="tax-component-compound-field">
-                    {t('tax.components.fields.compound.label', { defaultValue: 'Compound Tax' })}
+                    {t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' })}
                   </Label>
                   <p className="text-sm text-muted-foreground">
                     {t('tax.components.fields.compound.help', {
@@ -557,7 +557,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
               <Label htmlFor="tax-component-start-date-field">
-                {t('tax.components.fields.startDate.label', { defaultValue: 'Start Date (Optional)' })}
+                {t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
               </Label>
               <Controller
                 control={form.control}
@@ -565,8 +565,8 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                 render={({ field }) => (
                   <DatePicker
                     id="tax-component-start-date-field"
-                    label={t('tax.components.fields.startDate.label', { defaultValue: 'Start Date (Optional)' })}
-                    placeholder={t('tax.components.fields.startDate.label', { defaultValue: 'Start Date (Optional)' })}
+                    label={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
+                    placeholder={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -579,7 +579,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
 
             <div className="space-y-1">
               <Label htmlFor="tax-component-end-date-field">
-                {t('tax.components.fields.endDate.label', { defaultValue: 'End Date (Optional)' })}
+                {t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
               </Label>
               <Controller
                 control={form.control}
@@ -587,8 +587,8 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                 render={({ field }) => (
                   <DatePicker
                     id="tax-component-end-date-field"
-                    label={t('tax.components.fields.endDate.label', { defaultValue: 'End Date (Optional)' })}
-                    placeholder={t('tax.components.fields.endDate.label', { defaultValue: 'End Date (Optional)' })}
+                    label={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
+                    placeholder={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -616,7 +616,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       <GenericDialog
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
-        title={t('tax.components.dialog.deleteTitle', { defaultValue: 'Delete Tax Component' })}
+        title={t('tax.components.dialog.deleteTitle', { defaultValue: 'Delete tax component' })}
         id="tax-component-delete-dialog"
       >
         <div className="py-4">

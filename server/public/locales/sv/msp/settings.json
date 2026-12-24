@@ -3077,9 +3077,9 @@
           "phone": "Telefon",
           "client_since": "Kund sedan",
           "address_line2": "Adressrad 2",
-          "state_province": "Län / Region",
+          "state_province": "Län / region",
           "postal_code": "Postnummer",
-          "role": "Roll / Titel",
+          "role": "Roll / titel",
           "work_phone": "Arbetstelefon",
           "mobile_phone": "Mobiltelefon",
           "customAttribute": "Anpassat fält: {{name}}"
@@ -4175,7 +4175,7 @@
     },
     "links": {
       "needLogs": "Behöver du tilläggsloggar?",
-      "debugConsole": "Öppna felsökningskonsolen för Service Proxy Demo"
+      "debugConsole": "Öppna felsökningskonsolen för Service proxy demo"
     },
     "loading": {
       "extensions": "Läser in tillägg…",
@@ -4565,7 +4565,7 @@
       "payments": "Läser in betalningsinställningar…",
       "hudu": "Läser in integrationsinställningar för Hudu…",
       "salesbuildr": "Läser in Salesbuildr-inställningar...",
-      "marketplace": "Läser in synkroniseringsstatus för Marketplace..."
+      "marketplace": "Läser in synkroniseringsstatus för marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4677,7 +4677,7 @@
     "addOnRequired": {
       "heading": "{{featureName}} kräver tillägget {{addOnName}}",
       "manageAddOns": "Hantera tillägg",
-      "entraDescription": "Köp Enterprise-tillägget för att aktivera Microsoft Entra Sync med identifiering av klientorganisationer, kundmappning, kontaktsynkronisering och arbetsflöden för avstämning."
+      "entraDescription": "Köp Enterprise-tillägget för att aktivera Microsoft Entra sync med identifiering av klientorganisationer, kundmappning, kontaktsynkronisering och arbetsflöden för avstämning."
     },
     "marketplace": {
       "actions": {
@@ -4699,7 +4699,7 @@
       "emptyConnections": "Inga marknadsplatsanslutningar har konfigurerats för den här arbetsytan.",
       "errors": {
         "inspectFailed": "Kunde inte granska detaljer för marknadsplatskällan.",
-        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för Marketplace."
+        "loadFailed": "Kunde inte läsa in synkroniseringsstatus för marketplace."
       },
       "inspection": {
         "affectedBindings": "Berörda avtalsbindningar",
@@ -4733,7 +4733,7 @@
         "title": "Enterprise Edition-funktion"
       },
       "providerUnregistered": "Adapter ej inläst",
-      "readOnlyNotice": "Du har skrivskyddad åtkomst till synkroniseringsstatus för Marketplace. Kontakta en administratör med behörighet att ändra inställningar för att konfigurera anslutningar eller köra om synkroniseringar.",
+      "readOnlyNotice": "Du har skrivskyddad åtkomst till synkroniseringsstatus för marketplace. Kontakta en administratör med behörighet att ändra inställningar för att konfigurera anslutningar eller köra om synkroniseringar.",
       "secretRefsLabel": "Hemlighetsreferenser: {{slots}}",
       "setupDialog": {
         "title": "Lägg till marknadsplatsanslutning"
@@ -4752,7 +4752,7 @@
         "coverage": "Täckning och period",
         "health": "Status och fel",
         "lastSync": "Senaste lyckade synkronisering",
-        "source": "Källa / Ström"
+        "source": "Källa / ström"
       },
       "title": "Synkroniseringsstatus för marknadsplatskällor"
     }
@@ -4828,6 +4828,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Översikt",
+      "policies": "Policyer",
+      "businessHours": "Öppettider",
+      "pauseRules": "Pausregler",
+      "escalation": "Eskalering"
+    },
     "messages": {
       "scheduleNotFound": "Schemat hittades inte",
       "scheduleUpdated": "Schemat har uppdaterats",
@@ -5290,7 +5297,7 @@
           "date": "Datum",
           "select": "Urval",
           "url": "URL",
-          "boolean": "Ja / Nej"
+          "boolean": "Ja / nej"
         },
         "errors": {
           "invalidKey": "Nyckeln måste börja med en gemen och endast innehålla gemener, siffror och understreck.",

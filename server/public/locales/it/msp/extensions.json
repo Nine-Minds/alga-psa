@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Servono i log delle estensioni?",
-      "debugConsole": "Apri console di debug demo Service Proxy"
+      "debugConsole": "Apri console di debug demo Service proxy"
     },
     "loading": {
       "extensions": "Caricamento estensioni...",

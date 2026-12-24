@@ -107,7 +107,7 @@ function toPrefilledDueDate(value: Date | string | null | undefined): Date | und
 }
 
 // Helper function to format location display
-const formatLocationDisplay = (location: IClientLocation, unnamedFallback = 'Unnamed Location'): string => {
+const formatLocationDisplay = (location: IClientLocation, unnamedFallback = 'Unnamed location'): string => {
   const parts: string[] = [];
   
   if (location.location_name) {
@@ -375,19 +375,19 @@ export function QuickAddTicket({
 
   // ITIL options for selects
   const itilImpactOptions = useMemo<SelectOption[]>(() => [
-    { value: '1', label: t('itil.impactLevels.1', '1 - High (Critical business function affected)') },
-    { value: '2', label: t('itil.impactLevels.2', '2 - Medium-High (Important function affected)') },
-    { value: '3', label: t('itil.impactLevels.3', '3 - Medium (Minor function affected)') },
-    { value: '4', label: t('itil.impactLevels.4', '4 - Medium-Low (Minimal impact)') },
-    { value: '5', label: t('itil.impactLevels.5', '5 - Low (No business impact)') }
+    { value: '1', label: t('itil.impactLevels.1', '1 - High (critical business function affected)') },
+    { value: '2', label: t('itil.impactLevels.2', '2 - Medium-high (important function affected)') },
+    { value: '3', label: t('itil.impactLevels.3', '3 - Medium (minor function affected)') },
+    { value: '4', label: t('itil.impactLevels.4', '4 - Medium-low (minimal impact)') },
+    { value: '5', label: t('itil.impactLevels.5', '5 - Low (no business impact)') }
   ], [t]);
 
   const itilUrgencyOptions = useMemo<SelectOption[]>(() => [
-    { value: '1', label: t('itil.urgencyLevels.1', '1 - High (Work cannot continue)') },
-    { value: '2', label: t('itil.urgencyLevels.2', '2 - Medium-High (Work severely impaired)') },
-    { value: '3', label: t('itil.urgencyLevels.3', '3 - Medium (Work continues with limitations)') },
-    { value: '4', label: t('itil.urgencyLevels.4', '4 - Medium-Low (Minor inconvenience)') },
-    { value: '5', label: t('itil.urgencyLevels.5', '5 - Low (Work continues normally)') }
+    { value: '1', label: t('itil.urgencyLevels.1', '1 - High (work cannot continue)') },
+    { value: '2', label: t('itil.urgencyLevels.2', '2 - Medium-high (work severely impaired)') },
+    { value: '3', label: t('itil.urgencyLevels.3', '3 - Medium (work continues with limitations)') },
+    { value: '4', label: t('itil.urgencyLevels.4', '4 - Medium-low (minor inconvenience)') },
+    { value: '5', label: t('itil.urgencyLevels.5', '5 - Low (work continues normally)') }
   ], [t]);
 
   // NOTE: Categories are now unified - no need for separate ITIL category filtering
@@ -399,9 +399,9 @@ export function QuickAddTicket({
   const { automationIdProps: dialogProps, updateMetadata } = useAutomationIdAndRegister<DialogComponent>({
     id: 'quick-add-ticket-dialog',
     type: 'dialog',
-    label: t('quickAdd.dialogLabel', 'Quick Add Ticket Dialog'),
+    label: t('quickAdd.dialogLabel', 'Quick add ticket dialog'),
     helperText: "",
-    title: t('quickAdd.dialogTitle', 'Quick Add Ticket'),
+    title: t('quickAdd.dialogTitle', 'Quick add ticket'),
   });
 
   const descriptionUploadSession = useQuickAddRichTextUploadSession({
@@ -927,7 +927,7 @@ export function QuickAddTicket({
   const contactLocationIdSet = useMemo(() => new Set(contactLocationIds), [contactLocationIds]);
   const locationOptions = useMemo(() => {
     const label = (location: IClientLocation) =>
-      formatLocationDisplay(location, t('quickAdd.unnamedLocation', 'Unnamed Location'))
+      formatLocationDisplay(location, t('quickAdd.unnamedLocation', 'Unnamed location'))
       + (location.location_id === contactPrimaryLocationId
         ? ` ${t('quickAdd.contactPrimaryLocationSuffix', "(contact's primary)")}`
         : contactLocationIdSet.has(location.location_id)
@@ -1580,7 +1580,7 @@ export function QuickAddTicket({
           ? t('quickAdd.openingTicket', 'Opening ticket…')
           : isSubmitting
             ? t('quickAdd.submitting', 'Adding...')
-            : t('quickAdd.createAndView', 'Create + View Ticket')}
+            : t('quickAdd.createAndView', 'Create + View ticket')}
       </Button>
       <Button
         id={`${id}-submit-btn`}
@@ -1610,7 +1610,7 @@ export function QuickAddTicket({
               defaultValue: 'Duplicate ticket #{{number}}',
               number: duplicateSource.ticket_number,
             })
-          : t('quickAdd.dialogTitle', 'Quick Add Ticket')}
+          : t('quickAdd.dialogTitle', 'Quick add ticket')}
         footer={footer}
       >
         <DialogContent>
@@ -1738,7 +1738,7 @@ export function QuickAddTicket({
                 </div>
               )}
 
-              <ReflectionContainer id={`${id}-form`} label={t('quickAdd.formLabel', 'Quick Add Ticket Form')}>
+              <ReflectionContainer id={`${id}-form`} label={t('quickAdd.formLabel', 'Quick add ticket form')}>
                 {/* Use a div instead of form when embedded to avoid nested <form> tags */}
                 <FormOrDiv isEmbedded={isEmbedded} onSubmit={handleSubmit}>
 
@@ -1750,7 +1750,7 @@ export function QuickAddTicket({
                       setTitle(e.target.value);
                       clearErrorIfSubmitted();
                     }}
-                    placeholder={t('quickAdd.titlePlaceholder', 'Ticket Title *')}
+                    placeholder={t('quickAdd.titlePlaceholder', 'Ticket title *')}
                     className={hasAttemptedSubmit && !title.trim() ? 'border-red-500' : ''}
                     autoFocus
                   />
@@ -1782,7 +1782,7 @@ export function QuickAddTicket({
                       onFilterStateChange={setClientFilterState}
                       clientTypeFilter={clientTypeFilter}
                       onClientTypeFilterChange={setClientTypeFilter}
-                      placeholder={t('quickAdd.clientPlaceholder', 'Select Client *')}
+                      placeholder={t('quickAdd.clientPlaceholder', 'Select client *')}
                       onAddNew={() => setIsQuickAddClientOpen(true)}
                     />
                   </div>
@@ -1830,13 +1830,13 @@ export function QuickAddTicket({
                       selectedBoardId={boardId}
                       onFilterStateChange={setQuickAddBoardFilterState}
                       filterState={quickAddBoardFilterState}
-                      placeholder={t('quickAdd.boardPlaceholder', 'Select Board *')}
+                      placeholder={t('quickAdd.boardPlaceholder', 'Select board *')}
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.assignedTo', 'Assigned To')}</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.assignedTo', 'Assigned to')}</label>
                       <UserAndTeamPicker
                         value={assignedTo}
                         onValueChange={(value) => {
@@ -1878,7 +1878,7 @@ export function QuickAddTicket({
                         getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
                         buttonWidth="full"
                         size="sm"
-                        placeholder={t('quickAdd.assignTo', 'Assign To')}
+                        placeholder={t('quickAdd.assignTo', 'Assign to')}
                       />
                       {assignedTeamId && (() => {
                         const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
@@ -1896,14 +1896,14 @@ export function QuickAddTicket({
                       })()}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.additionalAgents', 'Additional Agents')}</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.additionalAgents', 'Additional agents')}</label>
                       <MultiUserAndTeamPicker
                         id={`${id}-additional-agents`}
                         values={tempAdditionalAgents.map(a => a.user_id)}
                         getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                         getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
                         teams={teams}
-                        teamSectionLabel={t('quickAdd.addTeamMembers', 'Add Team Members')}
+                        teamSectionLabel={t('quickAdd.addTeamMembers', 'Add team members')}
                         onTeamValuesChange={(selectedTeamIds) => {
                           for (const teamId of selectedTeamIds) {
                             const team = teams.find(t => t.team_id === teamId);
@@ -1978,7 +1978,7 @@ export function QuickAddTicket({
                       clearErrorIfSubmitted();
                     }}
                     options={memoizedStatusOptions}
-                    placeholder={t('quickAdd.statusPlaceholder', 'Select Status *')}
+                    placeholder={t('quickAdd.statusPlaceholder', 'Select status *')}
                     className={hasAttemptedSubmit && !statusId ? 'border-red-500' : ''}
                     disabled={!boardId || isLoadingStatuses}
                   />
@@ -1996,7 +1996,7 @@ export function QuickAddTicket({
                             clearErrorIfSubmitted();
                           }}
                           options={memoizedPriorityOptions}
-                          placeholder={t('quickAdd.selectPriority', 'Select Priority *')}
+                          placeholder={t('quickAdd.selectPriority', 'Select priority *')}
                           className={hasAttemptedSubmit && !priorityId ? 'border-red-500' : ''}
                         />
                       )}
@@ -2013,7 +2013,7 @@ export function QuickAddTicket({
                                 setItilImpact(value ? parseInt(value) : undefined);
                                 clearErrorIfSubmitted();
                               }}
-                              placeholder={t('itil.selectImpact', 'Select Impact')}
+                              placeholder={t('itil.selectImpact', 'Select impact')}
                               className={hasAttemptedSubmit && !itilImpact ? 'border-red-500' : ''}
                             />
                           </div>
@@ -2027,7 +2027,7 @@ export function QuickAddTicket({
                                 setItilUrgency(value ? parseInt(value) : undefined);
                                 clearErrorIfSubmitted();
                               }}
-                              placeholder={t('itil.selectUrgency', 'Select Urgency')}
+                              placeholder={t('itil.selectUrgency', 'Select urgency')}
                               className={hasAttemptedSubmit && !itilUrgency ? 'border-red-500' : ''}
                             />
                           </div>
@@ -2035,12 +2035,12 @@ export function QuickAddTicket({
                           {/* Read-only Priority field showing calculated value */}
                           <div>
                             <div className="flex items-center gap-2 mb-1">
-                              <label className="block text-sm font-medium text-gray-700">{t('quickAdd.priorityCalculated', 'Priority (Calculated)')}</label>
+                              <label className="block text-sm font-medium text-gray-700">{t('quickAdd.priorityCalculated', 'Priority (calculated)')}</label>
                               <button
                                 type="button"
                                 onClick={() => setShowPriorityMatrix(!showPriorityMatrix)}
                                 className="text-gray-400 hover:text-gray-600 transition-colors"
-                                title={t('quickAdd.showPriorityMatrix', 'Show ITIL Priority Matrix')}
+                                title={t('quickAdd.showPriorityMatrix', 'Show ITIL priority matrix')}
                               >
                                 <HelpCircle className="w-4 h-4" />
                               </button>
@@ -2081,29 +2081,29 @@ export function QuickAddTicket({
                                   <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
                                 </div>
                               ) : (
-                                <span className="text-gray-500">{t('itil.calculatePrompt', 'Select Impact and Urgency to calculate priority')}</span>
+                                <span className="text-gray-500">{t('itil.calculatePrompt', 'Select impact and urgency to calculate priority')}</span>
                               )}
                             </div>
 
                             {/* ITIL Priority Matrix - Show when help icon is clicked */}
                             {showPriorityMatrix && (
                               <div className="mt-3 p-4 bg-gray-500/10 border rounded-lg">
-                                <h4 className="text-sm font-medium mb-3">{t('itil.matrixTitle', 'ITIL Priority Matrix (Impact × Urgency)')}</h4>
+                                <h4 className="text-sm font-medium mb-3">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</h4>
                                 <div className="overflow-x-auto">
                                   <table className="min-w-full text-xs">
                                     <thead>
                                       <tr>
                                         <th className="px-2 py-1 text-left text-gray-600 border-b"></th>
                                         <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.1', 'High\nUrgency (1)').split('\n').map((line, index) => <React.Fragment key={`urgency-1-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.2', 'Medium-High\nUrgency (2)').split('\n').map((line, index) => <React.Fragment key={`urgency-2-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)').split('\n').map((line, index) => <React.Fragment key={`urgency-2-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
                                         <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)').split('\n').map((line, index) => <React.Fragment key={`urgency-3-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.4', 'Medium-Low\nUrgency (4)').split('\n').map((line, index) => <React.Fragment key={`urgency-4-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)').split('\n').map((line, index) => <React.Fragment key={`urgency-4-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
                                         <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)').split('\n').map((line, index) => <React.Fragment key={`urgency-5-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
                                       </tr>
                                     </thead>
                                     <tbody>
                                       <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High Impact (1)')}</td>
+                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
                                         <td className="px-2 py-1 text-center bg-red-500/15 text-red-600 dark:text-red-400 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
                                         <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
                                         <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
@@ -2111,7 +2111,7 @@ export function QuickAddTicket({
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                                       </tr>
                                       <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-High Impact (2)')}</td>
+                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
                                         <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
                                         <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
@@ -2119,7 +2119,7 @@ export function QuickAddTicket({
                                         <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                                       </tr>
                                       <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium Impact (3)')}</td>
+                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
                                         <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
@@ -2127,7 +2127,7 @@ export function QuickAddTicket({
                                         <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                                       </tr>
                                       <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-Low Impact (4)')}</td>
+                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                                         <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
@@ -2135,7 +2135,7 @@ export function QuickAddTicket({
                                         <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
                                       </tr>
                                       <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low Impact (5)')}</td>
+                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
                                         <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
                                         <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
                                         <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
@@ -2161,7 +2161,7 @@ export function QuickAddTicket({
 
                   {/* Due Date */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.dueDate', 'Due Date')}</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.dueDate', 'Due date')}</label>
                     <div className="w-72">
                       <DateTimePicker
                         id={`${id}-due-date`}
@@ -2169,7 +2169,7 @@ export function QuickAddTicket({
                         onChange={(date) => setDueDate(date)}
                         clearable
                         placeholder={t('quickAdd.selectDate', 'Select date')}
-                        label={t('quickAdd.dueDate', 'Due Date')}
+                        label={t('quickAdd.dueDate', 'Due date')}
                       />
                     </div>
                   </div>
@@ -2401,10 +2401,10 @@ export function QuickAddTicket({
         isOpen={descriptionUploadSession.showDraftCancelDialog}
         onClose={() => descriptionUploadSession.setShowDraftCancelDialog(false)}
         onConfirm={descriptionUploadSession.deleteTrackedDraftClipboardImages}
-        title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+        title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
         message={t('quickAdd.clipboardDraftMessage', 'This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?')}
-        confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-        cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+        confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+        cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
         isConfirming={descriptionUploadSession.isDeletingDraftImages}
       />
       <ConfirmationDialog
@@ -2419,7 +2419,7 @@ export function QuickAddTicket({
         title={t('quickAdd.templateReplaceTitle', 'Replace your changes?')}
         message={t('quickAdd.templateReplaceMessage', 'Applying a template replaces the title, description and other fields you have entered.')}
         confirmLabel={t('quickAdd.templateReplaceConfirm', 'Apply template')}
-        cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+        cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
       />
     </div>
   );

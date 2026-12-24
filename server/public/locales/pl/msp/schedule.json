@@ -394,7 +394,7 @@
         "endTimeFor": "Czas zakończenia w {{day}}"
       },
       "configuredUsers": {
-        "title": "Skonfigurowani Użytkownicy",
+        "title": "Skonfigurowani użytkownicy",
         "description": "Technicy z zapisaną dostępnością rezerwacji w bieżącym filtrze",
         "empty": "Żaden technik w tym filtrze nie ma jeszcze zapisanej dostępności rezerwacji",
         "columns": {
@@ -471,7 +471,7 @@
         "noLimit": "Bez limitu"
       },
       "actions": {
-        "save": "Zapisz Regulamin usługi",
+        "save": "Zapisz regulamin usługi",
         "savePortalBooking": "Zapisz ustawienia rezerwacji w portalu"
       },
       "feedback": {

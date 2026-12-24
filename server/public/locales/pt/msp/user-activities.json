@@ -49,10 +49,10 @@
     },
     "activityTypes": {
       "schedule": "Agendar",
-      "projectTask": "Tarefa do Projeto",
+      "projectTask": "Tarefa do projeto",
       "ticket": "Ticket",
       "timeEntry": "Entrada de tempo",
-      "workflowTask": "Tarefa de Fluxo de Trabalho",
+      "workflowTask": "Tarefa de fluxo de trabalho",
       "notification": "Notificação",
       "unknown": "Desconhecido",
       "activity": "Atividade"
@@ -97,7 +97,7 @@
     "unknownWorkItem": "Item de trabalho desconhecido",
     "timeEntryDetailsTitle": "Detalhes de entrada de tempo",
     "errorLoadingTimeEntry": "Erro ao carregar a entrada do horário",
-    "workflowTaskTitle": "Tarefa de Fluxo de Trabalho",
+    "workflowTaskTitle": "Tarefa de fluxo de trabalho",
     "noAdditionalDetails": "Nenhum detalhe adicional disponível.",
     "failedToLoadDocument": "Falha ao carregar o conteúdo do documento",
     "notificationNotFound": "Notificação não encontrada",
@@ -195,7 +195,7 @@
   },
   "sections": {
     "projects": {
-      "title": "Tarefas do Projeto",
+      "title": "Tarefas do projeto",
       "actions": {
         "refresh": "Atualizar",
         "viewAll": "Ver tudo"
@@ -308,7 +308,7 @@
       "filterDialog": {
         "fields": {
           "category": "Categoria",
-          "categoryPlaceholder": "Selecione Categoria...",
+          "categoryPlaceholder": "Selecione categoria...",
           "allCategories": "Todas as categorias",
           "categories": {
             "tickets": "Tickets",
@@ -362,7 +362,7 @@
     },
     "activityTypeOptions": {
       "schedule": "Agendar",
-      "projectTask": "Tarefas do Projeto",
+      "projectTask": "Tarefas do projeto",
       "ticket": "Tickets",
       "workflowTask": "Tarefas de fluxo de trabalho"
     },
@@ -371,7 +371,7 @@
       "allStatuses": "Todos os status",
       "allProjects": "Todos os projetos",
       "allPriorities": "Todas as prioridades",
-      "selectPriority": "Selecione Prioridade...",
+      "selectPriority": "Selecione prioridade...",
       "search": "Pesquisar atividades...",
       "searchBoards": "Painéis de pesquisa...",
       "searchStatuses": "Pesquisar status...",

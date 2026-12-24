@@ -194,7 +194,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     className="mb-2"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadToPlay', 'Download to Play')}
+                    {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
                 <div className="text-xs text-[rgb(var(--color-text-400))] mt-2">
                     {t('documents.videoDownloadInfo', "The video will be downloaded and can be played with your system's default video player")}
@@ -240,7 +240,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     size="sm"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadVideo', 'Download Video')}
+                    {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
         </div>
@@ -350,8 +350,8 @@ function DocumentStorageCardComponent({
     const documentName = document.document_name || t('documents.unnamed', 'Untitled');
     const isVideoDocument = Boolean(document.mime_type && document.mime_type.startsWith('video/'));
     const removeTitle = isVideoDocument
-        ? t('documents.removeVideoTitle', 'Detach Video')
-        : t('documents.removeTitle', 'Detach Document');
+        ? t('documents.removeVideoTitle', 'Detach video')
+        : t('documents.removeTitle', 'Detach document');
     const removeMessage = isVideoDocument
         ? t('documents.removeVideoMessage', {
             name: documentName,
@@ -631,7 +631,7 @@ function DocumentStorageCardComponent({
     };
 
     return (<>
-        <ReflectionContainer id={id} label={`Document Card - ${document.document_name}`}>
+        <ReflectionContainer id={id} label={`Document card - ${document.document_name}`}>
             <div
                 ref={cardRef}
                 className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''
@@ -938,7 +938,7 @@ function DocumentStorageCardComponent({
                             </Tooltip>
                         )}
                         {onDelete && (
-                            <Tooltip content={t('documents.deletePermanently', 'Delete Permanently')}>
+                            <Tooltip content={t('documents.deletePermanently', 'Delete permanently')}>
                                 <Button
                                     id={`delete-document-${document.document_id}-button`}
                                     variant="ghost"
@@ -1052,7 +1052,7 @@ function DocumentStorageCardComponent({
                                         className="mt-4"
                                     >
                                         <Download className="w-4 h-4 mr-2" />
-                                        {t('documents.downloadFile', 'Download File')}
+                                        {t('documents.downloadFile', 'Download file')}
                                     </Button>
                                 </div>
                             )}

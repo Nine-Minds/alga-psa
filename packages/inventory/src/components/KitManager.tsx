@@ -276,7 +276,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
       const fixedPrice = createDraft.kit_pricing_mode === 'fixed'
         ? toCents(createDraft.fixed_price, {
             requiredPositive: true,
-            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Kit price must be greater than 0.' }),
+            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Fixed kit price must be greater than 0.' }),
           })
         : null;
       const created = await createKitProduct({
@@ -313,7 +313,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
       const fixedPrice = pricingMode === 'fixed'
         ? toCents(fixedPriceInput, {
             requiredPositive: true,
-            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Kit price must be greater than 0.' }),
+            field: t('kits.pricing.validation.fixedRequired', { defaultValue: 'Fixed kit price must be greater than 0.' }),
           })
         : null;
       const updated = await updateKitProduct(detail.service_id, {
@@ -488,7 +488,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
                         <span className="font-mono">{kit.sku || t('common.emptyValue', { defaultValue: '—' })}</span>
-                        <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of components' })}</span>
+                        <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of component prices' })}</span>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                         <span className="rounded-md bg-[rgb(var(--color-border-50))] px-2 py-1 text-[rgb(var(--color-text-600))]">
@@ -606,7 +606,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       label={t('kits.fields.component', { defaultValue: 'Component' })}
                       required
                       value={componentServiceId}
-                      placeholder={t('kits.fields.componentPlaceholder', { defaultValue: 'Select a product' })}
+                      placeholder={t('kits.fields.componentPlaceholder', { defaultValue: 'Select a product…' })}
                       options={candidates.map((candidate) => ({
                         value: candidate.service_id,
                         label: candidate.service_name,

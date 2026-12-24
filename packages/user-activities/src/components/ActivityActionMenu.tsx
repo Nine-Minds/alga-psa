@@ -186,9 +186,12 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
     if (activity.type === ActivityType.WORKFLOW_TASK) {
       try {
         await crossFeature.dismissTask?.(activity.id);
-      } catch (error: any) {
+      } catch (error) {
         console.error(`Error dismissing task:`, error);
-        alert(t('drawer.menu.dismissError', { defaultValue: 'Failed to dismiss task. Please try again.' }));
+        alert(t('drawer.menu.dismissError', {
+          defaultValue: 'Failed to dismiss task: {{message}}',
+          message: error instanceof Error ? error.message : String(error),
+        }));
       }
     } else {
       console.warn('Dismiss action is only supported for workflow tasks');

@@ -23,7 +23,7 @@
     "timeEntry": "Saisie du temps",
     "billing": "Facturation",
     "secrets": "Secrets d'accès",
-    "importExport": "Importation/Exportation",
+    "importExport": "Importation/exportation",
     "email": "E-mail",
     "integrations": "Intégrations",
     "extensions": "Extensions",
@@ -413,7 +413,7 @@
     },
     "dialog": {
       "setPassword": {
-        "title": "Définir le mot de passe utilisateur (Admin)"
+        "title": "Définir le mot de passe utilisateur (admin)"
       }
     },
     "messages": {
@@ -795,9 +795,9 @@
         "priorityMatrix": {
           "urgencyHeaderLine1": {
             "high": "Élevée",
-            "mediumHigh": "Moyenne-Élevée",
+            "mediumHigh": "Moyenne-élevée",
             "medium": "Moyenne",
-            "mediumLow": "Moyenne-Faible",
+            "mediumLow": "Moyenne-faible",
             "low": "Faible"
           },
           "urgencyHeaderLine2": {
@@ -2551,7 +2551,7 @@
     }
   },
   "importExport": {
-    "title": "Espace de travail Importation et Exportation",
+    "title": "Espace de travail importation et exportation",
     "description": "Configurez les importations et les exportations des données de ce locataire depuis un centre de contrôle unique.",
     "history": {
       "title": "Historique des importations et exportations",
@@ -2624,7 +2624,7 @@
     "export": {
       "home": {
         "title": "Exportations",
-        "description": "Exportez les enregistrements et les fichiers de cet espace de travail sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour passer à un nouvel espace de travail, incluez les fichiers, puis importez-y le paquet AMP {{version}} sous Paramètres > Importation/Exportation.",
+        "description": "Exportez les enregistrements et les fichiers de cet espace de travail sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour passer à un nouvel espace de travail, incluez les fichiers, puis importez-y le paquet AMP {{version}} sous Paramètres > Importation/exportation.",
         "activeExplanation": "Une seule exportation s’exécute à la fois. Attendez la fin de l’actuelle ou annulez-la.",
         "progress": "{{entity}} · {{rows}} enregistrements · {{files}} fichiers",
         "empty": {
@@ -2840,7 +2840,7 @@
         "tooLarge": "Cet export nécessite environ {{required}} de mémoire, plus que les {{available}} que cette installation réserve aux exports. {{entity}} en représente la plus grande part. Demandez à votre administrateur d’augmenter la limite de mémoire des exports.",
         "runnerLost": "Le worker qui exécutait cet export a signalé une erreur. Rien n’a été conservé ; relancez l’export.",
         "noProgress": "Cet export n’a plus signalé de progression pendant plus de {{minutes}} minutes et a été marqué comme échoué. Relancez-le.",
-        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée ; aucune exportation ne peut donc être exécutée. Reprenez ou confirmez cette importation sous Paramètres > Importation/Exportation > Importations, puis relancez l’exportation.",
+        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée ; aucune exportation ne peut donc être exécutée. Reprenez ou confirmez cette importation sous Paramètres > Importation/exportation > Importations, puis relancez l’exportation.",
         "unknown": "L’export a échoué avant d’avoir pu être écrit. Réessayez ; si l’échec persiste, contactez le support."
       },
       "errors": {
@@ -2971,7 +2971,7 @@
         "snipeItPullFailed": "Impossible de récupérer les données depuis Snipe-IT. Vérifiez l'URL de base, la connectivité et le jeton API.",
         "recordTypeInvalid": "Sélectionnez les types d’enregistrements disponibles pour cette source.",
         "recordTypeRequired": "Un type d’enregistrement obligatoire ne peut pas être exclu.",
-        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la sous Paramètres > Importation/Exportation > Importations pour la reprendre ou la confirmer, puis lancez une autre importation."
+        "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée. Ouvrez-la sous Paramètres > Importation/exportation > Importations pour la reprendre ou la confirmer, puis lancez une autre importation."
       },
       "carried": {
         "title": "Historique conservé",
@@ -3077,9 +3077,9 @@
           "phone": "Téléphone",
           "client_since": "Client depuis",
           "address_line2": "Adresse ligne 2",
-          "state_province": "État / Province",
+          "state_province": "État / province",
           "postal_code": "Code postal",
-          "role": "Rôle / Titre",
+          "role": "Rôle / titre",
           "work_phone": "Téléphone professionnel",
           "mobile_phone": "Téléphone mobile",
           "customAttribute": "Champ personnalisé : {{name}}"
@@ -4113,7 +4113,7 @@
         "TENANT_SUSPENDED": "Cet espace de travail est en attente, ou une autre importation complète n’y est pas terminée. Ouvrez cette importation dans la liste pour la reprendre ou la confirmer.",
         "SOURCE_ALREADY_IMPORTED": "Cet espace de travail a déjà reçu des enregistrements de la même source lors d’une importation précédente. Une deuxième importation depuis cette source ne peut pas aboutir ici, même si ces enregistrements ont été supprimés. Créez un autre nouvel espace de travail et importez-y le paquet.",
         "TENANT_PRODUCT_UNSUPPORTED": "Cet espace de travail utilise AlgaDesk. Une importation complète nécessite un espace de travail avec AlgaPSA.",
-        "TRANSFER_SOURCE_UNSUPPORTED": "Le paquet ne provient pas de l’export d’un espace de travail Alga. Exportez à nouveau l’espace de travail sous Paramètres > Importation/Exportation > Exports.",
+        "TRANSFER_SOURCE_UNSUPPORTED": "Le paquet ne provient pas de l’export d’un espace de travail Alga. Exportez à nouveau l’espace de travail sous Paramètres > Importation/exportation > Exports.",
         "TRANSFER_SOURCE_EQUALS_TARGET": "Le paquet a été exporté depuis ce même espace de travail. Connectez-vous au nouvel espace de travail et importez-le là-bas.",
         "TRANSFER_CAPABILITY_MISSING": "Le paquet a été créé par une version plus ancienne et il lui manque ce dont une importation complète a besoin. Mettez à jour l’installation exportée, puis exportez à nouveau.",
         "TRANSFER_DEFAULTS_MISSING": "Des paramètres de facturation de clients, de sites ou de contacts manquent dans le paquet ou sont endommagés. Exportez à nouveau l’espace de travail.",
@@ -4565,7 +4565,7 @@
       "payments": "Chargement des paramètres de paiement...",
       "hudu": "Chargement des paramètres de l’intégration Hudu...",
       "salesbuildr": "Chargement des paramètres Salesbuildr...",
-      "marketplace": "Chargement de l’état de synchronisation Marketplace..."
+      "marketplace": "Chargement de l’état de synchronisation marketplace..."
     },
     "categories": {
       "accounting": {
@@ -4670,14 +4670,14 @@
         "description": "Gardez à jour dans Salesbuildr les entreprises, contacts, produits et stocks à partir d’AlgaPSA."
       },
       "marketplace": {
-        "name": "Intégrations Marketplace",
+        "name": "Intégrations marketplace",
         "description": "Connectez des lecteurs de distribution et de consommation, surveillez l’état et la couverture de synchronisation et relancez les exécutions en échec."
       }
     },
     "addOnRequired": {
       "heading": "{{featureName}} nécessite le module complémentaire {{addOnName}}",
       "manageAddOns": "Gérer les modules complémentaires",
-      "entraDescription": "Achetez le module complémentaire Enterprise pour activer Microsoft Entra Sync, avec la découverte des locataires, la correspondance des clients, la synchronisation des contacts et les workflows de rapprochement."
+      "entraDescription": "Achetez le module complémentaire Enterprise pour activer Microsoft Entra sync, avec la découverte des locataires, la correspondance des clients, la synchronisation des contacts et les workflows de rapprochement."
     },
     "marketplace": {
       "actions": {
@@ -4696,10 +4696,10 @@
         "stale": "Périmé"
       },
       "description": "Configurez des lecteurs de distribution et de consommation avec des références de secrets par locataire, surveillez la couverture et la fraîcheur, relancez les pages en échec et inspectez les observations.",
-      "emptyConnections": "Aucune connexion Marketplace n’est configurée pour cet espace de travail.",
+      "emptyConnections": "Aucune connexion marketplace n’est configurée pour cet espace de travail.",
       "errors": {
-        "inspectFailed": "Impossible d’inspecter les détails de la source Marketplace.",
-        "loadFailed": "Impossible de charger l’état de synchronisation Marketplace."
+        "inspectFailed": "Impossible d’inspecter les détails de la source marketplace.",
+        "loadFailed": "Impossible de charger l’état de synchronisation marketplace."
       },
       "inspection": {
         "affectedBindings": "Liaisons contractuelles affectées",
@@ -4714,14 +4714,14 @@
         "title": "Inspection d’exécution de source"
       },
       "lastSync": "Dernière synchronisation réussie : {{time}}",
-      "loading": "Chargement de l’état de synchronisation des sources Marketplace...",
+      "loading": "Chargement de l’état de synchronisation des sources marketplace...",
       "noProviders": {
         "description": "De nouvelles connexions pourront être créées dès qu’un adaptateur de fournisseur d’achat ou de consommation sera enregistré dans le registre Enterprise. Les connexions existantes et l’historique restent consultables ci-dessous.",
-        "title": "Aucun adaptateur de fournisseur Marketplace n’est encore enregistré"
+        "title": "Aucun adaptateur de fournisseur marketplace n’est encore enregistré"
       },
       "noSources": "Aucune source d’ingestion configurée sur cette connexion.",
       "notices": {
-        "connectionCreated": "Connexion Marketplace créée.",
+        "connectionCreated": "Connexion marketplace créée.",
         "connectionDisabled": "Connexion désactivée. Les preuves et l’historique conservés sont préservés.",
         "connectionEnabled": "Connexion activée.",
         "retryCompleted": "Nouvelle tentative terminée avec le statut « {{status}} » ({{accepted}} enregistrements acceptés).",
@@ -4729,14 +4729,14 @@
       },
       "openIssuesLabel": "{{count}} anomalies ouvertes",
       "proFeature": {
-        "description": "L’état de synchronisation des sources Marketplace et les flux d’abonnement nécessitent Alga PSA Pro.",
+        "description": "L’état de synchronisation des sources marketplace et les flux d’abonnement nécessitent Alga PSA Pro.",
         "title": "Fonctionnalité Enterprise Edition"
       },
       "providerUnregistered": "Adaptateur non chargé",
-      "readOnlyNotice": "Vous disposez d’un accès en lecture seule à l’état de synchronisation Marketplace. Contactez un administrateur disposant des droits de mise à jour des paramètres pour configurer les connexions ou relancer des exécutions.",
+      "readOnlyNotice": "Vous disposez d’un accès en lecture seule à l’état de synchronisation marketplace. Contactez un administrateur disposant des droits de mise à jour des paramètres pour configurer les connexions ou relancer des exécutions.",
       "secretRefsLabel": "Références de secrets : {{slots}}",
       "setupDialog": {
-        "title": "Ajouter une connexion Marketplace"
+        "title": "Ajouter une connexion marketplace"
       },
       "summary": {
         "activeConnections": "Connexions actives",
@@ -4752,9 +4752,9 @@
         "coverage": "Couverture et période",
         "health": "Santé et échecs",
         "lastSync": "Dernière synchronisation réussie",
-        "source": "Source / Flux"
+        "source": "Source / flux"
       },
-      "title": "État de synchronisation des sources Marketplace"
+      "title": "État de synchronisation des sources marketplace"
     }
   },
   "orgChart": {
@@ -4828,6 +4828,13 @@
     }
   },
   "sla": {
+    "tabs": {
+      "dashboard": "Tableau de bord",
+      "policies": "Politiques",
+      "businessHours": "Heures ouvrées",
+      "pauseRules": "Règles de pause",
+      "escalation": "Escalade"
+    },
     "messages": {
       "scheduleNotFound": "Planning introuvable",
       "scheduleUpdated": "Planning mis à jour avec succès",
@@ -5290,7 +5297,7 @@
           "date": "Date",
           "select": "Sélection",
           "url": "URL",
-          "boolean": "Oui / Non"
+          "boolean": "Oui / non"
         },
         "errors": {
           "invalidKey": "La clé doit commencer par une lettre minuscule et ne contenir que des lettres minuscules, des chiffres et des tirets bas.",

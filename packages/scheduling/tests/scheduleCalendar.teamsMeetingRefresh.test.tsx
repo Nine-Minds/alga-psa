@@ -437,7 +437,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     await screen.findByTestId('calendar-event-entry-warning');
     if (gesture === 'save') {
       openEntry('entry-warning');
-      await screen.findByRole('button', { name: 'Join Teams Meeting' });
+      await screen.findByRole('button', { name: 'Join Teams meeting' });
       fireEvent.change(screen.getByTestId('scheduled_start'), { target: { value: '2026-09-04T14:30:00.000Z' } });
       clickSave();
     } else {
@@ -450,7 +450,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     expect(updateScheduleEntry).toHaveBeenCalledTimes(1);
     expect(new Date(serverEvents[0].scheduled_start).toISOString()).toBe('2026-09-04T14:30:00.000Z');
     openEntry('entry-warning');
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(notesField().value).toContain(JOIN_URL);
     expect((screen.getByTestId('scheduled_start') as HTMLInputElement).value).toBe('2026-09-04T14:30:00.000Z');
   });
@@ -516,7 +516,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
 
     openEntry('entry-standalone');
     fireEvent.click(await screen.findByRole('button', { name: 'Create Teams meeting' }));
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
 
     // ScheduleCalendar answered onTeamsMeetingCreated with a refetch...
     await waitFor(() =>
@@ -531,7 +531,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
 
     // The reopened popup binds the refetched entry — persisted notes, Join not
     // Create. The fake server only exposed these via the refetch.
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(screen.queryByRole('button', { name: 'Create Teams meeting' })).toBeNull();
     expect(notesField().value).toContain(JOIN_URL);
 
@@ -598,7 +598,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     closePopup();
     openEntry('entry-materialized');
 
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(screen.queryByRole('button', { name: 'Create Teams meeting' })).toBeNull();
     expect(notesField().value).toContain(JOIN_URL);
 

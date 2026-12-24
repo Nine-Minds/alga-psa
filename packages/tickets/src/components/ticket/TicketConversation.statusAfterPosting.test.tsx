@@ -286,7 +286,7 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(container.querySelector<HTMLSelectElement>(SELECT_ID)!.disabled).toBe(false);
     const submit = container.querySelector<HTMLButtonElement>('#ticket-conversation-add-comment-btn')!;
     expect(submit.disabled).toBe(false);
-    expect(submit.textContent).toBe('Add Comment');
+    expect(submit.textContent).toBe('Add comment');
 
     changeVisibility(false);
     expect(container.querySelector<HTMLInputElement>(SCHEDULE_TOGGLE_ID)!.checked).toBe(false);

@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Nazwa zdarzenia",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nazwa zdarzenia…",
       "correlationKeyLabel": "Klucz korelacji",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Klucz korelacji…",
       "statusLabel": "Status",
       "fromLabel": "Od",
       "toLabel": "Do",
@@ -1173,7 +1173,7 @@
           "description": "Iteruj po elementach"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Obsługa błędów"
         },
         "control.callWorkflow": {
@@ -1194,7 +1194,7 @@
             "description": "Iteruj po elementach"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Obsługa błędów"
           },
           "callWorkflow": {
@@ -2144,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Poproś AI o pomoc dotyczącą transformacji",
       "title": "Zapytaj AI",
-      "shortcutHint": "Otwórz Quick Ask, aby uzyskać pomoc dotyczącą transformacji"
+      "shortcutHint": "Otwórz Quick ask, aby uzyskać pomoc dotyczącą transformacji"
     },
     "applySuggestions": "Zastosuj sugestie ({{count}})",
     "applySuggestionTitle": "Zastosuj sugestię: {{sourcePath}}",
@@ -2486,9 +2486,9 @@
     },
     "stepLabels": {
       "action": "Akcja: {{actionId}}",
-      "ifCondition": "Warunek If",
+      "ifCondition": "Warunek if",
       "forEach": "Dla każdego",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Czekaj na zdarzenie",
       "waitForTime": "Czekaj na czas",
       "humanTask": "Zadanie dla człowieka",
@@ -2528,9 +2528,6 @@
     "lastRefreshed": "Ostatnio odświeżono {{time}}",
     "navigation": {
       "backToRuns": "← Powrót do uruchomień workflow",
-      "breadcrumbLabel": "Lokalizacja uruchomienia",
-      "workflows": "Workflow",
-      "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
       "currentRun": "Uruchomienie {{id}}"
     },

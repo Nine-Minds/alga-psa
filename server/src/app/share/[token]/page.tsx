@@ -155,7 +155,7 @@ function ShareLandingContent() {
         <Card className="w-full max-w-md">
           <CardContent className="py-12 text-center">
             <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2">{t('share.errors.linkNotAvailable', 'Link Not Available')}</h2>
+            <h2 className="text-xl font-semibold mb-2">{t('share.errors.linkNotAvailable', 'Link not available')}</h2>
             <p className="text-muted-foreground">{error}</p>
           </CardContent>
         </Card>
@@ -212,7 +212,7 @@ function ShareLandingContent() {
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2">
                 <Lock className="w-4 h-4" />
-                Password Required
+                Password required
               </label>
               <Input
                 type="password"
@@ -262,7 +262,7 @@ function ShareLandingContent() {
             ) : (
               <>
                 <Download className="w-4 h-4 mr-2" />
-                Download File
+                Download file
               </>
             )}
           </Button>

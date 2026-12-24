@@ -894,7 +894,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   TENANT_IMPORT_ACTIVE: {
     key: 'importExport.migration.errors.tenantImportActive',
-    defaultValue: 'A full import into this workspace is not finished. Open it under Settings > Import/Export > Imports to resume or confirm it, then start another import.',
+    defaultValue: 'A full import into this workspace is not finished. Open it under Settings > Import/export > Imports to resume or confirm it, then start another import.',
   },
   AMP_NOT_SQLITE: {
     key: 'importExport.migration.errors.notAmpPackage',
@@ -1471,7 +1471,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   TIME_ENTRY_INTERVAL_INVALID: 'Use valid UTC timestamps for the time entry. The end cannot precede the start.',
   CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
   TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
-  CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+  CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
   CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
@@ -1585,9 +1585,9 @@ const MIGRATION_DIFF_FIELD_LABELS: Record<string, string> = {
   phone: 'Phone',
   client_since: 'Client since',
   address_line2: 'Address line 2',
-  state_province: 'State / Province',
+  state_province: 'State / province',
   postal_code: 'Postal code',
-  role: 'Role / Title',
+  role: 'Role / title',
   work_phone: 'Work phone',
   mobile_phone: 'Mobile phone',
 };
@@ -1788,7 +1788,7 @@ export const TENANT_IMPORT_BLOCKER_COPY = {
   TENANT_SUSPENDED: 'This workspace is on hold, or another full import into it is not finished. Open that import in the list to resume or confirm it.',
   SOURCE_ALREADY_IMPORTED: 'This workspace already received records from the same source in an earlier import. A second import from it cannot be completed here, even if those records were deleted. Create another new workspace and import the package there.',
   TENANT_PRODUCT_UNSUPPORTED: 'This workspace uses AlgaDesk. A full import needs a workspace with AlgaPSA.',
-  TRANSFER_SOURCE_UNSUPPORTED: 'The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/Export > Exports.',
+  TRANSFER_SOURCE_UNSUPPORTED: 'The package was not made by the export of an Alga workspace. Export the workspace again under Settings > Import/export > Exports.',
   TRANSFER_SOURCE_EQUALS_TARGET: 'The package was exported from this same workspace. Sign in to the new workspace and upload it there.',
   TRANSFER_CAPABILITY_MISSING: 'The package was made by an older version and lacks what a full import needs. Update the exported installation, then export again.',
   TRANSFER_DEFAULTS_MISSING: 'Billing settings of clients, locations or contacts are missing or damaged in the package. Export the workspace again.',
@@ -1968,7 +1968,7 @@ export const EXPORT_FAILURE_COPY = {
   tooLarge: 'This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.',
   runnerLost: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
   noProgress: 'This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.',
-  tenantImportActive: 'A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/Export > Imports, then start the export again.',
+  tenantImportActive: 'A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/export > Imports, then start the export again.',
   unknown: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
 };
 

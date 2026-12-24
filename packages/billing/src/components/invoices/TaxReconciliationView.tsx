@@ -100,7 +100,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
     <Card id="tax-reconciliation-view">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {t('externalTax.reconciliationView.title', { defaultValue: 'Tax Reconciliation' })}
+          {t('externalTax.reconciliationView.title', { defaultValue: 'Tax reconciliation' })}
           {data.hasSignificantDifference ? (
             <Tooltip content={t('externalTax.reconciliationView.tooltips.significantDifference', {
               defaultValue: 'Difference exceeds 1%',
@@ -159,7 +159,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
             <AlertDescription>
               <span className="text-sm font-medium block mb-2">
                 {t('externalTax.reconciliationView.summary.external', {
-                  defaultValue: 'External (Accounting)',
+                  defaultValue: 'External (accounting)',
                 })}
               </span>
               <p className="text-2xl font-bold">
@@ -176,7 +176,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
             <AlertDescription>
               <p className="font-medium">
                 {t('externalTax.reconciliationView.alerts.significantDifferenceTitle', {
-                  defaultValue: 'Significant Tax Difference Detected',
+                  defaultValue: 'Significant tax difference detected',
                 })}
               </p>
               <p className="text-sm mt-1">
@@ -192,7 +192,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
         <div className="space-y-2">
           <h4 className="text-sm font-medium">
             {t('externalTax.reconciliationView.sections.lineByLineBreakdown', {
-              defaultValue: 'Line-by-Line Breakdown',
+              defaultValue: 'Line-by-line breakdown',
             })}
           </h4>
           <div className="border rounded-lg overflow-hidden">
@@ -206,12 +206,12 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
                   </th>
                   <th className="px-4 py-2 text-right font-medium">
                     {t('externalTax.reconciliationView.columns.internalTax', {
-                      defaultValue: 'Internal Tax',
+                      defaultValue: 'Internal tax',
                     })}
                   </th>
                   <th className="px-4 py-2 text-right font-medium">
                     {t('externalTax.reconciliationView.columns.externalTax', {
-                      defaultValue: 'External Tax',
+                      defaultValue: 'External tax',
                     })}
                   </th>
                   <th className="px-4 py-2 text-right font-medium">

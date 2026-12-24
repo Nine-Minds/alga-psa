@@ -186,7 +186,7 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     fireEvent.click(document.getElementById('add-generic-service-default-only')!);
     expect(screen.queryByPlaceholderText('Enter rate')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Add Selected \(1\) Services/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
 
     await waitFor(() =>
       expect(actions.addServiceToContractLine).toHaveBeenCalledWith(
@@ -205,7 +205,7 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     expect(screen.getByText(/Rate: \$250\.00/)).not.toBeNull();
 
     fireEvent.click(document.getElementById('add-generic-service-priced')!);
-    fireEvent.click(screen.getByRole('button', { name: /Add Selected \(1\) Services/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
 
     await waitFor(() =>
       expect(actions.addServiceToContractLine).toHaveBeenCalledWith(
@@ -221,16 +221,16 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     renderList();
 
     expect(await screen.findByText('Unpriced service')).not.toBeNull();
-    expect(screen.getByText(/No usable USD catalog rate/)).not.toBeNull();
+    expect(screen.getByText(/No USD price/)).not.toBeNull();
 
     fireEvent.click(document.getElementById('add-generic-service-unpriced')!);
-    fireEvent.click(screen.getByRole('button', { name: /Add Selected \(1\) Services/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
 
     await waitFor(() => expect(actions.addServiceToContractLine).not.toHaveBeenCalled());
     expect(screen.getByText(/Please enter a rate for "Unpriced service"/)).not.toBeNull();
 
     fireEvent.change(screen.getByPlaceholderText('Enter rate'), { target: { value: '12.50' } });
-    fireEvent.click(screen.getByRole('button', { name: /Add Selected \(1\) Services/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
 
     await waitFor(() =>
       expect(actions.addServiceToContractLine).toHaveBeenCalledWith(

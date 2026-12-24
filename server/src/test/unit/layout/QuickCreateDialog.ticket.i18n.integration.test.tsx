@@ -172,16 +172,16 @@ vi.mock('@alga-psa/tickets/components', async () => {
 
       return (
         <section data-testid="global-quick-add-ticket">
-          <h2>{t('quickAdd.dialogTitle', 'Quick Add Ticket')}</h2>
-          <span>{t('quickAdd.titlePlaceholder', 'Ticket Title *')}</span>
-          <span>{t('quickAdd.clientPlaceholder', 'Select Client *')}</span>
-          <span>{t('quickAdd.boardPlaceholder', 'Select Board *')}</span>
-          <span>{t('quickAdd.statusPlaceholder', 'Select Status *')}</span>
-          <span>{t('quickAdd.selectPriority', 'Select Priority *')}</span>
-          <span>{t('quickAdd.dueDate', 'Due Date')}</span>
+          <h2>{t('quickAdd.dialogTitle', 'Quick add ticket')}</h2>
+          <span>{t('quickAdd.titlePlaceholder', 'Ticket title *')}</span>
+          <span>{t('quickAdd.clientPlaceholder', 'Select client *')}</span>
+          <span>{t('quickAdd.boardPlaceholder', 'Select board *')}</span>
+          <span>{t('quickAdd.statusPlaceholder', 'Select status *')}</span>
+          <span>{t('quickAdd.selectPriority', 'Select priority *')}</span>
+          <span>{t('quickAdd.dueDate', 'Due date')}</span>
           <button type="button">{t('actions.cancel', 'Cancel')}</button>
           <button type="button">{t('actions.create', 'Create')}</button>
-          <button type="button">{t('quickAdd.createAndView', 'Create + View Ticket')}</button>
+          <button type="button">{t('quickAdd.createAndView', 'Create + View ticket')}</button>
         </section>
       );
     },

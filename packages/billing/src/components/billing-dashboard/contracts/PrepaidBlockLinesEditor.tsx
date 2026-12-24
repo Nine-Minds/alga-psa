@@ -132,7 +132,7 @@ export function PrepaidBlockLinesEditor({
                 <Input
                   id={`${linePrefix}-name`}
                   value={line.name ?? ''}
-                  placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid Block' })}
+                  placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                   onChange={(e) => updateLine(lineIndex, { name: e.target.value })}
                 />
               </div>
@@ -238,7 +238,7 @@ export function PrepaidBlockLinesEditor({
         onClick={() => onChange([...lines, emptyPrepaidBlockLineDraft()])}
       >
         <Plus className="mr-2 h-4 w-4" />
-        {t('wizardPrepaidBlock.addLine', { defaultValue: 'Add Prepaid Block Line' })}
+        {t('wizardPrepaidBlock.addLine', { defaultValue: 'Add prepaid block line' })}
       </Button>
     </div>
   );

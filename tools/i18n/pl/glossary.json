@@ -2216,6 +2216,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "Teams application ID URI",
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
@@ -2344,7 +2346,7 @@
       "Teams Phone",
       "Test",
       "token",
-      "Try/Catch",
+      "Try/catch",
       "TTL:",
       "URL",
       "UUID",

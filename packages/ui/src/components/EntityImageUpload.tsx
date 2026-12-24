@@ -570,8 +570,8 @@ const EntityImageUpload = ({
                   <LoadingIndicator
                     spinnerProps={{ size: "sm" }}
                     text={(entityType === 'client' || entityType === 'tenant')
-                      ? t('profile.imageUpload.uploadingLogo', 'Uploading Logo...')
-                      : t('profile.imageUpload.uploadingAvatar', 'Uploading Avatar...')
+                      ? t('profile.imageUpload.uploadingLogo', 'Uploading logo...')
+                      : t('profile.imageUpload.uploadingAvatar', 'Uploading avatar...')
                     }
                     className="mr-2"
                   />
@@ -579,8 +579,8 @@ const EntityImageUpload = ({
                   <>
                     <Upload className="mr-2 h-4 w-4" />
                     {(entityType === 'client' || entityType === 'tenant')
-                      ? t('profile.imageUpload.uploadLogo', 'Upload Logo')
-                      : t('profile.imageUpload.uploadAvatar', 'Upload Avatar')
+                      ? t('profile.imageUpload.uploadLogo', 'Upload logo')
+                      : t('profile.imageUpload.uploadAvatar', 'Upload avatar')
                     }
                   </>
                 )}
@@ -607,7 +607,7 @@ const EntityImageUpload = ({
                   ) : (
                     <>
                       <Link className="mr-2 h-4 w-4" />
-                      {t('profile.imageUpload.linkDocument', 'Link Document')}
+                      {t('profile.imageUpload.linkDocument', 'Link document')}
                     </>
                   )}
                 </Button>
@@ -697,8 +697,8 @@ const EntityImageUpload = ({
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={confirmDeleteImage}
         title={entityType === 'client'
-          ? t('profile.imageUpload.deleteLogo', 'Delete Client Logo')
-          : t('profile.imageUpload.deleteProfilePicture', 'Delete Profile Picture')
+          ? t('profile.imageUpload.deleteLogo', 'Delete client logo')
+          : t('profile.imageUpload.deleteProfilePicture', 'Delete profile picture')
         }
         message={entityType === 'client'
           ? t('profile.imageUpload.deleteLogoConfirm', `Are you sure you want to delete the logo for "${entityName}"? This action cannot be undone.`)

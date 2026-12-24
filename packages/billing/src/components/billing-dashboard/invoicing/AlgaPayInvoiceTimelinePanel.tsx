@@ -150,7 +150,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <span>
             {t('invoicePreview.algapay.timelineTitle', {
-              defaultValue: 'AlgaPay Payment Activity & Timeline',
+              defaultValue: 'AlgaPay payment activity & timeline',
             })}
           </span>
           <Badge variant="default-muted" size="sm">
@@ -183,7 +183,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
               }}
             >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue Refund' })}
+              {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
             </Button>
           ) : null}
         </div>

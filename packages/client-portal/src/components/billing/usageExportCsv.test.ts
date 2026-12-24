@@ -114,7 +114,7 @@ describe('hoursByServiceCsv', () => {
   ];
 
   it('writes the on-screen headers', () => {
-    expect(lines(hoursByServiceCsv(rows, t))[0]).toBe('Service,Service Type,Hours');
+    expect(lines(hoursByServiceCsv(rows, t))[0]).toBe('Service,Service type,Hours');
   });
 
   it('formats hours as dot-decimal hours and falls back to N/A like the table does', () => {
@@ -130,7 +130,7 @@ describe('hoursByServiceCsv', () => {
   });
 
   it('writes a header-only file when the filter matched nothing', () => {
-    expect(hoursByServiceCsv([], t)).toBe('Service,Service Type,Hours');
+    expect(hoursByServiceCsv([], t)).toBe('Service,Service type,Hours');
   });
 
   it('does not let a service name become a formula in the spreadsheet', () => {
@@ -164,8 +164,8 @@ describe('usageMetricsCsv', () => {
 
   it('writes the usage section with its own headers', () => {
     const out = lines(usageMetricsCsv({ usageMetrics }, t));
-    expect(out[0]).toBe('Usage Metrics');
-    expect(out[1]).toBe('Service,Unit of Measure,Quantity');
+    expect(out[0]).toBe('Usage metrics');
+    expect(out[1]).toBe('Service,Unit of measure,Quantity');
     expect(out[2]).toBe('Bandwidth,GB,1024.00');
     expect(out[3]).toBe('"Mailboxes ""premium""",N/A,12.50');
   });
@@ -173,13 +173,13 @@ describe('usageMetricsCsv', () => {
   it('appends the bucket-hours history as a second section', () => {
     const out = lines(usageMetricsCsv({ usageMetrics, bucketUsageHistory }, t));
     expect(out[4]).toBe('');
-    expect(out[5]).toBe('Bucket Hours Usage History');
+    expect(out[5]).toBe('Bucket hours usage history');
     expect(out[6]).toBe('Service,Period start,Period end,Hours used,Hours total,% used');
     expect(out[7]).toBe('Block hours,2026-01-01,2026-01-31,41.20,50.00,82');
   });
 
   it('leaves the history section out when there is no history', () => {
-    expect(usageMetricsCsv({ usageMetrics, bucketUsageHistory: [] }, t)).not.toContain('Bucket Hours');
+    expect(usageMetricsCsv({ usageMetrics, bucketUsageHistory: [] }, t)).not.toContain('Bucket hours');
   });
 
   it('lists the periods oldest-first, the order the chart draws them', () => {

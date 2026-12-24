@@ -43,11 +43,17 @@ import {
   isExclusionReasonDeactivatable,
   recordEntraContactLinkTransition,
 } from './contactTransitionHistory';
+import {
+  resolveMappingClientPortalPolicy,
+  type ResolvedMappingClientPortalPolicy,
+} from './clientPortalEntitlementResolution';
+import { buildPortalTransitionUserSnapshot } from './clientPortalTransitionEffect';
 import type {
   EntraDirectorySyncPlan,
   EntraPriorCanonicalLink,
   EntraSyncDepartureTransition,
   EntraSyncExclusionTransition,
+  EntraSyncPlannedMapping,
   EntraSyncReturnTransition,
   EntraSyncTransferTransition,
 } from './syncPlanner';
@@ -409,6 +415,9 @@ export async function applyEntraContactExclusionWithDb(
         snapshotId: input.snapshotId ?? null,
         snapshotRevision: input.snapshotRevision ?? null,
         syncRunId: input.syncRunId ?? null,
+        metadata: {
+          user: buildPortalTransitionUserSnapshot(transition.user),
+        },
       };
       const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
       const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
@@ -1092,6 +1101,10 @@ export async function applyEntraContactDepartureWithDb(
       snapshotId: input.snapshotId ?? null,
       snapshotRevision: input.snapshotRevision ?? null,
       syncRunId: input.syncRunId ?? null,
+      metadata: {
+        user: buildPortalTransitionUserSnapshot(transition.user),
+        departureReason: transition.departureReason,
+      },
     };
     const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
     const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
@@ -1741,6 +1754,111 @@ function getOrCreateContribution(
   return map[clientId];
 }
 
+function extractPlannedMappingPortalPolicy(
+  mapping: EntraSyncPlannedMapping | undefined
+): ResolvedMappingClientPortalPolicy | null {
+  if (!mapping) {
+    return null;
+  }
+  const mode = mapping.clientPortalEntraProvisioningMode ?? 'disabled';
+  return resolveMappingClientPortalPolicy(
+    {
+      provisioningModeOverride: mapping.clientPortalEntraProvisioningModeOverride ?? mode,
+      entitlementGroupId: mapping.clientPortalEntitlementGroupId ?? null,
+      entitlementMembershipMode: mapping.clientPortalEntitlementMembershipMode ?? 'transitive',
+      defaultRoleNameOverride:
+        mapping.clientPortalDefaultRoleNameOverride ?? mapping.clientPortalDefaultRoleName ?? null,
+      workflowTarget: mapping.clientPortalWorkflowTarget ?? null,
+      workflowConfig: mapping.clientPortalWorkflowConfig ?? null,
+    },
+    {
+      defaultProvisioningMode: mode,
+      defaultRoleName: mapping.clientPortalDefaultRoleName ?? 'User',
+    }
+  );
+}
+
+async function resolveUserPortalEntitlementForPlan(params: {
+  plan: EntraDirectorySyncPlan;
+  policy: ResolvedMappingClientPortalPolicy | null;
+  user: EntraSyncUser;
+  resolvePortalEntitlementMembership?: (
+    groupId: string,
+    entraObjectId: string,
+    membershipMode: 'direct' | 'transitive'
+  ) => Promise<boolean | null>;
+}): Promise<EntraSyncUser> {
+  const { plan, policy, user, resolvePortalEntitlementMembership } = params;
+  if (!policy || policy.provisioningMode === 'disabled') {
+    return user;
+  }
+
+  const groupId = policy.entitlementGroupId;
+  const membershipMode = policy.entitlementMembershipMode;
+  if (!groupId) {
+    return {
+      ...user,
+      clientPortalEntitlement: {
+        groupId: null,
+        membershipMode,
+        isMember: null,
+      },
+    };
+  }
+
+  const normalizedGroupId = normalizeEntraId(groupId);
+  const existingUserGroup = normalizeEntraId(user.clientPortalEntitlement?.groupId ?? null);
+  if (
+    normalizedGroupId &&
+    existingUserGroup === normalizedGroupId &&
+    user.clientPortalEntitlement?.membershipMode === membershipMode &&
+    typeof user.clientPortalEntitlement?.isMember === 'boolean'
+  ) {
+    return user;
+  }
+
+  let isMember: boolean | null = null;
+  const snapshotMemberships = plan.snapshot?.groupMemberships ?? {};
+  let snapshotFact = normalizedGroupId ? snapshotMemberships[normalizedGroupId] : undefined;
+  if (!snapshotFact && normalizedGroupId) {
+    for (const [rawKey, fact] of Object.entries(snapshotMemberships)) {
+      if (normalizeEntraId(rawKey) === normalizedGroupId) {
+        snapshotFact = fact;
+        break;
+      }
+    }
+  }
+
+  const snapshotFactMode =
+    snapshotFact?.status === 'known'
+      ? ((snapshotFact as { membershipMode?: 'direct' | 'transitive' }).membershipMode ??
+          plan.snapshot?.membershipMode ??
+          'transitive')
+      : undefined;
+
+  if (snapshotFact?.status === 'known' && snapshotFactMode === membershipMode) {
+    const userKey = normalizeEntraId(user.entraObjectId);
+    isMember =
+      userKey !== null &&
+      snapshotFact.memberObjectIds.some((memberId) => normalizeEntraId(memberId) === userKey);
+  } else if (resolvePortalEntitlementMembership) {
+    isMember = await resolvePortalEntitlementMembership(
+      groupId,
+      user.entraObjectId,
+      membershipMode
+    );
+  }
+
+  return {
+    ...user,
+    clientPortalEntitlement: {
+      groupId,
+      membershipMode,
+      isMember,
+    },
+  };
+}
+
 /**
  * Executes planned cross-client transfer transitions at directory scope before
  * per-client slice execution so destination slices do not collide with
@@ -1762,6 +1880,11 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
     nowMs?: number;
     effectRegistry?: EntraTransitionEffectRegistry;
     throwOnStaleTransitionError?: boolean;
+    resolvePortalEntitlementMembership?: (
+      groupId: string,
+      entraObjectId: string,
+      membershipMode: 'direct' | 'transitive'
+    ) => Promise<boolean | null>;
   }
 ): Promise<ReconcilePlannedDirectoryTransfersResult> {
   const contributionsByClientId: Record<string, DirectoryClientTransferContribution> = {};
@@ -1787,6 +1910,13 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
       revision: options?.mappingRevisionByClientId?.[mapping.clientId] ?? mapping.revision,
     }));
 
+  const mappingById = new Map<string, EntraSyncPlannedMapping>();
+  const mappingByClientId = new Map<string, EntraSyncPlannedMapping>();
+  for (const mapping of plan.mappings ?? []) {
+    mappingById.set(mapping.mappingId, mapping);
+    mappingByClientId.set(mapping.clientId, mapping);
+  }
+
   let applied = 0;
   let ambiguous = 0;
   let failed = 0;
@@ -1801,7 +1931,22 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
       options?.mappingRevisionByClientId?.[transition.fromClientId] ??
       transition.fromMappingRevision;
 
+    const sourceMapping =
+      (transition.fromMappingId ? mappingById.get(transition.fromMappingId) : undefined) ??
+      mappingByClientId.get(transition.fromClientId);
+    const destMapping =
+      mappingById.get(transition.toMappingId) ?? mappingByClientId.get(transition.toClientId);
+    const sourcePortalPolicy = extractPlannedMappingPortalPolicy(sourceMapping);
+    const destinationPortalPolicy = extractPlannedMappingPortalPolicy(destMapping);
+
     try {
+      const userWithDestinationEntitlement = await resolveUserPortalEntitlementForPlan({
+        plan,
+        policy: destinationPortalPolicy,
+        user: transition.user,
+        resolvePortalEntitlementMembership: options?.resolvePortalEntitlementMembership,
+      });
+
       const result = await executeEntraContactTransferWithDb(knex, {
         tenantId: plan.tenantId,
         managedTenantId: plan.managedTenantId,
@@ -1817,7 +1962,7 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
         toMappingId: transition.toMappingId,
         expectedToMappingRevision: expectedToRevision,
         expectedSiblingMappings,
-        user: transition.user,
+        user: userWithDestinationEntitlement,
         fieldSyncConfig: options?.fieldSyncConfig,
         snapshotId: plan.snapshotId,
         snapshotRevision: plan.snapshotRevision,
@@ -1827,6 +1972,8 @@ export async function reconcilePlannedDirectoryTransfersWithDb(
         nowMs: options?.nowMs,
         syncRunId: options?.syncRunId ?? null,
         effectRegistry: options?.effectRegistry,
+        sourcePortalPolicy,
+        destinationPortalPolicy,
       });
 
       outcomes.push({ transition, result });

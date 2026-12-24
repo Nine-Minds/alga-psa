@@ -200,7 +200,7 @@
       "poOverage": {
         "title": "Overschrijdingen van inkooporderlimieten",
         "description": "Het geselecteerde factuurtotaal is voorbij door {{amount}}.",
-        "batchDescription": "Eén of meer facturen zouden het geautoriseerde bedrag van een Inkooporder overschrijden. Wat wilt u doen?",
+        "batchDescription": "Eén of meer facturen zouden het geautoriseerde bedrag van een inkooporder overschrijden. Wat wilt u doen?",
         "batchItem": "{{clientName}}: voorbij door {{amount}}",
         "poNumber": "Inkooporder {{number}}",
         "allowOverages": "Overschrijdingen toestaan ​​(genereer alle facturen)",
@@ -1218,7 +1218,7 @@
     "loading": "Gegevens van de ontvanger laden...",
     "summary": {
       "invoices_one": "{{count}}-factuur",
-      "invoices_other": "{{count}} Facturen",
+      "invoices_other": "{{count}} facturen",
       "readyToSend_one": "{{count}} klaar om te verzenden",
       "readyToSend_other": "{{count}} klaar om te verzenden",
       "missingEmail_one": "{{count}} ontbrekende e-mail",
@@ -1350,7 +1350,7 @@
       "rate": "Tarief",
       "amount": "Hoeveelheid",
       "salesOrder": "Verkooporder",
-      "cogsMargin": "Kostprijs / Marge"
+      "cogsMargin": "Kostprijs / marge"
     },
     "labels": {
       "contractSubtotal": "Contractsubtotaal:",
@@ -1428,7 +1428,7 @@
       "number": "PO-nummer",
       "authorized": "PO geautoriseerd",
       "consumed": "Verbruikte inkooporder (afgerond)",
-      "remaining": "PO Resterend"
+      "remaining": "PO resterend"
     }
   },
   "common": {
@@ -2124,7 +2124,7 @@
             },
             "display": {
               "options": {
-                "flex": "Stapel (Flex)",
+                "flex": "Stapel (flex)",
                 "grid": "Raster"
               }
             }
@@ -3020,7 +3020,7 @@
       "labelClass": "Klasse"
     },
     "values": {
-      "nameWithStandardSuffix": "{{name}} (Standaard)",
+      "nameWithStandardSuffix": "{{name}} (standaard)",
       "copyName": "{{name}} (Kopie)"
     },
     "toasts": {
@@ -3086,7 +3086,7 @@
       "salesOrder": "Verkooporder",
       "packingSlip": "Pakbon",
       "pickList": "Picklijst",
-      "workTag": "Werklabel / Label",
+      "workTag": "Werklabel / label",
       "stagingManifest": "Paklijst",
       "rmaReturnSlip": "RMA-retourbon"
     },

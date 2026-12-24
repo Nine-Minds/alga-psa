@@ -2207,8 +2207,14 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "Entry point",
+      "{{name}} (standard)",
       "(record: {{recordId}})",
       "true",
+      "Dead letter",
+      "Account manager",
+      "Project manager",
       "Layout",
       "1 asset",
       "Offline",
@@ -2332,7 +2338,7 @@
       "Ticket",
       "Trigger",
       "Trigger:",
-      "Try/Catch",
+      "Try/catch",
       "URL",
       "UUID",
       "Vice",

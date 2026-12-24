@@ -288,7 +288,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
     <Card className="w-full">
       <CardHeader>
         <CardTitle>
-          {t('rateTiers.title', { defaultValue: 'Rate Tiers & Quantity Discounts' })}
+          {t('rateTiers.title', { defaultValue: 'Rate tiers & quantity discounts' })}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -311,10 +311,10 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>
-                  {t('rateTiers.table.minQuantity', { defaultValue: 'Min Quantity' })}
+                  {t('rateTiers.table.minQuantity', { defaultValue: 'Min quantity' })}
                 </TableHead>
                 <TableHead>
-                  {t('rateTiers.table.maxQuantity', { defaultValue: 'Max Quantity' })}
+                  {t('rateTiers.table.maxQuantity', { defaultValue: 'Max quantity' })}
                 </TableHead>
                 <TableHead>
                   {t('rateTiers.table.rate', {
@@ -399,7 +399,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
               className="flex items-center gap-1"
             >
               <PlusCircle className="h-4 w-4" />
-              {t('rateTiers.actions.addTier', { defaultValue: 'Add Tier' })}
+              {t('rateTiers.actions.addTier', { defaultValue: 'Add tier' })}
             </Button>
           </div>
           
@@ -415,7 +415,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
         >
           {isSaving
             ? t('common:actions.saving')
-            : t('rateTiers.actions.save', { defaultValue: 'Save Rate Tiers' })}
+            : t('rateTiers.actions.save', { defaultValue: 'Save rate tiers' })}
         </Button>
       </CardFooter>
     </Card>

@@ -389,7 +389,7 @@ describe('ProductsManager bulk permanent delete', () => {
     fireEvent.click(barButton('delete'));
 
     // Destructive: nothing is issued until the dialog is confirmed.
-    await screen.findByText('Delete Products Permanently');
+    await screen.findByText('Delete products permanently');
     expect(checkProductCanBeDeletedMock).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -413,7 +413,7 @@ describe('ProductsManager bulk permanent delete', () => {
     await screen.findByText('2 selected');
 
     fireEvent.click(barButton('delete'));
-    await screen.findByText('Delete Products Permanently');
+    await screen.findByText('Delete products permanently');
     fireEvent.click(
       document.getElementById('products-bulk-delete-dialog-confirm') as HTMLButtonElement,
     );

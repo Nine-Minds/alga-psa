@@ -255,7 +255,7 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
           console.warn(`Interaction not found for time entry: ${entry.work_item_id}`);
           workItem = {
             work_item_id: entry.work_item_id,
-            name: 'Deleted Interaction',
+            name: 'Deleted interaction',
             description: '',
             type: 'interaction'
           };
@@ -385,7 +385,7 @@ async function buildSavedTimeEntryResult(
         .first();
       workItemDetails = {
         work_item_id: entry.work_item_id,
-        name: schedule?.title || 'Ad Hoc Entry',
+        name: schedule?.title || 'Ad hoc entry',
         description: '',
         type: 'ad_hoc',
         is_billable: entry.billable_duration > 0
@@ -876,7 +876,7 @@ export const getTimeEntryById = withAuth(async (
             .first();
           workItemDetails = {
             work_item_id: entry.work_item_id,
-            name: schedule?.title || 'Ad Hoc Entry',
+            name: schedule?.title || 'Ad hoc entry',
             description: '',
             type: 'ad_hoc',
             is_billable: entry.billable_duration > 0

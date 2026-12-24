@@ -218,7 +218,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     }
     if (options.existingTarget) {
       if (tables.has('package_diagnostics')) for (const row of reader.readRows('package_diagnostics')) gaps.addDiagnostic(row);
-      if (gaps.tooMany) issue('TRANSFER_STATEMENTS_UNREADABLE', 'The package makes more unknown statements about missing data than an export writes.', 'Upload the package exactly as Settings > Import/Export produced it.');
+      if (gaps.tooMany) issue('TRANSFER_STATEMENTS_UNREADABLE', 'The package makes more unknown statements about missing data than an export writes.', 'Upload the package exactly as Settings > Import/export produced it.');
     } else if (tables.has('package_diagnostics') && reader.rowCount('package_diagnostics')) issue('TRANSFER_DIAGNOSTICS', 'Source diagnostics may indicate truncated data.', 'Resolve the export diagnostics and regenerate the package.');
     for (const entity of AMP_ENTITY_TABLES) {
       if (validation.rowCounts[entity] && ![...AMP_WORKSPACE_TABLES, 'organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets'].includes(entity)) {

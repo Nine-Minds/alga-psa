@@ -54,7 +54,7 @@
       "client": "Cliente",
       "contact": "Contacto",
       "currency": "Divisa",
-      "description": "Descripción / Alcance",
+      "description": "Descripción / alcance",
       "discounts": "Descuentos",
       "lineItems": "Artículos de línea",
       "poNumber": "Número de orden de compra",
@@ -83,6 +83,11 @@
       "approval": "Cola de aprobación",
       "closed": "Cerrado ({{count}})",
       "sent": "Enviado ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Activo",
+      "sent": "Enviado",
+      "closed": "Cerrado"
     },
     "filters": {
       "allClients": "Todos los clientes",
@@ -275,10 +280,8 @@
       "quoteTotalLabel": "Total de la cotización"
     },
     "breadcrumb": {
-      "billing": "Facturación",
-      "quoteTemplates": "Plantillas de cotización",
-      "quotes": "Cotizaciones",
-      "newQuote": "Nueva cotización"
+      "newQuote": "Nueva cotización",
+      "newQuoteTemplate": "Nueva plantilla de cotización"
     },
     "subtitle": {
       "template": "Plantilla · {{description}}",
@@ -300,7 +303,7 @@
       "title": "Esenciales",
       "subtitle": "Se muestra al cliente en el documento de la cotización.",
       "titleField": "Título",
-      "descriptionField": "Descripción / Alcance",
+      "descriptionField": "Descripción / alcance",
       "descriptionHelp": "Un breve párrafo que aparece justo debajo del título en el PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleccionar cliente",
@@ -544,7 +547,7 @@
       "itemCountOther": "{{count}} artículos",
       "noPriceInCurrency": "Sin precio en {{currencyCode}}",
       "optional": "Opcional",
-      "phaseSection": "Fase/Tramo",
+      "phaseSection": "Fase/tramo",
       "preselected": "Preseleccionado",
       "recurring": "Periódico",
       "service": "servicio",

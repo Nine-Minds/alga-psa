@@ -70,7 +70,7 @@ describe('co-managed shared project and task routes: authorized read returns nul
   it('metadata is static: no native getProject/RSC project action is touched for a customer project id', async () => {
     await taskMetadata();
     const meta = await projectMetadata();
-    expect(meta.title).toBe('Shared Project');
+    expect(meta.title).toBe('Shared project');
     expect(state.nativeCalls).toEqual([]);
     expect(projectMetadata.length).toBe(0);
   });

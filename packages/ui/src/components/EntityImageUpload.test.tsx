@@ -307,7 +307,7 @@ describe('EntityImageUpload link an uploaded document', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Link Document' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link document' }));
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Pick document' }));

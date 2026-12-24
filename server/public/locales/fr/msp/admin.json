@@ -262,7 +262,7 @@
         "domain": "Domaine vérifié",
         "sendThrough": "Envoyer via",
         "displayName": "Nom affiché",
-        "displayNamePlaceholder": "Équipe Assistance"
+        "displayNamePlaceholder": "Équipe assistance"
       },
       "smtpHelp": "Votre relais SMTP doit autoriser cette adresse.",
       "microsoftHelp": "La boîte connectée doit disposer de l’autorisation Exchange Send As pour cette adresse.",
@@ -613,7 +613,7 @@
       "descriptionPlaceholder": "Bundle de restriction réutilisable pour une équipe, un groupe de clients ou un workflow spécifique."
     },
     "clone": {
-      "copySuffix": "{{name}} Copie"
+      "copySuffix": "{{name}} copie"
     },
     "errors": {
       "loadBundles": "Échec du chargement des bundles.",

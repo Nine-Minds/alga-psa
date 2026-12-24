@@ -511,7 +511,7 @@
           "label": "Sélectionnez une date"
         },
         "user": {
-          "label": "Utilisateur (Facultatif - laisser vide pour l'ensemble de l'entreprise)",
+          "label": "Utilisateur (facultatif - laisser vide pour l'ensemble de l'entreprise)",
           "placeholder": "Sélectionner un utilisateur"
         },
         "isAvailable": {

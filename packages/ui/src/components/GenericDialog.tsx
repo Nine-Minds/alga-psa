@@ -49,7 +49,7 @@ const GenericDialog = ({
   const { automationIdProps: closeButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: `${id}-close`,
     type: 'button',
-    label: t('actions.closeDialog', { defaultValue: 'Close Dialog' }),
+    label: t('actions.closeDialog', { defaultValue: 'Close dialog' }),
   });
 
   const dialogRef = useRef<HTMLDivElement>(null);

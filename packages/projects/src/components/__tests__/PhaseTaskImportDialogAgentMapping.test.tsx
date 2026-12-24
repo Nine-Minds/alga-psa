@@ -207,7 +207,7 @@ describe('PhaseTaskImportDialog agent mapping', () => {
 
     // Mapping → preview.
     fireEvent.click(previewButton);
-    const proceedButton = await screen.findByRole('button', { name: 'Next: Map Agents' });
+    const proceedButton = await screen.findByRole('button', { name: 'Next: Map agents' });
 
     // Preview → agent resolution.
     fireEvent.click(proceedButton);
@@ -221,7 +221,7 @@ describe('PhaseTaskImportDialog agent mapping', () => {
     fireEvent.change(userPicker, { target: { value: MAPPED_USER_ID } });
 
     // Agent resolution → import (no unmatched statuses, so this is the last screen).
-    fireEvent.click(screen.getByRole('button', { name: 'Import 1 Tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 tasks' }));
 
     await waitFor(() => expect(importPhasesAndTasksMock).toHaveBeenCalledTimes(1));
 

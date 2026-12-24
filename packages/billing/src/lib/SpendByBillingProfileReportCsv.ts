@@ -22,7 +22,7 @@ export function buildSpendByProfileCsv(
     t('spendByProfile.columns.net', { defaultValue: 'Net' }),
     t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
     t('spendByProfile.columns.total', { defaultValue: 'Total' }),
-    t('spendByProfile.columns.unattributed', { defaultValue: 'Unattributed (fell back to default)' }),
+    t('msp/billing:spendByProfile.columns.unattributed', { defaultValue: 'Fell back to default' }),
   ];
   if (result.comparison) {
     headers.push(t('spendByProfile.columns.priorTotal', { defaultValue: 'Prior period total' }));

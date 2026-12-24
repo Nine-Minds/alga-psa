@@ -315,7 +315,7 @@ async function openEditDialog() {
   render(<ServiceCatalogManager />);
   const row = await screen.findByTestId('data-row-svc-1');
   fireEvent.click(row);
-  await screen.findByText('Edit Service');
+  await screen.findByText('Edit service');
   return document.getElementById('edit-price-rate-0') as HTMLInputElement;
 }
 
@@ -562,7 +562,7 @@ describe('ServiceCatalogManager rate-review reachability', () => {
 
     // No edit dialog, no price change: the crux surface must be reachable on
     // its own terms.
-    expect(screen.queryByText('Edit Service')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit service')).not.toBeInTheDocument();
     fireEvent.click(document.getElementById('open-rate-review') as HTMLButtonElement);
 
     await waitFor(() => expect(previewRateReclassificationMock).toHaveBeenCalledTimes(1));

@@ -29,7 +29,7 @@
       "copyToAnotherDay": "Kopieer naar een andere dag",
       "viewDetails": "Bekijk details",
       "manageTimePeriods": "Beheer tijdsperioden",
-      "selectWorkItem": "Selecteer Werkitem",
+      "selectWorkItem": "Selecteer werkitem",
       "clearFilter": "Filter wissen",
       "remove": "Verwijderen",
       "clear": "Wissen"
@@ -281,7 +281,7 @@
       "rejectionReason": "Voer de reden van afwijzing in"
     },
     "confirm": {
-      "reject": "Bevestig Afwijzen",
+      "reject": "Bevestig afwijzen",
       "changes": "Bevestig wijzigingen"
     }
   },

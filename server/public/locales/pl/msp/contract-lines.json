@@ -39,7 +39,7 @@
         "billingTimingPlaceholder": "Wybierz termin rozliczenia",
         "cadenceOwner": {
           "description": "Wybierz harmonogram określający okresy świadczenia usług tej linii cyklicznej.",
-          "label": "Właściciel Cadence",
+          "label": "Właściciel cadence",
           "options": {
             "client": {
               "description": "Użyj kalendarza rozliczeniowego klienta, aby ta powtarzająca się linia była zgodna z normalną częstotliwością fakturowania klienta.",
@@ -263,7 +263,7 @@
       "addItem": "Dodaj element",
       "adjustForPartialPeriodsHelp": "Po włączeniu opłata cykliczna skaluje się do objętej części okresu świadczenia usługi, gdy umowa rozpoczyna się lub kończy w tym okresie.",
       "adjustForPartialPeriodsLabel": "Dostosuj do okresów częściowych",
-      "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; Ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
+      "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
       "alertTitle": "Usługi z opłatą stałą:",
       "baseRateHelp": "Sugerowana opłata cykliczna za wszystkie usługi stałe. Można go zastąpić podczas dodawania tego ustawienia wstępnego do kontraktu.",
       "baseRateLabel": "Cykliczna stawka podstawowa (opcjonalnie)",

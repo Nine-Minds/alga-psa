@@ -443,7 +443,7 @@ function NotificationCategoriesContent({
       },
     },
     {
-      title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for Users'),
+      title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -570,7 +570,7 @@ function NotificationCategoriesContent({
           </p>
           <ul className="text-sm text-gray-600 mt-2 ml-4 list-disc space-y-1">
             <li><strong>{t('notifications.categoriesUi.help.enabledLabel', 'Enabled:')}</strong> {t('notifications.categoriesUi.help.enabledDescription', 'Controls whether this notification type is active')}</li>
-            <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for Users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
+            <li><strong>{t('notifications.categoriesUi.help.defaultLabel', 'Default for users:')}</strong> {t('notifications.categoriesUi.help.defaultDescription', 'Sets whether new users have this notification enabled by default')}</li>
           </ul>
         </div>
         {hasUnsavedChanges && (
@@ -587,7 +587,7 @@ function NotificationCategoriesContent({
               onClick={() => setShowDiscardDialog(true)}
               disabled={isSaving}
             >
-              {t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
+              {t('notifications.categoriesUi.actions.discardChanges', 'Discard changes')}
             </Button>
           </FormActions>
         )}
@@ -625,9 +625,9 @@ function NotificationCategoriesContent({
         isOpen={showDiscardDialog}
         onClose={() => setShowDiscardDialog(false)}
         onConfirm={handleDiscard}
-        title={t('notifications.categoriesUi.discardDialog.title', 'Discard Changes?')}
+        title={t('notifications.categoriesUi.discardDialog.title', 'Discard changes?')}
         message={t('notifications.categoriesUi.discardDialog.message', 'Are you sure you want to discard all unsaved changes? This action cannot be undone.')}
-        confirmLabel={t('notifications.categoriesUi.actions.discardChanges', 'Discard Changes')}
+        confirmLabel={t('notifications.categoriesUi.actions.discardChanges', 'Discard changes')}
         cancelLabel={t('notifications.categoriesUi.actions.cancel', 'Cancel')}
       />
     </div>

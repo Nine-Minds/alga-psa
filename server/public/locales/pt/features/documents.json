@@ -15,7 +15,7 @@
   "downloadToPlay": "Baixar para reproduzir",
   "delete": "Excluir",
   "previewUnavailable": "Visualização indisponível",
-  "newDocument": "Novo Documento",
+  "newDocument": "Novo documento",
   "uploadFile": "Carregar arquivo",
   "deleteTitle": "Excluir documento",
   "deleteMessage": "Tem certeza de que deseja excluir \"{{name}}\"? Esta ação não pode ser desfeita.",
@@ -170,7 +170,7 @@
     }
   },
   "selector": {
-    "title": "Selecione Documentos",
+    "title": "Selecione documentos",
     "reflectionLabel": "Seletor de documentos",
     "searchPlaceholder": "Pesquisar documentos...",
     "foldersLabel": "Pastas",

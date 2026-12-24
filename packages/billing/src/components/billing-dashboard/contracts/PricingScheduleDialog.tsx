@@ -268,8 +268,8 @@ export function PricingScheduleDialog({
       isOpen={true}
       onClose={onClose}
       title={schedule
-        ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit Pricing Schedule' })
-        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'Add Pricing Schedule' })}
+        ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit pricing schedule' })
+        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'Add pricing schedule' })}
       className="max-w-lg"
       footer={(
         <div className="flex justify-end space-x-2">
@@ -291,8 +291,8 @@ export function PricingScheduleDialog({
             {isSaving
               ? t('common:actions.saving')
               : schedule
-                ? t('pricingSchedules.dialog.actions.updateSchedule', { defaultValue: 'Update Schedule' })
-                : t('pricingSchedules.dialog.actions.addSchedule', { defaultValue: 'Add Schedule' })}
+                ? t('pricingSchedules.dialog.actions.updateSchedule', { defaultValue: 'Update schedule' })
+                : t('pricingSchedules.dialog.actions.addSchedule', { defaultValue: 'Add schedule' })}
           </Button>
         </div>
       )}
@@ -361,7 +361,7 @@ export function PricingScheduleDialog({
 
           <div>
             <Label htmlFor="effective-date">
-              {t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective Date' })} *
+              {t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective date' })} *
             </Label>
             <DatePicker
               id="effective-date"
@@ -449,7 +449,7 @@ export function PricingScheduleDialog({
 
               {hasEndDate && (
                 <div>
-                  <Label htmlFor="end-date">{t('pricingSchedules.dialog.fields.endDate', { defaultValue: 'End Date' })}</Label>
+                  <Label htmlFor="end-date">{t('pricingSchedules.dialog.fields.endDate', { defaultValue: 'End date' })}</Label>
                   <DatePicker
                     id="end-date"
                     value={endDate}

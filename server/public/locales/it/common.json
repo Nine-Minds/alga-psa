@@ -349,7 +349,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Ricevuto tramite Portale Clienti",
+      "clientPortal": "Ricevuto tramite portale clienti",
       "inboundEmail": "Ricevuto tramite e-mail"
     },
     "origin": {
@@ -391,7 +391,7 @@
       "cleared": "Preferenza lingua rimossa. Uso lingua predefinita...",
       "updating": "Aggiornamento preferenza lingua...",
       "notSet": "Non impostata",
-      "notSetWithSource": "Non impostata (Usa {{source}}: {{languageName}} - {{locale}})",
+      "notSetWithSource": "Non impostata (usa {{source}}: {{languageName}} - {{locale}})",
       "source": {
         "client": "predefinito del cliente",
         "tenant": "predefinito del tenant",
@@ -477,7 +477,7 @@
         "addressLine3": "Indirizzo riga 3",
         "city": "Città",
         "cityHelper": "Nome della città (obbligatorio)",
-        "stateProvince": "Stato/Provincia",
+        "stateProvince": "Stato/provincia",
         "stateProvinceHelper": "Nome dello stato o della provincia",
         "postalCode": "CAP",
         "postalCodeHelper": "CAP o codice postale",
