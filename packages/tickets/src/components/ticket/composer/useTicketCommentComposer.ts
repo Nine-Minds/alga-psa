@@ -83,10 +83,10 @@ interface PrefilledDraft {
   readonly requiresAudiencePicker: boolean;
 }
 
-type DraftOperationKind = 'submitting' | 'discarding';
+type DraftOperationPhase = 'submitting' | 'discarding';
 interface DraftOperation {
   epoch: number;
-  kind: DraftOperationKind;
+  phase: DraftOperationPhase;
   committing: boolean;
 }
 type CompleteDraftOperation = (cleanup: () => void) => void;
@@ -137,9 +137,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       setCompletedOperation(operation);
     }
   };
-  const runDraftOperation = async <T,>(kind: DraftOperationKind, run: (complete: CompleteDraftOperation) => T) => {
+  const runDraftOperation = async <T,>(phase: DraftOperationPhase, run: (complete: CompleteDraftOperation) => T) => {
     if (pendingOperation.current) return;
-    const operation = { kind, epoch: ++draftEpoch.current, committing: false };
+    const operation = { phase, epoch: ++draftEpoch.current, committing: false };
     pendingOperation.current = operation;
     try {
       return await run((cleanup) => completeOperation(operation, cleanup));
@@ -155,7 +155,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
 
   const completeDiscard = (cleanup: () => void) => {
     const operation = pendingOperation.current;
-    if (operation?.kind === 'discarding') completeOperation(operation, cleanup);
+    if (operation?.phase === 'discarding') completeOperation(operation, cleanup);
     else if (!operation) void runDraftOperation('discarding', (complete) => complete(cleanup));
   };
   const preservePrefilledDescendants = useMemo(() => ({
@@ -408,7 +408,7 @@ export interface TicketComposerPrefill {
 
 export type TicketComposerPrefillResult = { ok: true } | {
   ok: false;
-  reason: 'dirty' | 'read-only' | 'unavailable-audience' | 'unavailable-editor' | DraftOperationKind;
+  reason: 'dirty' | 'read-only' | 'unavailable-audience' | 'unavailable-editor' | DraftOperationPhase;
 };
 
 export interface TicketComposerHandle {
@@ -504,7 +504,7 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
       const { composer: c, readOnly: ro, hasContent: dirty, resolutionOnOpen, onContentChange: changed } = latest.current;
       if (ro) return { ok: false, reason: 'read-only' };
       const operation = c.pendingOperation.current;
-      if (operation) return { ok: false, reason: operation.kind };
+      if (operation) return { ok: false, reason: operation.phase };
       if (!c.canPrefill) return { ok: false, reason: 'unavailable-editor' };
       const editor = editorRef.current;
       if (editor?.isEditable === false) return { ok: false, reason: 'read-only' };
