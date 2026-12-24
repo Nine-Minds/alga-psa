@@ -31,10 +31,9 @@ const REFUND_COMMAND_STATES = ['pending', 'in_flight', 'succeeded'];
 // Match String.trim() when selecting refund evidence in PostgreSQL.
 const REFUND_REFERENCE_WHITESPACE = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
   + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
-const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
 const FINANCIAL_EVENTS = [
-  'payment.processing', 'payment.succeeded', 'payment.failed', 'payment.returned', 'refund.succeeded', 'refund.failed',
-  'dispute.opened', 'dispute.resolved', ...PAYOUT_EVENTS,
+  'payment.succeeded', 'payment.failed', 'payment.returned', 'refund.succeeded', 'refund.failed',
+  'dispute.opened', 'dispute.resolved',
 ];
 
 function currentInvoiceReference(tenant: string, invoiceId: string): string | undefined {
@@ -710,8 +709,8 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
         )`, [paymentIds, REFUND_REFERENCE_WHITESPACE, refundIds, disputeIds]));
       }
     });
-  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'),
-    'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
+  requireEvidence(discrepancies.every(row => row.status === 'resolved' || row.conflict_kind === 'payout_failed'
+    || matchesVerifiedOpening(row)), 'Resolve the outstanding AlgaPay financial discrepancy before quoting.');
 
   const opaqueInvoiceRef = currentInvoiceReference(tenant, invoiceId);
   const publishedReferences = pay.commandOutbox()
@@ -721,10 +720,14 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
     .select('connection_id', trx.raw("payload->>'external_reference'"));
   const inboxReferenceKey = ['connection_id', 'external_reference'];
   const inboxUuid = "lower(regexp_replace(external_reference, '^[[:space:]]+|[[:space:]]+$', '', 'g'))";
-  // Resolving a discrepancy does not apply or dismiss an inbox event.
+  // An event resolution may omit the settlement identifiers used to find financial discrepancies.
+  const resolvedEvents = pay.reconciliationDiscrepancies()
+    .whereIn('connection_id', settlementConnections).where({ status: 'resolved' })
+    .whereNotNull('event_id').select('connection_id', 'event_id');
   const unresolvedEvent = await pay.eventInbox().whereIn('connection_id', settlementConnections)
       .whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
+      .whereNotIn(['connection_id', 'event_id'], resolvedEvents)
       .andWhere(query => {
         query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
           .orWhereIn(inboxReferenceKey, publishedReferences.clone().whereRaw("payload->>'invoice_id' = ?", [invoiceId]));
@@ -733,17 +736,6 @@ async function loadQuoteState(trx: Knex.Transaction, tenant: string, ids: Adjust
             .flatMap(row => row.remote_request_id ?? []);
           query.orWhere(onConnection => onConnection.where({ connection_id }).andWhere(match => match
             .whereIn('request_id', requestIds)
-            .orWhere(payout => payout.whereIn('event_type', PAYOUT_EVENTS).andWhere(arrays => {
-              for (const [field, ids] of [['payment_ids', paymentIds], ['transaction_ids', transactionIds]] as const) {
-                // Quarantined payloads may lack an array. Match only string elements.
-                arrays.orWhereRaw(`EXISTS (
-                  SELECT 1 FROM jsonb_array_elements(
-                    CASE WHEN jsonb_typeof(payload->?) = 'array' THEN payload->? ELSE '[]'::jsonb END
-                  ) AS item
-                  WHERE jsonb_typeof(item) = 'string' AND btrim(item #>> '{}', ?) = ANY(?::text[])
-                )`, [field, field, REFUND_REFERENCE_WHITESPACE, ids]);
-              }
-            }))
             .orWhereRaw("payload->>'original_transaction_id' = ANY(?::text[])", [transactionIds])
             .orWhereRaw("payload->>'payment_id' = ANY(?::text[])", [paymentIds])
             .orWhereRaw("btrim(payload->>'refund_id', ?) = ANY(?::text[])", [REFUND_REFERENCE_WHITESPACE, refundIds])
