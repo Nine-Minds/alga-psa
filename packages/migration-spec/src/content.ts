@@ -5,6 +5,7 @@ import { workspaceFields } from './workspace';
 export const AMP_CONTENT_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tickets: ['description'], ticket_comments: ['body'], work_items: ['description'], work_messages: ['body', 'markdown'],
   documents: ['body'], document_text: ['body'], document_blocks: ['blocks'], knowledge_templates: ['body'],
+  invoice_layouts: ['layout'], quote_layouts: ['layout'],
 };
 /**
  * Fields bounded by `contentBytes` rather than `textBytes`: the prose and

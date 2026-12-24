@@ -1,3 +1,4 @@
+import { LAYOUT_CHOICES } from '@alga-psa/jobs/lib/migrations/layoutChoices';
 import { describe, expect, it } from 'vitest';
 import { AMP_BILLING_TABLES, workspaceFields, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { reconcileWorkspaceReferences } from '@alga-psa/jobs/lib/migrations/workspaceExport';
@@ -61,6 +62,8 @@ describe('a contract an export carries can be read back as a contract', () => {
       const mapping = WORKSPACE_MAPPING[entity];
       expect(mapping, entity).toBeDefined();
       for (const field of Object.keys(workspaceFields(entity))) {
+        // A chosen built-in layout shares the column of the tenant's own one.
+        if (field === 'standard_layout_code' && LAYOUT_CHOICES[entity]) continue;
         expect(mapping.columns, `${entity}.${field}`).toHaveProperty(field);
       }
     }
