@@ -25,3 +25,27 @@ export async function interruptStripeCheckoutRead<T>(
     knex.client.removeListener('query-response', interrupt);
   }
 }
+
+// Reject any attempt to re-arm the marker after the interrupted autocommit.
+// A worker that loses its owning transaction cannot make that write either.
+export async function loseStripeCheckoutReadOwner<T>(
+  db: Knex,
+  knex: Knex,
+  deliver: () => Promise<T>,
+): Promise<T> {
+  await db.raw(`
+    CREATE FUNCTION lose_stripe_checkout_read_owner() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'T022 lost Checkout receipt owner'; END; $$;
+    CREATE TRIGGER lose_stripe_checkout_read_owner BEFORE UPDATE ON payment_webhook_events
+    FOR EACH ROW WHEN (
+      NEW.event_type = 'psa.checkout.credit_recovery_read'
+      AND OLD.event_data->>'checkout_expiration_before_provider' IS NULL
+      AND NEW.event_data->>'checkout_expiration_before_provider' = 'true'
+    ) EXECUTE FUNCTION lose_stripe_checkout_read_owner();
+  `);
+  try {
+    return await interruptStripeCheckoutRead(knex, deliver, 'marker acknowledgement');
+  } finally {
+    await db.raw('DROP FUNCTION lose_stripe_checkout_read_owner() CASCADE');
+  }
+}

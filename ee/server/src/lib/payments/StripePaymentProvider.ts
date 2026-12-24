@@ -841,16 +841,35 @@ export class StripePaymentProvider implements PaymentProvider {
     };
   }
 
-  /**
-   * Retrieves the current status of a payment link/checkout session.
-   */
-  async getPaymentLinkStatus(externalLinkId: string): Promise<PaymentDetails | null> {
+  /** Corroborates unused Checkout closure against the customer's PaymentIntents. */
+  async getVerifiedUnusedCheckout(externalLinkId: string): Promise<PaymentDetails | null> {
+    return this.getPaymentLinkStatus(externalLinkId, true);
+  }
+
+  /** Retrieves the current status of a payment link/Checkout session. */
+  async getPaymentLinkStatus(externalLinkId: string, verifyUnused = false): Promise<PaymentDetails | null> {
     const stripe = await this.getStripe();
 
     try {
       const session = await stripe.checkout.sessions.retrieve(externalLinkId, {
-        expand: ['payment_intent'],
+        expand: verifyUnused ? ['payment_intent', 'customer'] : ['payment_intent'],
       });
+
+      if (verifyUnused) {
+        const customer = session.customer;
+        if (session.id !== externalLinkId || session.mode !== 'payment' || session.status !== 'expired' ||
+            session.payment_status !== 'unpaid' || session.payment_intent !== null ||
+            !customer || typeof customer === 'string' || customer.deleted || !customer.id.startsWith('cus_') ||
+            !Number.isSafeInteger(session.created) || session.created <= 0) return null;
+
+        // Checkout associates its intents with the session's existing customer.
+        // Any intent created in the window might belong to this session. Only
+        // an exhausted empty list can corroborate the missing session intent.
+        const intents = await stripe.paymentIntents.list({
+          customer: customer.id, created: { gte: session.created }, limit: 1,
+        });
+        if (intents.has_more !== false || !Array.isArray(intents.data) || intents.data.length !== 0) return null;
+      }
 
       const checkout = {
         sessionId: session.id,

@@ -30,7 +30,7 @@ import {
   CreatePaymentLinkRequest,
 } from 'server/src/interfaces/payment.interfaces';
 import { PaymentProviderRegistry, PAYMENT_PROVIDER_TYPES } from './PaymentProviderRegistry';
-import { createStripePaymentProvider, StripeCheckoutSessionNotObservedError } from './StripePaymentProvider';
+import { createStripePaymentProvider, StripeCheckoutSessionNotObservedError, type StripePaymentProvider } from './StripePaymentProvider';
 import { SavedPaymentMethodService } from './SavedPaymentMethodService';
 import { AutopayService } from './AutopayService';
 import { signalInvoiceAutopay } from '../temporal/invoiceAutopay';
@@ -119,7 +119,7 @@ const EXPIRATION_READ_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
 export class PaymentService {
   private tenantId: string;
   private knex!: Knex;
-  private provider: PaymentProvider | null = null;
+  private provider: (PaymentProvider & Partial<Pick<StripePaymentProvider, 'getVerifiedUnusedCheckout'>>) | null = null;
 
   private constructor(tenantId: string) {
     this.tenantId = tenantId;
@@ -686,8 +686,21 @@ export class PaymentService {
       return { payment: await this.verifiedStripeCheckout(link), corroboratedReads };
     }
 
-    const preProviderReads = !storedIntent && !options?.obligation && link.metadata?.expire_state === 'awaiting_checkout_outcome'
-      ? await this.fencePreProviderExpirationReads(link)
+    const expirationReads = !storedIntent && !options?.obligation && link.metadata?.expire_state === 'awaiting_checkout_outcome'
+      ? this.signedUnusedCheckoutReads(link)
+      : undefined;
+    const preProviderReads = expirationReads?.clone()
+      .whereRaw("event_data->>? = 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]);
+    const preProviderIds = preProviderReads
+      ? await this.knex.transaction((trx) => this.fenceCheckoutReads(preProviderReads, trx))
+      : [];
+    const provider = this.provider;
+    const ambiguousReads = expirationReads?.clone()
+      .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]);
+    // Snapshot candidates before reading Stripe. A receipt that appeared
+    // later, or still has a live owner, must participate in the closing guard.
+    const ambiguousIds = ambiguousReads && provider?.getVerifiedUnusedCheckout
+      ? await ambiguousReads.clone().pluck<string[]>('event_id')
       : [];
     const payment = await this.recordCheckoutObservation(link, async (trx, startProviderRead) => {
       if (options?.obligation) {
@@ -709,10 +722,16 @@ export class PaymentService {
         ? result.paymentId : undefined;
       return { result, intent, paymentStatus: result?.checkout.paymentStatus };
     }, { obligation: options?.obligation, expirationReconciliation: options?.expirationReconciliation });
-    if (preProviderReads.length && payment && payment.paymentId === link.external_link_id &&
-        payment.amount === Number(link.amount) && payment.currency === link.currency &&
-        this.isUnpaidClosedCheckout(link, payment)) {
-      corroboratedReads.push(...preProviderReads);
+    if (payment && this.matchesUnusedCheckout(link, payment)) {
+      corroboratedReads.push(...preProviderIds);
+      if (ambiguousReads && ambiguousIds.length) {
+        const evidence = await provider?.getVerifiedUnusedCheckout?.(link.external_link_id);
+        const verified = evidence && await this.verifiedStripeCheckout(link, evidence);
+        if (verified && this.matchesUnusedCheckout(link, verified)) {
+          const candidates = ambiguousReads.whereIn('event_id', ambiguousIds);
+          corroboratedReads.push(...await this.knex.transaction((trx) => this.fenceCheckoutReads(candidates, trx)));
+        }
+      }
     }
     return { payment, corroboratedReads };
   }
@@ -778,29 +797,13 @@ export class PaymentService {
         .first('event_id');
       if (!owned) return { result: null };
 
-      let startFailure: { error: unknown } | undefined;
-      // Keep this transition durable if provider I/O starts and both evidence
-      // writes fail. A rejected acknowledgement can also mean the update
-      // committed, but this callback knows that Stripe has not been called.
-      const startProviderRead = options?.expirationReconciliation ? async () => {
-        try {
-          return await read.clone().update({
-            event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
-          });
-        } catch (error) {
-          // Restore the reservation before releasing ownership. Return the
-          // original error only after the outer transaction commits the repair.
-          await read.clone().transacting(trx).update({
-            event_data: this.knex.raw('event_data || ?::jsonb', [
-              JSON.stringify({ [EXPIRATION_READ_BEFORE_PROVIDER]: true }),
-            ]),
-          });
-          startFailure = { error };
-          return 0;
-        }
-      } : undefined;
+      // A committed transition means Stripe may have been contacted. Recovery
+      // can resolve this state using independent provider history, including
+      // when the owner dies during the update and cannot run cleanup.
+      const startProviderRead = options?.expirationReconciliation ? () => read.clone().update({
+        event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
+      }) : undefined;
       const { result, sessionId, intent, paymentStatus, uncertain } = await observe(trx, startProviderRead);
-      if (startFailure) return { result: null, receiptFailure: startFailure };
       if (intent) {
         const evidence = {
           event_data: { data: { object: {
@@ -882,23 +885,24 @@ export class PaymentService {
     });
   }
 
-  private async fencePreProviderExpirationReads(link: IInvoicePaymentLink) {
-    return this.knex.transaction(async (trx) => {
-      // The receipt selector checks both optional Checkout identifiers when supplied.
-      const expiration = this.unpaidCheckoutExpirationReceipts(link, link.external_link_id)
-        .whereRaw("event_data->>? = ?", [PROTECTED_EXPIRATION_SESSION, link.external_link_id])
-        .whereRaw("event_data #>> '{data,object,amount_total}' = ?", [String(link.amount)])
-        .whereRaw("upper(event_data #>> '{data,object,currency}') = ?", [link.currency]);
-      // Only an explicit pre-provider reservation is eligible. Older
-      // receipts and workers that crossed the I/O boundary remain ambiguous.
-      return this.fenceCheckoutReads(this.checkoutReceiptRows(link, link.external_link_id)
-        .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
-        .whereRaw('event_data @> ?::jsonb', [JSON.stringify({
-          [EXPIRATION_RECONCILIATION_READ]: true,
-          [EXPIRATION_READ_BEFORE_PROVIDER]: true,
-        })])
-        .whereExists(expiration.select(this.knex.raw('1'))), trx);
-    });
+  private signedUnusedCheckoutReads(link: IInvoicePaymentLink) {
+    // The receipt selector checks both optional Checkout identifiers when supplied.
+    const expiration = this.unpaidCheckoutExpirationReceipts(link, link.external_link_id)
+      .whereRaw("event_data->>? = ?", [PROTECTED_EXPIRATION_SESSION, link.external_link_id])
+      .whereRaw("event_data #>> '{data,object,amount_total}' = ?", [String(link.amount)])
+      .whereRaw("upper(event_data #>> '{data,object,currency}') = ?", [link.currency]);
+    return this.checkoutReceiptRows(link, link.external_link_id)
+      .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
+      .whereRaw('event_data @> ?::jsonb', [JSON.stringify({ [EXPIRATION_RECONCILIATION_READ]: true })])
+      .whereExists(expiration.select(this.knex.raw('1')));
+  }
+
+  private matchesUnusedCheckout(
+    link: IInvoicePaymentLink,
+    payment: PaymentDetails & { checkout: NonNullable<PaymentDetails['checkout']> },
+  ) {
+    return payment.paymentId === link.external_link_id && payment.amount === Number(link.amount) &&
+      payment.currency === link.currency && this.isUnpaidClosedCheckout(link, payment);
   }
 
   private unpaidCheckoutExpirationReceipts(link: CheckoutReceiptOwner, sessionId?: string) {

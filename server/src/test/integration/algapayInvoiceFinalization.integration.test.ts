@@ -84,6 +84,7 @@ const directPayment = vi.hoisted(() => ({
   reserveLink: vi.fn(),
   expireLink: vi.fn<NonNullable<PaymentProvider['expirePaymentLink']>>(),
   linkStatus: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
+  verifiedUnused: vi.fn<(id: string) => Promise<PaymentDetails | null>>(),
 }));
 
 vi.mock('@enterprise/lib/payments', async () => ({
@@ -109,6 +110,7 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
       capabilities: () => ({ supportedCurrencies: ['USD'] }),
       expirePaymentLink: directPayment.expireLink,
       getPaymentLinkStatus: directPayment.linkStatus,
+      getVerifiedUnusedCheckout: directPayment.verifiedUnused,
       prepareSavedPaymentMethodCharge: async (input: ChargeSavedPaymentMethodRequest) => {
         await directPayment.prepareCharge();
         return () => directPayment.charge(input);
@@ -174,7 +176,7 @@ import { resolveInitialInvoiceEmailBalance } from '@alga-psa/billing/services/al
 import { issuePaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLinkToken';
 import { resolvePayLink } from '@alga-psa/billing/actions/payLinkResolver';
 import { getInvoicePaymentLinkAction } from '@alga-psa/billing/actions/invoicePaymentLinkActions';
-import { interruptStripeCheckoutRead } from '../../../test-utils/interruptStripeCheckoutRead';
+import { interruptStripeCheckoutRead, loseStripeCheckoutReadOwner } from '../../../test-utils/interruptStripeCheckoutRead';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
@@ -1401,6 +1403,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       directPayment.retrieveIntent.mockReset();
       directPayment.expireLink.mockReset().mockResolvedValue(undefined);
       directPayment.linkStatus.mockReset().mockResolvedValue(null);
+      directPayment.verifiedUnused.mockReset().mockResolvedValue(null);
     });
 
     afterEach(async () => {
@@ -1909,6 +1912,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         { scenario: 'interrupted ordinary Checkout reservation', includeLinkId: false },
         { scenario: 'interrupted at receipt ownership', includeLinkId: false },
         { scenario: 'interrupted at marker acknowledgement', includeLinkId: false },
+        { scenario: 'lost receipt owner at marker acknowledgement', includeLinkId: false },
         { scenario: 'live read', includeLinkId: true },
       ])('T022 recovers an unused session after a signed $scenario', async ({ scenario, includeLinkId }) => {
         const tenant = await createTenant(db, 'T022 unused signed expiration');
@@ -1948,19 +1952,20 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         directPayment.linkStatus.mockResolvedValue(unused);
         if (scenario !== 'live read') {
           const { knex: receiptKnex } = service as unknown as { knex: Knex };
-          const markerInterrupted = scenario === 'interrupted at marker acknowledgement';
-          expect((await interruptStripeCheckoutRead(
-            receiptKnex, deliver, markerInterrupted ? 'marker acknowledgement'
-              : scenario === 'interrupted at receipt ownership' ? 'ownership' : 'reservation',
-          )).status).toBe(503);
-          expect(await reads()).toMatchObject([{
+          const markerInterrupted = scenario.endsWith('marker acknowledgement');
+          const response = scenario.startsWith('lost receipt owner')
+            ? await loseStripeCheckoutReadOwner(db, receiptKnex, deliver)
+            : await interruptStripeCheckoutRead(receiptKnex, deliver, markerInterrupted ? 'marker acknowledgement'
+              : scenario === 'interrupted at receipt ownership' ? 'ownership' : 'reservation');
+          expect(response.status).toBe(503);
+          const reservations = await reads();
+          expect(reservations).toMatchObject([{
             processed: false, processing_status: 'processing',
-            event_data: {
-              data: { object: { id: externalLinkId } },
-              ...(markerInterrupted ? { checkout_expiration_before_provider: true } : {}),
-            },
+            event_data: { data: { object: { id: externalLinkId } } },
           }]);
+          if (markerInterrupted) expect(reservations[0].event_data).not.toHaveProperty('checkout_expiration_before_provider');
           expect(directPayment.linkStatus).not.toHaveBeenCalled();
+          expect(directPayment.verifiedUnused).not.toHaveBeenCalled();
           await assertHeld();
           featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
           directPayment.linkStatus.mockResolvedValueOnce({ ...unused, amount: 1 });
@@ -1979,7 +1984,14 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
               await assertHeld();
             }
           }
+          if (markerInterrupted) {
+            await sync();
+            await assertHeld();
+            expect(directPayment.verifiedUnused).toHaveBeenCalledExactlyOnceWith(externalLinkId);
+            directPayment.verifiedUnused.mockResolvedValue(unused);
+          }
         } else {
+          directPayment.verifiedUnused.mockResolvedValue(unused);
           const started = Promise.withResolvers<void>();
           const finish = Promise.withResolvers<PaymentDetails>();
           directPayment.linkStatus.mockImplementationOnce(async () => {
@@ -1993,6 +2005,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             })]);
             await sync();
             await assertHeld();
+            expect(directPayment.verifiedUnused).toHaveBeenCalledExactlyOnceWith(externalLinkId);
             expect(await reads()).toMatchObject([{ processed: false, processing_status: 'processing' }]);
           } finally {
             finish.resolve(unused);
@@ -2010,7 +2023,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(await link()).toMatchObject({ status: 'expired' });
         expect(await reads().where({ processing_status: 'processing' })).toEqual([]);
         expect(directPayment.charge).not.toHaveBeenCalled();
-        if (scenario !== 'interrupted at marker acknowledgement') expect((await deliver()).status).toBe(200);
+        if (!scenario.endsWith('marker acknowledgement')) expect((await deliver()).status).toBe(200);
       });
 
       it.each([
