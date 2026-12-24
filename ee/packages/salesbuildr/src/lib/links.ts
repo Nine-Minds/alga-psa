@@ -160,11 +160,16 @@ export async function lockLink(
   return row ? toLink(row) : null;
 }
 
-/** AlgaPSA ids by Salesbuildr id, for records that are linked and not held back. */
-export async function getAlgaIds(conn: Conn, scope: LinkScope, entity: SalesbuildrEntity, externalIds: readonly string[]): Promise<Map<string, string>> {
+/**
+ * AlgaPSA ids by Salesbuildr id, for records that are linked and not held back.
+ * An excluded record is still linked, which `withExcluded` asks for.
+ */
+export async function getAlgaIds(
+  conn: Conn, scope: LinkScope, entity: SalesbuildrEntity, externalIds: readonly string[], { withExcluded = false } = {},
+): Promise<Map<string, string>> {
   if (externalIds.length === 0) return new Map();
   const rows = await linkQuery(conn, scope, entity).whereIn('external_entity_id', [...externalIds])
-    .whereNotIn('sync_status', ['proposed', 'excluded']).select('external_entity_id', 'alga_entity_id');
+    .whereNotIn('sync_status', withExcluded ? ['proposed'] : ['proposed', 'excluded']).select('external_entity_id', 'alga_entity_id');
   return new Map(rows.map((row: Record<string, any>) => [String(row.external_entity_id), String(row.alga_entity_id)]));
 }
 

@@ -88,7 +88,8 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
     ].filter((entry): entry is { key: string; href: string; label: string } => Boolean(entry));
     const notes = [
       ...(result.open_lines ? [t('integrations.salesbuildr.orders.result.openLines', { lines: result.open_lines })] : []),
-      ...(result.not_done ?? []).map(({ step, reason }) => [t(`integrations.salesbuildr.orders.steps.${step}`), reason].filter(Boolean).join(' ')),
+      // A close gate explains itself; every other reason is a code of ours.
+      ...(result.not_done ?? []).map(({ step, code, reason }) => `${t(`integrations.salesbuildr.orders.steps.${step}`)} ${reason ?? t(`integrations.salesbuildr.orders.stepCodes.${code}`)}`),
       ...(result.warnings ?? []).map((code) => t(`integrations.salesbuildr.orders.codes.${code}`)),
     ];
     return (

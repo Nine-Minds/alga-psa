@@ -130,6 +130,13 @@ export interface MappedOrder {
   };
 }
 
+/** The Salesbuildr item behind each line of the mapped order, by position. */
+export interface OrderLineSource {
+  name: string;
+  /** Null for free text and for a setup fee. */
+  product: Named | null;
+}
+
 const FREQUENCY: Record<string, { is_recurring: false } | { is_recurring: true; billing_frequency: 'monthly' | 'annually' }> = {
   'one-time': { is_recurring: false },
   month: { is_recurring: true, billing_frequency: 'monthly' },
@@ -143,8 +150,9 @@ export function mapOrder(
   references: OrderReferences,
   settings: SalesbuildrIntakeSettings,
   now: Date,
-): { order: MappedOrder; warnings: SalesbuildrOrderCode[] } {
+): { order: MappedOrder; sources: OrderLineSource[]; warnings: SalesbuildrOrderCode[] } {
   const warnings: SalesbuildrOrderCode[] = [];
+  const sources: OrderLineSource[] = [];
   if (!references.clientId) throw new OrderMappingError('unknown_company', quote.company?.name ?? quote.company?.id ?? null);
   const currency = quote.currency ?? '';
   const minor = (value: number) => toMinorUnits(value, 'en-US', currency || 'USD');
@@ -169,7 +177,9 @@ export function mapOrder(
       ...frequency,
     };
     if (line.product && !item.mpn && !settings.createMissingProducts) throw new OrderMappingError('unknown_product', item.name);
+    sources.push({ name: item.name, product: item.product });
     if (!item.setupPrice || item.setupPrice < 0) return [line];
+    sources.push({ name: item.name, product: null });
     return [line, {
       custom: true, description: `Setup: ${item.name}`.slice(0, 1000), quantity: item.quantity, unit_price: minor(item.setupPrice),
       ...(item.setupCost !== null && item.setupCost >= 0 ? { cost: minor(item.setupCost) } : {}),
@@ -188,6 +198,7 @@ export function mapOrder(
   const title = (quote.title ?? `Salesbuildr ${quote.number ?? quote.id}`).slice(0, 500);
   return {
     warnings,
+    sources,
     order: {
       source: { system: 'salesbuildr', external_quote_id: quote.id, external_number: quote.number, url: quote.link },
       client_id: references.clientId,

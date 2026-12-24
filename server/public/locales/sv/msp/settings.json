@@ -4681,7 +4681,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Håll företag, kontakter, produkter och lager i Salesbuildr uppdaterade från AlgaPSA."
+        "description": "Skicka företag, kontakter, produkter och lager till Salesbuildr, importera beställningar och håll affärsmöjligheter lika på båda sidor."
       },
       "marketplace": {
         "name": "Marknadsplatsintegrationer",

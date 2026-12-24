@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { getVisibleIntegrationCategoryIds } from '@alga-psa/integrations/lib/calendarAvailability';
 import { isReservedInboundWebhookIntegrationType } from 'server/src/lib/inboundWebhooks/reservedIntegrationTypes';
 import {
-  SALESBUILDR_APPLY_JOB, SALESBUILDR_INBOUND_STATUSES, SALESBUILDR_OPPORTUNITY_CODES, SALESBUILDR_ORDER_CODES, SALESBUILDR_PHASES, SALESBUILDR_RECORD_STATUSES, SALESBUILDR_SYNC_JOB, type SalesbuildrErrorCode,
+  SALESBUILDR_APPLY_JOB, SALESBUILDR_INBOUND_STATUSES, SALESBUILDR_OPPORTUNITY_CODES, SALESBUILDR_ORDER_CODES, SALESBUILDR_PHASES, SALESBUILDR_RECORD_STATUSES, SALESBUILDR_STEP_CODES, SALESBUILDR_SYNC_JOB, type SalesbuildrErrorCode,
 } from '@alga-psa/ee-salesbuildr/lib/contracts';
 
 const root = path.resolve(__dirname, '../../../../../../..');
@@ -89,8 +89,9 @@ describe('text', () => {
     expect(Object.keys(en.phases).sort()).toEqual([...SALESBUILDR_PHASES].sort());
     expect(Object.keys(en.orders.statuses).sort()).toEqual([...SALESBUILDR_INBOUND_STATUSES].sort());
     expect(Object.keys(en.orders.codes).sort()).toEqual([...SALESBUILDR_ORDER_CODES].sort());
+    expect(Object.keys(en.orders.stepCodes).sort()).toEqual([...SALESBUILDR_STEP_CODES].sort());
     // Every opportunity code is either a note on the row or a text in the dialog.
-    expect([...Object.keys(en.records.issues).filter((issue) => !['no_price', 'no_category'].includes(issue)), ...Object.keys(en.conflict.codes)].sort())
+    expect([...Object.keys(en.records.issues).filter((issue) => !['no_price', 'no_price_yet', 'no_category'].includes(issue)), ...Object.keys(en.conflict.codes)].sort())
       .toEqual([...SALESBUILDR_OPPORTUNITY_CODES].sort());
     const sync = ['sync', 'opportunitySync', 'opportunityReconcile'].map((name) => read(`ee/packages/salesbuildr/src/lib/${name}.ts`)).join('\n');
     for (const issue of Object.keys(en.records.issues)) expect(sync).toContain(`'${issue}'`);

@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "No price applies today in your default currency, so the product is not offered.",
+          "no_price_yet": "An order added this product, and it has no price in your default currency yet. Nothing is sent to Salesbuildr until you set one.",
           "no_category": "Choose a default Salesbuildr category before this product can be created.",
           "stage_unmapped": "The stage is not synced because it has no counterpart in the settings.",
           "currency_mismatch": "The amounts are not synced because the currencies differ.",
@@ -5410,6 +5411,18 @@
           "products": "The products were not added.",
           "opportunity": "The opportunity was not marked as won."
         },
+        "stepCodes": {
+          "quote_changed": "The quote was changed or deleted in AlgaPSA.",
+          "frequency_not_allowed": "A recurring line has another billing frequency than the client.",
+          "already_invoiced": "The quote is already on an invoice.",
+          "already_on_sales_order": "The products are already on a sales order.",
+          "lines_refused": "They need a serial number, are out of stock, or cannot be used as materials. Add them to the ticket yourself.",
+          "opportunity_missing": "It was deleted in AlgaPSA.",
+          "opportunity_closed": "It was already closed in AlgaPSA.",
+          "close_gate_refused": "A check for winning opportunities refused it.",
+          "failed": "Something went wrong.",
+          "not_attempted": "An earlier step failed."
+        },
         "codes": {
           "unknown_company": "The company is not linked to a client. Link it in the mapping below, then retry.",
           "unknown_product": "A product is not linked. Link it in the mapping below, or allow new products, then retry.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "A recurring line has no product. Give it a product in Salesbuildr, then retry.",
           "no_lines": "The quote has no lines.",
           "no_acting_user": "The user who turned on order import can no longer create records. Save the settings to take over, then retry.",
-          "forbidden": "The user who turned on order import lacks a permission that this order needs.",
+          "ambiguous_product": "A product fits more than one product in AlgaPSA. Link it in the mapping below, then retry.",
+          "unsupported_currency": "AlgaPSA does not support the currency of this quote.",
+          "currency_conflict": "The opportunity already has an accepted quote in another currency.",
+          "settings_outdated": "The ticket board or the service type chosen in the settings can no longer be used. Choose another one, then retry.",
+          "quote_deleted": "The quote imported for this order was deleted in AlgaPSA.",
+          "forbidden": "The user who turned on order import lacks a permission that this order needs. Depending on the settings, it can be a permission to create quotes, tickets or products, or to change opportunities.",
           "refused": "AlgaPSA could not accept the quote.",
           "fetch_failed": "The quote could not be read from Salesbuildr.",
           "internal": "Something went wrong. It is tried again on the next sync.",

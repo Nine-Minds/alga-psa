@@ -7,7 +7,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { safeJson, type SalesbuildrInboundKind, type SalesbuildrInboundStatus, type SalesbuildrOrderCode } from './contracts';
+import { safeJson, type SalesbuildrInboundKind, type SalesbuildrInboundStatus, type SalesbuildrOrderCode, type SalesbuildrStepCode } from './contracts';
 import type { LinkScope } from './links';
 
 const TABLE = 'salesbuildr_inbound_records';
@@ -21,7 +21,7 @@ type Conn = Knex | Knex.Transaction;
 
 export interface InboundError {
   code: SalesbuildrOrderCode;
-  /** The product, company or term the code is about, or the engine's own reason. */
+  /** The product, company or term the code is about, or Salesbuildr's own reason. Never text of ours. */
   detail?: string | null;
   at: string;
 }
@@ -39,8 +39,8 @@ export interface InboundResult {
   products_created?: number;
   /** Lines that are still only on the quote. */
   open_lines?: number;
-  /** Steps that did not happen, with the engine's code and reason. */
-  not_done?: Array<{ step: string; code: string; reason: string | null }>;
+  /** Steps that did not happen. `reason` is a close gate's own text. */
+  not_done?: Array<{ step: string; code: SalesbuildrStepCode; reason: string | null }>;
   warnings?: SalesbuildrOrderCode[];
 }
 
@@ -150,6 +150,12 @@ export async function pageUnreported(conn: Conn, scope: LinkScope, afterId: stri
 export async function hasInbound(conn: Conn, scope: LinkScope, kinds: readonly SalesbuildrInboundKind[], status: SalesbuildrInboundStatus): Promise<boolean> {
   if (kinds.length === 0) return false;
   return Boolean(await records(conn, scope).whereIn('kind', [...kinds]).where({ status }).first('external_id'));
+}
+
+/** Whether an order of this opportunity has been read and not imported yet. */
+export async function hasWaitingOrder(conn: Conn, scope: LinkScope, opportunityExternalId: string): Promise<boolean> {
+  return Boolean(await records(conn, scope, 'quote').where({ status: 'pending_apply' })
+    .whereRaw("snapshot->'opportunity'->>'id' = ?", [opportunityExternalId]).first('external_id'));
 }
 
 /** Hints no run has tried yet; one that failed waits for the next scheduled run. */

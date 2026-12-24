@@ -15,7 +15,7 @@ import {
   confirmSingleMatches, decideRecord, getOpportunityConflict, listRecords, resolveOpportunityConflict, settingsChoices, validateSettings,
 } from '@alga-psa/ee-salesbuildr/lib/admin';
 import {
-  claimInbound, hasInbound, hasNewHints, ignoreInbound, listOrders, orderSummary, retryInbound, saveInboundHint, saveInboundSnapshot, updateInbound,
+  claimInbound, hasInbound, hasNewHints, hasWaitingOrder, ignoreInbound, listOrders, orderSummary, retryInbound, saveInboundHint, saveInboundSnapshot, updateInbound,
 } from '@alga-psa/ee-salesbuildr/lib/inbound';
 import { countLinks, getLinks, insertLinks, lockLink } from '@alga-psa/ee-salesbuildr/lib/links';
 import {
@@ -209,7 +209,8 @@ async function comingBack(clientId: string): Promise<void> {
   await saveSalesbuildrSettings(db, tenant, settings);
 
   const company = (await getLinks(db, scope, 'client', [clientId])).get(clientId)!.externalId;
-  const hinted = core.orderQuote(core.seed('quote', { companyId: company, items: [{ name: 'Setup', price: 5, quantity: 1 }] }).id);
+  const deal = core.seed('opportunity', { name: 'Elsewhere' }).id;
+  const hinted = core.orderQuote(core.seed('quote', { companyId: company, opportunityId: deal, items: [{ name: 'Setup', price: 5, quantity: 1 }] }).id);
   const polled = core.orderQuote(core.seed('quote', { companyId: company }).id);
   const hint = { kind: 'quote' as const, externalId: hinted.id, source: 'webhook' as const, event: 'quote.ordered', eventId: 'evt-1' };
   await saveInboundHint(db, scope, hint);
@@ -220,6 +221,7 @@ async function comingBack(clientId: string): Promise<void> {
   expect(await run()).toMatchObject({ status: 'completed' });
   expect(await hasNewHints(db, scope, ['quote'])).toBe(false);
   expect(await hasInbound(db, scope, ['quote', 'opportunity'], 'pending_apply')).toBe(true);
+  expect([await hasWaitingOrder(db, scope, deal), await hasWaitingOrder(db, scope, 'opp-other')]).toEqual([true, false]);
 
   // One of two jobs gets a record; a final outcome survives a later delivery and a later read.
   const claims = await Promise.all([1, 2].map(() => claimInbound(db, scope, 'quote', hinted.id)));

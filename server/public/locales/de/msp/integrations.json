@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Heute gilt kein Preis in Ihrer Standardwährung, daher wird das Produkt nicht angeboten.",
+          "no_price_yet": "Eine Bestellung hat dieses Produkt hinzugefügt, und es hat noch keinen Preis in Ihrer Standardwährung. Bis Sie einen festlegen, wird nichts an Salesbuildr gesendet.",
           "no_category": "Wählen Sie eine Standardkategorie in Salesbuildr, bevor dieses Produkt erstellt werden kann.",
           "stage_unmapped": "Die Phase wird nicht synchronisiert, weil ihr in den Einstellungen keine Entsprechung zugeordnet ist.",
           "currency_mismatch": "Die Beträge werden nicht synchronisiert, weil die Währungen verschieden sind.",
@@ -5410,6 +5411,18 @@
           "products": "Die Produkte wurden nicht hinzugefügt.",
           "opportunity": "Die Verkaufschance wurde nicht als gewonnen markiert."
         },
+        "stepCodes": {
+          "quote_changed": "Das Angebot wurde in AlgaPSA geändert oder gelöscht.",
+          "frequency_not_allowed": "Eine wiederkehrende Position hat eine andere Abrechnungshäufigkeit als der Kunde.",
+          "already_invoiced": "Das Angebot steht bereits auf einer Rechnung.",
+          "already_on_sales_order": "Die Produkte stehen bereits in einem Kundenauftrag.",
+          "lines_refused": "Sie brauchen eine Seriennummer, sind nicht vorrätig oder können nicht als Material verwendet werden. Fügen Sie sie dem Ticket selbst hinzu.",
+          "opportunity_missing": "Sie wurde in AlgaPSA gelöscht.",
+          "opportunity_closed": "Sie war in AlgaPSA bereits geschlossen.",
+          "close_gate_refused": "Eine Prüfung für gewonnene Verkaufschancen hat dies abgelehnt.",
+          "failed": "Etwas ist schiefgelaufen.",
+          "not_attempted": "Ein früherer Schritt ist fehlgeschlagen."
+        },
         "codes": {
           "unknown_company": "Die Firma ist mit keinem Kunden verknüpft. Verknüpfen Sie sie unten in der Zuordnung und versuchen Sie es erneut.",
           "unknown_product": "Ein Produkt ist nicht verknüpft. Verknüpfen Sie es unten in der Zuordnung oder erlauben Sie neue Produkte und versuchen Sie es erneut.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "Eine wiederkehrende Position hat kein Produkt. Geben Sie ihr in Salesbuildr ein Produkt und versuchen Sie es erneut.",
           "no_lines": "Das Angebot hat keine Positionen.",
           "no_acting_user": "Der Benutzer, der den Import aktiviert hat, kann keine Datensätze mehr erstellen. Speichern Sie die Einstellungen, um ihn zu übernehmen, und versuchen Sie es erneut.",
-          "forbidden": "Dem Benutzer, der den Import aktiviert hat, fehlt eine Berechtigung, die diese Bestellung braucht.",
+          "ambiguous_product": "Ein Produkt passt zu mehreren Produkten in AlgaPSA. Verknüpfen Sie es unten in der Zuordnung und versuchen Sie es erneut.",
+          "unsupported_currency": "AlgaPSA unterstützt die Währung dieses Angebots nicht.",
+          "currency_conflict": "Die Verkaufschance hat bereits ein angenommenes Angebot in einer anderen Währung.",
+          "settings_outdated": "Das Ticket-Board oder der Servicetyp aus den Einstellungen kann nicht mehr verwendet werden. Wählen Sie einen anderen Eintrag und versuchen Sie es erneut.",
+          "quote_deleted": "Das für diese Bestellung importierte Angebot wurde in AlgaPSA gelöscht.",
+          "forbidden": "Dem Benutzer, der den Import aktiviert hat, fehlt eine Berechtigung, die diese Bestellung braucht. Je nach Einstellungen ist das die Berechtigung, Angebote, Tickets oder Produkte zu erstellen oder Verkaufschancen zu ändern.",
           "refused": "AlgaPSA konnte das Angebot nicht annehmen.",
           "fetch_failed": "Das Angebot konnte nicht aus Salesbuildr gelesen werden.",
           "internal": "Etwas ist schiefgelaufen. Bei der nächsten Synchronisierung wird es erneut versucht.",

@@ -4699,7 +4699,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Aktualizuj w Salesbuildr firmy, kontakty, produkty i zapasy na podstawie danych z AlgaPSA."
+        "description": "Wysyłaj do Salesbuildr firmy, kontakty, produkty i zapasy, importuj zamówienia i utrzymuj zgodność szans sprzedaży po obu stronach."
       },
       "marketplace": {
         "name": "Integracje marketplace",

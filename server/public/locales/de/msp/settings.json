@@ -4681,7 +4681,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Firmen, Kontakte, Produkte und Bestand in Salesbuildr aus AlgaPSA aktuell halten."
+        "description": "Firmen, Kontakte, Produkte und Bestand an Salesbuildr senden, bestellte Angebote importieren und Verkaufschancen auf beiden Seiten gleich halten."
       },
       "marketplace": {
         "name": "Marktplatz-Integrationen",

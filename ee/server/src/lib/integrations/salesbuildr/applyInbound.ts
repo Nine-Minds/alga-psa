@@ -12,7 +12,7 @@ import logger from '@alga-psa/core/logger';
 import { toMinorUnits } from '@alga-psa/core/formatters';
 import { getJobRunner } from '@alga-psa/core/jobRunnerAccessor';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createOrderedQuoteImportAuthorizer, importOrderedQuote, OrderedQuoteImportError, type OrderedQuoteImportResult } from '@alga-psa/billing/services';
+import { createOrderedQuoteImportAuthorizer, importOrderedQuote, OrderedQuoteImportError, type ImportStepCode, type OrderedQuoteImportResult } from '@alga-psa/billing/services';
 import { getEffectiveTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 import { createTenantKnex, getUserWithRoles, runWithTenant, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import {
@@ -21,11 +21,12 @@ import {
   type SalesbuildrLinkMetadata,
   type SalesbuildrOpportunityItem,
   type SalesbuildrOrderCode,
+  type SalesbuildrStepCode,
 } from '@alga-psa/ee-salesbuildr/lib/contracts';
-import { claimInbound, hasInbound, pageInbound, updateInbound, type InboundRecord, type InboundResult } from '@alga-psa/ee-salesbuildr/lib/inbound';
+import { claimInbound, hasInbound, hasWaitingOrder, pageInbound, updateInbound, type InboundRecord, type InboundResult } from '@alga-psa/ee-salesbuildr/lib/inbound';
 import { salesbuildrSkipReason } from '@alga-psa/ee-salesbuildr/lib/job';
-import { getAlgaIds, insertLinks, lockLink, patchLink, type LinkScope, type SalesbuildrLink } from '@alga-psa/ee-salesbuildr/lib/links';
-import { OrderMappingError, mapOrder, type QuoteSnapshot } from '@alga-psa/ee-salesbuildr/lib/orderMapping';
+import { deleteUnlinkedRows, getAlgaIds, insertLinks, lockLink, patchLink, type LinkScope, type SalesbuildrLink } from '@alga-psa/ee-salesbuildr/lib/links';
+import { OrderMappingError, mapOrder, type MappedOrder, type OrderLineSource, type QuoteSnapshot } from '@alga-psa/ee-salesbuildr/lib/orderMapping';
 import { algaStageFor, comparePair, reconcileOpportunity, seenKey, type OpportunityPair, type OpportunitySnapshot } from '@alga-psa/ee-salesbuildr/lib/opportunityReconcile';
 import { parkedState } from '@alga-psa/ee-salesbuildr/lib/opportunitySync';
 import { getSalesbuildrIntegration, type SalesbuildrIntegration } from '@alga-psa/ee-salesbuildr/lib/repository';
@@ -65,20 +66,28 @@ export async function applySalesbuildrInbound(
     };
     const { intake, opportunities } = integration.settings;
     // Opportunities first: an order can then name one that was created a moment ago.
-    const finished = (!opportunities.enabled || await applyOpportunities(context)) && (!intake.enabled || await applyOrders(context));
+    let finished = !opportunities.enabled || await applyOpportunities(context);
+    if (finished && intake.enabled) finished = await applyOrders(context);
+    // Then the wins that waited for their order.
+    if (finished && intake.enabled && opportunities.enabled) finished = await applyOpportunities(context);
     if (!finished && await hasInbound(knex, context.scope, [...(opportunities.enabled ? ['opportunity' as const] : []), ...(intake.enabled ? ['quote' as const] : [])], 'pending_apply')) {
       await (await getJobRunner()).scheduleJob(SALESBUILDR_APPLY_JOB, { tenantId, integrationId });
     }
   });
 }
 
-/** Claims every waiting record of one kind in turn. False when time ran out first. */
-async function eachWaiting<S>({ knex, scope, deadline }: ApplyContext, kind: 'quote' | 'opportunity', apply: (record: InboundRecord<S>) => Promise<void>): Promise<boolean> {
+/** Claims every waiting record of one kind in turn, except those to `hold`. False when time ran out first. */
+async function eachWaiting<S>(
+  { knex, scope, deadline }: ApplyContext, kind: 'quote' | 'opportunity', apply: (record: InboundRecord<S>) => Promise<void>,
+  hold: (record: InboundRecord<S>) => Promise<boolean> = async () => false,
+): Promise<boolean> {
   for (let cursor: string | null = null; ;) {
     const page: InboundRecord<S>[] = await pageInbound<S>(knex, scope, kind, ['pending_apply'], cursor);
     if (page.length === 0) return true;
-    for (const { externalId } of page) {
+    for (const waiting of page) {
+      const { externalId } = waiting;
       if (Date.now() >= deadline) return false;
+      if (await hold(waiting)) continue;
       const record = await claimInbound<S>(knex, scope, kind, externalId);
       if (!record) continue;
       try {
@@ -111,26 +120,61 @@ async function applyOrders(context: ApplyContext): Promise<boolean> {
     });
     if (!user) return refuse('no_acting_user');
     if (!record.snapshot) return refuse('fetch_failed');
+    let mapped: ReturnType<typeof mapOrder> | null = null;
     try {
-      const { order, warnings } = mapOrder(record.snapshot, await orderReferences(knex, scope, record.snapshot), integration.settings.intake, new Date());
+      mapped = mapOrder(record.snapshot, await orderReferences(knex, scope, record.snapshot), integration.settings.intake, new Date());
+      const { order, sources, warnings } = mapped;
       const result = await importOrderedQuote({
         tenant: scope.tenant,
         actingUserId: user.user_id,
         knex,
         authorizer: createOrderedQuoteImportAuthorizer({ tenant: scope.tenant, user, canReadQuote: () => hasPermission(user, 'billing', 'read') }),
       }, order);
+      await linkCreatedProducts(knex, scope, result.products_created, sources);
       await updateInbound(knex, scope, 'quote', record.externalId, {
         status: result.complete ? 'imported' : 'failed', processed: true, result: summarize(result, warnings),
         error: result.complete ? null : { code: 'internal', detail: null, at: new Date().toISOString() },
       });
     } catch (error) {
       if (error instanceof OrderMappingError) return refuse(error.code, error.detail);
-      if (error instanceof OrderedQuoteImportError) {
-        return refuse(error.code === 'forbidden' ? 'forbidden' : error.path.includes('product') ? 'unknown_product' : 'refused', error.message);
+      if (error instanceof OrderedQuoteImportError && mapped) {
+        // Written for the callers of the REST endpoint, so it goes to the log and not to the screen.
+        logger.info('[salesbuildr-apply] order refused', { tenant: scope.tenant, externalId: record.externalId, reason: error.message });
+        return refuse(...explainRefusal(error, mapped.order, mapped.sources));
       }
       throw error;
     }
   });
+}
+
+/** The import's refusal as a code the screen translates, and the line it is about. */
+function explainRefusal({ code, path }: OrderedQuoteImportError, order: MappedOrder, sources: readonly OrderLineSource[]): [SalesbuildrOrderCode, string | null] {
+  const [root, index, field] = path;
+  const line = root === 'lines' && typeof index === 'number' ? sources[index]?.name ?? null : null;
+  // Without a path, the quote of an earlier import may not be read, or is gone.
+  if (code === 'forbidden' || (code === 'not_found' && !root)) return ['forbidden', null];
+  if (code === 'conflict' && !root) return ['quote_deleted', null];
+  if (field === 'product' || field === 'service_id') return [code === 'conflict' ? 'ambiguous_product' : 'unknown_product', line];
+  if (root === 'currency_code') return [code === 'conflict' ? 'currency_conflict' : 'unsupported_currency', order.currency_code || null];
+  // The board or the service type chosen in the settings.
+  if (root === 'options') return ['settings_outdated', null];
+  return ['refused', line];
+}
+
+/**
+ * Links each product the import created to the Salesbuildr product its line
+ * named, so the next order finds it. Runs again with a repeated import; the name
+ * is compared because the quote may have changed in between.
+ */
+async function linkCreatedProducts(knex: Knex, scope: LinkScope, created: OrderedQuoteImportResult['products_created'], sources: readonly OrderLineSource[]): Promise<void> {
+  const links = created.flatMap(({ line, service_id: algaId, name }) => {
+    const source = sources[line];
+    return source?.product && source.name.slice(0, 255).trim() === name
+      ? [{ algaId, externalId: source.product.id, status: 'confirmed' as const, metadata: { name, externalName: source.product.name ?? name, matchSource: 'order' as const } }] : [];
+  });
+  // A sync may have listed the product since a first attempt that got no further.
+  await deleteUnlinkedRows(knex, scope, 'service', links.map((link) => link.algaId));
+  await insertLinks(knex, scope, 'service', links);
 }
 
 /** A contact or opportunity counts only when it belongs to the same client; the quote is worth more than the reference. */
@@ -143,7 +187,8 @@ async function orderReferences(knex: Knex, scope: LinkScope, quote: QuoteSnapsho
     clientId,
     contactId: await ofClient('contacts', 'contact_name_id', await idOf('contact', quote.contact?.id)),
     opportunityId: await ofClient('opportunities', 'opportunity_id', await idOf('opportunity', quote.opportunity?.id)),
-    serviceIds: await getAlgaIds(knex, scope, 'service', [...new Set(quote.items.flatMap((item) => item.product?.id ?? []))]),
+    // Excluding a product stops sending it; an order for it still means that product.
+    serviceIds: await getAlgaIds(knex, scope, 'service', [...new Set(quote.items.flatMap((item) => item.product?.id ?? []))], { withExcluded: true }),
   };
 }
 
@@ -161,16 +206,22 @@ function summarize(result: OrderedQuoteImportResult, warnings: SalesbuildrOrderC
     products_created: result.products_created.length,
     open_lines: result.not_converted.length,
     not_done: Object.entries(result.steps).filter(([, step]) => step.status === 'not_done')
-      .map(([step, { code, reason }]) => ({ step, code: code ?? 'not_done', reason: reason ?? null })),
+      .map(([step, { code, reason }]) => ({ step, code: stepCode(code), reason: code === 'close_gate_refused' ? reason ?? null : null })),
     warnings: [...warnings, ...(result.content_differs ? ['content_changed' as const] : [])],
   };
 }
+
+/** `already_won` belongs to a step that is done. A code the screen has no text for does not compile. */
+const stepCode = (code: ImportStepCode | undefined): SalesbuildrStepCode => (code && code !== 'already_won' ? code : 'failed');
 
 // ── Opportunities ─────────────────────────────────────────────────────────
 
 async function applyOpportunities(context: ApplyContext): Promise<boolean> {
   const { scope, integration } = context;
   const { userId, createInAlgaPsa } = integration.settings.opportunities;
+  // An order that wins its deal brings the amounts and the contract to win it with. Otherwise the win
+  // goes first: the accepted quote moves the deal's stage, which would then look like a second opinion.
+  const orderWins = integration.settings.intake.enabled && integration.settings.intake.winOpportunity;
   const user = await loadActor(scope.tenant, userId);
   if (!user || !await hasPermission(user, 'opportunities', 'update') || (createInAlgaPsa && !await hasPermission(user, 'opportunities', 'create'))) {
     // Left waiting: the settings page asks for another user, and nothing is lost meanwhile.
@@ -189,7 +240,7 @@ async function applyOpportunities(context: ApplyContext): Promise<boolean> {
         : 'ignored';
       await updateInbound(trx, scope, 'opportunity', externalId, { status, error: null, attempts: 0, processed: true });
     });
-  });
+  }, async (record) => orderWins && record.snapshot?.status === 'won' && hasWaitingOrder(context.knex, scope, record.externalId));
 }
 
 async function applyOpportunity(
@@ -260,8 +311,11 @@ async function pullProgress(
     }, actorId);
     return null;
   }
+  // Its quote may have become a contract already, which the deal then has to know.
+  const quote = await tenantDb(trx, tenant).table('quotes').where({ opportunity_id: link.algaId }).whereIn('status', ['accepted', 'converted'])
+    .whereNotNull('converted_contract_id').orderBy('accepted_at', 'desc').first('converted_contract_id') as { converted_contract_id: string } | undefined;
   try {
-    await withSavepoint(trx, (sp) => winOpportunityInTransaction(sp, tenant, link.algaId, actorId));
+    await withSavepoint(trx, (sp) => winOpportunityInTransaction(sp, tenant, link.algaId, actorId, { ...quote }));
     return null;
   } catch (error) {
     if (error instanceof OpportunityCloseRefusedError) return error.message;

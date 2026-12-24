@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Vandaag geldt er geen prijs in uw standaardvaluta, dus het product wordt niet aangeboden.",
+          "no_price_yet": "Een bestelling heeft dit product toegevoegd en het heeft nog geen prijs in uw standaardvaluta. Er wordt niets naar Salesbuildr gestuurd tot u er een instelt.",
           "no_category": "Kies een standaardcategorie in Salesbuildr voordat dit product kan worden aangemaakt.",
           "stage_unmapped": "De fase wordt niet gesynchroniseerd omdat er in de instellingen geen tegenhanger is gekozen.",
           "currency_mismatch": "De bedragen worden niet gesynchroniseerd omdat de valuta's verschillen.",
@@ -5410,6 +5411,18 @@
           "products": "De producten zijn niet toegevoegd.",
           "opportunity": "De verkoopkans is niet als gewonnen gemarkeerd."
         },
+        "stepCodes": {
+          "quote_changed": "De offerte is in AlgaPSA gewijzigd of verwijderd.",
+          "frequency_not_allowed": "Een terugkerende regel heeft een andere factureringsfrequentie dan de klant.",
+          "already_invoiced": "De offerte staat al op een factuur.",
+          "already_on_sales_order": "De producten staan al op een verkooporder.",
+          "lines_refused": "Ze hebben een serienummer nodig, zijn niet op voorraad of kunnen niet als materiaal worden gebruikt. Voeg ze zelf aan het ticket toe.",
+          "opportunity_missing": "De verkoopkans is in AlgaPSA verwijderd.",
+          "opportunity_closed": "De verkoopkans was in AlgaPSA al gesloten.",
+          "close_gate_refused": "Een controle voor gewonnen verkoopkansen heeft dit geweigerd.",
+          "failed": "Er is iets misgegaan.",
+          "not_attempted": "Een eerdere stap is mislukt."
+        },
         "codes": {
           "unknown_company": "Het bedrijf is niet aan een klant gekoppeld. Koppel het hieronder bij de recordkoppeling en probeer het opnieuw.",
           "unknown_product": "Een product is niet gekoppeld. Koppel het hieronder bij de recordkoppeling of sta nieuwe producten toe en probeer het opnieuw.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "Een terugkerende regel heeft geen product. Geef de regel een product in Salesbuildr en probeer het opnieuw.",
           "no_lines": "De offerte heeft geen regels.",
           "no_acting_user": "De gebruiker die het importeren van bestellingen heeft ingeschakeld, kan geen records meer aanmaken. Sla de instellingen op om het over te nemen en probeer het opnieuw.",
-          "forbidden": "De gebruiker die het importeren van bestellingen heeft ingeschakeld, mist een recht dat voor deze bestelling nodig is.",
+          "ambiguous_product": "Een product past bij meer dan één product in AlgaPSA. Koppel het hieronder bij de recordkoppeling en probeer het opnieuw.",
+          "unsupported_currency": "AlgaPSA ondersteunt de valuta van deze offerte niet.",
+          "currency_conflict": "De verkoopkans heeft al een geaccepteerde offerte in een andere valuta.",
+          "settings_outdated": "Het ticketbord of het servicetype uit de instellingen kan niet meer worden gebruikt. Kies een ander en probeer het opnieuw.",
+          "quote_deleted": "De offerte die voor deze bestelling is geïmporteerd, is in AlgaPSA verwijderd.",
+          "forbidden": "De gebruiker die het importeren van bestellingen heeft ingeschakeld, mist een recht dat voor deze bestelling nodig is. Afhankelijk van de instellingen is dat het recht om offertes, tickets of producten aan te maken of om verkoopkansen te wijzigen.",
           "refused": "AlgaPSA kon de offerte niet accepteren.",
           "fetch_failed": "De offerte kon niet uit Salesbuildr worden gelezen.",
           "internal": "Er is iets misgegaan. Bij de volgende synchronisatie wordt het opnieuw geprobeerd.",

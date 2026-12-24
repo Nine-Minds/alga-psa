@@ -342,9 +342,17 @@ export type SalesbuildrInboundKind = 'quote' | 'opportunity';
 /** Why an order was not imported, or what to check on one that was. */
 export const SALESBUILDR_ORDER_CODES = [
   'unknown_company', 'unknown_product', 'fractional_quantity', 'invalid_price', 'unknown_term', 'recurring_free_text', 'no_lines', 'no_acting_user',
+  'ambiguous_product', 'unsupported_currency', 'currency_conflict', 'settings_outdated', 'quote_deleted',
   'forbidden', 'refused', 'fetch_failed', 'internal', 'total_mismatch', 'contact_not_linked', 'opportunity_not_linked', 'content_changed',
 ] as const;
 export type SalesbuildrOrderCode = (typeof SALESBUILDR_ORDER_CODES)[number];
+
+/** Why a step of an imported order did not happen; the import engine's own codes. */
+export const SALESBUILDR_STEP_CODES = [
+  'quote_changed', 'frequency_not_allowed', 'already_invoiced', 'already_on_sales_order', 'lines_refused',
+  'opportunity_missing', 'opportunity_closed', 'close_gate_refused', 'failed', 'not_attempted',
+] as const;
+export type SalesbuildrStepCode = (typeof SALESBUILDR_STEP_CODES)[number];
 
 /** Shape of `tenant_external_entity_mappings.metadata` for this integration. */
 export interface SalesbuildrLinkMetadata {
@@ -354,9 +362,10 @@ export interface SalesbuildrLinkMetadata {
   sent?: string[];
   /** Hash of the last inventories Salesbuildr accepted. */
   stockHash?: string;
-  matchSource?: 'source_id' | 'name' | 'email' | 'mpn' | 'internal_product_id' | 'manual' | 'created';
+  /** `order`: AlgaPSA created the product because an imported order named it. */
+  matchSource?: 'source_id' | 'name' | 'email' | 'mpn' | 'internal_product_id' | 'manual' | 'created' | 'order';
   candidates?: Array<{ id: string; name: string; detail?: string | null; source: string }>;
-  /** Local reason a record cannot be sent (`no_price`, `no_category`, `no_cost`, `no_email`). */
+  /** Local reason a record cannot be sent (`no_price`, `no_price_yet`, `no_category`, `no_cost`, `no_email`). */
   issue?: string | null;
   stockIssue?: string | null;
   error?: {

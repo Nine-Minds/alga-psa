@@ -88,6 +88,11 @@ the quote. The list names how many lines that is, and you can invoice them from 
   quantity that is not a whole number, an unknown billing term, or a recurring line
   without a product stops the order. The **Orders from Salesbuildr** list says what is
   wrong. Fix it and select **Retry**, or select **Ignore**.
+- **A product is created once.** When you allow new products, AlgaPSA links the one it
+  creates to the Salesbuildr product, so later orders use it. It has no catalog price, and
+  until you set one the mapping tab shows that and nothing is sent: the product in
+  Salesbuildr stays on sale as it is. With a price, it is kept up to date like any other
+  linked product. An excluded product is not sent, but orders still find it.
 - **Amounts** are taken in the currency of the Salesbuildr account. A discount on the
   whole quote is kept as a discount. When the totals on both sides do not agree, the
   order is imported and marked for a check.
@@ -103,9 +108,9 @@ feature on. The settings show who that is. If that person leaves or loses the
 permissions, orders wait with a message and opportunities stop changing in AlgaPSA.
 Another admin with the permissions takes over by saving the settings.
 
-That person also needs **Ticket: Create** for order tickets, **Service: Create** for new
-products and **Opportunities: Update** to win the opportunity. Without a permission it
-needs, the order waits and says so.
+That person needs **Billing: Create** and **Update**, and also **Ticket: Create** for
+order tickets, **Service: Create** for new products and **Opportunities: Update** to win
+the opportunity. Without a permission it needs, the order waits and says so.
 
 ## Opportunities
 
@@ -126,6 +131,9 @@ not synced, and the record says so.
   is linked. You can turn this off.
 - An opportunity lost in Salesbuildr gets the loss reason **Other** in AlgaPSA, with
   Salesbuildr's reason and details in the notes.
+- When an order and the win of its opportunity arrive together and the order is set to win
+  it, the order goes first. A draft contract from an order is recorded on the opportunity
+  whichever of the two came first.
 - Winning in Salesbuildr runs AlgaPSA's own checks for winning. If one refuses, the
   opportunity stays open and is flagged with the reason.
 - When an accepted quote sets the amounts on one side, that side's amounts are used

@@ -4681,7 +4681,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Keep Salesbuildr's companies, contacts, products and stock up to date from AlgaPSA."
+        "description": "Send companies, contacts, products and stock to Salesbuildr, import orders from it, and keep opportunities the same on both sides."
       },
       "marketplace": {
         "name": "Marketplace source sync health",

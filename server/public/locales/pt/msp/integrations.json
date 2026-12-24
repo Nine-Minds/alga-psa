@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Nenhum preço se aplica hoje na sua moeda padrão, portanto o produto não é oferecido.",
+          "no_price_yet": "Um pedido adicionou este produto, que ainda não tem preço na sua moeda padrão. Nada é enviado ao Salesbuildr até você definir um.",
           "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado.",
           "stage_unmapped": "A fase não é sincronizada porque não tem equivalente nas configurações.",
           "currency_mismatch": "Os valores não são sincronizados porque as moedas são diferentes.",
@@ -5410,6 +5411,18 @@
           "products": "Os produtos não foram adicionados.",
           "opportunity": "A oportunidade não foi marcada como ganha."
         },
+        "stepCodes": {
+          "quote_changed": "A cotação foi alterada ou excluída no AlgaPSA.",
+          "frequency_not_allowed": "Uma linha recorrente tem uma frequência de faturamento diferente da do cliente.",
+          "already_invoiced": "A cotação já está em uma fatura.",
+          "already_on_sales_order": "Os produtos já estão em um pedido de venda.",
+          "lines_refused": "Eles precisam de um número de série, estão sem estoque ou não podem ser usados como materiais. Adicione-os ao ticket você mesmo.",
+          "opportunity_missing": "Ela foi excluída no AlgaPSA.",
+          "opportunity_closed": "Ela já estava fechada no AlgaPSA.",
+          "close_gate_refused": "Uma verificação para ganhar oportunidades recusou isso.",
+          "failed": "Algo deu errado.",
+          "not_attempted": "Uma etapa anterior falhou."
+        },
         "codes": {
           "unknown_company": "A empresa não está vinculada a um cliente. Vincule-a no mapeamento abaixo e tente novamente.",
           "unknown_product": "Um produto não está vinculado. Vincule-o no mapeamento abaixo ou permita novos produtos e tente novamente.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "Uma linha recorrente não tem produto. Atribua um produto a ela no Salesbuildr e tente novamente.",
           "no_lines": "A cotação não tem linhas.",
           "no_acting_user": "O usuário que ativou a importação de pedidos não pode mais criar registros. Salve as configurações para assumir a importação e tente novamente.",
-          "forbidden": "O usuário que ativou a importação de pedidos não tem uma permissão necessária para este pedido.",
+          "ambiguous_product": "Um produto corresponde a mais de um produto no AlgaPSA. Vincule-o no mapeamento abaixo e tente novamente.",
+          "unsupported_currency": "O AlgaPSA não oferece suporte à moeda desta cotação.",
+          "currency_conflict": "A oportunidade já tem uma cotação aceita em outra moeda.",
+          "settings_outdated": "O quadro de tickets ou o tipo de serviço escolhido nas configurações não pode mais ser usado. Escolha outro e tente novamente.",
+          "quote_deleted": "A cotação importada para este pedido foi excluída no AlgaPSA.",
+          "forbidden": "O usuário que ativou a importação de pedidos não tem uma permissão necessária para este pedido. Dependendo das configurações, pode ser a permissão para criar cotações, tickets ou produtos, ou para alterar oportunidades.",
           "refused": "O AlgaPSA não pôde aceitar a cotação.",
           "fetch_failed": "Não foi possível ler a cotação do Salesbuildr.",
           "internal": "Algo deu errado. Uma nova tentativa será feita na próxima sincronização.",

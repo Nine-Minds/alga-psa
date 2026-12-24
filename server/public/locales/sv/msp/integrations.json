@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Inget pris gäller i dag i din standardvaluta, så produkten erbjuds inte.",
+          "no_price_yet": "En beställning lade till den här produkten, och den har inget pris i din standardvaluta än. Inget skickas till Salesbuildr förrän du anger ett.",
           "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas.",
           "stage_unmapped": "Stadiet synkroniseras inte eftersom det saknar motsvarighet i inställningarna.",
           "currency_mismatch": "Beloppen synkroniseras inte eftersom valutorna skiljer sig åt.",
@@ -5410,6 +5411,18 @@
           "products": "Produkterna lades inte till.",
           "opportunity": "Affärsmöjligheten markerades inte som vunnen."
         },
+        "stepCodes": {
+          "quote_changed": "Offerten har ändrats eller tagits bort i AlgaPSA.",
+          "frequency_not_allowed": "En återkommande rad har en annan faktureringsfrekvens än kunden.",
+          "already_invoiced": "Offerten finns redan på en faktura.",
+          "already_on_sales_order": "Produkterna finns redan på en försäljningsorder.",
+          "lines_refused": "De behöver ett serienummer, är slut i lager eller kan inte användas som material. Lägg till dem i ärendet själv.",
+          "opportunity_missing": "Den har tagits bort i AlgaPSA.",
+          "opportunity_closed": "Den var redan stängd i AlgaPSA.",
+          "close_gate_refused": "En kontroll av vunna affärsmöjligheter avvisade det.",
+          "failed": "Något gick fel.",
+          "not_attempted": "Ett tidigare steg misslyckades."
+        },
         "codes": {
           "unknown_company": "Företaget är inte länkat till en kund. Länka det i mappningen nedan och försök igen.",
           "unknown_product": "En produkt är inte länkad. Länka den i mappningen nedan eller tillåt nya produkter och försök igen.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "En återkommande rad saknar produkt. Ge den en produkt i Salesbuildr och försök igen.",
           "no_lines": "Offerten har inga rader.",
           "no_acting_user": "Användaren som aktiverade importen av beställningar kan inte längre skapa poster. Spara inställningarna för att ta över och försök igen.",
-          "forbidden": "Användaren som aktiverade importen av beställningar saknar en behörighet som den här beställningen kräver.",
+          "ambiguous_product": "En produkt passar mer än en produkt i AlgaPSA. Länka den i mappningen nedan och försök igen.",
+          "unsupported_currency": "AlgaPSA stöder inte offertens valuta.",
+          "currency_conflict": "Affärsmöjligheten har redan en accepterad offert i en annan valuta.",
+          "settings_outdated": "Ärendetavlan eller tjänstetypen som valts i inställningarna kan inte längre användas. Välj en annan och försök igen.",
+          "quote_deleted": "Offerten som importerades för den här beställningen har tagits bort i AlgaPSA.",
+          "forbidden": "Användaren som aktiverade importen av beställningar saknar en behörighet som den här beställningen kräver. Beroende på inställningarna kan det vara behörighet att skapa offerter, ärenden eller produkter, eller att ändra affärsmöjligheter.",
           "refused": "AlgaPSA kunde inte ta emot offerten.",
           "fetch_failed": "Offerten kunde inte läsas från Salesbuildr.",
           "internal": "Något gick fel. Ett nytt försök görs vid nästa synkronisering.",

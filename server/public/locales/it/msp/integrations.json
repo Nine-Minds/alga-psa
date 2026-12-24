@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Oggi non si applica alcun prezzo nella tua valuta predefinita, quindi il prodotto non viene proposto.",
+          "no_price_yet": "Un ordine ha aggiunto questo prodotto, che non ha ancora un prezzo nella tua valuta predefinita. Finché non ne imposti uno, non viene inviato nulla a Salesbuildr.",
           "no_category": "Scegli una categoria Salesbuildr predefinita prima che questo prodotto possa essere creato.",
           "stage_unmapped": "La fase non viene sincronizzata perché non ha un equivalente nelle impostazioni.",
           "currency_mismatch": "Gli importi non vengono sincronizzati perché le valute sono diverse.",
@@ -5410,6 +5411,18 @@
           "products": "I prodotti non sono stati aggiunti.",
           "opportunity": "L’opportunità non è stata contrassegnata come vinta."
         },
+        "stepCodes": {
+          "quote_changed": "Il preventivo è stato modificato o eliminato in AlgaPSA.",
+          "frequency_not_allowed": "Una riga ricorrente ha una frequenza di fatturazione diversa da quella del cliente.",
+          "already_invoiced": "Il preventivo è già in una fattura.",
+          "already_on_sales_order": "I prodotti sono già in un ordine di vendita.",
+          "lines_refused": "Richiedono un numero di serie, non sono disponibili o non possono essere usati come materiali. Aggiungili tu al ticket.",
+          "opportunity_missing": "È stata eliminata in AlgaPSA.",
+          "opportunity_closed": "Era già chiusa in AlgaPSA.",
+          "close_gate_refused": "Un controllo sulle opportunità vinte l’ha rifiutato.",
+          "failed": "Qualcosa è andato storto.",
+          "not_attempted": "Un passaggio precedente non è riuscito."
+        },
         "codes": {
           "unknown_company": "L’azienda non è collegata a un cliente. Collegala nell’associazione qui sotto, poi riprova.",
           "unknown_product": "Un prodotto non è collegato. Collegalo nell’associazione qui sotto o consenti nuovi prodotti, poi riprova.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "Una riga ricorrente non ha un prodotto. Assegnale un prodotto in Salesbuildr, poi riprova.",
           "no_lines": "Il preventivo non ha righe.",
           "no_acting_user": "L’utente che ha attivato l’importazione degli ordini non può più creare record. Salva le impostazioni per subentrare, poi riprova.",
-          "forbidden": "All’utente che ha attivato l’importazione degli ordini manca un permesso necessario per questo ordine.",
+          "ambiguous_product": "Un prodotto corrisponde a più prodotti in AlgaPSA. Collegalo nell’associazione qui sotto, poi riprova.",
+          "unsupported_currency": "AlgaPSA non supporta la valuta di questo preventivo.",
+          "currency_conflict": "L’opportunità ha già un preventivo accettato in un’altra valuta.",
+          "settings_outdated": "La bacheca dei ticket o il tipo di servizio scelto nelle impostazioni non è più utilizzabile. Scegline un altro, poi riprova.",
+          "quote_deleted": "Il preventivo importato per questo ordine è stato eliminato in AlgaPSA.",
+          "forbidden": "All’utente che ha attivato l’importazione degli ordini manca un permesso necessario per questo ordine. In base alle impostazioni, può essere il permesso di creare preventivi, ticket o prodotti, o di modificare opportunità.",
           "refused": "AlgaPSA non ha potuto accettare il preventivo.",
           "fetch_failed": "Non è stato possibile leggere il preventivo da Salesbuildr.",
           "internal": "Qualcosa è andato storto. Si riprova alla prossima sincronizzazione.",

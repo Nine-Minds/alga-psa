@@ -4681,7 +4681,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Mantenha empresas, contatos, produtos e estoque do Salesbuildr atualizados a partir do AlgaPSA."
+        "description": "Envie empresas, contatos, produtos e estoque para o Salesbuildr, importe os pedidos dele e mantenha as oportunidades iguais nos dois lados."
       },
       "marketplace": {
         "name": "Integrações do marketplace",

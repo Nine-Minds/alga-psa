@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Geen prys geld vandag in u verstekgeldeenheid nie, dus word die produk nie aangebied nie.",
+          "no_price_yet": "’n Bestelling het hierdie produk bygevoeg, en dit het nog geen prys in u verstekgeldeenheid nie. Niks word na Salesbuildr gestuur totdat u een stel nie.",
           "no_category": "Kies ’n verstekkategorie in Salesbuildr voordat hierdie produk geskep kan word.",
           "stage_unmapped": "Die stadium word nie gesinchroniseer nie, want dit het geen eweknie in die instellings nie.",
           "currency_mismatch": "Die bedrae word nie gesinchroniseer nie, want die geldeenhede verskil.",
@@ -5410,6 +5411,18 @@
           "products": "Die produkte is nie bygevoeg nie.",
           "opportunity": "Die verkoopsgeleentheid is nie as gewen gemerk nie."
         },
+        "stepCodes": {
+          "quote_changed": "Die kwotasie is in AlgaPSA verander of uitgevee.",
+          "frequency_not_allowed": "’n Herhalende lyn het ’n ander faktureringsfrekwensie as die kliënt.",
+          "already_invoiced": "Die kwotasie is reeds op ’n faktuur.",
+          "already_on_sales_order": "Die produkte is reeds op ’n verkoopsbestelling.",
+          "lines_refused": "Hulle het ’n reeksnommer nodig, is nie in voorraad nie, of kan nie as materiaal gebruik word nie. Voeg hulle self by die kaartjie.",
+          "opportunity_missing": "Dit is in AlgaPSA uitgevee.",
+          "opportunity_closed": "Dit was reeds in AlgaPSA gesluit.",
+          "close_gate_refused": "’n Kontrole vir gewonne verkoopsgeleenthede het dit geweier.",
+          "failed": "Iets het verkeerd geloop.",
+          "not_attempted": "’n Vroeëre stap het misluk."
+        },
         "codes": {
           "unknown_company": "Die maatskappy is nie aan ’n kliënt gekoppel nie. Koppel dit in die kartering hieronder en probeer weer.",
           "unknown_product": "’n Produk is nie gekoppel nie. Koppel dit in die kartering hieronder of laat nuwe produkte toe, en probeer weer.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "’n Herhalende lyn het geen produk nie. Gee dit ’n produk in Salesbuildr en probeer weer.",
           "no_lines": "Die kwotasie het geen lyne nie.",
           "no_acting_user": "Die gebruiker wat die invoer van bestellings aangeskakel het, kan nie meer rekords skep nie. Stoor die instellings om oor te neem en probeer weer.",
-          "forbidden": "Die gebruiker wat die invoer van bestellings aangeskakel het, kort ’n toestemming wat hierdie bestelling nodig het.",
+          "ambiguous_product": "’n Produk pas by meer as een produk in AlgaPSA. Koppel dit in die kartering hieronder en probeer weer.",
+          "unsupported_currency": "AlgaPSA ondersteun nie die geldeenheid van hierdie kwotasie nie.",
+          "currency_conflict": "Die verkoopsgeleentheid het reeds ’n aanvaarde kwotasie in ’n ander geldeenheid.",
+          "settings_outdated": "Die kaartjiebord of die dienstipe wat in die instellings gekies is, kan nie meer gebruik word nie. Kies ’n ander een en probeer weer.",
+          "quote_deleted": "Die kwotasie wat vir hierdie bestelling ingevoer is, is in AlgaPSA uitgevee.",
+          "forbidden": "Die gebruiker wat die invoer van bestellings aangeskakel het, kort ’n toestemming wat hierdie bestelling nodig het. Afhangend van die instellings kan dit toestemming wees om kwotasies, kaartjies of produkte te skep, of om verkoopsgeleenthede te verander.",
           "refused": "AlgaPSA kon nie die kwotasie aanvaar nie.",
           "fetch_failed": "Die kwotasie kon nie uit Salesbuildr gelees word nie.",
           "internal": "Iets het verkeerd geloop. Dit word met die volgende sinchronisering weer probeer.",

@@ -634,11 +634,16 @@ export class SalesbuildrSyncRun {
     }
   }
 
-  /** `listed: false` once; a product that was never created is only reported. */
+  /**
+   * `listed: false` once. A product that was never created is only reported, and
+   * so is one AlgaPSA made from an order and has not sent yet: it is Salesbuildr's
+   * own product, and that AlgaPSA has no price for it is no reason to take it off sale.
+   */
   private async delist(link: SalesbuildrLink, issue?: string): Promise<void> {
     if (link.status === 'excluded') return;
-    if (!isLinked(link)) {
-      if (issue) await this.saveIssue(link, issue);
+    const fromOrder = isLinked(link) && link.metadata.matchSource === 'order' && !link.metadata.hash;
+    if (!isLinked(link) || fromOrder) {
+      if (issue) await this.saveIssue(link, fromOrder ? 'no_price_yet' : issue);
       return;
     }
     if (link.metadata.delisted) {

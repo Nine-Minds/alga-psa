@@ -4681,7 +4681,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Houd bedrijven, contacten, producten en voorraad in Salesbuildr actueel vanuit AlgaPSA."
+        "description": "Stuur bedrijven, contacten, producten en voorraad naar Salesbuildr, importeer bestellingen en houd verkoopkansen aan beide kanten gelijk."
       },
       "marketplace": {
         "name": "Marketplace-integraties",

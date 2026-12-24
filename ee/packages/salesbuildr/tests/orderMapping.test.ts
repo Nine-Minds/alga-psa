@@ -49,7 +49,7 @@ describe('an ordered quote', () => {
   });
 
   it('maps terms, setup fees, free text and empty lines', () => {
-    const { order } = map({
+    const { order, sources } = map({
       items: [
         item({ name: 'Care', term: 'month', price: 25, cost: null, quantity: 10, setupPrice: 5, setupCost: 1 }),
         item({ name: 'Licence', term: 'year', product: { id: 'p1' } }),
@@ -64,6 +64,8 @@ describe('an ordered quote', () => {
       { service_id: 'service', description: 'Licence', quantity: 2, unit_price: 10050, cost: 6000, is_recurring: true, billing_frequency: 'annually' },
       { custom: true, description: 'Labour - On site', quantity: 2, unit_price: 10050, cost: 6000, is_recurring: false },
     ]);
+    // One for each line above, so a line the import names is found again.
+    expect(sources.map(({ name, product }) => [name, product?.id ?? null])).toEqual([['Care', 'p1'], ['Care', null], ['Licence', 'p1'], ['Labour', null]]);
   });
 
   it('describes an unlinked product by its part number, and by name only when products may be created', () => {

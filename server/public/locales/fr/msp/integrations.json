@@ -5312,6 +5312,7 @@
         },
         "issues": {
           "no_price": "Aucun prix ne s’applique aujourd’hui dans votre devise par défaut : le produit n’est pas proposé.",
+          "no_price_yet": "Une commande a ajouté ce produit, qui n’a pas encore de prix dans votre devise par défaut. Rien n’est envoyé à Salesbuildr tant que vous n’en avez pas défini un.",
           "no_category": "Choisissez une catégorie Salesbuildr par défaut avant que ce produit puisse être créé.",
           "stage_unmapped": "L’étape n’est pas synchronisée, car elle n’a pas d’équivalent dans les paramètres.",
           "currency_mismatch": "Les montants ne sont pas synchronisés, car les devises diffèrent.",
@@ -5410,6 +5411,18 @@
           "products": "Les produits n’ont pas été ajoutés.",
           "opportunity": "L’opportunité n’a pas été marquée comme gagnée."
         },
+        "stepCodes": {
+          "quote_changed": "Le devis a été modifié ou supprimé dans AlgaPSA.",
+          "frequency_not_allowed": "Une ligne récurrente a une autre fréquence de facturation que le client.",
+          "already_invoiced": "Le devis figure déjà sur une facture.",
+          "already_on_sales_order": "Les produits figurent déjà sur une commande client.",
+          "lines_refused": "Ils nécessitent un numéro de série, sont en rupture de stock ou ne peuvent pas servir de matériel. Ajoutez-les vous-même au ticket.",
+          "opportunity_missing": "Elle a été supprimée dans AlgaPSA.",
+          "opportunity_closed": "Elle était déjà clôturée dans AlgaPSA.",
+          "close_gate_refused": "Un contrôle des opportunités gagnées l’a refusé.",
+          "failed": "Un problème est survenu.",
+          "not_attempted": "Une étape précédente a échoué."
+        },
         "codes": {
           "unknown_company": "L’entreprise n’est liée à aucun client. Liez-la dans l’association ci-dessous, puis réessayez.",
           "unknown_product": "Un produit n’est pas lié. Liez-le dans l’association ci-dessous ou autorisez les nouveaux produits, puis réessayez.",
@@ -5419,7 +5432,12 @@
           "recurring_free_text": "Une ligne récurrente n’a pas de produit. Attribuez-lui un produit dans Salesbuildr, puis réessayez.",
           "no_lines": "Le devis n’a aucune ligne.",
           "no_acting_user": "L’utilisateur qui a activé l’importation des commandes ne peut plus créer d’enregistrements. Enregistrez les paramètres pour prendre le relais, puis réessayez.",
-          "forbidden": "Il manque à l’utilisateur qui a activé l’importation des commandes une autorisation nécessaire à cette commande.",
+          "ambiguous_product": "Un produit correspond à plusieurs produits dans AlgaPSA. Liez-le dans l’association ci-dessous, puis réessayez.",
+          "unsupported_currency": "AlgaPSA ne prend pas en charge la devise de ce devis.",
+          "currency_conflict": "L’opportunité a déjà un devis accepté dans une autre devise.",
+          "settings_outdated": "Le tableau des tickets ou le type de service choisi dans les paramètres ne peut plus être utilisé. Choisissez-en un autre, puis réessayez.",
+          "quote_deleted": "Le devis importé pour cette commande a été supprimé dans AlgaPSA.",
+          "forbidden": "Il manque à l’utilisateur qui a activé l’importation des commandes une autorisation nécessaire à cette commande. Selon les paramètres, il peut s’agir de l’autorisation de créer des devis, des tickets ou des produits, ou de modifier des opportunités.",
           "refused": "AlgaPSA n’a pas pu accepter le devis.",
           "fetch_failed": "Le devis n’a pas pu être lu dans Salesbuildr.",
           "internal": "Un problème est survenu. Une nouvelle tentative aura lieu à la prochaine synchronisation.",

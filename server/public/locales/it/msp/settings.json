@@ -4681,7 +4681,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
+        "description": "Invia aziende, contatti, prodotti e giacenze a Salesbuildr, importa i suoi ordini e mantieni uguali le opportunità su entrambi i lati."
       },
       "marketplace": {
         "name": "Integrazioni marketplace",

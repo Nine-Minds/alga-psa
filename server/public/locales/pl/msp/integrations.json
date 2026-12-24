@@ -5334,6 +5334,7 @@
         },
         "issues": {
           "no_price": "Dziś nie obowiązuje żadna cena w domyślnej walucie, więc produkt nie jest oferowany.",
+          "no_price_yet": "Ten produkt dodało zamówienie i nie ma on jeszcze ceny w domyślnej walucie. Dopóki jej nie ustawisz, nic nie jest wysyłane do Salesbuildr.",
           "no_category": "Wybierz domyślną kategorię w Salesbuildr, aby można było utworzyć ten produkt.",
           "stage_unmapped": "Etap nie jest synchronizowany, ponieważ nie ma odpowiednika w ustawieniach.",
           "currency_mismatch": "Kwoty nie są synchronizowane, ponieważ waluty są różne.",
@@ -5432,6 +5433,18 @@
           "products": "Nie dodano produktów.",
           "opportunity": "Nie oznaczono szansy sprzedaży jako wygranej."
         },
+        "stepCodes": {
+          "quote_changed": "Oferta została zmieniona lub usunięta w AlgaPSA.",
+          "frequency_not_allowed": "Pozycja cykliczna ma inną częstotliwość rozliczania niż klient.",
+          "already_invoiced": "Oferta jest już na fakturze.",
+          "already_on_sales_order": "Produkty są już w zamówieniu sprzedaży.",
+          "lines_refused": "Wymagają numeru seryjnego, nie ma ich w magazynie lub nie można ich użyć jako materiałów. Dodaj je do zgłoszenia ręcznie.",
+          "opportunity_missing": "Została usunięta w AlgaPSA.",
+          "opportunity_closed": "Była już zamknięta w AlgaPSA.",
+          "close_gate_refused": "Odrzuciła to kontrola wygrywania szans sprzedaży.",
+          "failed": "Coś poszło nie tak.",
+          "not_attempted": "Wcześniejszy krok się nie powiódł."
+        },
         "codes": {
           "unknown_company": "Firma nie jest powiązana z klientem. Powiąż ją w mapowaniu poniżej i ponów próbę.",
           "unknown_product": "Produkt nie jest powiązany. Powiąż go w mapowaniu poniżej lub zezwól na nowe produkty i ponów próbę.",
@@ -5441,7 +5454,12 @@
           "recurring_free_text": "Pozycja cykliczna nie ma produktu. Przypisz jej produkt w Salesbuildr i ponów próbę.",
           "no_lines": "Oferta nie ma pozycji.",
           "no_acting_user": "Użytkownik, który włączył import zamówień, nie może już tworzyć rekordów. Zapisz ustawienia, aby przejąć tę rolę, i ponów próbę.",
-          "forbidden": "Użytkownik, który włączył import zamówień, nie ma uprawnienia potrzebnego do tego zamówienia.",
+          "ambiguous_product": "Produkt pasuje do więcej niż jednego produktu w AlgaPSA. Powiąż go w mapowaniu poniżej i ponów próbę.",
+          "unsupported_currency": "AlgaPSA nie obsługuje waluty tej oferty.",
+          "currency_conflict": "Szansa sprzedaży ma już zaakceptowaną ofertę w innej walucie.",
+          "settings_outdated": "Tablicy zgłoszeń lub typu usługi wybranego w ustawieniach nie można już używać. Wybierz inną pozycję i ponów próbę.",
+          "quote_deleted": "Oferta zaimportowana dla tego zamówienia została usunięta w AlgaPSA.",
+          "forbidden": "Użytkownik, który włączył import zamówień, nie ma uprawnienia potrzebnego do tego zamówienia. Zależnie od ustawień może to być uprawnienie do tworzenia ofert, zgłoszeń lub produktów albo do zmiany szans sprzedaży.",
           "refused": "AlgaPSA nie może przyjąć tej oferty.",
           "fetch_failed": "Nie udało się odczytać oferty z Salesbuildr.",
           "internal": "Coś poszło nie tak. Próba zostanie ponowiona przy następnej synchronizacji.",

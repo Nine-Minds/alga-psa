@@ -16,6 +16,9 @@ const REASONS: Partial<Record<SalesbuildrOrderCode, string>> = {
   unknown_term: 'A line has a billing term AlgaPSA does not know.',
   recurring_free_text: 'A recurring line is not a product from the catalog.',
   no_lines: 'The quote has no lines.',
+  ambiguous_product: 'A product fits more than one AlgaPSA product.',
+  unsupported_currency: 'AlgaPSA does not support the currency.',
+  currency_conflict: 'The opportunity has an accepted quote in another currency.',
 };
 
 function report(record: InboundRecord): { state: 'ok' | 'error'; error: string; externalIdentifier: string } {

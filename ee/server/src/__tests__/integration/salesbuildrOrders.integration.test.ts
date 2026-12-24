@@ -349,11 +349,11 @@ describe('ordered quotes', () => {
     core.orderQuote(odd.id);
     await run();
     expect(await orderOf(foreign.id)).toMatchObject({ status: 'attention', error: { code: 'unknown_company', detail: 'Looking Glass Ltd' } });
-    expect(await orderOf(odd.id)).toMatchObject({ status: 'attention', error: { code: 'unknown_product' } });
+    expect(await orderOf(odd.id)).toMatchObject({ status: 'attention', error: { code: 'unknown_product', detail: 'Vorpal sword' } });
     expect(await table('quotes').where({ client_id: client })).toEqual([]);
     await run();
     expect(core.syncStates.get('quote/quo-foreign')).toMatchObject({ state: 'error', error: expect.stringContaining('Looking Glass Ltd') });
-    expect(core.syncStates.get('quote/quo-odd')).toMatchObject({ state: 'error' });
+    expect(core.syncStates.get('quote/quo-odd')).toMatchObject({ state: 'error', error: 'AlgaPSA: A product is not linked to an AlgaPSA product. (Vorpal sword)' });
 
     const other = await addClient(`Glass ${id().slice(0, 8)}`);
     await run();
@@ -367,6 +367,122 @@ describe('ordered quotes', () => {
     expect((await call('getSalesbuildrStatus')).orders.attention).toBe(0);
     await run();
     expect(core.syncStates.get('quote/quo-foreign')).toMatchObject({ state: 'ok' });
+  });
+
+  it('explains every refusal of the import with a code, and keeps its English text to the log', async () => {
+    const { client, deal, quoteId } = await wonderland({ intake: { oneTimeProducts: 'ticket_materials', ticketBoardId: boardId } });
+    // Two services may share a SKU, so a product that matches it could be either.
+    const twins = `TWIN-${id().slice(0, 8)}`;
+    for (const name of ['Tweedledum', 'Tweedledee']) {
+      await table('service_catalog').where({ service_id: await addProduct(name, twins, 100) }).update({ item_kind: 'service' });
+    }
+    const refused = async (patch: Record<string, unknown> = {}) => {
+      const quote = core.seed('quote', { ...core.get('quote', quoteId), id: `quo-${id()}`, ...patch });
+      core.orderQuote(quote.id);
+      await run();
+      const { status, error } = await orderOf(quote.id);
+      return [status, error.code, error.detail];
+    };
+    h.denied.add('ticket:create');
+    expect(await refused()).toEqual(['attention', 'forbidden', null]);
+    h.denied.clear();
+    await table('boards').where({ board_id: boardId }).update({ is_inactive: true });
+    try {
+      expect(await refused()).toEqual(['attention', 'settings_outdated', null]);
+    } finally {
+      await table('boards').where({ board_id: boardId }).update({ is_inactive: false });
+    }
+    const twin = core.seed('product', { name: 'Tweedle rattle', mpn: twins, listed: true });
+    expect(await refused({ items: [{ productId: twin.id, quantity: 1, price: 9 }] })).toEqual(['attention', 'ambiguous_product', 'Tweedle rattle']);
+    expect(await refused({ tenantCurrency: 'ZZZ' })).toEqual(['attention', 'unsupported_currency', 'ZZZ']);
+    expect(await table('quotes').where({ client_id: client })).toEqual([]);
+    expect(await opportunity(deal)).toMatchObject({ status: 'open' });
+  });
+
+  it('imports an order whose deal a close gate keeps open, and says why', async () => {
+    const { deal, quoteId } = await wonderland();
+    h.gate = 'Waiting for the signed teapot order.';
+    core.orderQuote(quoteId);
+    await run();
+    expect(await orderOf(quoteId)).toMatchObject({
+      status: 'imported', result: { contract_id: expect.any(String), not_done: [{ step: 'opportunity', code: 'close_gate_refused', reason: 'Waiting for the signed teapot order.' }] },
+    });
+    expect(await opportunity(deal)).toMatchObject({ status: 'open' });
+  });
+
+  it.each([true, false])('wins a deal with the contract and the amounts of its order when both arrive together (win setting: %s)', async (winOpportunity) => {
+    const { deal, quoteId } = await wonderland({ intake: { winOpportunity } });
+    core.orderQuote(quoteId);
+    changeRemote(deal, { statusId: 'won' });
+    await run();
+    const { result, status } = await orderOf(quoteId);
+    expect(status).toBe('imported');
+    const won = await opportunity(deal);
+    expect(won).toMatchObject({ status: 'won', converted_contract_id: result.contract_id, mrr_cents: 9000, hardware_cents: 54000, nrr_cents: 35000 });
+    // Set to win its deal, the order goes first and has made the contract by then.
+    const contract = await table('contracts').where({ contract_id: result.contract_id }).first('created_at');
+    expect(new Date(won.won_at).getTime() >= new Date(contract.created_at).getTime()).toBe(winOpportunity);
+    await run();
+    expect((await link('opportunity', deal)).metadata.conflict?.items ?? []).not.toContain('progress');
+  });
+
+  it('gives the contract to a deal that Salesbuildr won in an earlier run', async () => {
+    const { deal, quoteId } = await wonderland();
+    changeRemote(deal, { statusId: 'won' });
+    await run();
+    expect(await opportunity(deal)).toMatchObject({ status: 'won', converted_contract_id: null });
+    core.orderQuote(quoteId);
+    await run();
+    const { result } = await orderOf(quoteId);
+    expect(result).toMatchObject({ contract_id: expect.any(String), not_done: [] });
+    expect(await opportunity(deal)).toMatchObject({ converted_contract_id: result.contract_id, mrr_cents: 9000 });
+  });
+
+  it('gives the contract to a deal that Salesbuildr wins after the order was imported', async () => {
+    const { deal, quoteId } = await wonderland({ intake: { winOpportunity: false } });
+    core.orderQuote(quoteId);
+    await run();
+    const { result } = await orderOf(quoteId);
+    expect(await opportunity(deal)).toMatchObject({ status: 'open', converted_contract_id: null });
+    await run();
+    changeRemote(deal, { statusId: 'won' });
+    await run();
+    expect(await opportunity(deal)).toMatchObject({ status: 'won', converted_contract_id: result.contract_id });
+  });
+
+  it('creates a product once, links it, and leaves Salesbuildr\'s own product on sale', async () => {
+    const { quoteId } = await wonderland({ intake: { createMissingProducts: true, productServiceTypeId: serviceTypeId } });
+    const name = `Cheshire grin ${id().slice(0, 8)}`;
+    // No part number: only the link can tell that it is the same product.
+    const grin = core.seed('product', { name, listed: true, price: 9 });
+    const orderGrin = async () => {
+      const quote = core.seed('quote', {
+        ...core.get('quote', quoteId), id: `quo-${id()}`, opportunityId: null,
+        items: [{ name: 'Delivery', price: 5, quantity: 1 }, { productId: grin.id, quantity: 1, price: 9 }],
+      });
+      core.orderQuote(quote.id);
+      await run();
+      return orderOf(quote.id);
+    };
+    const products = () => table('service_catalog').where({ service_name: name });
+    expect(await orderGrin()).toMatchObject({ status: 'imported', result: { products_created: 1 } });
+    const [created] = await products();
+    expect(await link('service', created.service_id)).toMatchObject({ external_entity_id: grin.id, metadata: { matchSource: 'order', externalName: name } });
+    expect(await orderGrin()).toMatchObject({ status: 'imported', result: { products_created: 0 } });
+    expect(await link('service', created.service_id)).toMatchObject({ sync_status: 'error', metadata: { issue: 'no_price_yet' } });
+    expect(core.records.product.get(grin.id)).toMatchObject({ listed: true, price: 9 });
+
+    // Excluded means that it is not sent; an order still finds it.
+    await call('decideSalesbuildrRecord', { entity: 'service', algaId: created.service_id, decision: { type: 'exclude' } });
+    expect(await orderGrin()).toMatchObject({ status: 'imported', result: { products_created: 0 } });
+    expect(await products()).toHaveLength(1);
+
+    // Once it has a price it is kept up to date like any other linked product.
+    await table('service_prices').insert({ tenant, service_id: created.service_id, currency_code: 'USD', rate: 1200, effective_date: '1970-01-01', display_order: 0 });
+    await call('decideSalesbuildrRecord', { entity: 'service', algaId: created.service_id, decision: { type: 'link', externalId: grin.id } });
+    await run();
+    expect(core.records.product.get(grin.id)).toMatchObject({ listed: true, price: 12, externalIdentifier: `alga-${created.service_id}` });
+    expect([...core.records.product.values()].filter((product) => product.name === name)).toHaveLength(1);
   });
 
   it('holds orders when their owner has left, until another admin saves the settings', async () => {

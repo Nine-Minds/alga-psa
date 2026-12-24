@@ -281,14 +281,15 @@ describe('order import', () => {
     const order = { number: 'Q-1', title: 'Tea set', company: 'Wonderland', link: 'https://acme.salesbuildr.com/q/1', receivedAt: 'T0', processedAt: 'T1', error: null, result: null };
     h.listSalesbuildrOrders.mockResolvedValue(ok({ total: 2, rows: [
       { ...order, externalId: 'quo_1', status: 'imported', result: {
-        quote_id: 'q1', quote_number: 'Q-0100', so_id: 'so1', so_number: 'SO-7', open_lines: 2, not_done: [{ step: 'opportunity', code: 'close_gate_refused', reason: 'No evidence.' }], warnings: ['total_mismatch'],
+        quote_id: 'q1', quote_number: 'Q-0100', so_id: 'so1', so_number: 'SO-7', open_lines: 2, warnings: ['total_mismatch'],
+        not_done: [{ step: 'opportunity', code: 'close_gate_refused', reason: 'No evidence.' }, { step: 'contract', code: 'frequency_not_allowed', reason: null }],
       } },
       { ...order, externalId: 'quo_2', number: 'Q-2', status: 'attention', error: { code: 'unknown_product', detail: 'Vorpal sword', at: 'T' } },
     ] }));
     render(<SalesbuildrIntegrationSettings />);
     expect((await screen.findByText('Quote Q-0100')).getAttribute('href')).toBe('/msp/billing?tab=quotes&quoteId=q1');
     expect(screen.getByText('Last imported: Q-1 · Tea set (T1 Europe/Berlin)')).toBeTruthy();
-    for (const text of ['Sales order SO-7', 'Lines that are only on the quote: 2.', 'The opportunity was not marked as won. No evidence.', 'The totals in Salesbuildr and AlgaPSA differ. Check the quote.']) expect(screen.getByText(text)).toBeTruthy();
+    for (const text of ['Sales order SO-7', 'Lines that are only on the quote: 2.', 'The opportunity was not marked as won. No evidence.', 'The contract was not created. A recurring line has another billing frequency than the client.', 'The totals in Salesbuildr and AlgaPSA differ. Check the quote.']) expect(screen.getByText(text)).toBeTruthy();
     expect(byId('salesbuildr-order-problem-quo_2').textContent).toMatch(/A product is not linked\..*\(Vorpal sword\)/);
     expect(byId('salesbuildr-order-retry-quo_1')).toBeNull();
     fireEvent.click(byId('salesbuildr-order-retry-quo_2'));
