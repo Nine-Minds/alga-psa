@@ -28,7 +28,7 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
   const namedLabel = /^ticket(?:\s*:|\s+number\b\.?\s*|\s+no\b\.?\s*)/i;
   const bareTicket = /^ticket\s+(.+)$/i;
   let payload = normalized;
-  let label: 'hash' | 'ticket-hash' | 'named' | 'bare-numeric' | 'none' = 'none';
+  let label: 'hash' | 'ticket-hash' | 'named' | 'bare-numeric' | 'literal-ticket-number' | 'none' = 'none';
 
   // The branches are exclusive: consume no more than one leading label.
   if (ticketHash.test(normalized)) {
@@ -43,13 +43,16 @@ export function parseTicketSearchQuery(rawQuery: string): TicketSearchQuery {
     const namedPayload = normalized.replace(namedLabel, '');
     if (/^ticket\s+(?:no|number)[\s-]+\d/i.test(normalized) && !/^[\s-]*#/i.test(namedPayload)) {
       payload = normalized;
+      label = 'literal-ticket-number';
     } else {
       label = 'named';
       payload = namedPayload;
     }
   } else if (bareTicket.test(normalized)) {
     const barePayload = normalized.replace(/^ticket\s+/i, '');
-    if (/^\d[\d\s-]*$/.test(barePayload) && compactTicketReference(barePayload).length < 11) {
+    // A full year and serial after TICKET can spell a literal TICKET identifier.
+    const isYearAndSerial = /^(?:19|20)\d{2}\d{7,}$/.test(compactTicketReference(barePayload));
+    if (/^\d[\d\s-]*$/.test(barePayload) && !isYearAndSerial) {
       label = 'bare-numeric';
       payload = barePayload;
     }

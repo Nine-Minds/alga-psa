@@ -402,6 +402,31 @@ describe('buildTicketSearchPredicate', () => {
     }
   });
 
+  it.each([
+    ['TICKET-NO-2026-0002826', 'NO-2026-0002826', 'TICKET NO-2026-0002826'],
+    ['TICKET-NUMBER-2026-0002826', 'NUMBER-2026-0002826', 'TICKET NUMBER-2026-0002826'],
+  ])('does not fall back from literal %s to stripped lookalike', (literal, lookalike, query) => {
+    const literalRow = { id: 'literal', title: 'Unrelated printer', ticket_number: literal, status_name: 'Waiting', priority_name: 'Low' };
+    const lookalikeRow = { id: 'lookalike', title: 'Unrelated VPN', ticket_number: lookalike, status_name: 'Escalated', priority_name: 'Urgent' };
+    expect([lookalikeRow].filter(buildTicketSearchPredicate(query, [lookalikeRow])).map(({ id }) => id)).toEqual([]);
+    expect([lookalikeRow, literalRow].filter(buildTicketSearchPredicate(query, [lookalikeRow, literalRow])).map(({ id }) => id)).toEqual(['literal']);
+  });
+
+  it('keeps long bare numeric references incremental and hash-marked references exact', () => {
+    const longNumber = '12345678901';
+    const rows = [
+      { id: 'long', title: 'Unrelated printer', ticket_number: 'ABC12345678901', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'extended', title: 'Unrelated VPN', ticket_number: 'ABC123456789012', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    for (const digits of [longNumber, '123 456 789 01', '123-456-789-01']) {
+      for (const query of [digits, `Ticket ${digits}`]) {
+        expect(rows.filter(buildTicketSearchPredicate(query, rows)).map(({ id }) => id)).toEqual(['long', 'extended']);
+      }
+      const hashQuery = `Ticket #${digits}`;
+      expect(rows.filter(buildTicketSearchPredicate(hashQuery, rows)).map(({ id }) => id)).toEqual([]);
+    }
+  });
+
   it('rejects longer-only ALGAX numeric lookalikes by row identity', () => {
     const rows = [{ id: 'long', title: 'Different subject', ticket_number: 'ALGAX1234', status_name: 'Waiting', priority_name: 'Low' }];
     expect(rows.filter(buildTicketSearchPredicate('ALGAX123', rows)).map(({ id }) => id)).toEqual([]);
