@@ -59,6 +59,7 @@ import { TimeLoggedSummary } from './TimeLoggedSummary';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
 import { resolveTicketCallPhoneWithSource } from './ticketCallPhone';
 import { formatTicketLocationDisplay } from '../../../lib/formatTicketLocation';
+import { TicketContactGroupField } from '../TicketContactGroupField';
 import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
@@ -225,6 +226,8 @@ export interface TicketBentoLayoutProps {
   onChangeClient?: (clientId: string) => void;
   /** Saves the ticket's location. Enables the inline location picker on the tile. */
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. The picker renders itself away while
    * the client holds a single profile (decision D6), so wiring this is safe on
@@ -311,7 +314,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // Screen-declared frozen fields only: live-collaboration conflicts reach BentoHero (liveFrozenFields), never these gates.
   const frozenFieldSet = React.useMemo(() => new Set(resolveTicketFrozenFields(dataSource.screen)), [dataSource.screen]);
   const { getUserAvatarUrlsBatchAction, getTeamAvatarUrlsBatchAction } = dataSource.avatars;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
   const ticketId = ticket.ticket_id ?? '';
   // Guards against re-entrant add/remove churn on rapid multi-select changes.
@@ -750,6 +753,18 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                   callIntent={ticketId ? { ticketId } : undefined}
                 />
               </div>
+            ) : null}
+            {props.onChangeContactGroup ? (
+              <TicketContactGroupField
+                id={`${id}-contact-group`}
+                clientId={ticket.client_id}
+                boardId={ticket.board_id}
+                value={ticket.contact_group_id}
+                valueName={ticket.contact_group_name}
+                onChange={props.onChangeContactGroup}
+                loadOptions={listTicketContactGroupOptions}
+                disabled={screenReadOnly || frozenFieldSet.has('contact_group_id')}
+              />
             ) : null}
             {props.client ? (
               <div className="pt-1 border-t border-[rgb(var(--color-border-100))]">

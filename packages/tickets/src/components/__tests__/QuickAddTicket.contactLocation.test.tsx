@@ -64,6 +64,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: vi.fn().mockResolvedValue([
     { location_id: 'warehouse', location_name: 'Warehouse', is_default: false, is_active: true },

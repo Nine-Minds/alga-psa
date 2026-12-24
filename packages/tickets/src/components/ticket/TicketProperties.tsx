@@ -33,6 +33,7 @@ import type { PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { getUserTimeZone } from '@alga-psa/core';
 import { formatTicketDateTime } from '../../lib/ticketDateTimeFormat';
 import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
+import { TicketContactGroupField } from './TicketContactGroupField';
 import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
@@ -93,6 +94,8 @@ interface TicketPropertiesProps {
   onChangeContact: (contactId: string | null) => void;
   onChangeClient: (clientId: string) => void;
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. Rendered only when the client holds
    * more than one profile (decision D6) and never required (decision D3).
@@ -177,6 +180,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   onChangeContact,
   onChangeClient,
   onChangeLocation,
+  onChangeContactGroup,
   onChangeBillingProfile,
   onClientFilterStateChange,
   onClientTypeFilterChange,
@@ -218,7 +222,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const { getTeamAvatarUrlsBatchAction, getContactAvatarUrlAction, getUserAvatarUrlsBatchAction } = dataSource.avatars;
   const { getUserContactId, getTicketingDisplaySettings } = dataSource.viewer;
   // These read 'en-US' outright, so they stayed American in every locale.
@@ -997,6 +1001,19 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 />
               ) : null}
             </div>
+          )}
+          {client && onChangeContactGroup && (
+            <TicketContactGroupField
+              id={`${id}-contact-group`}
+              clientId={ticket.client_id}
+              boardId={ticket.board_id}
+              value={ticket.contact_group_id}
+              valueName={ticket.contact_group_name}
+              onChange={onChangeContactGroup}
+              loadOptions={listTicketContactGroupOptions}
+              disabled={isFieldFrozen('contact_group_id')}
+              className={getFieldContainerClassName('contact_group_id')}
+            />
           )}
           {/*
             Billing profile (F047). Renders nothing while the client has a

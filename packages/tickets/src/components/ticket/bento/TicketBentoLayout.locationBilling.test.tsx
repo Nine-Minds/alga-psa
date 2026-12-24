@@ -85,6 +85,9 @@ vi.mock('@alga-psa/teams/actions', () => ({
 
 vi.mock('../../../actions/clientLookupActions', () => ({
   getClientBillingProfiles: vi.fn().mockResolvedValue([]),
+  listTicketContactGroupOptions: async () => [
+    { group_id: 'group-1', name: 'Approvers', member_count: 3, portal_blocked_count: 0 },
+  ],
   searchClientsForPicker: vi.fn(),
 }));
 
@@ -280,6 +283,35 @@ describe('TicketBentoLayout location row', () => {
     fireEvent.click(screen.getByTestId('bento-location-save'));
 
     expect(onChangeLocation).not.toHaveBeenCalled();
+  });
+});
+
+describe('TicketBentoLayout contact group', () => {
+  it('sits next to the requester, whose name and email stay, and saves the choice', async () => {
+    const onChangeContactGroup = vi.fn();
+    render(
+      <TicketBentoLayout
+        {...baseProps({
+          ticket: { ...(baseProps().ticket as any), contact_group_id: 'group-1', contact_group_name: 'Approvers' },
+          contactInfo: { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', email: 'dorothy@example.com' } as any,
+          onChangeContactGroup,
+        })}
+      />,
+    );
+
+    expect(screen.getByText('dorothy@example.com')).toBeInTheDocument();
+    expect(document.getElementById('bento-contact-open')).toHaveTextContent('Dorothy Gale');
+    const select = document.getElementById('bento-contact-group') as HTMLSelectElement;
+    expect(select.value).toBe('group-1');
+    fireEvent.change(select, { target: { value: 'none' } });
+    expect(onChangeContactGroup).toHaveBeenCalledWith(null);
+  });
+
+  it('stays out of the tile when the screen has no contact groups', () => {
+    render(
+      <TicketBentoLayout {...baseProps({ ticket: { ...(baseProps().ticket as any), contact_group_id: 'group-1' } })} />,
+    );
+    expect(document.getElementById('bento-contact-group')).toBeNull();
   });
 });
 

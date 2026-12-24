@@ -146,6 +146,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getClientLocations: lazy(clientLookupActionsModule, 'getClientLocations'),
     getClientBillingProfiles: lazy(clientLookupActionsModule, 'getClientBillingProfiles'),
     getContactEffectiveLocation: lazy(clientLookupActionsModule, 'getContactEffectiveLocation'),
+    listTicketContactGroupOptions: lazy(clientLookupActionsModule, 'listTicketContactGroupOptions'),
     searchClientsForPicker: lazy(clientLookupActionsModule, 'searchClientsForPicker'),
   }),
 

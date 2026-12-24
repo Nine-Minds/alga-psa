@@ -36,8 +36,8 @@ describe('native ticket data source contract', () => {
     expect('boundTicketId' in nativeTicketDataSource).toBe(false);
   });
 
-  it('declares 37 capabilities and the eighteen method groups, every method a function', () => {
-    expect(Object.keys(NATIVE_TICKET_CAPABILITIES)).toHaveLength(37);
+  it('declares 38 capabilities and the eighteen method groups, every method a function', () => {
+    expect(Object.keys(NATIVE_TICKET_CAPABILITIES)).toHaveLength(38);
     expect(Object.keys(NO_TICKET_CAPABILITIES)).toEqual(Object.keys(NATIVE_TICKET_CAPABILITIES));
     let methods = 0;
     for (const group of METHOD_GROUPS) {
@@ -48,7 +48,7 @@ describe('native ticket data source contract', () => {
         methods += 1;
       }
     }
-    expect(methods).toBe(111);
+    expect(methods).toBe(112);
   });
 
   it('forwards arguments and results unchanged, resolving the action at call time', async () => {

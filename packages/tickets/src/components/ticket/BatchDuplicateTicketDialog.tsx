@@ -597,6 +597,12 @@ export default function BatchDuplicateTicketDialog({
             <dl id={`${idPrefix}-review-summary`} className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 text-sm">
               <dt className="text-gray-500">{t('batchDuplicate.summary.client', 'Client')}</dt>
               <dd>{source.client.name}</dd>
+              {source.contact_group && (
+                <>
+                  <dt className="text-[rgb(var(--color-text-500))]">{t('fields.contactGroup', 'Contact group')}</dt>
+                  <dd>{source.contact_group.name}</dd>
+                </>
+              )}
               <dt className="text-gray-500">{t('batchDuplicate.summary.board', 'Board')}</dt>
               <dd>{resolvedName(source.board_id, source.board_name)}</dd>
               {source.category_id && (

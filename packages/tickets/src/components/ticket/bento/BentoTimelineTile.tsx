@@ -210,6 +210,7 @@ const TIMELINE_FIELD_LABELS: Record<string, string> = {
   client: 'client',
   contact_name: 'contact',
   contact: 'contact',
+  contact_group: 'contact group',
   due_date: 'due date',
   response_state: 'response state',
   closed_at: 'closed date',
