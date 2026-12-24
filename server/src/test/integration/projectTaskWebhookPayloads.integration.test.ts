@@ -16,9 +16,9 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { withTransaction } from '@alga-psa/db';
-import { EventSchemas } from '@alga-psa/event-schemas';
+import { buildWorkflowPayload, EventSchemas } from '@alga-psa/event-schemas';
 import { resetCoManagedWorkspaceCache } from '@alga-psa/co-managed/coManagedWorkspace';
-import { deleteProjectTasks } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { createProjectTask, deleteProjectTasks, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { buildProjectTaskWebhookPayload } from '@/lib/eventBus/subscribers/webhook/webhookProjectPayload';
 import {
   createTaskCommentWithDb,
@@ -32,9 +32,10 @@ describe('project task webhook payloads from real writes', () => {
   let db: Knex;
   let world: ProjectTaskEventWorld;
 
-  /** The body for the last event of this type, after the event passed the bus schema. */
+  /** The body for the last event of this type, after the publisher filled it in and it passed the bus schema. */
   const deliver = (eventType: string) => {
-    const { payload } = events.filter((event) => event.eventType === eventType).at(-1)!;
+    const event = events.filter((candidate) => candidate.eventType === eventType).at(-1)!;
+    const payload = event.ctx ? buildWorkflowPayload(event.payload, event.ctx) : event.payload;
     const parsed = (EventSchemas as any)[eventType].parse({ id: world.tenant, timestamp: new Date().toISOString(), eventType, payload });
     return buildProjectTaskWebhookPayload(parsed, db);
   };
@@ -54,6 +55,25 @@ describe('project task webhook payloads from real writes', () => {
       task_id: taskId, project_id: world.projectId, task_name: 'Paint the roses', phase_id: world.phaseA, status_name: 'Done', is_closed: true,
       assigned_to: world.bob, assigned_to_name: 'Bob Hatter', client_id: world.clientId, estimated_hours: 90,
     });
+  });
+
+  it('describes a task as each change left it, however soon it follows the one before', async () => {
+    const actor = { userId: world.alice };
+    const task = await withTransaction(db, (trx) => createProjectTask(trx, world.tenant, actor, {
+      phaseId: world.phaseA, data: { task_name: 'Old', project_status_mapping_id: world.todo },
+    }));
+    expect(await deliver('PROJECT_TASK_CREATED')).toMatchObject({ task_name: 'Old', status_name: 'To Do', assigned_to: null });
+    await createTaskCommentWithDb(db, world.tenant, world.user as any, { taskId: task.task_id, note: note('Nearly there') });
+    expect(await deliver('PROJECT_TASK_COMMENT_CREATED')).toMatchObject({ status_name: 'To Do' });
+
+    await withTransaction(db, (trx) => updateProjectTask(trx, world.tenant, actor, {
+      taskId: task.task_id, patch: { task_name: 'New', assigned_to: world.bob, project_status_mapping_id: world.done },
+    }));
+    for (const eventType of ['PROJECT_TASK_UPDATED', 'PROJECT_TASK_ASSIGNED', 'PROJECT_TASK_STATUS_CHANGED', 'PROJECT_TASK_COMPLETED']) {
+      expect(await deliver(eventType), eventType).toMatchObject({
+        task_name: 'New', status_name: 'Done', is_closed: true, assigned_to: world.bob, assigned_to_name: 'Bob Hatter',
+      });
+    }
   });
 
   it('delivers a comment, its edit and its deletion', async () => {

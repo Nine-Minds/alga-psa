@@ -111,7 +111,6 @@ export type ProjectTaskWebhookPayload = {
 type ProjectWebhookRow = Omit<ProjectWebhookPayload, 'url' | 'changes' | 'phases' | 'task_counts'>;
 type ProjectTaskWebhookRow = Omit<ProjectTaskWebhookPayload, 'url' | 'tags' | 'changes' | 'comment' | 'comment_id'>;
 type CachedProjectWebhookPayload = Omit<ProjectWebhookPayload, 'changes' | 'phases' | 'task_counts'>;
-type CachedProjectTaskWebhookPayload = Omit<ProjectTaskWebhookPayload, 'changes'>;
 
 export type ProjectWebhookSourceEvent = {
   eventType: ProjectWebhookInternalEvent;
@@ -134,11 +133,6 @@ export type ProjectWebhookSourceEvent = {
 const projectWebhookCache = new Map<
   string,
   { value: CachedProjectWebhookPayload; expiresAt: number }
->();
-
-const projectTaskWebhookCache = new Map<
-  string,
-  { value: CachedProjectTaskWebhookPayload; expiresAt: number }
 >();
 
 export async function buildProjectWebhookPayload(
@@ -188,7 +182,6 @@ export async function buildProjectTaskWebhookPayload(
   }
 
   if (internalEvent.eventType === 'PROJECT_TASK_DELETED') {
-    projectTaskWebhookCache.delete(`${tenantId}:${taskId}`);
     return deletedTaskPayload(internalEvent.payload.projectId, taskId, internalEvent.payload.task);
   }
 
@@ -198,13 +191,14 @@ export async function buildProjectTaskWebhookPayload(
     return null;
   }
 
+  // Read for every event: a row kept from an earlier one would describe the task as it was before this change.
   const payload: ProjectTaskWebhookPayload = {
-    ...(await getCachedProjectTaskWebhookPayload(knex, tenantId, taskId)),
+    ...(await fetchProjectTaskWebhookPayload(knex, tenantId, taskId)),
     ...(comment ? { comment_id: comment.comment_id, comment } : {}),
   };
 
   if (internalEvent.eventType === 'PROJECT_TASK_UNASSIGNED') {
-    // The cached row can predate the event.
+    // The task can have a new assignee by the time this is delivered.
     payload.assigned_to = null;
     payload.assigned_to_name = null;
     payload.previous_assigned_to = (internalEvent.payload.previousAssignedToId as string | undefined) ?? null;
@@ -224,9 +218,9 @@ export async function buildProjectTaskWebhookPayload(
     payload.changes = changes;
 
     // F008 tag mutations emit PROJECT_TASK_UPDATED with changes.tags carrying
-    // the authoritative post-change tag set. The cached `tags` snapshot can be
-    // up to PROJECT_WEBHOOK_CACHE_TTL_MS stale, so reconcile the body with the
-    // diff to avoid a payload that contradicts its own changes.tags.new.
+    // the authoritative post-change tag set. They can be published before the
+    // tag write commits, so reconcile the body with the diff to avoid a
+    // payload that contradicts its own changes.tags.new.
     const newTags = changes.tags?.new;
     if (Array.isArray(newTags) && newTags.every((tag) => typeof tag === 'string')) {
       payload.tags = newTags as string[];
@@ -319,7 +313,6 @@ async function buildCommentPayload(
 
 export function clearProjectWebhookPayloadCache(): void {
   projectWebhookCache.clear();
-  projectTaskWebhookCache.clear();
 }
 
 async function getCachedProjectWebhookPayload(
@@ -329,16 +322,6 @@ async function getCachedProjectWebhookPayload(
 ): Promise<CachedProjectWebhookPayload> {
   return getCached(projectWebhookCache, `${tenantId}:${projectId}`, () =>
     fetchProjectWebhookPayload(knex, tenantId, projectId)
-  );
-}
-
-async function getCachedProjectTaskWebhookPayload(
-  knex: Knex,
-  tenantId: string,
-  taskId: string
-): Promise<CachedProjectTaskWebhookPayload> {
-  return getCached(projectTaskWebhookCache, `${tenantId}:${taskId}`, () =>
-    fetchProjectTaskWebhookPayload(knex, tenantId, taskId)
   );
 }
 
@@ -408,7 +391,7 @@ async function fetchProjectTaskWebhookPayload(
   knex: Knex,
   tenantId: string,
   taskId: string
-): Promise<CachedProjectTaskWebhookPayload> {
+): Promise<ProjectTaskWebhookPayload> {
   const [task, tags] = await Promise.all([
     fetchProjectTaskWebhookRow(knex, tenantId, taskId),
     fetchProjectTaskTags(knex, tenantId, taskId),

@@ -401,10 +401,9 @@ describe('webhookProjectPayload', () => {
     });
   });
 
-  it('describes a deleted task from the event, without reading the row, and drops its cached copy', async () => {
+  it('describes a deleted task from the event, without reading the row', async () => {
     tagMappingState.getByEntityMock.mockResolvedValue([]);
     const { knex, calls } = createFakeKnex();
-    await buildProjectTaskWebhookPayload(TASK_EVENT, knex);
 
     const payload = await buildProjectTaskWebhookPayload(
       {
@@ -427,12 +426,10 @@ describe('webhookProjectPayload', () => {
       project_id: PROJECT_ID, task_id: TASK_ID, task_name: 'Draft plan', status_name: 'Done', is_closed: true, assigned_to_name: 'Alice Agent',
       due_date: '2026-05-20T00:00:00.000Z', url: `https://psa.example.test/msp/projects/${PROJECT_ID}`,
     });
-    expect(calls.tasks).toBe(1);
-    await buildProjectTaskWebhookPayload(TASK_EVENT, knex);
-    expect(calls.tasks).toBe(2);
+    expect(calls.tasks).toBe(0);
   });
 
-  it('names who lost an unassigned task, whatever the cached row says', async () => {
+  it('names who lost an unassigned task, whatever the row says now', async () => {
     tagMappingState.getByEntityMock.mockResolvedValue([]);
     const { knex } = createFakeKnex();
 
