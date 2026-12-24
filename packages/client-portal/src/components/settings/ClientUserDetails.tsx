@@ -474,7 +474,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                   disabled={!selectedRoleId}
                   size="sm"
                 >
-                  {tProfile('clientSettings.users.assignRole', 'Assign Role')}
+                  {tProfile('clientSettings.users.assignRole', 'Assign role')}
                 </Button>
               </div>
             </div>
@@ -495,7 +495,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
                 className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
               >
-                <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset User Password')}</span>
+                <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset user password')}</span>
                 {isAdminPasswordExpanded ? (
                   <ChevronUp className="h-5 w-5 text-gray-500" />
                 ) : (
@@ -533,7 +533,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                     </div>
                   </div>
                   <Button id='reset-password-btn' type="submit" variant="default">
-                    {tProfile('clientSettings.users.resetPassword', 'Reset User Password')}
+                    {tProfile('clientSettings.users.resetPassword', 'Reset user password')}
                   </Button>
                 </form>
               </CardContent>

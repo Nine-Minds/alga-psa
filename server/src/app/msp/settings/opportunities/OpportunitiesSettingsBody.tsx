@@ -222,7 +222,7 @@ export default function OpportunitiesSettingsBody() {
   const tabs: TabContent[] = [
     {
       id: 'stages-and-steps',
-      label: t('opportunities.settings.tabs.stagesAndSteps', 'Stages and Steps'),
+      label: t('opportunities.settings.tabs.stagesAndSteps', 'Stages and steps'),
       content: (
         <div className="space-y-6">
           <SettingsCard
@@ -371,7 +371,7 @@ export default function OpportunitiesSettingsBody() {
     },
     {
       id: 'opportunity-numbering',
-      label: t('opportunities.settings.tabs.numbering', 'Opportunity Numbering'),
+      label: t('opportunities.settings.tabs.numbering', 'Opportunity numbering'),
       content: <NumberingSettings entityType="OPPORTUNITY" />,
     },
   ];
@@ -379,7 +379,7 @@ export default function OpportunitiesSettingsBody() {
   if (voiceAvailable && voice) {
     tabs.push({
       id: 'email-drafting',
-      label: t('opportunities.settings.tabs.drafting', 'Email Drafting'),
+      label: t('opportunities.settings.tabs.drafting', 'Email drafting'),
       content: (
         <div className="space-y-6">
           <SettingsCard

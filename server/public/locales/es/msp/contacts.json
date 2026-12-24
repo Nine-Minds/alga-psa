@@ -303,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Números de teléfono",
-    "description": "Editor de números de teléfono con gestión de tipos, validación, valores predeterminados y compatibilidad con extensiones",
+    "description": "Añada uno o más números de teléfono y elija exactamente uno predeterminado.",
     "actions": {
       "addPhone": "Añadir teléfono"
     },
@@ -354,7 +354,7 @@
     "boardCount_one": "{{count}} tablero",
     "boardCount_other": "{{count}} tableros",
     "title": "Acceso al portal",
-    "description": "Gestión del acceso al portal del cliente para un contacto, incluidas invitaciones y actualizaciones de roles",
+    "description": "Gestione el acceso al portal del cliente y los permisos de este contacto",
     "loadingDescription": "Cargando información del portal...",
     "information": "Los correos de invitación se enviarán desde el sistema de correo electrónico de su organización. Las respuestas se enviarán a la dirección de correo electrónico predeterminada de la ubicación del cliente.",
     "activeAccess": "Acceso al portal activo",

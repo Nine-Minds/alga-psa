@@ -319,9 +319,9 @@
       "stepTemplatesSaved": "Steps saved",
       "stepTemplatesStageHelp": "Steps offered when an opportunity plans this stage.",
       "tabs": {
-        "drafting": "Email Drafting",
-        "numbering": "Opportunity Numbering",
-        "stagesAndSteps": "Stages and Steps",
+        "drafting": "Email drafting",
+        "numbering": "Opportunity numbering",
+        "stagesAndSteps": "Stages and steps",
         "suggestions": "Suggestions"
       },
       "tmThreshold": "T&M conversion threshold (monthly)",

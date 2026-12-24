@@ -112,20 +112,20 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
            asset.mobile_device?.model ||
            asset.printer?.model ||
            asset.network_device?.device_type ||
-           t('assetInfoPanel.values.unknownModel', { defaultValue: 'Unknown Model' });
+           t('assetInfoPanel.values.unknownModel', { defaultValue: 'Unknown model' });
   };
 
   return (
     <Card className="bg-white">
       <CardHeader>
-        <CardTitle>{t('assetInfoPanel.title', { defaultValue: 'Asset Info & Lifecycle' })}</CardTitle>
+        <CardTitle>{t('assetInfoPanel.title', { defaultValue: 'Asset info & lifecycle' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-2">
           <InfoRow 
             label={t('assetInfoPanel.fields.client', { defaultValue: 'Client' })}
             value={asset.client?.client_name || t('assetInfoPanel.values.unknownClient', {
-              defaultValue: 'Unknown Client'
+              defaultValue: 'Unknown client'
             })}
             onClick={handleOpenClientDrawer}
             copyLabel={t('assetInfoPanel.actions.copy', { defaultValue: 'Copy' })}
@@ -150,7 +150,7 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
             copiedLabel={t('assetInfoPanel.actions.copied', { defaultValue: 'Copied' })}
           />
           <InfoRow 
-            label={t('assetInfoPanel.fields.serialNumber', { defaultValue: 'Serial Number' })}
+            label={t('assetInfoPanel.fields.serialNumber', { defaultValue: 'Serial number' })}
             value={asset.serial_number || t('common.states.na', { defaultValue: 'N/A' })}
             copyable={!!asset.serial_number}
             copyId="serial-number"
@@ -158,7 +158,7 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
             copiedLabel={t('assetInfoPanel.actions.copied', { defaultValue: 'Copied' })}
           />
           <InfoRow 
-            label={t('assetInfoPanel.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
+            label={t('assetInfoPanel.fields.purchaseDate', { defaultValue: 'Purchase date' })}
             value={asset.purchase_date
               ? formatDateOnly(new Date(asset.purchase_date))
               : t('common.states.na', { defaultValue: 'N/A' })}
@@ -166,7 +166,7 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
             copiedLabel={t('assetInfoPanel.actions.copied', { defaultValue: 'Copied' })}
           />
           <InfoRow 
-            label={t('assetInfoPanel.fields.warrantyEnd', { defaultValue: 'Warranty End' })}
+            label={t('assetInfoPanel.fields.warrantyEnd', { defaultValue: 'Warranty end' })}
             value={asset.warranty_end_date
               ? formatDateOnly(new Date(asset.warranty_end_date))
               : t('common.states.na', { defaultValue: 'N/A' })}

@@ -95,7 +95,7 @@ export const ACCEPTABLE_AREAS = {
     'marketing_engagements', 'marketing_sequences', 'marketing_sequence_steps', 'marketing_sequence_enrollments',
     'marketing_sequence_sends', 'marketing_suppressions', 'social_posts', 'social_post_targets'] },
   call_records: { label: 'Phone call and chat records', tables: ['telephony_call_records', 'telephony_call_artifacts', 'telephony_chat_records'] },
-  assistant_chats: { label: 'AI assistant conversations', tables: ['chats', 'messages'] },
+  assistant_chats: { label: 'AI Assistant conversations', tables: ['chats', 'messages'] },
   saved_views: { label: 'Custom reports and saved views', tables: ['custom_reports', 'list_views'] },
   report_schedules: { label: 'Scheduled reports', tables: ['report_schedules', 'report_schedule_runs'] },
   email_setup: { label: 'Email templates and inbound email rules', tables: [

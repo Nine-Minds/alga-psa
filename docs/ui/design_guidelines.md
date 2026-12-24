@@ -238,7 +238,7 @@ A page adds only its own name:
 - **A page with `PageHeader` needs no change.** A text title is handed to the top bar.
   It is used only below the pages the menu names, so a list page does not repeat itself.
 - **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
-  sentence ("Activity Feed for …"), or when the record opens on its list's URL
+  sentence ("Activity feed for …"), or when the record opens on its list's URL
   (`?article=…`).
 - **A record page with its own header** calls `useRecordCrumb(label)`
   (`@alga-psa/ui/components/RecordCrumb`).
@@ -274,15 +274,14 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
-| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | per language and namespace, `tools/i18n/sentence-case-baseline.json` |
+| `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 
-A file or namespace that is not in its baseline has a ceiling of zero. The lint
+For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
-- **You removed one.** The check asks for a lower ceiling. Run
-  `npm run lint:ui-chrome:baseline`,
-  `node tools/i18n/check-chrome-labels.cjs --write-baseline` or
-  `node tools/i18n/sentence-case.cjs --write-baseline` and commit the result.
+- **You removed one.** If a check asks for a lower ceiling, run
+  `npm run lint:ui-chrome:baseline` or
+  `node tools/i18n/check-chrome-labels.cjs --write-baseline` and commit the result.
 - **You moved or renamed a listed file.** Run
   `npm run lint:ui-chrome:baseline -- --allow-raise` in the same change.
 - **You have a justified exception**, such as a sign-in page that needs its own
@@ -294,9 +293,11 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
 
 Use sentence case throughout the UI. In English, capitalise the first word and use
 lower case for the rest, as in "Create ticket", "Print page" and "Save changes".
+Do not put `capitalize` on labels because it brings title case back and the
+sentence-case check cannot see it.
 
-The rule covers every kind of text: buttons, menu items, links, tabs, page and dialog
-titles, column headers, field labels, badges, built-in statuses, empty states. The
+The rule covers buttons, menu items, links, tabs, page and dialog titles, browser
+tab titles, column headers, field labels, badges, built-in statuses and empty states. The
 names of the app's own areas follow it too, as a page title, a tab or a menu entry:
 "Service requests", "User activities", "Time entry".
 
@@ -325,9 +326,13 @@ nominalised verbs, as in "Neues Ticket" and "Ohne Speichern verlassen". Other
 verbs take lower case within the label, as in "Änderungen speichern".
 
 `tools/i18n/sentence-case.cjs --check` checks each language except German, which
-needs human review. Shared names and language-specific exceptions live in
-`tools/i18n/sentence-case-names.json`. A fallback in code is a character-for-character
-copy of the English label in `server/public/locales/en`.
+needs human review. A single finding fails the check. There is no sentence-case
+baseline. Record names and key-specific exceptions in
+`tools/i18n/sentence-case-names.json`. Use “AI Assistant” for the feature and
+“AI assistant” for a description such as “Your favorite AI assistant”.
+The printed labels in `documents` follow the customer document templates.
+
+A fallback in code is a character-for-character copy of the English label in `server/public/locales/en`.
 `tools/i18n/sentence-case.cjs --check` enforces this rule, and
 `--write-defaults` copies labels into code without changing locale files.
 
@@ -336,7 +341,7 @@ node tools/i18n/sentence-case.cjs --write-defaults msp/settings  # copy current 
 node tools/i18n/sentence-case.cjs --report es msp/settings  # Spanish preview
 node tools/i18n/sentence-case.cjs --write msp/settings    # change it, then read the review list
 npm run generate:pseudo-locales
-node tools/i18n/sentence-case.cjs --write-baseline
+node tools/i18n/sentence-case.cjs --check
 ```
 
 ## Voice and microcopy

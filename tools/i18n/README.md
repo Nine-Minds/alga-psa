@@ -56,13 +56,12 @@ node tools/i18n/sentence-case.cjs --check
 node tools/i18n/sentence-case.cjs --report [language] [namespace…]
 node tools/i18n/sentence-case.cjs --write [language] <namespace…>
 node tools/i18n/sentence-case.cjs --write-defaults [namespace…]
-node tools/i18n/sentence-case.cjs --write-baseline
 node tools/i18n/sentence-case.cjs --locales es,pt,it,fr
 ```
 
 Omitting the language selects English. Use `--report es features/tickets` to preview Spanish and `--write es features/tickets` to change only that file. German needs human review because nouns and nominalised verbs keep capitals. The tool excludes German from the gate and rejects it for report and write. The read-only `--locales` command counts shared keys where both texts have capitals under the English heuristic. This rough count includes proper names and German nouns.
 
-`--check` compares `titleCase` per language and namespace with `sentence-case-baseline.json`. For English it also checks `defaults`, the number of in-code defaults that differ from the English value of their key. Missing ceilings default to zero. Higher counts fail. Lower counts require a reviewed `--write-baseline`.
+`--check` fails on any title-case finding in English, Afrikaans, Spanish, French, Italian, Dutch, Polish, Portuguese or Swedish. It also fails when a code default differs from the English label in wording or case. It scans `server/src`, `packages`, `ee/server/src` and `ee/packages`. There is no baseline. The printed `documents` labels keep their customer-facing format. The screen labels in `features/documents` follow the UI rule.
 
 `--write-defaults` copies current English labels into code without editing locale files. Omit namespaces to cover all of them. `--write` recases locale values first and also copies the resulting labels for English. Both commands leave mismatched variables and ambiguous plural forms for manual review. Read the review list for sentences, standalone “A”s, differences in wording and unresolved defaults. Check tests, menu comparisons and names saved to records. After English edits run `npm run generate:pseudo-locales`. Validate every pass with `node scripts/validate-translations.cjs` and `node tools/i18n/audit-all.cjs`.
 

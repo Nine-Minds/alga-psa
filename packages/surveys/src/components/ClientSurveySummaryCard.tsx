@@ -34,7 +34,7 @@ export default function ClientSurveySummaryCard({ summary }: ClientSurveySummary
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t('clientSummary.labels.averageRating', { defaultValue: 'Average Rating' })}
+                  {t('clientSummary.labels.averageRating', { defaultValue: 'Average rating' })}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-primary-700">
                   {summary.averageRating !== null
@@ -44,7 +44,7 @@ export default function ClientSurveySummaryCard({ summary }: ClientSurveySummary
               </div>
               <div>
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t('clientSummary.labels.responseRate', { defaultValue: 'Response Rate' })}
+                  {t('clientSummary.labels.responseRate', { defaultValue: 'Response rate' })}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-primary-700">
                   {summary.responseRate !== null
@@ -74,7 +74,7 @@ export default function ClientSurveySummaryCard({ summary }: ClientSurveySummary
               <div>
                 <div className="mb-2 flex items-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <LineChart className="mr-2 h-3 w-3" />
-                  {t('clientSummary.labels.rollingTrend', { defaultValue: 'Rolling Trend' })}
+                  {t('clientSummary.labels.rollingTrend', { defaultValue: 'Rolling trend' })}
                 </div>
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   {summary.trend.slice(-4).map((point) => (

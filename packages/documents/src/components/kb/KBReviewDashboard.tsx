@@ -88,7 +88,7 @@ export default function KBReviewDashboard({
               <div>
                 <p className="text-2xl font-bold">{articlesInReview.length}</p>
                 <p className="text-sm text-muted-foreground">
-                  {t('reviewDashboard.summary.awaitingReview', { defaultValue: 'Awaiting Review' })}
+                  {t('reviewDashboard.summary.awaitingReview', { defaultValue: 'Awaiting review' })}
                 </p>
               </div>
             </div>
@@ -104,7 +104,7 @@ export default function KBReviewDashboard({
               <div>
                 <p className="text-2xl font-bold">{staleArticles.length}</p>
                 <p className="text-sm text-muted-foreground">
-                  {t('reviewDashboard.summary.overdueReviews', { defaultValue: 'Overdue Reviews' })}
+                  {t('reviewDashboard.summary.overdueReviews', { defaultValue: 'Overdue reviews' })}
                 </p>
               </div>
             </div>
@@ -129,7 +129,7 @@ export default function KBReviewDashboard({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-yellow-500" />
-              {t('reviewDashboard.sections.awaitingReview', { defaultValue: 'Articles Awaiting Review' })}
+              {t('reviewDashboard.sections.awaitingReview', { defaultValue: 'Articles awaiting review' })}
               <Badge variant="secondary">{articlesInReview.length}</Badge>
             </CardTitle>
           </CardHeader>
@@ -176,7 +176,7 @@ export default function KBReviewDashboard({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-orange-500" />
-              {t('reviewDashboard.sections.overdue', { defaultValue: 'Overdue for Review' })}
+              {t('reviewDashboard.sections.overdue', { defaultValue: 'Overdue for review' })}
               <Badge variant="error">{staleArticles.length}</Badge>
             </CardTitle>
           </CardHeader>
@@ -202,7 +202,7 @@ export default function KBReviewDashboard({
                     {onEditArticle && (
                       <Button id={`kb-stale-edit-${article.article_id}`} variant="outline" size="sm" onClick={() => onEditArticle(article)}>
                         <Eye className="w-4 h-4 mr-1" />
-                        {t('reviewDashboard.actions.reviewNow', { defaultValue: 'Review Now' })}
+                        {t('reviewDashboard.actions.reviewNow', { defaultValue: 'Review now' })}
                       </Button>
                     )}
                   </div>

@@ -4,8 +4,8 @@ export interface ServiceRequestIconOption {
 }
 
 export const SERVICE_REQUEST_ICON_OPTIONS: ServiceRequestIconOption[] = [
-  { value: 'file-text', label: 'General Request' },
-  { value: 'user-plus', label: 'New User' },
+  { value: 'file-text', label: 'General request' },
+  { value: 'user-plus', label: 'New user' },
   { value: 'user-minus', label: 'Offboarding' },
   { value: 'shield-check', label: 'Security' },
   { value: 'key-round', label: 'Access' },
@@ -19,6 +19,6 @@ export const SERVICE_REQUEST_ICON_OPTIONS: ServiceRequestIconOption[] = [
   { value: 'app-window', label: 'Software' },
   { value: 'mail', label: 'Email' },
   { value: 'phone', label: 'Phone' },
-  { value: 'folder-open', label: 'Shared Files' },
+  { value: 'folder-open', label: 'Shared files' },
   { value: 'badge-help', label: 'Help' },
 ];

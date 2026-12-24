@@ -128,13 +128,13 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
         <CardTitle className="text-base font-semibold">
           {t('relatedAssetsTab.title', {
-            defaultValue: 'Related Assets ({{count}})',
+            defaultValue: 'Related assets ({{count}})',
             count: relsToRender.length
           })}
         </CardTitle>
         <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center gap-2" onClick={openLinkDialog}>
           <LinkIcon size={14} />
-          {t('relatedAssetsTab.actions.linkAsset', { defaultValue: 'Link Asset' })}
+          {t('relatedAssetsTab.actions.linkAsset', { defaultValue: 'Link asset' })}
         </Button>
       </CardHeader>
       <CardContent>
@@ -142,9 +142,9 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('relatedAssetsTab.table.assetName', { defaultValue: 'Asset Name' })}</TableHead>
+                <TableHead>{t('relatedAssetsTab.table.assetName', { defaultValue: 'Asset name' })}</TableHead>
                 <TableHead>{t('relatedAssetsTab.table.relationship', { defaultValue: 'Relationship' })}</TableHead>
-                <TableHead>{t('relatedAssetsTab.table.linkedDate', { defaultValue: 'Linked Date' })}</TableHead>
+                <TableHead>{t('relatedAssetsTab.table.linkedDate', { defaultValue: 'Linked date' })}</TableHead>
                 <TableHead>{t('relatedAssetsTab.table.actions', { defaultValue: 'Actions' })}</TableHead>
               </TableRow>
             </TableHeader>
@@ -209,7 +209,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
 
       <Dialog
         id="link-related-asset"
-        title={t('relatedAssetsTab.dialog.title', { defaultValue: 'Link Asset' })}
+        title={t('relatedAssetsTab.dialog.title', { defaultValue: 'Link asset' })}
         isOpen={isLinkDialogOpen}
         onClose={() => setIsLinkDialogOpen(false)}
         footer={(

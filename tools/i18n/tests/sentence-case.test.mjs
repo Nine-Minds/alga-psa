@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const {
-  applyEdits, compareFindings, compileNames, countTitleCaseCopies, findDefaults, findTitleCase, findTitleCaseValues,
-  groupFindings, planDefaultEdits, readLocale, recaseLiteral, rewriteLocaleFile, staleKeeps, toBaseline, toSentenceCase,
+  applyEdits, describeFindings, groupFindings, compileNames, countTitleCaseCopies, findDefaults, findTitleCase, findTitleCaseValues,
+  planDefaultEdits, readLocale, recaseLiteral, rewriteLocaleFile, staleKeeps, toSentenceCase,
 } = require('../sentence-case.cjs');
 
 const RULES = compileNames({ names: ['Microsoft', 'Microsoft Teams', 'QuickBooks Online', 'press Enter', 'Pro'] });
@@ -219,7 +219,7 @@ test('copies variables and explicit plurals but leaves mismatched variables and 
   applyEdits(file, edits.get(file));
   assert.match(readFileSync(file, 'utf8'), /defaultValue_one: '{{count}} ticket', defaultValue_other: '{{count}} tickets'/);
   assert.deepEqual(findDefaults([file], locale).drift.map(({ text }) => text), manual.map(({ text }) => text));
-  const [message] = compareFindings(groupFindings([], drift), {});
+  const [message] = describeFindings(groupFindings([], drift));
   assert.match(message, /--write-defaults msp\/x/);
   assert.match(message, /server\/public\/locales\/en\/msp\/x.json/);
   assert.match(message, /code.tsx:5 title: code "Every {{name}}", label "All tickets".*by hand/);
@@ -238,26 +238,6 @@ test('keeps each quote style and round-trips escapes, line breaks and literal in
   assert.equal(result.checked, 3);
   assert.deepEqual(result.drift, []);
   for (const quote of ['"', "'", '`']) assert.ok(readFileSync(file, 'utf8').includes("t('example', " + quote + 'Élodie'));
-});
-
-const finding = (namespace, value) => ({ namespace, key: 'a', value, rewrite: sentence(value) });
-
-test('compares counts with the baseline in both directions', () => {
-  const findings = groupFindings([finding('msp/x', 'All Tickets'), finding('msp/x', 'My Tickets')], []);
-  assert.deepEqual(toBaseline(findings), { 'msp/x': { titleCase: 2, defaults: 0 } });
-  assert.deepEqual(compareFindings(findings, toBaseline(findings)), []);
-
-  const [over] = compareFindings(findings, { 'msp/x': { titleCase: 1, defaults: 0 } });
-  assert.match(over, /msp\/x: 2 title-case values, baseline allows 1/);
-  assert.match(over, /a = "All Tickets" -> "All tickets"/);
-
-  const under = compareFindings(findings, { 'msp/x': { titleCase: 2, defaults: 1 }, 'msp/gone': { titleCase: 3, defaults: 0 } });
-  assert.equal(under.length, 2);
-  for (const problem of under) assert.match(problem, /Lower the baseline/);
-});
-
-test('gives a namespace missing from the baseline a ceiling of zero', () => {
-  assert.match(compareFindings(groupFindings([finding('msp/new', 'All Tickets')], []), {})[0], /msp\/new: 1 title-case values, baseline allows 0/);
 });
 
 test('counts translations that copy English title case', (t) => {
@@ -302,7 +282,7 @@ test('preserves Dutch language names and Polish references to named options', ()
   assert.deepEqual(findTitleCaseValues(pl, compileNames(names, 'pl')).map(({ rewrite }) => rewrite), ['Wybierz klient']);
 });
 
-test('keeps separate ceilings, limits writes to one language and never scans German', (t) => {
+test('rejects any drift, limits writes to one language and skips German', (t) => {
   const tool = 'tools/i18n/sentence-case.cjs';
   const dir = tempFiles(t, {
     [tool]: readFileSync(require.resolve('../sentence-case.cjs'), 'utf8'),
@@ -317,7 +297,8 @@ test('keeps separate ceilings, limits writes to one language and never scans Ger
     },
     'server/public/locales/es/projects.json': { field: 'Fecha Final' },
     'server/public/locales/de/common.json': { save: 'Neues Ticket' },
-    'server/src/app.ts': "t('common:save', 'Save Changes')",
+    'server/src/empty.ts': '',
+    'ee/packages/app.ts': "t('common:save', 'Save Changes')",
     'ee/server/src/empty.ts': '',
     'packages/empty.ts': '',
   });
@@ -326,12 +307,11 @@ test('keeps separate ceilings, limits writes to one language and never scans Ger
   });
   const read = (file) => readFileSync(join(dir, file), 'utf8');
   assert.match(run('--report', 'es', 'common').stdout, /Guardar Cambios.*Guardar cambios/);
-  assert.equal(run('--write-baseline').status, 0);
-  const baseline = JSON.parse(read('tools/i18n/sentence-case-baseline.json'));
-  assert.deepEqual(Object.keys(baseline), ['en', 'es']);
-  assert.equal(baseline.en.common.defaults, 1);
-  assert.equal(baseline.es.common.titleCase, 1);
-  assert.equal(run('--check').status, 0);
+  const dirty = run('--check');
+  assert.equal(dirty.status, 1);
+  assert.match(dirty.stderr, /en\/common: 1 in-code defaults/);
+  assert.match(dirty.stderr, /es\/common: 1 title-case values/);
+  assert.doesNotMatch(dirty.stderr, /de\/common/);
   assert.equal(run('--write', 'de', 'common').status, 2);
   assert.equal(run('--write', 'es').status, 2);
   assert.equal(run('--write', 'es', 'common').status, 0);
@@ -340,24 +320,38 @@ test('keeps separate ceilings, limits writes to one language and never scans Ger
   });
   assert.match(read('server/public/locales/es/projects.json'), /Fecha Final/);
   assert.match(read('server/public/locales/de/common.json'), /Neues Ticket/);
-  assert.match(read('server/src/app.ts'), /Save Changes/);
-  assert.match(run('--check').stderr, /es\/common: .*Lower the baseline/);
+  assert.match(read('ee/packages/app.ts'), /Save Changes/);
+  assert.equal(run('--write-defaults').status, 0);
+  const translated = run('--check');
+  assert.equal(translated.status, 1);
+  assert.match(translated.stderr, /es\/projects: 1 title-case values/);
+  assert.equal(run('--write', 'es', 'projects').status, 0);
+  assert.equal(run('--check').status, 0);
   writeFileSync(join(dir, 'server/public/locales/es/common.json'), '{"button":"Pulse Crear","sample":{"name":"Casa Blanca"}}');
   assert.match(run('--check').stderr, /es\/common: .*Guardar.*no longer/);
 
+  writeFileSync(join(dir, 'server/public/locales/es/common.json'), '{"button":"Pulse Guardar","sample":{"name":"Casa Blanca"}}');
   // A default matching the original English will need an edit when the label changes.
   const english = 'server/public/locales/en/common.json';
   writeFileSync(join(dir, english), '{"save":"Save Changes"}');
-  writeFileSync(join(dir, 'server/src/app.ts'), "t('common:save', 'Old wording')");
+  writeFileSync(join(dir, 'ee/packages/app.ts'), "t('common:save', 'Old wording')");
   assert.match(run('--write-defaults').stdout, /Rewrote 0 values and 1 defaults/);
   assert.equal(read(english), '{"save":"Save Changes"}');
-  assert.equal(read('server/src/app.ts'), "t('common:save', 'Save Changes')");
+  assert.equal(read('ee/packages/app.ts'), "t('common:save', 'Save Changes')");
+  const englishTitle = run('--check');
+  assert.equal(englishTitle.status, 1);
+  assert.match(englishTitle.stderr, /en\/common: 1 title-case values/);
   const preview = run('--report', 'common');
   assert.match(preview.stdout, /Would rewrite 1 values and 1 defaults in 1 code files/);
   assert.match(preview.stdout, /app.ts:1 save: code "Save Changes", label "Save changes"/);
   assert.equal(read(english), '{"save":"Save Changes"}');
-  assert.equal(read('server/src/app.ts'), "t('common:save', 'Save Changes')");
+  assert.equal(read('ee/packages/app.ts'), "t('common:save', 'Save Changes')");
   assert.match(run('--write', 'common').stdout, /Rewrote 1 values and 1 defaults in 1 code files/);
   assert.equal(read(english), '{"save":"Save changes"}');
-  assert.equal(read('server/src/app.ts'), "t('common:save', 'Save changes')");
+  assert.equal(read('ee/packages/app.ts'), "t('common:save', 'Save changes')");
+  assert.equal(run('--check').status, 0);
+  writeFileSync(join(dir, 'ee/packages/app.ts'), "t('common:save', 'Other wording')");
+  const mismatch = run('--check');
+  assert.equal(mismatch.status, 1);
+  assert.match(mismatch.stderr, /en\/common: 1 in-code defaults/);
 });

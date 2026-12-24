@@ -428,7 +428,7 @@
       "assetAging": "Odświeżenie zasobów {{clientName}}",
       "inboundLead": "Możliwość przychodząca {{clientName}}",
       "renewal": "Odnowienie umowy {{contractName}}",
-      "tmConversion": "{{clientName}} Konwersja umowy T&M",
+      "tmConversion": "{{clientName}} konwersja umowy T&M",
       "whitespace": "{{clientName}}: Możliwość {{serviceName}}"
     },
     "suggestions": {

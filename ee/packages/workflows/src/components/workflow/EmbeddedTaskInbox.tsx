@@ -50,7 +50,7 @@ export function EmbeddedTaskInbox({
           {selectedTaskId && (
             <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" />
           )}
-          <h2 className="text-lg font-semibold">{t('embeddedTaskInbox.title', { defaultValue: 'My Tasks' })}</h2>
+          <h2 className="text-lg font-semibold">{t('embeddedTaskInbox.title', { defaultValue: 'My tasks' })}</h2>
         </div>
         {showAllTasksLink && (
           <Button
@@ -58,7 +58,7 @@ export function EmbeddedTaskInbox({
             variant="link"
             onClick={handleViewAllTasks}
           >
-            {t('embeddedTaskInbox.viewAll', { defaultValue: 'View All' })}
+            {t('embeddedTaskInbox.viewAll', { defaultValue: 'View all' })}
           </Button>
         )}
       </div>

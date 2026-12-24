@@ -125,7 +125,7 @@
     "close": "Cerrar",
     "ask": "Preguntar",
     "inputPlaceholder": "Haga una pregunta rápida…",
-    "inputAriaLabel": "Entrada de Consulta rápida",
+    "inputAriaLabel": "Entrada de consulta rápida",
     "followUpNotice": "Haga preguntas de seguimiento abajo. Este chat se guardará como un chat de la barra lateral.",
     "startingSession": "Iniciando sesión…",
     "session": "Sesión: {{chatId}}",

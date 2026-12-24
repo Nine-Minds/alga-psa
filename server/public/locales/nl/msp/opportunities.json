@@ -418,7 +418,7 @@
       "assetAging": "{{clientName}} assetvernieuwing",
       "inboundLead": "{{clientName}} inkomende mogelijkheid",
       "renewal": "{{contractName}} verlenging",
-      "tmConversion": "{{clientName}} Conversie van T&M-overeenkomsten",
+      "tmConversion": "{{clientName}} conversie van T&M-overeenkomsten",
       "whitespace": "{{clientName}}: {{serviceName}} mogelijkheid"
     },
     "suggestions": {

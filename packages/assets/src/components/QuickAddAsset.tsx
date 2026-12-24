@@ -350,9 +350,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     } else if (!effectiveClientId) {
       validationErrors.push(t('quickAddAsset.validation.client', { defaultValue: 'Client' }));
     }
-    if (!formData.name.trim()) validationErrors.push(t('quickAddAsset.validation.assetName', { defaultValue: 'Asset Name' }));
-    if (!automaticTag && !formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset Tag' }));
-    if (!formData.asset_type) validationErrors.push(t('quickAddAsset.validation.assetType', { defaultValue: 'Asset Type' }));
+    if (!formData.name.trim()) validationErrors.push(t('quickAddAsset.validation.assetName', { defaultValue: 'Asset name' }));
+    if (!automaticTag && !formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset tag' }));
+    if (!formData.asset_type) validationErrors.push(t('quickAddAsset.validation.assetType', { defaultValue: 'Asset type' }));
     return validationErrors;
   };
 
@@ -580,7 +580,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'workstation-os-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
+                {t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'workstation-os-type-input' })}
@@ -597,7 +597,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
             <div {...withDataAutomationId({ id: 'workstation-os-version-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS Version' })}
+                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS version' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'workstation-os-version-input' })}
@@ -619,7 +619,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'network-device-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.deviceType', { defaultValue: 'Device Type' })}
+                {t('quickAddAsset.fields.deviceType', { defaultValue: 'Device type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'network-device-type-select' })}
@@ -658,7 +658,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'server-os-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
+                {t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'server-os-type-input' })}
@@ -675,7 +675,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
             <div {...withDataAutomationId({ id: 'server-os-version-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS Version' })}
+                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS version' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'server-os-version-input' })}
@@ -697,7 +697,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'mobile-device-os-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
+                {t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'mobile-device-os-type-select' })}
@@ -770,7 +770,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       >
         {isSubmitting
           ? t('quickAddAsset.actions.creating', { defaultValue: 'Creating...' })
-          : t('quickAddAsset.actions.createAsset', { defaultValue: 'Create Asset' })}
+          : t('quickAddAsset.actions.createAsset', { defaultValue: 'Create asset' })}
       </Button>
     </div>
   );
@@ -778,13 +778,13 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   return (
     <>
       <Button {...withDataAutomationId({ id: 'quick-add-asset-button' })} onClick={() => setOpen(true)}>
-        {t('quickAddAsset.actions.addAsset', { defaultValue: 'Add Asset' })}
+        {t('quickAddAsset.actions.addAsset', { defaultValue: 'Add asset' })}
       </Button>
 
       <Dialog
         isOpen={open}
         onClose={handleClose}
-        title={t('quickAddAsset.title', { defaultValue: 'Quick Add Asset' })}
+        title={t('quickAddAsset.title', { defaultValue: 'Quick add asset' })}
         className="max-w-[480px]"
         id="quick-add-asset"
         footer={quickAddAssetFooter}
@@ -946,7 +946,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
             <div {...withDataAutomationId({ id: 'asset-name-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.assetNameRequired', { defaultValue: 'Asset Name *' })}
+                {t('quickAddAsset.fields.assetNameRequired', { defaultValue: 'Asset name *' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'asset-name-input' })}
@@ -965,7 +965,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
             <div {...withDataAutomationId({ id: 'asset-tag-container' })}>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset Tag *' })}</label>
+                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset tag *' })}</label>
                 <label className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
                   <input id="quick-add-asset-auto-tag" type="checkbox" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
                   {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
@@ -1041,7 +1041,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
             <div {...withDataAutomationId({ id: 'serial-number-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.serialNumber', { defaultValue: 'Serial Number' })}
+                {t('quickAddAsset.fields.serialNumber', { defaultValue: 'Serial number' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'serial-number-input' })}
@@ -1119,7 +1119,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <div {...withDataAutomationId({ id: 'type-specific-details' })} className="border-t pt-4">
                 <h3 className="text-sm font-medium text-gray-700 mb-4">
                   {t('quickAddAsset.sections.typeSpecificDetails', {
-                    defaultValue: 'Type-specific Details'
+                    defaultValue: 'Type-specific details'
                   })}
                 </h3>
                 {renderTypeSpecificFields()}

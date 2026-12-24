@@ -209,7 +209,7 @@ describe('QuickAskOverlay (streaming)', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Quick Ask input'), {
+    fireEvent.change(screen.getByLabelText('Quick ask input'), {
       target: { value: 'Ping' },
     });
 
@@ -295,7 +295,7 @@ describe('QuickAskOverlay (streaming)', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Quick Ask input'), {
+    fireEvent.change(screen.getByLabelText('Quick ask input'), {
       target: { value: 'Ping' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));

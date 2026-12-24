@@ -450,7 +450,7 @@ export function UserManagementSettings() {
       },
     },
     {
-      title: tProfile('clientSettings.users.lastLogin', 'Last Login'),
+      title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
       width: '15%',
       render: (lastLoginAt: string | null, record: IUser) => {
@@ -629,7 +629,7 @@ export function UserManagementSettings() {
                   placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
                 />
               </div>
-              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create User')}</Button>
+              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create user')}</Button>
             </div>
           </div>
         )}
