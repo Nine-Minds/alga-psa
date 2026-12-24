@@ -1,4 +1,5 @@
 import { getTenantTableScope, type tenantDb } from '@alga-psa/db';
+import './unregisteredTables';
 
 type Own = Pick<ReturnType<typeof tenantDb>, 'table' | 'parentScopedTable'>;
 

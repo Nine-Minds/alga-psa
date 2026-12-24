@@ -47,7 +47,8 @@ The areas outside billing (`ACCEPTABLE_AREAS`) are a card of their own and come 
 
 ## Found while building part 2
 
-- Tables without a tenant column go through `ownRows` everywhere a loop reads or writes any mapped table.
+- Tables without a tenant column go through `ownRows` everywhere a loop reads or writes any mapped table. That
+  includes the count in the export dialog (`tenantExportActions.ts`): when it fails, nobody can start an export.
 - `adjustment_source_id`, `revision_id` and the authors of revisions name a record of one of several types, or a
   plain word, and nothing says which. `lookedUpLinks.ts` looks the type up at export; part 3 has the same authors.
 - The database takes no contract block without its purchase or period, so that link cannot be deferred: the

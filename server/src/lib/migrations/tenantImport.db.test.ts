@@ -77,7 +77,7 @@ import { requirePuller } from '@alga-psa/migration-sources';
 import { createMigrationJob } from './migrationJobCreation';
 import { recountPull, retryPull, startPull } from './pullJobControl';
 import { createSnipeItApiMigrationJob } from './snipeItJobCreation';
-import { startTenantExport } from './tenantExportActions';
+import { estimateTenantExport, startTenantExport } from './tenantExportActions';
 import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
 import { applyPriceBookImport, previewPriceBookImport, updatePriceBookJobConfiguration } from './priceBookImportActions';
 import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
@@ -811,6 +811,30 @@ describe('the products, stock and orders of a tenant admin', { timeout: WHOLE_IM
 
 /** The background check and staging of a started import, up to the apply it queues. */
 describe('the contracts, discounts and tax rules of a tenant admin', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  it('counts them before the export starts, and counts a tenant that has none', async () => {
+    const plain = await createWorkspace('community', 'Plain MSP'), source = await createWorkspace('community', 'Care MSP');
+    await insert('clients', plain.tenant, { client_id: randomUUID(), client_name: 'Only client', default_currency_code: 'USD' });
+    await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
+    const estimated = async (workspace: Workspace) => {
+      signIn(workspace);
+      const { entities, fitsWithFiles } = await estimateTenantExport();
+      return { fitsWithFiles, counts: Object.fromEntries(entities.map(item => [item.entity, item.count])) };
+    };
+
+    // The dialog enables its start button only with an estimate, and with one that fits.
+    const none = await estimated(plain);
+    expect(none.fitsWithFiles).toBe(true);
+    expect(none.counts.organizations).toBe((await rows('clients', plain.tenant)).length);
+    expect(AMP_29_TABLES.filter(entity => none.counts[entity])).toEqual([]);
+
+    const { record } = await exportPackage(source), all = await estimated(source);
+    expect(all.fitsWithFiles).toBe(true);
+    for (const entity of AMP_29_TABLES) {
+      expect(all.counts[entity], entity).toBeGreaterThan(0);
+      expect(all.counts[entity], entity).toBe(record.rowCounts[entity]);
+    }
+  });
+
   it('restores them beside what was set up here, and doubles no tax rule', async () => {
     const source = await createWorkspace('community', 'Care MSP');
     const id = await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
