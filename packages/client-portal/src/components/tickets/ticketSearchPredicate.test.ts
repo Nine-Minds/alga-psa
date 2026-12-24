@@ -215,6 +215,34 @@ describe('buildTicketSearchPredicate', () => {
   });
 
   it.each([
+    'TICKET-ALGA-2026-0002826',
+    'TICKET -ALGA-2026-0002826',
+    'TICKET- ALGA-2026-0002826',
+    'TICKET - ALGA-2026-0002826',
+    'TICKETALGA20260002826',
+  ])('keeps literal query %j bound to B for either loaded-row set', (query) => {
+    const rows = [
+      { id: 'A', title: 'Printer queue delayed', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'B', title: 'VPN renewal pending', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows) => loaded.filter(buildTicketSearchPredicate(query, loaded)).map(({ id }) => id);
+
+    expect(run([rows[0]])).toEqual([]);
+    expect(run(rows)).toEqual(['B']);
+  });
+
+  it('keeps the explicit email label bound to A regardless of whether B is loaded', () => {
+    const rows = [
+      { id: 'A', title: 'Printer queue delayed', ticket_number: 'ALGA-2026-0002826', status_name: 'Waiting', priority_name: 'Low' },
+      { id: 'B', title: 'VPN renewal pending', ticket_number: 'TICKET-ALGA-2026-0002826', status_name: 'Escalated', priority_name: 'Urgent' },
+    ];
+    const run = (loaded: typeof rows) => loaded.filter(buildTicketSearchPredicate('Ticket #ALGA-2026-0002826', loaded)).map(({ id }) => id);
+
+    expect(run([rows[0]])).toEqual(['A']);
+    expect(run(rows)).toEqual(['A']);
+  });
+
+  it.each([
     ['  ticket #alga-2026-0002826  ', ['ALGA-2026-0002826']],
     ['ALGA 2026 0002826', ['ALGA-2026-0002826']],
     ['alga20260002826', ['ALGA-2026-0002826']],

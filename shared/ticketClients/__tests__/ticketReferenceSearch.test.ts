@@ -50,6 +50,34 @@ describe('ticketReferenceSearch', () => {
     expect(matches('TICKET-2026-0002826', 'ALGA-2026-0002826')).toBe(false);
   });
 
+  it.each([
+    'TICKET-ALGA-2026-0002826',
+    'TICKET -ALGA-2026-0002826',
+    'TICKET- ALGA-2026-0002826',
+    'TICKET - ALGA-2026-0002826',
+    'TICKETALGA20260002826',
+  ])('classifies %j as a complete literal TICKET-prefixed identifier without row context', (queryText) => {
+    const query = parseTicketSearchQuery(queryText);
+    expect(query.reference).toBe('ticketalga20260002826');
+    expect(query.isExplicitLabel).toBe(false);
+    expect(query.isCompleteReference).toBe(true);
+    expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], query)]).toEqual([]);
+    expect([...resolveTicketNumberMatches(['TICKET-ALGA-2026-0002826'], query)]).toEqual([
+      'ticketalga20260002826',
+    ]);
+  });
+
+  it.each([
+    ['Ticket #ALGA-2026-0002826', 'alga20260002826'],
+    ['Ticket: ALGA-2026-0002826', 'alga20260002826'],
+    ['Ticket number ALGA-2026-0002826', 'alga20260002826'],
+    ['Ticket no. ALGA-2026-0002826', 'alga20260002826'],
+  ])('strips explicit label %j before reference classification', (queryText, reference) => {
+    const query = parseTicketSearchQuery(queryText);
+    expect(query.reference).toBe(reference);
+    expect(query.isExplicitLabel).toBe(true);
+  });
+
   it('keeps the literal TICKET prefix alongside the email-label interpretation', () => {
     const query = parseTicketSearchQuery('TICKET ALGA 2026 0002826');
     expect(query.literalReference).toBe('ticketalga20260002826');
