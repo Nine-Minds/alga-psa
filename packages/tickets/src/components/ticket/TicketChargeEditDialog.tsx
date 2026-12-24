@@ -121,7 +121,10 @@ export default function TicketChargeEditDialog({
             if (!pricing && event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
           }} className="mt-2 space-y-3">
           {/* Materials support Enter; fixed-fee editing keeps its button-only submission. */}
-          {pricing && <button id={`${id}-submit-button`} type="submit" hidden disabled={saving || !valid || !contractSelection.canSubmit} />}
+          {pricing && (
+            <Button id={`${id}-submit-button`} type="submit" hidden className="hidden"
+              disabled={saving || !valid || !contractSelection.canSubmit} />
+          )}
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
           <div className="flex items-center gap-2">
             <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || Number(value) <= 1}
