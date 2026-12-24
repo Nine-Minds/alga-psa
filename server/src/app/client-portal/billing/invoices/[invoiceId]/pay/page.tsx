@@ -67,6 +67,7 @@ export default async function PayInvoicePage({ params }: PayInvoicePageProps) {
   if (
     code === 'payment_not_configured' ||
     code === 'payment_link_creation_failed' ||
+    code === 'stripe_permission_denied' ||
     code === 'offline_payment_method'
   ) {
     return (

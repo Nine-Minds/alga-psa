@@ -37,6 +37,19 @@ describe('client portal direct-pay route', () => {
     expect(mocks.PaymentRedirect).not.toHaveBeenCalled();
   });
 
+  it('renders the administrator diagnosis for a Stripe permission denial', async () => {
+    const stripePermission = { permissionId: 'checkout_session_write', capability: 'core-payments' };
+    mocks.getPaymentLink.mockResolvedValue({
+      success: false,
+      error: { code: 'stripe_permission_denied', retryable: false, stripePermission },
+    });
+
+    const result = await PayInvoicePage({ params: Promise.resolve({ invoiceId: 'invoice-1' }) });
+
+    expect(result.type).toBe(mocks.PaymentUnavailable);
+    expect(result.props).toMatchObject({ code: 'stripe_permission_denied', retryable: false, stripePermission });
+  });
+
   it.each(['credit_card', null])('keeps the Stripe redirect route available for %s snapshots', async () => {
     mocks.getPaymentLink.mockResolvedValue({
       success: true,
