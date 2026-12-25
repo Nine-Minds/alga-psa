@@ -18,6 +18,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import { ownRows } from './ownRows';
 
 /** Core entity tables outside the workspace catalog, with the table each one reads. */
 export const CORE_ENTITY_TABLES = {
@@ -87,7 +88,7 @@ export async function estimateExportMemory(
   for (const [entity, table] of sources) {
     await options.assertActive?.();
     if (!await knex.schema.hasTable(table)) continue;
-    const size = await tenantDb(knex, tenant).table(table)
+    const size = await ownRows(tenantDb(knex, tenant), table)
       .select(knex.raw('count(*) AS row_count'), knex.raw('coalesce(sum(octet_length(??::text)), 0) AS text_bytes', [table]))
       .first();
     const rows = Number(size?.row_count ?? 0);

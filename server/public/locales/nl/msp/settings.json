@@ -2784,7 +2784,8 @@
         "extensions": "Geïnstalleerde extensies en hun gegevens",
         "monitoring_alerts": "Bewakingswaarschuwingen en waarschuwingsregels",
         "marketplace_renewals": "Regels voor marketplace-verlengingstermijnen",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Prijzen in onafgemaakte imports van prijsboeken"
       },
       "uncarriedDetails": {
         "notes": "notities",
@@ -3633,7 +3634,30 @@
         "invoice_layout_blocks": "Blokken van factuurindelingen",
         "invoice_layout_rules": "Regels voor factuurindelingen",
         "quote_layouts": "Offerte-indelingen",
-        "quote_layout_assignments": "Standaardindelingen voor offertes"
+        "quote_layout_assignments": "Standaardindelingen voor offertes",
+        "contract_buckets": "Urenbundels van contracten",
+        "contract_bucket_services": "Diensten die urenbundels gebruiken",
+        "prepaid_block_terms": "Instellingen voor prepaid blokken",
+        "prepaid_block_issuances": "Aankopen van prepaid blokken",
+        "contract_service_defaults": "Standaardwaarden voor diensten van de contractregel",
+        "unit_pricing_revisions": "Wijzigingen van aantal en eenheidsprijs",
+        "assignment_unit_pricing_revisions": "Wijzigingen van aantal en eenheidsprijs voor één klant",
+        "unit_pricing_revision_history": "Geschiedenis van aantalwijzigingen",
+        "unit_adjustments": "Aanpassingen van aantallen binnen een periode",
+        "unit_adjustment_segments": "Stappen van aanpassingen binnen een periode",
+        "service_rate_tiers": "Staffeltarieven voor diensten",
+        "usage_period_totals": "Verbruikstotalen per periode",
+        "usage_measurement_revisions": "Wijzigingen in de verbruiksmeting",
+        "bucket_usage": "Verbruik van urenbundels",
+        "discounts": "Kortingen",
+        "contract_line_discounts": "Kortingen op contractregels",
+        "contract_discount_assignments": "Kortingen op contracten",
+        "tax_holidays": "Belastingvrije perioden",
+        "tax_thresholds": "Belastingdrempels",
+        "tax_composites": "Onderdelen van samengestelde belastingtarieven",
+        "external_tax_imports": "Geïmporteerde externe belastingrecords",
+        "billing_profile_contacts": "Contactpersonen van factureringsprofielen",
+        "portal_billing_profile_access": "Portaaltoegang tot factureringsprofielen"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3695,6 +3719,7 @@
         "AMP_23_REQUIRED": "Voor deze tabel is AMP 2.3.0 of hoger vereist.",
         "AMP_27_REQUIRED": "Voor deze tabel is AMP 2.7.0 of hoger vereist.",
         "AMP_28_REQUIRED": "Voor deze tabel is AMP 2.8.0 of hoger vereist.",
+        "AMP_29_REQUIRED": "Voor deze tabel is AMP 2.9.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -4108,6 +4133,14 @@
         "soldInvoiced": "Waarvan gefactureerd",
         "materialsBilled": "Gefactureerde materialen",
         "materialsUnbilled": "Niet-gefactureerde materialen"
+      },
+      "contractUsage": {
+        "title": "Inbegrepen en vooruitbetaalde uren, verbruik en kortingen, gelijk aan het pakket",
+        "buckets": "Bundeluren in alle perioden: {{used}} gebruikt, {{overage}} overschrijding, {{rolledOver}} overgedragen.",
+        "bucketsOff": "Bundelperioden die in de geëxporteerde werkruimte niet overeenkwamen met hun tijd- en verbruiksregistraties: {{number}}. Eerdere perioden blijven zoals ze zijn overgenomen. De huidige periode wordt elke nacht opnieuw berekend op basis van de registraties.",
+        "prepaid": "Vooruitbetaalde uren: {{purchased}} gekocht, {{remaining}} over. Blokken die nog gekocht moeten worden: {{scheduled}}.",
+        "usage": "Verbruikstotalen: {{recorded}} nog niet gefactureerd, {{billed}} gefactureerd.",
+        "discounts": "Kortingen: {{number}}."
       },
       "adjustments": {
         "title": "Aangepast aan deze werkruimte",

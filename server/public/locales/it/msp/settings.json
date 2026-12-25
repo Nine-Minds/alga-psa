@@ -2784,7 +2784,8 @@
         "extensions": "Estensioni installate e relativi dati",
         "monitoring_alerts": "Avvisi di monitoraggio e regole di avviso",
         "marketplace_renewals": "Regole sui termini di rinnovo del marketplace",
-        "webhooks": "Webhook"
+        "webhooks": "Webhook",
+        "price_list_drafts": "Prezzi in attesa in importazioni di listini prezzi non completate"
       },
       "uncarriedDetails": {
         "notes": "note",
@@ -3633,7 +3634,30 @@
         "invoice_layout_blocks": "Blocchi dei layout delle fatture",
         "invoice_layout_rules": "Regole dei layout delle fatture",
         "quote_layouts": "Layout dei preventivi",
-        "quote_layout_assignments": "Layout predefiniti dei preventivi"
+        "quote_layout_assignments": "Layout predefiniti dei preventivi",
+        "contract_buckets": "Pacchetti ore dei contratti",
+        "contract_bucket_services": "Servizi che attingono ai pacchetti ore",
+        "prepaid_block_terms": "Impostazioni dei blocchi prepagati",
+        "prepaid_block_issuances": "Acquisti di blocchi prepagati",
+        "contract_service_defaults": "Valori predefiniti dei servizi della riga di contratto",
+        "unit_pricing_revisions": "Modifiche di quantità e prezzo unitario",
+        "assignment_unit_pricing_revisions": "Modifiche di quantità e prezzo unitario per un cliente",
+        "unit_pricing_revision_history": "Cronologia delle modifiche delle unità",
+        "unit_adjustments": "Rettifiche di unità durante il periodo",
+        "unit_adjustment_segments": "Fasi delle rettifiche durante il periodo",
+        "service_rate_tiers": "Scaglioni tariffari dei servizi",
+        "usage_period_totals": "Totali dei consumi per periodo",
+        "usage_measurement_revisions": "Modifiche alla misurazione dei consumi",
+        "bucket_usage": "Utilizzo dei pacchetti ore",
+        "discounts": "Sconti",
+        "contract_line_discounts": "Sconti sulle righe di contratto",
+        "contract_discount_assignments": "Sconti sui contratti",
+        "tax_holidays": "Esenzioni fiscali temporanee",
+        "tax_thresholds": "Soglie fiscali",
+        "tax_composites": "Parti delle aliquote composte",
+        "external_tax_imports": "Record fiscali esterni importati",
+        "billing_profile_contacts": "Contatti dei profili di fatturazione",
+        "portal_billing_profile_access": "Accesso del portale ai profili di fatturazione"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3695,6 +3719,7 @@
         "AMP_23_REQUIRED": "Questa tabella richiede AMP 2.3.0 o una versione successiva.",
         "AMP_27_REQUIRED": "Questa tabella richiede AMP 2.7.0 o una versione successiva.",
         "AMP_28_REQUIRED": "Questa tabella richiede AMP 2.8.0 o una versione successiva.",
+        "AMP_29_REQUIRED": "Questa tabella richiede AMP 2.9.0 o una versione successiva.",
         "CONTRACT_DATE_INVALID": "Usa date valide per il contratto nel formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Il contratto termina prima della data di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata dell’inserimento ore deve essere un numero intero di minuti compreso tra 0 e 2147483647.",
@@ -4108,6 +4133,14 @@
         "soldInvoiced": "Di cui fatturato",
         "materialsBilled": "Materiali fatturati",
         "materialsUnbilled": "Materiali non fatturati"
+      },
+      "contractUsage": {
+        "title": "Ore incluse e prepagate, consumi e sconti, uguali al pacchetto",
+        "buckets": "Ore a pacchetto in tutti i periodi: {{used}} utilizzate, {{overage}} in eccedenza, {{rolledOver}} riportate.",
+        "bucketsOff": "Periodi dei pacchetti ore che non corrispondevano alle registrazioni di tempo e consumo nell’area di lavoro esportata: {{number}}. I periodi passati restano così come sono stati copiati. Il periodo corrente viene ricalcolato ogni notte dalle sue registrazioni.",
+        "prepaid": "Ore prepagate: {{purchased}} acquistate, {{remaining}} rimanenti. Blocchi in attesa di acquisto: {{scheduled}}.",
+        "usage": "Totali dei consumi: {{recorded}} non ancora fatturati, {{billed}} fatturati.",
+        "discounts": "Sconti: {{number}}."
       },
       "adjustments": {
         "title": "Modificato per adattarsi a questo spazio di lavoro",

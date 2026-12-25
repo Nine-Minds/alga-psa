@@ -2784,7 +2784,8 @@
         "extensions": "⟦Īƞşŧȧŀŀḗḓ ḗẋŧḗƞşīȯƞş ȧƞḓ ŧħḗīř ḓȧŧȧ⟧",
         "monitoring_alerts": "⟦Ḿȯƞīŧȯřīƞɠ ȧŀḗřŧş ȧƞḓ ȧŀḗřŧ řŭŀḗş⟧",
         "marketplace_renewals": "⟦Ḿȧřķḗŧƥŀȧƈḗ řḗƞḗẇȧŀ ẇīƞḓȯẇ řŭŀḗş⟧",
-        "webhooks": "⟦Ẇḗƀħȯȯķş⟧"
+        "webhooks": "⟦Ẇḗƀħȯȯķş⟧",
+        "price_list_drafts": "⟦Ƥřīƈḗş ẇȧīŧīƞɠ īƞ ŭƞƒīƞīşħḗḓ ƥřīƈḗ ƀȯȯķ īḿƥȯřŧş⟧"
       },
       "uncarriedDetails": {
         "notes": "⟦ƞȯŧḗş⟧",
@@ -3633,7 +3634,30 @@
         "invoice_layout_blocks": "⟦Īƞṽȯīƈḗ ŀȧẏȯŭŧ ƀŀȯƈķş⟧",
         "invoice_layout_rules": "⟦Īƞṽȯīƈḗ ŀȧẏȯŭŧ řŭŀḗş⟧",
         "quote_layouts": "⟦Ɋŭȯŧḗ ŀȧẏȯŭŧş⟧",
-        "quote_layout_assignments": "⟦Ḓḗƒȧŭŀŧ ʠŭȯŧḗ ŀȧẏȯŭŧş⟧"
+        "quote_layout_assignments": "⟦Ḓḗƒȧŭŀŧ ʠŭȯŧḗ ŀȧẏȯŭŧş⟧",
+        "contract_buckets": "⟦Ƈȯƞŧřȧƈŧ ħȯŭř ƀŭƈķḗŧş⟧",
+        "contract_bucket_services": "⟦Şḗřṽīƈḗş ŧħȧŧ ḓřȧẇ ƒřȯḿ ħȯŭř ƀŭƈķḗŧş⟧",
+        "prepaid_block_terms": "⟦Ƥřḗƥȧīḓ ƀŀȯƈķ şḗŧŧīƞɠş⟧",
+        "prepaid_block_issuances": "⟦Ƥřḗƥȧīḓ ƀŀȯƈķ ƥŭřƈħȧşḗş⟧",
+        "contract_service_defaults": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ şḗřṽīƈḗ ḓḗƒȧŭŀŧş⟧",
+        "unit_pricing_revisions": "⟦Ŭƞīŧ ʠŭȧƞŧīŧẏ ȧƞḓ ƥřīƈḗ ƈħȧƞɠḗş⟧",
+        "assignment_unit_pricing_revisions": "⟦Ŭƞīŧ ʠŭȧƞŧīŧẏ ȧƞḓ ƥřīƈḗ ƈħȧƞɠḗş ƒȯř ȯƞḗ ƈŀīḗƞŧ⟧",
+        "unit_pricing_revision_history": "⟦Ħīşŧȯřẏ ȯƒ ŭƞīŧ ƈħȧƞɠḗş⟧",
+        "unit_adjustments": "⟦Ḿīḓ-ƥḗřīȯḓ ŭƞīŧ ȧḓĵŭşŧḿḗƞŧş⟧",
+        "unit_adjustment_segments": "⟦Şŧḗƥş ȯƒ ḿīḓ-ƥḗřīȯḓ ŭƞīŧ ȧḓĵŭşŧḿḗƞŧş⟧",
+        "service_rate_tiers": "⟦Şḗřṽīƈḗ řȧŧḗ ŧīḗřş⟧",
+        "usage_period_totals": "⟦Ŭşȧɠḗ ŧȯŧȧŀş ƀẏ ƥḗřīȯḓ⟧",
+        "usage_measurement_revisions": "⟦Ŭşȧɠḗ ḿḗȧşŭřḗḿḗƞŧ ƈħȧƞɠḗş⟧",
+        "bucket_usage": "⟦Ħȯŭř ƀŭƈķḗŧ ŭşȧɠḗ⟧",
+        "discounts": "⟦Ḓīşƈȯŭƞŧş⟧",
+        "contract_line_discounts": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ ḓīşƈȯŭƞŧş⟧",
+        "contract_discount_assignments": "⟦Ƈȯƞŧřȧƈŧ ḓīşƈȯŭƞŧş⟧",
+        "tax_holidays": "⟦Ŧȧẋ ħȯŀīḓȧẏş⟧",
+        "tax_thresholds": "⟦Ŧȧẋ ŧħřḗşħȯŀḓş⟧",
+        "tax_composites": "⟦Ƥȧřŧş ȯƒ ƈȯḿƀīƞḗḓ ŧȧẋ řȧŧḗş⟧",
+        "external_tax_imports": "⟦Īḿƥȯřŧḗḓ ḗẋŧḗřƞȧŀ ŧȧẋ řḗƈȯřḓş⟧",
+        "billing_profile_contacts": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ ƈȯƞŧȧƈŧş⟧",
+        "portal_billing_profile_access": "⟦Ƥȯřŧȧŀ ȧƈƈḗşş ŧȯ ƀīŀŀīƞɠ ƥřȯƒīŀḗş⟧"
       },
       "states": {
         "uploaded": "⟦Ŭƥŀȯȧḓḗḓ⟧",
@@ -3695,6 +3719,7 @@
         "AMP_23_REQUIRED": "⟦Ŧħīş ŧȧƀŀḗ řḗʠŭīřḗş ȦḾƤ 2.3.0 ȯř ŀȧŧḗř.⟧",
         "AMP_27_REQUIRED": "⟦Ŧħīş ŧȧƀŀḗ řḗʠŭīřḗş ȦḾƤ 2.7.0 ȯř ŀȧŧḗř.⟧",
         "AMP_28_REQUIRED": "⟦Ŧħīş ŧȧƀŀḗ řḗʠŭīřḗş ȦḾƤ 2.8.0 ȯř ŀȧŧḗř.⟧",
+        "AMP_29_REQUIRED": "⟦Ŧħīş ŧȧƀŀḗ řḗʠŭīřḗş ȦḾƤ 2.9.0 ȯř ŀȧŧḗř.⟧",
         "CONTRACT_DATE_INVALID": "⟦Ŭşḗ ṽȧŀīḓ ƈȯƞŧřȧƈŧ ḓȧŧḗş īƞ ẎẎẎẎ-ḾḾ-ḒḒ ƒȯřḿȧŧ.⟧",
         "CONTRACT_DATE_ORDER": "⟦Ŧħḗ ƈȯƞŧřȧƈŧ ḗƞḓş ƀḗƒȯřḗ īŧ şŧȧřŧş.⟧",
         "TIME_ENTRY_DURATION_INVALID": "⟦Ŧħḗ ŧīḿḗ ḗƞŧřẏ ḓŭřȧŧīȯƞ ḿŭşŧ ƀḗ ȧ ẇħȯŀḗ ƞŭḿƀḗř ȯƒ ḿīƞŭŧḗş ƒřȯḿ 0 ŧȯ 2147483647.⟧",
@@ -4108,6 +4133,14 @@
         "soldInvoiced": "⟦Ȯƒ ẇħīƈħ īƞṽȯīƈḗḓ⟧",
         "materialsBilled": "⟦Ḿȧŧḗřīȧŀş ƀīŀŀḗḓ⟧",
         "materialsUnbilled": "⟦Ḿȧŧḗřīȧŀş ƞȯŧ ƀīŀŀḗḓ⟧"
+      },
+      "contractUsage": {
+        "title": "⟦Īƞƈŀŭḓḗḓ ȧƞḓ ƥřḗƥȧīḓ ħȯŭřş, ŭşȧɠḗ ȧƞḓ ḓīşƈȯŭƞŧş, ḗʠŭȧŀ ŧȯ ŧħḗ ƥȧƈķȧɠḗ⟧",
+        "buckets": "⟦Ɓŭƈķḗŧ ħȯŭřş īƞ ȧŀŀ ƥḗřīȯḓş: {{used}} ŭşḗḓ, {{overage}} ȯṽḗřȧɠḗ, {{rolledOver}} řȯŀŀḗḓ ȯṽḗř.⟧",
+        "bucketsOff": "⟦Ɓŭƈķḗŧ ƥḗřīȯḓş ŧħȧŧ ḓīḓ ƞȯŧ ḿȧŧƈħ ŧħḗīř ŧīḿḗ ȧƞḓ ŭşȧɠḗ ḗƞŧřīḗş īƞ ŧħḗ ḗẋƥȯřŧḗḓ ẇȯřķşƥȧƈḗ: {{number}}. Ƥȧşŧ ƥḗřīȯḓş şŧȧẏ ȧş ŧħḗẏ ẇḗřḗ ƈȯƥīḗḓ. Ŧħḗ ƈŭřřḗƞŧ ƥḗřīȯḓ īş řḗƈȧŀƈŭŀȧŧḗḓ ƒřȯḿ īŧş ḗƞŧřīḗş ḗṽḗřẏ ƞīɠħŧ.⟧",
+        "prepaid": "⟦Ƥřḗƥȧīḓ ħȯŭřş: {{purchased}} ƥŭřƈħȧşḗḓ, {{remaining}} ŀḗƒŧ. Ɓŀȯƈķş ẇȧīŧīƞɠ ŧȯ ƀḗ ƥŭřƈħȧşḗḓ: {{scheduled}}.⟧",
+        "usage": "⟦Ŭşȧɠḗ ŧȯŧȧŀş: {{recorded}} ƞȯŧ ƀīŀŀḗḓ ẏḗŧ, {{billed}} ƀīŀŀḗḓ.⟧",
+        "discounts": "⟦Ḓīşƈȯŭƞŧş: {{number}}.⟧"
       },
       "adjustments": {
         "title": "⟦Ƈħȧƞɠḗḓ ŧȯ ƒīŧ ŧħīş ẇȯřķşƥȧƈḗ⟧",

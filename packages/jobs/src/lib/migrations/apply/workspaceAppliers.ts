@@ -12,6 +12,7 @@ import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
 import '../unregisteredTables';
 import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
+import { isParentScoped } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { folderRuleEntityType } from './documentTargetTypes';
 import { nativeOwnerType, settleFolder } from './documentFolders';
@@ -26,6 +27,20 @@ export function nativeJson(value: unknown, columnType: string | undefined): unkn
   if (!Array.isArray(document)) throw new Error('Expected a list of values');
   return document;
 }
+
+/**
+ * Packages before 2.9 do not say which purchase or period brought a contract's prepaid block, and the
+ * database takes no such block. The hours matter more: the purchase is made up from the block itself.
+ */
+export function unnamedPurchase(block: Record<string, any>): Record<string, unknown> | undefined {
+  if (block.source_type !== 'contract' || block.issuance_id || block.service_period_record_id) return undefined;
+  return { issuance_id: randomUUID(), contract_line_id: block.contract_line_id, client_contract_id: block.client_contract_id, client_id: block.client_id, trigger_kind: 'manual', status: 'invoiced',
+    due_date: String(block.valid_from ?? block.purchased_at ?? block.created_at ?? new Date().toISOString()).slice(0, 10), invoice_id: block.source_invoice_id, invoice_charge_id: block.source_invoice_charge_id,
+    block_minutes: block.total_minutes, block_price: block.purchase_amount, currency_code: block.currency_code };
+}
+
+/** Rows whose `revision_id` may be a revision of either kind, or of none any more. */
+export const NAMES_A_REVISION: ReadonlySet<string> = new Set<AmpWorkspaceEntity>(['unit_pricing_revision_history', 'unit_adjustments', 'unit_adjustment_segments']);
 
 /** Create-only native projections of the neutral dictionary. No source IDs, credentials, execution
  * claims or provider bindings become native keys. The caller owns the transaction and identity ledger. */
@@ -184,6 +199,13 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'contact_phone_labels' || this.entityType === 'contact_email_labels') native.normalized_label = String(native.label).trim().replace(/\s+/g, ' ').toLowerCase();
     if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
+    // The revision was deleted at the source, and the column takes no empty value: the row names itself, as `reconcileTransfer` expects.
+    if (NAMES_A_REVISION.has(this.entityType)) native.revision_id ??= id;
+    const purchase = this.entityType === 'hour_blocks' ? unnamedPurchase(native) : undefined;
+    if (purchase) {
+      await own.table('contract_line_block_issuances').insert({ tenant: context.tenant, ...purchase });
+      native.issuance_id = purchase.issuance_id;
+    }
     // Hold recurring assignment generation until the operator activates the reviewed tenant.
     if (this.entityType === 'client_contracts') native.is_active = false;
     if (this.entityType === 'meeting_artifacts') native.provider_artifact_id = `amp-history:${id}`;
@@ -232,8 +254,12 @@ class WorkspaceApplier implements EntityApplier {
     // Native catalogs (categories, severities, urgencies, impacts...) require an author; the import actor owns them.
     // A record that carries its own author and has none stays without one.
     if (info.created_by && native.created_by == null && !(billing && 'created_by' in native)) native.created_by = context.actorUserId;
-    await own.table(mapping.table).insert(this.entityType === 'projects'
+    if (isParentScoped(mapping.table)) {
+      delete native.tenant;
+      await own.insertParentScoped(mapping.table, native);
+    } else await own.table(mapping.table).insert(this.entityType === 'projects'
       ? await projectInsertWithCompletion(trx, context.tenant, native) : native);
+    if (purchase) await own.table('contract_line_block_issuances').where({ issuance_id: purchase.issuance_id }).update({ block_id: id });
     if (this.entityType === 'quote_items' && native.image_file_id) {
       // As the product marks a picture a quote took: it outlives the document it came from.
       await own.table('external_files').where({ file_id: native.image_file_id })

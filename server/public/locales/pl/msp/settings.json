@@ -2794,7 +2794,8 @@
         "extensions": "Zainstalowane rozszerzenia i ich dane",
         "monitoring_alerts": "Alerty monitorowania i reguły alertów",
         "marketplace_renewals": "Reguły terminów odnowienia marketplace",
-        "webhooks": "Webhooki"
+        "webhooks": "Webhooki",
+        "price_list_drafts": "Ceny oczekujące w niedokończonych importach cenników"
       },
       "uncarriedDetails": {
         "notes": "notatki",
@@ -3651,7 +3652,30 @@
         "invoice_layout_blocks": "Bloki układów faktur",
         "invoice_layout_rules": "Reguły układów faktur",
         "quote_layouts": "Układy ofert",
-        "quote_layout_assignments": "Domyślne układy ofert"
+        "quote_layout_assignments": "Domyślne układy ofert",
+        "contract_buckets": "Pakiety godzin w umowach",
+        "contract_bucket_services": "Usługi korzystające z pakietów godzin",
+        "prepaid_block_terms": "Ustawienia bloków przedpłaconych",
+        "prepaid_block_issuances": "Zakupy bloków przedpłaconych",
+        "contract_service_defaults": "Domyślne ustawienia usług pozycji umowy",
+        "unit_pricing_revisions": "Zmiany ilości i ceny jednostkowej",
+        "assignment_unit_pricing_revisions": "Zmiany ilości i ceny jednostkowej dla jednego klienta",
+        "unit_pricing_revision_history": "Historia zmian ilości",
+        "unit_adjustments": "Korekty ilości w trakcie okresu",
+        "unit_adjustment_segments": "Etapy korekt w trakcie okresu",
+        "service_rate_tiers": "Progi stawek usług",
+        "usage_period_totals": "Sumy zużycia według okresów",
+        "usage_measurement_revisions": "Zmiany sposobu pomiaru zużycia",
+        "bucket_usage": "Wykorzystanie pakietów godzin",
+        "discounts": "Rabaty",
+        "contract_line_discounts": "Rabaty na pozycje umowy",
+        "contract_discount_assignments": "Rabaty na umowy",
+        "tax_holidays": "Okresy zwolnienia z podatku",
+        "tax_thresholds": "Progi podatkowe",
+        "tax_composites": "Części złożonych stawek podatku",
+        "external_tax_imports": "Zaimportowane zewnętrzne rekordy podatkowe",
+        "billing_profile_contacts": "Kontakty profili rozliczeniowych",
+        "portal_billing_profile_access": "Dostęp do profili rozliczeniowych w portalu"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3713,6 +3737,7 @@
         "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
         "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
         "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
+        "AMP_29_REQUIRED": "Ta tabela wymaga AMP w wersji 2.9.0 lub nowszej.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -4126,6 +4151,14 @@
         "soldInvoiced": "W tym zafakturowane",
         "materialsBilled": "Materiały zafakturowane",
         "materialsUnbilled": "Materiały niezafakturowane"
+      },
+      "contractUsage": {
+        "title": "Godziny w pakiecie i przedpłacone, zużycie i rabaty, zgodne z pakietem danych",
+        "buckets": "Godziny z pakietów we wszystkich okresach: wykorzystane {{used}}, nadwyżka {{overage}}, przeniesione {{rolledOver}}.",
+        "bucketsOff": "Okresy pakietów, które w eksportowanym obszarze roboczym nie zgadzały się z wpisami czasu i zużycia: {{number}}. Minione okresy pozostają takie, jak zostały skopiowane. Bieżący okres jest co noc przeliczany na podstawie jego wpisów.",
+        "prepaid": "Godziny przedpłacone: zakupione {{purchased}}, pozostałe {{remaining}}. Bloki oczekujące na zakup: {{scheduled}}.",
+        "usage": "Sumy zużycia: niezafakturowane {{recorded}}, zafakturowane {{billed}}.",
+        "discounts": "Rabaty: {{number}}."
       },
       "adjustments": {
         "title": "Zmienione, aby pasowało do tego obszaru roboczego",
