@@ -53,6 +53,7 @@ import {
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
   projectTaskUnassignedEventPayloadSchema,
+  projectTaskChecklistUpdatedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
 } from './domain/projectEventSchemas';
 import {
@@ -335,6 +336,7 @@ const CORE_EVENT_TYPES = [
   'PROJECT_TASK_CREATED',
   'PROJECT_TASK_STATUS_CHANGED',
   'PROJECT_TASK_UNASSIGNED',
+  'PROJECT_TASK_CHECKLIST_UPDATED',
   'PROJECT_TASK_COMPLETED',
   'PROJECT_TASK_DEPENDENCY_BLOCKED',
   'PROJECT_TASK_DEPENDENCY_UNBLOCKED',
@@ -1465,6 +1467,7 @@ export const CorePayloadSchemas = {
   PROJECT_TASK_CREATED: projectTaskCreatedEventPayloadSchema,
   PROJECT_TASK_STATUS_CHANGED: projectTaskStatusChangedEventPayloadSchema,
   PROJECT_TASK_UNASSIGNED: projectTaskUnassignedEventPayloadSchema,
+  PROJECT_TASK_CHECKLIST_UPDATED: projectTaskChecklistUpdatedEventPayloadSchema,
   PROJECT_TASK_COMPLETED: projectTaskCompletedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_BLOCKED: projectTaskDependencyBlockedEventPayloadSchema,
   PROJECT_TASK_DEPENDENCY_UNBLOCKED: projectTaskDependencyUnblockedEventPayloadSchema,

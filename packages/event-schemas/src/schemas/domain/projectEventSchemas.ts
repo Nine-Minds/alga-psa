@@ -79,6 +79,28 @@ export const projectTaskUnassignedEventPayloadSchema = BaseDomainEventPayloadSch
 
 export type ProjectTaskUnassignedEventPayload = z.infer<typeof projectTaskUnassignedEventPayloadSchema>;
 
+const checklistItemIdsSchema = (label: string) => z.array(z.string().guid()).describe(label);
+
+export const projectTaskChecklistChangesSchema = z.object({
+  added: checklistItemIdsSchema('Checklist items that are new'),
+  changed: checklistItemIdsSchema('Existing items whose text, assignee, done state, due date or position changed'),
+  completed: checklistItemIdsSchema('The changed items that went from not done to done'),
+  removed: checklistItemIdsSchema('Checklist items that were deleted'),
+}).describe('Checklist item ids by what happened to them');
+
+export type ProjectTaskChecklistChanges = z.infer<typeof projectTaskChecklistChangesSchema>;
+
+export const projectTaskChecklistUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  taskId: taskIdSchema,
+  projectId: projectIdSchema,
+  phaseId: uuidSchema('Phase ID').optional(),
+  updatedByUserId: userIdSchema.optional(),
+  updatedAt: z.string().datetime().optional(),
+  checklist: projectTaskChecklistChangesSchema,
+}).describe('Payload for PROJECT_TASK_CHECKLIST_UPDATED');
+
+export type ProjectTaskChecklistUpdatedEventPayload = z.infer<typeof projectTaskChecklistUpdatedEventPayloadSchema>;
+
 export const projectTaskStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
