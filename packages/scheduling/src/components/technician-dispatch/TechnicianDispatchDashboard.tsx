@@ -30,6 +30,7 @@ import { HighlightedSlot } from '@alga-psa/types';
 import { DropEvent } from '@alga-psa/types';
 import { addDays, addWeeks, addMonths, startOfDay, subDays, subWeeks, subMonths, endOfDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Button } from '@alga-psa/ui/components/Button';
 import { AlertCircle } from 'lucide-react';
 import EntryPopup from '@alga-psa/scheduling/components/schedule/EntryPopup';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -1012,9 +1013,9 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         {scheduleResultsTruncated && (
           <div role="status" className="mb-2 rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
             {t('dashboard.scheduleResultsTruncated', { defaultValue: 'More schedule entries are available. Load the next page to see them.' })}
-            <button id="dispatch-load-more-schedule" type="button" className="ml-2 underline disabled:opacity-50" onClick={loadMoreScheduleEntries} disabled={loadingScheduleContinuation}>
+            <Button id="dispatch-load-more-schedule" type="button" size="xs" variant="link" className="ml-2" onClick={loadMoreScheduleEntries} disabled={loadingScheduleContinuation}>
               {loadingScheduleContinuation ? t('dashboard.loading', { defaultValue: 'Loading…' }) : t('dashboard.loadMore', { defaultValue: 'Load more' })}
-            </button>
+            </Button>
           </div>
         )}
         <ScheduleViewPanel

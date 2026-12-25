@@ -413,9 +413,9 @@ const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({ agentId, workItem
       <div className="flex-1 min-h-0 relative" ref={calendarRef}>
         {scheduleHasMore && (
           <div className="absolute right-3 top-3 z-20">
-            <button id="agent-schedule-load-more" type="button" disabled={loadingMore || isLoading} onClick={loadMore} className="rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-1 text-sm">
+            <Button id="agent-schedule-load-more" type="button" size="sm" variant="outline" disabled={loadingMore || isLoading} onClick={loadMore}>
               {loadingMore ? t('agentView.loading', { defaultValue: 'Loading...' }) : t('calendar.loadMore', { defaultValue: 'Load more schedules' })}
-            </button>
+            </Button>
           </div>
         )}
         {isLoading && (
