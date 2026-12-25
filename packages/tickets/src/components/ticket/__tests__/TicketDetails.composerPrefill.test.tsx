@@ -525,6 +525,31 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s top composer Reply o
 describe('TicketDetails ordinary Grid shortcut parity', () => {
   beforeEach(installRangeGeometry);
 
+  it.each(submitShortcuts.flatMap((shortcut) => [true, false].map((native) => ({ shortcut, native }))))(
+    'matches pinned main for $shortcut when Reply occupies the bottom dock (native: $native)',
+    async ({ shortcut, native }) => {
+      const composer = setup('grid', replyRoot, !native, {
+        native, oldestFirst: true, withHandle: false, platform: shortcut.metaKey ? 'mac' : 'other',
+      });
+      await waitFor(() => expect(composer.control('composer-dock-trigger')).toBeInTheDocument());
+      fireEvent.click(composer.control('composer-dock-trigger'));
+      await waitFor(() => expect(composer.editor()).toBeInTheDocument());
+      pasteText(composer.editor(), 'Ordinary bottom draft');
+      const reply = await openReply(composer, 'Separate reply');
+      act(() => { reply.focus(); });
+      expect(reply).toHaveFocus();
+      expect(composer.control('composer-editor')).toBeNull();
+
+      await act(async () => { fireEvent.keyDown(reply, shortcut); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Ordinary bottom draft'), !native, false, false, null, undefined,
+        native ? undefined : 'organization_private', undefined, undefined,
+      );
+      expect(composer.writeReply).not.toHaveBeenCalled();
+      expect(reply).toHaveTextContent('Separate reply');
+    },
+  );
+
   it.each(submitShortcuts.flatMap((shortcut) =>
     ['Reply opened first', 'draft opened first', 'Details shown'].map((context) => ({ shortcut, context })),
   ))('matches pinned main for $shortcut with $context and no handle', async ({ shortcut, context }) => {

@@ -503,6 +503,11 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const shouldBlockSubmit = (editor: PrefillEditor | null, committedContent?: PartialBlock[]) => {
     const pending = read();
     if (pending.generation !== snapshot.generation) return true;
+    // Grid temporarily unmounts the bottom composer while Reply uses its dock.
+    // Its ordinary shortcut still submits the top-level draft in this case.
+    if (!editor && bottomOccupied && pending.isOpen && pending.placement === 'bottom' && !pending.prefill) {
+      return !pending.hasContent;
+    }
     if ((params.draft || pending.restoreOnMount) && !editor?.isEditable) return true;
     if (editor && !(pending.prefill ? hasAuthoredEditorContent(editor.document) : hasEditorContent(editor.document))) return true;
     return pending.prefill != null && (
