@@ -102,6 +102,10 @@ describe('numbers and dates as people type them', () => {
   it('reads a date with points as day.month.year, and refuses a day that does not exist', () => {
     expect(parseImportDate('03.04.2026')).toEqual(new Date('2026-04-03'));
     expect(parseImportDate('31.02.2026')).toBeNull();
+    expect(parseImportDate('03.04.2026 2:30 PM')).toEqual(new Date(2026, 3, 3, 14, 30));
+    expect(parseImportDate('03.04.2026 14:30:00.000')).toEqual(new Date(2026, 3, 3, 14, 30));
+    expect(parseImportDate('03.04.2026 14:30+02:00')).toEqual(new Date('2026-04-03T12:30:00Z'));
+    expect(parseImportDate('03.04.2026 2 PM')).toBeNull();
   });
 
   it('leaves out only the values with two meanings, and slash dates only in semicolon files', () => {

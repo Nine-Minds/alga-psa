@@ -33,12 +33,12 @@ export function toRfc3339Seconds(date: Date): string {
  *   file converts identically on every machine.
  * - ISO date-times with an explicit offset are converted to UTC.
  * - A bare `YYYY-MM-DD` becomes midnight UTC.
- * - `DD.MM.YYYY[ HH:MM[:SS]]` is read the same way, always with the day first.
+ * - `DD.MM.YYYY`, with or without a time, is read the same way, always with the day first.
  *
  * Anything else returns `undefined`.
  */
 export function normalizeTimestamp(raw: string): string | undefined {
-  const value = raw.trim();
+  const value = readDayFirstDate(raw) ?? raw.trim();
   if (RFC3339_UTC.test(value)) {
     return value;
   }
@@ -67,8 +67,7 @@ export function normalizeTimestamp(raw: string): string | undefined {
   if (DATE_ONLY.test(value)) {
     return `${value}T00:00:00Z`;
   }
-  const dayFirst = readDayFirstDate(value);
-  return dayFirst ? `${dayFirst.includes('T') ? dayFirst : `${dayFirst}T00:00:00`}Z` : undefined;
+  return undefined;
 }
 
 /** Normalize a date-only value; only `YYYY-MM-DD` and `DD.MM.YYYY` are accepted. */

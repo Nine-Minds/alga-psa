@@ -185,8 +185,8 @@ function classifyDatePattern(val: string): { patternKey: string; patternLabel: s
   if (/^\d{4}\.\d{1,2}\.\d{1,2}$/.test(trimmed)) {
     return { patternKey: 'NNNN.NN.NN', patternLabel: 'e.g. 2024.03.15', possibleFormats: ['YYYY.MM.DD', 'skip'] };
   }
-  // NN.NN.NNNN  (e.g. 15.03.2024)
-  if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(trimmed)) {
+  // NN.NN.NNNN  (e.g. 15.03.2024), also with a time: one that cannot be read has to be shown
+  if (/^\d{1,2}\.\d{1,2}\.\d{4}(?!\d)/.test(trimmed)) {
     return { patternKey: 'NN.NN.NNNN', patternLabel: 'e.g. 15.03.2024', possibleFormats: ['DD.MM.YYYY', 'skip'] };
   }
   // N/N/NNNN with time (e.g. 03/15/2024 2:30 PM)
@@ -263,6 +263,8 @@ function parseDateWithFormat(val: string, format: DateFormatInterpretation): str
       break;
     }
     case 'DD.MM.YYYY': {
+      const read = parseImportDate(trimmed);
+      if (read) return read;
       const p = extractParts('.');
       if (!p) return null;
       day = parseInt(p[0], 10);

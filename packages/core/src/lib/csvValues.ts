@@ -30,22 +30,35 @@ export function readCsvDecimal(text: string, decimalMark: CsvDecimalMark): CsvDe
   return PLAIN.test(value) ? { ok: true, canonical: value } : { ok: false, reason: 'invalid' };
 }
 
-const DAY_FIRST = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2})(?:(?:,\s*|\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const DAY_FIRST = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2})(?:(?:,\s*|\s+|T)(\d{1,2}:.*))?$/i;
+/** 14:30, 14:30:00.000, 2:30 PM, 14:30+02:00 */
+const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:\s*([AP])M)?(?:\s*(Z|[+-]\d{2}:?\d{2}))?$/i;
+/** Such a date with anything else around it. A general date parser would take the month for the day. */
+const HOLDS_DAY_FIRST = /(?:^|[^\d.])\d{1,2}\.\s*\d{1,2}\.\s*(?:\d{4}|\d{2})(?!\d)/;
 
 /**
- * A date with points is day.month.year in every file. Returns `2026-12-24`, or `2026-12-24T09:30:00` with a time;
- * null for a day that does not exist; undefined for a value that is not such a date.
+ * A date with points is day.month.year in every file. Returns `2026-12-24`, or `2026-12-24T09:30:00` with a time, which
+ * keeps its fraction and its offset; null for a day that does not exist and for a date with text that cannot be read;
+ * undefined for a value that is not such a date.
  */
 export function readDayFirstDate(text: string): string | null | undefined {
   const match = DAY_FIRST.exec(text.trim());
-  if (!match) return undefined;
-  const [, day, month, shortYear, hours, minutes, seconds = '00'] = match;
+  if (!match) return HOLDS_DAY_FIRST.test(text) ? null : undefined;
+  const [, day, month, shortYear, time] = match;
   const year = shortYear.length === 4 ? Number(shortYear) : Number(shortYear) + (Number(shortYear) < 50 ? 2000 : 1900);
   const date = new Date(Date.UTC(year, Number(month) - 1, Number(day)));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) return null;
   const pad = (part: number | string) => String(part).padStart(2, '0');
   const calendarDate = `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`;
-  if (hours === undefined) return calendarDate;
-  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) return null;
-  return `${calendarDate}T${pad(hours)}:${minutes}:${seconds}`;
+  if (time === undefined) return calendarDate;
+  const clock = CLOCK.exec(time);
+  if (!clock) return null;
+  const [, clockHours, minutes, seconds = '00', fraction = '', half, offset = ''] = clock;
+  let hours = Number(clockHours);
+  if (half) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (half.toUpperCase() === 'P' ? 12 : 0);
+  }
+  if (hours > 23 || Number(minutes) > 59 || Number(seconds) > 59) return null;
+  return `${calendarDate}T${pad(hours)}:${minutes}:${seconds}${fraction}${offset.toUpperCase().replace(/^(...)(\d\d)$/, '$1:$2')}`;
 }
