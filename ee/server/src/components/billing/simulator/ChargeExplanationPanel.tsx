@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { SimulatedInvoiceLine } from '@alga-psa/types';
+import { chargeTypeLabel } from './chargeTypeLabel';
 
 interface ChargeExplanationPanelProps {
   line: SimulatedInvoiceLine | null;
@@ -54,7 +55,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
           </h3>
           {displayLine && (
             <div className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
-              {displayLine.charge_type}
+              {chargeTypeLabel(displayLine.charge_type, t)}
             </div>
           )}
         </div>

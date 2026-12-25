@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -54,10 +55,10 @@ function statusBadgeVariant(status: AlgaPayCollectionStatus): BadgeVariant {
   }
 }
 
-function formatMethodLabel(method: string | null): string {
+function formatMethodLabel(method: string | null, t: TFunction): string {
   if (!method) return '—';
-  if (method === 'ach_debit') return 'ACH debit';
-  if (method === 'card') return 'Card';
+  if (method === 'ach_debit') return t('payments.collections.methods.achDebit', { defaultValue: 'ACH debit' });
+  if (method === 'card') return t('payments.collections.methods.card', { defaultValue: 'Card' });
   return method;
 }
 
@@ -262,7 +263,9 @@ export function AlgaPayCollectionsPanel({
               </CardDescription>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Collection status filters">
+          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t('payments.collections.filters.ariaLabel', {
+            defaultValue: 'Collection status filters',
+          })}>
             {filterButtons.map((btn) => {
               const active = statusFilter === btn.key;
               return (
@@ -375,7 +378,7 @@ export function AlgaPayCollectionsPanel({
                       </TableCell>
                       <TableCell>
                         <div className="text-xs text-[rgb(var(--color-text-800))]">
-                          {formatMethodLabel(item.method)}
+                          {formatMethodLabel(item.method, t)}
                         </div>
                         {item.paymentReference ? (
                           <div className="text-[11px] text-[rgb(var(--color-text-500))]">

@@ -142,8 +142,12 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
     : { label: [], stableKey: [], document: [] };
   const referenceTreeContext = useMemo(() => buildDataTreeContext(dataContext), [dataContext]);
   const referenceSourceModel = useMemo(
-    () => buildReferenceSourceModel(referenceTreeContext, [], dataContext.payloadSchema ?? undefined),
-    [dataContext.payloadSchema, referenceTreeContext]
+    () => buildReferenceSourceModel(referenceTreeContext, [], dataContext.payloadSchema ?? undefined, {
+      firstItem: t('inputMappingEditor.reference.firstItem', { defaultValue: '(first item)' }),
+      lastItem: t('inputMappingEditor.reference.lastItem', { defaultValue: '(last item)' }),
+      wholeResult: t('inputMappingEditor.reference.wholeResult', { defaultValue: 'Entire result' }),
+    }),
+    [dataContext.payloadSchema, referenceTreeContext, t]
   );
 
   const resetReferenceSelection = useCallback(() => {

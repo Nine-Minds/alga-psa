@@ -1,7 +1,20 @@
 {
   "templatesSettings": {
     "folderCount_one": "Pasta {{count}}",
-    "folderCount_other": "Pastas {{count}}"
+    "folderCount_other": "Pastas {{count}}",
+    "help": {
+      "visibleFolders": "As pastas marcadas com {{icon}} ficam visíveis no portal do cliente.",
+      "title": "Como funcionam as pastas padrão",
+      "description": "Essas pastas são criadas automaticamente no primeiro acesso aos documentos de uma entidade (por exemplo, ao abrir os documentos de um cliente). Cada cliente, ticket ou outra entidade recebe a própria cópia dessas pastas — os documentos ficam sempre separados por entidade. Não é preciso criar pastas como \"Cliente A / Faturas\" ou \"Cliente B / Faturas\" — basta definir \"/Faturas\" uma vez e cada cliente terá a sua."
+    },
+    "empty": "Nenhuma pasta padrão configurada ainda",
+    "loadSuggested": "Carregar padrões sugeridos",
+    "addEntityType": "Adicionar tipo de entidade",
+    "noFolders": "Nenhuma pasta ainda",
+    "visibleInPortal": "Visível no portal do cliente",
+    "hiddenFromPortal": "Oculta no portal do cliente",
+    "folderPathPlaceholder": "{{folder}} ou {{nested}}",
+    "unsaved": "não salvo"
   },
   "title": "Documentos",
   "noDocuments": "Nenhum documento anexado",
@@ -29,6 +42,7 @@
   "videoUnsupported": "Formato de vídeo ({{mimeType}}) não suportado para reprodução no navegador",
   "videoTagUnsupported": "Seu navegador não suporta a tag de vídeo.",
   "unnamed": "Sem título",
+  "untitledDocument": "Documento sem título",
   "videoDownloadInfo": "O vídeo será baixado e poderá ser reproduzido com o player de vídeo padrão do seu sistema",
   "previewUnavailableNoId": "Visualização não disponível (sem identificador)",
   "previewLoadFailed": "Falha ao carregar a visualização",
@@ -70,7 +84,9 @@
     "suggestedDefaultsLoadFailed": "Falha ao carregar os padrões sugeridos",
     "entityTypesAllConfigured": "Todos os tipos de entidade já possuem pastas padrão configuradas",
     "defaultFoldersLoadFailed": "Falha ao carregar pastas padrão",
-    "parseContentFailed": "Não foi possível analisar o conteúdo do documento"
+    "parseContentFailed": "Não foi possível analisar o conteúdo do documento",
+    "openFailed": "Falha ao abrir o documento",
+    "visibilityToggleFailed": "Falha ao atualizar a visibilidade"
   },
   "validation": {
     "nameRequired": "O nome do documento é obrigatório",
@@ -117,7 +133,10 @@
     "namePlaceholder": "Digite o nome da pasta",
     "loading": "Carregando pastas...",
     "rootOption": "Raiz (sem pasta)",
-    "empty": "Nenhuma pasta disponível. Os documentos serão salvos na raiz."
+    "empty": "Nenhuma pasta disponível. Os documentos serão salvos na raiz.",
+    "createTitle": "Criar nova pasta",
+    "showEntityFolders": "Mostrar pastas de entidades",
+    "showAllFolders": "Mostrar todas as pastas"
   },
   "filters": {
     "searchLabel": "Pesquisar documentos",
@@ -248,7 +267,9 @@
     "no": "Não",
     "feedbackThanks": "Obrigado pelo seu feedback!",
     "feedbackError": "Falha ao enviar feedback",
-    "filterByTags": "Filtrar por tags..."
+    "filterByTags": "Filtrar por tags...",
+    "showCategories": "Mostrar categorias",
+    "collapseCategories": "Recolher categorias"
   },
   "visibility": {
     "cascadeTitle": "Atualizar a visibilidade do documento",
@@ -260,7 +281,8 @@
     "hiddenFromClients": "Oculto para os clientes"
   },
   "empty": {
-    "default": "Nenhum documento encontrado"
+    "default": "Nenhum documento encontrado",
+    "folder": "Nenhum documento encontrado nesta pasta"
   },
   "shared": {
     "statusLabels": {
@@ -327,7 +349,8 @@
     "connection": {
       "connected": "Conectado",
       "connecting": "Conectando",
-      "disconnected": "Desconectado"
+      "disconnected": "Desconectado",
+      "restoreFailed": "Não foi possível restaurar a edição colaborativa. Verifique sua conexão e o acesso ao documento e recarregue o editor."
     },
     "presence": {
       "unknownUser": "Usuário"
@@ -391,7 +414,32 @@
     "confirm": "Descartar alterações",
     "cancel": "Continuar editando"
   },
+  "shareLinks": {
+    "types": {
+      "public": "Público",
+      "passwordProtected": "Protegido por senha",
+      "portalUsers": "Usuários do portal",
+      "password": "Senha",
+      "portal": "Portal"
+    },
+    "title": "Link de compartilhamento",
+    "description": "Crie e gerencie links de compartilhamento para “{{name}}”",
+    "activeLinks": "Links ativos",
+    "downloads": "{{used}}/{{max}} baixados",
+    "created": "Criado em {{date}}",
+    "expires": "Expira em {{date}}",
+    "typeLabel": "Tipo de compartilhamento",
+    "typePlaceholder": "Selecione o tipo de compartilhamento",
+    "passwordPlaceholder": "Digite uma senha",
+    "setExpiration": "Definir data de expiração",
+    "expirationPlaceholder": "Selecione a data de expiração",
+    "limitDownloads": "Limitar downloads",
+    "maxDownloadsPlaceholder": "Máximo de downloads",
+    "create": "Criar link",
+    "createNew": "Criar novo link de compartilhamento"
+  },
   "skeleton": {
     "cardLabel": "Cartão de carregamento de documento"
-  }
+  },
+  "offlineManualSave": "Offline — salvamento manual"
 }

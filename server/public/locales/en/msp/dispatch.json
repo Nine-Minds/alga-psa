@@ -136,14 +136,16 @@
       "unassigned": "Unassigned",
       "unknownAgent": "Unknown agent",
       "untitled": "Untitled",
-      "thisScheduleEntry": "this schedule entry"
+      "thisScheduleEntry": "this schedule entry",
+      "untitledEvent": "Untitled event"
     },
     "tooltip": {
       "privateEvent": "Busy\nStart: {{start}}\nEnd: {{end}}",
       "eventDetails": "{{title}}\nAssigned to: {{assigned}}\nStart: {{start}}\nEnd: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Failed to validate deletion. Please try again."
+      "validateDeletion": "Failed to validate deletion. Please try again.",
+      "deleteUnavailable": "Delete action is unavailable."
     }
   },
   "badges": {

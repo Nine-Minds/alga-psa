@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     ...serverConfig.test,
     projects: undefined,
-    include: ['src/lib/migrations/ampWorkspace.db.test.ts', 'src/lib/migrations/ampWorkspaceCommerce.db.test.ts'],
+    include: ['src/lib/migrations/ampWorkspace.db.test.ts', 'src/lib/migrations/ampWorkspaceCommerce.db.test.ts', 'src/lib/migrations/ampWorkspaceContractPricing.db.test.ts'],
     setupFiles: [], globalSetup: [], coverage: { enabled: false },
     environment: 'node', fileParallelism: false, testTimeout: 120_000, hookTimeout: 120_000,
   },

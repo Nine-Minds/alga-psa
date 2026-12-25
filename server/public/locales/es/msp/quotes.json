@@ -248,7 +248,8 @@
       "save": "No se pudo guardar la cotización",
       "saveFailed": "Error al guardar la cotización",
       "workflowAction": "No se pudo {{action}}",
-      "removeItem": "No se pudo eliminar el elemento de la cotización"
+      "removeItem": "No se pudo eliminar el elemento de la cotización",
+      "loadSenders": "No se pudieron cargar las direcciones de remitente."
     },
     "loading": "Cargando formulario de cotización...",
     "notices": {
@@ -269,7 +270,8 @@
     "validation": {
       "clientRequired": "Se requiere cliente",
       "titleRequired": "El título es obligatorio a menos que se cree a partir de una plantilla.",
-      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional."
+      "priceRequired": "Introduzca un precio explícito para {{item}} en la moneda de la cotización antes de guardar. Introduzca 0 si el cero es intencional.",
+      "unnamedItem": "este artículo"
     },
     "header": {
       "editTemplate": "Editar plantilla de cotización",
@@ -362,7 +364,12 @@
     },
     "footer": {
       "savedAgo": "Cambios guardados · {{ago}}",
-      "unsaved": "Cambios sin guardar"
+      "unsaved": "Cambios sin guardar",
+      "justNow": "ahora mismo",
+      "minutesAgo_one": "hace {{count}} min",
+      "minutesAgo_other": "hace {{count}} min",
+      "hoursAgo_one": "hace {{count}} h",
+      "hoursAgo_other": "hace {{count}} h"
     },
     "sidebar": {
       "quoteTotal": "Total de la cotización",
@@ -513,6 +520,37 @@
         "description": "Cotización visto mediante enlace de correo",
         "descriptionWithRecipient": "Cotización visto por {{email}} mediante enlace de correo",
         "type": "Visto mediante enlace de correo"
+      },
+      "types": {
+        "created": "Creada",
+        "updated": "Actualizada",
+        "createdRevision": "Revisión creada",
+        "createdFromQuote": "Creada a partir de una cotización",
+        "duplicated": "Duplicada",
+        "statusChanged": "Estado modificado",
+        "superseded": "Reemplazada",
+        "sent": "Enviada",
+        "resent": "Enviada de nuevo",
+        "reminderSent": "Recordatorio enviado",
+        "approvalSubmitted": "Enviada para aprobación",
+        "approved": "Aprobada",
+        "changesRequested": "Cambios solicitados",
+        "accepted": "Aceptada",
+        "rejected": "Rechazada",
+        "cancelled": "Cancelada",
+        "expired": "Vencida",
+        "converted": "Convertida",
+        "convertedToContract": "Convertida en contrato",
+        "convertedToInvoice": "Convertida en factura",
+        "convertedToSalesOrder": "Convertida en orden de venta",
+        "convertedInvoiceDeleted": "Factura convertida eliminada",
+        "addedAsMaterials": "Agregada como materiales",
+        "signerConfirmationClaimed": "Confirmación al firmante en curso",
+        "signerConfirmationSent": "Confirmación enviada al firmante",
+        "signerConfirmationFailed": "Error al enviar la confirmación al firmante",
+        "imagesLeftOut": "Imágenes omitidas",
+        "viewed": "Vista",
+        "contractDeleted": "Contrato convertido eliminado"
       }
     }
   },
@@ -526,7 +564,7 @@
       "remove": "Eliminar"
     },
     "billingMethods": {
-      "fixed": "Fijado",
+      "fixed": "Fijo",
       "hourly": "Cada hora",
       "perUnit": "Por unidad",
       "usage": "Basado en el uso"
@@ -553,7 +591,9 @@
       "service": "servicio",
       "setPrice": "precio fijo",
       "taxable": "Sujeto a impuestos",
-      "ungroupedItems": "Artículos desagrupados"
+      "ungroupedItems": "Artículos desagrupados",
+      "itemCount_one": "{{count}} artículo",
+      "itemCount_other": "{{count}} artículos"
     },
     "placeholders": {
       "phaseSection": "p.ej. Descubrimiento, implementación, en curso",
@@ -581,7 +621,7 @@
         "specificService": "en servicio específico"
       },
       "types": {
-        "fixed": "Fijado",
+        "fixed": "Fijo",
         "percentage": "Porcentaje"
       }
     },
@@ -679,7 +719,7 @@
       "billedViaSalesOrder": "Se factura desde la orden de venta {{soNumber}} al completarse",
       "converted": "Convertido",
       "discount": "Descuento",
-      "fixed": "fijado",
+      "fixed": "fijo",
       "monthlyTotal": "Total mensual después de descuentos",
       "notConverted": "No convertido"
     },
@@ -858,7 +898,16 @@
       "shape": "Forma",
       "renderFailed": "Error de renderizado.",
       "shapeFailed": "Error al dar forma a los datos.",
-      "shapingFailed": "Error al dar forma a los datos."
+      "shapingFailed": "Error al dar forma a los datos.",
+      "severities": {
+        "error": "Error"
+      },
+      "statuses": {
+        "idle": "En espera",
+        "running": "En curso",
+        "success": "Correcto",
+        "error": "Error"
+      }
     },
     "tabs": {
       "code": "Código",

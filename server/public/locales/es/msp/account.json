@@ -128,7 +128,22 @@
     "downgrade": "Degradar"
   },
   "addOns": {
-    "title": "Complementos"
+    "title": "Complementos",
+    "startCheckoutFailed": "No se pudo iniciar el pago de {{name}}",
+    "cancelFailed": "No se pudo cancelar el complemento {{name}}",
+    "enterprise": {
+      "description": "Active la sincronización de Microsoft Entra para el descubrimiento de inquilinos, la asignación de clientes, la sincronización de contactos, la sincronización de campos y los flujos de trabajo de conciliación.",
+      "addTitle": "Agregar Enterprise",
+      "addBody": "Compre el complemento Enterprise para activar la sincronización de Microsoft Entra en este inquilino.",
+      "activeTitle": "Complemento Enterprise activo",
+      "activeBody": "La sincronización de Microsoft Entra está disponible para este inquilino."
+    },
+    "checkoutTitle": "Pago de {{name}}",
+    "checkoutBody": "Complete el pago para activar este complemento en su inquilino.",
+    "cancelTitle": "¿Cancelar el complemento {{name}}?",
+    "cancelBody": "Esto cancelará la suscripción al complemento {{name}} de este inquilino.",
+    "cancelAccessNote": "El acceso sigue dependiendo del registro activo del complemento y puede terminar cuando Stripe confirme la cancelación.",
+    "removed": "Complemento {{name}} eliminado"
   },
   "aiAssistant": {
     "statusActive": "Activo",
@@ -196,7 +211,14 @@
     "paidOn": "Pagado el {{date}}",
     "statusLine": "Estado: {{status}}",
     "viewPdf": "Ver PDF",
-    "noInvoices": "No se encontraron facturas"
+    "noInvoices": "No se encontraron facturas",
+    "statuses": {
+      "draft": "Borrador",
+      "open": "Abierta",
+      "paid": "Pagada",
+      "uncollectible": "Incobrable",
+      "void": "Anulada"
+    }
   },
   "dangerZone": {
     "title": "Zona de peligro",
@@ -312,7 +334,18 @@
     "retrying": "Volviendo a intentar...",
     "close": "Cerrar",
     "previewFailed": "Error al cargar los detalles de la mejora",
-    "startFailed": "Error al iniciar la mejora"
+    "startFailed": "Error al iniciar la mejora",
+    "steps": {
+      "preflight": "Verificando el espacio de trabajo",
+      "backfillSeeds": "Agregando datos predeterminados",
+      "rbacDelta": "Actualizando roles y permisos",
+      "clientBackfill": "Actualizando clientes",
+      "slaParity": "Configurando los SLA",
+      "coManaged": "Configurando el acceso cogestionado",
+      "stripeSwap": "Actualizando la suscripción",
+      "flip": "Cambiando a AlgaPSA",
+      "verify": "Realizando las verificaciones finales"
+    }
   },
   "downgradeDialog": {
     "title": "Degradar a Solo",
@@ -426,6 +459,24 @@
       "empty": "Aún no se ha registrado uso.",
       "loading": "Cargando…",
       "loadMore": "Cargar más"
+    },
+    "status": {
+      "none": "Ninguna",
+      "active": "Activa",
+      "trialing": "En período de prueba",
+      "pastDue": "Vencida",
+      "canceled": "Cancelada",
+      "unpaid": "Sin pagar"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Título del chat",
+      "emailReplyAck": "Acuse de recibo de respuestas por correo electrónico",
+      "emailRuleClassifier": "Clasificador de reglas de correo electrónico",
+      "opportunityDrafting": "Redacción de oportunidades",
+      "workflowInference": "Inferencia de flujos de trabajo",
+      "inventoryClassifier": "Clasificador de inventario",
+      "documentAssist": "Asistencia con documentos"
     }
   },
   "communityEdition": {

@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
-import type { AmpTable } from '@alga-psa/migration-spec';
+import { AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * A tenant admin's own import, from the export screen of tenant A to the confirmed result in
@@ -53,7 +53,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), 
 
 // As the job hosts do, so a package naming the seat role is refused.
 import '@alga-psa/co-managed/seatRole';
-import { getUserWithRoles, isTenantSuspended, runWithTenant } from '@alga-psa/db';
+import { getUserWithRoles, isTenantSuspended, runWithTenant, tenantDb } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { createTenantComplete } from '../../../../ee/server/src/lib/testing/tenant-creation';
@@ -65,17 +65,19 @@ import { MigrationPlanner } from '@alga-psa/jobs/lib/migrations/apply/MigrationP
 import { admittedApplyDelivery, admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { createRecordsImport } from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
-import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
+import { exportRestoreVerdict, statedId } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { latestEffectivePriceRowsByCurrency } from '@alga-psa/billing/lib/catalog/publishedPriceBookRows';
 import { todayCalendarDate, writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { findOwnWork } from '@alga-psa/jobs/lib/migrations/tenantImportFreshness';
 import { seedCommerce } from '../../../test-utils/commerceFixture';
+import { seedContractPricing } from '../../../test-utils/contractPricingFixture';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { requirePuller } from '@alga-psa/migration-sources';
 import { createMigrationJob } from './migrationJobCreation';
 import { recountPull, retryPull, startPull } from './pullJobControl';
 import { createSnipeItApiMigrationJob } from './snipeItJobCreation';
-import { startTenantExport } from './tenantExportActions';
+import { estimateTenantExport, startTenantExport } from './tenantExportActions';
 import { cancelMigrationJob, executeMigrationJob, saveMigrationConfiguration } from './migrationActions';
 import { applyPriceBookImport, previewPriceBookImport, updatePriceBookJobConfiguration } from './priceBookImportActions';
 import { confirmTenantImport, getTenantImport, recheckTenantImport, resumeTenantImport, startTenantImport } from './tenantImportActions';
@@ -445,8 +447,8 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
     expect(review!.blockers).toEqual([]);
     expect(review!.state, JSON.stringify(review!.found)).toBe('ready');
     const money = review!.gaps.filter(gap => gap.category === 'money').map(gap => gap.entity);
-    expect(money).toEqual(expect.arrayContaining(['discounts', 'contract_templates']));
-    for (const carried of ['materials', 'purchasing', 'stock', 'billing_layouts', 'suppliers']) expect(review!.gaps.map(gap => gap.entity)).not.toContain(carried);
+    expect(money).toEqual(expect.arrayContaining(['contract_templates']));
+    for (const carried of ['discounts', 'materials', 'purchasing', 'stock', 'billing_layouts', 'suppliers']) expect(review!.gaps.map(gap => gap.entity)).not.toContain(carried);
     expect(money).not.toContain('organizations');
     expect(review!.gaps.slice(0, money.length).every(gap => gap.category === 'money')).toBe(true);
     expect(review!.gaps.find(gap => gap.code === 'FILE_UNREADABLE')!.names).toEqual(expect.arrayContaining(['contract scan.pdf', 'photo.png']));
@@ -808,6 +810,122 @@ describe('the products, stock and orders of a tenant admin', { timeout: WHOLE_IM
 });
 
 /** The background check and staging of a started import, up to the apply it queues. */
+describe('the contracts, discounts and tax rules of a tenant admin', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  it('counts them before the export starts, and counts a tenant that has none', async () => {
+    const plain = await createWorkspace('community', 'Plain MSP'), source = await createWorkspace('community', 'Care MSP');
+    await insert('clients', plain.tenant, { client_id: randomUUID(), client_name: 'Only client', default_currency_code: 'USD' });
+    await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
+    const estimated = async (workspace: Workspace) => {
+      signIn(workspace);
+      const { entities, fitsWithFiles } = await estimateTenantExport();
+      return { fitsWithFiles, counts: Object.fromEntries(entities.map(item => [item.entity, item.count])) };
+    };
+
+    // The dialog enables its start button only with an estimate, and with one that fits.
+    const none = await estimated(plain);
+    expect(none.fitsWithFiles).toBe(true);
+    expect(none.counts.organizations).toBe((await rows('clients', plain.tenant)).length);
+    expect(AMP_29_TABLES.filter(entity => none.counts[entity])).toEqual([]);
+
+    const { record } = await exportPackage(source), all = await estimated(source);
+    expect(all.fitsWithFiles).toBe(true);
+    for (const entity of AMP_29_TABLES) {
+      expect(all.counts[entity], entity).toBeGreaterThan(0);
+      expect(all.counts[entity], entity).toBe(record.rowCounts[entity]);
+    }
+  });
+
+  it('restores them beside what was set up here, and doubles no tax rule', async () => {
+    const source = await createWorkspace('community', 'Care MSP');
+    const id = await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
+    const { record, bytes } = await exportPackage(source);
+    expect(exportRestoreVerdict(record).reasons.filter(reason => reason.category === 'money')).toEqual([]);
+
+    // Setting up: a discount of the same name, and the same tax rate with one rule the source has and one of its own.
+    const target = await createWorkspace('community', 'Care MSP, new'), own = (table: string) => ownRows(tenantDb(db, target.tenant), table) as any;
+    const here = new Proxy({} as Record<string, string>, { get: (known, key: string) => known[key] ??= randomUUID() });
+    const put = (table: string, row: Record<string, unknown>) => insert(table, target.tenant, row);
+    await put('discounts', { discount_id: here.discount, discount_name: 'loyalty', discount_type: 'percentage', value: 3, start_date: '2026-06-01T00:00:00Z' });
+    const { region_code } = await only('tax_rates', source.tenant, { tax_rate_id: id.rate });
+    await put('tax_regions', { region_code, region_name: 'Typed here' });
+    await put('tax_rates', { tax_rate_id: here.rate, region_code, tax_percentage: 8, start_date: '2026-02-01' });
+    await put('tax_components', { tax_component_id: here.cityTax, tax_rate_id: here.rate, name: 'City', rate: 2, sequence: 1 });
+    await db('composite_tax_mappings').insert({ composite_tax_id: here.rate, tax_component_id: here.cityTax, sequence: 1 });
+    await db('tax_holidays').insert({ tax_holiday_id: here.holiday, tax_rate_id: here.rate, start_date: '2026-08-01', end_date: '2026-08-07', description: 'Back to school' });
+    await db('tax_rate_thresholds').insert({ tax_rate_threshold_id: here.threshold, tax_rate_id: here.rate, min_amount: 0, max_amount: 100000, rate: 6 });
+    await db('tax_rate_thresholds').insert({ tax_rate_threshold_id: here.ownThreshold, tax_rate_id: here.rate, min_amount: 500000, rate: 9 });
+
+    vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    expect(review!.gaps.filter(gap => gap.category === 'money')).toEqual([]);
+    expect(review!.duplicates.find(entry => entry.area === 'discounts')).toEqual({ area: 'discounts', count: 1, names: ['Loyalty'] });
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.contractUsage).toEqual({ buckets: { used: '236.25', overage: '40.75', rolledOver: '30.5', periodsOffHistory: 0 },
+      prepaid: { purchased: '900', remaining: '340', scheduled: 1 }, usage: { recorded: '140', billed: '100' }, discounts: 4 });
+    expect(report!.kept).toEqual(expect.arrayContaining([{ area: 'discounts', count: 1, names: ['loyalty'] }]));
+
+    // Both discounts of that name, each with its own percentage; the contract line has the source's.
+    expect((await own('discounts').whereRaw("lower(discount_name) = 'loyalty'").orderBy('value')).map((row: any) => row.value)).toEqual(['3.0000', '7.1234']);
+    expect(await own('contract_line_discounts')).toEqual([expect.not.objectContaining({ discount_id: here.discount })]);
+    // One rate, with every rule once.
+    expect(await own('tax_rates').where({ region_code, tax_percentage: 8 })).toEqual([expect.objectContaining({ tax_rate_id: here.rate })]);
+    expect(await own('tax_holidays')).toEqual([expect.objectContaining({ tax_holiday_id: here.holiday, tax_rate_id: here.rate })]);
+    expect((await own('tax_rate_thresholds').orderBy('min_amount')).map((row: any) => [row.tax_rate_id, row.min_amount, row.max_amount, row.rate]))
+      .toEqual([[here.rate, '0', '100000', '6'], [here.rate, '100001', null, '8'], [here.rate, '500000', null, '9']]);
+    const state = await only('tax_components', target.tenant, { name: 'State' });
+    expect(await own('tax_components').where({ name: 'City' })).toHaveLength(1);
+    expect((await own('composite_tax_mappings').orderBy('sequence')).map((row: any) => [row.composite_tax_id, row.tax_component_id, row.sequence]))
+      .toEqual([[here.rate, state.tax_component_id, 1], [here.rate, here.cityTax, 2]]);
+
+    // Held or released, nothing is issued, billed or sent because of what arrived.
+    const issued = async () => ({ blocks: (await own('hour_blocks')).length, invoices: (await own('invoices')).length, due: (await own('contract_line_block_issuances').where({ status: 'scheduled' })).length });
+    expect(await issued()).toEqual({ blocks: 3, invoices: 1, due: 1 });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    expect(await issued()).toEqual({ blocks: 3, invoices: 1, due: 1 });
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  });
+
+  it('keeps the balance of a contract block from a package that does not say which purchase brought it', async () => {
+    const source = await createWorkspace('community', 'Care MSP');
+    const id = await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
+    const older = await rewritten((await exportPackage(source)).bytes, (records, manifest) => {
+      manifest.format_version = '2.8.0';
+      for (const table of AMP_29_TABLES) delete records[table];
+      for (const [table, columns] of Object.entries(AMP_29_COLUMNS)) for (const row of records[table]) for (const column of columns!) delete row[column];
+      // As that version declared them.
+      records.exclusions.push({ package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'contract_pricing' }, 1), reason: 'deferred', detail: 'Contract buckets, block schedules and unit pricing: this format does not carry these records, which prevents a complete transfer.' },
+        { package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'hour_blocks', fields: 'prepaid_origin' }, 2), reason: 'deferred', detail: 'hour_blocks: the billing records travel without where a prepaid block came from.' });
+    });
+    const target = await createWorkspace('community', 'Care MSP, new');
+    const migrationJobId = await uploadPackage(target, older);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    expect(review!.gaps.filter(gap => gap.category === 'money').map(gap => gap.entity).sort()).toEqual(['contract_pricing', 'hour_blocks']);
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+
+    const block = await only('hour_blocks', target.tenant, { source_type: 'contract' });
+    expect(block).toMatchObject({ total_minutes: 600, remaining_minutes: 100, status: 'active' });
+    // The database takes no contract block without its purchase, so one stands in, already done.
+    expect(await rows('contract_line_block_issuances', target.tenant)).toEqual([expect.objectContaining({ issuance_id: block.issuance_id, block_id: block.block_id, status: 'invoiced', block_minutes: 600, block_price: '90000', invoice_id: block.source_invoice_id })]);
+    expect((await getTenantImport(migrationJobId))!.report!.contractUsage).toMatchObject({ prepaid: { remaining: '340', scheduled: 0 }, buckets: { used: '0' } });
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    expect(id.contractBlock).not.toBe(block.block_id);
+  });
+});
+
 async function prepareOnly(): Promise<void> {
   const { data } = scheduled.shift()!;
   await handleMigrationPrepareJob(randomUUID(), data as any);

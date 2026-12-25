@@ -6,6 +6,7 @@ import { seatSubjects } from '../technicianUserMapping';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import { loadBaseline } from '../tenantImportFreshness';
+import { ownRows } from '../ownRows';
 import { tenantImportScope } from '../types';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
 import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
@@ -75,7 +76,7 @@ export class ApplierContext {
     const known = this.baselineRows.get(table);
     if (known) return known;
     const rows: Record<string, any>[] = [];
-    for (const row of await tenantDb(trx, this.tenant).table(table)) {
+    for (const row of await ownRows(tenantDb(trx, this.tenant), table)) {
       if (await this.wasThereBefore(trx, table, String(row[key]))) rows.push(row);
     }
     this.baselineRows.set(table, rows);

@@ -60,7 +60,7 @@ export default function FolderTreeView({
       }
       setFolderTree(tree);
     } catch (error) {
-      handleError(error, 'Failed to load folder tree');
+      handleError(error, t('documents.folders.loadFailed', { defaultValue: 'Failed to load folder tree' }));
     } finally {
       setLoading(false);
     }

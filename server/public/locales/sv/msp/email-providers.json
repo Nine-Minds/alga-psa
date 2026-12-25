@@ -329,7 +329,8 @@
         "pendingConsentEmpty": "Din Microsoft-app väntar på godkännande från en Microsoft 365-administratör. När den har godkänts under Leverantörer kan du komma tillbaka och logga in.",
         "pendingConsentHint": "Din egen Microsoft-app väntar fortfarande på godkännande från en Microsoft 365-administratör.",
         "ownAppPrompt": "Vill du hellre logga in med din egen Microsoft-app?",
-        "ownAppSetupLink": "Konfigurera den under Leverantörer"
+        "ownAppSetupLink": "Konfigurera den under Leverantörer",
+        "loadFailed": "Det gick inte att läsa in alternativen för Microsoft-appar"
       },
       "advanced": {
         "title": "Avancerade inställningar",
@@ -1123,7 +1124,8 @@
       "to": "Till",
       "contactEmail": "Kontaktens e-postadress",
       "deviceName": "enhetsnamn",
-      "ambiguous": "{{target}} matchar hos {{count}} kunder – tilldelas inte"
+      "ambiguous": "{{target}} matchar hos {{count}} kunder – tilldelas inte",
+      "subjectPlaceholder": "Kritiskt larm (Acme Corp) - EDR-identifiering"
     }
   },
   "errors": {

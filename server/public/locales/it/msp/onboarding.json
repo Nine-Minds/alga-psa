@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "Tutti i campi di questa pagina sono obbligatori per procedere."
+    },
+    "validation": {
+      "email": {
+        "required": "L'indirizzo email è obbligatorio",
+        "spacesOnly": "L'indirizzo email non può contenere solo spazi",
+        "noEmoji": "L'indirizzo email non può contenere emoji",
+        "invalid": "Inserisci un indirizzo email valido",
+        "permanentBusiness": "Usa un indirizzo email aziendale permanente",
+        "business": "Inserisci un indirizzo email aziendale valido",
+        "domain": "Inserisci un dominio email valido"
+      }
     }
   },
   "teamMembersStep": {

@@ -175,7 +175,7 @@ export function QuickAddStatus({
                     <button
                       type="button"
                       className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50"
-                      title="Click to change color"
+                      title={t('quickAddStatus.clickToChangeColor', 'Click to change color')}
                     >
                       <Circle
                         className="w-5 h-5"

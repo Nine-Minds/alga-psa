@@ -71,7 +71,7 @@ export default function ExtensionDetails() {
             getInstallInfo(extensionId).catch(() => null),
             fetchExtensionVersions(extensionId).catch((versionErr) => {
               console.error('Failed to fetch extension versions', { extensionId, error: versionErr });
-              setVersionsError('Failed to load versions');
+              setVersionsError(t('details.versionsLoadFailed', { defaultValue: 'Failed to load versions' }));
               return [];
             }),
           ]);
@@ -96,7 +96,7 @@ export default function ExtensionDetails() {
         setVersionsLoading(false);
       } catch (err) {
         console.error('Failed to fetch extension details', { extensionId, error: err });
-        setError('Failed to load extension details');
+        setError(t('details.loadDetailsFailed', { defaultValue: 'Failed to load extension details' }));
         setLoading(false);
         setVersionsLoading(false);
       }

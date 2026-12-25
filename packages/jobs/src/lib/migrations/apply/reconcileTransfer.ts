@@ -16,6 +16,9 @@ import { TICKET_RENUMBERED, carriedSourceNumber, carriedTicketDates } from './ca
 import { assertFolderPlace } from './documentFolders';
 import { nativeContent } from './contentReferences';
 import { reconcileCommerce } from './reconcileCommerce';
+import { reconcileContractUsage } from './reconcileContractUsage';
+import { NAMES_A_REVISION, unnamedPurchase } from './workspaceAppliers';
+import { ownRows } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { IMPORT_NOTE, MAY_BE_SET_ASIDE, SET_ASIDE, isAligned } from './seededRowMatching';
@@ -61,7 +64,7 @@ export interface ComparedRecord { entity?: string; payload?: Record<string, unkn
 /** Compare native rows with the immutable package projection, including on
  * resume. A skip is only acceptable when this job already owns the identity. */
 export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext, compared: ComparedRecord = {})
-  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'adjustments'> & { notCarried?: string[] }> {
+  : Promise<Pick<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'adjustments'> & { notCarried?: string[] }> {
   const transfer = context.targetPolicies?.transfer;
   if (!transfer) throw new Error('Transfer admission required');
   const tenantImport = tenantImportScope(context.targetPolicies);
@@ -81,7 +84,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
     const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity);
     // A tenant that was already in use by its admin has billing rows of its own; what the
     // package brought is compared row by row below, and anything made meanwhile is listed.
-    if (financial && !tenantImport && Number((await own.table(WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
+    if (financial && !tenantImport && Number((await ownRows(own, WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
       throw new Error(`Unexpected native billing count for ${entity}`);
     }
     if (!count) continue;
@@ -124,7 +127,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         const key: Record<string, string> = { [projection.key]: id };
         // A record matched to a row that was already here: the row keeps its own values, unless they were replaced.
         if (tenantImport && !('identity' in projection) && !isAligned(entity) && await context.wasThereBefore(trx, projection.table, id)) {
-          if (!await own.table(projection.table).where(key).first(projection.key)) throw new Error(`Matched ${entity} record is gone`);
+          if (!await ownRows(own, projection.table).where(key).first(projection.key)) throw new Error(`Matched ${entity} record is gone`);
           continue;
         }
         if (entity === 'handoff_activity') {
@@ -141,7 +144,13 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           // An edge stored inside a metadata document is verified on its own below.
           if (column && column !== 'metadata') key[column] = value;
         }
-        const native = await own.table(projection.table).where(key).first();
+        // One of its columns alone does not find the row of a composite key.
+        if (financial && 'identity' in projection) {
+          for (const [column, target] of Object.entries(projection.columns)) {
+            if ((projection.identity as readonly string[]).includes(target)) key[target] ??= payload[column];
+          }
+        }
+        const native = await ownRows(own, projection.table).where(key).first();
         if (!native) throw new Error(`Transfer relationship mismatch for ${entity} ${record.package_record_id}`);
         if (entity === 'recurring_periods' && native.schedule_key !== recurringSchedule(context.tenant, native)) {
           throw new Error('Recurring billing schedule mismatch');
@@ -267,10 +276,12 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         for (const [column, target] of Object.entries(projection.columns)) {
           const kind = entity === 'client_contracts' && ['starts_on', 'ends_on'].includes(column)
             ? 'date' : workspaceFields(entity)[column].kind;
-          // Metadata documents are verified whole, by the per-entity checks.
-          if (target === 'metadata') continue;
+          // A payment's link to the one it reverses is inside its metadata, and was verified above.
+          if (target === 'metadata' && kind === 'reference') continue;
           if (payload[column] == null) {
-            if (financial && native[target] != null && !carried.has(target)) throw new Error(`Unexpected value for ${entity}.${column}`);
+            // What `workspaceAppliers` fills in because the database takes no such row without it.
+            const filledIn = (NAMES_A_REVISION.has(entity) && native[target] === id) || (column === 'issuance_package_record_id' && unnamedPurchase({ ...native, issuance_id: null }));
+            if (financial && native[target] != null && !carried.has(target) && !filledIn) throw new Error(`Unexpected value for ${entity}.${column}`);
             continue;
           }
           if (kind === 'reference') continue;
@@ -315,7 +326,8 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
     outstanding: String(b.total - b.credit - b.paid),
   }]));
   const commerce = await reconcileCommerce(trx, context, counts, compared);
-  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, ...(commerce ? { commerce } : {}), adjustments: await importAdjustments(trx, context),
+  const contractUsage = await reconcileContractUsage(trx, context, counts, compared);
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies, ...(commerce ? { commerce } : {}), ...(contractUsage ? { contractUsage } : {}), adjustments: await importAdjustments(trx, context),
     ...(tenantImport ? await tenantImportSummary(trx, context, tenantImport) : { notCarried: ('notCarried' in transfer && transfer.notCarried) || [] }) };
   await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
   await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
@@ -338,7 +350,7 @@ async function importAdjustments(trx: Knex.Transaction, { tenant, migrationJobId
 
 /** What an admin reads beside the reconciled totals: what did not come across, and what is theirs. */
 async function tenantImportSummary(trx: Knex.Transaction, context: ApplierContext, scope: TenantImportScope)
-  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'adjustments'>> {
+  : Promise<Omit<TenantImportReport, 'sha256' | 'packageId' | 'counts' | 'currencies' | 'commerce' | 'contractUsage' | 'adjustments'>> {
   const { tenant, migrationJobId } = context;
   const baseline = await loadBaseline(trx, tenant, migrationJobId);
   return {

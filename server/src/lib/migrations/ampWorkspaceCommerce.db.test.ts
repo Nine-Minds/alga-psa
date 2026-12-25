@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_28_COLUMNS, AMP_28_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
@@ -214,13 +214,13 @@ describe('products, stock, orders, materials and layouts of a full transfer', ()
     await db('quotes').insert({ tenant: source, quote_id: randomUUID(), quote_number: 'Q-1', title: 'Support', client_id: client, currency_code: 'USD', status: 'draft' });
     const { path } = await exportPackage(source, 'current');
 
-    // The same records as 2.7 wrote them: without the tables, columns and fields of 2.8.
+    // The same records as 2.7 wrote them: without the tables, columns and fields that came later.
     const older = join(directory, 'older.amp'), reader = new AmpSqliteReader(path);
     try {
       const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
       for (const table of AMP_ALLOWLISTED_TABLES) {
-        if (table === 'amp_manifest' || (AMP_28_TABLES as readonly string[]).includes(table)) continue;
-        rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !AMP_28_COLUMNS[table]?.includes(column))));
+        if (table === 'amp_manifest' || ([...AMP_28_TABLES, ...AMP_29_TABLES] as string[]).includes(table)) continue;
+        rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => !AMP_28_COLUMNS[table]?.includes(column) && !AMP_29_COLUMNS[table]?.includes(column))));
       }
       for (const row of rows.organizations) {
         const extension = JSON.parse(String(row.extension_json));

@@ -7,10 +7,10 @@ import { jsonReferenceKeys, mapJsonReferences } from '@alga-psa/jobs/lib/migrati
 
 const root = resolve(__dirname, '../../../../..');
 /** Columns a transfer maps identities in, under the names the product writes them by. */
-const COLUMNS = new Set(['manual_line_metadata', 'template_metadata', 'bundle_presentation', 'work_item_snapshot']);
+const COLUMNS = new Set(['manual_line_metadata', 'template_metadata', 'bundle_presentation', 'work_item_snapshot', 'effective_pricing', 'effectivePricing', 'custom_fields']);
 /** Hands the `payload` of a return's event to its writer through helpers of its own. */
 const RETURN_TRANSITIONS = /warrantyTransitions\.ts$/;
-const WRITES = /recordRmaEvent|quote_activities|QuoteActivity\.create|hour_block_audit|manual_line_metadata|template_metadata|quote_decisions|transitionQuoteStatus\(/;
+const WRITES = /recordRmaEvent|quote_activities|QuoteActivity\.create|hour_block_audit|manual_line_metadata|template_metadata|quote_decisions|transitionQuoteStatus\(|effective_pricing|effectivePricing|external_tax_imports|inbound_webhook_payment/;
 const IDENTITY = /(?:_ids?|[a-z]Ids?)$/;
 
 /** Identity keys inside the documents one source file writes. */
@@ -35,7 +35,7 @@ function identityKeys(path: string): string[] {
     ts.forEachChild(node, declare);
   };
   declare(source);
-  const history = /QuoteActivity\.create|hour_block_audit|quote_activities|quote_decisions|writeAudit|transitionQuoteStatus|recordRmaEvent/;
+  const history = /QuoteActivity\.create|hour_block_audit|quote_activities|quote_decisions|writeAudit|transitionQuoteStatus|recordRmaEvent|external_tax_imports/;
   const visit = (node: ts.Node, inHistory: boolean): void => {
     let inside = inHistory;
     if (ts.isCallExpression(node)) {
@@ -64,7 +64,7 @@ describe('identities inside billing documents', () => {
     const found = new Map(writers.map(path => [path, identityKeys(path)] as const).filter(([, keys]) => keys.length));
     // The scan itself has to see the shapes it exists for.
     expect([...new Set([...found.values()].flat())]).toEqual(expect.arrayContaining(
-      ['tax_rate_id', 'message_id', 'time_entry_ids', 'supersededByQuoteId', 'releasedInvoiceId', 'decision_id', 'claim_id', 'source_invoice_id', 'source_item_id', 'asset_id', 'custody_id', 'vendor_id']));
+      ['tax_rate_id', 'message_id', 'time_entry_ids', 'supersededByQuoteId', 'releasedInvoiceId', 'decision_id', 'claim_id', 'source_invoice_id', 'source_item_id', 'asset_id', 'custody_id', 'vendor_id', 'revisionId', 'catalogPriceId', 'externalInvoiceId']));
     const missing = [...found].flatMap(([path, keys]) => keys.filter(key => !jsonReferenceKeys.has(key)).map(key => `${path}: ${key}`));
     expect(missing).toEqual([]);
   });
@@ -84,6 +84,13 @@ describe('identities inside billing documents', () => {
     expect(mapJsonReferences('documents', [id], (entity, value) => `${entity}:${value}`)).toEqual([`documents:${id}`]);
     expect(unknown).toBe(0);
     expect(map({ shipment: id })).toEqual({ shipment: null });
+    expect(unknown).toBe(1);
+    // A price that was billed names a revision of one of two kinds. The package spells the kind out.
+    const located = (document: unknown) => mapJsonReferences('effective_pricing', document, (entity, value) => `${entity}:${value}`, () => { unknown += 1; },
+      targets => targets.find(target => target === 'assignment_unit_pricing_revisions'));
+    expect(located({ revisionId: id, catalogPriceId: id, version: 2 })).toEqual({ revisionId: `assignment_unit_pricing_revisions:${id}`, catalogPriceId: `service_prices:${id}`, version: 2 });
+    expect(map({ revisionId: id })).toEqual({ revisionId: null });
+    expect(mapJsonReferences('effective_pricing', { revisionId: `unit_pricing_revisions:${id}` }, (entity, value) => value.replace(`${entity}:`, 'native '))).toEqual({ revisionId: `native ${id}` });
     expect(unknown).toBe(1);
   });
 });

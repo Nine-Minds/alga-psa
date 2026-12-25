@@ -782,10 +782,12 @@ export function QuickAddInteraction({
     }
 
     if (!typeId) {
-      errors.push('Please select an interaction type');
+      errors.push(t('interactions.quickAdd.typeRequired', {
+        defaultValue: 'Please select an interaction type',
+      }));
     }
     if (!title.trim()) {
-      errors.push('Title is required');
+      errors.push(t('interactions.quickAdd.titleRequired', { defaultValue: 'Title is required' }));
     }
     if (isStandaloneCreate && !selectedClientId) {
       errors.push(t('interactions.quickAdd.clientRequired', {

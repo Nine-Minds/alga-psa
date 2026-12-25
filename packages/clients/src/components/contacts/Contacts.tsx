@@ -63,7 +63,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ContactsSkeleton from './ContactsSkeleton';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
@@ -106,6 +106,7 @@ interface ContactsProps {
 
 const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
   const { t } = useTranslation('msp/contacts');
+  const { formatDate } = useFormatters();
   const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
 
@@ -616,8 +617,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         if (!record.created_at) {
           return t('common.states.na', { defaultValue: 'N/A' });
         }
-        const date = new Date(record.created_at);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return formatDate(record.created_at, { month: 'short', day: 'numeric', year: 'numeric' });
       },
     },
     {
@@ -877,7 +877,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       label: t('contactsPage.table.created', { defaultValue: 'Created' }),
       header: t('contactsPage.table.created', { defaultValue: 'Created' }),
       render: (contact) => contact.created_at
-        ? new Date(contact.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatDate(contact.created_at, { month: 'short', day: 'numeric', year: 'numeric' })
         : t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -928,7 +928,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [t, getContactClientName, contactTags, printResult]);
+  ], [t, formatDate, getContactClientName, contactTags, printResult]);
   const {
     selectedColumnKeys: selectedContactPrintColumnKeys,
     selectedColumns: selectedContactPrintColumns,

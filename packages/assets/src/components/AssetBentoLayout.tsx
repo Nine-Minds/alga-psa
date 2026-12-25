@@ -60,6 +60,7 @@ import {
 } from '../lib/assetSignals';
 import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from './shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { formatCustodyPlace } from '../lib/custodyDisplay';
@@ -125,6 +126,7 @@ export function AssetBentoLayout({
   onFocusChange: (viewId: string | null) => void;
 }) {
   const { t } = useTranslation('msp/assets');
+  const typeLabel = useAssetTypeLabel([asset.asset_type]);
   const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
   // Treat both loading and disabled as off so unfinished/gated checkout UI never flickers.
   const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
@@ -320,8 +322,8 @@ export function AssetBentoLayout({
               <div className="flex items-center gap-2 min-w-0">
                 <BentoToneDot tone={agentTone} />
                 <h1 className="text-lg font-bold text-[rgb(var(--color-text-900))] truncate">{asset.name}</h1>
-                {isRmmManaged ? <BentoChip tone={agentTone === 'good' ? 'success' : agentTone === 'bad' ? 'danger' : agentTone === 'warn' ? 'warning' : 'neutral'}>{asset.agent_status ?? 'unknown'}</BentoChip> : null}
-                <BentoChip>{asset.asset_type}</BentoChip>
+                {isRmmManaged ? <BentoChip tone={agentTone === 'good' ? 'success' : agentTone === 'bad' ? 'danger' : agentTone === 'warn' ? 'warning' : 'neutral'}>{t(`assetCells.agentStatus.${asset.agent_status ?? 'unknown'}`, { defaultValue: asset.agent_status ?? 'unknown' })}</BentoChip> : null}
+                <BentoChip>{typeLabel(asset.asset_type)}</BentoChip>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))] min-w-0">
                 <span className="font-mono">{asset.asset_tag}</span>
@@ -686,7 +688,7 @@ export function AssetBentoLayout({
                   <BentoGauge
                     percent={disk?.utilization_percent}
                     label={disk ? `${t('assetBento.disk', { defaultValue: 'Disk' })} ${disk.name}` : t('assetBento.disk', { defaultValue: 'Disk' })}
-                    caption={disk ? (disk.free_gb != null ? `${disk.free_gb} GB free of ${disk.total_gb} GB` : `${disk.total_gb} GB`) : undefined}
+                    caption={disk ? (disk.free_gb != null ? t('assetBento.diskFree', { defaultValue: '{{free}} GB free of {{total}} GB', free: disk.free_gb, total: disk.total_gb }) : `${disk.total_gb} GB`) : undefined}
                   />
                 </div>
                 <div className="mt-3 space-y-1.5 border-t border-[rgb(var(--color-border-100))] pt-3 text-sm">

@@ -248,7 +248,8 @@
       "save": "Angebot konnte nicht gespeichert werden",
       "saveFailed": "Das Speichern des Angebots ist fehlgeschlagen",
       "workflowAction": "{{action}} fehlgeschlagen",
-      "removeItem": "Angebotsposition konnte nicht entfernt werden"
+      "removeItem": "Angebotsposition konnte nicht entfernt werden",
+      "loadSenders": "Absenderadressen konnten nicht geladen werden."
     },
     "loading": "Angebotsformular wird geladen...",
     "notices": {
@@ -269,7 +270,8 @@
     "validation": {
       "clientRequired": "Kunde ist erforderlich",
       "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt",
-      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist."
+      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist.",
+      "unnamedItem": "diese Position"
     },
     "header": {
       "editTemplate": "Angebotsvorlage bearbeiten",
@@ -362,7 +364,12 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "unsaved": "Nicht gespeicherte Änderungen"
+      "unsaved": "Nicht gespeicherte Änderungen",
+      "justNow": "gerade eben",
+      "minutesAgo_one": "vor {{count}} Min.",
+      "minutesAgo_other": "vor {{count}} Min.",
+      "hoursAgo_one": "vor {{count}} Std.",
+      "hoursAgo_other": "vor {{count}} Std."
     },
     "sidebar": {
       "quoteTotal": "Angebotsgesamtbetrag",
@@ -513,6 +520,37 @@
         "description": "Angebot über E-Mail-Link angesehen",
         "descriptionWithRecipient": "Angebot von {{email}} über E-Mail-Link angesehen",
         "type": "Über E-Mail-Link angesehen"
+      },
+      "types": {
+        "created": "Erstellt",
+        "updated": "Aktualisiert",
+        "createdRevision": "Revision erstellt",
+        "createdFromQuote": "Aus einem Angebot erstellt",
+        "duplicated": "Dupliziert",
+        "statusChanged": "Status geändert",
+        "superseded": "Ersetzt",
+        "sent": "Gesendet",
+        "resent": "Erneut gesendet",
+        "reminderSent": "Erinnerung gesendet",
+        "approvalSubmitted": "Zur Genehmigung eingereicht",
+        "approved": "Genehmigt",
+        "changesRequested": "Änderungen angefordert",
+        "accepted": "Angenommen",
+        "rejected": "Abgelehnt",
+        "cancelled": "Storniert",
+        "expired": "Abgelaufen",
+        "converted": "Umgewandelt",
+        "convertedToContract": "In Vertrag umgewandelt",
+        "convertedToInvoice": "In Rechnung umgewandelt",
+        "convertedToSalesOrder": "In Kundenauftrag umgewandelt",
+        "convertedInvoiceDeleted": "Umgewandelte Rechnung gelöscht",
+        "addedAsMaterials": "Als Materialien hinzugefügt",
+        "signerConfirmationClaimed": "Bestätigung an Unterzeichner wird gesendet",
+        "signerConfirmationSent": "Bestätigung an Unterzeichner gesendet",
+        "signerConfirmationFailed": "Bestätigung an Unterzeichner fehlgeschlagen",
+        "imagesLeftOut": "Bilder ausgelassen",
+        "viewed": "Angesehen",
+        "contractDeleted": "Umgewandelter Vertrag gelöscht"
       }
     }
   },
@@ -526,7 +564,7 @@
       "remove": "Entfernen"
     },
     "billingMethods": {
-      "fixed": "Behoben",
+      "fixed": "Fest",
       "hourly": "Stündlich",
       "perUnit": "Pro Einheit",
       "usage": "Nutzungsbasiert"
@@ -553,7 +591,9 @@
       "service": "Service",
       "setPrice": "Preis festlegen",
       "taxable": "Steuerpflichtig",
-      "ungroupedItems": "Nicht gruppierte Elemente"
+      "ungroupedItems": "Nicht gruppierte Elemente",
+      "itemCount_one": "{{count}} Artikel",
+      "itemCount_other": "{{count}} Artikel"
     },
     "placeholders": {
       "phaseSection": "z.B. Entdeckung, Einführung, fortlaufend",
@@ -581,7 +621,7 @@
         "specificService": "auf einen bestimmten Service"
       },
       "types": {
-        "fixed": "Behoben",
+        "fixed": "Fest",
         "percentage": "Prozentsatz"
       }
     },
@@ -679,7 +719,7 @@
       "billedViaSalesOrder": "Wird bei Erfüllung über Kundenauftrag {{soNumber}} abgerechnet",
       "converted": "Konvertiert",
       "discount": "Rabatt",
-      "fixed": "behoben",
+      "fixed": "fest",
       "monthlyTotal": "Monatssumme nach Rabatten",
       "notConverted": "Nicht konvertiert"
     },
@@ -858,7 +898,16 @@
       "shape": "Form",
       "renderFailed": "Rendern fehlgeschlagen.",
       "shapeFailed": "Formung fehlgeschlagen.",
-      "shapingFailed": "Formung fehlgeschlagen."
+      "shapingFailed": "Formung fehlgeschlagen.",
+      "severities": {
+        "error": "Fehler"
+      },
+      "statuses": {
+        "idle": "Wartet",
+        "running": "Läuft",
+        "success": "Erfolgreich",
+        "error": "Fehler"
+      }
     },
     "tabs": {
       "code": "Code",

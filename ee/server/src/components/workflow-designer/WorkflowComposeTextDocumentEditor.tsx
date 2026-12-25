@@ -82,30 +82,33 @@ export const composeTextBlockNoteSchema = BlockNoteSchema.create({
   },
 });
 
-// Block type `name` surfaces in BlockNote's formatting toolbar dropdown. These strings are rendered by the
-// BlockNote vendor toolbar which does not accept i18n wiring; the registry stays English to match the vendor UI.
-// The `workflowReference` propSchema default above is English for the same reason: propSchema is evaluated at
-// module scope, where no `t` exists. Track localization of both under the BlockNote vendor UI backlog.
-const composeTextBlockTypeItems = [
-  { name: 'Paragraph', type: 'paragraph', icon: RiText },
-  { name: 'Heading 1', type: 'heading', props: { level: 1, isToggleable: false }, icon: RiH1 },
-  { name: 'Heading 2', type: 'heading', props: { level: 2, isToggleable: false }, icon: RiH2 },
-  { name: 'Heading 3', type: 'heading', props: { level: 3, isToggleable: false }, icon: RiH3 },
-  { name: 'Bullet list', type: 'bulletListItem', icon: RiListUnordered },
-  { name: 'Numbered list', type: 'numberedListItem', icon: RiListOrdered },
-  { name: 'Quote', type: 'quote', icon: RiQuoteText },
-  { name: 'Code block', type: 'codeBlock', icon: RiCodeBoxLine },
-] as const;
+// BlockNote's BlockTypeSelect shows the `name` it is given, so the names are built from `t`.
+const ComposeTextFormattingToolbar = () => {
+  const { t } = useTranslation('msp/workflows');
+  const blockTypeItems = useMemo(
+    () => [
+      { name: t('composeText.blockTypes.paragraph', { defaultValue: 'Paragraph' }), type: 'paragraph', icon: RiText },
+      { name: t('composeText.blockTypes.heading1', { defaultValue: 'Heading 1' }), type: 'heading', props: { level: 1, isToggleable: false }, icon: RiH1 },
+      { name: t('composeText.blockTypes.heading2', { defaultValue: 'Heading 2' }), type: 'heading', props: { level: 2, isToggleable: false }, icon: RiH2 },
+      { name: t('composeText.blockTypes.heading3', { defaultValue: 'Heading 3' }), type: 'heading', props: { level: 3, isToggleable: false }, icon: RiH3 },
+      { name: t('composeText.blockTypes.bulletList', { defaultValue: 'Bullet list' }), type: 'bulletListItem', icon: RiListUnordered },
+      { name: t('composeText.blockTypes.numberedList', { defaultValue: 'Numbered list' }), type: 'numberedListItem', icon: RiListOrdered },
+      { name: t('composeText.blockTypes.quote', { defaultValue: 'Quote' }), type: 'quote', icon: RiQuoteText },
+      { name: t('composeText.blockTypes.codeBlock', { defaultValue: 'Code block' }), type: 'codeBlock', icon: RiCodeBoxLine },
+    ],
+    [t]
+  );
 
-const ComposeTextFormattingToolbar = () => (
-  <FormattingToolbar blockTypeSelectItems={composeTextBlockTypeItems as never}>
-    <BlockTypeSelect items={composeTextBlockTypeItems as never} />
-    <BasicTextStyleButton basicTextStyle="bold" />
-    <BasicTextStyleButton basicTextStyle="italic" />
-    <BasicTextStyleButton basicTextStyle="code" />
-    <CreateLinkButton />
-  </FormattingToolbar>
-);
+  return (
+    <FormattingToolbar blockTypeSelectItems={blockTypeItems as never}>
+      <BlockTypeSelect items={blockTypeItems as never} />
+      <BasicTextStyleButton basicTextStyle="bold" />
+      <BasicTextStyleButton basicTextStyle="italic" />
+      <BasicTextStyleButton basicTextStyle="code" />
+      <CreateLinkButton />
+    </FormattingToolbar>
+  );
+};
 
 type WorkflowComposeTextDocumentEditorProps = {
   value: TemplateDocument;

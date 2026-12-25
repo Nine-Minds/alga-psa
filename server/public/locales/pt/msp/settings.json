@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} alteração não salva",
     "unsavedChanges_other": "{{count}} alterações não salvas",
     "unsavedChanges_few": "{{count}} alterações não salvas",
-    "unsavedChanges_many": "{{count}} alterações não salvas"
+    "unsavedChanges_many": "{{count}} alterações não salvas",
+    "loadError": "Falha ao carregar as configurações de escalonamento",
+    "saveSuccess": "Gerentes de escalonamento atualizados com sucesso",
+    "saveError": "Falha ao salvar os gerentes de escalonamento",
+    "columns": {
+      "board": "Quadro",
+      "levelManager": "Gerente de nível {{level}}"
+    },
+    "noManager": "Nenhum",
+    "title": "Gerentes de escalonamento",
+    "description": "Configure os gerentes de escalonamento de cada quadro. Quando um ticket atinge um limite de escalonamento, o gerente atribuído é adicionado ao ticket e avisado por notificação no aplicativo e por e-mail.",
+    "levels": {
+      "title": "Níveis de escalonamento:",
+      "label": "Nível {{level}}:",
+      "trigger": "Normalmente acionado com {{percent}}% do tempo de SLA decorrido",
+      "triggerBreach": "Normalmente acionado com {{percent}}% do tempo de SLA decorrido (descumprimento)",
+      "thresholdsHint": "Os limites de escalonamento podem ser configurados por prioridade nas metas de cada política de SLA."
+    },
+    "noBoards": "Nenhum quadro encontrado. Crie primeiro um quadro para configurar os gerentes de escalonamento.",
+    "refresh": "Atualizar"
   },
   "page": {
     "title": "Configurações de administrador"
@@ -138,7 +157,7 @@
     "features": {
       "aiAssistant": {
         "name": "Assistente de IA",
-        "description": "Ative a barra lateral Quick ask e Chat com tecnologia de IA.",
+        "description": "Ative a pergunta rápida e a barra lateral de chat com tecnologia de IA.",
         "restriction": "Disponível apenas para locatários na lista de permissões."
       }
     },
@@ -306,7 +325,9 @@
         "revokeInvitation": "Falha ao revogar o convite",
         "invitationNotFound": "Convite não encontrado ou já utilizado",
         "createContact": "Não foi possível criar o contato: {{reason}}",
-        "unknown": "Erro desconhecido"
+        "unknown": "Erro desconhecido",
+        "validateDeletion": "Falha ao validar a exclusão",
+        "deleteUser": "Falha ao excluir usuário"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Fechar",
         "unavailable": "O acesso efetivo não pode ser verificado para este ticket nesta edição ou configuração."
       }
+    },
+    "list": {
+      "unnamedClient": "Cliente sem nome",
+      "thisUser": "este usuário"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "O horário de trabalho deve ser um intervalo válido que termine depois de começar."
       }
     },
-    "loading": "Carregando detalhes do usuário..."
+    "loading": "Carregando detalhes do usuário...",
+    "errorWithMessage": "Erro: {{message}}"
   },
   "teams": {
     "title": "Gestão de equipe",
@@ -510,9 +536,11 @@
         "deleteFailed": "Falha ao excluir equipe",
         "updateName": "Falha ao atualizar o nome da equipe",
         "updateDescription": "Falha ao atualizar a descrição da equipe",
-        "saveChanges": "Falha ao salvar as alterações. Por favor, tente novamente."
+        "saveChanges": "Falha ao salvar as alterações. Por favor, tente novamente.",
+        "validateDeletion": "Falha ao validar a exclusão da equipe."
       }
-    }
+    },
+    "thisTeam": "esta equipe"
   },
   "ticketing": {
     "title": "Configurações de ticket",
@@ -684,7 +712,8 @@
           "label": "Política de SLA",
           "placeholder": "Selecione a política de SLA",
           "help": "A política de SLA a ser aplicada aos tickets neste quadro",
-          "none": "Nenhum"
+          "none": "Nenhum",
+          "defaultOption": "{{name}} (padrão)"
         },
         "ticketStatusSetup": {
           "label": "Configuração do status do ticket",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Os níveis de urgência definem a rapidez com que o problema precisa ser resolvido",
         "priorityDescription": "A prioridade é calculada a partir do impacto e da urgência",
         "categories": {
-          "serviceRequest": "Solicitação de serviço"
+          "serviceRequest": "Solicitação de serviço",
+          "hardware": "Hardware",
+          "software": "Software",
+          "network": "Rede",
+          "security": "Segurança"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Baixo (4)",
             "planning": "Planejamento (5)"
           }
+        },
+        "subcategories": {
+          "server": "Servidor",
+          "desktopLaptop": "Computador de mesa/laptop",
+          "networkEquipment": "Equipamento de rede",
+          "printer": "Impressora",
+          "storage": "Armazenamento",
+          "mobileDevice": "Dispositivo móvel",
+          "operatingSystem": "Sistema operacional",
+          "businessApplication": "Aplicação empresarial",
+          "database": "Banco de dados",
+          "emailCollaboration": "E-mail/colaboração",
+          "securitySoftware": "Software de segurança",
+          "customApplication": "Aplicativo personalizado",
+          "connectivity": "Conectividade",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Acesso à internet",
+          "lanWan": "LAN/WAN",
+          "firewall": "Firewall",
+          "malwareVirus": "Malware/vírus",
+          "unauthorizedAccess": "Acesso não autorizado",
+          "dataBreach": "Violação de dados",
+          "phishingSpam": "Phishing/spam",
+          "policyViolation": "Violação de política",
+          "accountLockout": "Bloqueio de conta",
+          "accessRequest": "Solicitação de acesso",
+          "newUserSetup": "Configuração de novo usuário",
+          "softwareInstallation": "Instalação de software",
+          "equipmentRequest": "Solicitação de equipamento",
+          "informationRequest": "Solicitação de informações",
+          "changeRequest": "Solicitação de mudança"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Falha ao atualizar o status do quadro",
           "updateDefaultFailed": "Falha ao atualizar o quadro padrão",
           "hasEmailSenderRoute": "Não é possível excluir o quadro: ele tem uma rota de remetente de saída dedicada. Limpe primeiro o remetente de tickets no editor do quadro.",
-          "referencedByAutomations": "Não é possível excluir o quadro: outras configurações ainda apontam para ele. Direcione-as para outro quadro ou remova-as primeiro."
+          "referencedByAutomations": "Não é possível excluir o quadro: outras configurações ainda apontam para ele. Direcione-as para outro quadro ou remova-as primeiro.",
+          "loadSendersFailed": "Não foi possível carregar os remetentes dos tickets.",
+          "cannotDelete": "Não é possível excluir o quadro"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Ignorar este item",
           "importDifferentName": "Importar com nome diferente:",
           "importDifferentOrder": "Importar com pedido {{order}}",
-          "resolve": "Importar com resoluções"
+          "resolve": "Importar com resoluções",
+          "summary": "Conflito: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "Status {{count}} ignorados ({{reason}})",
           "importFailed": "Falha ao importar status",
           "defaultRequired": "Um status precisa continuar sendo o padrão — defina outro status como padrão.",
-          "closedCannotBeDefault": "Um status fechado não pode ser o padrão para novas interações."
+          "closedCannotBeDefault": "Um status fechado não pode ser o padrão para novas interações.",
+          "updateFailed": "Não foi possível atualizar o status",
+          "updateDefaultFailed": "Falha ao atualizar o status padrão",
+          "deleteFailed": "Falha ao excluir status",
+          "skippedNames": "Ignorado: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Essa imagem é bem mais larga do que alta. Este espaço preenche áreas quadradas — você provavelmente quer o espaço do logotipo largo.",
         "expectWide": "Essa imagem é quase quadrada. O espaço do logotipo largo espera um logotipo em paisagem — uma marca quadrada vai no espaço acima."
-      }
+      },
+      "saveFailed": "Falha ao salvar as configurações de marca"
     },
     "dashboardPreview": {
       "title": "Seu portal do cliente",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Por vir",
       "upcomingVisits": "Próximas visitas",
       "welcomeBack": "bem vindo de volta",
-      "workspaceSection": "Espaço de trabalho"
+      "workspaceSection": "Espaço de trabalho",
+      "clientName": "Seu cliente"
     },
     "signInPreview": {
       "portalTitle": "Portal do cliente",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Digite sua senha",
         "forgotPassword": "Esqueceu sua senha?",
         "mspStaffLogin": "Pessoal do PSM? Faça login aqui →"
-      }
+      },
+      "clientLogoAlt": "Logotipo do cliente",
+      "logoAlt": "Logotipo"
     },
     "domain": {
       "title": "Domínio personalizado",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Personalizado",
         "description": "As suas próprias cores, editadas abaixo."
-      }
+      },
+      "lightPreview": "{{pair}} claro",
+      "darkPreview": "{{pair}} escuro"
     },
     "custom": {
       "title": "Tema personalizado",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Aplicado em todos os lugares, a menos que seja substituído pela preferência pessoal do usuário ou pelo padrão configurado do cliente.",
       "availableLanguages": "Selecione quais idiomas estão disponíveis para os usuários escolherem."
+    },
+    "messages": {
+      "defaultUpdated": "Idioma padrão da organização atualizado para {{language}}",
+      "updateFailed": "Falha ao atualizar as configurações de idioma da organização",
+      "availableUpdateFailed": "Falha ao atualizar os idiomas disponíveis"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italiano",
         "pl": "Polonês",
         "pt": "Português",
-        "sv": "Sueco"
+        "sv": "Sueco",
+        "af": "Africâner"
       }
     },
     "emailBranding": {
@@ -2784,7 +2868,8 @@
         "extensions": "Extensões instaladas e seus dados",
         "monitoring_alerts": "Alertas de monitoramento e regras de alerta",
         "marketplace_renewals": "Regras de prazo de renovação do marketplace",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Preços pendentes em importações de tabelas de preços não concluídas"
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -3625,7 +3710,30 @@
         "invoice_layout_blocks": "Blocos de layouts de faturas",
         "invoice_layout_rules": "Regras de layouts de faturas",
         "quote_layouts": "Layouts de orçamentos",
-        "quote_layout_assignments": "Layouts padrão de orçamentos"
+        "quote_layout_assignments": "Layouts padrão de orçamentos",
+        "contract_buckets": "Pacotes de horas de contratos",
+        "contract_bucket_services": "Serviços que usam pacotes de horas",
+        "prepaid_block_terms": "Configurações de blocos pré-pagos",
+        "prepaid_block_issuances": "Compras de blocos pré-pagos",
+        "contract_service_defaults": "Padrões de serviços da linha de contrato",
+        "unit_pricing_revisions": "Alterações de quantidade e preço por unidade",
+        "assignment_unit_pricing_revisions": "Alterações de quantidade e preço por unidade para um cliente",
+        "unit_pricing_revision_history": "Histórico de alterações de unidades",
+        "unit_adjustments": "Ajustes de unidades no meio do período",
+        "unit_adjustment_segments": "Etapas dos ajustes no meio do período",
+        "service_rate_tiers": "Faixas de tarifas de serviços",
+        "usage_period_totals": "Totais de consumo por período",
+        "usage_measurement_revisions": "Alterações na medição do consumo",
+        "bucket_usage": "Uso de pacotes de horas",
+        "discounts": "Descontos",
+        "contract_line_discounts": "Descontos de linhas de contrato",
+        "contract_discount_assignments": "Descontos de contratos",
+        "tax_holidays": "Isenções temporárias de imposto",
+        "tax_thresholds": "Limites de imposto",
+        "tax_composites": "Partes de alíquotas compostas",
+        "external_tax_imports": "Registros de impostos externos importados",
+        "billing_profile_contacts": "Contatos dos perfis de faturamento",
+        "portal_billing_profile_access": "Acesso do portal a perfis de faturamento"
       },
       "states": {
         "uploaded": "Enviado",
@@ -3687,6 +3795,7 @@
         "AMP_23_REQUIRED": "Esta tabela requer AMP 2.3.0 ou posterior.",
         "AMP_27_REQUIRED": "Esta tabela requer AMP 2.7.0 ou posterior.",
         "AMP_28_REQUIRED": "Esta tabela requer AMP 2.8.0 ou posterior.",
+        "AMP_29_REQUIRED": "Esta tabela requer AMP 2.9.0 ou posterior.",
         "CONTRACT_DATE_INVALID": "Use datas de contrato válidas no formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "O contrato termina antes da data de início.",
         "TIME_ENTRY_DURATION_INVALID": "A duração do lançamento de horas deve ser um número inteiro de minutos entre 0 e 2147483647.",
@@ -4095,6 +4204,14 @@
         "soldInvoiced": "Dos quais, faturados",
         "materialsBilled": "Materiais faturados",
         "materialsUnbilled": "Materiais não faturados"
+      },
+      "contractUsage": {
+        "title": "Horas incluídas e pré-pagas, consumo e descontos, iguais aos do pacote",
+        "buckets": "Horas de pacote em todos os períodos: {{used}} usadas, {{overage}} excedentes, {{rolledOver}} transferidas.",
+        "bucketsOff": "Períodos de pacotes que não correspondiam aos seus registros de tempo e consumo no espaço de trabalho exportado: {{number}}. Os períodos anteriores permanecem como foram copiados. O período atual é recalculado todas as noites a partir dos seus registros.",
+        "prepaid": "Horas pré-pagas: {{purchased}} compradas, {{remaining}} restantes. Blocos aguardando compra: {{scheduled}}.",
+        "usage": "Totais de consumo: {{recorded}} ainda não faturados, {{billed}} faturados.",
+        "discounts": "Descontos: {{number}}."
       },
       "adjustments": {
         "title": "Alterado para se ajustar a este espaço de trabalho",
@@ -4704,31 +4821,111 @@
         "refresh": "Atualizar",
         "retry": "Tentar novamente"
       },
-      "affectedBindingsLabel": "{{count}} vínculos afetados",
+      "addSourceDialog": {
+        "titleFor": "Adicionar origem — {{connection}}",
+        "adding": "Adicionando..."
+      },
+      "affectedBindingsLabel_one": "{{count}} vínculo afetado",
+      "affectedBindingsLabel_other": "{{count}} vínculos afetados",
       "badges": {
         "fresh": "Atualizado",
-        "stale": "Desatualizado"
+        "stale": "Desatualizado",
+        "failure": "Falha"
+      },
+      "bindingCount_one": "{{count}} vínculo",
+      "bindingCount_other": "{{count}} vínculos",
+      "connectionStatus": {
+        "active": "Ativa",
+        "disabled": "Desativada",
+        "error": "Erro",
+        "pending_setup": "Configuração pendente"
+      },
+      "coverageStatus": {
+        "complete": "Completa",
+        "none": "Nenhuma",
+        "partial": "Parcial",
+        "unknown": "Desconhecida"
+      },
+      "dateBasis": {
+        "source_effective": "Data de vigência da origem",
+        "first_observed": "Primeira observação"
       },
       "description": "Configure leitores de distribuição e consumo com referências de segredos por locatário, monitore cobertura e desatualização, repita páginas com falha e inspecione observações.",
       "emptyConnections": "Nenhuma conexão do marketplace configurada para este espaço de trabalho.",
+      "entityFamilies": {
+        "offer": "Oferta",
+        "subscription_term": "Prazo da assinatura",
+        "pool": "Pool",
+        "assignment": "Atribuição",
+        "statement": "Extrato"
+      },
       "errors": {
         "inspectFailed": "Falha ao inspecionar detalhes da origem do marketplace.",
-        "loadFailed": "Falha ao carregar a saúde de sincronização do marketplace."
+        "loadFailed": "Falha ao carregar a saúde de sincronização do marketplace.",
+        "createConnectionFailed": "Não foi possível criar a conexão do marketplace.",
+        "updateStatusFailed": "Não foi possível atualizar o status da conexão.",
+        "addSourceFailed": "Não foi possível adicionar o fluxo de origem.",
+        "retryFailed": "Falha na nova tentativa."
+      },
+      "examplePlaceholder": "ex.: {{example}}",
+      "failedPages_one": "{{count}} página com falha ou interrompida",
+      "failedPages_other": "{{count}} páginas com falha ou interrompidas",
+      "feedModes": {
+        "snapshot": "Instantâneo",
+        "delta": "Alterações"
       },
       "inspection": {
         "affectedBindings": "Vínculos de contrato afetados",
+        "bindingColumns": {
+          "authority": "Autoridade",
+          "client": "Cliente",
+          "contract": "Contrato",
+          "link": "Link",
+          "product": "Produto"
+        },
         "loading": "Carregando histórico de execuções, páginas em preparação e observações...",
         "noObservations": "Nenhuma observação armazenada para esta origem ainda.",
         "noRuns": "Nenhuma execução de ingestão registrada para esta origem ainda.",
         "noStagedPages": "Nenhuma página em preparação registrada para a execução selecionada.",
+        "observationColumns": {
+          "subject": "Item",
+          "measure": "Métrica",
+          "quantity": "Quantidade / unidade",
+          "unitAmount": "Valor unitário",
+          "status": "Status",
+          "effective": "Vigente / observado"
+        },
         "observations": "Observações do escopo",
+        "observedAt": "Observado: {{time}}",
+        "openContract": "Abrir contrato",
+        "pages": {
+          "page": "Página",
+          "status": "Status",
+          "completeness": "Completude",
+          "window": "Janela",
+          "records": "Registros",
+          "abortReason": "Motivo da interrupção / falha",
+          "action": "Ação",
+          "counts": "{{accepted}} aceitos / {{deduplicated}} deduplicados / {{rejected}} rejeitados",
+          "retry": "Repetir página"
+        },
+        "rejections": {
+          "evidence": "Referência da evidência",
+          "family": "Família",
+          "field": "Campo",
+          "reason": "Motivo"
+        },
         "rowRejections": "Rejeições por linha",
         "runHistory": "Histórico de execuções de ingestão",
+        "runSummary_one": "{{count}} página · {{accepted}} aceitos · {{rejected}} rejeitados",
+        "runSummary_other": "{{count}} páginas · {{accepted}} aceitos · {{rejected}} rejeitados",
         "stagedPages": "Páginas em preparação",
         "title": "Inspeção de execução da origem"
       },
       "lastSync": "Última sincronização bem-sucedida: {{time}}",
       "loading": "Carregando saúde de sincronização das origens do marketplace...",
+      "never": "Nunca",
+      "noPeriodCovered": "Nenhum período coberto ainda",
       "noProviders": {
         "description": "Novas conexões podem ser criadas assim que um adaptador de provedor de aquisição ou consumo for registrado no registro Enterprise. Conexões existentes e evidências históricas permanecem inspecionáveis abaixo.",
         "title": "Nenhum adaptador de provedor do marketplace registrado ainda"
@@ -4741,16 +4938,62 @@
         "retryCompleted": "Nova tentativa concluída com status \"{{status}}\" ({{accepted}} registros aceitos).",
         "sourceCreated": "Fluxo de origem adicionado à conexão."
       },
-      "openIssuesLabel": "{{count}} ocorrências abertas",
+      "openIssuesLabel_one": "{{count}} ocorrência aberta",
+      "openIssuesLabel_other": "{{count}} ocorrências abertas",
+      "pageStatus": {
+        "staged": "Em preparação",
+        "committed": "Confirmada",
+        "aborted": "Interrompida"
+      },
       "proFeature": {
         "description": "A saúde de sincronização de origens do marketplace e os feeds de assinatura requerem o Alga PSA Pro.",
         "title": "Recurso Enterprise Edition"
       },
       "providerUnregistered": "Adaptador não carregado",
+      "quantityAuthority": {
+        "cost_only": "Somente custo",
+        "contracted": "Contratado",
+        "procured": "Adquirido",
+        "assigned": "Atribuído"
+      },
       "readOnlyNotice": "Você tem acesso somente leitura à saúde de sincronização do marketplace. Contate um administrador com permissões de atualização de configurações para configurar conexões ou repetir execuções.",
+      "readerKinds": {
+        "procurement": "Aquisição",
+        "consumption": "Consumo"
+      },
+      "rejectedRows_one": "{{count}} linha rejeitada",
+      "rejectedRows_other": "{{count}} linhas rejeitadas",
+      "runStatus": {
+        "running": "Em execução",
+        "completed": "Concluída",
+        "failed_retryable": "Falhou (é possível tentar novamente)",
+        "failed_auth": "Falhou (autenticação)",
+        "failed_validation": "Falhou (validação)",
+        "failed_conflict": "Falhou (conflito)",
+        "interrupted": "Interrompida"
+      },
       "secretRefsLabel": "Referências de segredos: {{slots}}",
       "setupDialog": {
-        "title": "Adicionar conexão do marketplace"
+        "title": "Adicionar conexão do marketplace",
+        "create": "Criar conexão",
+        "provider": "Provedor",
+        "connectionName": "Nome da conexão",
+        "connectionNamePlaceholder": "ex.: Feed do distribuidor principal",
+        "secretRefsNotice": "Somente nomes de referências de segredos do locatário — nunca cole chaves de API nem senhas em texto puro.",
+        "optionalField": "{{label}} (opcional)",
+        "initialStream": "Fluxo de origem inicial opcional"
+      },
+      "sourceFields": {
+        "stream": "Fluxo",
+        "accountScope": "Escopo da conta",
+        "providerNamespace": "Namespace do provedor"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Conexão inativa",
+        "source_inactive": "Origem inativa",
+        "never_completed_authoritatively": "Nunca totalmente sincronizada",
+        "stale_window_exceeded": "Não sincronizada dentro do prazo permitido",
+        "explicit_stale_observation": "Marcada como desatualizada pelo provedor"
       },
       "summary": {
         "activeConnections": "Conexões ativas",
@@ -4768,7 +5011,15 @@
         "lastSync": "Última sincronização bem-sucedida",
         "source": "Origem / fluxo"
       },
-      "title": "Saúde de sincronização das origens do marketplace"
+      "title": "Saúde de sincronização das origens do marketplace",
+      "valueStatus": {
+        "present": "Presente",
+        "explicitZero": "Zero explícito",
+        "missing": "Ausente",
+        "unsupported": "Não compatível",
+        "stale": "Desatualizado",
+        "removed": "Removido"
+      }
     }
   },
   "orgChart": {
@@ -5067,7 +5318,9 @@
         "percentRange": "Deve estar entre 0 e 200",
         "policyNameRequired": "O nome da política é obrigatório",
         "targetRequired": "Pelo menos uma prioridade deve ter uma meta de tempo de resposta ou resolução"
-      }
+      },
+      "editTitle": "Editar política de SLA",
+      "createTitle": "Criar política de SLA"
     },
     "policyList": {
       "actions": {
@@ -5214,7 +5467,14 @@
         "addHoliday": "Não foi possível adicionar o feriado",
         "deleteHoliday": "Não foi possível excluir o feriado"
       }
-    }
+    },
+    "loading": {
+      "policies": "Carregando políticas de SLA...",
+      "businessHours": "Carregando horário comercial...",
+      "pauseRules": "Carregando configurações de pausa...",
+      "escalation": "Carregando configurações de escalonamento..."
+    },
+    "subtitle": "Configure políticas de acordo de nível de serviço, horário comercial e regras de pausa"
   },
   "clientPortalLanguage": {
     "title": "Idioma do portal do cliente",
@@ -5332,7 +5592,12 @@
     "description": "Permita que agentes de IA façam login no AlgaPSA e atuem com as funções que você atribuir a eles.",
     "errors": {
       "load": "Falha ao carregar as configurações do MCP.",
-      "update": "Falha ao atualizar as configurações do MCP."
+      "update": "Falha ao atualizar as configurações do MCP.",
+      "notAvailable": "As configurações de MCP não estão disponíveis aqui. O servidor MCP pode estar desativado.",
+      "sessionExpired": "Sua sessão expirou. Entre novamente.",
+      "status": "Algo deu errado ({{status}}).",
+      "popupBlocked": "Pop-up bloqueado — permita pop-ups neste site e tente novamente.",
+      "connectFailed": "Falha ao conectar."
     },
     "status": {
       "active": "Ativo",
@@ -5370,7 +5635,8 @@
         "audienceWhy": "Tokens que seu provedor emitiu para outros aplicativos não serão aceitos aqui.",
         "subjectClaimHelp": "Deixe em branco, a menos que seu provedor indique o contrário.",
         "issuer": "Emissor",
-        "jwksUri": "URL das chaves de assinatura"
+        "jwksUri": "URL das chaves de assinatura",
+        "subjectClaimPlaceholder": "azp (padrão)"
       },
       "actions": {
         "add": "Adicionar provedor"
@@ -5923,7 +6189,8 @@
     },
     "errors": {
       "saveFailed": "Falha ao salvar as configurações"
-    }
+    },
+    "updateFailed": "Falha ao atualizar o idioma padrão do portal do cliente"
   },
   "enums": {
     "locale": {

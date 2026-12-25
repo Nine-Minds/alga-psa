@@ -12,6 +12,7 @@ import { TicketDocumentsSection, TicketConversation, TicketAppointmentRequests, 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2 } from 'lucide-react';
 import { PortalTicketExternalLinks } from './PortalTicketExternalLinks';
+import { linkedAssetTypeLabel } from './linkedAssetTypeLabel';
 import { AssetDetails } from '../assets/AssetDetails';
 import { getClientAssetById } from '@alga-psa/client-portal/actions';
 import type { Asset, ProductCode } from '@alga-psa/types';
@@ -745,7 +746,9 @@ export function TicketDetails({
                     <Tooltip
                       content={
                         <div className="text-xs space-y-1.5">
-                          <div className="font-medium text-gray-300 mb-1">Additional agents:</div>
+                          <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', {
+                            defaultValue: 'Additional agents:',
+                          })}</div>
                           {additionalAgents.map((agent, i: number) => (
                             <div key={i} className="flex items-center gap-2">
                               <UserAvatar
@@ -899,7 +902,7 @@ export function TicketDetails({
 
                 return (
                   <span className={`text-sm inline-block ${textColorClass} ${bgColorClass ? `${bgColorClass} px-2 py-0.5 rounded-full` : ''}`}>
-                    {format(dueDate, displayFormat)}
+                    {format(dueDate, displayFormat, { locale: dateLocale })}
                   </span>
                 );
               })() : (
@@ -968,7 +971,7 @@ export function TicketDetails({
                 overrides={commentOverrides}
                 onClipboardImageUploaded={refreshTicketDocuments}
                 defaultNewestFirst
-              /> : <LoadingIndicator text={t('common.loading', 'Loading...')} />}
+              /> : <LoadingIndicator text={t('info.loading', 'Loading...')} />}
             </div>
           )}
 
@@ -1051,7 +1054,7 @@ export function TicketDetails({
           {linkedAssetPreview.summary.asset_type && (
             <div>
               <dt className="font-bold text-gray-900">{t('fields.assetType', 'Type')}</dt>
-              <dd className="text-gray-700">{linkedAssetPreview.summary.asset_type}</dd>
+              <dd className="text-gray-700">{linkedAssetTypeLabel(linkedAssetPreview.summary.asset_type, t)}</dd>
             </div>
           )}
         </dl>

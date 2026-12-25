@@ -413,11 +413,11 @@ export function SearchableSelect({
 
   useEffect(() => {
     if (selectedOption) {
-      setAnnounce(`Selected ${selectedOption.label}`);
+      setAnnounce(t('form.selectedOption', { defaultValue: 'Selected {{label}}', label: selectedOption.label }));
       return;
     }
     setAnnounce('');
-  }, [selectedOption]);
+  }, [selectedOption, t]);
 
   const dropdown = (
     <div
@@ -522,7 +522,7 @@ export function SearchableSelect({
               )}
             >
               <span className="flex-1">
-                {customValueLabel ? customValueLabel(normalizedSearch) : `Use "${normalizedSearch}"`}
+                {customValueLabel ? customValueLabel(normalizedSearch) : t('form.useCustomValue', { defaultValue: 'Use "{{value}}"', value: normalizedSearch })}
               </span>
             </Command.Item>
           )}

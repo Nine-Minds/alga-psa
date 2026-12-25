@@ -515,6 +515,25 @@ export interface CommerceTotals {
   }>;
 }
 
+/** Bucket and prepaid hours, usage totals and discounts, as restored; the source has the same. Hours are in minutes. */
+export interface ContractUsageTotals {
+  buckets: {
+    used: string; overage: string; rolledOver: string;
+    /** Periods whose minutes differ from their own time entries. They are copied, not recalculated. */
+    periodsOffHistory: number;
+  };
+  prepaid: {
+    /** Without voided blocks. */
+    purchased: string;
+    /** On blocks that can still be used. */
+    remaining: string;
+    /** Blocks that fall due after the import. */
+    scheduled: number;
+  };
+  usage: { recorded: string; billed: string };
+  discounts: number;
+}
+
 /** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
 export interface TenantImportReport {
   sha256: string;
@@ -523,6 +542,8 @@ export interface TenantImportReport {
   currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
   /** Absent when the package has none of these records. */
   commerce?: CommerceTotals;
+  /** Absent when the package has none of these records. */
+  contractUsage?: ContractUsageTotals;
   /** Something was left out. The import is never called complete. */
   partial: boolean;
   gaps: TransferGap[];

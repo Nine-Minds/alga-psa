@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "All fields on this page are required to proceed."
+    },
+    "validation": {
+      "email": {
+        "required": "Email address is required",
+        "spacesOnly": "Email address cannot contain only spaces",
+        "noEmoji": "Email address cannot contain emojis",
+        "invalid": "Please enter a valid email address",
+        "permanentBusiness": "Please use a permanent business email address",
+        "business": "Please enter a valid business email address",
+        "domain": "Please enter a valid email domain"
+      }
     }
   },
   "teamMembersStep": {

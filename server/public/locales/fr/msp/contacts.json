@@ -299,6 +299,15 @@
       "customTypeSearchPlaceholder": "Recherchez ou saisissez un type d'e-mail personnalisé...",
       "customTypeEmpty": "Aucun type d'e-mail personnalisé correspondant.",
       "customTypeUseValue": "Utiliser \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Saisissez une adresse e-mail.",
+      "enterValidEmail": "Saisissez une adresse e-mail valide.",
+      "enterCustomLabel": "Saisissez un libellé d’e-mail personnalisé.",
+      "useTypePicker": "Utilisez le sélecteur de type standard pour ce libellé.",
+      "matchesPrimary": "L’e-mail supplémentaire ne peut pas être identique à l’e-mail principal.",
+      "duplicate": "Les adresses e-mail supplémentaires doivent être uniques.",
+      "labeledMessage": "{{label}} : {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

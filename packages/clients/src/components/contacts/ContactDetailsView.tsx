@@ -221,10 +221,12 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     }
 
     if (canonical_type) {
-      return canonical_type.charAt(0).toUpperCase() + canonical_type.slice(1);
+      return t(`contactEmailAddressesEditor.emailTypes.${canonical_type}`, {
+        defaultValue: canonical_type.charAt(0).toUpperCase() + canonical_type.slice(1),
+      });
     }
 
-    return 'Other';
+    return t('contactEmailAddressesEditor.emailTypes.other', { defaultValue: 'Other' });
   };
 
   const handleEditContact = () => {

@@ -331,7 +331,12 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
                 ? t('smartSearch.notConfigured', 'Smart search is not configured on this server')
                 : state.error.code === 'ADD_ON_REQUIRED'
                   ? t('smartSearch.addOnRequired', 'Smart search requires the AI Assistant add-on')
-                  : state.error.message}
+                  : state.error.code === 'INTERNAL_ERROR'
+                    ? t('smartSearch.failed', 'Smart search failed')
+                    : state.error.code === 'STREAM_ENDED_EARLY'
+                      ? t('smartSearch.endedEarly', 'The search ended before everything was scored')
+                      : state.error.message ??
+                        t('smartSearch.interrupted', 'The connection closed before the search finished')}
             </AlertDescription>
           </Alert>
         )}

@@ -38,6 +38,8 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpWor
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { nativeJson } from '@alga-psa/jobs/lib/migrations/apply/workspaceAppliers';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { tenantDb } from '@alga-psa/db';
+import { isParentScoped, ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 import '@alga-psa/co-managed/attachmentExport';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
@@ -292,7 +294,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.8.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.9.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
@@ -362,7 +364,10 @@ describe('AMP workspace replacement', () => {
         expect(failures.map(row => row.errors)).toEqual([]);
         expect(job.state, job.error).toBe('completed');
         expect(publishWorkflowEvent).not.toHaveBeenCalled();
-        for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength((await db(WORKSPACE_MAPPING[entity].table).where({ tenant: source })).length);
+        for (const entity of AMP_BILLING_TABLES) {
+          const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), WORKSPACE_MAPPING[entity].table);
+          expect(await rowsOf(proposedTarget), entity).toHaveLength((await rowsOf(source)).length);
+        }
         const restoredLocation = await own('client_locations').first();
         expect(restoredLocation).toMatchObject({ region_code: 'AMP', email: 'ap@example.invalid',
           is_active: false, is_default: false, is_billing_address: true });
@@ -505,7 +510,7 @@ describe('AMP workspace replacement', () => {
     for (const [entity, mapping] of Object.entries(WORKSPACE_MAPPING)) {
       const columns = await db(mapping.table).columnInfo();
       if (Object.keys(columns).length === 0) { missing.push(`${entity}: ${mapping.table}`); continue; }
-      for (const column of ['tenant', mapping.key, ...Object.values(mapping.columns)]) {
+      for (const column of [...isParentScoped(mapping.table) ? [] : ['tenant'], mapping.key, ...Object.values(mapping.columns)]) {
         if (!columns[column]) missing.push(`${entity}: ${mapping.table}.${column}`);
       }
     }

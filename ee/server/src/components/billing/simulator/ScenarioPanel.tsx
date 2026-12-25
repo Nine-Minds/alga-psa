@@ -1414,8 +1414,12 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             {config.tiers.map((tier, tierIndex) => (
                               <div key={tierIndex}>
                                 <div className="mb-0.5 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                                  <span>Minimum</span>
-                                  <span>Maximum</span>
+                                  <span>{t("contractSimulator.scenario.columns.minimum", {
+                                    defaultValue: "Minimum",
+                                  })}</span>
+                                  <span>{t("contractSimulator.scenario.columns.maximum", {
+                                    defaultValue: "Maximum",
+                                  })}</span>
                                   <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
                                   <span className="w-3" />
                                 </div>

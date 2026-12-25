@@ -318,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Approvazione annullata dal manager",
-      "error": "Impossibile annullare l'approvazione: {{error}}"
+      "error": "Impossibile annullare l'approvazione: {{error}}",
+      "unknownError": "Errore sconosciuto",
+      "confirmNamed": "Vuoi davvero revocare l'approvazione di questo foglio ore per {{name}}?",
+      "confirm": "Vuoi davvero revocare l'approvazione di questo foglio ore?"
     },
     "bulk": {
       "actionBar": {
@@ -579,6 +582,17 @@
     "reflectionLabel": "Gestione dei fogli ore",
     "delegationDisabledPrefix": "L’inserimento ore delegato è attualmente disabilitato. Abilita il flag di funzionalità",
     "delegationDisabledSuffix": "per modificare i fogli ore degli altri utenti."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Impossibile salvare l'inserimento ore. Riprova.",
+    "deleteFailed": "Impossibile eliminare l'inserimento ore. Riprova.",
+    "addTitle": "Aggiungi nuovo inserimento ore per {{name}}",
+    "editTitle": "Modifica inserimento ore di {{name}}",
+    "viewTitle": "Visualizza inserimento ore di {{name}}",
+    "deleteConfirm": "Vuoi davvero eliminare questo inserimento ore?",
+    "discardTitle": "Scarta modifiche",
+    "discardConfirm": "Hai modifiche non salvate. Vuoi davvero scartarle?",
+    "discard": "Scarta"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} tracciato in {{count}} segmento (in pausa {{paused}})",

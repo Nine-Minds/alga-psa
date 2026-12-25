@@ -1240,7 +1240,7 @@
             "link": "łączenie",
             "match": "dopasowanie"
           },
-          "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}",
+          "stats": "utworzone {{created}}, powiązane {{linked}}, zaktualizowane {{updated}}, niejednoznaczne {{ambiguous}}, dezaktywowane {{inactivated}}, pominięte {{skipped}}",
           "summaryFailed": "Kontakty z błędami: {{count}}",
           "summarySkipped": "Pominięte wyniki inicjowania obsługi: {{count}}",
           "tenantHeader": "Organizacja {{tenant}} · {{status}}",
@@ -1260,7 +1260,21 @@
           "tenants": "Tenanty: {{processed}}/{{total}} · Sukces: {{success}} · Nieudane: {{failed}}",
           "timing": "Rozpoczęto {{started}} · Ukończono {{completed}}"
         },
-        "title": "Ostatnie uruchomienia synchronizacji"
+        "title": "Ostatnie uruchomienia synchronizacji",
+        "runTypes": {
+          "initial": "Synchronizacja początkowa",
+          "allTenants": "Wszystkie organizacje",
+          "singleTenant": "Jedna organizacja",
+          "preflight": "Kontrola wstępna"
+        },
+        "statuses": {
+          "queued": "W kolejce",
+          "running": "W toku",
+          "completed": "Zakończono",
+          "partial": "Zakończono częściowo",
+          "failed": "Niepowodzenie",
+          "skipped": "Pominięto"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2476,7 +2490,8 @@
           "unmappedTax": "Kod podatkowy bez mapowania",
           "skuConflict": "Konflikt kodu SKU",
           "nameCollision": "Nazwa jest już zmapowana",
-          "categorySkipped": "Kategoria (nie zostanie zaimportowana)"
+          "categorySkipped": "Kategoria (nie zostanie zaimportowana)",
+          "sharedItemMapping": "Współdzielona przez kilka usług"
         },
         "result": {
           "summary": "Import zakończony — utworzono: {{created}}, zaktualizowano: {{updated}}, powiązano: {{linked}}, pominięto: {{skipped}}.",
@@ -2485,6 +2500,24 @@
         "errors": {
           "previewFailed": "Nie udało się wczytać podglądu importu.",
           "executeFailed": "Import nie powiódł się."
+        },
+        "fields": {
+          "serviceName": "Nazwa",
+          "defaultRate": "Stawka",
+          "sku": "SKU",
+          "description": "Opis",
+          "cost": "Koszt",
+          "isActive": "Aktywna"
+        },
+        "values": {
+          "yes": "Tak",
+          "no": "Nie"
+        },
+        "itemTypes": {
+          "service": "Usługa",
+          "inventory": "Pozycja magazynowa",
+          "nonInventory": "Pozycja niemagazynowa",
+          "category": "Kategoria"
         }
       },
       "taxCodes": {
@@ -2494,6 +2527,79 @@
         "pseudo": {
           "nonTaxable": "NON — nie podlega opodatkowaniu",
           "taxable": "TAX — podlega opodatkowaniu (Automated Sales Tax wybiera stawkę)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Przejrzyj klientów Alga i połącz ich z odpowiednikami w QuickBooks. Dokładne dopasowania można zaakceptować zbiorczo; przybliżone wymagają pojedynczego potwierdzenia; pozostałe można połączyć ręcznie lub w razie potrzeby utworzyć w QuickBooks."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Nie udało się załadować historycznych dopasowań.",
+            "backfillFailed": "Uzupełnianie nie powiodło się.",
+            "linkFailed": "Nie udało się połączyć faktur."
+          },
+          "description": "Dopasuj historyczne faktury QuickBooks do faktur Alga według numeru dokumentu i sumy. Dopasowane faktury są łączone — nie eksportowane — dzięki czemu księgi pozostają uporządkowane. Brak dopasowań to normalny wynik, jeśli numery faktur w Alga różnią się od numerów w QuickBooks.",
+          "windowStart": "Początek okresu historycznego (opcjonalnie)",
+          "load": "Wczytaj dopasowania",
+          "reload": "Wczytaj ponownie",
+          "confidentTitle": "Pewne dopasowania ({{count}})",
+          "linked_one": "Połączono {{count}} fakturę",
+          "linked_few": "Połączono {{count}} faktury",
+          "linked_many": "Połączono {{count}} faktur",
+          "linked_other": "Połączono {{count}} faktury",
+          "linking": "Łączenie…",
+          "linkAll": "Połącz wszystkie ({{count}})",
+          "noConfident": "Nie znaleziono pewnych dopasowań. To normalne, jeśli numery faktur w Alga i QuickBooks się różnią.",
+          "columns": {
+            "algaNumber": "Nr Alga",
+            "qboNumber": "Nr dok. QBO",
+            "total": "Razem",
+            "reason": "Powód"
+          },
+          "backfillLabel": "Uzupełnij status płatności połączonych faktur (zalecane)",
+          "backfilling": "Uzupełnianie statusu płatności…",
+          "backfillComplete_one": "Uzupełnianie płatności zakończone: zastosowane: {{applied}}, już opłacone: {{alreadyPaid}}, {{count}} błąd.",
+          "backfillComplete_few": "Uzupełnianie płatności zakończone: zastosowane: {{applied}}, już opłacone: {{alreadyPaid}}, {{count}} błędy.",
+          "backfillComplete_many": "Uzupełnianie płatności zakończone: zastosowane: {{applied}}, już opłacone: {{alreadyPaid}}, {{count}} błędów.",
+          "backfillComplete_other": "Uzupełnianie płatności zakończone: zastosowane: {{applied}}, już opłacone: {{alreadyPaid}}, {{count}} błędu.",
+          "reviewTitle": "Wymaga sprawdzenia ({{count}}) — bez automatycznego łączenia",
+          "reviewDescription": "Te pozycje mają niejednoznaczne dopasowania. Sprawdź je ręcznie w QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Kilka faktur w QuickBooks ma ten numer",
+            "totalMismatch": "Kwoty łączne są niezgodne",
+            "customerMismatch": "Klienci są niezgodni",
+            "other": "Wymaga ręcznego sprawdzenia"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Nie udało się ukończyć kreatora.",
+          "description": "Ustaw datę graniczną uruchomienia. Do QuickBooks będą automatycznie eksportowane tylko faktury sfinalizowane w tym dniu lub później. Wcześniejsze faktury nadal można eksportować wyłącznie ręcznie.",
+          "startDate": "Data rozpoczęcia automatycznej synchronizacji",
+          "startDateHelp": "Automatycznie eksportowane będą tylko faktury sfinalizowane w tym dniu lub później.",
+          "enableAutoSync": "Włącz automatyczną synchronizację",
+          "enableAutoSyncHelp": "Po włączeniu faktury, płatności i kredyty są od teraz synchronizowane z QuickBooks co 15 minut. Pozostaw wyłączone, aby najpierw sprawdzić ustawienia — synchronizację można włączyć w dowolnym momencie w panelu ustawień QuickBooks.",
+          "complete": "Ukończ konfigurację"
+        },
+        "done": {
+          "title": "Konfiguracja ukończona",
+          "description": "Integracja z QuickBooks jest skonfigurowana. Mapowania klientów, połączenia historycznych faktur i data graniczna uruchomienia są ustawione.",
+          "rerun": "Uruchom kreator ponownie"
+        },
+        "steps": {
+          "customers": "Klienci",
+          "history": "Historia",
+          "items": "Produkty i usługi",
+          "goLive": "Uruchomienie"
+        },
+        "title": "Kreator uzgadniania QuickBooks",
+        "description": "Zmapuj klientów, połącz historyczne faktury i ustaw datę graniczną uruchomienia.",
+        "entry": {
+          "title": "Uruchom kreator uzgadniania",
+          "description": "Przed pierwszą synchronizacją zmapuj klientów, połącz historyczne faktury i ustaw datę graniczną uruchomienia.",
+          "run": "Uruchom kreator konfiguracji",
+          "completed": "Kreator uzgadniania ukończono {{date}}",
+          "rerun": "Uruchom ponownie kreator uzgadniania"
         }
       }
     },

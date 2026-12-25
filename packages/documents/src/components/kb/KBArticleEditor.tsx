@@ -304,7 +304,7 @@ export default function KBArticleEditor({
           const message =
             result && 'message' in result && result.message
               ? result.message
-              : 'Snapshot sync failed';
+              : t('editor.feedback.snapshotSyncFailed', { defaultValue: 'Snapshot sync failed' });
           throw new Error(message);
         }
         const contentResult = await updateBlockContent(documentId, {

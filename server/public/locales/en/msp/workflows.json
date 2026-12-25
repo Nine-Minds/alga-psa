@@ -424,6 +424,7 @@
       "typeMismatches": "Type mismatches",
       "typeMismatchLine": "{{field}}: event {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Selected event ({{selectedEventType}}) may not match this workflow's trigger ({{triggerEventName}}). ",
+      "noTriggerEvent": "none",
       "matchOptional": "Schema refs match; trigger mapping will be applied (optional).",
       "matchIdentity": "Schema refs match; identity mapping will be used (no mapping required).",
       "diffWillApply": "Schema refs differ ({{eventSchemaRef}} → {{payloadSchemaRef}}); trigger mapping will be applied.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "The run could not start",
       "launchFailedDescription": "The run was recorded and marked failed. Open it to see the error.",
       "genericTitle": "The run did not start",
+      "missingRunId": "The server did not return a run id for the started run.",
       "technicalDetails": "Technical details"
     },
     "startProgress": "Connecting to the workflow engine…",
@@ -837,7 +839,10 @@
       "statusAgeRepeatEvery": "Repeat every (days)",
       "statusAgeNoActivity": "Only if there has been no activity (comments or changes by people) for that long",
       "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days",
-      "saveSettings": "Save settings"
+      "saveSettings": "Save settings",
+      "eventCategoryOther": "Other",
+      "eventCategoryUnknown": "Unknown event",
+      "unknownEventOption": "Unknown event ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Read-only access: step editing is disabled.",
@@ -1326,7 +1331,8 @@
       "mapDataFromPrefix": "Map data from",
       "mapDataFromSuffix": "to workflow input.",
       "viewSchema": "View schema",
-      "viewEffective": "View effective"
+      "viewEffective": "View effective",
+      "moreIssues": "+{{count}} more"
     },
     "schemaSettings": {
       "lockVersion": "Lock schema version",
@@ -1363,7 +1369,10 @@
       "publishedSnapshotMissing": "Published schema snapshot missing; showing current schema registry output.",
       "publishedLoadFailed": "Failed to load published schema.",
       "noPublishedSnapshot": "No published schema snapshot is stored for version {{version}}.",
-      "noPublishedSnapshotWithRef": "No published schema snapshot is stored for version {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "No published schema snapshot is stored for version {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Schema preview is available once loaded.",
+      "unknownSchema": "{{schema}} (unknown)",
+      "moreFields": "+{{count}} more"
     },
     "expression": {
       "insertField": "Insert field",
@@ -1388,7 +1397,12 @@
       "copyPath": "Copy {{path}}",
       "copied": "Copied!",
       "noPreviousSteps": "No previous steps with \"Save output as\" configured",
-      "globals": "Globals"
+      "globals": "Globals",
+      "transformedObject": "Transformed object output",
+      "environmentVariables": "Environment variables",
+      "workflowSecrets": "Workflow secrets",
+      "caughtErrorStep": "Error caught by this try/catch",
+      "caughtErrorOption": "error (caught by this try/catch)"
     },
     "logoAlt": "Workflow editor logo",
     "nodes": {
@@ -1612,7 +1626,9 @@
       "client": "Select client",
       "contact": "Select contact",
       "user": "Select user",
-      "userOrTeam": "Select user or team"
+      "userOrTeam": "Select user or team",
+      "field": "Select {{field}}",
+      "users": "Select users"
     },
     "errors": {
       "loadTicket": "Failed to load ticket",
@@ -1639,6 +1655,33 @@
       "ticket-subcategory": {
         "board_id": "Choose a fixed board first to load subcategory options.",
         "category_id": "Choose a fixed category first to load subcategory options."
+      },
+      "project-phase": {
+        "project_id": "Choose a fixed project first to load phase options.",
+        "target_project_id": "Choose a fixed project first to load phase options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load phase options."
+        }
+      },
+      "project-task": {
+        "project_id": "Choose a fixed project first to load task options.",
+        "phase_id": "Choose a fixed phase first to load task options.",
+        "target_project_id": "Choose a fixed project first to load task options.",
+        "target_phase_id": "Choose a fixed phase first to load task options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load task options.",
+          "phase_id": "Choose a fixed phase first to load task options."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Choose a fixed project first to load status options.",
+        "phase_id": "Choose a fixed phase first to load status options.",
+        "target_project_id": "Choose a fixed project first to load status options.",
+        "target_phase_id": "Choose a fixed phase first to load status options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load status options.",
+          "phase_id": "Choose a fixed phase first to load status options."
+        }
       }
     },
     "ticketNoMatches": "No tickets match. Try the ticket number (for example 1122) or words from the title.",
@@ -1651,7 +1694,9 @@
       "noEndDate": "No end date",
       "warrantyEndsOn": "Warranty ends {{date}}",
       "noWarrantyEnd": "No warranty end date",
-      "anyBoardStatus": "{{name}} (any board)"
+      "anyBoardStatus": "{{name}} (any board)",
+      "user": "User: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Showing every client",
@@ -1824,7 +1869,13 @@
     "toggleLabel": "Save output",
     "placeholder": "e.g., ticketDefaults",
     "copyPathTitle": "Copy full path",
-    "accessibleAs": "Accessible as:"
+    "accessibleAs": "Accessible as:",
+    "validation": {
+      "reservedName": "\"{{name}}\" is a reserved variable name",
+      "pointerField": "JSON pointer save paths must target a payload field",
+      "pathShape": "Save output path must be a variable name or a scoped path such as payload.result",
+      "segmentNames": "Path segments should start with a letter and contain only letters, numbers, and underscores"
+    }
   },
   "aiSchemaSection": {
     "heading": "AI response format",
@@ -1877,7 +1928,17 @@
       "noCodeBlock": "References cannot be inserted inside code blocks. Move the cursor to another block and try again."
     },
     "placeholder": "Compose markdown text…",
-    "referenceHint": "References render as inline chips and persist as workflow-safe reference nodes."
+    "referenceHint": "References render as inline chips and persist as workflow-safe reference nodes.",
+    "blockTypes": {
+      "paragraph": "Paragraph",
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "bulletList": "Bullet list",
+      "numberedList": "Numbered list",
+      "quote": "Quote",
+      "codeBlock": "Code block"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1901,7 +1962,15 @@
     "emptyActivePrompt": "New steps go here. Pick one from the palette.",
     "stepCount": "({{count}} steps)",
     "stepCount_few": "({{count}} steps)",
-    "stepCount_many": "({{count}} steps)"
+    "stepCount_many": "({{count}} steps)",
+    "summary": {
+      "iterateAs": "iterate as",
+      "catchAs": "catch as",
+      "filters": "filters: {{total}}",
+      "timeout": "timeout: {{ms}}ms",
+      "waitFor": "for {{duration}}",
+      "untilExpression": "until expression"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Expression editor",
@@ -1963,12 +2032,44 @@
         }
       },
       "functionsHeading": "Functions",
-      "transformsPointer": "For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for \"text\" or \"regex\"."
+      "transformsPointer": "For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for \"text\" or \"regex\".",
+      "functions": {
+        "nowIso": "Current timestamp as an ISO-8601 string.",
+        "coalesce": "First argument that is neither null nor undefined, else null.",
+        "len": "Length of a string or array; 0 for anything else.",
+        "toString": "String form of any value; empty string for null/undefined.",
+        "append": "Concatenate onto a list. Non-array lists are wrapped ([] for null/undefined); array values are spread.",
+        "contains": "True when text includes part (case-sensitive). False when either is missing.",
+        "containsCI": "True when present text includes part without case sensitivity.",
+        "notContainsCI": "True when present text does not include part without case sensitivity.",
+        "startsWith": "True when text begins with prefix (case-sensitive). False when either is missing.",
+        "endsWith": "True when text ends with suffix (case-sensitive). False when either is missing.",
+        "notContains": "True unless text includes part (case-sensitive). True when text is missing or is not a string. Given a list, true when no element includes part.",
+        "notStartsWith": "True unless text begins with prefix (case-sensitive). True when text is missing or is not a string. Given a list, true when no element begins with prefix.",
+        "notEndsWith": "True unless text ends with suffix (case-sensitive). True when text is missing or is not a string. Given a list, true when no element ends with suffix.",
+        "lower": "Text in lower case; empty string for null/undefined. Use it for case-insensitive comparisons.",
+        "upper": "Text in upper case; empty string for null/undefined.",
+        "truncate": "Text shortened to at most length characters, ending with \"...\" (or your own ending) when it was cut. Empty string for null/undefined.",
+        "substring": "Part of the text from start (0 is the first character; negative counts from the end), up to length characters. Empty string for null/undefined."
+      }
     },
     "preview": {
       "title": "Preview with sample data",
       "emptyResult": "(empty)",
       "cannotPreview": "Can’t preview yet: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflow state",
+      "traceId": "Trace ID",
+      "tags": "Workflow tags"
+    },
+    "errorFields": {
+      "message": "What went wrong",
+      "code": "Error code from the failing action, e.g. NOT_FOUND",
+      "category": "Kind of error, e.g. ActionError or ValidationError",
+      "nodePath": "Which step failed",
+      "at": "When it failed (ISO 8601)",
+      "details": "Extra details from the failing action"
     }
   },
   "sourceDataTree": {
@@ -2049,7 +2150,24 @@
     },
     "primitiveList": {
       "placeholder": "Enter one value per line, or comma-separated",
-      "helperText": "Use newline, comma, or semicolon separators."
+      "helperText": "Use newline, comma, or semicolon separators.",
+      "errors": {
+        "number": "Item {{index}} is not a valid number",
+        "integer": "Item {{index}} must be an integer",
+        "minimum": "Item {{index}} must be >= {{value}}",
+        "maximum": "Item {{index}} must be <= {{value}}",
+        "boolean": "Item {{index}} must be true/false",
+        "email": "Item {{index}} is not a valid email address",
+        "minLength_one": "Item {{index}} must be at least {{count}} character",
+        "minLength_other": "Item {{index}} must be at least {{count}} characters",
+        "maxLength_one": "Item {{index}} must be at most {{count}} character",
+        "maxLength_other": "Item {{index}} must be at most {{count}} characters",
+        "pattern": "Item {{index}} does not match required format",
+        "minItems_one": "At least {{count}} value required",
+        "minItems_other": "At least {{count}} values required",
+        "maxItems_one": "At most {{count}} value allowed",
+        "maxItems_other": "At most {{count}} values allowed"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Collapse {{title}}",
@@ -2122,7 +2240,14 @@
     "partialMatchSuffix": "(similar name: check before using)",
     "kindMatchSuffix": "(same kind of record)",
     "kindMatchSuffixAn": "(also an {{kind}})",
-    "kindMatchSuffixA": "(also a {{kind}})"
+    "kindMatchSuffixA": "(also a {{kind}})",
+    "compatibility": {
+      "exact": "Exact match",
+      "coercible": "Can be converted",
+      "incompatible": "Incompatible types",
+      "unknown": "Unknown compatibility",
+      "unknownType": "unknown"
+    }
   },
   "schemaReference": {
     "selectAction": "Select an action to see its input/output schema",
@@ -2144,7 +2269,8 @@
     "copyAllPaths": "Copy all paths",
     "copyAllPathsTitle": "Copy all field paths",
     "copied": "Copied!",
-    "pathsCopied": "{{count}} paths copied",
+    "pathsCopied_one": "{{count}} path copied",
+    "pathsCopied_other": "{{count}} paths copied",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Values: {{list}}{{suffix}}",
@@ -3351,5 +3477,30 @@
     "includeCustomFieldsCount": "Custom fields ({{n}})",
     "includeChecklistCount": "Checklist ({{total}} items: {{templates}} from templates / {{adHoc}} ad-hoc)",
     "checklistTemplateNote": "Items from templates are re-applied from the current template, so edits made on this ticket are not carried over."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Type payload., vars., or meta. for autocomplete"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "board",
+    "client": "client",
+    "clientLocation": "client location",
+    "contact": "contact",
+    "contract": "contract",
+    "emailSender": "email sender",
+    "opportunity": "opportunity",
+    "project": "project",
+    "projectPhase": "project phase",
+    "projectTask": "project task",
+    "projectTaskStatus": "project task status",
+    "role": "role",
+    "ticket": "ticket",
+    "ticketCategory": "ticket category",
+    "ticketPriority": "ticket priority",
+    "ticketStatus": "ticket status",
+    "ticketSubcategory": "ticket subcategory",
+    "user": "user",
+    "userOrTeam": "user or team"
   }
 }

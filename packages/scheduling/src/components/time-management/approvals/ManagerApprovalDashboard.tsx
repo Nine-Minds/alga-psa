@@ -114,7 +114,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
       closeDrawer();
     } catch (error) {
       console.error('Failed to reverse approval:', error);
-      alert('Failed to reverse approval: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      alert(t('managerDashboard.reverseApproval.error', {
+        defaultValue: 'Failed to reverse approval: {{error}}',
+        error: error instanceof Error
+          ? error.message
+          : t('managerDashboard.reverseApproval.unknownError', { defaultValue: 'Unknown error' }),
+      }));
     }
   };
 
@@ -358,10 +363,15 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           setTimeSheetToReverse(null);
         }}
         onConfirm={confirmReverseApproval}
-        title="Reverse approval"
-        message={`Are you sure you want to reverse the approval of this time sheet${timeSheetToReverse?.employee_name ? ` for ${timeSheetToReverse.employee_name}` : ''}?`}
-        confirmLabel="Reverse approval"
-        cancelLabel="Cancel"
+        title={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
+        message={timeSheetToReverse?.employee_name
+          ? t('managerDashboard.reverseApproval.confirmNamed', {
+              defaultValue: 'Are you sure you want to reverse the approval of this time sheet for {{name}}?',
+              name: timeSheetToReverse.employee_name,
+            })
+          : t('managerDashboard.reverseApproval.confirm', { defaultValue: 'Are you sure you want to reverse the approval of this time sheet?' })}
+        confirmLabel={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
+        cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
     </div>
   );

@@ -911,7 +911,8 @@
       "component": "Komponent",
       "componentPlaceholder": "Välj en produkt…",
       "sku": "Artikelnummer",
-      "unit": "Enhet"
+      "unit": "Enhet",
+      "defaultUnit": "Sats"
     },
     "loadComponentsFailed": "Det gick inte att läsa in komponenter",
     "loadKitsFailed": "Det gick inte att läsa in paket",

@@ -412,6 +412,12 @@
           "validateDeletion": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
           "delete": "Nie udało się usunąć stawki podatkowej."
         }
+      },
+      "validation": {
+        "codeRequired": "Kod regionu jest wymagany",
+        "codeMax": "Kod regionu może mieć maksymalnie 10 znaków",
+        "nameRequired": "Nazwa regionu jest wymagana",
+        "nameMax": "Nazwa regionu może mieć maksymalnie 100 znaków"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Nie udało się utworzyć progu podatkowego.",
         "update": "Nie udało się zaktualizować progu podatkowego.",
         "delete": "Nie udało się usunąć przedziału podatkowego."
+      },
+      "validation": {
+        "rateMin": "Stawka musi wynosić co najmniej 0",
+        "rateMax": "Stawka nie może przekraczać 100%",
+        "minAmountMin": "Kwota minimalna musi wynosić co najmniej 0",
+        "maxAboveMin": "Kwota maksymalna musi być większa niż kwota minimalna"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Nie udało się utworzyć składnika podatku.",
         "update": "Nie udało się zaktualizować składnika podatku.",
         "delete": "Nie udało się usunąć składnika podatku."
+      },
+      "validation": {
+        "rateMin": "Stawka musi wynosić co najmniej 0",
+        "rateMax": "Stawka nie może przekraczać 100%",
+        "nameRequired": "Nazwa jest wymagana",
+        "nameMax": "Nazwa może mieć maksymalnie 100 znaków",
+        "sequenceMin": "Kolejność musi wynosić co najmniej 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Nie udało się utworzyć wakacji podatkowych.",
         "update": "Nie udało się zaktualizować wakacji podatkowych.",
         "delete": "Nie udało się usunąć wakacji podatkowych."
+      },
+      "validation": {
+        "startDateRequired": "Data rozpoczęcia jest wymagana",
+        "endDateRequired": "Data zakończenia jest wymagana",
+        "descriptionMax": "Opis może mieć maksymalnie 255 znaków",
+        "endAfterStart": "Data zakończenia musi być późniejsza niż data rozpoczęcia"
       }
     },
     "delegation": {
@@ -1225,6 +1250,18 @@
     "errors": {
       "create": "Nie udało się utworzyć produktu",
       "update": "Nie udało się zaktualizować produktu"
+    },
+    "inventory": {
+      "settingsFailed": "Nie udało się zaktualizować ustawień magazynowych",
+      "trackingEnabled": "Śledzenie stanów magazynowych włączone",
+      "trackingFailed": "Nie udało się zaktualizować śledzenia stanów magazynowych",
+      "serializationFailed": "Nie udało się zaktualizować serializacji",
+      "kitFailed": "Nie udało się zaktualizować oznaczenia zestawu",
+      "createdWithError": "Produkt utworzono, ale: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Oferty dostawców",
+      "preferred": "Preferowany"
     }
   },
   "clientTaxSettings": {
@@ -1415,7 +1452,9 @@
       "missingFieldNamed": "Brakuje wymaganego pola stawki podatku: {{field}}.",
       "capInvalid": "Limit musi być nieujemną liczbą całkowitą możliwą do dokładnego zapisania w najmniejszych jednostkach waluty.",
       "capCurrencyRequired": "Wybierz walutę przed ustawieniem lub zmianą limitu podatku.",
-      "currencyInvalid": "Wybierz obsługiwaną walutę stawki."
+      "currencyInvalid": "Wybierz obsługiwaną walutę stawki.",
+      "defaultMutationBlocked": "Ta stawka podatku jest domyślna dla organizacji, a te zmiany spowodowałyby jej nieprawidłowość. Najpierw wybierz inną stawkę domyślną, a potem edytuj tę.",
+      "defaultDeleteBlocked": "Ta stawka podatku jest domyślna dla organizacji. Przed jej usunięciem wybierz inną stawkę domyślną w ustawieniach rozliczeń."
     },
     "tax": {
       "defaultRequiresActiveRate": "Skonfiguruj co najmniej jedną aktywną stawkę podatku przed utworzeniem domyślnych ustawień podatkowych.",
@@ -1428,11 +1467,13 @@
       "duplicate": "Rekord podatkowy o takich danych już istnieje.",
       "notAllowed": "Jedna z wartości podatku jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola podatku.",
-      "missingFieldNamed": "Brakuje wymaganego pola podatku: {{field}}."
+      "missingFieldNamed": "Brakuje wymaganego pola podatku: {{field}}.",
+      "backfillPreviewRequired": "Wymagana jest domyślna stawka podatku z podglądu. Wczytaj podgląd ponownie i spróbuj jeszcze raz."
     },
     "taxRegion": {
       "duplicateCode": "Region podatkowy o kodzie „{{code}}” już istnieje.",
-      "notFoundCode": "Nie znaleziono regionu podatkowego o kodzie „{{code}}”."
+      "notFoundCode": "Nie znaleziono regionu podatkowego o kodzie „{{code}}”.",
+      "defaultRegionBlocked": "Ten region zawiera domyślną stawkę podatku organizacji. Przed dezaktywacją regionu wybierz inną stawkę domyślną."
     }
   },
   "toast": {
@@ -1912,7 +1953,11 @@
         "monthly": "Zmiana przychodu miesięcznego ({{currency}}): {{amount}}",
         "title": "Wpływ na umowy",
         "unreviewed": "Jeszcze nieprzejrzane",
-        "willChange": "Zostaną zmienione"
+        "willChange": "Zostaną zmienione",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / godzina (stawka dla typu użytkownika)",
+        "tierRate": "{{min}}–{{max}} jednostek: {{rate}} / jednostka (skonfigurowany próg)",
+        "alreadyInvoiced": "Już zafakturowano: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",
@@ -2022,7 +2067,19 @@
         "chooseAuthority": "Wybierz źródło nadrzędne",
         "authorityConflictMessage": "Co najmniej jeden wiersz ma tę samą tożsamość oferty dostawcy co istniejąca obserwacja kosztu z API lub wyciągu. Wybierz źródło nadrzędne przed zastosowaniem; wszystkie konkurujące obserwacje pozostają zachowane do uzgodnienia.",
         "defaultAuthorityLabel": "Zastosuj zasadę źródła nadrzędnego do wierszy w konflikcie",
-        "rowsTitle": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wierszy)"
+        "rowsTitle_one": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersz)",
+        "rowsTitle_few": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersze)",
+        "rowsTitle_many": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wierszy)",
+        "rowsTitle_other": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersza)",
+        "authorityOptions": {
+          "providerApi": "Nadrzędne API dostawcy",
+          "csvImport": "Nadrzędny import CSV",
+          "statement": "Nadrzędne zestawienie",
+          "manual": "Nadrzędna wartość ręczna",
+          "providerApiRetainCsv": "Nadrzędne API dostawcy (zachowaj CSV do uzgodnienia)",
+          "csvImportRetainApi": "Nadrzędny import CSV (zachowaj API do uzgodnienia)",
+          "manualCost": "Nadrzędny koszt ręczny"
+        }
       }
     },
     "reactivate": {
@@ -2113,6 +2170,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API dostawcy",
+      "csv_import": "Import CSV",
+      "statement": "Zestawienie",
+      "manual": "Ręcznie"
+    },
     "errors": {
       "notEnabled": "Rdzeń marketplace nie jest włączony dla tego konta.",
       "permissionDenied": "Brak uprawnień do konfiguracji marketplace."
@@ -2161,7 +2224,11 @@
         "nextBoundary": "Następna granica okresu usługi"
       },
       "authority": {
-        "inheritOffer": "Z oferty"
+        "inheritOffer": "Z oferty",
+        "providerApi": "API dostawcy",
+        "csvImport": "Import CSV / XLSX",
+        "statement": "Zestawienie rozliczeniowe",
+        "manual": "Koszt ręczny"
       },
       "dialog": {
         "versionTitle": "Nowa wersja dla {{name}}",
@@ -2192,6 +2259,10 @@
       "archive": {
         "title": "Archiwizuj zasadę cenową",
         "message": "Zarchiwizować „{{name}}”? Istniejące historyczne decyzje cenowe zostaną zachowane."
+      },
+      "status": {
+        "active": "Aktywna",
+        "archived": "Zarchiwizowana"
       }
     },
     "product": {
@@ -2212,6 +2283,7 @@
       },
       "errors": {
         "invalidCost": "Podaj nieujemny koszt jednostkowy.",
+        "loadFailed": "Nie udało się załadować konfiguracji marketplace produktu.",
         "noteRequired": "Podaj notatkę wyjaśniającą ręcznie wprowadzony koszt hurtowy.",
         "publishBlocked": "Publikacja w katalogu zablokowana przez konflikt weryfikacji."
       },
@@ -2272,7 +2344,32 @@
         "effectiveDate": "Obowiązuje od",
         "note": "Notatka przypisania (wymagana)",
         "notePlaceholder": "np. Wycena e-mailowa dystrybutora nr #4412"
+      },
+      "costStatus": {
+        "missing": "Brak",
+        "authority_conflict": "Konflikt źródeł nadrzędnych",
+        "currency_conflict": "Konflikt walut"
+      },
+      "previewStatus": {
+        "ready": "Gotowe",
+        "already_applied": "Już zastosowano",
+        "noop_no_policy": "Bez zmian (brak zasady)",
+        "blocked": "Zablokowane"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Brak kosztu",
+      "unit_mismatch": "Niezgodność jednostki",
+      "currency_mismatch": "Niezgodność waluty",
+      "invalid_margin": "Nieprawidłowa marża",
+      "ambiguous_authority": "Niejednoznaczne źródło nadrzędne",
+      "competing_price_book": "Konkurujący cennik",
+      "pending_manual_revision": "Oczekująca ręczna zmiana",
+      "concurrent_policy_edit": "Równoczesna edycja zasady",
+      "billed_period_protected": "Rozliczony okres jest chroniony",
+      "shared_template_conflict": "Konflikt współdzielonego szablonu",
+      "unauthorized_auto_apply": "Nieautoryzowana automatyczna aktualizacja cen",
+      "ineligible_target": "Cel nie kwalifikuje się"
     }
   }
 }

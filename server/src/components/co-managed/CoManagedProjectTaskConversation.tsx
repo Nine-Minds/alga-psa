@@ -20,9 +20,9 @@ const reference = (item: CoManagedTaskConversationItem) => ({ storeTenant: item.
 const paragraph = (text: string) => [{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }];
 
 const AUDIENCE_LABELS: Record<Audience, string> = {
-  requester: 'Requester and IT',
-  shared_it: 'Shared with IT teams',
-  organization_private: 'Our organization only',
+  requester: 'Requester and IT teams',
+  shared_it: 'Shared IT teams',
+  organization_private: 'My organization only',
 };
 
 /**

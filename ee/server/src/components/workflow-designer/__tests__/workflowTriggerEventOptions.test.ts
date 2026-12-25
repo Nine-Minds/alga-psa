@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { englishText } from '../expression-editor/workflowMetaDescriptions';
 import {
   buildWorkflowTriggerEventCategoryOptions,
   buildWorkflowEventSearchKeywords,
@@ -64,7 +65,7 @@ describe('workflowTriggerEventOptions', () => {
   });
 
   it('builds distinct sorted category options and includes Unknown event for missing saved triggers', () => {
-    expect(buildWorkflowTriggerEventCategoryOptions(entries, 'missing.event')).toEqual([
+    expect(buildWorkflowTriggerEventCategoryOptions(entries, 'missing.event', englishText)).toEqual([
       { value: 'Contacts', label: 'Contacts' },
       { value: WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_OTHER, label: 'Other' },
       { value: 'Tickets', label: 'Tickets' },
@@ -73,13 +74,13 @@ describe('workflowTriggerEventOptions', () => {
   });
 
   it('filters event options to the selected category and preserves unknown saved events in the Unknown bucket', () => {
-    expect(buildWorkflowTriggerEventOptions(entries, 'Tickets')).toEqual([
+    expect(buildWorkflowTriggerEventOptions(entries, 'Tickets', undefined, englishText)).toEqual([
       expect.objectContaining({ value: 'ticket.created', label: 'Ticket Created (ticket.created)' }),
       expect.objectContaining({ value: 'ticket.updated', label: 'Ticket Updated (ticket.updated)' }),
     ]);
 
-    expect(buildWorkflowTriggerEventOptions(entries, WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN, 'missing.event')).toEqual([
-      { value: 'missing.event', label: 'Unknown event (missing.event)' },
+    expect(buildWorkflowTriggerEventOptions(entries, WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN, 'missing.event', englishText)).toEqual([
+      { value: 'missing.event', label: 'Unknown event ({{eventName}})' },
     ]);
   });
 
@@ -105,7 +106,7 @@ describe('workflowTriggerEventOptions', () => {
     expect(surveyExpired).not.toContain('reply');
     expect(surveyExpired).not.toContain('replied');
 
-    const [created] = buildWorkflowTriggerEventOptions(entries, 'Tickets');
+    const [created] = buildWorkflowTriggerEventOptions(entries, 'Tickets', undefined, englishText);
     expect(created.keywords).toContain('new');
   });
 });

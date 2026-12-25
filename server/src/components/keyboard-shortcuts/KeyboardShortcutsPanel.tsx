@@ -224,7 +224,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
   });
 
   const isModified = useCallback((id: string) => Boolean(prefs.preferences.bindings[id]), [prefs.preferences.bindings]);
-  const activeProfileName = profiles.find((p) => p.id === prefs.profile)?.name ?? 'Default';
+  const activeProfileName = profiles.find((p) => p.id === prefs.profile)?.name ?? t('settings.columns.default', { defaultValue: 'Default' });
 
   const focus = hover ?? (selectedKey ? layerBindings[selectedKey] ?? null : null);
 
@@ -393,7 +393,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
                   onClick={() => { setLayer(l.id); setSelectedKey(null); }}
                   style={{ border: 0, padding: '5px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 500, borderRadius: 'var(--radius-sm)', display: 'inline-flex', alignItems: 'center', gap: 6, background: layer === l.id ? 'rgb(var(--color-primary-500))' : 'transparent', color: layer === l.id ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-text-700))' }}
                 >
-                  <span>{l.label}</span>
+                  <span>{l.id ? l.label : t('settings.layers.plain', { defaultValue: 'Plain' })}</span>
                   <span style={{ fontSize: 10, fontWeight: 600, padding: '0 6px', borderRadius: 999, minWidth: 16, textAlign: 'center', background: layer === l.id ? 'rgb(var(--color-primary-700))' : 'rgb(var(--color-border-100))', color: layer === l.id ? 'rgb(var(--color-primary-50))' : 'rgb(var(--color-text-600))' }}>
                     {layerCounts[l.id]}
                   </span>
@@ -405,7 +405,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
               {LEGEND.map(([label, col]) => (
                 <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'rgb(var(--color-text-600))' }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: col.dot }} />
-                  {t(`legend.${label.toLowerCase()}`, { defaultValue: label })}
+                  {t(`groups.${label.toLowerCase()}`, { defaultValue: label })}
                 </span>
               ))}
             </div>

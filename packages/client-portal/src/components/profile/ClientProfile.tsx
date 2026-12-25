@@ -117,7 +117,7 @@ export function ClientProfile() {
           INVALID_ACTIVE_STATE: 'profile.messages.updateError',
           LICENSE_LIMIT_REACHED: 'profile.messages.updateError',
           SOLO_PLAN_LIMIT: 'profile.messages.updateError',
-          USER_UPDATE_FAILED: 'profile.messages.updateFailed',
+          USER_UPDATE_FAILED: 'profile.messages.updateError',
         };
         toast.error((errorKeys[result.code] ? tProfile(errorKeys[result.code] as string, { defaultValue: result.error }) : result.error));
         return;

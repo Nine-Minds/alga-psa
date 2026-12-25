@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   users: vi.fn(),
   addInteraction: vi.fn(),
   updateInteraction: vi.fn(),
-  t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
+  t: vi.fn((_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
@@ -172,6 +172,20 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     mocks.users.mockResolvedValue([]);
     mocks.addInteraction.mockResolvedValue({ interaction_id: 'interaction' });
     mocks.updateInteraction.mockResolvedValue({ interaction_id: 'interaction-1' });
+  });
+
+  it('reports a missing type and title through translation keys', async () => {
+    render(<QuickAddInteraction {...props} />);
+    await screen.findByRole('option', { name: 'Call' });
+    mocks.t.mockClear();
+    fireEvent.submit(document.getElementById('quick-add-interaction-form')!);
+
+    expect(await screen.findByText('Please select an interaction type')).toBeInTheDocument();
+    expect(screen.getByText('Title is required')).toBeInTheDocument();
+    const keys = mocks.t.mock.calls.map(([key]) => key);
+    expect(keys).toContain('interactions.quickAdd.typeRequired');
+    expect(keys).toContain('interactions.quickAdd.titleRequired');
+    expect(mocks.addInteraction).not.toHaveBeenCalled();
   });
 
   it('refuses an end time 72 hours after the start and never submits a mismatch', async () => {

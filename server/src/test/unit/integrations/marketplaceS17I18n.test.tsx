@@ -41,6 +41,23 @@ function resolveDottedKey(dict: LocaleDict, dottedKey: string): string | null {
   return typeof cur === 'string' ? cur : null;
 }
 
+/** Count keys are stored as a plural set (`key_one`, `key_other`, …) without a base key. */
+function resolvePluralKey(
+  locale: SupportedLocale,
+  dict: LocaleDict,
+  dottedKey: string,
+  count: number
+): string | null {
+  const category = new Intl.PluralRules(locale === 'xx' || locale === 'yy' ? 'en' : locale).select(count);
+  return resolveDottedKey(dict, `${dottedKey}_${category}`);
+}
+
+function pluralForms(locale: SupportedLocale): string[] {
+  return new Intl.PluralRules(locale === 'xx' || locale === 'yy' ? 'en' : locale)
+    .resolvedOptions()
+    .pluralCategories.filter((category) => category !== 'many' || locale === 'pl');
+}
+
 function strictTranslate(
   defaultNs: string,
   key: string,
@@ -50,7 +67,10 @@ function strictTranslate(
   const ns = sep > 0 ? key.slice(0, sep) : defaultNs;
   const dotted = sep > 0 ? key.slice(sep + 1) : key;
   const dict = loadLocaleJson(localeState.current, ns);
-  const template = resolveDottedKey(dict, dotted);
+  const template =
+    (typeof options?.count === 'number'
+      ? resolvePluralKey(localeState.current, dict, dotted, options.count)
+      : null) ?? resolveDottedKey(dict, dotted);
   if (template === null) {
     throw new Error(
       `Unresolved translation key "${dotted}" in locale "${localeState.current}" namespace "${ns}"`
@@ -101,6 +121,9 @@ describe('S17 marketplace locale key consistency & strict runtime resolution', (
     { relPath: 'ee/server/src/components/marketplace/MarketplacePriceBookPreviewPanel.tsx', defaultNs: 'msp/billing-settings' },
     { relPath: 'ee/server/src/components/marketplace/ClientMarketplaceAllocationsPanel.tsx', defaultNs: 'msp/clients' },
     { relPath: 'ee/server/src/components/marketplace/ContractItemMarketplacePanel.tsx', defaultNs: 'msp/contracts' },
+    { relPath: 'ee/server/src/components/marketplace/marketplaceLabels.ts', defaultNs: 'msp/billing-settings' },
+    { relPath: 'ee/server/src/components/billing/MarketplaceBillingIssueQueueTab.tsx', defaultNs: 'msp/billing' },
+    { relPath: 'ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx', defaultNs: 'msp/settings' },
   ];
 
   it('resolves every t() key in S17 components across all 12 locale packs without common.* dot typos or variable mismatches', () => {
@@ -127,14 +150,18 @@ describe('S17 marketplace locale key consistency & strict runtime resolution', (
     }
 
     for (const { ns, key } of entryKeys) {
-      const enVal = resolveDottedKey(loadLocaleJson('en', ns), key);
+      const isPlural = resolveDottedKey(loadLocaleJson('en', ns), `${key}_other`) !== null;
+      const enVal = resolveDottedKey(loadLocaleJson('en', ns), isPlural ? `${key}_other` : key);
       expect(enVal, `Missing English key ${ns}:${key}`).not.toBeNull();
       const enVars = extractVars(enVal!);
       for (const locale of SUPPORTED_LOCALES) {
-        const locVal = resolveDottedKey(loadLocaleJson(locale, ns), key);
-        expect(locVal, `Missing ${locale} key ${ns}:${key}`).not.toBeNull();
-        if (locale !== 'xx' && locale !== 'yy') {
-          expect(extractVars(locVal!), `Variable mismatch in ${locale} for ${ns}:${key}`).toEqual(enVars);
+        const localeKeys = isPlural ? pluralForms(locale).map((form) => `${key}_${form}`) : [key];
+        for (const localeKey of localeKeys) {
+          const locVal = resolveDottedKey(loadLocaleJson(locale, ns), localeKey);
+          expect(locVal, `Missing ${locale} key ${ns}:${localeKey}`).not.toBeNull();
+          if (locale !== 'xx' && locale !== 'yy') {
+            expect(extractVars(locVal!), `Variable mismatch in ${locale} for ${ns}:${localeKey}`).toEqual(enVars);
+          }
         }
       }
     }

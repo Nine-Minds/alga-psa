@@ -870,7 +870,15 @@
       "target": "Record",
       "technician": "Technicus",
       "unavailable": "Niet meer beschikbaar",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beschrijving",
+        "enable_live_ticket_timer": "Live tickettimer",
+        "first_name": "Voornaam",
+        "last_name": "Achternaam",
+        "timezone": "Tijdzone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -929,7 +937,21 @@
       "viewOnly": "Alleen weergeven",
       "visibility": "Zichtbaarheid van tickets",
       "whyTitle": "Waarom kan iemand dit niet zien?",
-      "readOnly": "U kunt deze configuratie bekijken maar niet wijzigen."
+      "readOnly": "U kunt deze configuratie bekijken maar niet wijzigen.",
+      "reasons": {
+        "relationship_not_active": "De samenwerking is niet actief.",
+        "workspace_unavailable": "Een van de werkruimten is niet beschikbaar.",
+        "no_staff_assignment": "Deze persoon is niet toegewezen aan de klant.",
+        "no_customer_grant": "De klant heeft dit bord niet gedeeld.",
+        "grant_dormant_escalation_only": "De klant deelt alleen afzonderlijke tickets die worden geëscaleerd; het delen van borden is niet actief.",
+        "home_permission_denied": "Deze persoon heeft niet de vereiste ticketrechten in uw werkruimte."
+      },
+      "layers": {
+        "lifecycle": "Samenwerking",
+        "staff": "Toewijzing",
+        "grant": "Toegang verleend door klant",
+        "home": "Uw rechten"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde taken",

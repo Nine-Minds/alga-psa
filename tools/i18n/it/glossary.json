@@ -2207,6 +2207,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "Teams app ID URI",
       "Entry point",
       "{{name}} (standard)",
@@ -2410,7 +2411,18 @@
       "SHA-256",
       "mx.example.net",
       "{{value}} / 5",
-      "{{value}} h"
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Pool",
+      "Provider",
+      "Team: {{name}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "tenant:",
+      "Polling",
+      "Database",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "account",

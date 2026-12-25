@@ -122,8 +122,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
       return null;
     }
 
-    return getRecurringServicePeriodSummary(nextInvoice, formatDate);
-  }, [formatDate, nextInvoice]);
+    return getRecurringServicePeriodSummary(nextInvoice, formatDate, t);
+  }, [formatDate, nextInvoice, t]);
   const nextInvoiceFinancialArtifactSummary = useMemo(() => {
     if (!nextInvoice || nextInvoiceServicePeriodSummary) {
       return null;

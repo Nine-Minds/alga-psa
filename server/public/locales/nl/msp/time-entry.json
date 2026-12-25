@@ -318,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Goedkeuring teruggedraaid door beheerder",
-      "error": "Kan goedkeuring niet ongedaan maken: {{error}}"
+      "error": "Kan goedkeuring niet ongedaan maken: {{error}}",
+      "unknownError": "Onbekende fout",
+      "confirmNamed": "Weet u zeker dat u de goedkeuring van deze urenstaat voor {{name}} wilt terugdraaien?",
+      "confirm": "Weet u zeker dat u de goedkeuring van deze urenstaat wilt terugdraaien?"
     },
     "bulk": {
       "actionBar": {
@@ -579,6 +582,17 @@
     "reflectionLabel": "Urenstaten beheren",
     "delegationDisabledPrefix": "Gedelegeerde tijdregistratie is momenteel uitgeschakeld. Schakel de functievlag",
     "delegationDisabledSuffix": "in om de urenstaten van andere gebruikers te bewerken."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Kan de tijdregistratie niet opslaan. Probeer het opnieuw.",
+    "deleteFailed": "Kan de tijdregistratie niet verwijderen. Probeer het opnieuw.",
+    "addTitle": "Nieuwe tijdregistratie toevoegen voor {{name}}",
+    "editTitle": "Tijdregistratie bewerken voor {{name}}",
+    "viewTitle": "Tijdregistratie bekijken voor {{name}}",
+    "deleteConfirm": "Weet u zeker dat u deze tijdregistratie wilt verwijderen?",
+    "discardTitle": "Wijzigingen verwerpen",
+    "discardConfirm": "U heeft niet-opgeslagen wijzigingen. Weet u zeker dat u ze wilt verwerpen?",
+    "discard": "Verwerpen"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} bijgehouden in {{count}} segment (gepauzeerd {{paused}})",
