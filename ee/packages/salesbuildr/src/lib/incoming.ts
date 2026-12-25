@@ -47,10 +47,14 @@ export interface IncomingContext {
   /** Throws when the run must stop. */
   checkpoint: () => void;
   isRunLevel: (error: unknown) => boolean;
+  /** False for an error that need not keep the other kind of record from being read. */
+  endsRun: (error: unknown) => boolean;
 }
 
 export class SalesbuildrIncoming {
   private cursors: SalesbuildrCursors;
+  /** The stored opportunities are what Salesbuildr has now, or are not used. */
+  opportunitiesRead = false;
 
   constructor(private readonly context: IncomingContext) {
     this.cursors = context.integration.cursors;
@@ -58,17 +62,26 @@ export class SalesbuildrIncoming {
 
   async run(): Promise<boolean> {
     const { intake, opportunities } = this.context.integration.settings;
+    this.opportunitiesRead = !opportunities.enabled;
     if (!intake.enabled && !opportunities.enabled) return false;
     await requeueFailedInbound(this.context.knex, this.context.scope);
+    let failure: unknown = null;
     if (intake.enabled) {
       const quotes = () => this.hints<SalesbuildrQuoteDto>('quote', (id) => this.context.client.getQuote(id), (quote, hint) => this.hintedQuote(quote, hint));
-      await quotes();
-      if (await this.approvedQuotes(intake.since)) await quotes();
+      try {
+        await quotes();
+        if (await this.approvedQuotes(intake.since)) await quotes();
+      } catch (error) {
+        if (this.context.endsRun(error)) throw error;
+        failure = error;
+      }
     }
     if (opportunities.enabled) {
       await this.hints<SalesbuildrOpportunityDto>('opportunity', (id) => this.context.client.getOpportunity(id), (opportunity) => this.storeOpportunities([opportunity], 'webhook'));
       await this.changedOpportunities();
+      this.opportunitiesRead = true;
     }
+    if (failure) throw failure;
     return true;
   }
 

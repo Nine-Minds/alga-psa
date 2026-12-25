@@ -11,9 +11,12 @@
  * that ran out of time or rate limit.
  *
  * A record Salesbuildr refuses keeps its error and does not stop the others.
- * Authentication, rate-limit and connectivity failures stop the run.
+ * Authentication, rate-limit and connectivity failures stop the run. A phase
+ * that reads or reports orders and opportunities fails alone: the catalog sync
+ * goes on, and the run still ends as failed.
  */
 import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
 import { getEffectiveTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
 import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { availableQuantity } from '@alga-psa/shared/lib/inventory/stockMovements';
@@ -125,6 +128,13 @@ export function isRunLevel(error: unknown): boolean {
   return ['unauthorized', 'forbidden', 'rate_limited', 'address_refused', 'cancelled', 'invalid_host', 'missing_api_key'].includes(error.code);
 }
 
+/** Errors after which no request of this run can succeed, or none should be made. */
+function endsRun(error: unknown): boolean {
+  if (error instanceof BudgetExhausted || error instanceof SalesbuildrSyncInterruptedError) return true;
+  return error instanceof SalesbuildrError
+    && ['unauthorized', 'rate_limited', 'address_refused', 'cancelled', 'invalid_host', 'missing_api_key'].includes(error.code);
+}
+
 /** The fields a contact update requires, as Salesbuildr currently holds them. */
 function contactFields(contact: SalesbuildrContact): Payload {
   return {
@@ -144,6 +154,8 @@ export class SalesbuildrSyncRun {
   private readonly setupDone: boolean;
   private outages = 0;
   private result!: SalesbuildrPhaseResult;
+  /** This run could not read opportunities, so what is stored of them may be out of date. */
+  private opportunitiesUnread = false;
   /** Where the next run starts if this one stops now; read by the heartbeat. */
   resume: SalesbuildrResumeCursor | null;
 
@@ -166,7 +178,10 @@ export class SalesbuildrSyncRun {
     const start = this.integration.resume;
     const firstPhase = start ? Math.max(0, resumable.indexOf(start.phase)) : 0;
     const due = this.input.inboundOnly ? [] : resumable.slice(firstPhase);
+    let failedAlone: SalesbuildrErrorCode | null = null;
     for (const phase of SALESBUILDR_PHASES.filter((candidate) => SALESBUILDR_EVERY_RUN_PHASES.includes(candidate) || due.includes(candidate))) {
+      // An old copy would hide a change made in Salesbuildr, and the push would overwrite it.
+      if (phase === 'opportunity' && this.opportunitiesUnread) continue;
       const afterId = start && start.phase === phase ? start.afterId : null;
       // Until a comparing phase starts, stopping leaves the cursor where the last run left it.
       if (due.includes(phase)) this.resume = { phase, afterId };
@@ -193,14 +208,21 @@ export class SalesbuildrSyncRun {
         if (error instanceof BudgetExhausted || (error instanceof SalesbuildrError && error.code === 'rate_limited')) {
           const code = error instanceof SalesbuildrError ? error.code : undefined;
           close('partial', code);
-          return { status: 'partial', errorCode: code ?? null, resume: this.resume, results };
+          return { status: failedAlone ? 'failed' : 'partial', errorCode: failedAlone ?? code ?? null, resume: this.resume, results };
+        }
+        if (SALESBUILDR_EVERY_RUN_PHASES.includes(phase) && !endsRun(error)) {
+          const code = error instanceof SalesbuildrError ? error.code : 'internal';
+          logger.warn('[salesbuildr-sync] phase failed; the others go on', { tenantId: this.tenant, phase, error: error instanceof Error ? error.message : String(error) });
+          close('failed', code);
+          failedAlone ??= code;
+          continue;
         }
         if (!(error instanceof SalesbuildrError)) throw error;
         close('failed', error.code);
         return { status: 'failed', errorCode: error.code, resume: this.resume, results };
       }
     }
-    return { status: 'completed', errorCode: null, resume: this.resume, results };
+    return { status: failedAlone ? 'failed' : 'completed', errorCode: failedAlone, resume: this.resume, results };
   }
 
   private async runPhase(phase: SalesbuildrPhase, afterId: string | null): Promise<boolean> {
@@ -209,7 +231,14 @@ export class SalesbuildrSyncRun {
       if (!this.setupDone) return false;
       const checkpoint = () => this.checkpoint();
       const context = { knex: this.knex, scope: this.scope, integration: this.integration, client: this.client, result: this.result, now: this.now, checkpoint, isRunLevel };
-      if (phase === 'incoming') return new SalesbuildrIncoming(context).run();
+      if (phase === 'incoming') {
+        const incoming = new SalesbuildrIncoming({ ...context, endsRun });
+        try {
+          return await incoming.run();
+        } finally {
+          this.opportunitiesUnread = !incoming.opportunitiesRead;
+        }
+      }
       if (phase === 'report') return reportOrders(context);
       return new SalesbuildrOpportunitySync({
         ...context,

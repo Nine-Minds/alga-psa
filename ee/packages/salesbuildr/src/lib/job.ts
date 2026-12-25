@@ -127,6 +127,7 @@ async function enqueueFollowUps(knex: Knex, integration: SalesbuildrIntegration,
 async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: string, trigger: SalesbuildrSyncJobData['trigger'], context: SalesbuildrSyncJobContext): Promise<SalesbuildrSyncJobResult> {
   const tenantId = integration.tenant;
   const startedAt = Date.now();
+  const inboundOnly = trigger === 'webhook' || trigger === 'retry';
   const controller = new AbortController();
   const interrupt = () => controller.abort();
   context.signal?.addEventListener('abort', interrupt, { once: true });
@@ -156,10 +157,13 @@ async function execute(knex: Knex, integration: SalesbuildrIntegration, runId: s
     const client = await buildSalesbuildrClient(tenantId, integration.host);
     run = new SalesbuildrSyncRun({
       knex, integration, client, signal: controller.signal, deadline: startedAt + (context.budgetMs ?? SALESBUILDR_RUN_BUDGET_MS),
-      inboundOnly: trigger === 'webhook' || trigger === 'retry',
+      inboundOnly,
     });
     const outcome = await run.run();
-    await finishSalesbuildrRun(knex, tenantId, runId, outcome);
+    // A short run says nothing about the phases it left out: an earlier failure stays on the screen until the next full run.
+    const earlier = inboundOnly && outcome.status !== 'failed' && (integration.sync_status === 'failed' || integration.sync_status === 'partial')
+      ? { status: integration.sync_status, errorCode: integration.sync_error } : null;
+    await finishSalesbuildrRun(knex, tenantId, runId, { ...outcome, ...earlier });
     const summary = { outcome: outcome.status, requests: client.requestCount, durationMs: Date.now() - startedAt, results: outcome.results };
     logger.info('[salesbuildr-sync] finished', { tenantId, errorCode: outcome.errorCode, ...summary });
     return { ...summary, ...(outcome.errorCode ? { reason: outcome.errorCode } : {}) };
