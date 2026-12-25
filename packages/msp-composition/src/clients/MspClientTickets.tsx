@@ -26,6 +26,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { createTicketColumns } from '@alga-psa/tickets/lib';
+import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 import { getTicketingDisplaySettings, type TicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { ITag } from '@alga-psa/types';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
@@ -84,6 +85,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   initialUsers = []
 }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: translateTicket } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
   const router = useRouter();
   const [tickets, setTickets] = useState<ITicketListItem[]>([]);
@@ -230,7 +232,10 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
           initialCategories={ticketData.categories}
           initialLocations={ticketData.locations}
           currentUser={currentUser}
-        />
+        />,
+        undefined,
+        undefined,
+        TICKET_DRAWER_WIDTH
       );
     } catch (error) {
       handleError(error, t('clientTabs.tickets.toasts.openTicketFailed', { defaultValue: 'Failed to open ticket' }));
@@ -324,6 +329,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       ticketTagsRef,
       onTagsChange: handleTagsChange,
       showClient: false, // Don't show client column since we're already on client page
+      t: translateTicket,
       locale,
       dateFormat,
     }).map((column) => {
@@ -336,7 +342,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       }
       const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
       return width ? { ...column, width } : column;
-    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, locale, dateFormat]);
+    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, translateTicket, locale, dateFormat]);
 
   // Filter tickets by selected tags
   const filteredTickets = useMemo(() => {
@@ -427,7 +433,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
             onClick={() => router.push(buildCreateTicketHref({ client: { id: clientId, name: clientName } }))}
             className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors"
           >
-            {t('clientTabs.tickets.addTicket', { defaultValue: 'Add Ticket' })}
+            {t('clientTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
           </Button>
         </div>
 
@@ -443,7 +449,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               selectedBoardId={selectedBoard}
               filterState={boardFilterState}
               onFilterStateChange={setBoardFilterState}
-              placeholder="Select board"
+              placeholder={t('common:pickers.selectBoard', 'Select board')}
             />
           )}
 
@@ -563,7 +569,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               disabled={isLoading}
               variant="outline"
             >
-              {isLoading ? t('clientTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('clientTabs.tickets.loadMore.label', { defaultValue: 'Load More Tickets' })}
+              {isLoading ? t('clientTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('clientTabs.tickets.loadMore.label', { defaultValue: 'Load more tickets' })}
             </Button>
           </div>
         )}

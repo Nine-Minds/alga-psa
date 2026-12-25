@@ -112,6 +112,6 @@ describe('MarginReport hosted in the reports hub', () => {
 
     expect(document.querySelector('#margin-report-from')).toBeTruthy();
     expect(document.querySelector('#margin-report-refresh')).toBeTruthy();
-    expect(screen.getAllByRole('heading', { name: 'Margin Report' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('heading', { name: 'Margin report' }).length).toBeGreaterThan(0);
   });
 });

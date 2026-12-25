@@ -24,9 +24,7 @@
     "run": "Run",
     "runReport": "Run report",
     "running": "Running…",
-    "save": "Save",
     "saveFailed": "Save failed",
-    "saving": "Saving…",
     "search": "Search",
     "status": "Status",
     "to": "To",
@@ -91,7 +89,7 @@
     "submitted": "Submitted for review.",
     "submitting": "Submitting…",
     "subtitle": "Blind per-location stock takes — variances apply through the movement ledger on approval.",
-    "title": "Cycle Counts",
+    "title": "Cycle counts",
     "uncountedLines": "{{count}} line(s) were never counted and were left untouched.",
     "unexpectedPrompt": "Unexpected serial(s) — choose what to do before approving:",
     "unitsAdded": "{{count}} unit(s) added",
@@ -526,10 +524,6 @@
       "returnLocationRequired": "Choose a return location.",
       "sharedMailboxContact": "Shared mailbox contacts can't hold a loaner. Choose a person contact or leave Contact blank."
     },
-    "openingBalance": {
-      "conflict": "The import conflicts with existing inventory records. Validate the file again and retry.",
-      "recordInvalid": "One of the selected opening-balance records is no longer valid. Validate the file again and retry."
-    },
     "permissions": {
       "inventoryRead": "Permission denied: inventory read required",
       "inventoryUpdate": "Permission denied: inventory update required",
@@ -806,7 +800,7 @@
     "noCandidates": "No ghost candidates — nothing looks eaten.",
     "runFailed": "Couldn't run the ghost-usage report.",
     "subtitle": "Closed hardware tickets with no recorded parts — work the shop may have eaten.",
-    "title": "Ghost Usage",
+    "title": "Ghost usage",
     "updateFailed": "Couldn't update this ticket.",
     "verdict": {
       "hardwareMissing": "Hardware missing",
@@ -819,39 +813,70 @@
     "actions": {
       "import": "Import",
       "importRows": "Import {{count}} rows",
-      "importing": "Importing…",
       "validate": "Validate",
       "validating": "Validating…"
     },
     "andMore": "…and {{count}} more",
     "andMoreValidRows": "…and {{count}} more valid rows",
-    "apply": {
-      "receipt": "{{count}} receipt",
-      "receipts": "{{count}} receipts",
-      "success": "Imported {{receipts}} ({{units}}, {{value}}) as \"{{label}}\".",
-      "unit": "{{count}} unit",
-      "units": "{{count}} units"
-    },
     "chooseFileFirst": "Choose a CSV file first.",
     "dialogTitle": "Import opening balances",
     "errors": {
-      "headingPlural": "{{count}} errors — nothing will be imported until every row is clean:",
-      "headingSingular": "{{count}} error — nothing will be imported until every row is clean:"
+      "heading": "Rows that cannot be imported: {{count}}"
     },
     "fields": {
       "batchLabel": "Batch label",
       "csvFile": "CSV file",
       "enableTracking": "Enable stock tracking for products not yet tracked"
     },
-    "importFailed": "Import failed — nothing was written.",
     "intro": {
       "downloadTemplate": "Download the template",
       "forColumns": "for the expected columns.",
-      "text": "Stand up day-one stock from a CSV. Every row lands as a real ledger receipt tagged with the batch label — rows with a serial number become individual units, rows without become bulk quantities."
+      "text": "Stand up day-one stock from a CSV. Every row lands as a real ledger receipt tagged with the batch label — rows with a serial number become individual units, rows without become bulk quantities.",
+      "repeat": "A product at a location is added once per batch label, and a serial number once, so the same file can be imported again safely."
     },
     "openButton": "Import opening balances",
     "readFileFailed": "Couldn't read the file.",
     "rowPrefix": "Row {{row}}: ",
+    "rows": {
+      "headerRowMissing": "The file needs a header row",
+      "tooManyRows": "A file can hold at most {{max}} rows",
+      "columnMissing": "Missing column: {{column}}",
+      "rowTooLong": "This row is too long to import",
+      "productMissing": "SKU or product is required",
+      "locationMissing": "Location is required",
+      "quantityInvalid": "Quantity must be a positive whole number",
+      "serialQuantity": "A row with a serial number must have a quantity of 1 or none",
+      "quantityMissing": "Quantity is required for a row without a serial number",
+      "costInvalid": "Unit cost must be zero or a positive amount",
+      "locationNotFound": "Stock location not found, or you cannot add stock to it",
+      "productNotFound": "Product not found",
+      "alreadyImported": "This product already has an opening balance at this location under this batch label",
+      "alreadyImportedOther": "This batch label already added {{imported}} at this location, and the row says {{quantity}}. The stock stays as it is. Import a missing quantity under a different batch label",
+      "serialExists": "A unit with this serial number already exists",
+      "macExists": "A unit with this MAC address already exists",
+      "trackingMissing": "Stock tracking is not set up for this product",
+      "trackingOff": "Stock tracking is turned off for this product",
+      "serialNeeded": "This product is tracked by serial number, and the row has none",
+      "serialNotAllowed": "This product is not tracked by serial number",
+      "mixedKinds": "Some rows of this product have a serial number and some do not. Use one kind for the whole product",
+      "duplicatePair": "Same product and location as row {{row}}. None of these rows is imported: put the total on one line",
+      "duplicateSerial": "Same product and serial number as row {{row}}",
+      "duplicateMac": "Same MAC address as row {{row}}",
+      "willAdd": "The location already has {{quantity}} on hand. The import will add to it",
+      "conflict": "The row conflicts with an existing unit. Import it again.",
+      "referenceMissing": "The product or location of this row no longer exists. Import the file again.",
+      "invalidValue": "One of the values in this row is invalid.",
+      "created": "Stock added"
+    },
+    "skipInvalid": {
+      "label": "Skip invalid rows",
+      "off": "Turn this on to import only the valid rows, or correct the file and choose it again.",
+      "on": "The rows listed above are left out. Correct them and import the file again: rows that are already in are not added twice."
+    },
+    "skipped": {
+      "heading": "Rows that are already in and will be skipped: {{count}}"
+    },
+    "skippedHelp": "Stock that was already in was not added again. To add another batch of the same products, import it under a different batch label.",
     "summary": {
       "bulkQuantity": "Bulk quantity:",
       "locations": "Locations:",
@@ -872,7 +897,7 @@
     "validationFailed": "Validation failed."
   },
   "kits": {
-    "addComponent": "Add Component",
+    "addComponent": "Add component",
     "addFailed": "Add failed",
     "columns": {
       "component": "Component",
@@ -886,7 +911,8 @@
       "component": "Component",
       "componentPlaceholder": "Select a product…",
       "sku": "SKU",
-      "unit": "Unit"
+      "unit": "Unit",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Failed to load components",
     "loadKitsFailed": "Failed to load kits",
@@ -1095,7 +1121,7 @@
     "loadContactsFailed": "Couldn't load contacts for this client."
   },
   "locations": {
-    "addLocation": "Add Location",
+    "addLocation": "Add location",
     "addressLabel": "Address (optional)",
     "assignedPlaceholder": "Whose location is this?",
     "cityPlaceholder": "City",
@@ -1119,7 +1145,7 @@
     "deactivateTitle": "Deactivate location",
     "deactivated": "Location deactivated.",
     "default": "Default",
-    "editLocation": "Edit Location",
+    "editLocation": "Edit location",
     "emptyDescription": "Add a warehouse, van, or office to track where stock lives.",
     "emptyTitle": "No stock locations yet",
     "filteredCount": "{{shown}} of {{total}}",
@@ -1156,7 +1182,7 @@
     "stockTitle": "Stock",
     "streetPlaceholder": "Street address",
     "suitePlaceholder": "Suite, unit, floor (optional)",
-    "title": "Stock Locations",
+    "title": "Stock locations",
     "type": {
       "clientSite": "Client site",
       "office": "Office",
@@ -1187,7 +1213,7 @@
     },
     "runFailed": "Couldn't run the margin report.",
     "subtitle": "Revenue, cost of goods sold, and margin per product from fulfilled sales orders.",
-    "title": "Margin Report"
+    "title": "Margin report"
   },
   "poLandedCost": {
     "actions": {
@@ -1244,7 +1270,7 @@
       "receiving": "Receiving…",
       "submit": "Submit"
     },
-    "addPurchaseOrder": "Add Purchase Order",
+    "addPurchaseOrder": "Add purchase order",
     "allVendors": "All vendors",
     "amountOnOrder": "{{amount}} on order",
     "mixedCurrencyOnOrder": "{{count}} purchase orders on order across multiple currencies",
@@ -1256,7 +1282,7 @@
     "columns": {
       "amount": "Amount",
       "expected": "Expected",
-      "poNumber": "PO Number",
+      "poNumber": "PO number",
       "product": "Product",
       "qty": "Qty",
       "received": "Received",
@@ -1268,10 +1294,10 @@
     "createFailed": "Couldn't create the purchase order.",
     "created": "Purchase order created.",
     "currency": {
-      "cad": "CAD — Canadian Dollar",
+      "cad": "CAD — Canadian dollar",
       "eur": "EUR — Euro",
-      "gbp": "GBP — British Pound",
-      "usd": "USD — US Dollar"
+      "gbp": "GBP — British pound",
+      "usd": "USD — US dollar"
     },
     "currencyRequired": "Currency is required",
     "emptyDescription": "Create a purchase order to track what's on order from your vendors.",
@@ -1305,7 +1331,7 @@
     "qtyRequired": "Quantity must be greater than 0",
     "receiveFailed": "Couldn't receive this line.",
     "receiveTitle": "Receive {{poNumber}}",
-    "receiveTitleDefault": "Receive Purchase Order",
+    "receiveTitleDefault": "Receive purchase order",
     "receivedOf": "{{received}} of {{ordered}} received",
     "receivedStatus": "Received {{quantity}}. Purchase order is now {{status}}.",
     "searchPlaceholder": "Search PO number or vendor",
@@ -1319,7 +1345,7 @@
     },
     "submitFailed": "Couldn't submit the purchase order.",
     "submitted": "Purchase order submitted.",
-    "title": "Purchase Orders",
+    "title": "Purchase orders",
     "unnamedProduct": "Unnamed product",
     "vendorRequired": "Vendor is required",
     "vendorsLoadError": "Couldn't load vendors.",
@@ -1530,7 +1556,7 @@
   },
   "salesOrders": {
     "actions": {
-      "addLine": "Add Line",
+      "addLine": "Add line",
       "confirmShipment": "Confirm shipment",
       "confirming": "Confirming…",
       "createBackorderPo": "Create draft PO for backorder",
@@ -1551,7 +1577,7 @@
       "orderPdfs": "Order PDFs",
       "printLabel": "Print label"
     },
-    "addSalesOrder": "Add Sales Order",
+    "addSalesOrder": "Add sales order",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Soft"
@@ -1573,8 +1599,8 @@
     "columns": {
       "client": "Client",
       "currency": "Currency",
-      "invoiceMode": "Invoice Mode",
-      "soNumber": "SO Number",
+      "invoiceMode": "Invoice mode",
+      "soNumber": "SO number",
       "amount": "Amount",
       "fulfillment": "Fulfillment",
       "invoiceable": "Invoiceable"
@@ -1593,13 +1619,13 @@
     "created": "Sales order created",
     "currencyFromClient": "Set from client",
     "currencyRequired": "Currency code is required",
-    "detailTitle": "Sales Order {{number}}",
-    "detailTitleFallback": "Sales Order",
+    "detailTitle": "Sales order {{number}}",
+    "detailTitleFallback": "Sales order",
     "documentFailed": "Couldn't generate the document.",
     "documents": {
-      "packingSlip": "Packing Slip",
-      "pickList": "Pick List",
-      "salesOrder": "Order Confirmation"
+      "packingSlip": "Packing slip",
+      "pickList": "Pick list",
+      "salesOrder": "Order confirmation"
     },
     "draftPoCreated": "Draft PO created: {{numbers}}",
     "draftPosCreated": "Draft POs created: {{numbers}}",
@@ -1615,7 +1641,7 @@
     "dropShipPoCreated": "Drop-ship PO {{number}} created — confirm the shipment once the vendor ships.",
     "emailDialog": {
       "confirm": "Send email",
-      "message": "Email the Order Confirmation for {{number}} to the client's billing contact?",
+      "message": "Email the Order confirmation for {{number}} to the client's billing contact?",
       "title": "Email order confirmation"
     },
     "emailFailed": "Couldn't email the confirmation.",
@@ -1646,7 +1672,7 @@
       "selectService": "Select a service…",
       "service": "Service",
       "serviceId": "Service ID",
-      "unitPrice": "Unit Price",
+      "unitPrice": "Unit price",
       "unitPriceIn": "Unit price ({{currency}})"
     },
     "filters": {
@@ -1668,6 +1694,7 @@
       "selectedMany": "{{count}} units selected",
       "selectedOne": "{{count}} unit selected",
       "shortStockNote": "Short stock warns but never blocks — consistent with materials auto-bill.",
+      "nonStockNote": "This item does not track inventory, so no stock is consumed.",
       "softAllocatedOther": "Soft-allocated to another order",
       "sourceLocation": "Source location",
       "title": "Fulfill — {{name}}"
@@ -1735,7 +1762,7 @@
       "invoiced": "Invoiced",
       "partiallyFulfilled": "Partially fulfilled"
     },
-    "title": "Sales Orders",
+    "title": "Sales orders",
     "total": "Total",
     "unassignedBackorder": "{{count}} backordered line(s) have no preferred vendor — create those POs manually.",
     "unnamedService": "Unnamed",
@@ -1838,11 +1865,11 @@
     "columns": {
       "client": "Client",
       "location": "Location",
-      "macAddress": "MAC Address",
-      "serialNumber": "Serial Number",
-      "warrantyExpires": "Warranty Expires",
+      "macAddress": "MAC address",
+      "serialNumber": "Serial number",
+      "warrantyExpires": "Warranty expires",
       "product": "Product",
-      "unitCost": "Unit Cost"
+      "unitCost": "Unit cost"
     },
     "detail": {
       "delivered": "Delivered",
@@ -1871,7 +1898,7 @@
       "serial": "e.g. SSD990-0007"
     },
     "searchTerm": "Search term",
-    "title": "Stock Units",
+    "title": "Stock units",
     "unitHistoryTitle": "Unit history",
     "unitTitle": "Unit {{id}}",
     "status": {
@@ -1948,7 +1975,7 @@
     }
   },
   "transfers": {
-    "addLine": "Add Line",
+    "addLine": "Add line",
     "cancelConfirm": "Are you sure you want to cancel this transfer? This cannot be undone.",
     "cancelFailed": "Cancel failed",
     "cancelTitle": "Cancel transfer",
@@ -1971,7 +1998,7 @@
     "dispatch": "Dispatch",
     "dispatchFailed": "Dispatch failed",
     "dispatchLoad": "Dispatch load",
-    "dispatchTransfer": "Dispatch Transfer",
+    "dispatchTransfer": "Dispatch transfer",
     "dispatched": "Transfer dispatched",
     "dispatching": "Dispatching…",
     "dispatchingLoad": "Dispatching...",
@@ -2082,7 +2109,7 @@
       "void": "Void"
     },
     "subtitle": "Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.",
-    "title": "Vendor Bills",
+    "title": "Vendor bills",
     "updateError": "Couldn't update the bill."
   },
   "vendorPriceList": {
@@ -2117,11 +2144,11 @@
     "unnamedProduct": "Unnamed product"
   },
   "vendors": {
-    "addVendor": "Add Vendor",
+    "addVendor": "Add vendor",
     "columns": {
       "contact": "Contact",
       "email": "Email",
-      "paymentTerms": "Payment Terms",
+      "paymentTerms": "Payment terms",
       "vendor": "Vendor"
     },
     "created": "Vendor created",
@@ -2129,7 +2156,7 @@
     "deactivateFailed": "Deactivate failed",
     "deactivateTitle": "Deactivate vendor",
     "deactivated": "Vendor deactivated",
-    "editVendor": "Edit Vendor",
+    "editVendor": "Edit vendor",
     "fields": {
       "accountNumber": "Account number",
       "contactName": "Contact name",
@@ -2225,6 +2252,33 @@
       "approved": "Request approved.",
       "rejected": "Request rejected.",
       "failed": "Unable to update this request right now."
+    }
+  },
+  "inventoryValue": {
+    "title": "Inventory value",
+    "subtitle": "Stock on hand valued at cost, by product and location.",
+    "empty": "No stock on hand.",
+    "loading": "Loading inventory value…",
+    "runFailed": "Couldn't run the inventory value report.",
+    "totalsRow": "Total",
+    "perUnitCost": "Per unit",
+    "unassignedLocation": "No location",
+    "totalForCurrency": "Stock value ({{currency}})",
+    "unitsOnHand": "{{count}} on hand",
+    "serializedYes": "Yes",
+    "serializedNo": "No",
+    "actions": {
+      "csv": "Download CSV"
+    },
+    "columns": {
+      "product": "Product",
+      "sku": "SKU",
+      "location": "Location",
+      "serialized": "Serialized",
+      "quantity": "On hand",
+      "unitCost": "Unit cost",
+      "value": "Value at cost",
+      "currency": "Currency"
     }
   }
 }

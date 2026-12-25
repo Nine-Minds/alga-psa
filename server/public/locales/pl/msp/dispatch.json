@@ -140,14 +140,16 @@
       "unassigned": "Nieprzypisane",
       "unknownAgent": "Nieznany pracownik",
       "untitled": "Bez tytułu",
-      "thisScheduleEntry": "ten wpis harmonogramu"
+      "thisScheduleEntry": "ten wpis harmonogramu",
+      "untitledEvent": "Wydarzenie bez tytułu"
     },
     "tooltip": {
       "privateEvent": "Zajęty\nStart: {{start}}\nKoniec: {{end}}",
       "eventDetails": "{{title}}\nPrzypisano do: {{assigned}}\nStart: {{start}}\nKoniec: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Nie udało się sprawdzić usunięcia. Spróbuj ponownie."
+      "validateDeletion": "Nie udało się sprawdzić usunięcia. Spróbuj ponownie.",
+      "deleteUnavailable": "Usuwanie jest niedostępne."
     }
   },
   "badges": {

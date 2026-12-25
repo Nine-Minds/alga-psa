@@ -20,6 +20,7 @@ import { ContractCadenceFrequencyAuditPanel } from './contracts/ContractCadenceF
 import ContractDetailSwitcher from './contracts/ContractDetailSwitcher';
 import { ContractLinePresetTypeRouter } from './contract-lines/ContractLinePresetTypeRouter';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import ContractReports from './reports/ContractReports';
 import { billingTabDefinitions, BillingTabValue } from './billingTabsConfig';
 import InvoicingHub from './InvoicingHub';
@@ -35,6 +36,8 @@ import TaxDelegationBanner from '../tax/TaxDelegationBanner';
 import AccountingExportsTab, { AccountingExportsAccessDenied } from './accounting/AccountingExportsTab';
 import AlgaPayPaymentsTab, { AlgaPayAccessDenied } from './payments/AlgaPayPaymentsTab';
 import { useAlgaPayPermission } from './payments/useAlgaPayPermission';
+import { useMarketplaceBillingPermission } from './useMarketplaceBillingPermission';
+import { isEnterprise } from '@alga-psa/core';
 import QuotesTab from './quotes/QuotesTab';
 import QuoteDocumentTemplatesPage from './quotes/QuoteDocumentTemplatesPage';
 import QuoteTemplatesList from './quotes/QuoteTemplatesList';
@@ -53,6 +56,8 @@ interface BillingDashboardProps {
   initialQuery?: Record<string, string | undefined>;
   /** Optional injected UI for client quick view. */
   renderClientDetails?: (args: { id: string; client: IClient }) => React.ReactNode;
+  /** Optional injected EE UI for the Marketplace Billing Issue Queue tab. */
+  marketplaceIssuesSlot?: React.ReactNode;
 }
 
 const BillingDashboard: React.FC<BillingDashboardProps> = ({
@@ -61,6 +66,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   currentUserId,
   initialQuery,
   renderClientDetails,
+  marketplaceIssuesSlot,
 }) => {
   const { t } = useTranslation('msp/billing');
   const router = useRouter();
@@ -72,6 +78,21 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   const algaPayEnabled =
     typeof algaPayFlag === 'boolean' ? algaPayFlag : algaPayFlag?.enabled ?? false;
   const algaPayPermission = useAlgaPayPermission(algaPayEnabled);
+  const marketplaceFlag = useFeatureFlag('marketplace-core', { defaultValue: false });
+  const marketplaceCoreEnabled =
+    typeof marketplaceFlag === 'boolean'
+      ? marketplaceFlag
+      : Boolean(marketplaceFlag && !marketplaceFlag.loading && marketplaceFlag.enabled);
+  const isEnterpriseEdition =
+    (process.env.NEXT_PUBLIC_EDITION ?? '').toLowerCase() === 'community' ||
+    (process.env.EDITION ?? '').toLowerCase() === 'community'
+      ? false
+      : isEnterprise ||
+        (process.env.NEXT_PUBLIC_EDITION ?? '').toLowerCase() === 'enterprise' ||
+        (process.env.EDITION ?? '').toLowerCase() === 'enterprise' ||
+        (process.env.EDITION ?? '').toLowerCase() === 'ee';
+  const marketplaceIssuesEnabled = isEnterpriseEdition && marketplaceCoreEnabled;
+  const marketplacePermission = useMarketplaceBillingPermission(marketplaceIssuesEnabled);
 
   // The tax hub's sibling components each fetch their own copy of tax state.
   // This revision counter is the shared invalidation channel: a component that
@@ -86,7 +107,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
     return billingTabDefinitions
       .filter((tab) => {
         if (tab.value === 'payments') {
-          return algaPayEnabled && algaPayPermission.canManageConnection;
+          return algaPayEnabled && algaPayPermission.canViewPayments;
+        }
+        if (tab.value === 'marketplace-issues') {
+          return marketplaceIssuesEnabled && marketplacePermission.canView;
         }
         return !tab.requiredPermission || accountingCapabilities.exportsExecute;
       })
@@ -94,7 +118,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         ...tab,
         label: t(tab.labelKey, { defaultValue: tab.label }),
       }));
-  }, [accountingCapabilities.exportsExecute, algaPayEnabled, algaPayPermission.canManageConnection, t]);
+  }, [
+    accountingCapabilities.exportsExecute,
+    algaPayEnabled,
+    algaPayPermission.canViewPayments,
+    marketplaceIssuesEnabled,
+    marketplacePermission.canView,
+    t,
+  ]);
 
   const initialSearchParams = useMemo(() => {
     const params = new URLSearchParams();
@@ -155,13 +186,18 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   const paymentsBlocked = requestedTab === 'payments'
     && algaPayEnabled
     && algaPayPermission.loaded
-    && !algaPayPermission.canManageConnection;
+    && !algaPayPermission.canViewPayments;
+  const marketplacePermissionLoading = requestedTab === 'marketplace-issues'
+    && marketplaceIssuesEnabled
+    && !marketplacePermission.loaded;
+  const marketplaceIssuesBlocked = requestedTab === 'marketplace-issues'
+    && marketplaceIssuesEnabled
+    && marketplacePermission.loaded
+    && !marketplacePermission.canView;
 
   return (
     <div className="h-full overflow-y-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">
-        {t('dashboard.title', { defaultValue: 'Billing' })}
-      </h1>
+      <PageHeader className="mb-6" title={t('dashboard.title', { defaultValue: 'Billing' })} />
 
       {error && (
         <Alert variant="destructive" className="mb-4">
@@ -173,7 +209,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
           </AlertDescription>
         </Alert>
       )}
-      {accountingExportsCapabilityLoading || paymentsPermissionLoading ? (
+      {accountingExportsCapabilityLoading || paymentsPermissionLoading || marketplacePermissionLoading ? (
         <div className="text-sm text-muted-foreground" role="status">
           {t('accountingExports.states.checkingAccess', { defaultValue: 'Checking access...' })}
         </div>
@@ -181,6 +217,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         <AccountingExportsAccessDenied />
       ) : paymentsBlocked ? (
         <AlgaPayAccessDenied />
+      ) : marketplaceIssuesBlocked ? (
+        <Alert variant="destructive" id="marketplace-issues-access-denied">
+          <AlertDescription>
+            {t('marketplaceIssues.accessDeniedDescription', {
+              defaultValue: 'You do not have permission to view the Marketplace billing issue queue.',
+            })}
+          </AlertDescription>
+        </Alert>
       ) : (
         <Tabs.Root
           value={currentTab}
@@ -225,7 +269,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         <Tabs.Content value="quote-business-templates">
             <div className="space-y-4">
               <h2 className="text-2xl font-bold">
-                {t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote Templates' })}
+                {t('dashboard.quoteTemplatesHeading', { defaultValue: 'Quote templates' })}
               </h2>
               <QuoteTemplatesList
                 onEdit={(id) => router.push(`/msp/billing?tab=quotes&quoteId=${id}&mode=edit`)}
@@ -251,9 +295,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
           )}
         </Tabs.Content>
 
-        {algaPayEnabled && algaPayPermission.canManageConnection && (
+        {algaPayEnabled && algaPayPermission.canViewPayments && (
           <Tabs.Content value="payments">
-            <AlgaPayPaymentsTab />
+            <AlgaPayPaymentsTab
+              canManageConnection={algaPayPermission.canManageConnection}
+              canRefund={algaPayPermission.canRefund}
+              canWithdraw={algaPayPermission.canWithdraw}
+              canResolveDiscrepancy={algaPayPermission.canResolveDiscrepancy}
+            />
           </Tabs.Content>
         )}
 
@@ -278,14 +327,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
 
         <Tabs.Content value="contract-lines">
           {searchParams?.get('presetId') ? (
-            <>
-              <BackNav>
-                {`<- ${t('dashboard.backToPresets', { defaultValue: 'Back to Contract Line Presets List' })}`}
-              </BackNav>
-              <div className="mt-4">
-                <ContractLinePresetTypeRouter presetId={searchParams.get('presetId')!} />
-              </div>
-            </>
+            <ContractLinePresetTypeRouter
+              presetId={searchParams.get('presetId')!}
+              back={<BackNav href="/msp/billing?tab=contract-lines" backTo="contractLinePresets" />}
+            />
           ) : (
             <ContractLinesOverview />
           )}
@@ -332,6 +377,12 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         <Tabs.Content value="products">
           <ProductsManager />
         </Tabs.Content>
+
+        {marketplaceIssuesEnabled && marketplacePermission.canView && marketplaceIssuesSlot && (
+          <Tabs.Content value="marketplace-issues">
+            {marketplaceIssuesSlot}
+          </Tabs.Content>
+        )}
 
         </Tabs.Root>
       )}

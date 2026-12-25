@@ -1,10 +1,10 @@
 {
   "page": {
-    "title": "Technician Dispatch",
+    "title": "Technician dispatch",
     "filteredWorkItems": "Showing filtered work items"
   },
   "workItems": {
-    "title": "Work Items",
+    "title": "Work items",
     "searchPlaceholder": "Search work items...",
     "filterPlaceholder": "Filter by status...",
     "status": {
@@ -19,7 +19,7 @@
     }
   },
   "schedule": {
-    "showInactive": "Show Inactive Users",
+    "showInactive": "Show inactive users",
     "prev": "< Prev",
     "next": "Next >",
     "today": "Today",
@@ -27,22 +27,22 @@
     "viewWeek": "Week",
     "prevAria": "Previous {{mode}}",
     "nextAria": "Next {{mode}}",
-    "viewWeekTooltip": "View Week",
+    "viewWeekTooltip": "View week",
     "viewWeekAria": "View week for {{name}}",
-    "viewWeekAriaInactive": "View week for {{name}} (Inactive)",
-    "compareAll": "Compare All",
-    "clearAll": "Clear All",
+    "viewWeekAriaInactive": "View week for {{name}} (inactive)",
+    "compareAll": "Compare all",
+    "clearAll": "Clear all",
     "compare": "Compare",
-    "stopComparing": "Stop Comparing",
+    "stopComparing": "Stop comparing",
     "compareAria": "Compare {{name}}",
-    "compareAriaInactive": "Compare {{name}} (Inactive)"
+    "compareAriaInactive": "Compare {{name}} (inactive)"
   },
   "details": {
     "appointmentRequest": {
-      "title": "Appointment Request Details"
+      "title": "Appointment request details"
     },
     "sections": {
-      "approvalInformation": "Approval Information"
+      "approvalInformation": "Approval information"
     },
     "fields": {
       "service": "Service",
@@ -53,12 +53,12 @@
       "requester": "Requester",
       "email": "Email",
       "phone": "Phone",
-      "requestedDate": "Requested Date",
-      "requestedTime": "Requested Time",
+      "requestedDate": "Requested date",
+      "requestedTime": "Requested time",
       "duration": "Duration",
-      "preferredTechnician": "Preferred Technician",
+      "preferredTechnician": "Preferred technician",
       "description": "Description",
-      "declineReason": "Decline Reason",
+      "declineReason": "Decline reason",
       "approvedBy": "Approved by:",
       "approvedAt": "Approved at:",
       "opportunity": "Opportunity",
@@ -94,11 +94,11 @@
   },
   "dashboard": {
     "filters": {
-      "allOpen": "All Open",
-      "allClosed": "All Closed"
+      "allOpen": "All open",
+      "allClosed": "All closed"
     },
     "messages": {
-      "accessDenied": "Access Denied: You do not have permission to view the Technician Dispatch dashboard.",
+      "accessDenied": "Access denied: You do not have permission to view the Technician dispatch dashboard.",
       "unknownError": "An unknown error occurred.",
       "permissionDeniedSchedule": "You don't have permission to schedule for this technician.",
       "couldNotLoadWorkItemDetails": "Could not load work item details."
@@ -130,7 +130,7 @@
   },
   "events": {
     "actions": {
-      "viewDetails": "View Details",
+      "viewDetails": "View details",
       "delete": "Delete",
       "deleteScheduleEntry": "Delete schedule entry"
     },
@@ -138,20 +138,22 @@
       "busy": "Busy",
       "unknown": "Unknown",
       "unassigned": "Unassigned",
-      "unknownAgent": "Unknown Agent",
+      "unknownAgent": "Unknown agent",
       "untitled": "Untitled",
-      "thisScheduleEntry": "this schedule entry"
+      "thisScheduleEntry": "this schedule entry",
+      "untitledEvent": "Untitled event"
     },
     "tooltip": {
       "privateEvent": "Busy\nStart: {{start}}\nEnd: {{end}}",
       "eventDetails": "{{title}}\nAssigned to: {{assigned}}\nStart: {{start}}\nEnd: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Failed to validate deletion. Please try again."
+      "validateDeletion": "Failed to validate deletion. Please try again.",
+      "deleteUnavailable": "Delete action is unavailable."
     }
   },
   "badges": {
-    "needsDispatch": "Needs Dispatch",
+    "needsDispatch": "Needs dispatch",
     "needsDispatchFor": "Needs dispatch for: {{agents}}"
   },
   "time": {

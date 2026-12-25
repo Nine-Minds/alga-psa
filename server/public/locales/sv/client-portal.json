@@ -3,7 +3,16 @@
     "paymentMethods": "Betalningsmetoder och automatisk betalning"
   },
   "invoice": {
-    "autopayWillCharge": "Debiteras {{date}} på {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Debiteras {{date}} på {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatisk betalning godkänd för den här fakturan.",
+    "algapayApproveFailed": "Det gick inte att godkänna automatisk betalning. Försök igen.",
+    "algapayCapApprovalNeeded": "Överskrider maxbeloppet för automatisk betalning ({{cap}}) — betalarens godkännande krävs",
+    "algapayScheduledNotice": "Automatisk betalning schemalagd till {{date}} via {{method}}",
+    "approvalRequiredBadge": "Godkännande krävs",
+    "approvedBadge": "Automatisk betalning godkänd",
+    "approveAutopayAction": "Godkänn automatisk betalning",
+    "algapayAboveCapDetail": "Den här fakturan överskrider ditt maxbelopp för automatisk betalning på {{cap}} ({{method}}). Godkänn automatisk betalning för fakturan eller betala nu via den värdbaserade länken.",
+    "algapayScheduledDetail": "Schemalagd för automatisk betalning den {{date}} med {{method}}."
   },
   "nav": {
     "dashboard": "Översikt",
@@ -28,6 +37,8 @@
     "newRequest": "Ny förfrågan",
     "schedule": "Schema",
     "myDevices": "Mina enheter",
+    "checkouts": "Utlåningar",
+    "myEquipment": "Min utrustning",
     "helpCenter": "Hjälpcenter",
     "organization": "Organisation",
     "supportCard": {
@@ -40,7 +51,10 @@
       "more": "Mer",
       "apps": "Appar"
     },
-    "licenses": "Licenser"
+    "licenses": "Licenser",
+    "reports": "Rapporter",
+    "userMenu": "Användarmeny",
+    "userFallbackName": "Användare"
   },
   "sidebar": {
     "goToDashboard": "Gå till översikten",
@@ -90,7 +104,117 @@
     "detailsTitle": "Enhetsdetaljer",
     "createTicket": "Skapa ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
-    "rowActionsLabel": "Radåtgärder"
+    "rowActionsLabel": "Radåtgärder",
+    "loadFailed": "Det gick inte att läsa in enheterna"
+  },
+  "checkouts": {
+    "pageTitle": "Utlåningar",
+    "loadError": "Det gick inte att läsa in utlåningar",
+    "unknownItem": "Okänd artikel",
+    "notAvailable": "Saknas",
+    "holderProviderStaff": "Leverantörens personal",
+    "columns": {
+      "item": "Artikel",
+      "kind": "Typ",
+      "quantity": "Antal",
+      "heldBy": "Utlånad till",
+      "checkedOut": "Utlånad",
+      "expectedBack": "Väntas åter",
+      "checkedIn": "Återlämnad",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alla statusar",
+      "allKinds": "Alla typer"
+    },
+    "itemKinds": {
+      "asset": "Enhet",
+      "license": "Licensplats",
+      "product": "Produkt"
+    },
+    "status": {
+      "open": "Öppen",
+      "overdue": "Försenad",
+      "closed": "Stängd"
+    },
+    "acceptance": {
+      "pending": "Väntar på godkännande",
+      "accepted": "Godkänd",
+      "declined": "Avvisad"
+    },
+    "empty": {
+      "title": "Inga utlåningar ännu",
+      "filteredTitle": "Inga utlåningar matchar filtren",
+      "body": "Enheter, licenser och produkter som lånats ut till din organisation visas här."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Min utrustning",
+    "loading": "Läser in utrustning…",
+    "loadFailed": "Det gick inte att läsa in din utrustning. Försök igen om en stund.",
+    "retry": "Försök igen",
+    "empty": {
+      "title": "Ingen utrustning ännu",
+      "body": "Utrustning, licensplatser och tillbehör som lämnats ut till dig visas här."
+    },
+    "pending": {
+      "title": "Väntar på ditt svar",
+      "subtitle": "Granska och godkänn utrustningen som lämnats ut till dig.",
+      "accept": "Godkänn",
+      "decline": "Avböj",
+      "dueBy": "Åter senast {{date}}"
+    },
+    "sections": {
+      "assets": "Tillgångar",
+      "licenseSeats": "Licensplatser",
+      "accessories": "Tillbehör"
+    },
+    "columns": {
+      "name": "Namn",
+      "heldBy": "Innehas av",
+      "dueDate": "Åter senast",
+      "acceptance": "Godkännande",
+      "quantity": "Antal"
+    },
+    "heldBy": {
+      "you": "Du",
+      "via": "Via {{name}}"
+    },
+    "noDueDate": "Inget återlämningsdatum",
+    "overdue": "Försenad",
+    "loaner": "Lån",
+    "acceptanceStates": {
+      "not_required": "Krävs inte",
+      "pending": "Väntar på dig",
+      "pendingOther": "Väntar på godkännande",
+      "accepted": "Godkänd",
+      "declined": "Avböjd"
+    },
+    "dialog": {
+      "acceptTitle": "Godkänn {{item}}",
+      "declineTitle": "Avböj {{item}}",
+      "agreementLabel": "Avtal",
+      "signerLabel": "Skriv ditt fullständiga namn för att signera",
+      "signerPlaceholder": "Ditt fullständiga namn",
+      "commentLabel": "Kommentar",
+      "commentPlaceholder": "Berätta för din IT-leverantör varför du avböjer (valfritt)",
+      "confirmAccept": "Godkänn utrustning",
+      "confirmDecline": "Avböj utrustning",
+      "cancel": "Avbryt"
+    },
+    "toast": {
+      "accepted": "Tack, du har godkänt den här utrustningen.",
+      "declined": "Du har avböjt den här utrustningen. Din IT-leverantör har informerats."
+    },
+    "errors": {
+      "portalOnly": "Endast användare av kundportalen kan se sin utrustning.",
+      "permissionDenied": "Du har inte behörighet att visa eller svara på utrustning.",
+      "notFound": "Begäran hittades inte.",
+      "agreementChanged": "Avtalet har ändrats. Läs in sidan igen och granska det på nytt.",
+      "noLongerPending": "Den här begäran väntar inte längre på ett beslut.",
+      "invalidInput": "Kontrollera det du angav och försök igen.",
+      "decisionFailed": "Det gick inte att spara ditt svar. Försök igen."
+    }
   },
   "dashboard": {
     "title": "Översikt",
@@ -420,7 +544,10 @@
       "resetExpiration": "1 timme",
       "verificationExpiration": "24 timmar",
       "superadminRole": "Superadministratörsroll"
-    }
+    },
+    "clientLogoAlt": "Kundlogotyp",
+    "logoAlt": "Logotyp",
+    "errorTitle": "Fel"
   },
   "account": {
     "title": "Konto",
@@ -559,6 +686,64 @@
         "expMonth": "Ange en giltig månad (01–12)",
         "expYear": "Ange ett giltigt år (2024–2099)",
         "cvv": "Ange en giltig CVV-kod"
+      },
+      "algapay": {
+        "cardTitle": "Sparade metoder och automatisk betalning · {{profile}}",
+        "hostedNotice": "Betalningsuppgifter anges och lagras uteslutande på AlgaPays säkra värdbaserade sida.",
+        "invalidNoticeDays": "Förvarning måste vara mellan 0 och 30 dagar.",
+        "loading": "Läser in betalningsinställningar för AlgaPay…",
+        "policyError": "Det gick inte att uppdatera inställningarna för automatisk betalning.",
+        "policySaved": "Inställningar för automatisk betalning uppdaterades för {{profile}}.",
+        "revokedSuccess": "Samtycke för automatisk betalning återkallades för {{profile}}.",
+        "revokeError": "Det gick inte att återkalla samtycket för automatisk betalning.",
+        "sessionError": "Det gick inte att öppna värdbaserad hantering av betalningsmetoder. Försök igen.",
+        "actions": {
+          "manageHosted": "Hantera sparad metod på AlgaPay",
+          "revokeConsent": "Återkalla samtycke",
+          "savePolicy": "Spara inställningar för automatisk betalning",
+          "setupHosted": "Konfigurera sparad metod och automatisk betalning"
+        },
+        "controls": {
+          "advanceNotice": "Förvarning (dagar)",
+          "approvalCap": "Maxbelopp för godkännande (valfritt)",
+          "approvalCapHelp": "Fakturor över det här beloppet kräver uttryckligt godkännande från betalaren.",
+          "scheduleTiming": "Debiteringstidpunkt"
+        },
+        "fields": {
+          "approvalCap": "Maxbelopp för godkännande",
+          "nextAttempt": "Nästa schemalagda försök",
+          "noCap": "Inget maxbelopp",
+          "noMethod": "Ingen sparad",
+          "noScheduledAttempt": "Inget schemalagt",
+          "savedMethod": "Sparad metod",
+          "schedule": "Schema och förvarning"
+        },
+        "hostedDialog": {
+          "body": "Fortsätt på AlgaPays värdbaserade sida för att hantera sparade betalningsmetoder och behörighet för automatisk betalning för {{profile}}.",
+          "open": "Öppna värdbaserad sida",
+          "title": "Värdbaserad installationslänk för AlgaPay"
+        },
+        "method": {
+          "achDebit": "ACH-bankdebitering",
+          "card": "Kort"
+        },
+        "revokeDialog": {
+          "body": "Om du återkallar samtycket för automatisk betalning för {{profile}} stoppas framtida automatiska debiteringar omedelbart. Du kan fortfarande betala fakturor manuellt via den värdbaserade betalningslänken.",
+          "title": "Återkalla samtycke för automatisk betalning"
+        },
+        "status": {
+          "active": "Aktiv",
+          "none": "Inte registrerad",
+          "pending": "Väntar på godkännande",
+          "revoked": "Återkallad"
+        },
+        "timing": {
+          "dueDate": "På fakturans förfallodag",
+          "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
+          "finalization": "Vid fastställande",
+          "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
+        },
+        "loadError": "Det gick inte att läsa in betalningsinställningarna för AlgaPay."
       }
     }
   },
@@ -660,8 +845,6 @@
       "unreadCount_many": "{{count}} olästa aviseringar"
     },
     "actions": {
-      "save": "Spara ändringar",
-      "cancel": "Avbryt",
       "edit": "Redigera profil",
       "uploadPhoto": "Ladda upp foto",
       "removePhoto": "Ta bort foto"
@@ -678,7 +861,9 @@
       "userNotFound": "Användaren hittades inte",
       "loadError": "Det gick inte att läsa in profilen",
       "loading": "Läser in profil…",
-      "avatarDescription": "Den här profilbilden visas för leverantörens personal när de tittar på dina kontaktuppgifter."
+      "avatarDescription": "Den här profilbilden visas för leverantörens personal när de tittar på dina kontaktuppgifter.",
+      "scimManagedInactive": "Den här användaren är inaktiv i den anslutna katalogen. Återaktivera användaren där först eller koppla bort SCIM-hanteringen.",
+      "permissionDenied": "Du har inte behörighet att uppdatera den här profilen"
     },
     "imageUpload": {
       "uploadAvatar": "Ladda upp profilbild",
@@ -716,7 +901,10 @@
       "recropError": "Det gick inte att uppdatera logotypen.",
       "fileNameLabel": "Sparad fil",
       "changeLogo": "Byt logotyp",
-      "changeAvatar": "Byt profilbild"
+      "changeAvatar": "Byt profilbild",
+      "logoLinked": "Logotypen har länkats",
+      "avatarLinked": "Profilbilden har länkats",
+      "linkError": "Det gick inte att länka dokumentet"
     },
     "validation": {
       "clientNameRequired": "Kundnamn krävs",
@@ -797,6 +985,7 @@
       "reportsToCycle": "Detta skulle skapa en cirkulär chefshierarki",
       "createError": "Det gick inte att skapa användaren",
       "deleteError": "Det gick inte att radera användaren",
+      "updateFailed": "Det gick inte att uppdatera användaren",
       "reportsTo": "Rapporterar till",
       "noManager": "Ingen chef",
       "reportsToHelp": "En chef kan se ärenden, enheter och projekt för personer som rapporterar till dem när deras synlighetsgrupp är begränsad till egna poster.",
@@ -838,7 +1027,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Spara ändringar",
       "failedToLoad": "Det gick inte att läsa in kontouppgifterna",
       "updateSuccess": "Kundinställningarna har uppdaterats",
       "userAdded": "Användaren har lagts till",
@@ -973,7 +1161,8 @@
     },
     "card": {
       "unread": "Oläst",
-      "noMessage": "Inget meddelande"
+      "noMessage": "Inget meddelande",
+      "priority": "Prioritet: {{priority}}"
     },
     "unreadCount_few": "{{count}} olästa aviseringar",
     "unreadCount_many": "{{count}} olästa aviseringar",
@@ -1041,7 +1230,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Utkast {{count}}",
+      "draftQuote": "Utkast {{quoteId}}",
       "empty": "Inga offerter hittades",
       "errors": {
         "loadFailed": "Det gick inte att läsa in offerterna"
@@ -1188,7 +1377,11 @@
       "invoiceData": "Du har inte behörighet att komma åt fakturauppgifterna",
       "billingData": "Du har inte behörighet att komma åt faktureringsuppgifterna",
       "settingsUpdate": "Du har inte behörighet att uppdatera de här inställningarna.",
-      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet"
+      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet",
+      "warrantyReport": "Åtkomst nekad: rapporten om garantins slut är inte aktiverad för ditt konto",
+      "auditReport": "Åtkomst nekad: rapporten om inventeringar på plats är inte aktiverad för ditt konto",
+      "reports": "Saknar behörighet att visa rapporter i kundportalen",
+      "reportDisabled": "Rapporten är inte tillgänglig i din portal"
     },
     "billing": {
       "quoteNotFound": "Offerten hittades inte eller åtkomst nekades",
@@ -1223,6 +1416,166 @@
     "roles": {
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "unauthorized": "Behörighet saknas",
+      "billingPermissionDenied": "Du har inte behörighet att komma åt faktureringsuppgifter",
+      "invalidInput": "Ogiltig begäran.",
+      "invalidPolicy": "Ogiltiga inställningar för automatisk betalning.",
+      "profileAccessDenied": "Du har inte tillgång till den faktureringsprofilen.",
+      "unavailable": "AlgaPay är för närvarande inte tillgängligt för det här kontot.",
+      "remote": "Det gick inte att slutföra din AlgaPay-begäran. Försök igen.",
+      "failed": "Det gick inte att slutföra din betalningsbegäran. Försök igen.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "profileNotFound": "Faktureringsprofilen hittades inte.",
+      "directMandateActive": "Den här faktureringsprofilen använder ett direkt medgivande för automatisk betalning. Fortsätt att använda de befintliga inställningarna för direktbetalning.",
+      "directMandateInUse": "Den här faktureringsprofilen använder ett direkt medgivande för automatisk betalning.",
+      "connectionNotReadyForPayer": "Anslutningen till AlgaPay är inte redo för betalarens självbetjäning.",
+      "noPaymentMethods": "Inga onlinebetalningsmetoder är aktiverade för den här AlgaPay-anslutningen.",
+      "autopayNotEnabled": "Automatisk betalning via AlgaPay är inte aktiverad för den här handlaranslutningen.",
+      "invalidSessionUrl": "AlgaPay returnerade en ogiltig URL för betalarens värdbaserade session.",
+      "connectionNotReady": "Anslutningen till AlgaPay är inte redo.",
+      "authorizationMissing": "Det finns ingen AlgaPay-behörighet för den här faktureringsprofilen.",
+      "invoiceNotFound": "Fakturan hittades inte.",
+      "invoiceProfileNotFound": "Ingen faktureringsprofil hittades för fakturan.",
+      "invoiceProfileAccessDenied": "Du har inte tillgång till fakturans faktureringsprofil.",
+      "invoiceNotApprovable": "Fakturan kan inte godkännas för automatisk betalning.",
+      "invoiceNoBalance": "Fakturan har inget positivt saldo att ta betalt för.",
+      "invoiceNotDelegated": "Fakturan är för närvarande inte delegerad till AlgaPay.",
+      "invoiceAuthorizationRequired": "En aktiv AlgaPay-behörighet för automatisk betalning krävs för att godkänna fakturan.",
+      "invoiceCurrencyMismatch": "Fakturans valuta stämmer inte med valutan i behörigheten för automatisk betalning.",
+      "capNotApplicable": "Fakturan överskrider inte faktureringsprofilens maxbelopp för automatisk betalning."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Exportera CSV"
+    },
+    "errors": {
+      "load": "Rapporten kunde inte läsas in. Försök igen."
+    },
+    "warranty": {
+      "title": "Garantins slut",
+      "description": "Dina enheter grupperade efter hur mycket garanti som återstår.",
+      "asOf": "Återstående garanti per {{date}}",
+      "empty": "Ingen av dina enheter har något garantidatum registrerat än.",
+      "truncated": "Visar de {{count}} enheter som löper ut först; siffrorna ovan omfattar alla enheter.",
+      "buckets": {
+        "expired": "Utgången",
+        "d30": "Inom 30 dagar",
+        "d60": "Inom 60 dagar",
+        "d90": "Inom 90 dagar",
+        "y1": "Inom 1 år",
+        "m18": "Inom 18 månader",
+        "later": "Senare"
+      },
+      "columns": {
+        "device": "Enhet",
+        "serial": "Serienummer / inventarienummer",
+        "expiry": "Garantin slutar",
+        "timeRemaining": "Återstående tid",
+        "devices": "Enheter"
+      },
+      "metrics": {
+        "total": "Enheter med garanti",
+        "within90": "Inom 90 dagar",
+        "withoutWarranty": "Inget garantidatum registrerat"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
+      }
+    },
+    "audits": {
+      "title": "Inventeringar på plats",
+      "description": "Vad en rundvandring på din plats hittade, vad den inte hittade och vad som inte hörde dit.",
+      "detailTitle": "Inventering på plats",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Varje inventering listar enheterna som hittades på en plats, och de som inte hittades.",
+      "empty": "Din IT-leverantör har inte delat någon inventering på plats med dig än.",
+      "emptyRestricted": "En inventering på plats omfattar alla enheter på en plats och visas därför bara för personer som kan se alla dina enheter. Din åtkomst är begränsad till en del av dem.",
+      "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",
+      "noLocation": "Alla platser",
+      "auditedOn": "Inventerad {{date}}",
+      "unavailable": "Den här inventeringen på plats är inte längre tillgänglig.",
+      "sectionEmpty": "Inget i den här listan.",
+      "redactedDevice": "En enhet som inte finns i ditt register",
+      "sections": {
+        "present": "Hittade enheter",
+        "missing": "Enheter som inte hittades",
+        "unexpected": "Enheter som inte hörde dit"
+      },
+      "metrics": {
+        "expected": "Förväntade enheter"
+      },
+      "columns": {
+        "result": "Resultat",
+        "audited": "Inventerad"
+      }
+    },
+    "units": {
+      "hours": "{{value}} tim",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Senaste {{count}} dagarna",
+      "from": "Från datum",
+      "to": "Till datum",
+      "errors": {
+        "malformed": "Det anpassade datumintervallet kunde inte läsas. Välj båda datumen igen.",
+        "backwards": "Slutdatumet ligger före startdatumet.",
+        "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
+        "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
+      }
+    },
+    "serviceSummary": {
+      "title": "Serviceöversikt",
+      "period": "{{start}} till {{end}}",
+      "sections": {
+        "tickets": "Supportärenden",
+        "sla": "Servicenivåer",
+        "hours": "Timmar per tjänst",
+        "buckets": "Förbetalda timmar",
+        "projects": "Projekt",
+        "csat": "Din återkoppling"
+      },
+      "metrics": {
+        "opened": "Öppnade",
+        "closed": "Avslutade",
+        "openAtEnd": "Fortfarande öppna",
+        "responseRate": "Svar i tid",
+        "resolutionRate": "Löst i tid",
+        "avgResponse": "Genomsnittlig svarstid",
+        "avgResolution": "Genomsnittlig lösningstid",
+        "totalHours": "Totalt antal timmar",
+        "billableHours": "Fakturerbara timmar",
+        "projectsOpen": "Öppna projekt",
+        "projectsCompleted": "Projekt slutförda under perioden",
+        "csatPeriod": "Genomsnittligt betyg",
+        "csatResponses": "Svar",
+        "csatAllTime": "Genomsnitt totalt"
+      },
+      "bucketLine": "{{used}} använda av {{purchased}} — {{remaining}} återstår",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Inga timmar rapporterades under perioden.",
+        "noBuckets": "Du har inga förbetalda timpotter.",
+        "noProjects": "Inga projekt under perioden."
+      },
+      "omitted": "{{section}} ingår inte i den här rapporten.",
+      "hours": {
+        "noService": "Övrigt arbete"
+      },
+      "description": "Support, servicenivåer, timmar och projekt för ditt konto.",
+      "noStatus": "Ingen status",
+      "rollover": "Överförda: {{hours}}",
+      "completedInPeriod": "Slutfört under perioden",
+      "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
+      "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }
   }
 }

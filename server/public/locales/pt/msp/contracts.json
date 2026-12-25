@@ -11,10 +11,6 @@
       "refresh": "Atualizar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saveChanges": "Salvar alterações",
-      "saveChangesDirty": "Salvar alterações *",
-      "saving": "Salvando...",
       "view": "Visualizar",
       "openMenu": "Abrir menu"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Falha ao carregar o contrato",
     "invoicesLoadFailed": "Falha ao carregar as faturas desta atribuição de contrato.",
     "deleteFailed": "Falha ao excluir o contrato",
-    "backToContracts": "Voltar aos contratos",
     "viewSourceQuote": "Ver cotação de origem",
     "clientDrawer": {
       "loading": "Carregando…",
@@ -150,7 +145,7 @@
       "renewalHandling": "Tratamento de renovação",
       "renewalTermMonths": "Prazo de renovação (meses)",
       "renewalTermPlaceholder": "por exemplo, 12",
-      "renewalTicketBoard": "Quadro de Renovação de Tickets",
+      "renewalTicketBoard": "Quadro de renovação de tickets",
       "renewalTicketStatus": "Status de renovação do ticket",
       "required": "Obrigatório",
       "selectBoard": "Selecione o quadro",
@@ -171,10 +166,10 @@
       "billingProfileLoading": "A carregar perfil de faturação…"
     },
     "clientOwnership": {
-      "assignmentStatus": "Status da Atribuição",
+      "assignmentStatus": "Status da atribuição",
       "clientName": "Nome do cliente",
       "endDate": "Data de término",
-      "ownerClient": "Cliente Proprietário",
+      "ownerClient": "Cliente proprietário",
       "required": "Obrigatório",
       "startDate": "Data de início",
       "systemManaged": "A propriedade é gerenciada pelo sistema para este contrato padrão.",
@@ -198,7 +193,7 @@
     "headerCard": {
       "assignmentLifecycleHint": "O status do cliente ativo é controlado pelo ciclo de vida da atribuição abaixo.",
       "scheduledExplanation": "Este contrato está ativo e começará a faturar em {{date}}.",
-      "assignmentStatus": "Status da Atribuição",
+      "assignmentStatus": "Status da atribuição",
       "billingFrequencyLabel": "Frequência de cobrança *",
       "billingFrequencyPlaceholder": "Selecione a frequência de cobrança",
       "customSettings": "Configurações personalizadas",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Cancelar",
         "confirm": "Excluir contrato",
         "deleting": "Excluindo…",
         "description": "Tem certeza de que deseja excluir este contrato? Esta ação não pode ser desfeita.",
@@ -282,7 +276,7 @@
     "tabs": {
       "documents": "Documentos",
       "invoices": "Faturas",
-      "lines": "Linhas de Contrato",
+      "lines": "Linhas de contrato",
       "overview": "Visão geral",
       "pricing": "Cronogramas de preços",
       "simulator": "Simular",
@@ -307,7 +301,7 @@
     },
     "labels": {
       "billingFrequency": "Frequência de cobrança",
-      "contractLines": "Linhas de Contrato",
+      "contractLines": "Linhas de contrato",
       "currency": "Moeda",
       "endDate": "Data de término",
       "lastUpdated": "Última atualização",
@@ -356,11 +350,12 @@
       "recurringSeatsCatalogRate": "{{count}} × preço de catálogo (postos recorrentes)",
       "bundleAllocation": "Distribuição do preço do pacote — não são postos faturáveis",
       "setUpRecurringSeats": "Configurar postos recorrentes",
-      "reportPeriodCount": "Informar uma contagem do período"
+      "reportPeriodCount": "Informar uma contagem do período",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
-      "contractLines": "Linhas de Contrato",
-      "estimatedMonthlyValue": "Husa. Valor Mensal",
+      "contractLines": "Linhas de contrato",
+      "estimatedMonthlyValue": "Husa. valor mensal",
       "totalServices": "Serviços totais",
       "variable": "Variável",
       "variableSuffix": "+ variável (por hora/uso)",
@@ -372,7 +367,7 @@
         "title": "Configurar postos recorrentes",
         "explanation": "Os postos recorrentes faturam quantidade × tarifa unitária em cada período sem registos de consumo, pelo que pertencem a uma linha de contrato fixa precificada por postos/unidades recorrentes — não a esta linha de consumo.",
         "nextStep": "Vai a Linhas de contrato, adiciona (ou abre) uma linha fixa, adiciona este serviço e escolhe «Postos/unidades recorrentes»; depois confirma a quantidade e a tarifa unitária. A alteração passa a valer no próximo período de serviço não faturado; esta linha de consumo e o seu histórico mantêm-se até a removeres.",
-        "manualHandoff": "Acesse Linhas de contrato → Criar personalizada, escolha Taxa Fixa, adicione este serviço e selecione “Postos/unidades recorrentes”. Revise a quantidade, a taxa unitária e o cronograma de cobrança antes de salvar. Isso cria um compromisso recorrente separado; não converte nem encerra este serviço baseado em uso. Coordene o início dele com o fim do faturamento por uso e revise o uso pendente antes de habilitar os dois para o mesmo período."
+        "manualHandoff": "Acesse Linhas de contrato → Criar personalizada, escolha Taxa fixa, adicione este serviço e selecione “Postos/unidades recorrentes”. Revise a quantidade, a taxa unitária e o cronograma de cobrança antes de salvar. Isso cria um compromisso recorrente separado; não converte nem encerra este serviço baseado em uso. Coordene o início dele com o fim do faturamento por uso e revise o uso pendente antes de habilitar os dois para o mesmo período."
       },
       "periodCount": {
         "title": "Informar uma contagem do período",
@@ -391,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Este serviço não tem configuração guardada para converter. Atualiza e tenta novamente.",
-        "failed": "Não foi possível alterar a forma como este serviço é medido."
+        "failed": "Não foi possível alterar a forma como este serviço é medido.",
+        "boundaryLoadFailed": "Não foi possível carregar a data de vigência."
       },
       "effectiveFrom": "Alteração de medição em vigor a partir de"
     },
@@ -538,7 +534,7 @@
       "servicesHourlyRates": "Serviços e taxas horárias",
       "servicesIncludedReference": "Serviços incluídos (referência)",
       "timeBillingConfiguration": "Configuração de cobrança por tempo",
-      "unitOfMeasure": "Unidade de Medida",
+      "unitOfMeasure": "Unidade de medida",
       "unitOfMeasureHint": "por exemplo, GB, chamada de API, usuário"
     },
     "presets": {
@@ -573,10 +569,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Salvar alterações",
-      "saving": "Salvando..."
-    },
     "errors": {
       "failedToUpdateContract": "Falha ao atualizar o contrato"
     },
@@ -718,7 +710,7 @@
       "shareOfLineFee": "Parcela da tarifa da linha",
       "title": "Serviços ({{count}})",
       "typeLabel": "Serviço {{type}}",
-      "unitOfMeasure": "Unidade de Medida",
+      "unitOfMeasure": "Unidade de medida",
       "unitPlaceholder": "unidade",
       "unitRate": "Taxa unitária",
       "effectiveFrom": "Alterações de postos recorrentes em vigor a partir de",
@@ -727,7 +719,7 @@
       "semanticsEffectiveFrom": "Alterações de preços e medição do serviço em vigor a partir de",
       "prospectiveSemanticsHelp": "As alterações se aplicam no limite deste período de serviço; as quantidades, a medição e os preços anteriores são preservados. Alterar a data recarrega as configurações aplicáveis para revisão."
     },
-    "title": "Linhas de Contrato",
+    "title": "Linhas de contrato",
     "rateProvenance": {
       "standard": "Padrão",
       "custom": "Personalizado",
@@ -808,14 +800,12 @@
     "invoiceText": {
       "subtitleLabel": "Subtítulo da fatura"
     },
-    "frequencyMismatch": "Definida como {{frequency}} — fatura a cada período {{cycle}}"
+    "frequencyMismatch": "Definida como {{frequency}} — fatura a cada período {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Associação de marketplace, regras de preços e pré-visualização de impacto"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Cancelar",
-      "saveChanges": "Salvar alterações",
-      "saving": "Salvando..."
-    },
     "errors": {
       "failedToSaveChanges": "Falha ao salvar as alterações"
     },
@@ -928,7 +918,7 @@
       "recordDrivenNote": "Os serviços baseados em uso são faturados com base no uso registrado no Rastreamento de uso para cada período de serviço. Um período sem registro de uso não gera cobrança — registre o uso (ou um zero explícito) em cada período para faturar esses serviços.",
       "ratePerUnit": "Taxa (por unidade)",
       "unitHint": "por exemplo, GB, chamada de API, usuário",
-      "unitOfMeasure": "Unidade de Medida",
+      "unitOfMeasure": "Unidade de medida",
       "unitPlaceholder": "unidade"
     }
   },
@@ -946,7 +936,7 @@
     "billingFrequencyPlaceholder": "Selecione a frequência de cobrança",
     "billingModel": {
       "fixedDescription": "Cobrar um valor fixo a cada período de faturamento.",
-      "fixedTitle": "Taxa Fixa",
+      "fixedTitle": "Taxa fixa",
       "hourlyDescription": "Faturar com base em entradas de tempo aprovadas.",
       "hourlyTitle": "De hora em hora",
       "usageDescription": "Fatura por unidades consumidas.",
@@ -963,7 +953,7 @@
     "chooseBillingModel": "Escolha um modelo de cobrança *",
     "chooseBillingModelDescription": "Selecione o comportamento de cobrança adequado a esta oferta.",
     "contractLineNameLabel": "Nome da linha de contrato *",
-    "contractLineNamePlaceholder": "por exemplo Suporte Gerenciado - Ouro",
+    "contractLineNamePlaceholder": "por exemplo Suporte gerenciado - Ouro",
     "create": "Criar linha de contrato",
     "creating": "Criando...",
     "defaultUnit": "unidade",
@@ -996,9 +986,9 @@
     "selectItemPlaceholder": "Selecione um item",
     "selectServicePlaceholder": "Selecione um serviço",
     "serviceLabel": "Serviço {{index}}",
-    "servicesAndProductsLabel": "Serviços e Produtos",
+    "servicesAndProductsLabel": "Serviços e produtos",
     "title": "Criar linha de contrato personalizada",
-    "unitOfMeasureLabel": "Unidade de Medida",
+    "unitOfMeasureLabel": "Unidade de medida",
     "unitOfMeasurePlaceholder": "por exemplo, GB, chamada de API, usuário",
     "unitRateDisplay": "{{rate}}/{{unit}}",
     "usageServicesAlertDescription": "Esses serviços são cobrados com base no consumo real.",
@@ -1048,7 +1038,7 @@
       "columns": {
         "actions": "Ações",
         "customRate": "Taxa personalizada",
-        "effectiveDate": "Data Efetiva",
+        "effectiveDate": "Data efetiva",
         "endDate": "Data de término",
         "notes": "Notas",
         "appliesTo": "Aplica-se a"
@@ -1083,7 +1073,6 @@
       "actions": {
         "addSchedule": "Adicionar agendamento",
         "cancel": "Cancelar",
-        "saving": "Salvando...",
         "updateSchedule": "Cronograma de atualização"
       },
       "durationUnits": {
@@ -1099,7 +1088,7 @@
         "customRatePlaceholder": "0.00",
         "duration": "Duração",
         "durationPlaceholder": "por exemplo, 6",
-        "effectiveDate": "Data Efetiva",
+        "effectiveDate": "Data efetiva",
         "endDate": "Data de término",
         "hasEndDate": "Tem data de término",
         "notes": "Notas",
@@ -1405,11 +1394,9 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Voltar aos modelos",
-    "backToTemplatesArrow": "← Voltar para Modelos",
     "composition": {
       "addContractLinesBeforeManaging": "Adicione linhas de contrato a este modelo antes de gerenciar serviços.",
-      "additionalPlans": "Planos Adicionais",
+      "additionalPlans": "Planos adicionais",
       "bucketSummary": "Intervalo: {{minutes}} min • Excedente de {{overage}}",
       "closeManager": "Fechar gerente",
       "editRate": "Editar taxa",
@@ -1418,7 +1405,7 @@
       "hourlyPlans": "Planos por hora",
       "manageServices": "Gerenciar serviços",
       "manageTemplateServices": "Gerenciar serviços de modelo",
-      "minimumTimeLabel": "Tempo Mínimo:",
+      "minimumTimeLabel": "Tempo mínimo:",
       "minutesValue": "{{count}} min",
       "noFixedFeeLines": "Nenhuma linha de contrato de taxa fixa configurada ainda.",
       "noHourlyLines": "Nenhuma linha de contrato por hora configurada ainda.",
@@ -1441,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Bloco pré-pago",
       "noMinimum": "Sem mínimo",
-      "noRounding": "Sem arredondamento"
+      "noRounding": "Sem arredondamento",
+      "serviceTypes": {
+        "fixed": "Fixo",
+        "hourly": "Por hora",
+        "usage": "Uso",
+        "bucket": "Banco de horas",
+        "perUnit": "Por unidade"
+      }
     },
     "editBasicsTitle": "Editar princípios básicos do modelo",
     "editGuidanceTitle": "Editar orientação do modelo",
@@ -1457,7 +1451,7 @@
     },
     "guidance": {
       "noCadenceProvided": "Nenhuma cadência recomendada é fornecida.",
-      "recommendedCadenceLabel": "Cadência Recomendada",
+      "recommendedCadenceLabel": "Cadência recomendada",
       "recommendedCadencePlaceholder": "Selecione uma cadência",
       "tagsHint": "As tags ajudam as equipes a encontrar modelos relevantes rapidamente.",
       "tagsLabel": "Etiquetas",
@@ -1544,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Vender como bloco pré-pago",
       "blockNeutral": "{{hours}} h / {{price}} (na moeda do cliente)"
+    },
+    "recommendedServices": {
+      "title": "Serviços recomendados",
+      "unnamed": "Serviço sem nome"
     }
   },
   "quickStart": {
@@ -1558,12 +1556,12 @@
     },
     "bestPractices": {
       "items": {
-        "clearNames": "Use nomes de contratos claros e descritivos (por exemplo, \"Acme Corp - MSP Services Q4 2024\")",
+        "clearNames": "Use nomes de contratos claros e descritivos (por exemplo, \"Acme Corp - MSP services Q4 2024\")",
         "endDates": "Defina datas de término para contratos por prazo determinado para rastrear datas de renovação",
         "partialPeriodAdjustment": "Use o ajuste de período parcial quando as datas do contrato cobrirem apenas parte de um período de serviço",
         "poNumbers": "Adicione números de pedido de compra quando exigido pelas políticas de compras do cliente"
       },
-      "title": "Melhores Práticas"
+      "title": "Melhores práticas"
     },
     "billingModels": {
       "bucketHours": {
@@ -1572,7 +1570,7 @@
       },
       "fixedFee": {
         "description": "O mesmo preço todo mês",
-        "label": "Taxa Fixa:"
+        "label": "Taxa fixa:"
       },
       "hourly": {
         "description": "Faturamento por tempo rastreado",
@@ -1589,8 +1587,8 @@
         "title": "Configurar faturamento"
       },
       "createContract": {
-        "description": "Clique em “Novo Contrato” para iniciar o assistente. Escolha um cliente e nomeie seu contrato.",
-        "requiredFields": "Obrigatório: Cliente, Nome do Contrato, Data de Início",
+        "description": "Clique em “Novo contrato” para iniciar o assistente. Escolha um cliente e nomeie seu contrato.",
+        "requiredFields": "Obrigatório: Cliente, Nome do contrato, Data de início",
         "title": "Crie um contrato"
       },
       "reviewCreate": {
@@ -1704,7 +1702,9 @@
       "recurringUnitRateRequired": "Informe uma tarifa unitária para cada serviço recorrente.",
       "recurringQuantityWholeNumber": "A quantidade recorrente deve ser um número inteiro.",
       "fixedQuantityInvalid": "A quantidade deve ser zero ou maior.",
-      "fixedLineNoService": "A linha fixa \"{{lineName}}\" tem um valor recorrente mas nenhum serviço sobre o qual faturá-lo. Adicione um serviço antes de concluir."
+      "fixedLineNoService": "A linha fixa \"{{lineName}}\" tem um valor recorrente mas nenhum serviço sobre o qual faturá-lo. Adicione um serviço antes de concluir.",
+      "productPricingMissing": "Nenhum preço de catálogo em {{currency}} nem substituição de preço unitário para {{products}}. Informe uma substituição de preço unitário antes de continuar.",
+      "productPricingUnknown": "Os preços de catálogo em {{currency}} ainda estão carregando ou não puderam ser verificados para {{products}}. Aguarde o carregamento dos preços ou informe uma substituição de preço unitário antes de continuar."
     },
     "nav": {
       "back": "Voltar",
@@ -1712,7 +1712,6 @@
       "skip": "Pular",
       "finish": "Concluir configuração",
       "saveDraft": "Salvar como rascunho",
-      "saving": "Salvando...",
       "completing": "Concluindo..."
     },
     "simulation": {
@@ -1849,7 +1848,7 @@
         "renewalMode": "Modo de renovação:",
         "renewalTerm": "Prazo de renovação:"
       },
-      "title": "Resumo do Contrato",
+      "title": "Resumo do contrato",
       "values": {
         "notSelected": "Não selecionado",
         "noticePeriodDays_one": "Dia {{count}}",
@@ -1902,7 +1901,7 @@
       "labels": {
         "alternateFrequency": "Frequência de cobrança alternativa:",
         "billingTiming": "Tempo de cobrança:",
-        "cadenceOwner": "Proprietário da Cadência:",
+        "cadenceOwner": "Proprietário da cadência:",
         "invoiceWindow": "Janela de fatura:",
         "recurringRate": "Taxa recorrente:",
         "service": "Serviço:",
@@ -1962,7 +1961,7 @@
       "addHourlyService": "Adicionar serviço por hora"
     },
     "alternateFrequencyLabel": "Frequência de cobrança alternativa (opcional)",
-    "description": "Configure serviços cobrados com base no tempo monitorado. Perfeito para trabalhos de T&M (Tempo e Materiais).",
+    "description": "Configure serviços cobrados com base no tempo monitorado. Perfeito para trabalhos de T&M (tempo e materiais).",
     "emptyState": "Nenhum serviço por hora adicionado ainda. Clique em “Adicionar serviço por hora” acima ou “Pular” se não precisar de cobrança de tempo e materiais.",
     "explainer": {
       "description": "Esses serviços são cobrados com base no tempo real monitorado. Cada entrada de tempo será multiplicada pela taxa horária para calcular o valor da fatura.",
@@ -1996,8 +1995,8 @@
       "labels": {
         "alternateFrequency": "Frequência de cobrança alternativa:",
         "bucketsHeading": "Baldes:",
-        "includedHours": "Horário Incluso:",
-        "minimumTime": "Tempo Mínimo:",
+        "includedHours": "Horário incluso:",
+        "minimumTime": "Tempo mínimo:",
         "overageRate": "Taxa de excedente:",
         "rollover": "Rolagem:",
         "roundUp": "Arredondamento:",
@@ -2039,7 +2038,7 @@
       "serviceItem": "Serviço {{index}}",
       "services": "Serviços",
       "setBucketAllocation": "Definir alocação de bucket",
-      "unitOfMeasure": "Unidade de Medida",
+      "unitOfMeasure": "Unidade de medida",
       "unitOfMeasureHint": "Escolha a unidade em que este serviço será cobrado.",
       "unitOfMeasurePlaceholder": "por exemplo, GB, chamada de API, usuário",
       "noCurrencyPriceEnterRate": "Nenhum preço {{currency}} no catálogo. Insira uma taxa unitária.",
@@ -2110,7 +2109,7 @@
       "disabled": "Desabilitado",
       "bucketLabel": "Balde:",
       "billingFrequencyOverrideLabel": "Substituição de frequência de cobrança:",
-      "serviceQuantityRow": "{{serviceName}} (Qtd: {{quantity}})",
+      "serviceQuantityRow": "{{serviceName}} (qtd: {{quantity}})",
       "unitSingular": "unidade",
       "unitsFallback": "unidades",
       "hourSingular": "hora"
@@ -2174,9 +2173,9 @@
         "one": "Serviço {{count}}",
         "other": "Serviços {{count}}"
       },
-      "servicesAndRates": "Serviços e Tarifas",
+      "servicesAndRates": "Serviços e tarifas",
       "serviceRateRow": "{{serviceName}} - {{rate}}/hora",
-      "minimumTimeLabel": "Tempo Mínimo:",
+      "minimumTimeLabel": "Tempo mínimo:",
       "roundUpLabel": "Arredondamento:",
       "minutesValue": "{{count}} minutos",
       "noMinimum": "Sem mínimo",
@@ -2190,7 +2189,7 @@
       "serviceRateRow": "{{serviceName}} - {{rate}}/{{unit}}"
     },
     "total": {
-      "title": "Total Mensal Estimado",
+      "title": "Total mensal estimado",
       "description": "Produtos e cobranças fixas estão incluídos neste total. Serviços por hora e de uso são faturados com base no consumo real.",
       "savedDraftValue": "Valor do rascunho guardado: {{amount}}",
       "titleCadence": "Total estimado",
@@ -2367,7 +2366,7 @@
     },
     "preview": {
       "unknownService": "Serviço desconhecido",
-      "cadenceOwnerLabel": "Proprietário da Cadência:",
+      "cadenceOwnerLabel": "Proprietário da cadência:",
       "billingTimingLabel": "Tempo de cobrança:",
       "serviceLabel": "Serviço:",
       "invoiceWindowLabel": "Janela de fatura:"
@@ -2478,7 +2477,7 @@
     "fallback": {
       "none": "-",
       "noNotes": "Nenhuma nota adicionada.",
-      "unnamedService": "Serviço Sem Nome",
+      "unnamedService": "Serviço sem nome",
       "unnamedProduct": "Produto sem nome"
     },
     "empty": {
@@ -2538,7 +2537,7 @@
   },
   "templatePreview": {
     "serviceType": {
-      "fixedFee": "Taxa Fixa",
+      "fixedFee": "Taxa fixa",
       "products": "Produtos",
       "hourly": "De hora em hora",
       "usageBased": "Baseado no uso"
@@ -2640,7 +2639,8 @@
     "diagnostics": {
       "title": "Notas da simulação",
       "scheduleWithoutFixedFee": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. Um plano de preços substitui uma taxa fixa, e esta linha não tem nenhuma: os seus serviços são faturados por unidade ou são produtos com preço individual.",
-      "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa."
+      "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
+      "unnamedLine": "Linha de contrato"
     },
     "emptyScenario": {
       "description": "Este contrato não tem linhas de contrato. Adicione primeiro linhas de contrato e depois volte para simular.",
@@ -2698,6 +2698,20 @@
         "month_other": "{{count}} meses",
         "week_one": "{{count}} semana",
         "week_other": "{{count}} semanas"
+      },
+      "chargeTypes": {
+        "fixed": "Cobrança fixa",
+        "hourly": "Cobrança por hora",
+        "usage": "Cobrança por uso",
+        "bucketOverage": "Cobrança de excedente",
+        "product": "Cobrança de produto",
+        "license": "Cobrança de licença",
+        "discount": "Desconto",
+        "adjustment": "Ajuste",
+        "bucket": "Banco de horas",
+        "prepaidBlock": "Bloco pré-pago",
+        "blockDraw": "Desconto do bloco",
+        "oneTime": "Único"
       }
     },
     "loadFailed": "Falha ao carregar o cenário do contrato.",
@@ -2863,7 +2877,9 @@
         "amount": "Valor",
         "rate": "Tarifa",
         "billingPeriod": "Período de faturamento",
-        "timing": "Momento"
+        "timing": "Momento",
+        "minimum": "Mínimo",
+        "maximum": "Máximo"
       }
     },
     "timeline": {
@@ -2922,7 +2938,9 @@
       "catchAllExists": "Esta linha já tem um banco abrangente.",
       "invalidAfterHoursRule": "Insira uma regra válida fora do horário.",
       "scheduleLoadFailed": "Não foi possível carregar as agendas de horário comercial.",
-      "scheduleRequired": "Selecione uma agenda de horário comercial antes de aplicar esta regra."
+      "scheduleRequired": "Selecione uma agenda de horário comercial antes de aplicar esta regra.",
+      "loadFailed": "Não foi possível carregar os pools de pacotes de horas",
+      "generic": "Ocorreu um erro"
     }
   },
   "wizardBucketPools": {
@@ -3070,9 +3088,7 @@
       "detach": "Desassociar deste contrato",
       "toggleActive": "Alterar estado do desconto",
       "add": "Adicionar desconto",
-      "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando…"
+      "cancel": "Cancelar"
     },
     "attachment": {
       "shared": "Associação ao contrato",
@@ -3153,8 +3169,6 @@
     "actions": {
       "edit": "Editar",
       "remove": "Remover configuração do bloco",
-      "cancel": "Cancelar",
-      "save": "Guardar",
       "issueNext": "Emitir próximo bloco"
     },
     "warnings": {
@@ -3308,5 +3322,142 @@
     "clientPeriodWithRate": "Faturar o pacote de {{rate}} a cada {{cycle}} (calendário do cliente)",
     "clientPeriod": "Faturar a cada período {{cycle}} (programação do cliente)",
     "bundleRateScope": "As tarifas do pacote excluem serviços com preço por unidade. Esses serviços são cobrados separadamente segundo o calendário selecionado."
+  },
+  "marketplaceBinding": {
+    "title": "Associação de quantidade de marketplace e regras de preços",
+    "subtitle": "Restrito estritamente a esta atribuição de contrato de cliente ({{currency}}). A autoridade de quantidade e a política de preços são configuradas de forma independente.",
+    "loading": "A carregar associação de marketplace e controlos de preços...",
+    "errors": {
+      "subjectRequired": "Selecione um mapeamento de pool ou subscrição associado para a autoridade de quantidade adquirida/atribuída.",
+      "policyRequired": "Selecione uma política de preços reutilizável para a substituição do item do contrato.",
+      "fixedPriceRequired": "Introduza um preço unitário fixo não negativo.",
+      "applyBlocked": "A publicação de preço contratual foi bloqueada por um conflito de revisão.",
+      "loadFailed": "Não foi possível carregar os controles de marketplace do contrato."
+    },
+    "toast": {
+      "bindingSaved": "Associação de autoridade de quantidade guardada para este item do contrato.",
+      "pricingSaved": "Regra de preço do item do contrato atualizada.",
+      "alreadyApplied": "A alteração de preço do contrato já tinha sido aplicada (operação idempotente).",
+      "applied": "Alteração de preço do contrato agendada para o período de serviço elegível."
+    },
+    "quantitySection": {
+      "title": "1. Associação de autoridade de quantidade",
+      "unbound": "Não associada",
+      "authority": "Autoridade de quantidade",
+      "subject": "Pool / subscrição associada",
+      "offer": "Base de custo da oferta do fornecedor",
+      "measure": "Métrica",
+      "unit": "Unidade de medida",
+      "staleHours": "Limite de obsolescência (horas)",
+      "effectiveStart": "Início de vigência",
+      "effectiveEnd": "Fim de vigência (opcional)",
+      "save": "Guardar associação",
+      "authorityOptions": {
+        "costOnly": "Somente custo (atribuição fixa do pacote)",
+        "contracted": "Quantidade contratada",
+        "procured": "Quantidade de assinatura adquirida",
+        "assigned": "Licenças atribuídas do pool"
+      },
+      "subjectRequired": "Selecione o item obrigatório...",
+      "subjectNone": "Nenhum",
+      "offerAuto": "Automático / herdar do produto"
+    },
+    "pricingSection": {
+      "title": "2. Controlo da política de preços (independente da quantidade)",
+      "mode": "Fonte de preço",
+      "policy": "Política de preços",
+      "timing": "Substituição de calendário",
+      "offer": "Base de custo da oferta do fornecedor",
+      "costAuthority": "Substituição de autoridade de custo",
+      "fixedRate": "Preço unitário fixo acordado",
+      "currency": "Moeda do contrato",
+      "save": "Guardar regra de preço",
+      "modeOptions": {
+        "inheritNamed": "Herdar política do produto ({{policy}})",
+        "inherit": "Herdar política do produto / padrão do catálogo",
+        "contractPolicy": "Substituir pela política de preços do item do contrato",
+        "fixedRate": "Substituir por tarifa fixa acordada"
+      },
+      "selectPolicy": "Selecionar política...",
+      "policyRate": {
+        "markup": "Margem sobre custo {{rate}}",
+        "targetMargin": "Margem alvo {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Usar padrão da política",
+        "nextBoundary": "Próximo limite do período de serviço",
+        "renewalOnly": "Apenas na renovação"
+      },
+      "costAuthorityDefault": "Usar padrão da oferta / política"
+    },
+    "previewSection": {
+      "periodStart": "Início do primeiro período elegível",
+      "periodEnd": "Fim do período",
+      "runPreview": "Pré-visualizar impacto no primeiro período elegível",
+      "quantityHeading": "Reconciliação de quantidades",
+      "pricingHeading": "Impacto no preço unitário",
+      "apply": "Ativar e aplicar ao período elegível",
+      "held": "Retido",
+      "authority": "Autoridade:",
+      "contracted": "Contratado:",
+      "proposed": "Proposto:",
+      "holdActive": "Retenção de faturamento ativa para este item",
+      "lastGoodQuantity": "Última evidência válida de quantidade:",
+      "observedOn": "(observada em {{date}})",
+      "lastGoodPrice": "Última evidência válida de preço:",
+      "noBinding": "Nenhuma associação ativa de autoridade de quantidade configurada ainda; aplica-se a quantidade contratada vigente.",
+      "eligiblePeriod": "Período elegível:",
+      "effectiveDate": "Data de vigência do preço:",
+      "currentPrice": "Preço de venda unitário atual:",
+      "precedence": "Precedência: {{source}}",
+      "wholesaleCost": "Custo grossista: {{cost}} ({{source}})",
+      "alreadyApplied": "Já aplicado para este período elegível (aplicar novamente não muda nada).",
+      "previewOnly": "Somente prévia — nenhuma revisão de faturamento é gravada até você clicar em \"{{action}}\"."
+    },
+    "quantityAuthority": {
+      "cost_only": "Somente custo",
+      "contracted": "Contratado",
+      "procured": "Adquirido",
+      "assigned": "Atribuído"
+    },
+    "precedence": {
+      "catalog_default": "Padrão do catálogo",
+      "contract_item_fixed": "Tarifa fixa do item do contrato",
+      "contract_item_override": "Política própria do item do contrato",
+      "product_policy": "Política do produto"
+    },
+    "outcomes": {
+      "in_sync": "Sincronizado",
+      "expected_unused_capacity": "Capacidade ociosa esperada",
+      "actionable_variance": "Variação acionável"
+    },
+    "previewStatus": {
+      "ready": "Pronto",
+      "already_applied": "Já aplicado",
+      "noop_fixed": "Sem alteração (tarifa fixa)",
+      "noop_no_policy": "Sem alteração (sem política)",
+      "noop_inherited_product_policy": "Sem alteração (política do produto)",
+      "blocked": "Bloqueado"
+    },
+    "costSources": {
+      "provider_api": "API do provedor",
+      "csv_import": "Importação CSV",
+      "statement": "Extrato",
+      "manual": "Manual"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Custo ausente",
+      "unit_mismatch": "Unidade incompatível",
+      "currency_mismatch": "Moeda incompatível",
+      "invalid_margin": "Margem inválida",
+      "ambiguous_authority": "Autoridade ambígua",
+      "competing_price_book": "Lista de preços concorrente",
+      "pending_manual_revision": "Revisão manual pendente",
+      "concurrent_policy_edit": "Edição simultânea da política",
+      "billed_period_protected": "Período faturado protegido",
+      "shared_template_conflict": "Conflito de modelo compartilhado",
+      "unauthorized_auto_apply": "Atualização automática de preço não autorizada",
+      "ineligible_target": "Destino não elegível"
+    }
   }
 }

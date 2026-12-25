@@ -13,6 +13,9 @@
     "devices": {
       "title": "Mijn apparaten"
     },
+    "equipment": {
+      "title": "Mijn uitrusting"
+    },
     "documents": {
       "title": "Documenten"
     },
@@ -47,6 +50,9 @@
           "title": "Kaart instellen"
         }
       }
+    },
+    "checkouts": {
+      "title": "Uitleen"
     },
     "clientSettings": {
       "description": "Beheer uw bedrijfsinstellingen en configuraties",
@@ -99,6 +105,20 @@
     "layout": {
       "titleTemplate": "%s | Klantenportaal",
       "defaultTitle": "Dashboard | Klantenportaal"
+    },
+    "reports": {
+      "title": "Rapporten",
+      "description": "Rapporten die uw provider voor u beschikbaar heeft gesteld",
+      "warranty": {
+        "title": "Einde van de garantie"
+      },
+      "audits": {
+        "title": "Controles op locatie",
+        "detailTitle": "Controle op locatie"
+      },
+      "serviceSummary": {
+        "title": "Serviceoverzicht"
+      }
     }
   },
   "msp": {
@@ -178,6 +198,9 @@
       "title": "Inventaris",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "jobs": {
@@ -377,6 +400,9 @@
       "licenses": {
         "title": "Licenties",
         "detailTitle": "Licentie"
+      },
+      "checkouts": {
+        "title": "Uitgiften"
       }
     },
     "chat": {

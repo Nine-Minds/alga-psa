@@ -53,14 +53,15 @@ export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string
  */
 export async function reclaimAbandonedPreparations(knex: Knex, tenant: string): Promise<number> {
   if (!await knex.schema.hasColumn('migration_jobs', 'failure_code')) return 0;
+  const ordinaryOnly = await knex.schema.hasColumn('migration_jobs', 'records_import');
   // One code for both, because it is one step to the operator ("upload the
   // files again"); the stored detail says which half stopped reporting.
   const converting = await failAbandoned(knex, tenant, {
     state: 'converting', detail: 'Preparation stopped reporting before it finished',
-  });
+  }, ordinaryOnly);
   const inspecting = await failAbandoned(knex, tenant, {
     state: 'inspecting', detail: 'Staging stopped reporting before it finished',
-  });
+  }, ordinaryOnly);
   // `source_pull_failed` says what the operator needs: try again, and it
   // continues from where it left off.
   const connecting = await failAbandoned(knex, tenant, {
@@ -68,13 +69,13 @@ export async function reclaimAbandonedPreparations(knex: Knex, tenant: string): 
     detail: 'Connecting to the source stopped reporting before it finished',
     failureCode: 'source_pull_failed',
     abandonedMs: PULL_ABANDONED_MS,
-  });
+  }, ordinaryOnly);
   const pulling = await failAbandoned(knex, tenant, {
     state: 'pulling',
     detail: 'The pull stopped reporting before it finished',
     failureCode: 'source_pull_failed',
     abandonedMs: PULL_ABANDONED_MS,
-  });
+  }, ordinaryOnly);
   return converting + inspecting + connecting + pulling;
 }
 
@@ -85,10 +86,11 @@ interface AbandonedState {
   abandonedMs?: number;
 }
 
-async function failAbandoned(knex: Knex, tenant: string, abandoned: AbandonedState): Promise<number> {
-  return tenantDb(knex, tenant)
-    .table('migration_jobs')
-    .where({ state: abandoned.state })
+async function failAbandoned(knex: Knex, tenant: string, abandoned: AbandonedState, ordinaryOnly: boolean): Promise<number> {
+  const jobs = tenantDb(knex, tenant).table('migration_jobs').where({ state: abandoned.state });
+  // Records imports are put back in the queue instead, by maintainRecordsImports.
+  if (ordinaryOnly) jobs.whereNull('records_import');
+  return jobs
     .where('updated_at', '<=', new Date(Date.now() - (abandoned.abandonedMs ?? PREPARE_ABANDONED_MS)))
     .update({
       state: 'failed',

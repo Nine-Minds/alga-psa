@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import AdmZip from 'adm-zip';
-import { AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import { canonicalAttachmentsSha256 } from '../src/builder';
 import {
   AmpPackageBuilder,
@@ -42,6 +42,91 @@ describe('AMP package round trip', () => {
     for (const table of AMP_ENTITY_TABLES) {
       expect(result.rowCounts[table]).toBe(sampleEntityRows()[table]?.length ?? 0);
     }
+  });
+
+  it('round trips core contracts and technician time and enforces their references', () => {
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'fixture' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', starts_on: '2026-01-01', extension_json: '{"rate_minor":1000}' }];
+    rows.time_entries = [{ ...identity, package_record_id: 'work', ticket_package_record_id: 'ticket-1001',
+      technician_email: 'staff@example.org', starts_at: '2026-01-01T10:00:00Z', duration_minutes: 15, billable: 1 }];
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    const result = validateAmpPackage(path);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.manifest?.format_version).toBe('2.9.0');
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
+      expect(reader.allRows('time_entries')[0]).toMatchObject(rows.time_entries[0]);
+    } finally { reader.close(); }
+    const invalid = nextPath();
+    new AmpPackageBuilder(invalid).write(sampleManifest(), { contracts: rows.contracts, time_entries: rows.time_entries });
+    expect(validateAmpPackage(invalid).diagnostics.map(d => d.table)).toEqual(expect.arrayContaining(['contracts', 'time_entries']));
+  });
+
+  it.each([
+    ['2026-02-29', null, 'starts_on'],
+    ['2026-02-28', '2026-01-01', 'ends_on'],
+  ])('rejects unusable draft dates %s to %s before apply', (starts_on, ends_on, field) => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.contracts = [{ package_record_id: 'agreement', source_record_id: '12', external_identifier_namespace: 'fixture',
+      organization_package_record_id: 'org-acme', name: 'Support', starts_on, ends_on }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'AMP_INVALID_VALUE', table: 'contracts', field,
+      messageCode: field === 'starts_on' ? 'CONTRACT_DATE_INVALID' : 'CONTRACT_DATE_ORDER',
+    }));
+  });
+
+  it.each([
+    ['starts_at', '2026-02-30T10:00:00Z'],
+    ['ends_at', '2026-02-29T11:00:00.123Z'],
+    ['starts_at', '2026-02-28T24:00:00Z'],
+  ])('rejects a normalized time entry %s of %s before apply', (field, timestamp) => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.time_entries = [{ package_record_id: 'work', source_record_id: '12', external_identifier_namespace: 'fixture',
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-28T10:00:00Z', [field]: timestamp }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'AMP_INVALID_VALUE', table: 'time_entries', field, messageCode: 'TIME_ENTRY_INTERVAL_INVALID',
+    }));
+  });
+
+  it('reports one finding for each bad date', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'fixture' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', starts_on: '2026-02-31', ends_on: '2026-02-28' }];
+    rows.projects = [{ ...identity, package_record_id: 'project', organization_package_record_id: 'org-acme',
+      name: 'Rollout', state_package_record_id: 'state', starts_on: 'soon' }] as never;
+    rows.time_entries = ['2026-02-30T10:00:00Z', '2026-02-27T10:99:00Z', 'soon'].map((starts_at, index) => ({
+      ...identity, package_record_id: `work-${index}`, source_record_id: String(index), ticket_package_record_id: 'ticket-1001',
+      starts_at, ends_at: '2026-02-28T10:00:00Z' }));
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    const dates = validateAmpPackage(path).diagnostics.filter(d => /^(starts|ends)_/.test(d.field ?? ''));
+    expect(dates.map(d => [d.table, d.recordId, d.field])).toEqual(expect.arrayContaining([
+      ['projects', 'project', 'starts_on'], ['contracts', 'agreement', 'starts_on'],
+      ['time_entries', 'work-0', 'starts_at'], ['time_entries', 'work-1', 'starts_at'], ['time_entries', 'work-2', 'starts_at'],
+    ]));
+    expect(dates).toHaveLength(5);
+  });
+
+  it('distinguishes duration and interval findings while retaining CLI messages', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.time_entries = [{ package_record_id: 'work', source_record_id: '12', external_identifier_namespace: 'fixture',
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-01T11:00:00Z', ends_at: '2026-02-01T10:00:00Z',
+      duration_minutes: -1 }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ messageCode: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.' }),
+      expect.objectContaining({ messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.' }),
+    ]));
   });
 
   it('reads rows back through the reader seam in deterministic batches', () => {
@@ -193,6 +278,11 @@ describe('AMP validator attacks', () => {
     };
   }
 
+  // A package from before 2.7 has none of the billing tables.
+  function dropBilling(db: { exec(sql: string): void }) {
+    for (const table of AMP_BILLING_TABLES) db.exec(`DROP TABLE ${table}`);
+  }
+
   it('rejects a file that is not SQLite', () => {
     const path = nextPath();
     writeFileSync(path, 'name,external_id\nrouter,1\n');
@@ -204,6 +294,52 @@ describe('AMP validator attacks', () => {
   it('reports a missing file', () => {
     const result = validateAmpPackage(join(workDir, 'does-not-exist.amp'));
     expect(result.diagnostics.map((d) => d.code)).toEqual(['AMP_FILE_NOT_FOUND']);
+  });
+
+  it('accepts a 2.2 package without the new core tables', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec("UPDATE amp_manifest SET format_version = '2.2.0'; DROP TABLE contracts; DROP TABLE time_entries");
+      dropBilling(db);
+      db.close();
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it.each([
+    ['2.0.0', 'contracts', 'time_entries'],
+    ['2.1.4', 'time_entries', 'contracts'],
+    ['2.2.9', 'contracts', 'time_entries'],
+  ])('rejects a %s manifest even when %s is empty', (version, table, other) => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
+      db.exec(`DROP TABLE ${other}`);
+      dropBilling(db);
+      db.close();
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_23_REQUIRED', table, field: 'format_version',
+    })]);
+  });
+
+  it('refuses to discard contract rows when building a legacy package', () => {
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.2.0' }), {
+      contracts: [{ package_record_id: 'draft', source_record_id: '1', external_identifier_namespace: 'fixture',
+        name: 'Support', organization_package_record_id: 'org' }],
+    })).toThrow(/contracts.*2.3.0/);
+  });
+
+  it('reports a newer version before the unfamiliar tables it introduces', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec("UPDATE amp_manifest SET format_version = '2.10.0'; CREATE TABLE future_entity (name TEXT)");
+      db.close();
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.map(d => d.code)).toEqual(['AMP_UNSUPPORTED_VERSION', 'AMP_UNKNOWN_TABLE']);
   });
 
   it('rejects a package with an unknown table', () => {
@@ -345,6 +481,134 @@ describe('AMP validator attacks', () => {
     }
   });
 
+  // The shape ConnectWise and MSP Manager imports wrote under 2.3.
+  it('accepts a 2.3 package with contracts and time entries', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'connectwise:acme' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', status: 'Active', starts_on: '2026-01-01', ends_on: '2026-12-31', billing_frequency: 'monthly', currency: 'USD' }];
+    rows.time_entries = [{ ...identity, package_record_id: 'work', ticket_package_record_id: 'ticket-1001',
+      technician_email: 'staff@example.org', starts_at: '2026-01-01T10:00:00Z', duration_minutes: 15, billable: 1 }];
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.3.0', source_system: 'connectwise-psa' }), rows);
+    const db = rawDb(path);
+    const added = {
+      people: ['principal_type', 'contact_package_record_id', 'inactive'],
+      services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
+        'available_from_package_record_id', 'available_from', 'available_requested_active'],
+      time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'billable_minutes', 'service_package_record_id',
+        'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id', 'work_item_kind',
+        'calendar_entry_package_record_id', 'interaction_package_record_id'],
+    };
+    for (const [table, columns] of Object.entries(added)) {
+      for (const column of columns) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+    }
+    db.close();
+    const result = validateAmpPackage(path);
+    expect(result).toMatchObject({ valid: true, diagnostics: [], rowCounts: { contracts: 1, time_entries: 1 } });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.tableNames()).not.toEqual(expect.arrayContaining(['billing_contracts']));
+      expect([...reader.columnNames('contracts')].sort()).toEqual([
+        'billing_frequency', 'created_at', 'currency', 'description', 'ends_on', 'extension_json', 'external_identifier_namespace',
+        'name', 'organization_package_record_id', 'package_record_id', 'source_record_id', 'starts_on', 'status', 'updated_at',
+      ]);
+      expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
+    } finally { reader.close(); }
+  });
+
+  it.each(['2.2.0', '2.3.0', '2.6.0'])('rejects an empty billing table in a %s package', version => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
+      for (const table of AMP_BILLING_TABLES) if (table !== 'billing_contracts') db.exec(`DROP TABLE ${table}`);
+      if (version === '2.2.0') db.exec('DROP TABLE contracts; DROP TABLE time_entries');
+      db.close();
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_27_REQUIRED', table: 'billing_contracts', field: 'format_version',
+    })]);
+  });
+
+  it('refuses to discard billing rows when building a 2.3 package', () => {
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.3.0' }), {
+      billing_contracts: [{ package_record_id: 'c', source_record_id: 'c', external_identifier_namespace: 'alga:source', name: 'Support' }],
+    })).toThrow(/billing_contracts.*2.7.0/);
+  });
+
+  it.each(['2.6.0', '2.7.0'])('rejects an empty stock table in a %s package', version => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
+      for (const table of [...AMP_28_TABLES, ...AMP_29_TABLES]) if (table !== 'inventory_movements') db.exec(`DROP TABLE ${table}`);
+      if (version === '2.6.0') for (const table of AMP_27_TABLES) db.exec(`DROP TABLE ${table}`);
+      db.close();
+    });
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_28_REQUIRED', table: 'inventory_movements', field: 'format_version',
+    })]);
+  });
+
+  it('rejects an empty contract detail table in a 2.8.0 package', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run('2.8.0');
+      for (const table of AMP_29_TABLES) if (table !== 'bucket_usage') db.exec(`DROP TABLE ${table}`);
+      db.close();
+    });
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_29_REQUIRED', table: 'bucket_usage', field: 'format_version',
+    })]);
+  });
+
+  it('writes a 2.8 package a 2.8 reader can open, and never drops a value to do so', () => {
+    const path = nextPath();
+    const row = (id: string) => ({ package_record_id: id, source_record_id: id, external_identifier_namespace: 'alga:source' });
+    const invoice = { ...row('i'), organization_package_record_id: 'o', number: 'INV-1', currency_code: 'USD' };
+    const rows = { organizations: [{ ...row('o'), name: 'Acme' }], invoices: [invoice] };
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.8.0' }), rows);
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [], rowCounts: { invoices: 1, suppliers: 0 } });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.tableNames().filter(table => (AMP_29_TABLES as readonly string[]).includes(table))).toEqual([]);
+      expect(reader.columnNames('invoices')).toContain('layout_package_record_id');
+      expect(reader.columnNames('invoices')).not.toContain('custom_field_values');
+    } finally { reader.close(); }
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.8.0' }), { ...rows, invoices: [{ ...invoice, custom_field_values: '{}' }] }))
+      .toThrow('Column "invoices.custom_field_values" requires AMP 2.9.0 or later.');
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.8.0' }),
+      { discounts: [{ ...row('d'), name: 'Loyalty', kind: 'percentage', value: '10.0000', starts_at: '2026-01-01T00:00:00.000Z' }] }))
+      .toThrow('Table "discounts" requires AMP 2.9.0 or later.');
+  });
+
+  it('writes a 2.7 package a 2.7 reader can open, and never drops a value to do so', () => {
+    const path = nextPath();
+    const service = { package_record_id: 's', source_record_id: 's', external_identifier_namespace: 'alga:source', name: 'Support' };
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.7.0' }), { services: [service] });
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [], rowCounts: { services: 1, invoices: 0 } });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.tableNames().filter(table => (AMP_28_TABLES as readonly string[]).includes(table))).toEqual([]);
+      expect(reader.columnNames('services')).not.toContain('item_kind');
+      expect(reader.columnNames('quotes')).not.toContain('layout_package_record_id');
+      expect(reader.readBatch('services', 10, 0)).toEqual([expect.objectContaining({ name: 'Support' })]);
+    } finally { reader.close(); }
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.7.0' }), { services: [{ ...service, item_kind: 'product' }] }))
+      .toThrow('Column "services.item_kind" requires AMP 2.8.0 or later.');
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.7.0' }), { suppliers: [{ ...service, name: 'Distributor' }] }))
+      .toThrow('Table "suppliers" requires AMP 2.8.0 or later.');
+  });
+
+  it('reads one billing schema: a 2.7 table missing a column is refused', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec('ALTER TABLE service_prices DROP COLUMN price_book_package_record_id');
+      db.close();
+    });
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_SCHEMA_MISMATCH', table: 'service_prices' }));
+  });
+
   it('round-trips assets carrying asset_tag through builder, validator, and reader', () => {
     const path = nextPath();
     const rows = sampleEntityRows();
@@ -378,16 +642,37 @@ describe('AMP validator attacks', () => {
       tickets: [
         {
           ...(rows.tickets![0] as object),
-          description: 'x'.repeat(AMP_LIMITS.textBytes + 1),
+          status_name: 'x'.repeat(AMP_LIMITS.textBytes + 1),
         } as never,
       ],
     });
     const result = validateAmpPackage(path);
     expect(result.valid).toBe(false);
     expect(
-      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'description')
+      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'status_name')
     ).toBe(true);
   });
+
+  it('carries authored content well past the plain-text limit, and refuses it past the content limit', () => {
+    const rows = sampleEntityRows();
+    const within = nextPath();
+    new AmpPackageBuilder(within).write(sampleManifest(), {
+      ...rows,
+      tickets: [{ ...(rows.tickets![0] as object), description: 'x'.repeat(AMP_LIMITS.textBytes + 1) } as never],
+    });
+    expect(validateAmpPackage(within)).toMatchObject({ valid: true });
+
+    const over = nextPath();
+    new AmpPackageBuilder(over).write(sampleManifest(), {
+      ...rows,
+      tickets: [{ ...(rows.tickets![0] as object), description: 'x'.repeat(AMP_LIMITS.contentBytes + 1) } as never],
+    });
+    const result = validateAmpPackage(over);
+    expect(result.valid).toBe(false);
+    expect(
+      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'description')
+    ).toBe(true);
+  }, 60_000);
 
   it('rejects invalid and duplicate custom field values', () => {
     const path = nextPath();
@@ -736,6 +1021,10 @@ describe('AMP checkouts entity validation and backward compatibility', () => {
     const rows = sampleEntityRows();
     delete rows.checkouts;
     new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.0.0' }), rows);
+    const legacy = validateAmpPackage(path);
+    expect(legacy.valid).toBe(true);
+    expect(legacy.rowCounts).not.toHaveProperty('contracts');
+    expect(legacy.rowCounts).not.toHaveProperty('time_entries');
     const zip = new AdmZip(path);
     const dbPath = join(workDir, `legacy-no-checkouts-${++fileCounter}.sqlite`);
     writeFileSync(dbPath, zip.readFile('data.sqlite')!);

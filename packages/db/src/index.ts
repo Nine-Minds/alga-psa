@@ -21,10 +21,26 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export { ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables } from './lib/algapayAdjustmentLedger';
+export type {
+  AlgapayAdjustmentAttemptRow,
+  AlgapayAdjustmentComponentAllocationRow,
+  AlgapayAdjustmentComponentRow,
+  AlgapayAdjustmentEffectKind,
+  AlgapayAdjustmentEffectRow,
+  AlgapayAdjustmentLegRow,
+  AlgapayAdjustmentMode,
+  AlgapayAdjustmentRow,
+  AlgapayAdjustmentState,
+  AlgapayRefundCreditOriginRow,
+  AlgapayRefundCreditProvenance,
+} from './lib/algapayAdjustmentLedger';
 export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
 export type {
+  AlgapayActiveDisputeJson,
   AlgapayAllocationIdentityRow,
   AlgapayAttemptReservationRow,
+  AlgapayBillingProfileAuthorizationRow,
   AlgapayCommandOutboxRow,
   AlgapayCommandStatus,
   AlgapayCommunicationKind,
@@ -32,13 +48,32 @@ export type {
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
   AlgapayConnectionStatus,
+  AlgapayConsentStatus,
+  AlgapayDelegationCoordinationStateJson,
+  AlgapayDelegationPendingAction,
+  AlgapayDeliveryMode,
   AlgapayDeliveryRecordRow,
+  AlgapayDiscrepancyConflictKind,
+  AlgapayDiscrepancyHistoryEntry,
+  AlgapayDiscrepancyStatus,
+  AlgapayDisputeRow,
+  AlgapayDisputeStatus,
   AlgapayEventCursorRow,
   AlgapayEventInboxRow,
+  AlgapayCapApprovalStatus,
+  AlgapayFeeKind,
+  AlgapayFeeRecordRow,
+  AlgapayInvoiceCapApprovalRow,
   AlgapayInvoiceDelegationRow,
   AlgapayMerchantMappingRow,
   AlgapayOnlinePaymentMethod,
+  AlgapayOutsideSettlementMismatch,
+  AlgapayPayoutRow,
+  AlgapayPayoutStatus,
+  AlgapayPendingPaymentJson,
   AlgapayPreferencesJson,
+  AlgapayReconciliationDiscrepancyRow,
+  AlgapayScheduleTiming,
   AlgapayTransactionIdentityRow,
 } from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';
@@ -103,7 +138,7 @@ export { auditLog } from './lib/auditLog';
 export { writeAccountingAudit } from './lib/accountingAudit';
 export type { AccountingAuditOperation, AccountingAuditProvider, AccountingAuditParams } from './lib/accountingAudit';
 export { writeInvoiceAudit, listInvoiceAuditHistory, INVOICE_AUDIT_OPERATIONS } from './lib/invoiceAudit';
-export type { InvoiceAuditOperation, InvoiceAuditParams, InvoiceAuditState, InvoiceHistoryEntry } from './lib/invoiceAudit';
+export type { InvoiceAuditOperation, InvoiceAuditParams, InvoiceAuditState, InvoiceHistoryEntry, InvoiceTaxChangeDetails } from './lib/invoiceAudit';
 export * from './lib/workDate';
 
 // Shared invoice external-sync row lock (billing adapters + integrations
@@ -120,6 +155,7 @@ export {
 export {
   LAST_MSP_ADMIN_MESSAGE,
   LAST_ROLE_MESSAGE,
+  MSP_ADMIN_SYSTEM_ROLE_KEY,
   USER_ROLE_FLOOR_LOCK_NAMESPACE,
   UserRoleFloorError,
   assertUserRoleFloor,

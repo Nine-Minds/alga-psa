@@ -1,3 +1,4 @@
+import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
@@ -41,6 +42,7 @@ import {
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
+import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -128,7 +130,6 @@ import {
   CommentEmailRecipientsError,
   prepareCommentEmailRecipients,
   readCommentEmailRecipients,
-  stripCommentBccFromMetadata,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -165,7 +166,7 @@ import { renderTicketDescriptionHtml, renderTicketRichTextHtml } from './ticketR
 import { getClientLogoUrl, getContactAvatarUrl, getUserAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { aggregateReactions } from '@alga-psa/types';
 import { StorageService } from '@alga-psa/storage/StorageService';
-import { generatePreviewsForDocument } from '@alga-psa/documents/lib/documentPreviewGenerator';
+import { loadDocumentVariant, type DocumentVariant } from './documents/documentVariant';
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -446,7 +447,7 @@ export interface BundleView {
   settings: { mode: BundleMode; reopen_on_child_reply: boolean } | null;
 }
 
-export type TicketDocumentVariant = 'thumbnail' | 'preview';
+export type TicketDocumentVariant = DocumentVariant;
 
 // Same job the web composer arms; publishScheduledCommentHandler flips the row
 // to 'published' and dispatches the withheld TICKET_COMMENT_ADDED event.
@@ -476,11 +477,6 @@ function resolveScheduledCommentPublication(
     ]);
   }
   return { publishAt, timeZone: data.scheduled_publish_tz };
-}
-
-function isPreviewableMime(mimeType: string | null | undefined): boolean {
-  const mime = (mimeType ?? '').toLowerCase();
-  return mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('video/');
 }
 
 /**
@@ -1102,6 +1098,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const documentQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(documentQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(documentQuery, scopedDb, ticketId);
     scopedDb.tenantJoin(documentQuery, 'users as u', 'd.created_by', 'u.user_id', { type: 'left' });
     scopedDb.tenantJoin(documentQuery, 'document_types as dt', 'd.type_id', 'dt.type_id', { type: 'left' });
 
@@ -1634,6 +1631,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1679,6 +1677,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1698,30 +1697,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new NotFoundError('Document not found');
     }
 
-    const column = variant === 'thumbnail' ? 'thumbnail_file_id' : 'preview_file_id';
-    let fileId = doc[column] ?? null;
-
-    if (!fileId && !doc.preview_generated_at && isPreviewableMime(doc.mime_type)) {
-      // Lazy backfill for documents that predate previews: inline because this response needs the
-      // image. Reads from storage; the request never holds the original in memory.
-      try {
-        const generated = await generatePreviewsForDocument(doc.document_id);
-        fileId = generated[column] ?? null;
-      } catch (error) {
-        console.error(`[TicketService] Preview backfill failed for document ${doc.document_id}:`, error);
-      }
-    }
-
-    if (!fileId) {
-      throw new NotFoundError(`Document ${variant} not available`);
-    }
-
-    const result = await StorageService.downloadFile(fileId);
-    return {
-      buffer: result.buffer,
-      fileId,
-      mimeType: result.metadata.mime_type ?? null,
-    };
+    return loadDocumentVariant(doc, variant);
   }
 
   async deleteTicketDocument(
@@ -1735,6 +1711,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
     const doc = await docQuery
       .where({
         'da.entity_id': ticketId,
@@ -2233,7 +2210,7 @@ export class TicketService extends BaseService<ITicket> {
 
         // A ticket imported already closed never passes through the close-rule
         // gates; record the bypass on boards that have gates enabled.
-        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketImportActions.ts)
+        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketRowImporter.ts)
         if (isHistorical && fullTicket.is_closed) {
           await auditCloseRulesBypassIfGated(
             trx,
@@ -2724,6 +2701,7 @@ export class TicketService extends BaseService<ITicket> {
             ticketId: ticket.ticket_id,
             closedByUserId: (ticket.closed_by as string | null | undefined) ?? context.userId,
             closedAt: (closedAt ?? new Date()).toISOString(),
+            changes: { status_id: { old: currentTicket.status_id, new: ticket.status_id } },
             suppressContactNotifications,
             suppressInternalNotifications,
           }));
@@ -3017,7 +2995,7 @@ export class TicketService extends BaseService<ITicket> {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
 
-    const comments = await commentsQuery
+    const visibleComments = await commentsQuery
       .select(
         'tc.*',
         // pg's Date parser truncates the precision needed to reorder history;
@@ -3041,6 +3019,7 @@ export class TicketService extends BaseService<ITicket> {
         if (options?.limit !== undefined) query.limit(options.limit);
       });
 
+    const comments = await resolveVoicemailComments(knex, context.tenant, visibleComments);
     // Batch-fetch avatar URLs for all unique user IDs
     const userIds = [...new Set(comments.map(c => c.user_id).filter(Boolean))] as string[];
     const avatarMap: Record<string, string | null> = {};
@@ -3113,12 +3092,12 @@ export class TicketService extends BaseService<ITicket> {
         };
       }
 
-      // Bcc is MSP-only. The raw row is spread below, so a client-visible
-      // caller gets the metadata with the bcc list emptied before anything
-      // reads it — the mask lives here rather than at the route so no future
+      // Bcc and inbound-email provenance (senders, recipients) are MSP-only.
+      // The raw row is spread below, so a client-visible caller gets the
+      // metadata redacted before anything reads it — the mask lives here rather than at the route so no future
       // client-facing caller of this service can leak it.
       const metadata = clientVisibility
-        ? stripCommentBccFromMetadata(comment.metadata)
+        ? redactCommentMetadataForClient(comment.metadata)
         : comment.metadata;
 
       // Full branch: select('tc.*') above means ...comment already carries
@@ -3223,12 +3202,14 @@ export class TicketService extends BaseService<ITicket> {
             'parent.deleted_at',
             isHistoricalComment ? trx.raw('parent.created_at::text as parent_created_at') : 'parent.created_at as parent_created_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', apiParentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.thread_conversation_id) {
           throw new NotFoundError('Parent comment not found');
         }
         if (parent.ticket_id !== ticketId) {

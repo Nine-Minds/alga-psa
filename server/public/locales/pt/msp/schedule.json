@@ -91,7 +91,9 @@
       "views": {
         "month": "Mês",
         "week": "Semana",
-        "day": "Dia"
+        "day": "Dia",
+        "agenda": "Agenda",
+        "work_week": "Semana de trabalho"
       }
     },
     "event": {
@@ -122,7 +124,7 @@
       "messageWithTeamsWarning": "Tem certeza de que deseja excluir esta entrada da programação? Esta ação não pode ser desfeita. Isso também excluirá a reunião do Microsoft Teams."
     },
     "print": {
-      "title": "Agendar Agenda",
+      "title": "Agendar agenda",
       "subtitle": "Entradas agendadas {{count}}",
       "noEntries": "Não há entradas programadas para imprimir",
       "emptyValue": "-",
@@ -198,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Voltar à lista",
       "title": "Detalhes da solicitação",
       "section": {
         "requestInformation": "Solicitar informações"
@@ -227,7 +228,7 @@
     "approval": {
       "title": "Detalhes de aprovação",
       "fields": {
-        "assignedTechnician": "Atribuir Técnico *",
+        "assignedTechnician": "Atribuir técnico *",
         "finalDateTime": "Data e hora finais",
         "generateTeamsMeeting": "Gerar link de reunião do Microsoft Teams",
         "internalNotes": "Notas internas (opcional)",
@@ -281,7 +282,7 @@
     },
     "loading": "Carregando configurações...",
     "tabs": {
-      "general": "Configurações Gerais",
+      "general": "Configurações gerais",
       "userHours": "Horário do usuário",
       "serviceRules": "Regras de serviço",
       "exceptions": "Exceções",
@@ -367,7 +368,7 @@
         "title": "Configurações de compromisso",
         "defaultDuration": {
           "label": "Duração padrão do compromisso (minutos)",
-          "help": "Substituição de duração específica do técnico. Deixe em branco para usar a duração específica do serviço das Regras de Serviço.",
+          "help": "Substituição de duração específica do técnico. Deixe em branco para usar a duração específica do serviço das Regras de serviço.",
           "placeholder": "Deixe em branco para usar o serviço padrão"
         },
         "bufferAfter": {
@@ -413,15 +414,15 @@
       },
       "actions": {
         "save": "Economize horas do usuário",
-        "retry": "Tentar novamente",
-        "saving": "Salvando..."
+        "retry": "Tentar novamente"
       },
       "feedback": {
         "selectUserError": "Selecione um usuário",
         "saveSuccess": "Horas do usuário economizadas",
         "saveError": "Falha ao salvar horas do usuário",
         "deleteSuccess": "Disponibilidade do usuário excluída",
-        "deleteError": "Falha ao excluir a disponibilidade do usuário"
+        "deleteError": "Falha ao excluir a disponibilidade do usuário",
+        "loadError": "Falha ao carregar as horas do usuário"
       },
       "deleteDialog": {
         "title": "Excluir disponibilidade do usuário",
@@ -466,7 +467,7 @@
         "columns": {
           "serviceName": "Nome do serviço",
           "duration": "Duração (min)",
-          "withoutContract": "Sem Contrato",
+          "withoutContract": "Sem contrato",
           "maxPerDay": "Máximo por dia"
         }
       },
@@ -532,7 +533,7 @@
         "add": "Adicionar exceção"
       },
       "list": {
-        "title": "Exceções Existentes",
+        "title": "Exceções existentes",
         "empty": "Nenhuma exceção configurada",
         "status": {
           "available": "Disponível",
@@ -570,12 +571,10 @@
       "organizer": {
         "title": "Organizador da reunião",
         "label": "ID de objeto de usuário Microsoft do organizador de reunião padrão",
-        "help": "Os compromissos aprovados criam reuniões do Teams como este usuário da Microsoft. Use o ID do objeto Entra; Os UPNs podem retornar 404 das reuniões online do Microsoft Graph.",
+        "help": "Os compromissos aprovados criam reuniões do Teams como este usuário da Microsoft. Use o ID do objeto Entra; os UPNs podem retornar 404 das reuniões online do Microsoft Graph.",
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Salvar",
-        "saving": "Salvando...",
         "verify": "Verificar",
         "verifying": "Verificando...",
         "openRunbook": "Abra o runbook de configuração"
@@ -641,7 +640,6 @@
     "actions": {
       "cancel": "Cancelar",
       "close": "Fechar",
-      "save": "Salvar",
       "delete": "Excluir entrada"
     },
     "workItem": {
@@ -682,7 +680,7 @@
         "phone": "Telefone"
       },
       "requestedDateTimeLabel": "Data e hora solicitadas",
-      "assignTechnicianLabel": "Atribuir Técnico *",
+      "assignTechnicianLabel": "Atribuir técnico *",
       "assignTechnicianPlaceholder": "Selecione o técnico",
       "scheduledDateTimeLabel": "Data e hora agendadas",
       "generateTeamsMeeting": "Gerar link de reunião do Microsoft Teams",
@@ -842,9 +840,7 @@
       "description": "Livre/ocupado mostra apenas quando você está ocupado. Ver detalhes mostra suas entradas, exceto as privadas. Editar também permite adicionar e alterar entradas por você."
     },
     "actions": {
-      "cancel": "Cancelar",
-      "saving": "Salvando...",
-      "save": "Salvar"
+      "cancel": "Cancelar"
     },
     "settings": {
       "title": "Compartilhamento da agenda",

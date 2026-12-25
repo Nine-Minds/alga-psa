@@ -22,7 +22,7 @@ export interface QueueDepths {
   processing: number;
   inflight: number;
   dlq: number;
-  /** V2 only. */
+  /** Jobs put aside until a later time. */
   delayed?: number;
 }
 

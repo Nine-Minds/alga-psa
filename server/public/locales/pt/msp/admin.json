@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salvar configurações",
-      "saving": "Salvando...",
       "reset": "Reiniciar",
       "refresh": "Atualizar",
       "close": "Fechar",
@@ -34,7 +32,7 @@
     },
     "toggles": {
       "enableTelemetry": {
-        "title": "Habilitar Telemetria",
+        "title": "Habilitar telemetria",
         "description": "Permitir a coleta de dados de uso anônimos para melhorar a plataforma (habilitado por padrão)"
       },
       "allowUserOptOut": {
@@ -55,7 +53,7 @@
           "description": "Colete dados como estão (não recomendado)"
         },
         "partial": {
-          "title": "Anonimização Parcial",
+          "title": "Anonimização parcial",
           "description": "Remova PII, mantenha os IDs de correlação"
         },
         "full": {
@@ -65,7 +63,7 @@
       }
     },
     "compliance": {
-      "title": "Notas de Conformidade"
+      "title": "Notas de conformidade"
     },
     "privacy": {
       "collectTitle": "O que coletamos",
@@ -170,7 +168,8 @@
         "label": "Caixa de correio de envio",
         "placeholder": "Selecione uma caixa de correio do Microsoft 365 conectada",
         "none": "Primeiro, adicione e autorize um provedor do Microsoft 365 na guia E-mail recebido.",
-        "help": "As mensagens são enviadas como esta caixa de correio pelo Microsoft Graph e salvas em Itens Enviados. Reconecte as caixas de correio existentes para conceder Mail.Send."
+        "help": "As mensagens são enviadas como esta caixa de correio pelo Microsoft Graph e salvas em Itens Enviados. Reconecte as caixas de correio existentes para conceder Mail.Send.",
+        "loadFailed": "Falha ao carregar as caixas de correio do Microsoft 365"
       }
     },
     "domains": {
@@ -180,7 +179,7 @@
       "requiredDnsRecords": "Registros DNS necessários:"
     },
     "general": {
-      "title": "Configurações Gerais",
+      "title": "Configurações gerais",
       "trackingEnabled": "Habilitar rastreamento de e-mail",
       "dailyLimit": "Limite diário de e-mail"
     },
@@ -273,6 +272,11 @@
         "saveFailed": "Não foi possível adicionar o remetente. Verifique o endereço e tente novamente.",
         "duplicateRoute": "Esta rota de remetente já existe.",
         "saveRoutingFailed": "Não foi possível salvar a rota do remetente. Tente novamente."
+      },
+      "status": {
+        "unverified": "Não verificado",
+        "verified": "Verificado",
+        "failed": "Falhou"
       }
     }
   },
@@ -467,7 +471,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "De volta à biblioteca",
       "updatedWithAssignments": "Atribuições ativas {{date}} · {{count}} atualizadas",
       "eyebrow": "Espaço de trabalho do pacote",
       "fallbackBundleName": "Pacote selecionado",
@@ -562,8 +565,7 @@
       "groupEmpty": "Nenhuma designação {{target}}.",
       "statusActions": {
         "disable": "Desativar",
-        "enable": "Habilitar",
-        "saving": "Salvando..."
+        "enable": "Habilitar"
       },
       "statusLabels": {
         "active": "ativo",
@@ -677,7 +679,6 @@
       "empty": "Sem clientes. Um usuário com a carteira vazia não tem acesso a nada do que uma regra de carteira de clientes abrange.",
       "removeClient": "Remover {{client}}",
       "save": "Salvar carteira",
-      "saving": "Salvando...",
       "saved": "Carteira de clientes salva.",
       "errors": {
         "load": "Não foi possível carregar a carteira de clientes.",
@@ -859,7 +860,8 @@
           "pass": "Aprovado",
           "warn": "Aviso",
           "fail": "Falha",
-          "skip": "Ignorado"
+          "skip": "Ignorado",
+          "info": "Informações"
         },
         "steps": {
           "edition_tier_rbac": "Edição, nível e prontidão de acesso",
@@ -937,8 +939,9 @@
             "other": "Outro"
           },
           "details": {
-            "completed": "Concluído",
-            "latestSyncFailure": "Última falha de sincronização"
+            "latestSyncFailure": "Última falha de sincronização",
+            "completeYes": "Concluído: sim",
+            "completeNo": "Concluído: não"
           },
           "columns": {
             "client": "Cliente",
@@ -949,7 +952,8 @@
             "details": "Detalhes"
           },
           "complete": "Concluído",
-          "partial": "Parcial"
+          "partial": "Parcial",
+          "partialRun": "(parcial)"
         },
         "remedies": {
           "connectEntra": "Conecte o Microsoft Entra em Configurações > Integrações > Entra.",
@@ -1003,6 +1007,11 @@
           "schedulePaused": "A sincronização automática está habilitada, mas o agendamento do Temporal está pausado; nenhuma execução será iniciada.",
           "temporalWorkerUnknown": "O Temporal está acessível, mas não há dados sobre os processos que consultam a fila; não foi possível confirmar sua disponibilidade.",
           "managedTenantConsentMissing": "A Microsoft aceitou a entrada, mas recusou a lista de locatários gerenciados. Um administrador global deve conceder consentimento para as permissões solicitadas."
+        },
+        "connectionStatuses": {
+          "connected": "Conectado",
+          "disconnected": "Desconectado",
+          "validation_failed": "Falha na validação"
         }
       }
     }

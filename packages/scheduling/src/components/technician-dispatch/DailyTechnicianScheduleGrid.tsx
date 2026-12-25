@@ -165,7 +165,7 @@ const DailyTechnicianScheduleGrid: React.FC<DailyTechnicianScheduleGridProps> = 
         success: false,
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: 'Delete action is unavailable.',
+        message: t('events.errors.deleteUnavailable', { defaultValue: 'Delete action is unavailable.' }),
         dependencies: [],
         alternatives: []
       });
@@ -546,11 +546,11 @@ const DailyTechnicianScheduleGrid: React.FC<DailyTechnicianScheduleGridProps> = 
                   variant="ghost"
                   size="sm"
                   onClick={() => onTechnicianClick(tech.user_id)}
-                  tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View Week' })}
+                  tooltipText={t('schedule.viewWeekTooltip', { defaultValue: 'View week' })}
                   tooltip={true}
                   aria-label={tech.is_inactive
                     ? t('schedule.viewWeekAriaInactive', {
-                        defaultValue: 'View week for {{name}} (Inactive)',
+                        defaultValue: 'View week for {{name}} (inactive)',
                         name: `${tech.first_name} ${tech.last_name}`,
                       })
                     : t('schedule.viewWeekAria', {

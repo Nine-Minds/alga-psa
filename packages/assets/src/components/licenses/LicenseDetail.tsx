@@ -1,15 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { ArrowLeft, KeyRound, Pencil } from 'lucide-react';
+import { KeyRound, Pencil } from 'lucide-react';
 import type { ColumnDefinition, SoftwareLicenseSeat } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
@@ -99,7 +100,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
   if (licenseError) {
     return (
       <div id="license-detail-error" role="alert" className="p-6 text-sm text-[rgb(var(--badge-error-text))]">
-        {licenseError instanceof Error ? licenseError.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load license.' })}
+        {licenseError instanceof Error ? licenseError.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load licenses.' })}
       </div>
     );
   }
@@ -195,33 +196,18 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
 
   return (
     <div id="license-detail" className="space-y-6 p-6">
-      <Link
-        id="license-detail-back"
-        href="/msp/assets/licenses"
-        className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {t('licenses.backToList', { defaultValue: 'All licenses' })}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 id="license-detail-name" className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-            {license.name}
-          </h1>
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {license.client_name || t('licenses.mspInternal', { defaultValue: 'MSP-internal' })}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canUpdate ? (
-            <Button id="license-detail-edit" variant="outline" onClick={() => setEditOpen(true)}>
-              <Pencil className="mr-2 h-4 w-4" />
-              {t('licenses.actions.edit', { defaultValue: 'Edit' })}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        titleId="license-detail-name"
+        back={<BackNav id="license-detail-back" href="/msp/assets/licenses" backTo="licenses" />}
+        title={license.name}
+        subtitle={license.client_name || t('licenses.mspInternal', { defaultValue: 'MSP-internal' })}
+        actions={canUpdate ? (
+          <Button id="license-detail-edit" variant="outline" onClick={() => setEditOpen(true)}>
+            <Pencil className="mr-2 h-4 w-4" />
+            {t('licenses.actions.edit', { defaultValue: 'Edit' })}
+          </Button>
+        ) : null}
+      />
 
       <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5">
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

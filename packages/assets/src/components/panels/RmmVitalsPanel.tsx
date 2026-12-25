@@ -102,7 +102,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
     return (
       <Card className="bg-white">
         <CardHeader>
-          <CardTitle>{t('rmmVitalsPanel.empty.title', { defaultValue: 'RMM Vitals' })}</CardTitle>
+          <CardTitle>{t('rmmVitalsPanel.empty.title', { defaultValue: 'RMM vitals' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
@@ -121,7 +121,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
       <CardHeader className="pb-2">
         <div className="flex flex-row items-center justify-between">
           <CardTitle>
-            {t('rmmVitalsPanel.title', { defaultValue: 'RMM Vitals & Connectivity' })}
+            {t('rmmVitalsPanel.title', { defaultValue: 'RMM vitals & connectivity' })}
           </CardTitle>
           <Button 
             id="refresh-rmm-vitals-btn"
@@ -143,7 +143,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
       <CardContent>
         <div className="flex flex-col gap-2">
           <VitalRow 
-            label={t('rmmVitalsPanel.fields.agentStatus', { defaultValue: 'Agent Status' })}
+            label={t('rmmVitalsPanel.fields.agentStatus', { defaultValue: 'Agent status' })}
             value={
               <div className="flex items-center gap-2">
                 <StatusBadge status={(effectiveData.agent_status as any) || 'unknown'} size="sm" showIcon={false} />
@@ -160,7 +160,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
           />
 
           <VitalRow
-            label={t('rmmVitalsPanel.fields.currentUser', { defaultValue: 'Current User' })}
+            label={t('rmmVitalsPanel.fields.currentUser', { defaultValue: 'Current user' })}
             value={effectiveData.current_user || t('common.states.none', { defaultValue: 'None' })}
           />
           
@@ -170,7 +170,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
           />
           
           <VitalRow 
-            label={t('rmmVitalsPanel.fields.lastSync', { defaultValue: 'Last RMM Sync' })}
+            label={t('rmmVitalsPanel.fields.lastSync', { defaultValue: 'Last RMM sync' })}
             value={effectiveData.last_rmm_sync_at 
               ? formatRelativeDateTime(new Date(effectiveData.last_rmm_sync_at), Intl.DateTimeFormat().resolvedOptions().timeZone) 
               : t('rmmVitalsPanel.values.never', { defaultValue: 'Never' })
@@ -188,10 +188,10 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
 
           {taniumCriticalityFact && (
             <VitalRow
-              label={t('rmmVitalsPanel.fields.taniumCriticality', { defaultValue: 'Tanium Criticality' })}
+              label={t('rmmVitalsPanel.fields.taniumCriticality', { defaultValue: 'Tanium criticality' })}
               value={
-                <Badge variant={criticalityBadgeVariant} className="capitalize">
-                  {criticalityLabel || (taniumCriticalityFact.value_number != null ? String(taniumCriticalityFact.value_number) : 'Unknown')}
+                <Badge variant={criticalityBadgeVariant}>
+                  {criticalityLabel?.replace(/^./, (letter) => letter.toUpperCase()) || (taniumCriticalityFact.value_number != null ? String(taniumCriticalityFact.value_number) : t('rmmVitalsPanel.values.unknown', { defaultValue: 'Unknown' }))}
                 </Badge>
               }
             />

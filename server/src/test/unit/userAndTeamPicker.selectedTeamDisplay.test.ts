@@ -16,7 +16,7 @@ describe('UserAndTeamPicker selected team display', () => {
     // The unnamed-team fallback is translated, so assert the resolution path
     // rather than the English literal it used to hold.
     expect(picker).toContain(
-      "      ? currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed Team')",
+      "      ? currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed team')",
     );
     // The trigger label truncates so a long name cannot widen a narrow parent.
     expect(picker).toContain(

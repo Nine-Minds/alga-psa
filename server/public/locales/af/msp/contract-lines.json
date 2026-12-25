@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Voeg by",
-      "cancel": "Kanselleer",
       "configure": "Stel op",
       "delete": "Skrap",
       "edit": "Wysig",
       "openMenu": "Maak kieslys oop",
       "remove": "Verwyder",
-      "reset": "Stel terug",
-      "save": "Stoor",
-      "saveChanges": "Stoor wysigings",
-      "saveChangesDirty": "Stoor wysigings *",
-      "saving": "Stoor tans..."
+      "reset": "Stel terug"
     },
     "errors": {
       "errorWithMessage": "Fout: {{message}}"
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Kanselleer",
       "createPreset": "Skep voorafinstelling",
-      "saving": "Stoor tans...",
       "updatePreset": "Werk voorafinstelling by"
     },
     "basics": {
@@ -702,7 +696,10 @@
         "defaultConfigType": "Verstek",
         "standard": "Standaard",
         "custom": "Pasgemaak",
-        "unreviewed": "Nog nie nagegaan nie"
+        "unreviewed": "Nog nie nagegaan nie",
+        "fixed": "Vas",
+        "hourly": "Per uur",
+        "usage": "Verbruik"
       },
       "billingMethod": {
         "fixed": "Vaste prys",

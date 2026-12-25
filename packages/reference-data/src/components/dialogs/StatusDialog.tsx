@@ -160,8 +160,8 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
         onClick={() => (document.getElementById('status-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
       >
         {editingStatus
-          ? t('statusDialog.submitUpdate', 'Update Status')
-          : t('statusDialog.submitAdd', 'Add Status')}
+          ? t('statusDialog.submitUpdate', 'Update status')
+          : t('statusDialog.submitAdd', 'Add status')}
       </Button>
     </div>
   );
@@ -170,7 +170,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={editingStatus ? t('statusDialog.editTitle', 'Edit Status') : t('statusDialog.addTitle', 'Add New Status')}
+      title={editingStatus ? t('statusDialog.editTitle', 'Edit status') : t('statusDialog.addTitle', 'Add new status')}
       className="max-w-lg"
       id="status-dialog"
       footer={footer}
@@ -180,20 +180,20 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('statusDialog.nameLabel', 'Status Name')}
+                {t('statusDialog.nameLabel', 'Status name')}
               </label>
               <Input
                 id="status-name"
                 value={statusName}
                 onChange={(e) => setStatusName(e.target.value)}
-                placeholder={t('statusDialog.namePlaceholder', 'e.g., In Progress')}
+                placeholder={t('statusDialog.namePlaceholder', 'e.g., In progress')}
                 required
               />
             </div>
             
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('statusDialog.orderLabel', 'Order Number (1-100, lower numbers appear first)')}
+                {t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')}
               </label>
               <Input
                 id="status-order"

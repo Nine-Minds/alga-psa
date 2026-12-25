@@ -62,11 +62,9 @@
     "endDate": "Einddatum",
     "endDatePlaceholder": "Einddatum",
     "cancelEditing": "Kanselleer redigering",
-    "saveChanges": "Stoor wysigings",
     "editPhase": "Wysig fase",
     "deletePhase": "Skrap fase",
     "cancel": "Kanselleer",
-    "save": "Stoor",
     "taskCount_other": "{{count}} take",
     "startLabel": "Begin",
     "dueLabel": "Sperdatum",
@@ -187,18 +185,17 @@
     "updateError": "Die projek kon nie bygewerk word nie.",
     "unsavedTitle": "Wysigings wat nog nie gestoor is nie",
     "unsavedMessage": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil kanselleer?",
-    "saveTitle": "Stoor wysigings",
     "saveMessage": "Is u seker u wil u wysigings stoor en die sypaneel sluit?",
     "continueEditing": "Gaan voort met redigering",
     "discardChanges": "Verwerp wysigings",
     "saveAndClose": "Stoor en sluit",
-    "saving": "Stoor tans...",
     "serviceLabel": "Verstekdiens (vir tydinskrywings)",
     "noService": "Geen diens",
     "servicePlaceholder": "Kies verstekdiens",
     "serviceHelp": "Die verstekdiens geld vir tydinskrywings op hierdie projek as daar geen diens vir die taak of die fase ingestel is nie."
   },
   "projectDetail": {
+    "permissionDenied": "U het nie toestemming om hierdie projek te bekyk nie.",
     "allAgents": "Alle agente",
     "primaryAssigneeOnly": "Wys slegs take waarvoor die gekose agent die primêre toegewysde persoon is",
     "taskType": "Taaktipe",
@@ -260,8 +257,6 @@
     "moveTaskFailed": "Die taak kon nie geskuif word nie. Probeer weer.",
     "loading": "Laai tans...",
     "loadingListView": "Laai tans lysaansig...",
-    "importSuccess": "Ingevoerde fases: {{phases}}. Ingevoerde take: {{tasks}}.",
-    "importFailed": "Invoer het misluk: {{error}}",
     "completionSummary": "{{completed}} / {{total}} voltooi",
     "selectedPhaseCompletionHelp": "Wys die persentasie voltooide take slegs vir die gekose fase “{{phaseName}}”.",
     "showStickyStatusNames": "Wys vasgespelde statusname",
@@ -318,7 +313,28 @@
     "timeline": "Tydlyn",
     "loadingTimeline": "Laai tans tydlyn...",
     "bulkTagsSuccess_few": "Etikette by {{count}} take gevoeg",
-    "bulkTagsSuccess_many": "Etikette by {{count}} take gevoeg"
+    "bulkTagsSuccess_many": "Etikette by {{count}} take gevoeg",
+    "tasksLoadFailed": "Kon nie die projektake laai nie.",
+    "checklistLabel": "Kontrolelys:",
+    "phasesLoadFailed": "Kon nie die projekfases laai nie.",
+    "taskMoveFailed": "Die taak kon nie geskuif word nie.",
+    "initialDataLoadFailed": "Die aanvanklike data kon nie gelaai word nie.",
+    "phaseTasksLoadFailed": "Die take vir die gekose fase kon nie gelaai word nie.",
+    "taskLoadFailed": "Die taak kon nie gelaai word nie.",
+    "tasksMoveFailed": "Die take kon nie geskuif word nie.",
+    "phaseReorderFailed": "Die fasevolgorde kon nie verander word nie.",
+    "taskAddFailed": "Die nuwe taak kon nie bygevoeg word nie. Probeer weer.",
+    "taskUpdateFailed": "Die taak kon nie bygewerk word nie.",
+    "taskAssigneeUpdateFailed": "Die taak se toegewysde persoon kon nie bygewerk word nie. Probeer weer.",
+    "taskUpdateFailedRetry": "Die taak kon nie bygewerk word nie. Probeer weer.",
+    "dependencyAddFailed": "Die afhanklikheid kon nie bygevoeg word nie. Probeer weer.",
+    "dependencyRemoveFailed": "Die afhanklikheid kon nie verwyder word nie. Probeer weer.",
+    "phaseUpdateFailed": "Die fase kon nie bygewerk word nie. Probeer weer.",
+    "phaseDeleteFailed": "Die fase kon nie geskrap word nie. Probeer weer.",
+    "tasksReorderFailed": "Die taakvolgorde kon nie verander word nie.",
+    "taskDuplicateLoadFailed": "Die taakbesonderhede vir die duplikaat kon nie gelaai word nie.",
+    "taskDuplicateFailed": "Die taak kon nie gedupliseer word nie.",
+    "taskDeleteFailed": "Die taak kon nie geskrap word nie."
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
@@ -425,10 +441,6 @@
     "deleteTicketsLabel": "Skrap ondersteuningskaartjies",
     "keepTicketsLabel": "Behou ondersteuningskaartjies",
     "deleting": "Skrap tans...",
-    "save": "Stoor",
-    "update": "Werk by",
-    "adding": "Voeg tans by...",
-    "updating": "Werk tans by...",
     "deletedSuccess": "Taak suksesvol geskrap",
     "movedSuccess": "Taak suksesvol geskuif",
     "duplicatedSuccess": "Taak “{{taskName}}” suksesvol gedupliseer!",
@@ -504,8 +516,6 @@
     "editDocumentTitle": "Wysig dokument",
     "viewDocumentTitle": "Bekyk dokument",
     "pdfLabel": "PDF",
-    "save": "Stoor",
-    "saving": "Stoor tans...",
     "downloadFile": "Laai lêer af",
     "selectFolderTitle": "Kies vouer vir nuwe dokument",
     "selectFolderDescription": "Kies waar u die nuwe dokument wil stoor."
@@ -742,18 +752,10 @@
     "largeImportConfirm": "Bevestig groot invoer ({{tasks}} take)",
     "largeImportHelp": "U voer {{tasks}} take in. Verwerking kan ’n rukkie duur.",
     "primaryAgent": "Primêre agent",
-    "processing": "Voer tans fases en take in...",
-    "importingButton": "Voer tans in...",
-    "completeTitle": "Invoer voltooi",
-    "completeWithIssuesTitle": "Invoer met probleme voltooi",
-    "createdSummary": "Fases geskep: {{phases}}. Take geskep: {{tasks}}.",
-    "successSummary": "Fases suksesvol geskep: {{phases}}. Take suksesvol geskep: {{tasks}}.",
-    "errorsLabel": "Foute:",
     "emptyCsvError": "Die CSV-lêer is leeg of bevat geen datarye nie.",
     "readCsvError": "Die CSV-lêer kon nie gelees word nie.",
     "requiredFieldNotMapped": "Die verpligte veld “{{fieldLabel}}” is nie gekarteer nie.",
     "processCsvError": "Die CSV-data kon nie verwerk word nie.",
-    "importDataError": "Die data kon nie ingevoer word nie.",
     "table": {
       "status": "Status",
       "row": "Ry",
@@ -795,7 +797,38 @@
     "statusFallbackTooltip": "Die verstekstatus vir hierdie fase word gebruik.",
     "inPhaseBadge": "in {{phase}}",
     "taskCountLabel_few": "({{count}} take)",
-    "taskCountLabel_many": "({{count}} take)"
+    "taskCountLabel_many": "({{count}} take)",
+    "rowTooLarge": "Hierdie ry is te lank om in te voer. Verkort die beskrywing.",
+    "tooManyNewPhases": "Hierdie lêer sal nuwe fases skep: {{phases}}. Een invoer kan hoogstens {{max}} skep. Gaan die kolomkartering na, of verdeel die lêer.",
+    "tooManyNewStatuses": "Hierdie lêer sal nuwe statusse skep: {{statuses}}. Een invoer kan hoogstens {{max}} skep. Karteer sommige daarvan na bestaande statusse.",
+    "otherProjectRunning": "Hierdie invoer voeg take by ’n ander projek. U kan hier een begin sodra dit klaar is.",
+    "otherProjectEnded": "Hierdie invoer het take by ’n ander projek gevoeg.",
+    "openOtherProject": "Maak daardie projek oop",
+    "assigneesNotified": "Toegewysde persone word in kennis gestel soos hul take geskep word",
+    "assigneesNotNotified": "Toegewysde persone is nie in kennis gestel nie",
+    "notifyAssignees": "Stel toegewysde persone in kennis van hul nuwe take",
+    "notifyAssigneesOnHelp": "Mense wat vir elk van hul take ’n e-pos en ’n kennisgewing sal kry: {{people}}. Take: {{tasks}}.",
+    "notifyAssigneesOffHelp": "Geen e-posse of kennisgewings word gestuur nie. Outomatiserings en webhooks vir taaktoewysing loop nie.",
+    "repeatedFile": {
+      "title": "Dit lyk soos die lêer wat u laas ingevoer het",
+      "help": "Dit het dieselfde naam en dieselfde aantal take. Ek verstaan dat elke taak weer geskep sal word."
+    },
+    "rows": {
+      "nameMissing": "Die taaknaam word vereis",
+      "noStatuses": "Die projek het geen taakstatusse nie. Voeg eers een by die projek.",
+      "statusNotInPhase": "Die gekose status behoort nie aan die fase {{phase}} nie.",
+      "agentsNotAdded": "Bykomende agente wat nie by die taak gevoeg kon word nie: {{agents}}",
+      "imageNotPermitted": "U kan nie ’n beeld in hierdie beskrywing gebruik nie. Die ry is nie ingevoer nie.",
+      "imageUnavailable": "’n Beeld in hierdie beskrywing is nie meer beskikbaar nie. Die ry is nie ingevoer nie.",
+      "assigneeInvalid": "Hierdie taak kan nie aan die gekose persoon toegewys word nie. Kies ’n aktiewe interne gebruiker.",
+      "conflict": "Die ry bots met ’n bestaande taak, fase of status. Voer dit weer in.",
+      "referenceMissing": "’n Fase, status, prioriteit, diens of gebruiker wat hierdie ry gebruik, bestaan nie meer nie. Voer die lêer weer in.",
+      "missingValueNamed": "’n Verpligte waarde ontbreek: {{field}}.",
+      "invalidValue": "Een van die waardes in hierdie ry is ongeldig.",
+      "created": "Taak geskep",
+      "nameNotConfirmed": "“{{name}}” bestaan nie, en die skep daarvan is nie bevestig nie"
+    },
+    "unnamedStatus": "Sonder naam"
   },
   "dialogs": {
     "moveTask": {
@@ -1036,7 +1069,17 @@
       "rename_impact_following": "Kolomme in {{projects}} wat dadelik die nuwe naam kry: {{columns}}.",
       "rename_impact_keeping": "Kolomme in {{projects}} wat die naam “{{name}}” behou: {{columns}}. Hierdie kolomme is nie aan dié status in u taakstatusbiblioteek gekoppel nie. Die ou naam sal dus in die projekte se verslae verskyn totdat u die kolom daar hernoem.",
       "rename_impact_more": "en nog {{remaining}}",
-      "rename_impact_none": "Hierdie status word nog in geen projek as ’n kolom gebruik nie."
+      "rename_impact_none": "Hierdie status word nog in geen projek as ’n kolom gebruik nie.",
+      "unnamed": "Status sonder naam",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Vordering",
+        "Tasks": "Take",
+        "Time": "Tyd",
+        "Markers": "Merkers",
+        "Alerts": "Waarskuwings",
+        "Actions": "Aksies"
+      }
     }
   },
   "templates": {
@@ -1068,7 +1111,12 @@
       "replace_failed": "Die statuskolom kon nie vervang word nie.",
       "repair_status_columns": "Herstel statuskolomme",
       "unresolved_apply_guard": "Statuskolomme wat herstel moet word ({{count}})",
-      "pending_row_hint": "Vul die leë statuskolom in voordat u nog een byvoeg."
+      "pending_row_hint": "Vul die leë statuskolom in voordat u nog een byvoeg.",
+      "add_failed": "Die statuskolom kon nie bygevoeg word nie.",
+      "remove_failed": "Die statuskolom kon nie verwyder word nie.",
+      "reorder_failed": "Die volgorde van die statuskolomme kon nie verander word nie.",
+      "copy_failed": "Die sjabloon se verstekwaardes kon nie gekopieer word nie.",
+      "revert_failed": "Die fase se statusse kon nie teruggestel word nie."
     },
     "list": {
       "title": "Projeksjablone",
@@ -1256,7 +1304,6 @@
       "editTitle": "Wysig taak",
       "addAction": "Voeg taak by",
       "updateAction": "Werk taak by",
-      "saving": "Stoor tans...",
       "saveFailed": "Die taak kon nie gestoor word nie.",
       "taskNameRequired": "’n Taaknaam word vereis.",
       "taskNamePlaceholder": "Voer taaknaam in",
@@ -1296,7 +1343,8 @@
       "additionalAgentsLabel": "Bykomende agente",
       "additionalAgentsHelp": "Bykomende spanlede om aan hierdie taak toe te wys",
       "assignedWhenApplied": "Hierdie gebruiker sal toegewys word wanneer die sjabloon toegepas word.",
-      "dependenciesLabel": "Afhanklikhede"
+      "dependenciesLabel": "Afhanklikhede",
+      "newDependency": "Nuut"
     },
     "wizard": {
       "next": "Volgende",
@@ -1395,7 +1443,9 @@
         "estimatedHours": "Geraamde ure",
         "taskDetailsByPhase": "Taakbesonderhede per fase",
         "readyToCreate": "Gereed om te skep",
-        "readyDescription": "Sodra u hierdie sjabloon geskep het, kan u dit gebruik om vinnig nuwe projekte met dieselfde struktuur te begin. Klik op “{{action}}” om klaar te maak."
+        "readyDescription": "Sodra u hierdie sjabloon geskep het, kan u dit gebruik om vinnig nuwe projekte met dieselfde struktuur te begin. Klik op “{{action}}” om klaar te maak.",
+        "itemCount_one": "{{count}} item",
+        "itemCount_other": "{{count}} items"
       },
       "clientPortal": {
         "title": "Sigbaarheid in die kliënteportaal",
@@ -1462,7 +1512,8 @@
     "onHold": "Opgeskort",
     "cancelled": "Gekanselleer",
     "active": "Aktief",
-    "inactive": "Onaktief"
+    "inactive": "Onaktief",
+    "planning": "Beplanning"
   },
   "messages": {
     "noProjects": "Geen projekte gevind nie",
@@ -1473,8 +1524,6 @@
     "errorWithMessage": "Fout: {{message}}",
     "notFoundOrNoAccess": "Die projek is nie gevind nie of u het nie toegang daartoe nie."
   },
-  "backToProjects": "Terug na projekte",
-  "backToSharedTasks": "← Terug na gedeelde take",
   "invalidProjectData": "Ongeldige projekdata",
   "viewDetails": "Bekyk besonderhede →",
   "details": "Besonderhede",
@@ -1514,7 +1563,13 @@
     "loading": "Laai tans...",
     "empty": "Nog geen opmerkings nie. Wees die eerste om ’n opmerking te maak!",
     "loadError": "Die opmerkings kon nie gelaai word nie.",
-    "retry": "Probeer weer"
+    "retry": "Probeer weer",
+    "audiences": {
+      "requester": "Versoeker en IT",
+      "shared_it": "Met IT-spanne gedeel",
+      "organization_private": "Slegs ons organisasie"
+    },
+    "deletedPlaceholder": "[geskrap]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Taakstatus",
@@ -1608,7 +1663,8 @@
     "nameRequired": "’n Statusnaam word vereis.",
     "duplicateName": "’n Status met hierdie naam bestaan reeds.",
     "createdSuccess": "Status “{{name}}” suksesvol geskep",
-    "createFailed": "Die status kon nie geskep word nie."
+    "createFailed": "Die status kon nie geskep word nie.",
+    "clickToChangeColor": "Klik om kleur te verander"
   },
   "dependencies": {
     "dependsOn": "Hang af van",
@@ -1673,8 +1729,7 @@
     "cancel": "Kanselleer",
     "delete": "Skrap",
     "done": "Klaar",
-    "edit": "Wysig",
-    "save": "Stoor"
+    "edit": "Wysig"
   },
   "loadError": "Die projekte kon nie gelaai word nie.",
   "billingView": "Rekeningadministrasie",
@@ -1831,7 +1886,6 @@
       "date": "Snellerdatum",
       "datePlaceholder": "Kies ’n datum",
       "add": "Voeg inskrywing by",
-      "saving": "Stoor tans...",
       "created": "Skedule-inskrywing bygevoeg",
       "updated": "Skedule-inskrywing bygewerk",
       "errorDescription": "’n Beskrywing word vereis.",
@@ -1855,7 +1909,6 @@
       "thresholdsHint": "Persentasies van die perk, deur kommas geskei.",
       "noCap": "Geen perk",
       "saved": "Begrotingsperk bygewerk",
-      "saving": "Stoor tans...",
       "errorAmount": "Voer ’n perk groter as nul in."
     },
     "generateProjectInvoice": "Genereer projekfaktuur",
@@ -1878,7 +1931,6 @@
       "noRemap": "Geen nuwe kartering nie",
       "saved": "Afwykende tarief gestoor",
       "deleted": "Afwykende tarief verwyder",
-      "saving": "Stoor tans...",
       "errorPhase": "Kies ’n fase",
       "errorRate": "Voer ’n geldige tarief in.",
       "errorRequirement": "Stel ’n tarief of ’n vervangingsdiens in."
@@ -2067,7 +2119,10 @@
     "notConfigured": "Slim soektogte is nie op hierdie bediener opgestel nie.",
     "failedCount": "Projekte wat nie beoordeel kon word nie: {{count}}",
     "unscored": "Kon nie beoordeel word nie",
-    "addOnRequired": "Slim soektogte vereis die AI Assistant-byvoeging."
+    "addOnRequired": "Slim soektogte vereis die AI Assistant-byvoeging.",
+    "failed": "Slim soektog het misluk",
+    "endedEarly": "Die soektog het geëindig voordat alles beoordeel is",
+    "interrupted": "Die verbinding het gesluit voordat die soektog klaar was"
   },
   "dependencyGuard": {
     "blockedTitle": "Hierdie taak is geblokkeer.",
@@ -2113,7 +2168,6 @@
     "actionFailed": "Dit het nie gewerk nie. Probeer weer.",
     "installed": "Items geïnstalleer: {{count}}. Dit is nou deel van die projekmateriaal.",
     "installFailed": "Installasie het misluk.",
-    "backToProject": "← Terug na projek",
     "title": "Voorbereiding",
     "heading": "Voorbereiding",
     "intro": "Reserveer toerusting en sit dit gereed vir installasie. Pak dit in gemerkte bokse en installeer dit dan. Voorraad word eers gebruik en kan eers gefaktureer word wanneer u die item installeer.",
@@ -2276,5 +2330,11 @@
         "inventoryStock": "U het toegang tot voorraadbestuur nodig om voorraadvlakke te sien."
       }
     }
-  }
+  },
+  "allOpenProjects": "Alle oop projekte",
+  "allClosedProjects": "Alle afgeslote projekte",
+  "taskList": {
+    "clickToEdit": "Klik om te wysig"
+  },
+  "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"
 }

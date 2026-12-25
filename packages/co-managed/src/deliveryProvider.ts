@@ -255,10 +255,13 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
         // Use the unauthenticated admission denial before resolving any audience participant.
         if (isReplyTokenExpired(record?.expires_at)) return { admitted: false, reason: 'sender_unauthenticated', acknowledge: false };
         const thread = parsed.threadId
-          ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: parsed.threadId, ticket_id: ticketId }).first('collaboration_audience', 'is_internal')
+          ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: parsed.threadId, ticket_id: ticketId }).first('collaboration_audience', 'is_internal', 'conversation_id')
           : null;
         // A token's conversation must belong to its persisted ticket in this tenant.
         if (parsed.threadId && !thread) return { admitted: false, reason: 'not_participant', acknowledge: true };
+        // Mail never writes into a named conversation through a native token. The caller quarantines
+        // this, and nothing is mailed to the sender. (`not_served` would leave the token inert instead.)
+        if (thread?.conversation_id) return { admitted: false, reason: 'not_participant', acknowledge: false };
         if (record?.comment_id) {
           const parent = await tenantDb(trx, tenant).table('comments')
             .where({ comment_id: record.comment_id, ticket_id: ticketId, thread_id: parsed.threadId }).first('comment_id');

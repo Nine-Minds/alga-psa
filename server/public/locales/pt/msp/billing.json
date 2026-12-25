@@ -17,8 +17,6 @@
     "refresh": "Atualizar",
     "remove": "Remover",
     "reset": "Reiniciar",
-    "save": "Salvar",
-    "saving": "Salvando...",
     "success": "Sucesso",
     "update": "Atualizar",
     "yes": "Sim",
@@ -32,14 +30,13 @@
       "description": "Nosso sistema de faturamento renovado está atualmente em versão beta. Você pode encontrar problemas ou recursos incompletos. Agradecemos sua paciência enquanto continuamos a melhorar a experiência."
     },
     "errorPrefix": "Erro:",
-    "backToPresets": "Voltar à lista de predefinições de linha de contrato",
     "quoteTemplatesHeading": "Modelos de cotação",
     "tabs": {
       "quotes": "Cotações",
       "quoteLayouts": "Layouts de cotação",
       "quoteTemplates": "Modelos de cotação",
       "clientContracts": "Contratos de clientes",
-      "accountingExports": "Exportações Contábeis",
+      "accountingExports": "Exportações contábeis",
       "contractTemplates": "Modelos de contrato",
       "invoicing": "Faturamento",
       "invoiceLayouts": "Layouts de fatura",
@@ -53,7 +50,8 @@
       "serviceCategories": "Categorias de serviço",
       "serviceCatalog": "Serviços",
       "products": "Produtos",
-      "payments": "Pagamentos"
+      "payments": "Pagamentos",
+      "marketplaceIssues": "Fila de ocorrências"
     }
   },
   "overview": {
@@ -63,16 +61,16 @@
     },
     "metrics": {
       "activeContractLines": {
-        "title": "Linhas de Contrato Ativas",
-        "subtitle": "Linhas de Contrato Ativas"
+        "title": "Linhas de contrato ativas",
+        "subtitle": "Linhas de contrato ativas"
       },
       "billingClients": {
         "title": "Clientes de cobrança",
         "subtitle": "Total de clientes"
       },
       "monthlyRevenue": {
-        "title": "Receita Mensal",
-        "subtitle": "Mês Atual"
+        "title": "Receita mensal",
+        "subtitle": "Mês atual"
       },
       "activeServices": {
         "title": "Serviços ativos",
@@ -99,7 +97,7 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Atividade Mensal",
+        "title": "Atividade mensal",
         "subtitle": "Horas faturáveis ​​este mês"
       },
       "serviceCatalog": {
@@ -111,7 +109,7 @@
     },
     "features": {
       "paymentProcessing": {
-        "title": "Processamento de Pagamento",
+        "title": "Processamento de pagamento",
         "description": "Rastreie e gerencie pagamentos de clientes, processe reembolsos e resolva disputas de pagamento"
       },
       "billingCycles": {
@@ -131,7 +129,7 @@
         "description": "Monitorar e acompanhar pagamentos em atraso e lembretes de pagamento"
       },
       "serviceCatalog": {
-        "title": "Catálogo de Serviços",
+        "title": "Catálogo de serviços",
         "description": "Gerencie suas ofertas de serviços, preços e contratos"
       }
     },
@@ -166,10 +164,10 @@
       "service": "Serviço",
       "quantity": "Quantidade",
       "usageDate": "Data de uso",
-      "contractLine": "Linha de Contrato",
+      "contractLine": "Linha de contrato",
       "actions": "Ações",
       "defaultContractLine": "Linha de contrato padrão",
-      "contractLineLabel": "Linha de Contrato: {{id}}..."
+      "contractLineLabel": "Linha de contrato: {{id}}..."
     },
     "states": {
       "loadingRecords": "Carregando registros de uso",
@@ -184,7 +182,7 @@
         "quantity": "Quantidade",
         "usageDate": "Data de uso",
         "comments": "Comentários (opcional)",
-        "contractLine": "Linha de Contrato"
+        "contractLine": "Linha de contrato"
       },
       "servicePlaceholder": "Selecione o serviço"
     },
@@ -230,7 +228,7 @@
       "appliedTo": "Aplicado a: {{description}}",
       "selectService": "Selecione o serviço",
       "taxable": "(Tributável)",
-      "nonTaxable": "(Não Tributável)",
+      "nonTaxable": "(Não tributável)",
       "calculatedOnSave": "(calculado ao salvar)",
       "credit": "Crédito"
     },
@@ -254,6 +252,7 @@
       "creditUnit": "Crédito por unidade ({{currencySymbol}})",
       "taxTreatment": "Tratamento fiscal",
       "nonTaxable": "Não tributável",
+      "accountingSystemTax": "Definido pelo sistema contábil",
       "location": "Local",
       "clientDefaultLocation": "Padrão do cliente",
       "billingProfile": "Perfil de faturamento",
@@ -273,7 +272,7 @@
     },
     "summary": {
       "percentageDiscount": "Desconto percentual",
-      "fixedDiscount": "Desconto Fixo",
+      "fixedDiscount": "Desconto fixo",
       "itemTotal": "{{percentage}}% do total do item",
       "invoiceTotal": "{{percentage}}% do total da fatura",
       "amount": "Quantidade: -{{currencySymbol}}{{amount}}",
@@ -283,10 +282,11 @@
     },
     "options": {
       "percentage": "Percentagem",
-      "fixedAmount": "Valor Fixo"
+      "fixedAmount": "Valor fixo"
     },
     "errors": {
-      "serviceRequired": "Atribua um serviço a este encargo antes de guardar."
+      "serviceRequired": "Atribua um serviço a este encargo antes de guardar.",
+      "priceRequired": "Este item não tem preço de catálogo. Introduza uma tarifa antes de guardar."
     }
   },
   "contractLineServices": {
@@ -299,7 +299,7 @@
       "actions": "Ações"
     },
     "billingMethods": {
-      "fixed": "Preço Fixo",
+      "fixed": "Preço fixo",
       "hourly": "De hora em hora",
       "usageBased": "Baseado no uso",
       "usage": "Uso"
@@ -371,9 +371,6 @@
       "remove": "Remover",
       "addSelectedServices": "Adicionar serviços selecionados",
       "addSelectedServicesWithCount": "Adicionar serviços selecionados ({{count}})",
-      "saveChanges": "Salvar alterações",
-      "saveChangesDirty": "Salvar alterações *",
-      "saving": "Salvando...",
       "reset": "Reiniciar"
     },
     "navigationDialog": {
@@ -399,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Exportações Contábeis",
+    "title": "Exportações contábeis",
     "description": "Crie lotes de exportação, valide mapeamentos e entregue arquivos para importação manual em seu sistema de contabilidade.",
     "table": {
       "batch": "Lote",
@@ -438,7 +435,7 @@
         "clientSearch": "Pesquisa de cliente",
         "invoiceStatuses": "Status da fatura",
         "notes": "Notas",
-        "realm": "Empresa Alvo (Reino)"
+        "realm": "Empresa alvo (reino)"
       },
       "placeholders": {
         "clientSearch": "Filtro opcional de nome de cliente",
@@ -469,6 +466,7 @@
     "toast": {
       "created": "Lote de exportação contábil criado",
       "executing": "Execução em lote iniciada",
+      "copiesOmitted": "O campo de cópia das faturas do QuickBooks está cheio. Endereços não adicionados: {{emails}}",
       "loadBatchesError": "Falha ao carregar lotes de exportação contábil",
       "loadDetailError": "Falha ao carregar detalhes do lote",
       "createError": "Falha ao criar lote de exportação",
@@ -528,7 +526,8 @@
     "loading": "Carregando visualização do modelo...",
     "errorPrefix": "Erro:",
     "empty": "Selecione uma fatura e um modelo para visualizar.",
-    "frameTitle": "Pré-visualização da fatura"
+    "frameTitle": "Pré-visualização da fatura",
+    "renderFailed": "Falha ao renderizar o modelo com Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -544,7 +543,7 @@
     },
     "conditionalRules": {
       "title": "Regras de exibição condicional",
-      "selectAction": "Selecione Ação",
+      "selectAction": "Selecione ação",
       "show": "Mostrar",
       "hide": "Esconder",
       "format": "Formatar",
@@ -571,8 +570,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saveQuantity": "Salvar quantidade",
-      "saving": "Salvando..."
+      "saveQuantity": "Salvar quantidade"
     },
     "errors": {
       "saveFailed": "Falha ao atualizar a quantidade. Por favor, tente novamente."
@@ -668,7 +666,8 @@
       "otherClientLocations": "Permissão negada: não é possível acessar os locais de outro cliente",
       "clientPortalUnavailable": "Permissão negada: operação não disponível no portal do cliente",
       "resolveCurrency": "Permissão negada: não é possível determinar a moeda de faturamento do cliente",
-      "clientBillingAccess": "Permissão negada: você não tem acesso ao faturamento deste cliente."
+      "clientBillingAccess": "Permissão negada: você não tem acesso ao faturamento deste cliente.",
+      "exportExecute": "Permissão negada: é necessária permissão de execução de exportações contábeis"
     },
     "context": {
       "tenantNotFound": "Tenant não encontrado",
@@ -814,6 +813,20 @@
       "itemNotFound": "Esse item não existe mais.",
       "alreadyInvoiced": "Esse item já foi faturado.",
       "contractLineNotFound": "Essa linha de contrato não existe mais."
+    },
+    "rateReview": {
+      "previewFailed": "Não foi possível carregar as tarifas para revisão. Tente novamente.",
+      "lineNotFound": "Linha de contrato não encontrada ou é um modelo.",
+      "linePreviewFailed": "Não foi possível verificar a tarifa da linha. Tente novamente.",
+      "applyFailed": "Não foi possível aplicar a revisão de tarifas. Nenhuma alteração foi feita.",
+      "resetFailed": "Não foi possível redefinir a tarifa da linha. Nenhuma alteração foi feita."
+    },
+    "rollout": {
+      "usageFailed": "Não foi possível carregar o uso do serviço. Tente novamente.",
+      "invalidRate": "A nova tarifa deve ser um valor não negativo.",
+      "serviceNotFound": "Serviço não encontrado.",
+      "previewFailed": "Não foi possível visualizar a prévia da alteração de preço. Tente novamente.",
+      "applyFailed": "Não foi possível salvar a alteração de preço. Nenhuma alteração foi feita."
     }
   },
   "cadenceFrequencyAudit": {
@@ -831,11 +844,18 @@
   "payments": {
     "header": {
       "title": "Pagamentos AlgaPay",
-      "description": "Gerencie sua conexão de comerciante AlgaPay, revise recursos e taxas de processamento e selecione o comerciante padrão para obrigações futuras."
+      "description": "Acompanhe cobranças, repasses, integridade de sincronização e conflitos de revisão, e gerencie sua conexão de comerciante AlgaPay.",
+      "staffDescription": "Acompanhe cobranças, repasses, integridade de sincronização e conflitos de conciliação do AlgaPay."
+    },
+    "tabs": {
+      "collections": "Cobranças",
+      "payouts": "Repasses",
+      "reviewQueue": "Fila de revisão",
+      "connection": "Conexão"
     },
     "states": {
       "accessDeniedTitle": "Acesso negado",
-      "accessDeniedDescription": "Você não tem permissão para gerenciar conexões de pagamento AlgaPay."
+      "accessDeniedDescription": "Você não tem permissão para acessar os pagamentos do AlgaPay."
     },
     "status": {
       "ready": "Pronto",
@@ -915,6 +935,8 @@
       "abandonedBody": "A sessão de integração anterior foi abandonada antes da aprovação. Reinicie a integração quando estiver pronto para conectar."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificação em análise",
+      "reviewDescription": "A AlgaPay está analisando as informações enviadas para verificação. Atualize o status para verificar se há novidades.",
       "title": "Verificação adicional necessária",
       "description": "Conclua os requisitos de verificação restantes no AlgaPay antes que a cobrança em produção possa começar."
     },
@@ -1043,7 +1065,459 @@
     },
     "errors": {
       "title": "Não foi possível concluir a ação",
-      "generic": "Não foi possível concluir a ação do AlgaPay. Tente novamente."
+      "generic": "Não foi possível concluir a ação do AlgaPay. Tente novamente.",
+      "notEnabled": "O AlgaPay não está habilitado para esta conta.",
+      "permissionDenied": "Permissão negada: é necessário acesso ao faturamento ou às operações do AlgaPay.",
+      "readPermissionDenied": "Permissão negada: é necessária permissão de leitura de faturas ou de faturamento.",
+      "invalidQuery": "Parâmetros de consulta de operações inválidos.",
+      "invalidInvoice": "Identificador de fatura inválido.",
+      "resolutionNoteRequired": "Informe uma nota de resolução antes de resolver esta divergência.",
+      "clientScopeDenied": "Permissão negada: você não tem acesso a este cliente.",
+      "discrepancyAccessDenied": "Permissão negada: você não tem acesso a esta divergência.",
+      "tenantDiscrepancyAccessDenied": "Permissão negada: você não tem acesso às divergências de todo o tenant.",
+      "resolvePermissionDenied": "Permissão negada: é necessária permissão de atualização de faturamento ou de gerenciamento das operações do AlgaPay para resolver divergências.",
+      "discrepancyNotFound": "Divergência de conciliação não encontrada.",
+      "invoiceNotFound": "Fatura não encontrada.",
+      "alreadyResolved": "Esta divergência de conciliação já foi resolvida.",
+      "resolveFailed": "Não foi possível resolver a divergência de conciliação.",
+      "refundFailed": "Não foi possível colocar o reembolso na fila.",
+      "refundPermissionDenied": "Permissão negada: algapay:refund é necessário para emitir reembolsos do AlgaPay.",
+      "invalidRefundInput": "Informe um valor de reembolso positivo válido e um motivo.",
+      "notDelegated": "Esta fatura não está delegada ao AlgaPay.",
+      "connectionUnavailable": "A conexão com o AlgaPay não está disponível para reembolsos no momento.",
+      "refundsDisabled": "Os reembolsos não estão habilitados para esta conexão de comerciante AlgaPay.",
+      "missingRefundGrant": "A conexão com o AlgaPay não tem a permissão refunds:write.",
+      "paymentNotFound": "Nenhum pagamento AlgaPay liquidado com essa referência foi encontrado nesta fatura.",
+      "currencyMismatch": "A moeda do pagamento não corresponde à moeda da fatura e requer revisão manual.",
+      "openDisputeBlocksRefund": "Não é possível reembolsar um pagamento enquanto houver uma contestação aberta.",
+      "refundExceedsRemaining": "O valor do reembolso excede o saldo reembolsável restante deste pagamento."
+    },
+    "alerts": {
+      "openReviewQueue": "Abrir fila de revisão",
+      "viewPayouts": "Ver repasses",
+      "viewConnection": "Inspecionar conexão",
+      "viewCollections": "Ver cobranças"
+    },
+    "syncHealth": {
+      "title": "Integridade de sincronização AlgaPay",
+      "repairRequired": "Reparo necessário",
+      "stale": "Sincronização desatualizada",
+      "healthy": "Saudável",
+      "notConnected": "Não conectado",
+      "refresh": "Atualizar",
+      "refreshing": "Atualizando...",
+      "lastSync": "Última sincronização / consulta",
+      "never": "Nunca",
+      "lastPoll": "Consultado:",
+      "outboxQueue": "Fila de saída",
+      "queued": "na fila",
+      "parked": "retidos",
+      "oldestPending": "Mais antigo pendente:",
+      "authorityExpiry": "Autorização de cobrança",
+      "expired": "expirada",
+      "expiringSoon": "expira em breve",
+      "nearestExpiry": "Próximo vencimento:",
+      "stuckConfirmations": "Confirmações travadas",
+      "oldestStuck": "Maior tempo parado:",
+      "discrepancies": "Divergências",
+      "openReview": "em revisão aberta",
+      "quarantinedEvents": "eventos em quarentena",
+      "sequence": "Seq. nº {{sequence}}"
+    },
+    "feeLedger": {
+      "title": "Totais separados de taxas do AlgaPay",
+      "description": "Taxas de processamento, devolução, disputa e repasse são controladas separadamente do contas a receber bruto das faturas.",
+      "processing": "Processamento:",
+      "return": "Devolução:",
+      "dispute": "Disputa:",
+      "payout": "Repasse:"
+    },
+    "collections": {
+      "title": "Cobranças e status de pagamento",
+      "description": "Acompanhe cobranças futuras, liquidações ACH pendentes, pagamentos liquidados, falhas, devoluções, disputas e reembolsos.",
+      "empty": "Nenhuma atividade de cobrança do AlgaPay corresponde a este filtro.",
+      "autopayScheduled": "Pagamento automático",
+      "recovered": "Recuperado",
+      "needsRecovery": "Requer recuperação",
+      "achSuppressed": "ACH pendente — lembretes e pagamento online suprimidos",
+      "evidenceDue": "Prazo para evidências:",
+      "refundedPartial": "Reembolsado:",
+      "withdrawError": "Não foi possível retirar a fatura do AlgaPay.",
+      "withdrawSuccess": "Solicitação de retirada enfileirada para o AlgaPay.",
+      "withdrawDialogTitle": "Retirar fatura do AlgaPay",
+      "withdrawDialogBody": "A retirada interrompe a cobrança online no AlgaPay e registra o motivo no histórico de auditoria.",
+      "withdrawReasonLabel": "Motivo (auditado)",
+      "withdrawReasonPlaceholder": "ex.: Cliente pagando diretamente por transferência bancária",
+      "withdrawing": "Retirando...",
+      "confirmWithdraw": "Confirmar retirada",
+      "filters": {
+        "all": "Todos",
+        "upcoming": "Futuras",
+        "processing": "Em processamento",
+        "settled": "Liquidadas",
+        "failed": "Falhas",
+        "returned": "Devolvidas",
+        "disputed": "Contestadas",
+        "refunded": "Reembolsadas",
+        "ariaLabel": "Filtros de status de cobrança"
+      },
+      "status": {
+        "upcoming": "Futura",
+        "processing": "Em processamento",
+        "settled": "Liquidada",
+        "failed": "Falhou",
+        "returned": "Devolvida",
+        "disputed": "Contestada",
+        "refunded": "Reembolsada"
+      },
+      "dispute": {
+        "opened": "Disputa aberta",
+        "won": "Disputa ganha",
+        "lost": "Disputa perdida"
+      },
+      "columns": {
+        "invoice": "Fatura e cliente",
+        "status": "Status",
+        "method": "Método e ref.",
+        "amount": "Valor",
+        "fees": "Taxas",
+        "updated": "Data e hora",
+        "actions": "Ações"
+      },
+      "actions": {
+        "refund": "Reembolsar",
+        "withdraw": "Retirar"
+      },
+      "methods": {
+        "achDebit": "Débito ACH",
+        "card": "Cartão"
+      }
+    },
+    "payouts": {
+      "title": "Repasses ao comerciante",
+      "description": "Repasses de liquidação com detalhamento bruto, de taxas e líquido vinculados às faturas liquidadas.",
+      "refresh": "Atualizar repasses",
+      "refreshing": "Atualizando...",
+      "empty": "Nenhum repasse foi registrado ainda.",
+      "paidAt": "Pago:",
+      "arrivalDate": "Data prevista:",
+      "viewDetail": "Ver detalhes",
+      "drawerTitle": "Detalhes do repasse",
+      "close": "Fechar",
+      "includedPayments": "Faturas e pagamentos incluídos",
+      "noLinkedPayments": "Nenhum pagamento de fatura vinculado foi encontrado para este repasse.",
+      "invoiceColumn": "Fatura",
+      "clientColumn": "Cliente",
+      "paymentRefColumn": "Ref. do pagamento",
+      "amountColumn": "Valor",
+      "status": {
+        "pending": "Pendente",
+        "inTransit": "Em trânsito",
+        "paid": "Pago",
+        "failed": "Falhou",
+        "canceled": "Cancelado"
+      },
+      "columns": {
+        "reference": "Repasse",
+        "status": "Status",
+        "arrival": "Previsão / pago",
+        "gross": "Bruto",
+        "fees": "Taxas",
+        "net": "Líquido",
+        "payments": "Pagamentos",
+        "details": "Detalhes"
+      }
+    },
+    "reviewQueue": {
+      "title": "Fila de revisão manual",
+      "description": "Conflitos em quarentena de moeda, identidade, saldo, pagamento a maior e liquidação com histórico imutável de resolução.",
+      "empty": "Nenhum conflito de conciliação corresponde aos filtros selecionados.",
+      "resolve": "Resolver",
+      "expected": "Esperado:",
+      "actual": "Real:",
+      "historyTitle": "Histórico de resolução",
+      "resolveError": "Não foi possível resolver o conflito de conciliação.",
+      "resolveSuccess": "Conflito resolvido e adicionado ao histórico de auditoria.",
+      "resolveDialogTitle": "Resolver conflito de conciliação",
+      "resolveDialogBody": "Registre como este conflito foi analisado e resolvido. O histórico anterior e os lançamentos financeiros permanecem imutáveis.",
+      "resolveNoteLabel": "Nota de resolução",
+      "resolveNotePlaceholder": "ex.: Reembolso de pagamento em moeda incorreta verificado no console do comerciante",
+      "confirmResolve": "Marcar como resolvido",
+      "filters": {
+        "open": "Abertos",
+        "resolved": "Resolvidos",
+        "all": "Todos",
+        "ariaLabel": "Filtros de status da fila de revisão"
+      },
+      "status": {
+        "open": "Aberto",
+        "resolved": "Resolvido"
+      },
+      "kinds": {
+        "all": "Todos os tipos de conflito",
+        "currency": "Moeda incompatível",
+        "identity": "Identidade incompatível",
+        "balance": "Conflito de saldo",
+        "overpayment": "Pagamento a maior",
+        "non_payable_invoice": "Fatura não pagável",
+        "reversal_mismatch": "Estorno incompatível",
+        "payout_failed": "Falha no repasse",
+        "dispute_opened": "Contestação aberta",
+        "other": "Outro conflito"
+      },
+      "actions": {
+        "detected": "Detectado",
+        "staffResolved": "Resolvido pela equipe",
+        "disputeOpened": "Contestação aberta",
+        "disputeWon": "Contestação ganha",
+        "disputeLost": "Contestação perdida",
+        "payoutFailed": "Falha no repasse",
+        "payoutPaid": "Repasse realizado"
+      }
+    },
+    "refund": {
+      "title": "Emitir reembolso do AlgaPay",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar reembolso",
+      "submitting": "Enviando reembolso...",
+      "remainingLabel": "Restante reembolsável:",
+      "originalGross": "Pagamento original:",
+      "alreadyRefunded": "Já reembolsado/estornado:",
+      "pendingRefund": "Reembolso pendente:",
+      "paymentRef": "Referência:",
+      "paymentSelectLabel": "Pagamento liquidado",
+      "amountLabel": "Valor do reembolso ({{currency}})",
+      "fullAmount": "Valor restante total",
+      "exceedsRemaining": "O valor excede o saldo reembolsável restante.",
+      "reasonLabel": "Motivo (auditado)",
+      "reasonPlaceholder": "ex.: Crédito parcial de SLA aprovado para o cliente",
+      "ledgerNotice": "Os registros do pagamento original são preservados. Um lançamento compensatório de reembolso é contabilizado assim que o AlgaPay confirmar a liquidação.",
+      "queued": "Solicitação de reembolso enviada ao AlgaPay.",
+      "error": "Não foi possível enviar a solicitação de reembolso.",
+      "paymentOption": "{{paymentId}} — {{amount}} restantes"
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Você não tem permissão para visualizar a fila de ocorrências de faturamento do Marketplace.",
+    "actions": {
+      "refresh": "Atualizar",
+      "history": "Histórico ({{entries}})",
+      "map": "Mapear",
+      "retry": "Tentar novamente",
+      "acknowledge": "Reconhecer",
+      "resolve": "Resolver",
+      "inspectSource": "Inspecionar origem",
+      "openContract": "Abrir contrato"
+    },
+    "description": "Compare quantidades adquiridas, atribuídas/utilizadas e faturadas em contrato em períodos compatíveis, corrija itens não mapeados e resolva retenções sem afetar outros clientes.",
+    "empty": {
+      "issues": "Nenhuma exceção de faturamento acionável corresponde aos filtros atuais.",
+      "reviews": "Nenhum item não mapeado ou ambíguo precisa de revisão.",
+      "variances": "Nenhuma variação esperada nem capacidade ociosa do pool registrada para os períodos ativos."
+    },
+    "errors": {
+      "loadFailed": "Falha ao carregar a fila de ocorrências de faturamento do marketplace.",
+      "historyLoadFailed": "Não foi possível carregar o histórico da ocorrência.",
+      "acknowledgeFailed": "Não foi possível reconhecer a ocorrência.",
+      "resolveFailed": "Não foi possível resolver a ocorrência.",
+      "retryFailed": "Não foi possível repetir a reconciliação.",
+      "mapTargetUnknown": "Não foi possível determinar o destino do mapeamento para esta ocorrência.",
+      "mapFailed": "Não foi possível aplicar a correção do mapeamento."
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar por cliente, contrato, produto ou item...",
+      "statusLabel": "Filtro por status da ocorrência",
+      "severityLabel": "Filtro por gravidade da ocorrência",
+      "openAndAcknowledged": "Abertas e reconhecidas",
+      "openOnly": "Somente abertas",
+      "acknowledgedOnly": "Somente reconhecidas",
+      "resolvedOnly": "Somente resolvidas",
+      "allStatuses": "Todos os status",
+      "allSeverities": "Todas as gravidades",
+      "blockingHolds": "Retenções bloqueantes",
+      "warnings": "Avisos"
+    },
+    "history": {
+      "title": "Histórico da ocorrência",
+      "titleFor": "Histórico da ocorrência — {{client}} · {{product}}",
+      "summary_one": "Primeira ocorrência em {{date}} · Estado atual: {{status}} · Reaberta {{count}} vez",
+      "summary_other": "Primeira ocorrência em {{date}} · Estado atual: {{status}} · Reaberta {{count}} vezes",
+      "loading": "Carregando histórico cronológico da ocorrência...",
+      "actor": "Realizado por: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Aberta",
+      "acknowledged": "Reconhecida",
+      "resolved": "Resolvida",
+      "reopened": "Reaberta"
+    },
+    "issue": {
+      "acknowledgedBanner": "Reconhecida por {{actor}} em {{date}}: \"{{reason}}\"",
+      "acknowledgedHeldBanner": "Reconhecida por {{actor}} em {{date}}: \"{{reason}}\" — A retenção de faturamento continua ativa; o reconhecimento não fornece o custo nem autoriza uma cobrança retida.",
+      "assignedUsage": "Atribuído / uso",
+      "billed": "Faturado",
+      "billingHold": "Retenção de faturamento",
+      "contractLink": "Contrato: {{name}}",
+      "contracted": "Contratado",
+      "derivedRate": "Tarifa derivada",
+      "draft": "Rascunho {{number}}",
+      "draftWithAmount": "Rascunho {{number}} ({{amount}})",
+      "firstOccurred_one": "Primeira ocorrência: {{date}} ({{count}} vez)",
+      "firstOccurred_other": "Primeira ocorrência: {{date}} ({{count}} vezes)",
+      "heldDerivedCharge": "Cobrança derivada retida",
+      "operator": "operador",
+      "period": "Período: {{start}} – {{end}}",
+      "procured": "Adquirido",
+      "reopened": "Reaberta {{times}}×",
+      "resolvedBanner": "Resolvida por {{actor}} em {{date}}: \"{{reason}}\"",
+      "resolvedKindBanner": "Resolvida ({{kind}}) por {{actor}} em {{date}}: \"{{reason}}\"",
+      "sourceEvidence": "Evidência da origem ({{source}})",
+      "sourceFallback": "Origem",
+      "system": "sistema"
+    },
+    "issueCodes": {
+      "over_allocated": "Atribuição excedente",
+      "billed_quantity_variance": "Variação da quantidade faturada",
+      "conflicting_identity_claim": "Reivindicação de identidade conflitante",
+      "unallocated_pool_assignment": "Atribuição de pool não alocada",
+      "missing_evidence": "Evidência ausente",
+      "stale_evidence": "Evidência desatualizada",
+      "incomplete_coverage": "Cobertura incompleta",
+      "missing_price_evidence": "Evidência de preço ausente",
+      "stale_price_evidence": "Evidência de preço desatualizada",
+      "currency_mismatch": "Moeda incompatível",
+      "ambiguous_cost_basis": "Base de custo ambígua",
+      "unit_mismatch": "Unidade incompatível",
+      "overlapping_authority": "Autoridades sobrepostas"
+    },
+    "loading": "Carregando fila de ocorrências de faturamento...",
+    "mapDialog": {
+      "title": "Mapear item",
+      "subjectTitle": "Mapear item — {{name}}",
+      "offerTitle": "Mapear oferta — {{name}}",
+      "submit": "Salvar mapeamento e reavaliar",
+      "applying": "Aplicando...",
+      "targetTypeLabel": "Tipo de destino do mapeamento",
+      "client": "Cliente",
+      "sharedPool": "Pool de licenças compartilhado",
+      "product": "Produto",
+      "supplierOffer": "Oferta do fornecedor",
+      "targetClient": "Cliente de destino",
+      "targetSupplierOffer": "Oferta do fornecedor de destino",
+      "targetProduct": "Produto de destino",
+      "selectTarget": "Selecionar destino...",
+      "noteLabel": "Nota de resolução (opcional)",
+      "notePlaceholder": "Registre por que este mapeamento foi escolhido...",
+      "help": "Ao salvar, este mapeamento é corrigido, as observações retidas são processadas novamente e somente os vínculos e rascunhos afetados são reavaliados."
+    },
+    "notices": {
+      "acknowledged": "Ocorrência reconhecida. Qualquer retenção de faturamento ativa permanece em vigor até que a evidência subjacente seja corrigida.",
+      "mapped": "Mapeamento atualizado. Reavaliado: {{bindings}}. Resolvido: {{issues}}. Outros clientes e rascunhos não foram alterados.",
+      "mappedBindings_one": "{{count}} vínculo afetado",
+      "mappedBindings_other": "{{count}} vínculos afetados",
+      "mappedIssues_one": "{{count}} ocorrência",
+      "mappedIssues_other": "{{count}} ocorrências",
+      "resolved": "Ocorrência resolvida e registrada no histórico de auditoria.",
+      "retryCleared_one": "Nova tentativa concluída: {{count}} ocorrência resolvida após reavaliação.",
+      "retryCleared_other": "Nova tentativa concluída: {{count}} ocorrências resolvidas após reavaliação.",
+      "retryRefreshed": "Nova tentativa concluída: evidências da ocorrência reavaliadas."
+    },
+    "proFeature": {
+      "description": "A fila de ocorrências de faturamento do Marketplace requer o Alga PSA Pro.",
+      "title": "Recurso Enterprise Edition"
+    },
+    "readOnlyNotice": "Visualização somente leitura: você pode inspecionar ocorrências, links de evidências e histórico de auditoria, mas permissões de atualização de faturamento são necessárias para mapear, repetir, reconhecer ou resolver exceções.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Reconhecer ocorrência de faturamento",
+      "resolveTitle": "Resolver ocorrência de faturamento",
+      "confirmAcknowledge": "Confirmar reconhecimento",
+      "confirmResolve": "Confirmar resolução",
+      "holdWarning": "O reconhecimento registra apenas que um operador revisou a ocorrência. Ele não remove retenções de faturamento ativas, não fornece o custo ausente nem autoriza uma cobrança derivada retida.",
+      "reasonLabel": "Motivo (obrigatório)",
+      "acknowledgePlaceholder": "Explique por que esta exceção está sendo reconhecida e qual acompanhamento está pendente...",
+      "resolvePlaceholder": "Explique como esta exceção foi resolvida..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Resolvida pela reconciliação",
+      "mapping_repaired": "Mapeamento corrigido",
+      "operator_resolved": "Resolvida por um operador"
+    },
+    "reviewStatus": {
+      "unmapped": "Não mapeado",
+      "ambiguous": "Ambíguo",
+      "resolved": "Resolvido",
+      "dismissed": "Descartado"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Item",
+        "kindStatus": "Tipo / status",
+        "sourceReason": "Origem e motivo",
+        "affected": "Contratos e rascunhos afetados",
+        "action": "Ação"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Visto {{times}}×",
+      "noneLinked": "Nada vinculado ainda",
+      "mappedTo": "Mapeado para {{target}}"
+    },
+    "sections": {
+      "actionable": "Exceções de faturamento acionáveis",
+      "actionableDescription": "Exceções que bloqueiam cobranças derivadas, exigem recuperar evidências ausentes ou desatualizadas ou indicam diferenças de quantidade ou preço.",
+      "expectedVariances": "Variações esperadas e capacidade ociosa normal do pool",
+      "expectedVariancesDescription": "Informações sobre saldos de pool, mínimos comprometidos e atribuições somente de custo. São diferenças operacionais normais, não exceções de faturamento acionáveis nem retenções.",
+      "mappingReviews": "Itens não mapeados e ambíguos",
+      "mappingReviewsDescription": "Mapeie ofertas, contas, assinaturas e pools não mapeados ou ambíguos diretamente na fila. Somente os vínculos e rascunhos afetados são reavaliados."
+    },
+    "severity": {
+      "blocking": "Bloqueante",
+      "warning": "Aviso"
+    },
+    "status": {
+      "open": "Aberta",
+      "acknowledged": "Reconhecida",
+      "resolved": "Resolvida"
+    },
+    "subjectKinds": {
+      "offer": "Oferta",
+      "account": "Conta",
+      "subscription_term": "Prazo da assinatura",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Exceções abertas",
+      "blockingHolds": "Retenções de faturamento bloqueantes",
+      "acknowledgedHeld": "Reconhecidas (retidas)",
+      "unmappedSubjects": "Itens não mapeados / ambíguos",
+      "expectedUnusedCapacity": "Capacidade ociosa esperada"
+    },
+    "title": "Fila de ocorrências de faturamento do marketplace",
+    "varianceCodes": {
+      "expected_pool_residual": "Saldo de pool esperado",
+      "expected_contracted_commitment": "Compromisso contratual esperado",
+      "expected_cost_only_attribution": "Atribuição somente de custo esperada"
+    },
+    "variances": {
+      "columns": {
+        "item": "Cliente / contrato / produto",
+        "classification": "Classificação",
+        "quantities": "Adquirido em relação a atribuído / saldo",
+        "period": "Período",
+        "contract": "Contrato"
+      },
+      "procured": "Adquirido: {{quantity}}",
+      "assigned": "Atribuído: {{quantity}}",
+      "unusedPool": "Capacidade ociosa do pool: {{quantity}}"
+    }
+  },
+  "proFeature": {
+    "title": "Recurso Pro",
+    "billingFeatures": "Os recursos avançados de faturamento exigem o Pro. Faça upgrade para acessar este recurso.",
+    "invoiceTemplates": "Os modelos de fatura personalizados exigem o Pro. Faça upgrade para acessar este recurso.",
+    "paymentProcessing": "O processamento avançado de pagamentos exige o Pro. Faça upgrade para acessar este recurso.",
+    "billingReports": "Os relatórios avançados de faturamento exigem o Pro. Faça upgrade para acessar este recurso.",
+    "paymentProviders": "A integração com provedores de pagamento (Stripe) está disponível no AlgaPSA Pro.",
+    "stripe": "A integração de pagamentos com o Stripe está disponível no AlgaPSA Pro.",
+    "paymentSettings": "A configuração de pagamentos está disponível no AlgaPSA Pro."
   }
 }

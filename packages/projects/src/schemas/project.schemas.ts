@@ -42,6 +42,17 @@ export const projectStatusMappingSchema = tenantSchema.extend({
   is_visible: z.boolean()
 });
 
+export const updateProjectStatusMappingSchema = z.object({
+  custom_name: z.string().nullable().optional(),
+  display_order: z.number().int().optional(),
+  is_visible: z.boolean().optional(),
+}).strict();
+
+export const updateTaskDependencySchema = z.object({
+  lead_lag_days: z.number().int().optional(),
+  notes: z.string().optional(),
+}).strict();
+
 const budgetedHoursSchema = z.preprocess((value) => {
   if (typeof value !== 'string') {
     return value;
@@ -168,6 +179,11 @@ export const createTaskSchema = projectTaskSchema.omit({
   assigned_to: z.string().guid().nullable().or(z.literal('')).transform(val => val === '' ? null : val),
   service_id: z.string().guid().nullable().or(z.literal('')).transform(val => val === '' ? null : val).optional()
 });
+
+export const createTaskInputSchema = createTaskSchema
+  .omit({ phase_id: true, checklist_items: true })
+  .partial()
+  .extend({ task_name: z.string() });
 
 export const updateTaskSchema = projectTaskSchema.partial().omit({
   task_id: true,

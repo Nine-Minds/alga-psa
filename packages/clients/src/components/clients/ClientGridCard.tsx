@@ -134,7 +134,7 @@ const ClientGridCard = ({
                         {client.is_tax_exempt && (
                             <Tooltip content={t('clientGridCard.taxExemptTooltip', { defaultValue: 'This client is tax exempt - no taxes will be applied to their invoices' })}>
                                 <span className="chip-accent inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
-                                    {t('clientGridCard.taxExempt', { defaultValue: 'Tax Exempt' })}
+                                    {t('clientGridCard.taxExempt', { defaultValue: 'Tax exempt' })}
                                 </span>
                             </Tooltip>
                         )}
@@ -154,7 +154,7 @@ const ClientGridCard = ({
                     <div onClick={stopPropagation}>
                     <ReflectedDropdownMenu
                         id={`client-actions-${client.client_id}`}
-                        triggerLabel={t('clientGridCard.clientActions', { defaultValue: 'Client Actions' })}
+                        triggerLabel={t('clientGridCard.clientActions', { defaultValue: 'Client actions' })}
                         trigger={
                             <Button
                                 id={`client-actions-trigger-${client.client_id}`}
@@ -164,13 +164,13 @@ const ClientGridCard = ({
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <MoreVertical className="h-4 w-4" />
-                                <span className="sr-only">{t('clientGridCard.clientActions', { defaultValue: 'Client Actions' })}</span>
+                                <span className="sr-only">{t('clientGridCard.clientActions', { defaultValue: 'Client actions' })}</span>
                             </Button>
                         }
                         items={[
                             ...(onQuickView ? [{
                                 id: 'quick-view',
-                                text: t('clientGridCard.quickView', { defaultValue: 'Quick View' }),
+                                text: t('clientGridCard.quickView', { defaultValue: 'Quick view' }),
                                 icon: <ExternalLink size={14} />,
                                 variant: 'default' as const,
                                 onSelect: () => onQuickView(client)

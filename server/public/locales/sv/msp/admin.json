@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Spara inställningar",
-      "saving": "Sparar…",
       "reset": "Återställ",
       "refresh": "Uppdatera",
       "close": "Stäng",
@@ -170,7 +168,8 @@
         "label": "Avsändarpostlåda",
         "placeholder": "Välj en ansluten Microsoft 365-postlåda",
         "none": "Lägg först till och auktorisera en Microsoft 365-anslutning på fliken Inkommande e-post.",
-        "help": "Meddelanden skickas från den här postlådan via Microsoft Graph och sparas i Skickat. Återanslut befintliga postlådor för att bevilja Mail.Send."
+        "help": "Meddelanden skickas från den här postlådan via Microsoft Graph och sparas i Skickat. Återanslut befintliga postlådor för att bevilja Mail.Send.",
+        "loadFailed": "Det gick inte att läsa in Microsoft 365-postlådor"
       }
     },
     "domains": {
@@ -273,6 +272,11 @@
         "saveFailed": "Det gick inte att lägga till avsändaren. Kontrollera adressen och försök igen.",
         "duplicateRoute": "Den avsändarroutningen finns redan.",
         "saveRoutingFailed": "Det gick inte att spara avsändarroutningen. Försök igen."
+      },
+      "status": {
+        "unverified": "Overifierad",
+        "verified": "Verifierad",
+        "failed": "Misslyckades"
       }
     }
   },
@@ -467,7 +471,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Tillbaka till biblioteket",
       "updatedWithAssignments": "Uppdaterat {{date}} · Aktiva tilldelningar: {{count}}",
       "eyebrow": "Paketets arbetsyta",
       "fallbackBundleName": "Valt paket",
@@ -562,8 +565,7 @@
       "groupEmpty": "Inga tilldelningar för {{target}}.",
       "statusActions": {
         "disable": "Inaktivera",
-        "enable": "Aktivera",
-        "saving": "Sparar…"
+        "enable": "Aktivera"
       },
       "statusLabels": {
         "active": "aktiv",
@@ -677,7 +679,6 @@
       "empty": "Inga kunder. En användare med tom portfölj nekas allt som en kundportföljregel omfattar.",
       "removeClient": "Ta bort {{client}}",
       "save": "Spara portfölj",
-      "saving": "Sparar...",
       "saved": "Kundportföljen sparades.",
       "errors": {
         "load": "Det gick inte att läsa in kundportföljen.",
@@ -859,7 +860,8 @@
           "pass": "Godkänd",
           "warn": "Varning",
           "fail": "Underkänd",
-          "skip": "Överhoppad"
+          "skip": "Överhoppad",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Utgåva, nivå och åtkomstförutsättningar",
@@ -937,8 +939,9 @@
             "other": "Annat"
           },
           "details": {
-            "completed": "Slutförd",
-            "latestSyncFailure": "Senaste synkroniseringsfel"
+            "latestSyncFailure": "Senaste synkroniseringsfel",
+            "completeYes": "Slutförd: ja",
+            "completeNo": "Slutförd: nej"
           },
           "columns": {
             "client": "Kund",
@@ -949,7 +952,8 @@
             "details": "Detaljer"
           },
           "complete": "Slutförd",
-          "partial": "Delvis"
+          "partial": "Delvis",
+          "partialRun": "(delvis)"
         },
         "remedies": {
           "connectEntra": "Anslut Microsoft Entra via Inställningar > Integrationer > Entra.",
@@ -1003,6 +1007,11 @@
           "schedulePaused": "Automatisk synkronisering är aktiverad, men Temporal-schemat är pausat. Inga körningar startas.",
           "temporalWorkerUnknown": "Temporal går att nå, men uppgifter om arbetsprocessernas avsökning saknas. Det gick inte att bekräfta att arbetsprocesser är tillgängliga.",
           "managedTenantConsentMissing": "Microsoft accepterade inloggningen men nekade åtkomst till listan över hanterade klientorganisationer. En global administratör måste ge administratörssamtycke för de begärda behörigheterna."
+        },
+        "connectionStatuses": {
+          "connected": "Ansluten",
+          "disconnected": "Frånkopplad",
+          "validation_failed": "Valideringen misslyckades"
         }
       }
     }

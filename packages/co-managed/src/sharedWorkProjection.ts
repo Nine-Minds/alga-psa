@@ -15,6 +15,53 @@ export const isCoManagedTaskResourceHidden = (redactedFields: readonly string[])
   if (typeof field !== 'string') throw new CoManagedSharedWorkError();
   return field === '*' || field === 'fields' || (CO_MANAGED_TASK_RESOURCE_ALIASES as readonly string[]).includes(field.startsWith('fields.') ? field.slice(7) : field);
 });
+export const CO_MANAGED_TASK_NAME_ALIASES = ['task_name', 'taskName', 'values.task_name', 'values.taskName', 'project_tasks.task_name', 'tasks.task_name'] as const;
+export const CO_MANAGED_PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'values.projectName', 'projects.project_name', 'project', 'project_id', 'projects'] as const;
+export const CO_MANAGED_ORGANIZATION_NAME_ALIASES = ['client_name', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'tenants', 'organizations.organization_name', 'project_tasks.organization_name', 'co_managed_project_task_references.organization_name'] as const;
+/** The assignee display name; same aliases the ticket assignment surface uses for the assignee (users/teams are its sources). */
+export const CO_MANAGED_ASSIGNEE_NAME_ALIASES = ['assignee_name', 'assigneeName', 'values.assignee_name', 'values.assigneeName', 'assignee', 'users', 'teams'] as const;
+/** Presence, identity and names derived from a co-managed assignment share one disclosure dependency. */
+export const CO_MANAGED_ASSIGNMENT_ALIASES = [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to', 'assigned_team_id', 'msp_assignment', 'mspAssignment', 'work', 'co_management_ticket_work', 'co_managed_ticket_references'] as const;
+/** Match canonical field aliases consistently for bundle payloads and resource-qualified ticket reads. */
+export function expandCoManagedPolicyAliases(aliases: readonly string[], namespaces: readonly string[] = ['values', 'tickets']): string[] {
+  return [...new Set(aliases.flatMap(alias => [alias, ...namespaces.filter(namespace => !alias.startsWith(`${namespace}.`)).map(namespace => `${namespace}.${alias}`)]))];
+}
+/** Names attached to history entries are derived from the acting staff user, not from the changed task field. */
+export const CO_MANAGED_ACTOR_NAME_ALIASES = ['actor_display_name', 'values.actor_display_name', 'actorDisplayName', 'values.actorDisplayName', 'author_name', 'authorName', 'user_name', 'users'] as const;
+/** History organization labels are cached from the acting staff member's organization. */
+export const CO_MANAGED_ACTOR_ORGANIZATION_NAME_ALIASES = ['actor_organization_name', 'values.actor_organization_name', 'actorOrganizationName', 'values.actorOrganizationName', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'client_name', 'tenants'] as const;
+
+/** One dependency registry for task snapshots, live values, assignment metadata and history. */
+const CO_MANAGED_TASK_FIELD_SOURCES: Record<string, readonly string[]> = {
+  // Whole-resource aliases must not make a nested redaction hide sibling fields.
+  task_name: [...CO_MANAGED_TASK_NAME_ALIASES.filter(alias => !(CO_MANAGED_TASK_RESOURCE_ALIASES as readonly string[]).includes(alias)), 'tasks.task_name'],
+  project_name: CO_MANAGED_PROJECT_NAME_ALIASES,
+  organization_name: CO_MANAGED_ORGANIZATION_NAME_ALIASES,
+  assignee_name: CO_MANAGED_ASSIGNEE_NAME_ALIASES,
+  actor_display_name: CO_MANAGED_ACTOR_NAME_ALIASES,
+  actor_organization_name: CO_MANAGED_ACTOR_ORGANIZATION_NAME_ALIASES,
+  project_status_mapping_id: ['status', 'selectedStatus', 'status_id', 'status_name', 'project_status_mappings', 'statuses', 'standard_statuses', 'custom_name', 'standard_status_id'],
+};
+
+/** Expand fields emitted as part of a task through its storage and response namespaces.
+ * Do not use this for project admission: a whole-task redaction matches these paths too. */
+export function coManagedTaskFieldAliases(field: string): readonly string[] {
+  return expandCoManagedPolicyAliases([
+    ...coManagedEditFieldPaths(field),
+    ...(Object.hasOwn(CO_MANAGED_TASK_FIELD_SOURCES, field) ? CO_MANAGED_TASK_FIELD_SOURCES[field] : []),
+    ...(Object.hasOwn(CO_MANAGED_AUDIT_DERIVED_ALIASES, field) ? CO_MANAGED_AUDIT_DERIVED_ALIASES[field] : []),
+  ], ['values', 'project_tasks', 'co_managed_project_task_references']);
+}
+/** Project labels remain visible when only the task resource is hidden. Explicit qualified
+ * organization-name policies still apply, including the historical reference-snapshot aliases. */
+export function isCoManagedProjectOrganizationNameHidden(redactedFields: readonly string[]): boolean {
+  const projectRedactions = redactedFields.filter(field => ![
+    'tasks', 'project_tasks', 'tasks.*', 'project_tasks.*',
+    'fields.tasks', 'fields.project_tasks', 'fields.tasks.*', 'fields.project_tasks.*',
+  ].includes(field));
+  return isCoManagedReadFieldHidden(projectRedactions, coManagedTaskFieldAliases('organization_name'));
+}
+
 /** Canonical sources for task fields, shared by read projection and write admission.
  * Status is derived from a mapping and either a custom or standard status. */
 const TASK_FIELD_DERIVED_SOURCES: Readonly<Record<string, readonly string[]>> = {
@@ -25,17 +72,13 @@ export function coManagedEditFieldPaths(field: string): string[] {
   return [field, `values.${field}`, `tasks.${field}`, `project_tasks.${field}`,
     ...(Object.hasOwn(TASK_FIELD_DERIVED_SOURCES, field) ? TASK_FIELD_DERIVED_SOURCES[field] : [])];
 }
-// Do not include resource parents here: tasks.description must not hide task_name.
-export const CO_MANAGED_TASK_NAME_ALIASES = coManagedEditFieldPaths('task_name');
-export const CO_MANAGED_PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'projects.project_name', 'project', 'project_id', 'projects'] as const;
-export const CO_MANAGED_ORGANIZATION_NAME_ALIASES = ['client_name', 'organization_name', 'organizationName', 'values.organization_name', 'tenants'] as const;
-/** The assignee display name; same aliases the ticket assignment surface uses for the assignee (users/teams are its sources). */
-export const CO_MANAGED_ASSIGNEE_NAME_ALIASES = ['assignee_name', 'values.assignee_name', 'assignee', 'users', 'teams'] as const;
 /** Reader aliases for stored values whose source is represented by a derived display field. */
 export const CO_MANAGED_STORED_FIELD_ALIASES: Record<string, readonly string[]> = {
   msp_assignee: CO_MANAGED_ASSIGNEE_NAME_ALIASES,
   project_status_mapping_id: ['status', 'status_name', 'status_id', 'selectedStatus', 'statuses', 'standard_statuses', 'custom_name', 'project_status_mappings'],
 };
+
+export const CO_MANAGED_ORGANIZATION_NAME_FIELD_NAMES = CO_MANAGED_ORGANIZATION_NAME_ALIASES;
 
 export const CO_MANAGED_PHASE_NAME_ALIASES = PHASE_NAME_ALIASES;
 
@@ -123,7 +166,7 @@ export const CO_MANAGED_AUDIT_DERIVED_ALIASES = CO_MANAGED_STORED_FIELD_ALIASES;
 
 /** Every alias a reader's redactions are matched against for one audit `changed_data` field. */
 export function coManagedAuditFieldAliases(field: string): readonly string[] {
-  return [...coManagedEditFieldPaths(field), ...(Object.hasOwn(CO_MANAGED_AUDIT_DERIVED_ALIASES, field) ? CO_MANAGED_AUDIT_DERIVED_ALIASES[field] : [])];
+  return coManagedTaskFieldAliases(field);
 }
 
 /**
@@ -132,6 +175,21 @@ export function coManagedAuditFieldAliases(field: string): readonly string[] {
  */
 export function projectCoManagedChanges(redactedFields: readonly string[], changedData: Record<string, unknown> | null | undefined): Record<string, unknown> {
   return Object.fromEntries(Object.entries(changedData ?? {}).filter(([field]) => !isCoManagedReadFieldHidden(redactedFields, coManagedAuditFieldAliases(field))));
+}
+
+/** Hide cached audit author labels under the reader's CURRENT policy, retaining the history header shape. */
+export function projectCoManagedActorAttribution(redactedFields: readonly string[], details: Record<string, unknown> | null | undefined): {
+  authorName: string;
+  organizationName: string;
+} {
+  const projected = maskCoManagedSnapshot(redactedFields, {
+    authorName: typeof details?.actor_display_name === 'string' ? details.actor_display_name : '',
+    organizationName: typeof details?.actor_organization_name === 'string' ? details.actor_organization_name : '',
+  }, {
+    authorName: coManagedTaskFieldAliases('actor_display_name'),
+    organizationName: coManagedTaskFieldAliases('actor_organization_name'),
+  });
+  return { authorName: projected.authorName ?? '', organizationName: projected.organizationName ?? '' };
 }
 
 export type CoManagedSnapshotSpec<Row> = { [Field in keyof Row]?: readonly string[] };

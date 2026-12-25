@@ -61,6 +61,7 @@ import {
   projectTaskDependencyBlockedEventPayloadSchema,
   projectTaskDependencyUnblockedEventPayloadSchema,
   projectTaskStatusChangedEventPayloadSchema,
+  projectTaskUnassignedEventPayloadSchema,
   projectTaskUpdatedEventPayloadSchema,
   projectUpdatedEventPayloadSchema,
   taskCommentAddedEventPayloadSchema,
@@ -164,6 +165,10 @@ import {
   integrationTokenRefreshFailedEventPayloadSchema,
   integrationWebhookReceivedEventPayloadSchema,
 } from './integrationEventSchemas';
+import {
+  marketplaceIssueOpenedEventPayloadSchema,
+  marketplaceRenewalWindowDueEventPayloadSchema,
+} from './marketplaceEventSchemas';
 import {
   assetAssignedEventPayloadSchema,
   assetCheckedInEventPayloadSchema,
@@ -298,6 +303,7 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.ProjectTaskCreated.v1': projectTaskCreatedEventPayloadSchema,
   'payload.ProjectTaskUpdated.v1': projectTaskUpdatedEventPayloadSchema,
   'payload.ProjectTaskAssigned.v1': projectTaskAssignedEventPayloadSchema,
+  'payload.ProjectTaskUnassigned.v1': projectTaskUnassignedEventPayloadSchema,
   'payload.ProjectTaskAdditionalAgentAssigned.v1': projectTaskAdditionalAgentAssignedEventPayloadSchema,
   'payload.ProjectTaskStatusChanged.v1': projectTaskStatusChangedEventPayloadSchema,
   'payload.ProjectTaskCompleted.v1': projectTaskCompletedEventPayloadSchema,
@@ -419,6 +425,8 @@ export const workflowEventPayloadSchemas: Record<string, ZodType<any, any>> = {
   'payload.IntegrationTokenExpiring.v1': integrationTokenExpiringEventPayloadSchema,
   'payload.IntegrationTokenRefreshFailed.v1': integrationTokenRefreshFailedEventPayloadSchema,
   'payload.ExternalMappingChanged.v1': externalMappingChangedEventPayloadSchema,
+  'payload.MarketplaceIssueOpened.v1': marketplaceIssueOpenedEventPayloadSchema,
+  'payload.MarketplaceRenewalWindowDue.v1': marketplaceRenewalWindowDueEventPayloadSchema,
 
   // Assets + Media
   'payload.AssetCreated.v1': assetCreatedEventPayloadSchema,

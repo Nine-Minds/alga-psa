@@ -166,15 +166,15 @@ function PickerFilters({
 
   const statusOptions = useMemo(
     () => [
-      { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active Clients' }) },
-      { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive Clients' }) },
-      { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All Clients' }) },
+      { value: 'active', label: t('clientsPage.activeClients', { defaultValue: 'Active clients' }) },
+      { value: 'inactive', label: t('clientsPage.inactiveClients', { defaultValue: 'Inactive clients' }) },
+      { value: 'all', label: t('clientsPage.allClients', { defaultValue: 'All clients' }) },
     ],
     [t]
   );
   const typeOptions = useMemo(
     () => [
-      { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All Types' }) },
+      { value: 'all', label: t('clientsPage.allTypes', { defaultValue: 'All types' }) },
       { value: 'company', label: t('clientsPage.companies', { defaultValue: 'Companies' }) },
       { value: 'individual', label: t('clientsPage.individuals', { defaultValue: 'Individuals' }) },
     ],
@@ -229,7 +229,7 @@ function PickerFilters({
 }
 
 // Kept as a component so cached search results follow language changes without refetching.
-function ClientOptionDescription({ client }: { client: PickerClientOption }) {
+export function ClientOptionDescription({ client }: { client: Pick<PickerClientOption, 'client_type' | 'is_inactive'> }) {
   const { t } = useTranslation('msp/clients');
   const type = client.client_type === 'company'
     ? t('clientsPage.clientTypes.company', { defaultValue: 'Company' })
@@ -256,10 +256,10 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   clientTypeFilter,
   onClientTypeFilterChange,
   disabledClientIds,
-  disabledTooltip = 'Has active contract',
+  disabledTooltip: disabledTooltipProp,
   excludeIds,
   className = '',
-  placeholder = 'Select Client',
+  placeholder: placeholderProp,
   modal = true,
   fitContent = false,
   size = 'sm',
@@ -276,6 +276,8 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   'data-automation-type': dataAutomationType = 'picker',
 }) => {
   const { t } = useTranslation('common');
+  const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
+  const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const contextSearch = useClientPickerSearch();
   const searchClients: ClientPickerSearchFn =
     searchClientsProp ?? contextSearch.searchClients ?? missingSearcher;

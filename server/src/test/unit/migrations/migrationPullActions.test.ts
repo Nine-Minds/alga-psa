@@ -9,14 +9,17 @@
  * whose checkpoint and parts are both there, while one missing either of them
  * starts again from the check.
  */
+import { MSPMANAGER_PULL_FEEDS, requirePuller } from '@alga-psa/migration-sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
+  tenant: {} as Record<string, unknown>,
   job: {} as Record<string, unknown>,
   connection: {} as Record<string, unknown>,
   updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
   scheduled: [] as Array<[string, Record<string, unknown>]>,
   hasPermission: vi.fn(async () => true),
+  beforeUpdate: vi.fn(),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -28,12 +31,15 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: () => ({
     table: (name: string) => {
       const state: { where: Record<string, unknown>; whereIn?: [string, string[]] } = { where: {} };
-      const row = () => (name === 'migration_source_connections' ? hoisted.connection : hoisted.job);
+      const row = () => ({ tenants: hoisted.tenant, migration_source_connections: hoisted.connection })[name] ?? hoisted.job;
       const matches = (): boolean => {
         for (const [column, value] of Object.entries(state.where)) if (row()[column] !== value) return false;
         if (state.whereIn && !state.whereIn[1].includes(String(row()[state.whereIn[0]]))) return false;
@@ -42,8 +48,10 @@ vi.mock('@alga-psa/db', () => ({
       const builder: Record<string, unknown> = {
         where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
         whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
-        first: async () => (matches() ? row() : undefined),
+        forShare: () => builder,
+        first: async () => (matches() ? { ...row() } : undefined),
         update: async (update: Record<string, unknown>) => {
+          hoisted.beforeUpdate();
           if (!matches()) return 0;
           hoisted.updates.push({ where: { ...state.where }, update });
           Object.assign(row(), update);
@@ -85,15 +93,15 @@ const post = async (body: unknown) => {
 
 const reviewProgress = (overrides: Record<string, unknown> = {}) => JSON.stringify({
   phase: 'review',
-  feeds: [
-    { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 0, parts: 0, state: 'pending' },
-    { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 10, selected: 4, received: 0, parts: 0, state: 'pending' },
-  ],
+  feeds: MSPMANAGER_PULL_FEEDS.map(({ feed, fileName }) => ({
+    feed, fileName, atSource: 2, selected: 2, received: 0, parts: 0, state: 'pending',
+  })),
   limits: { rowsPerEntity: 5_000_000, rowsPerPackage: 20_000_000, breaches: [] },
   ...overrides,
 });
 
 beforeEach(() => {
+  hoisted.tenant = { suspended_reason: null };
   hoisted.job = {
     migration_job_id: JOB,
     state: 'pull_review',
@@ -126,6 +134,62 @@ describe('the job page\'s pull actions', () => {
     ]]);
   });
 
+  it.each([['start', 'pull_review'], ['recount', 'pull_review'], ['retry', 'failed']])('refuses to %s while a full import holds the tenant', async (action, state) => {
+    hoisted.tenant.suspended_reason = 'amp_tenant_import';
+    hoisted.job.state = state;
+    const response = await post({ action, pullOptions: {} });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('recounts an eight-feed review from before the MSP Manager expansion', async () => {
+    const legacy = JSON.parse(reviewProgress());
+    legacy.feeds = legacy.feeds.slice(0, 8);
+    hoisted.job.pull_progress = JSON.stringify(legacy);
+    const response = await post({ action: 'start' });
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
+  });
+
+  it('requires a new review when a feed changed even if the count is unchanged', async () => {
+    const review = JSON.parse(reviewProgress());
+    review.feeds[0].feed = 'OldCustomers';
+    hoisted.job.pull_progress = JSON.stringify(review);
+    expect(await (await post({ action: 'start' })).json()).toEqual({ state: 'connecting' });
+    expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
+  });
+
+  it('rechecks an intact checkpoint when the reviewed feeds have changed', async () => {
+    const review = JSON.parse(reviewProgress());
+    hoisted.job.state = 'failed';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'failed',
+      feeds: [
+        { ...review.feeds[0], received: 2, parts: 1, state: 'stored' },
+        { feed: 'AssetsView', fileName: 'AssetsView.json', state: 'excluded', atSource: 19 },
+      ],
+      checkpoint: { completedFeeds: ['Customers'] },
+      storedParts: [{ feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 }],
+    });
+    expect(await (await post({ action: 'retry' })).json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.pull_progress))).toMatchObject({
+      checkpoint: null, storedParts: [], feeds: [{ feed: 'AssetsView', atSource: 19 }],
+    });
+    expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
+  });
+
+  it('refuses to start if a new review replaced the checked counts during the request', async () => {
+    hoisted.beforeUpdate.mockImplementationOnce(() => {
+      hoisted.job.pull_progress = reviewProgress({ feeds: [] });
+    });
+    const response = await post({ action: 'start' });
+    expect((await response.json()).error).toBe('AMP_PULL_STATE_INVALID');
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
   it('refuses to start a selection larger than conversion can take', async () => {
     hoisted.job.pull_progress = reviewProgress({
       limits: {
@@ -148,7 +212,7 @@ describe('the job page\'s pull actions', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ state: 'connecting' });
     expect(hoisted.job.state).toBe('connecting');
-    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: '2026-09-01', excludeBoards: [] });
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: '2026-09-01', excludeBoards: [], excludeRecordTypes: [] });
     // Counting runs in the job, never from the browser, so the check is
     // scheduled rather than performed here.
     expect(hoisted.scheduled).toEqual([[
@@ -162,7 +226,58 @@ describe('the job page\'s pull actions', () => {
     expect(response.status).toBe(200);
     expect(hoisted.job.state).toBe('connecting');
     expect(JSON.parse(String(hoisted.job.pull_options)))
-      .toEqual({ since: '2026-01-01', excludeBoards: [] });
+      .toEqual({ since: '2026-01-01', excludeBoards: [], excludeRecordTypes: [] });
+  });
+
+  it.each(['start', 'recount'])('keeps ticket filters on an exclusions-only %s and preserves the certificate warning', async action => {
+    const filters = { since: '2026-06-01T12:30:00Z', excludeBoards: ['17'] };
+    hoisted.job.source_type = 'connectwise-psa-csv';
+    hoisted.job.pull_options = filters;
+    hoisted.job.pull_progress = reviewProgress({
+      feeds: requirePuller('connectwise-psa-csv').feeds,
+      trustServerCertificate: true, attemptId: 'old-check',
+    });
+    const excludeRecordTypes = ['assets'];
+    const request = action === 'start' ? { action, excludeRecordTypes } : { action, pullOptions: { excludeRecordTypes } };
+    expect(await (await post(request)).json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ ...filters, excludeRecordTypes });
+    expect(await (await post({ action: 'cancel' })).json()).toEqual({ state: 'cancelled' });
+    expect(JSON.parse(String(hoisted.job.pull_progress))).toMatchObject({ trustServerCertificate: true, attemptId: null });
+  });
+
+  it('allows explicit ticket filter resets without removing saved record exclusions', async () => {
+    hoisted.job.source_type = 'connectwise-psa-csv';
+    hoisted.job.pull_options = { since: '2026-06-01', excludeBoards: ['17'], excludeRecordTypes: ['assets'] };
+    const response = await post({ action: 'recount', pullOptions: { since: null, excludeBoards: [] } });
+    expect(response.status).toBe(200);
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: null, excludeBoards: [], excludeRecordTypes: ['assets'] });
+  });
+
+  it('does not overwrite a concurrent filter edit during recount', async () => {
+    hoisted.beforeUpdate.mockImplementationOnce(() => {
+      hoisted.job.pull_options = { since: '2026-08-01' };
+    });
+    const response = await post({ action: 'recount', excludeRecordTypes: ['assets'] });
+    expect((await response.json()).error).toBe('AMP_PULL_STATE_INVALID');
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
+  it('recounts a changed type selection and rejects broken dependencies', async () => {
+    hoisted.job.pull_progress = reviewProgress({ attemptId: 'old-check' });
+    const invalid = await post({ action: 'recount', pullOptions: { excludeRecordTypes: ['tickets'] } });
+    expect((await invalid.json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
+    const response = await post({ action: 'start', pullOptions: { since: '2026-06-01', excludeRecordTypes: ['assets'] } });
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.pull_options)).excludeRecordTypes).toEqual(['assets']);
+    expect(JSON.parse(String(hoisted.job.pull_progress))).toMatchObject({
+      phase: 'connecting', attemptId: null, feeds: JSON.parse(reviewProgress()).feeds,
+    });
+  });
+
+  it('refuses an upload carrying record options as a pull', async () => {
+    hoisted.job.source_origin = 'upload';
+    hoisted.job.pull_options = { excludeRecordTypes: ['assets'] };
+    expect((await (await post({ action: 'start' })).json()).error).toBe('AMP_PULL_STATE_INVALID');
   });
 
   it('refuses an option this source cannot apply', async () => {
@@ -199,6 +314,7 @@ describe('the job page\'s pull actions', () => {
     hoisted.job.pull_progress = JSON.stringify({
       phase: 'failed',
       feeds: [
+        ...JSON.parse(reviewProgress()).feeds.filter(({ feed }: { feed: string }) => !['Customers', 'TicketsView'].includes(feed)),
         { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' },
         { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 9, selected: 9, received: 4, parts: 2, state: 'pulling' },
       ],

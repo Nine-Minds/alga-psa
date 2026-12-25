@@ -308,25 +308,21 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
     >
        <CardHeader className="pb-3 shrink-0">
          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-           <BackNav>
-             {t('templateEditor.actions.back', {
-               defaultValue: 'Back to Invoice Layouts',
-             })}
-           </BackNav>
+           <BackNav href="/msp/billing?tab=invoice-templates" backTo="invoiceLayouts" />
            <h2 className="text-lg font-semibold">
              {isNewTemplate
                ? t('templateEditor.titles.create', {
-                 defaultValue: 'Create New Invoice Layout',
+                 defaultValue: 'Create new invoice layout',
                })
                : t('templateEditor.titles.edit', {
                  name: template?.name || templateId,
-                 defaultValue: 'Edit Layout: {{name}}',
+                 defaultValue: 'Edit layout: {{name}}',
                })}
            </h2>
            <div className="flex min-w-[260px] flex-1 items-center gap-2">
              <label htmlFor="templateName" className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]">
                {t('templateEditor.fields.templateName', {
-                 defaultValue: 'Template Name',
+                 defaultValue: 'Template name',
                })}
              </label>
              <Input
@@ -353,8 +349,8 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
              </Button>
              <Button id="save-template-button" onClick={handleSave} disabled={isLoading}>
                {isLoading
-                 ? t('templateEditor.actions.saving', { defaultValue: 'Saving...' })
-                 : t('templateEditor.actions.save', { defaultValue: 'Save Template' })}
+                 ? t('common:actions.saving')
+                 : t('templateEditor.actions.save', { defaultValue: 'Save template' })}
              </Button>
            </div>
          </div>

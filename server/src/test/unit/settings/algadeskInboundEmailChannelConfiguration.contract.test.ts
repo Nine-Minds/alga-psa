@@ -10,11 +10,11 @@ describe('AlgaDesk inbound email channel configuration contract', () => {
     const configSource = fs.readFileSync(configPath, 'utf8');
     const actionsSource = fs.readFileSync(providerActionsPath, 'utf8');
 
-    expect(configSource).toContain('Email Provider Configuration');
+    expect(configSource).toContain('Email provider configuration');
     expect(configSource).toContain('GmailProviderForm');
     expect(configSource).toContain('MicrosoftProviderForm');
     expect(configSource).toContain('ImapProviderForm');
-    expect(configSource).toContain('Add Email Provider');
+    expect(configSource).toContain('Add email provider');
 
     expect(actionsSource).toContain('provider_type: data.providerType');
     expect(actionsSource).toContain('mailbox: data.mailbox');

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
 import { StorageProviderFactory } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import {
   validateShareToken,
   verifySharePassword,
@@ -144,7 +145,8 @@ export async function GET(
       .where({ file_id: share.file_id, is_deleted: false })
       .first();
 
-    if (!fileRecord) {
+    // An export or migration file is never shared, whatever document names it.
+    if (!fileRecord || isProductArtifact(fileRecord)) {
       await logShareAccess(
         share.share_id,
         share.tenant,

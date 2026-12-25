@@ -230,7 +230,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
         const result = await syncNinjaOneOrganizations();
         if (result.success) {
           setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.orgSyncSuccess', {
-            defaultValue: 'Organization sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}',
+            defaultValue: 'Organization sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}',
             processed: result.items_processed,
             created: result.items_created,
             updated: result.items_updated,
@@ -258,7 +258,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
         const result = await triggerNinjaOneFullSync();
         if (result.success) {
           setSuccessMessage(t('integrations.rmm.ninjaOne.toasts.deviceSyncSuccess', {
-            defaultValue: 'Device sync completed. Processed: {{processed}}, Created: {{created}}, Updated: {{updated}}',
+            defaultValue: 'Device sync completed. Processed: {{processed}}, created: {{created}}, updated: {{updated}}',
             processed: result.items_processed,
             created: result.items_created,
             updated: result.items_updated,
@@ -370,7 +370,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
     <>
       {(isLoading || isLoadingCredentials) && (
         <SettingsTabSkeleton
-          title={t('integrations.rmm.ninjaOne.card.title', { defaultValue: 'NinjaOne RMM Integration' })}
+          title={t('integrations.rmm.ninjaOne.card.title', { defaultValue: 'NinjaOne RMM integration' })}
           description={t('integrations.rmm.ninjaOne.card.skeletonDescription', { defaultValue: 'Loading NinjaOne integration...' })}
           showForm
           showDropdowns
@@ -380,7 +380,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
       {!(isLoading || isLoadingCredentials) && (
       <Card id="ninjaone-integration-settings-card">
         <CardHeader>
-          <CardTitle>{t('integrations.rmm.ninjaOne.card.title', { defaultValue: 'NinjaOne RMM Integration' })}</CardTitle>
+          <CardTitle>{t('integrations.rmm.ninjaOne.card.title', { defaultValue: 'NinjaOne RMM integration' })}</CardTitle>
           <CardDescription>
             {t('integrations.rmm.ninjaOne.card.description', { defaultValue: 'Connect your NinjaOne account to synchronize devices, receive alerts, and enable remote access capabilities.' })}
           </CardDescription>
@@ -410,7 +410,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                   <Info className="mt-0.5 h-5 w-5 text-primary-600 flex-shrink-0" />
                   <div className="space-y-2">
                     <p className="text-sm font-medium text-primary-800">
-                      {t('integrations.rmm.ninjaOne.setup.title', { defaultValue: 'Setup Instructions' })}
+                      {t('integrations.rmm.ninjaOne.setup.title', { defaultValue: 'Setup instructions' })}
                     </p>
                     <ol className="list-decimal list-inside space-y-1 text-sm text-primary-800">
                       <li>{t('integrations.rmm.ninjaOne.setup.steps.login', { defaultValue: 'Log into your NinjaOne dashboard' })}</li>
@@ -459,7 +459,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
               {/* Credentials Input */}
               <div className="space-y-3">
                 <p className="text-sm font-medium text-foreground">
-                  {t('integrations.rmm.ninjaOne.credentials.title', { defaultValue: 'API Credentials' })}
+                  {t('integrations.rmm.ninjaOne.credentials.title', { defaultValue: 'API credentials' })}
                 </p>
                 {credentialsStatus.hasCredentials && (
                   <Alert variant="success" showIcon={false}>
@@ -485,7 +485,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                     <Input
                       id="ninjaone-client-id"
                       type="text"
-                      placeholder={t('integrations.rmm.ninjaOne.credentials.clientIdPlaceholder', { defaultValue: 'Enter your NinjaOne Client ID' })}
+                      placeholder={t('integrations.rmm.ninjaOne.credentials.clientIdPlaceholder', { defaultValue: 'Enter your NinjaOne client ID' })}
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
                       className="mt-1"
@@ -493,7 +493,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                   </div>
                   <div>
                     <label className="text-sm text-muted-foreground" htmlFor="ninjaone-client-secret">
-                      {t('integrations.rmm.ninjaOne.credentials.clientSecretLabel', { defaultValue: 'Client Secret' })}
+                      {t('integrations.rmm.ninjaOne.credentials.clientSecretLabel', { defaultValue: 'Client secret' })}
                     </label>
                     <div className="relative mt-1">
                       <Input
@@ -501,7 +501,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                         type={showSecret ? 'text' : 'password'}
                         placeholder={credentialsStatus.hasCredentials
                           ? t('integrations.rmm.ninjaOne.credentials.clientSecretUpdatePlaceholder', { defaultValue: 'Enter new secret to update' })
-                          : t('integrations.rmm.ninjaOne.credentials.clientSecretPlaceholder', { defaultValue: 'Enter your NinjaOne Client Secret' })}
+                          : t('integrations.rmm.ninjaOne.credentials.clientSecretPlaceholder', { defaultValue: 'Enter your NinjaOne client secret' })}
                         value={clientSecret}
                         onChange={(e) => setClientSecret(e.target.value)}
                         className="pr-10"
@@ -528,12 +528,12 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                     {isSavingCredentials ? (
                       <>
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        {t('integrations.rmm.ninjaOne.credentials.saving', { defaultValue: 'Saving...' })}
+                        {t('common:actions.saving')}
                       </>
                     ) : (
                       <>
                         <Save className="mr-2 h-4 w-4" />
-                        {t('integrations.rmm.ninjaOne.credentials.save', { defaultValue: 'Save Credentials' })}
+                        {t('integrations.rmm.ninjaOne.credentials.save', { defaultValue: 'Save credentials' })}
                       </>
                     )}
                   </Button>
@@ -578,7 +578,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                 >
                   {isRefreshing
                     ? t('integrations.rmm.ninjaOne.actions.refreshing', { defaultValue: 'Refreshing...' })
-                    : t('integrations.rmm.ninjaOne.actions.refreshStatus', { defaultValue: 'Refresh Status' })}
+                    : t('integrations.rmm.ninjaOne.actions.refreshStatus', { defaultValue: 'Refresh status' })}
                 </Button>
                 <Button
                   id="ninjaone-sync-orgs"
@@ -594,7 +594,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                   ) : (
                     <>
                       <RefreshCw className="mr-2 h-4 w-4" />
-                      {t('integrations.rmm.ninjaOne.actions.syncOrganizations', { defaultValue: 'Sync Organizations' })}
+                      {t('integrations.rmm.ninjaOne.actions.syncOrganizations', { defaultValue: 'Sync organizations' })}
                     </>
                   )}
                 </Button>
@@ -607,12 +607,12 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                   {isSyncingDevices ? (
                     <>
                       <Monitor className="mr-2 h-4 w-4 animate-spin" />
-                      {t('integrations.rmm.ninjaOne.actions.syncingDevices', { defaultValue: 'Syncing Devices...' })}
+                      {t('integrations.rmm.ninjaOne.actions.syncingDevices', { defaultValue: 'Syncing devices...' })}
                     </>
                   ) : (
                     <>
                       <Monitor className="mr-2 h-4 w-4" />
-                      {t('integrations.rmm.ninjaOne.actions.syncDevices', { defaultValue: 'Sync Devices' })}
+                      {t('integrations.rmm.ninjaOne.actions.syncDevices', { defaultValue: 'Sync devices' })}
                     </>
                   )}
                 </Button>

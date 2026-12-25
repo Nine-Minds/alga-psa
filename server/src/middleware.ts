@@ -13,6 +13,10 @@ import {
   PUBLIC_QUOTE_PAGE_PATTERN,
   PUBLIC_QUOTE_PDF_PATTERN,
 } from './lib/quote/publicQuotePaths';
+import {
+  PUBLIC_ACCEPTANCE_DECISION_PATTERN,
+  PUBLIC_ACCEPTANCE_PAGE_PATTERN,
+} from './lib/acceptance/publicAcceptancePaths';
 import { CAPABILITY_PROBE_PATHS } from './lib/capability/probePaths';
 import { resolveHostSurface } from './lib/portal-domains/hostSurface';
 import { portalDomainServes, surfaceForPath, type PortalDomainSurface } from '@alga-psa/shared/core/portalDomainSurface';
@@ -100,6 +104,22 @@ export function applyPublicQuoteReviewHeaders<T extends { headers: Headers }>(re
   return response;
 }
 
+/**
+ * Public, session-less checkout acceptance (S33); shapes live in lib/acceptance/publicAcceptancePaths.
+ * Authorization is the token itself, re-verified in the page / decision route.
+ */
+export function isPublicAcceptancePagePath(pathname: string): boolean {
+  return PUBLIC_ACCEPTANCE_PAGE_PATTERN.test(pathname);
+}
+
+export function isPublicAcceptanceDecisionPath(pathname: string): boolean {
+  return PUBLIC_ACCEPTANCE_DECISION_PATTERN.test(pathname);
+}
+
+export function isPublicAcceptancePath(pathname: string): boolean {
+  return isPublicAcceptancePagePath(pathname) || isPublicAcceptanceDecisionPath(pathname);
+}
+
 export interface ClientPortalThemeRequestContext {
   isClientPortal: boolean;
   portalDomain?: string;
@@ -164,6 +184,7 @@ const apiKeySkipPaths = [
   '/api/teams/message-extension/',
   '/api/teams/webhooks/',  // Microsoft Graph change notifications; authenticated via clientState secret in the route
   '/api/telephony/webhooks/',  // Microsoft Graph callRecords notifications; authenticated via clientState secret in the route
+  '/api/telephony/zoom-phone/',  // Zoom verifies the signed timestamp and raw body in the route
   '/api/telephony/3cx/',  // 3CX CRM template calls; authenticated via per-tenant Bearer ApiKey verified in the route
   '/api/telephony/yeastar/',  // Yeastar Webhook Event Push; authenticated via the X-Signature HMAC verified in the route
   '/api/teams/package/download',
@@ -190,6 +211,10 @@ const apiKeySkipPaths = [
   '/api/integrations/qbo/callback',
   // Entra integration API routes use session auth via requireEntraAccess
   '/api/integrations/entra/',
+  // Marketplace integration & billing issue queue API routes use session auth via
+  // requireMarketplaceIntegrationAccess / requireMarketplaceBillingAccess
+  '/api/integrations/marketplace/',
+  '/api/billing/marketplace/',
   // AI chat endpoints are session-authenticated (MSP UI)
   '/api/chat/',
   // Smart ticket search stream (MSP Tickets page): session-authenticated in-route
@@ -287,10 +312,14 @@ const exactApiKeySkipPaths = [
 
 export function shouldSkipApiKeyAuth(pathname: string): boolean {
   return pathname === '/api/ticket-comment-attachments/download' ||
+    // The audio handler checks the MSP session and interaction/document access.
+    /^\/api\/telephony\/call-recordings\/[^/]+$/.test(pathname) ||
     // Public quote PDF: authorized by the path token, resolved in the route handler.
     isPublicQuotePdfPath(pathname) ||
     // Public quote decision (POST): the token is re-verified inside the decision transaction.
     isPublicQuoteDecisionPath(pathname) ||
+    // Public checkout acceptance decision (POST): the token is re-verified inside the decision transaction.
+    isPublicAcceptanceDecisionPath(pathname) ||
     // Client portal document handlers authenticate the portal session and run
     // the shared tenant/client visibility resolver before serving content.
     /^\/api\/client-portal\/documents\/[^/]+\/(?:file|export)$/.test(pathname) ||
@@ -488,7 +517,7 @@ const _middleware = auth(async (request) => {
   // Handle CORS preflight requests early
   if (request.method === 'OPTIONS') {
     // Token routes are same-origin only: no permissive CORS, not even on preflight.
-    if (isPublicQuoteReviewPath(pathname)) {
+    if (isPublicQuoteReviewPath(pathname) || isPublicAcceptancePath(pathname)) {
       return applyPublicQuoteReviewHeaders(new NextResponse(null, { status: 204 }));
     }
     return corsPreflightResponse(origin);
@@ -595,7 +624,7 @@ const _middleware = auth(async (request) => {
     response.headers.set('x-pathname', pathname);
   }
 
-  if (isPublicQuoteReviewPath(pathname)) {
+  if (isPublicQuoteReviewPath(pathname) || isPublicAcceptancePath(pathname)) {
     applyPublicQuoteReviewHeaders(response);
   }
 
@@ -618,7 +647,8 @@ const _middleware = auth(async (request) => {
     }
 
     if (shouldSkipApiKeyAuth(pathname)) {
-      return isPublicQuotePdfPath(pathname) ? response : applyCorsHeaders(response, origin);
+      // Token routes are same-origin only: no permissive CORS headers.
+      return isPublicQuotePdfPath(pathname) || isPublicAcceptanceDecisionPath(pathname) ? response : applyCorsHeaders(response, origin);
     }
 
     // For API routes that need authentication, check for API key presence only;
@@ -638,7 +668,7 @@ const _middleware = auth(async (request) => {
   const isAuthPage = pathname.startsWith('/auth/');
 
   // Public Stripe Checkout return page verifies its opaque session context itself.
-  if (isPublicQuotePagePath(pathname)) {
+  if (isPublicQuotePagePath(pathname) || isPublicAcceptancePagePath(pathname)) {
     // Same-origin only: never the permissive CORS headers on a bearer-token page.
     return response;
   }

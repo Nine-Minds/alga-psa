@@ -74,6 +74,7 @@ import { calculateItilPriority, ItilLabels } from '@alga-psa/tickets/lib/itilUti
 import type { IBoard, IPriority, ITicketCategory, ITicketStatus, IUser } from '@alga-psa/types';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
 import { TemplateTokenInput } from '@alga-psa/ui/components/TemplateTokenInput';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   buildTicketRoutingExecutionConfig,
   getServiceRequestDraftLifecycleLabel,
@@ -923,86 +924,84 @@ export default function ServiceRequestDefinitionEditorPage() {
 
   return (
     <div className="p-6 space-y-4">
-      <div>
-        <div className="mb-3">
-          <BackNav href="/msp/service-requests">{t('editor.backNav')}</BackNav>
-        </div>
-        <h1 className="text-2xl font-semibold">{data.basics.name}</h1>
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('editor.currentState', { state: draftLifecycleLabel })}
-        </p>
-        <div className="mt-3 flex gap-2">
-          <Button
-            id="service-request-editor-save-draft"
-            variant="outline"
-            onClick={async () => {
-              if (data.lifecycleState === 'published') {
-                try {
-                  await saveServiceRequestDefinitionDraftAction(data.definitionId);
-                  toast.success(t('messages.success.draftSaved'));
-                } catch (error) {
-                  console.error('Failed to create draft', error);
-                  toast.error(t('messages.error.saveDraftFailed'));
-                }
-                return;
-              }
-              try {
-                await handleSaveAll();
-              } catch (error) {
-                console.error('Failed to save draft', error);
-                toast.error(t('messages.error.saveDraftFailed'));
-              }
-            }}
-          >
-            {data.lifecycleState === 'published' ? t('editor.createDraft') : t('editor.saveDraft')}
-          </Button>
-          <Button
-            id="service-request-editor-publish"
-            disabled={isPublishing}
-            onClick={async () => {
-              console.log('[publish] clicked', { definitionId: data.definitionId });
-              setIsPublishing(true);
-              try {
-                const preCheck = await validateServiceRequestDefinitionForPublishAction(data.definitionId);
-                const preCheckErrors = preCheck.errors ?? [];
-                console.log('[publish] pre-check result', preCheck);
-                setValidationErrors(preCheckErrors);
-                if (preCheckErrors.length > 0) {
-                  toast.error(
-                    t('messages.error.publishBlockedByValidation', { count: preCheckErrors.length })
-                  );
+      <PageHeader
+        back={<BackNav href="/msp/service-requests" backTo="serviceRequests" />}
+        title={data.basics.name}
+        subtitle={t('editor.currentState', { state: draftLifecycleLabel })}
+        actions={
+          <>
+            <Button
+              id="service-request-editor-delete"
+              variant="outline"
+              className="text-[rgb(var(--color-destructive))]"
+              onClick={() => setIsDeleteDialogOpen(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              {t('editor.delete')}
+            </Button>
+            <Button
+              id="service-request-editor-save-draft"
+              variant="outline"
+              onClick={async () => {
+                if (data.lifecycleState === 'published') {
+                  try {
+                    await saveServiceRequestDefinitionDraftAction(data.definitionId);
+                    toast.success(t('messages.success.draftSaved'));
+                  } catch (error) {
+                    console.error('Failed to create draft', error);
+                    toast.error(t('messages.error.saveDraftFailed'));
+                  }
                   return;
                 }
+                try {
+                  await handleSaveAll();
+                } catch (error) {
+                  console.error('Failed to save draft', error);
+                  toast.error(t('messages.error.saveDraftFailed'));
+                }
+              }}
+            >
+              {data.lifecycleState === 'published' ? t('editor.createDraft') : t('editor.saveDraft')}
+            </Button>
+            <Button
+              id="service-request-editor-publish"
+              disabled={isPublishing}
+              onClick={async () => {
+                console.log('[publish] clicked', { definitionId: data.definitionId });
+                setIsPublishing(true);
+                try {
+                  const preCheck = await validateServiceRequestDefinitionForPublishAction(data.definitionId);
+                  const preCheckErrors = preCheck.errors ?? [];
+                  console.log('[publish] pre-check result', preCheck);
+                  setValidationErrors(preCheckErrors);
+                  if (preCheckErrors.length > 0) {
+                    toast.error(
+                      t('messages.error.publishBlockedByValidation', { count: preCheckErrors.length })
+                    );
+                    return;
+                  }
 
-                const published = await publishServiceRequestDefinitionAction(data.definitionId);
-                console.log('[publish] server action returned', published);
-                toast.success(t('messages.success.definitionPublished'), { duration: 4000 });
-                await reloadDefinitionEditorState(data.definitionId, true);
-              } catch (error) {
-                console.error('[publish] failed', error);
-                const rawMessage = error instanceof Error ? error.message : '';
-                const friendlyMessage = rawMessage.startsWith('Publish validation failed:')
-                  ? t('messages.error.publishBlockedByValidation', { count: validationErrors.length || 1 })
-                  : rawMessage || t('messages.error.publishFailed');
-                toast.error(friendlyMessage, { duration: 5000 });
-              } finally {
-                setIsPublishing(false);
-              }
-            }}
-          >
-            {isPublishing ? t('editor.publishing') : t('editor.publish')}
-          </Button>
-          <Button
-            id="service-request-editor-delete"
-            variant="outline"
-            className="text-[rgb(var(--color-destructive))]"
-            onClick={() => setIsDeleteDialogOpen(true)}
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t('editor.delete')}
-          </Button>
-        </div>
-      </div>
+                  const published = await publishServiceRequestDefinitionAction(data.definitionId);
+                  console.log('[publish] server action returned', published);
+                  toast.success(t('messages.success.definitionPublished'), { duration: 4000 });
+                  await reloadDefinitionEditorState(data.definitionId, true);
+                } catch (error) {
+                  console.error('[publish] failed', error);
+                  const rawMessage = error instanceof Error ? error.message : '';
+                  const friendlyMessage = rawMessage.startsWith('Publish validation failed:')
+                    ? t('messages.error.publishBlockedByValidation', { count: validationErrors.length || 1 })
+                    : rawMessage || t('messages.error.publishFailed');
+                  toast.error(friendlyMessage, { duration: 5000 });
+                } finally {
+                  setIsPublishing(false);
+                }
+              }}
+            >
+              {isPublishing ? t('editor.publishing') : t('editor.publish')}
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

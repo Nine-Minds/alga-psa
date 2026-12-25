@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Det gick inte att läsa in artiklarna",
       "createError": "Det gick inte att skapa artikeln",
-      "userLoadError": "Det gick inte att läsa in användaren. Det går inte att redigera artiklar."
+      "userLoadError": "Det gick inte att läsa in användaren. Det går inte att redigera artiklar.",
+      "categoryLoadError": "Det gick inte att läsa in kategorier"
     },
     "newArticleTitle": "Ny artikel"
   },
@@ -135,17 +136,14 @@
   },
   "editor": {
     "header": {
-      "untitled": "Artikel utan titel",
-      "back": "Tillbaka"
+      "untitled": "Artikel utan titel"
     },
     "actions": {
       "submitForReview": "Skicka in för granskning",
       "publish": "Publicera",
       "archive": "Arkivera",
       "delete": "Radera permanent",
-      "saveMetadata": "Spara metadata",
-      "saving": "Sparar…",
-      "saveContent": "Spara"
+      "saveMetadata": "Spara metadata"
     },
     "feedback": {
       "permissionDenied": "Åtkomst nekad",
@@ -160,7 +158,10 @@
       "submitForReviewSuccess": "Artikeln har skickats in för granskning",
       "archiveSuccess": "Artikeln har arkiverats",
       "deleteError": "Det gick inte att radera artikeln",
-      "deleteSuccess": "Artikeln har raderats permanent"
+      "deleteSuccess": "Artikeln har raderats permanent",
+      "snapshotSyncFailed": "Synkroniseringen av ögonblicksbilden misslyckades",
+      "contentSaveSuccess": "Artikelns innehåll har sparats",
+      "contentSaveError": "Det gick inte att spara artikelns innehåll"
     },
     "dialogs": {
       "delete": {

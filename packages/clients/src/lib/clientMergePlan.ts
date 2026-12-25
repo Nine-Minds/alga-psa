@@ -505,6 +505,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   // contract assignments have just moved, so a row left behind would be released
   // from its draft and then never be eligible for any invoice again.
   { table: 'contract_recurring_unit_adjustments', label: 'recurring quantity true-up' },
+  { table: 'contract_recurring_unit_adjustment_segments', label: 'recurring quantity true-up segment' },
   // Prepaid hours carry no profile column, so the segment they were bought for
   // cannot be preserved; moving makes them spendable across the parent, which is
   // still better than stranding them on a client that will never file a ticket.
@@ -584,6 +585,13 @@ export const CLIENT_REFERENCE_COLUMNS_WITHOUT_FK: Array<{ table: string; column:
  * re-derive that half of these columns are not Alga clients at all.
  */
 export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: string }> = [
+  {
+    table: 'algapay_adjustments',
+    reason:
+      'S1 installs the adjustment ledger without a production writer. Accepted intent binds the '
+      + 'original invoice, billing profile and client. The slice that enables writes must also '
+      + 'define how client merge handles that immutable relationship.',
+  },
   {
     table: 'co_managed_seat_trials',
     reason:
@@ -690,6 +698,8 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY: ReadonlyArray<{
 }> = [
   { table: 'clients' },
   { table: 'client_billing_profiles' },
+  // The absorbed client's copy recipients stay with the billing profiles that came from it.
+  { table: 'client_invoice_copy_recipients' },
   { table: 'client_contracts' },
   { table: 'client_portal_visibility_groups' },
   { table: 'checkouts' },
@@ -734,6 +744,9 @@ export const PROFILE_HISTORY_TABLES: Array<{
   // and repeats the profile's client_id. The profile moves to the target, so the
   // row's client_id must follow it. One row per profile, so no key collision.
   { table: 'billing_profile_autopay', label: 'autopay authorization', editionOptional: true },
+  // AlgaPay payer authorization (S13) hangs off the profile (PK tenant + connection_id + billing_profile_id)
+  // and repeats the profile's client_id. Moving the profile re-stamps client_id to follow it.
+  { table: 'algapay_billing_profile_authorizations', label: 'AlgaPay autopay authorization' },
 ];
 
 export interface ClientForeignKeyRow {

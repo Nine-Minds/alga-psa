@@ -673,6 +673,28 @@ describeDb('Ticket bento data layer DB integration', () => {
     });
   });
 
+  it('hides the calls of every provider after the ticket moves to another client', async () => {
+    const ticket = await createTicket();
+    const interactionDate = '2026-07-01T14:00:00.000Z';
+    const note = await createInteraction(ticket, { title: 'Meeting note', interactionDate, duration: 5 });
+    const calls: Record<string, string> = {};
+    for (const provider of ['zoom-phone', 'teams-phone', '3cx', 'yeastar']) {
+      calls[provider] = await createInteraction(ticket, { title: `${provider} call`, interactionDate, duration: 5 });
+      await context.db('telephony_call_records').insert({
+        tenant: ticket.tenantId, provider, provider_call_id: uuidv4(), direction: 'inbound',
+        matched_client_id: ticket.clientId, interaction_id: calls[provider], ticket_id: ticket.ticketId,
+      });
+    }
+    const visible = async () =>
+      (await getTicketInteractions(ticket.ticketId, { limit: 10 })).map((row) => row.interactionId).sort();
+
+    expect(await visible()).toEqual([note, ...Object.values(calls)].sort());
+
+    const clientId = await createClient(context.db, context.tenantId, 'New ticket client');
+    await context.db('tickets').where({ tenant: context.tenantId, ticket_id: ticket.ticketId }).update({ client_id: clientId });
+    expect(await visible()).toEqual([note]);
+  });
+
   it('T007 sums billing minutes, respects invoiced state, and resolves active contract name', async () => {
     const ticket = await createTicket();
     await createTimeEntry(ticket, {

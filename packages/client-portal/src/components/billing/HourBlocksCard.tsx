@@ -72,7 +72,7 @@ export default function HourBlocksCard() {
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-gray-500">
-            {t('hourBlocks.title', 'Prepaid Hour Blocks')}
+            {t('hourBlocks.title', 'Prepaid hour blocks')}
           </p>
           {blocks.length === 0 ? (
             <Skeleton className="mt-2 h-8 w-3/4" />
@@ -86,7 +86,9 @@ export default function HourBlocksCard() {
                   <li key={block.block_id} className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                        {t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })}
+                        {block.service_name
+                          ? t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })
+                          : t('dashboard.prepaidHours', { defaultValue: 'Prepaid hours' })}
                       </span>
                       {block.expiring_soon_days != null ? (
                         <Badge variant="warning" size="sm" className="shrink-0">

@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Svalutazioni",
     "inventoryMargin": "Margine",
     "inventoryGhostUsage": "Utilizzo fantasma",
+    "inventoryValue": "Valore di magazzino",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Unità in prestito",
     "inventoryKits": "Kit",
@@ -76,7 +77,8 @@
       "usageTracking": "Monitoraggio utilizzo",
       "reports": "Report",
       "accountingExports": "Esportazioni contabili",
-      "payments": "Pagamenti"
+      "payments": "Pagamenti",
+      "marketplaceIssues": "Coda anomalie"
     },
     "schedule": "Programma",
     "technicianDispatch": "Smistamento tecnici",
@@ -109,6 +111,7 @@
     "ticketsTemplates": "Modelli di ticket",
     "assetsCustody": "Apparecchiature in custodia",
     "assetsLicenses": "Licenze",
+    "assetsCheckouts": "Assegnazioni",
     "ticketsCannedResponses": "Risposte predefinite",
     "ticketsCustomer": "Ticket dei clienti",
     "profile": "Profilo",
@@ -134,7 +137,9 @@
     "collapseSection": "Comprimi {{section}}",
     "expandSection": "Espandi {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Basato su"
+    "poweredBy": "Basato su",
+    "version": "Versione {{version}}",
+    "poweredByVersion": "Con tecnologia AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -163,7 +168,7 @@
       "timeEntry": "Inserimento ore",
       "billing": "Fatturazione",
       "secrets": "Segreti",
-      "importExport": "Importa/Esporta",
+      "importExport": "Importa/esporta",
       "email": "E-mail",
       "integrations": "Integrazioni",
       "extensions": "Estensioni",
@@ -270,12 +275,13 @@
       "openJobCenter": "Apri centro job"
     },
     "breadcrumb": {
-      "label": "Percorso di navigazione",
       "dashboard": "Dashboard",
       "home": "Pagina iniziale"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant attivo {{tenant}}"
+    "tenantId": {
+      "label": "ID tenant",
+      "copyAriaLabel": "Copia ID tenant",
+      "copied": "Copiato"
     },
     "themeToggle": {
       "ariaLabel": "Cambia tema",
@@ -288,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Chiedi all’IA informazioni su questo workflow",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick Ask per la guida sul workflow"
+      "shortcutHint": "Apri \"Domanda rapida\" per la guida sul workflow"
     },
     "stopwatch": {
       "untitled": "Senza titolo",
@@ -378,7 +384,8 @@
       "opportunity": "Nuova opportunità",
       "project": "Aggiungi nuovo progetto",
       "service": "Aggiungi nuovo servizio"
-    }
+    },
+    "contactFallbackName": "Contatto"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -491,7 +498,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annulla",
-      "save": "Salva",
       "create": "Crea"
     },
     "actions": {
@@ -835,7 +841,7 @@
     "boundary": {
       "disabledTitle": "Marketing non abilitato",
       "disabledDescription": "Il modulo marketing non è abilitato per questo account.",
-      "permissionTitle": "Nessun accesso a Marketing",
+      "permissionTitle": "Nessun accesso a marketing",
       "permissionDescription": "Non hai il permesso di visualizzare il marketing. Chiedi a un amministratore il permesso di lettura marketing.",
       "backToDashboard": "Vai alla dashboard"
     }
@@ -883,6 +889,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Chiamata",
+        "Email": "E-mail",
+        "Meeting": "Riunione",
+        "Note": "Nota",
+        "General": "Generale",
+        "Chat": "Chat",
+        "OnlineMeeting": "Riunione online",
+        "MarketingPostPublished": "Post di marketing pubblicato",
+        "MarketingEmailSent": "E-mail di marketing inviata",
+        "MarketingEmailOpened": "E-mail di marketing aperta",
+        "MarketingEmailClicked": "Clic su e-mail di marketing",
+        "MarketingFormSubmitted": "Modulo di marketing inviato"
+      },
       "title": "Chiamata in arrivo",
       "unknownCaller": "Chiamante sconosciuto",
       "noNumber": "Nessun ID chiamante",
@@ -950,10 +970,10 @@
       "assignedTo": "Assegnato a",
       "timeMinutes": "Tempo da registrare (minuti)",
       "timeFromCall": "Precompilato dalla chiamata. Imposta 0 per non registrare nulla.",
-      "save": "Salva",
       "saveAndClose": "Salva e chiudi",
       "saveFailed": "Non è stato possibile salvare la chiamata.",
       "ticketExists": "Il ticket {{number}} è salvato: premi Salva per completare il resto.",
+      "callNotLinked": "Il ticket è stato salvato. La chiamata non è collegata al ticket perché appartiene a un altro cliente.",
       "alreadyTicketed": "Questa chiamata ha già un ticket. Le tue note e il tempo verranno aggiunti a quello.",
       "signInRequired": "Accedi per registrare questa chiamata.",
       "noTicketPermission": "Non hai il permesso di creare ticket.",

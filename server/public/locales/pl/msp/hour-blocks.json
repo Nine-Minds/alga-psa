@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Pakiety godzin",
-    "description": "Jednorazowe przedpłacone pakiety godzin. Obejmują tylko czas, którego nie pokrywa żadna linia umowy. Pakiety wystawione przez linię umowy Przedpłacony pakiet są pobierane wyłącznie na podstawie czasu tej linii.",
+    "description": "Jednorazowe przedpłacone pakiety godzin. Obejmują tylko czas, którego nie pokrywa żadna linia umowy. Pakiety wystawione przez linię umowy przedpłacony pakiet są pobierane wyłącznie na podstawie czasu tej linii.",
     "availableBalance": "Dostępne: {{hours}} godz.",
     "noBlocks": "Brak pakietów godzin. Sprzedaj temu klientowi pakiet lub przyznaj godziny bezpłatnie.",
     "loadFailed": "Nie udało się załadować pakietów godzin. Spróbuj ponownie."
@@ -16,7 +16,6 @@
     "viewDetails": "Zobacz szczegóły",
     "openMenu": "Otwórz menu",
     "close": "Zamknij",
-    "submit": "Zapisz",
     "cancel": "Anuluj",
     "confirmVoid": "Unieważnij pakiet",
     "viewInvoice": "Zobacz fakturę"
@@ -31,7 +30,8 @@
     "expiration": "Wygaśnięcie",
     "source": "Źródło",
     "actions": "Działania",
-    "validFrom": "Obowiązuje od {{date}}"
+    "validFrom": "Obowiązuje od {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} godz."
   },
   "status": {
     "pending": "Oczekujący",
@@ -132,7 +132,8 @@
     "unknownUser": "System",
     "sourceContract": "Umowa: {{contract}}",
     "remainingValue": "Wartość pozostałych godzin: {{value}}",
-    "validFrom": "Obowiązuje od {{date}}"
+    "validFrom": "Obowiązuje od {{date}}",
+    "hours": "{{hours}} godz."
   },
   "expire": {
     "error": "Nie udało się wygasić pakietu godzin.",

@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Het u uitbreidingslogboeke nodig?",
-      "debugConsole": "Maak die ontfoutingskonsole van Service Proxy Demo oop"
+      "debugConsole": "Maak die ontfoutingskonsole van Service proxy demo oop"
     },
     "loading": {
       "extensions": "Uitbreidings word gelaai...",
@@ -39,10 +39,8 @@
     "heading": "Uitbreidingsinstellings",
     "notFound": "Uitbreiding nie gevind nie",
     "notFoundDescription": "Die uitbreiding wat u soek, bestaan nie, of u het nie toegang daartoe nie.",
-    "backToExtensions": "Terug na uitbreidings",
     "nameSuffix": "Instellings vir {{name}}",
     "resetToDefaults": "Stel terug na verstekwaardes",
-    "saveChanges": "Stoor wysigings",
     "confirmReset": "Is u seker u wil alle instellings na hul verstekwaardes terugstel?",
     "cardTitle": "Uitbreidingsinstellings",
     "cardDescription": "Stel hierdie uitbreiding op. Die instellings bepaal hoe die uitbreiding werk.",
@@ -73,12 +71,16 @@
       "refresh": "Verfris",
       "empty": "Geen skedules opgestel nie.",
       "lastStatus": " • laaste status: {{status}}",
-      "save": "Stoor",
       "cancel": "Kanselleer",
       "edit": "Wysig",
       "runNow": "Voer nou uit",
       "delete": "Skrap",
-      "confirmDelete": "Wil u hierdie skedule skrap?"
+      "confirmDelete": "Wil u hierdie skedule skrap?",
+      "statuses": {
+        "success": "Sukses",
+        "error": "Fout",
+        "skipped": "Oorgeslaan"
+      }
     },
     "secrets": {
       "title": "Geheime waardes",
@@ -89,7 +91,8 @@
       "valuePlaceholder": "Voer geheime waarde in",
       "storedHint": "’n Geheime waarde is reeds gestoor. Voer ’n nuwe waarde in om dit te vervang."
     },
-    "selectOption": "Kies ’n opsie"
+    "selectOption": "Kies ’n opsie",
+    "generalCategory": "Algemeen"
   },
   "communityEdition": {
     "listUnavailable": "Uitbreidings is nie in hierdie uitgawe beskikbaar nie.",
@@ -201,7 +204,9 @@
     "removeTitle": "Verwyder uitbreiding",
     "removeMessage": "Is u seker u wil hierdie uitbreiding verwyder? U kan hierdie aksie nie ongedaan maak nie.",
     "confirmRemove": "Verwyder",
-    "cancel": "Kanselleer"
+    "cancel": "Kanselleer",
+    "versionsLoadFailed": "Kon nie die weergawes laai nie.",
+    "loadDetailsFailed": "Kon nie die uitbreiding se besonderhede laai nie."
   },
   "detailsModal": {
     "description": "Beskrywing",
@@ -340,7 +345,6 @@
   "clientPortal": {
     "loadError": "Inligting oor die uitbreiding se uitvoeromgewing kon nie gelaai word nie.",
     "notFoundTitle": "Uitbreiding nie gevind nie.",
-    "backToDashboard": "Terug na die kontrolepaneel",
     "bundleUnavailableTitle": "Uitbreidingsbundel nie beskikbaar nie.",
     "bundleUnavailableDescription": "Die uitbreidingsbundel ontbreek of is nog nie opgelaai nie.",
     "runtimeDomainUnavailableTitle": "Die domein vir die uitbreiding se uitvoeromgewing is nie beskikbaar nie.",
@@ -377,12 +381,52 @@
     "reprovisionFailed": "Die domein kon nie weer opgestel word nie.",
     "manifestReadFailed": "Die manifeslêer kon nie gelees word nie.",
     "invalidBundleExtension": "Die lêernaam moet op “.tar.zst” eindig: {{filename}}",
-    "bundleTooLarge": "Hierdie bundel is {{size}} groot. Die huidige limiet is {{limit}} per bundel."
+    "bundleTooLarge": "Hierdie bundel is {{size}} groot. Die huidige limiet is {{limit}} per bundel.",
+    "loadSchedulesFailed": "Kon nie die uitbreiding se skedules laai nie."
   },
   "debug": {
     "scopeToOneInstall": "Beperk tot een installasie",
     "overrideTenantContext": "Vervang huurderkonteks",
-    "matchRequestId": "Filtreer volgens x-request-id / context.request_id"
+    "matchRequestId": "Filtreer volgens x-request-id / context.request_id",
+    "title": "Ontfoutkonsole vir uitbreidings",
+    "description": "Regstreekse stdout/stderr en gestruktureerde logboeke wat vanaf die uitvoeromgewing vir hierdie uitbreiding gestroom word. Gebruik die filters hieronder om volgens huurder, installasie of ’n spesifieke versoekvloei te beperk.",
+    "extensionId": "Uitbreidings-ID",
+    "installIdLabel": "Installasie-ID (opsioneel, filter aan kliëntkant)",
+    "tenantIdLabel": "Huurder-ID (opsioneel, administrateuroorheersing)",
+    "requestIdLabel": "Versoek-ID (opsioneel, filter aan kliëntkant)",
+    "stop": "Staak",
+    "clear": "Vee uit",
+    "empty": "Nog geen ontfoutgebeurtenisse nie. Begin die stroom en roep u uitbreiding op.",
+    "emptyHelp": "Maak seker dat die uitvoeromgewing se ontfoutstroom geaktiveer is en dat u uitbreiding foute via die verskafde log-API’s (alga.log) of stderr aanteken.",
+    "event": {
+      "truncated": "[afgekap]",
+      "request": "versoek:",
+      "tenant": "huurder:",
+      "install": "installasie:"
+    },
+    "help": {
+      "title": "Hoe om hierdie konsole te gebruik",
+      "runner": "Begin die uitvoeromgewing vir uitbreidings met die ontfoutstroom geaktiveer en die dienstoken gekonfigureer sodat `/api/ext-debug/stream` daarop kan inteken. As u hierbo ’n verbindingsfout sien, kontroleer of `RUNNER_BASE_URL` (of die gekonfigureerde eindpunt van die uitvoeromgewing) vanaf hierdie bediener bereikbaar is.",
+      "logging": "Gebruik die uitbreiding se loghulpfunksies (bv. `alga.log`) en moenie geheime druk nie. Logboeke verskyn in hierdie aansig wanneer dit toegelaat word.",
+      "requestFlow": "Om ’n spesifieke versoekvloei te volg, kopieer die versoek-ID (bv. `x-request-id` of `context.request_id`) na die versoek-ID-filter en begin die stroom weer.",
+      "scope": "Hierdie konsole wys slegs logboeke vir die oproeper se huurderkonteks, soos die bediener dit afdwing. Toegang oor huurders heen is nie vanuit hierdie koppelvlak moontlik nie."
+    },
+    "sseFallback": "Die SSE-verbinding het misluk. Skakel oor na peilingmodus. Klik op “Begin stroom” om met peiling voort te gaan.",
+    "openFailed": "Die ontfoutstroom kon nie oopgemaak word nie: {{error}}",
+    "sseUnavailable": "SSE nie beskikbaar nie - gebruik peiling",
+    "selectMode": "Kies verbindingsmodus",
+    "sseUnavailableOption": "SSE (nie beskikbaar nie)",
+    "polling": "Peiling",
+    "connecting": "Koppel tans…",
+    "startStream": "Begin stroom",
+    "showLogs": "logboeke",
+    "autoScroll": "outomatiese rol",
+    "status": {
+      "polling": "peil tans",
+      "connected": "gekoppel",
+      "connecting": "koppel tans",
+      "idle": "onaktief"
+    }
   },
   "permissions": {
     "categoryHeadings": {

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -112,7 +112,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
 
   const templateColumns: ColumnDefinition<IContract>[] = [
     {
-      title: t('templatesTab.columns.templateName', { defaultValue: 'Template Name' }),
+      title: t('templatesTab.columns.templateName', { defaultValue: 'Template name' }),
       dataIndex: 'contract_name',
     },
     {
@@ -187,8 +187,8 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -196,27 +196,27 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
             text={t('templatesTab.loading', { defaultValue: 'Loading templates...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
 
   if (error) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        </Box>
+        </div>
       </Card>
     );
   }
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="relative max-w-md w-full">
               <SearchInput
@@ -235,7 +235,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
                 className="inline-flex items-center gap-2"
               >
                 <Sparkles className="h-4 w-4" />
-                {t('templatesTab.actions.createTemplate', { defaultValue: 'Create Template' })}
+                {t('templatesTab.actions.createTemplate', { defaultValue: 'Create template' })}
               </Button>
             </div>
           </div>
@@ -262,7 +262,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
               rowClassName={() => 'cursor-pointer'}
             />
           )}
-        </Box>
+        </div>
       </Card>
       <TemplateWizard
         open={showTemplateWizard}

@@ -7,10 +7,6 @@
   "common": {
     "actions": {
       "view": "Bekyk",
-      "back": "Terug",
-      "save": "Stoor inskrywing",
-      "saveGeneric": "Stoor",
-      "saving": "Stoor tans…",
       "cancel": "Kanselleer",
       "reset": "Stel terug",
       "delete": "Skrap",
@@ -154,7 +150,8 @@
       "durationSameDay": "Die tydinskrywing moet op dieselfde dag eindig.",
       "endSameDay": "Die begin- en eindtyd moet op dieselfde dag val.",
       "invalidTimeRange": "Voer ’n geldige begin- en eindtyd in.",
-      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie."
+      "billableExceedsDuration": "Die faktureerbare tydsduur mag nie die totale tydsduur oorskry nie.",
+      "servicesLoadFailed": "Die dienste kon nie gelaai word nie. Maak dit toe en probeer weer."
     },
     "serviceSource": {
       "task": "Verstekdiens van die taak",
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Goedkeuring deur bestuurder teruggetrek",
-      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}"
+      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}",
+      "unknownError": "Onbekende fout",
+      "confirmNamed": "Is u seker u wil die goedkeuring van {{name}} se tydstaat terugtrek?",
+      "confirm": "Is u seker u wil die goedkeuring van hierdie tydstaat terugtrek?"
     },
     "bulk": {
       "actionBar": {
@@ -473,6 +473,7 @@
     "timeEntry": {
       "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "serviceRequired": "Kies ’n diens voordat u hierdie tydinskrywing stoor.",
+      "operationalNoBilling": "U tyd word sonder ’n diens of faktureringsbesonderhede aangeteken. Verfris en probeer weer.",
       "alreadyInvoiced": "Hierdie tydinskrywing is reeds gefaktureer en kan nie gewysig word nie.",
       "workItemTypeUnsupported": "Die gekose tipe werkitem word nie vir tydinskrywings ondersteun nie.",
       "bucketUpdateFailed": "Die urepoel se verbruik kon nie vir hierdie tydinskrywing bygewerk word nie. Verfris en probeer weer.",
@@ -602,5 +603,16 @@
     "reflectionLabel": "Tydstaatbestuur",
     "delegationDisabledPrefix": "Tydinskrywing namens ander gebruikers is tans gedeaktiveer. Aktiveer die funksievlag",
     "delegationDisabledSuffix": "om ander gebruikers se tydstate te wysig."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Die tydinskrywing kon nie gestoor word nie. Probeer weer.",
+    "deleteFailed": "Die tydinskrywing kon nie geskrap word nie. Probeer weer.",
+    "addTitle": "Voeg nuwe tydinskrywing vir {{name}} by",
+    "editTitle": "Wysig tydinskrywing vir {{name}}",
+    "viewTitle": "Wys tydinskrywing vir {{name}}",
+    "deleteConfirm": "Is u seker u wil hierdie tydinskrywing skrap?",
+    "discardTitle": "Verwerp wysigings",
+    "discardConfirm": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil dit verwerp?",
+    "discard": "Verwerp"
   }
 }

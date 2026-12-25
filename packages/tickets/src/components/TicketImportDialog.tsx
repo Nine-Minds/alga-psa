@@ -20,18 +20,15 @@ import { Upload, AlertTriangle, Check, Download, ChevronDown } from 'lucide-reac
 import { parseCSV } from '@alga-psa/core';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import {
-  getErrorMessage,
-  isActionMessageError,
-  isActionPermissionError,
-  type ActionMessageError,
-  type ActionPermissionError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
+import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
+import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
 import {
   generateTicketCSVTemplate,
   getTicketImportReferenceData,
-  importTickets,
 } from '../actions/ticketImportActions';
+import { MAX_TICKET_IMPORT_CREATED_NAMES, TICKET_RECORDS_IMPORT_FIELDS } from '../lib/recordsImport/fields';
+import { buildTicketImportFile, isTicketImportRowTooLarge } from '../lib/recordsImport/ticketImportFile';
 import {
   validateTicketImportData,
   processTicketRows,
@@ -46,7 +43,6 @@ import {
   ITicketImportRow,
   ITicketImportValidationResult,
   ITicketImportReferenceData,
-  ITicketImportResult,
   IUnmatchedEntityInfo,
   IUnmatchedContactCandidate,
   IUnmatchedContactInfo,
@@ -71,10 +67,6 @@ import {
   LARGE_TICKET_IMPORT_THRESHOLD,
 } from '@alga-psa/types';
 
-function isReturnedActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
-  return isActionMessageError(value) || isActionPermissionError(value);
-}
-
 // TICKET_IMPORT_FIELDS carries English display labels, so the mapping step
 // rendered them untranslated. Keys mirror TicketExportDialog's EXPORT_FIELDS,
 // which also puts the same two date columns under enteredAt/closedAt.
@@ -88,12 +80,12 @@ const FIELD_LABELS: Record<MappableTicketField, { labelKey: string; fallback: st
   subcategory: { labelKey: 'fields.subcategory', fallback: 'Subcategory' },
   client: { labelKey: 'fields.client', fallback: 'Client' },
   contact: { labelKey: 'fields.contact', fallback: 'Contact' },
-  assigned_to: { labelKey: 'fields.assignedTo', fallback: 'Assigned To' },
-  assigned_team: { labelKey: 'fields.assignedTeam', fallback: 'Assigned Team' },
-  due_date: { labelKey: 'fields.dueDate', fallback: 'Due Date' },
-  entered_at: { labelKey: 'fields.enteredAt', fallback: 'Entered At' },
-  closed_at: { labelKey: 'fields.closedAt', fallback: 'Closed At' },
-  is_closed: { labelKey: 'fields.isClosed', fallback: 'Is Closed' },
+  assigned_to: { labelKey: 'fields.assignedTo', fallback: 'Assigned to' },
+  assigned_team: { labelKey: 'fields.assignedTeam', fallback: 'Assigned team' },
+  due_date: { labelKey: 'fields.dueDate', fallback: 'Due date' },
+  entered_at: { labelKey: 'fields.enteredAt', fallback: 'Entered at' },
+  closed_at: { labelKey: 'fields.closedAt', fallback: 'Closed at' },
+  is_closed: { labelKey: 'fields.isClosed', fallback: 'Is closed' },
   tags: { labelKey: 'fields.tags', fallback: 'Tags' },
 };
 
@@ -102,6 +94,7 @@ interface TicketImportDialogProps {
   onClose: () => void;
   initialBoards: IBoard[];
   initialUsers?: IUser[];
+  /** The background import ended; the list behind the dialog is out of date. */
   onImportComplete: () => void;
 }
 
@@ -110,9 +103,7 @@ type ImportStep =
   | 'board_selection'
   | 'mapping'
   | 'preview'
-  | 'resolve_data'
-  | 'importing'
-  | 'complete';
+  | 'resolve_data';
 
 const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   isOpen,
@@ -124,6 +115,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   const { t } = useTranslation('features/tickets');
   // Row counts followed the browser's grouping separators, not the app's.
   const { formatNumber } = useFormatters();
+  const run = useRecordsImport('tickets', { isOpen, onFinished: onImportComplete });
   // Core state
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
@@ -132,7 +124,6 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [columnMappings, setColumnMappings] = useState<ICSVTicketColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ITicketImportValidationResult[]>([]);
-  const [importResult, setImportResult] = useState<ITicketImportResult | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -187,6 +178,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // Import options
   const [importOptions, setImportOptions] = useState({ skipInvalidRows: false });
   const [importConfirmed, setImportConfirmed] = useState(false);
+  const [repeatConfirmed, setRepeatConfirmed] = useState(false);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -205,6 +197,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
 
     setFile(uploadedFile);
     setErrors([]);
+    setRepeatConfirmed(false);
     setIsProcessing(true);
 
     try {
@@ -337,7 +330,12 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       setReferenceData(refData);
 
       // Validate
-      const validation = await validateTicketImportData(rows, refData, defaultBoardId);
+      const validation = validateTicketImportData(rows, refData, defaultBoardId);
+      for (const result of validation.validationResults) {
+        if (!isTicketImportRowTooLarge(result.data)) continue;
+        result.isValid = false;
+        result.errors.push(t('importDialog.errors.rowTooLarge', { defaultValue: 'This row is too long to import. Shorten its description.' }));
+      }
       setValidationResults(validation.validationResults);
 
       setUnmatchedClients(validation.unmatchedClients);
@@ -351,9 +349,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         results: typeof validation.validationResults
       ): IUnmatchedEntityInfo[] => {
         const infoMap = new Map<string, IUnmatchedEntityInfo>();
+        const unmatched = new Set(unmatchedNames.map(name => name.toLowerCase()));
         results.forEach(result => {
           const value = fieldExtractor(result.data)?.trim();
-          if (value && unmatchedNames.some(n => n.toLowerCase() === value.toLowerCase())) {
+          if (value && unmatched.has(value.toLowerCase())) {
             const key = value.toLowerCase();
             if (!infoMap.has(key)) {
               infoMap.set(key, { name: value, ticketCount: 0, ticketTitles: [] });
@@ -416,11 +415,14 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       setUnmatchedTeamInfo(buildEntityInfo(validation.unmatchedTeams, r => r.assigned_team, validation.validationResults));
 
       // Initialize resolutions — preserve existing user picks for items still unmatched,
-      // only add defaults for newly-discovered unmatched items.
+      // only add defaults for newly-discovered unmatched items. "Create new" is the default
+      // only for a user who may create that kind of record.
+      const { canCreate } = refData;
       setClientResolutions(prev => {
         const existing = new Map(prev.map(r => [r.originalClientName.toLowerCase(), r]));
+        const action: ClientResolutionAction = canCreate.clients ? 'create' : 'map_to_existing';
         return validation.unmatchedClients.map(name =>
-          existing.get(name.toLowerCase()) || { originalClientName: name, action: 'create' as ClientResolutionAction }
+          existing.get(name.toLowerCase()) || { originalClientName: name, action }
         );
       });
       setAgentResolutions(prev => {
@@ -442,14 +444,15 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               : undefined;
             return { ...prev, boardId: defaultBoardId, mappedStatusId };
           }
-          return { originalStatusName: name, boardId: defaultBoardId, action: 'create' as TicketStatusResolutionAction };
+          const action: TicketStatusResolutionAction = canCreate.ticketSettings ? 'create' : 'use_default';
+          return { originalStatusName: name, boardId: defaultBoardId, action };
         });
       });
       setPriorityResolutions(prev => {
         const existing = new Map(prev.map(r => [r.originalPriorityName.toLowerCase(), r]));
         // ITIL boards don't allow creating custom priorities
         const boardInfo = refData.boards.find(b => b.board_id === defaultBoardId);
-        const defaultPrioAction: PriorityResolutionAction = (boardInfo as { priority_type?: string } | undefined)?.priority_type === 'itil' ? 'use_default' : 'create';
+        const defaultPrioAction: PriorityResolutionAction = !canCreate.priorities || (boardInfo as { priority_type?: string } | undefined)?.priority_type === 'itil' ? 'use_default' : 'create';
         return validation.unmatchedPriorities.map(name => {
           const prev = existing.get(name.toLowerCase());
           if (prev) {
@@ -468,7 +471,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         // R2: nothing is created on a board that uses the standard ITIL categories.
         const categoryBoardInfo = refData.boards.find(b => b.board_id === defaultBoardId);
         const defaultCategoryAction: CategoryResolutionAction =
-          (categoryBoardInfo as { category_type?: string } | undefined)?.category_type === 'itil' ? 'skip' : 'create';
+          !canCreate.ticketSettings || categoryBoardInfo?.category_type === 'itil' ? 'skip' : 'create';
         return validation.unmatchedCategories.map(name => {
           const prev = existing.get(name.toLowerCase());
           if (prev) {
@@ -488,7 +491,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             resolutionKey: contact.resolutionKey,
             originalContactName: contact.contactName,
             originalClientName: contact.clientName,
-            action: 'create' as ContactResolutionAction,
+            action: (canCreate.contacts ? 'create' : 'skip') as ContactResolutionAction,
           }
         );
       });
@@ -574,15 +577,39 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // Import
   // -------------------------------------------------------------------------
 
+  const resetSteps = useCallback(() => {
+    setStep('upload');
+    setFile(null);
+    setPreviewData(null);
+    setFullCSVData(null);
+    setColumnMappings([]);
+    setValidationResults([]);
+    setMappedRows([]);
+    setReferenceData(null);
+    setClientResolutions([]);
+    setAgentResolutions([]);
+    setStatusResolutions([]);
+    setPriorityResolutions([]);
+    setCategoryResolutions([]);
+    setContactResolutions([]);
+    setTeamResolutions([]);
+    setDateFormatResolutions([]);
+    setErrors([]);
+    setImportOptions({ skipInvalidRows: false });
+    setImportConfirmed(false);
+    setRepeatConfirmed(false);
+    setRowsTruncated(null);
+    setCurrentPage(1);
+  }, []);
+
   const handleImport = useCallback(async () => {
-    if (isProcessing || !referenceData || mappedRows.length === 0) return;
+    if (isProcessing || !file || !referenceData || mappedRows.length === 0) return;
 
     setIsProcessing(true);
-    setStep('importing');
     setErrors([]);
 
     try {
-      const { tickets: processed, preImportSkipped } = processTicketRows(
+      const { tickets } = processTicketRows(
         mappedRows,
         referenceData,
         defaultBoardId,
@@ -596,40 +623,27 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         dateFormatResolutions,
         importOptions.skipInvalidRows
       );
-
-      const result = await importTickets(
-        processed, statusResolutions, clientResolutions, contactResolutions,
-        priorityResolutions, categoryResolutions, defaultBoardId
+      const invalidRows = new Set(validationResults.filter(r => !r.isValid).map(r => r.rowNumber));
+      const { rows, rowNumbers, create } = buildTicketImportFile(
+        tickets.filter(ticket => !invalidRows.has(ticket.rowNumber)), mappedRows, clientResolutions
       );
-      if (isReturnedActionError(result)) {
-        setErrors([getErrorMessage(result)]);
-        setStep('preview');
-        return;
-      }
-      setImportResult({
-        ...result,
-        ticketsSkipped: result.ticketsSkipped + preImportSkipped,
-      });
-      setStep('complete');
-    } catch (error) {
-      setErrors([error instanceof Error ? error.message : t('importDialog.errors.importTickets', { defaultValue: 'Error importing tickets' })]);
-      setStep('preview');
+      const started = await run.start(
+        serializeRecordsImportFile(TICKET_RECORDS_IMPORT_FIELDS, rows, rowNumbers), file.name, 'skip', { boardId: defaultBoardId, create }
+      );
+      // The import has its file now; "Import another file" must not offer this one again.
+      if (started) resetSteps();
     } finally {
       setIsProcessing(false);
     }
-  }, [isProcessing, referenceData, mappedRows, defaultBoardId, clientResolutions, agentResolutions, statusResolutions, priorityResolutions, categoryResolutions, contactResolutions, teamResolutions, dateFormatResolutions, importOptions.skipInvalidRows, t]);
+  }, [isProcessing, file, referenceData, mappedRows, defaultBoardId, clientResolutions, agentResolutions, statusResolutions, priorityResolutions, categoryResolutions, contactResolutions, teamResolutions, dateFormatResolutions, importOptions.skipInvalidRows, validationResults, run, resetSteps]);
 
   // -------------------------------------------------------------------------
   // Close
   // -------------------------------------------------------------------------
 
   const handleClose = useCallback(() => {
-    if (isProcessing) return;
-    if (step === 'complete') {
-      onImportComplete();
-    }
-    onClose();
-  }, [isProcessing, step, onImportComplete, onClose]);
+    if (!isProcessing && !run.upload) onClose();
+  }, [isProcessing, run.upload, onClose]);
 
   // -------------------------------------------------------------------------
   // Computed values
@@ -642,20 +656,33 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
 
   const totalTickets = importOptions.skipInvalidRows ? validCount : validationResults.length;
   const requiresConfirmation = totalTickets >= LARGE_TICKET_IMPORT_THRESHOLD;
-  const canProceedWithImport = !requiresConfirmation || importConfirmed;
 
   // (individual hasIncomplete* removed — consolidated into hasIncompleteMappings below)
 
-  // Count how many tickets will be skipped due to client skip resolutions
-  const skippedDueToClients = useMemo(() => {
+  // Count how many tickets will be skipped due to client skip resolutions, and how many are left to import
+  const { skippedDueToClients, ticketsToSend } = useMemo(() => {
     const skippedClientNames = new Set(
       clientResolutions.filter(r => r.action === 'skip').map(r => r.originalClientName.toLowerCase())
     );
-    if (skippedClientNames.size === 0) return 0;
-    return validationResults.filter(r =>
-      r.data.client?.trim() && skippedClientNames.has(r.data.client.trim().toLowerCase())
-    ).length;
+    const isSkipped = (r: ITicketImportValidationResult) =>
+      skippedClientNames.has(r.data.client?.trim().toLowerCase() ?? '');
+    return {
+      skippedDueToClients: validationResults.filter(isSkipped).length,
+      ticketsToSend: validationResults.filter(r => r.isValid && !isSkipped(r)).length,
+    };
   }, [clientResolutions, validationResults]);
+
+  // Tickets have nothing to recognise a repeated one by, so the import creates them again. Ask first when this looks
+  // like the file the user imported last.
+  const looksRepeated = Boolean(run.previous && run.previous.created > 0 && run.previous.total === ticketsToSend
+    && file && run.previous.fileName.replace(/\.csv$/i, '') === file.name.replace(/\.csv$/i, ''));
+
+  // The import accepts a limited number of new names of each kind, so a wrongly mapped column cannot flood the settings.
+  const hasTooManyNewNames = [statusResolutions, priorityResolutions, categoryResolutions].some(resolutions =>
+    (resolutions as Array<{ action: string }>).filter(r => r.action === 'create').length > MAX_TICKET_IMPORT_CREATED_NAMES);
+
+  const canProceedWithImport = (!requiresConfirmation || importConfirmed) && (!looksRepeated || repeatConfirmed)
+    && !hasTooManyNewNames && ticketsToSend > 0 && !isProcessing;
 
   // Check if the selected board uses ITIL priorities (disables "Create new" for priorities)
   const isItilBoard = useMemo(() => {
@@ -680,9 +707,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // R2: a board with the standard ITIL categories owns exactly its copy of the standard set, so
   // an unmatched category there is mapped or skipped, never created.
   const isItilCategoryBoard = useMemo(() => {
-    const board = initialBoards.find(b => b.board_id === defaultBoardId);
-    return (board as { category_type?: string } | undefined)?.category_type === 'itil';
-  }, [initialBoards, defaultBoardId]);
+    const board = referenceData?.boards.find(b => b.board_id === defaultBoardId)
+      ?? initialBoards.find(b => b.board_id === defaultBoardId);
+    return (board as { category_type?: string | null } | undefined)?.category_type === 'itil';
+  }, [referenceData?.boards, initialBoards, defaultBoardId]);
 
   // Board categories for category resolution. A category with no board belongs to no board (R2).
   const boardCategories = useMemo(() => {
@@ -697,8 +725,8 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       .map(b => ({
         value: b.board_id!,
         label: b.is_default
-          ? t('importDialog.boardOptionDefault', { defaultValue: '{{board}} (default)', board: b.board_name || t('importDialog.unnamedBoard', { defaultValue: 'Unnamed Board' }) })
-          : (b.board_name || t('importDialog.unnamedBoard', { defaultValue: 'Unnamed Board' })),
+          ? t('importDialog.boardOptionDefault', { defaultValue: '{{board}} (default)', board: b.board_name || t('importDialog.unnamedBoard', { defaultValue: 'Unnamed board' }) })
+          : (b.board_name || t('importDialog.unnamedBoard', { defaultValue: 'Unnamed board' })),
       }));
   }, [initialBoards, t]);
 
@@ -802,8 +830,8 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
 
   // Next step label for preview
   const nextStepLabel = useMemo(() => {
-    if (hasAnyUnmatched) return t('importDialog.resolveUnmatchedData', { defaultValue: 'Resolve Unmatched Data' });
-    return t('importDialog.importTickets', { defaultValue: 'Import {{count}} Tickets', count: totalTickets });
+    if (hasAnyUnmatched) return t('importDialog.resolveUnmatchedData', { defaultValue: 'Resolve unmatched data' });
+    return t('importDialog.importTickets', { defaultValue: 'Import {{count}} tickets', count: totalTickets });
   }, [hasAnyUnmatched, totalTickets, t]);
 
   // Check for incomplete mappings across all resolution types
@@ -827,7 +855,37 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // Render
   // -------------------------------------------------------------------------
 
+  const canCreate = referenceData?.canCreate;
+  const createNotPermittedBadge = (
+    <Badge variant="warning" size="sm">{t('importDialog.resolve.createNotPermitted', { defaultValue: 'No permission to create' })}</Badge>
+  );
+
+  const repeatConfirmation = looksRepeated && (
+    <Alert variant="warning" className="mt-4">
+      <AlertDescription>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            id="ticket-import-repeat-confirm"
+            type="checkbox"
+            checked={repeatConfirmed}
+            onChange={(e) => setRepeatConfirmed(e.target.checked)}
+            className="mt-1 text-primary-500"
+          />
+          <div>
+            <span className="font-medium">
+              {t('importDialog.repeatedFile.title', { defaultValue: 'This looks like the file you imported last' })}
+            </span>
+            <p className="text-sm mt-1">
+              {t('importDialog.repeatedFile.help', { defaultValue: 'It has the same name and the same number of tickets. I understand that every ticket will be created again.' })}
+            </p>
+          </div>
+        </label>
+      </AlertDescription>
+    </Alert>
+  );
+
   const footer = (() => {
+    if (run.shown) return <RecordsImportFooter idPrefix="tickets" run={run} onClose={handleClose} />;
     if (step === 'board_selection') {
       return (
         <div className="flex justify-end space-x-2">
@@ -895,16 +953,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         <div className="flex justify-end space-x-2">
           <Button id="resolve-back-btn" variant="outline" onClick={() => setStep('preview')}>{t('importDialog.actions.back', { defaultValue: 'Back' })}</Button>
           <Button id="resolve-import-btn" onClick={handleImport} disabled={hasIncompleteMappings || !canProceedWithImport}>
-            {t('importDialog.actions.import', { defaultValue: 'Import Tickets' })}
-          </Button>
-        </div>
-      );
-    }
-    if (step === 'complete' && importResult) {
-      return (
-        <div className="flex justify-end space-x-2">
-          <Button id="import-done-btn" onClick={handleClose}>
-            {t('actions.done', { defaultValue: 'Done' })}
+            {t('importDialog.actions.import', { defaultValue: 'Import tickets' })}
           </Button>
         </div>
       );
@@ -916,17 +965,17 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('importDialog.title', { defaultValue: 'Import Tickets' })}
+      title={t('importDialog.title', { defaultValue: 'Import tickets' })}
       className="max-w-5xl"
       disableFocusTrap
       footer={footer}
     >
       <DialogContent>
-        {errors.length > 0 && (
+        {(run.error || errors.length > 0) && (
           <Alert variant="destructive" className="mb-4">
             <AlertDescription>
               <ul className="list-none">
-                {errors.map((error, index) => (
+                {[...(run.error ? [run.error] : []), ...errors].map((error, index) => (
                   <li key={index}>{error}</li>
                 ))}
               </ul>
@@ -934,10 +983,19 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
           </Alert>
         )}
 
+        {run.shown && (
+          <RecordsImportProgress
+            idPrefix="tickets"
+            run={run}
+            name={{ label: t('fields.title', { defaultValue: 'Title' }), field: 'title' }}
+            detail={{ label: t('fields.client', { defaultValue: 'Client' }), field: 'client' }}
+          />
+        )}
+
         {/* ============================================================= */}
         {/* Step 1: Upload                                                 */}
         {/* ============================================================= */}
-        {step === 'upload' && (
+        {!run.shown && step === 'upload' && (
           <div className="text-center p-8 border-2 border-dashed border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-lg">
             <Upload className="mx-auto h-12 w-12 text-gray-400 dark:text-[rgb(var(--color-text-500))]" />
             <p className="mt-2 text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))]">
@@ -954,7 +1012,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 type="file"
                 accept=".csv"
                 onChange={handleFileUpload}
-                disabled={isProcessing}
+                disabled={isProcessing || !run.ready}
               />
               <Button
                 id="download-ticket-template-btn"
@@ -975,8 +1033,9 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 className="w-full"
               >
                 <Download className="h-4 w-4 mr-2" />
-                {t('importDialog.actions.downloadTemplate', { defaultValue: 'Download CSV Template' })}
+                {t('importDialog.actions.downloadTemplate', { defaultValue: 'Download CSV template' })}
               </Button>
+              <PreviousRecordsImportButton idPrefix="tickets" run={run} />
             </div>
           </div>
         )}
@@ -984,10 +1043,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         {/* ============================================================= */}
         {/* Step 2: Board Selection                                        */}
         {/* ============================================================= */}
-        {step === 'board_selection' && (
+        {!run.shown && step === 'board_selection' && (
           <div>
             <h3 className="text-lg font-medium mb-2 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.board.heading', { defaultValue: 'Select Board' })}
+              {t('importDialog.board.heading', { defaultValue: 'Select board' })}
             </h3>
             <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-4">
               {t('importDialog.board.description', { defaultValue: 'All tickets will be imported to this board. Statuses and categories are board-specific, so this determines which are available.' })}
@@ -1008,10 +1067,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         {/* ============================================================= */}
         {/* Step 3: Column Mapping                                         */}
         {/* ============================================================= */}
-        {step === 'mapping' && previewData && (
+        {!run.shown && step === 'mapping' && previewData && (
           <div>
             <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.mapping.heading', { defaultValue: 'Map Ticket Fields to CSV Columns' })}
+              {t('importDialog.mapping.heading', { defaultValue: 'Map ticket fields to CSV columns' })}
             </h3>
             <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-4">
               {t('importDialog.mapping.description', { defaultValue: 'Select which CSV column contains the data for each field. Fields marked with * are required.' })}
@@ -1019,7 +1078,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             <div className="max-h-[60vh] overflow-y-auto pr-2">
               <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700 dark:text-[rgb(var(--color-text-200))]">
                 <span className="w-1/3">{t('importDialog.mapping.fieldColumn', { defaultValue: 'Field' })}</span>
-                <span className="w-2/3">{t('importDialog.mapping.csvColumn', { defaultValue: 'Select CSV Column' })}</span>
+                <span className="w-2/3">{t('importDialog.mapping.csvColumn', { defaultValue: 'Select CSV column' })}</span>
               </div>
               <div className="border-t dark:border-[rgb(var(--color-border-200))] pt-4 space-y-3">
                 {Object.entries(TICKET_IMPORT_FIELDS).filter(([fieldKey]) => fieldKey !== 'board' && fieldKey !== 'subcategory').map(([fieldKey, { required }]) => {
@@ -1092,10 +1151,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         {/* ============================================================= */}
         {/* Step 4: Preview & Validation                                   */}
         {/* ============================================================= */}
-        {step === 'preview' && validationResults.length > 0 && (
+        {!run.shown && step === 'preview' && validationResults.length > 0 && (
           <div>
             <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.preview.heading', { defaultValue: 'Preview Import' })}
+              {t('importDialog.preview.heading', { defaultValue: 'Preview import' })}
             </h3>
             <Alert variant="info" className="mb-4">
               <AlertDescription>
@@ -1257,6 +1316,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 </AlertDescription>
               </Alert>
             )}
+            {!hasAnyUnmatched && repeatConfirmation}
 
           </div>
         )}
@@ -1264,10 +1324,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         {/* ============================================================= */}
         {/* Step 5: Consolidated Resolve Data                              */}
         {/* ============================================================= */}
-        {step === 'resolve_data' && (
+        {!run.shown && step === 'resolve_data' && (
           <div>
             <h3 className="text-lg font-medium mb-2 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.resolveUnmatchedData', { defaultValue: 'Resolve Unmatched Data' })}
+              {t('importDialog.resolveUnmatchedData', { defaultValue: 'Resolve unmatched data' })}
             </h3>
             <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-4">
               {t('importDialog.unmatchedValuesIntro', { defaultValue: "{{count}} values from your CSV couldn't be automatically matched.", count: totalUnmatchedCount })}
@@ -1281,6 +1341,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                   <button type="button" onClick={() => toggleSection('clients')} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.clients', { defaultValue: 'Clients ({{count}} unmatched)', count: unmatchedClients.length })}</span>
                     <span className="flex items-center gap-2">
+                      {!canCreate?.clients && createNotPermittedBadge}
                       <Badge variant="error" size="sm">{t('importDialog.resolve.required', { defaultValue: 'Required' })}</Badge>
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('clients') ? '' : '-rotate-90'}`} />
                     </span>
@@ -1300,7 +1361,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               orientation="horizontal"
                               size="sm"
                               options={[
-                                { value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) },
+                                ...(canCreate?.clients ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
                                 { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
                                 { value: 'skip', label: t('importDialog.skipDropped', { defaultValue: 'Skip ({{count}} tickets dropped)', count: info.ticketCount }) },
                               ]}
@@ -1330,6 +1391,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.priorities', { defaultValue: 'Priorities ({{count}} unmatched)', count: unmatchedPriorities.length })}</span>
                     <span className="flex items-center gap-2">
                       {isItilBoard && <Badge variant="warning" size="sm">{t('importDialog.resolve.itilCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
+                      {!isItilBoard && !canCreate?.priorities && createNotPermittedBadge}
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('priorities') ? '' : '-rotate-90'}`} />
                     </span>
                   </button>
@@ -1338,7 +1400,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       {unmatchedPriorityInfo.map(info => {
                         const res = priorityResolutions.find(r => r.originalPriorityName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
-                        const createRefused = importBoardPriorityKind === 'itil';
+                        const createRefused = importBoardPriorityKind === 'itil' || !canCreate?.priorities;
                         return (
                           <div key={info.name} className="pt-3 space-y-2">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
@@ -1370,7 +1432,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
                   <button type="button" onClick={() => toggleSection('statuses')} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.statuses', { defaultValue: 'Statuses ({{count}} unmatched)', count: unmatchedStatuses.length })}</span>
-                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('statuses') ? '' : '-rotate-90'}`} />
+                    <span className="flex items-center gap-2">
+                      {!canCreate?.ticketSettings && createNotPermittedBadge}
+                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('statuses') ? '' : '-rotate-90'}`} />
+                    </span>
                   </button>
                   {expandedSections.has('statuses') && (
                     <div className="px-4 pb-4 space-y-3 border-t dark:border-[rgb(var(--color-border-200))]">
@@ -1387,7 +1452,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               orientation="horizontal"
                               size="sm"
                               options={[
-                                { value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) },
+                                ...(canCreate?.ticketSettings ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
                                 { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
                                 { value: 'use_default', label: t('importDialog.resolve.useBoardDefault', { defaultValue: 'Use board default' }) },
                               ]}
@@ -1411,7 +1476,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       {t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}
                       {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-2">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
                     </span>
-                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('categories') ? '' : '-rotate-90'}`} />
+                    <span className="flex items-center gap-2">
+                      {!isItilCategoryBoard && !canCreate?.ticketSettings && createNotPermittedBadge}
+                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('categories') ? '' : '-rotate-90'}`} />
+                    </span>
                   </button>
                   {expandedSections.has('categories') && (
                     <div className="px-4 pb-4 space-y-3 border-t dark:border-[rgb(var(--color-border-200))]">
@@ -1428,7 +1496,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               orientation="horizontal"
                               size="sm"
                               options={[
-                                ...(!isItilCategoryBoard ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                                ...(!isItilCategoryBoard && canCreate?.ticketSettings ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
                                 { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
                                 { value: 'skip', label: t('importDialog.resolve.skipUncategorized', { defaultValue: 'Skip (leave uncategorized)' }) },
                               ]}
@@ -1525,7 +1593,10 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
                   <button type="button" onClick={() => toggleSection('contacts')} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.contacts', { defaultValue: 'Contacts ({{count}} unmatched)', count: effectiveUnmatchedContacts.length })}</span>
-                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('contacts') ? '' : '-rotate-90'}`} />
+                    <span className="flex items-center gap-2">
+                      {!canCreate?.contacts && createNotPermittedBadge}
+                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('contacts') ? '' : '-rotate-90'}`} />
+                    </span>
                   </button>
                   {expandedSections.has('contacts') && (
                     <div className="px-4 pb-4 space-y-3 border-t dark:border-[rgb(var(--color-border-200))]">
@@ -1558,7 +1629,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               orientation="horizontal"
                               size="sm"
                               options={[
-                                { value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) },
+                                ...(canCreate?.contacts ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
                                 ...(canMapToExisting ? [{ value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) }] : []),
                                 { value: 'skip', label: t('importDialog.resolve.skipLeaveBlank', { defaultValue: 'Skip (leave blank)' }) },
                               ]}
@@ -1591,7 +1662,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {unparsableDateGroups.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
                   <button type="button" onClick={() => toggleSection('dates')} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.dateFormats', { defaultValue: 'Date Formats ({{count}} unrecognized)', count: unparsableDateGroups.length })}</span>
+                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.dateFormats', { defaultValue: 'Date formats ({{count}} unrecognized)', count: unparsableDateGroups.length })}</span>
                     <span className="flex items-center gap-2">
                       <Badge variant="warning" size="sm">{t('importDialog.resolve.needsInterpretation', { defaultValue: 'Needs interpretation' })}</Badge>
                       <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('dates') ? '' : '-rotate-90'}`} />
@@ -1620,14 +1691,14 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                                 options={group.possibleFormats.map(f => ({
                                   value: f,
                                   label: f === 'skip' ? t('importDialog.resolve.dates.formats.skip', { defaultValue: 'Skip these dates' }) :
-                                    f === 'MM/DD/YYYY' ? t('importDialog.resolve.dates.formats.mdySlash', { defaultValue: 'Month/Day/Year (US)' }) :
-                                    f === 'DD/MM/YYYY' ? t('importDialog.resolve.dates.formats.dmySlash', { defaultValue: 'Day/Month/Year (International)' }) :
-                                    f === 'MM/DD/YY' ? t('importDialog.resolve.dates.formats.mdySlashShort', { defaultValue: 'Month/Day/Year (2-digit year, US)' }) :
-                                    f === 'DD/MM/YY' ? t('importDialog.resolve.dates.formats.dmySlashShort', { defaultValue: 'Day/Month/Year (2-digit year, International)' }) :
-                                    f === 'MM-DD-YYYY' ? t('importDialog.resolve.dates.formats.mdyDash', { defaultValue: 'Month-Day-Year (US)' }) :
-                                    f === 'DD-MM-YYYY' ? t('importDialog.resolve.dates.formats.dmyDash', { defaultValue: 'Day-Month-Year (International)' }) :
-                                    f === 'YYYY.MM.DD' ? t('importDialog.resolve.dates.formats.ymdDot', { defaultValue: 'Year.Month.Day' }) :
-                                    f === 'DD.MM.YYYY' ? t('importDialog.resolve.dates.formats.dmyDot', { defaultValue: 'Day.Month.Year' }) :
+                                    f === 'MM/DD/YYYY' ? t('importDialog.resolve.dates.formats.mdySlash', { defaultValue: 'Month/day/year (US)' }) :
+                                    f === 'DD/MM/YYYY' ? t('importDialog.resolve.dates.formats.dmySlash', { defaultValue: 'Day/month/year (international)' }) :
+                                    f === 'MM/DD/YY' ? t('importDialog.resolve.dates.formats.mdySlashShort', { defaultValue: 'Month/day/year (2-digit year, US)' }) :
+                                    f === 'DD/MM/YY' ? t('importDialog.resolve.dates.formats.dmySlashShort', { defaultValue: 'Day/month/year (2-digit year, international)' }) :
+                                    f === 'MM-DD-YYYY' ? t('importDialog.resolve.dates.formats.mdyDash', { defaultValue: 'Month-day-year (US)' }) :
+                                    f === 'DD-MM-YYYY' ? t('importDialog.resolve.dates.formats.dmyDash', { defaultValue: 'Day-month-year (international)' }) :
+                                    f === 'YYYY.MM.DD' ? t('importDialog.resolve.dates.formats.ymdDot', { defaultValue: 'Year.month.day' }) :
+                                    f === 'DD.MM.YYYY' ? t('importDialog.resolve.dates.formats.dmyDot', { defaultValue: 'Day.month.year' }) :
                                     f,
                                 }))}
                                 value={res?.selectedFormat || group.possibleFormats[0]}
@@ -1665,100 +1736,17 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 </AlertDescription>
               </Alert>
             )}
+            {repeatConfirmation}
 
-          </div>
-        )}
-
-        {/* ============================================================= */}
-        {/* Step 8: Importing                                              */}
-        {/* ============================================================= */}
-        {step === 'importing' && (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">{t('importDialog.importing.title', { defaultValue: 'Importing tickets...' })}</p>
-            <p className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-600))] mt-2">
-              {t('importDialog.importing.help', { defaultValue: 'This may take a moment for large imports.' })}
-            </p>
-          </div>
-        )}
-
-        {/* ============================================================= */}
-        {/* Step 9: Complete                                               */}
-        {/* ============================================================= */}
-        {step === 'complete' && importResult && (
-          <div className="text-center py-8">
-            {importResult.ticketsCreated > 0 ? (
-              <>
-                <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-[rgb(var(--badge-success-bg))] mb-4">
-                  <Check className="h-6 w-6 text-[rgb(var(--badge-success-text))]" />
-                </div>
-                <h3 className="text-lg font-medium mb-2 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-                  {t('importDialog.complete.heading', { defaultValue: 'Import Complete' })}
-                </h3>
-                <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
-                  {t('importDialog.createdSuccess', { defaultValue: 'Successfully created {{count}} tickets.', count: importResult.ticketsCreated })}
-                  {importResult.ticketsSkipped > 0 && (
-                    <> {t('importDialog.skippedCount', { defaultValue: '{{count}} tickets were skipped.', count: importResult.ticketsSkipped })}</>
-                  )}
-                </p>
-                {importResult.ticketNumbers.length > 0 && (
-                  <p className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-500))] mt-2">
-                    {t('importDialog.complete.ticketNumbers', { defaultValue: 'Ticket numbers:' })} {importResult.ticketNumbers.slice(0, 20).join(', ')}
-                    {importResult.ticketNumbers.length > 20 && ` ${t('importDialog.complete.andMore', { defaultValue: '... and {{count}} more', count: importResult.ticketNumbers.length - 20 })}`}
-                  </p>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-[rgb(var(--badge-error-bg))] mb-4">
-                  <AlertTriangle className="h-6 w-6 text-[rgb(var(--badge-error-text))]" />
-                </div>
-                <h3 className="text-lg font-medium mb-2 text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-                  {t('importDialog.complete.failedHeading', { defaultValue: 'Import Failed' })}
-                </h3>
-                <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
-                  {t('importDialog.complete.noneCreated', { defaultValue: 'No tickets were created.' })}
-                  {importResult.ticketsSkipped > 0 && (
-                    <> {t('importDialog.complete.allSkipped', { defaultValue: 'All {{count}} tickets were skipped due to errors.', count: importResult.ticketsSkipped })}</>
-                  )}
-                </p>
-              </>
-            )}
-
-            {importResult.errors.length > 0 && (
-              <div className="mt-4 text-left">
-                <Alert variant="destructive">
-                  <AlertDescription>
-                    <p className="font-medium mb-2">{t('importDialog.errorCount', { defaultValue: '{{count}} errors:', count: importResult.errors.length })}</p>
-                    <div className="max-h-40 overflow-y-auto text-sm">
-                      {importResult.errors.slice(0, 20).map((error, i) => (
-                        <div key={i} className="mb-1">&#8226; {error}</div>
-                      ))}
-                      {importResult.errors.length > 20 && (
-                        <div className="text-gray-500 mt-1">{t('importDialog.complete.andMore', { defaultValue: '... and {{count}} more', count: importResult.errors.length - 20 })}</div>
-                      )}
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              </div>
-            )}
-
-            {importResult.warnings.length > 0 && (
-              <div className="mt-4 text-left">
-                <Alert variant="warning">
-                  <AlertDescription>
-                    <p className="font-medium mb-2">{t('importDialog.warningCount', { defaultValue: '{{count}} warnings:', count: importResult.warnings.length })}</p>
-                    <div className="max-h-40 overflow-y-auto text-sm">
-                      {importResult.warnings.slice(0, 20).map((warning, i) => (
-                        <div key={i} className="mb-1">&#8226; {warning}</div>
-                      ))}
-                      {importResult.warnings.length > 20 && (
-                        <div className="text-gray-500 mt-1">{t('importDialog.complete.andMore', { defaultValue: '... and {{count}} more', count: importResult.warnings.length - 20 })}</div>
-                      )}
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              </div>
+            {hasTooManyNewNames && (
+              <Alert variant="destructive" className="mt-4">
+                <AlertDescription>
+                  {t('importDialog.resolve.tooManyNewNames', {
+                    defaultValue: 'One file can create at most {{max}} new statuses, {{max}} new priorities and {{max}} new categories. Map some of them to existing ones, or check that the right columns are mapped.',
+                    max: MAX_TICKET_IMPORT_CREATED_NAMES,
+                  })}
+                </AlertDescription>
+              </Alert>
             )}
 
           </div>

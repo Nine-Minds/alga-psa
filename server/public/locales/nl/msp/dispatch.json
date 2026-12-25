@@ -140,14 +140,16 @@
       "unassigned": "Niet toegewezen",
       "unknownAgent": "Onbekende medewerker",
       "untitled": "Zonder titel",
-      "thisScheduleEntry": "dit schema-item"
+      "thisScheduleEntry": "dit schema-item",
+      "untitledEvent": "Naamloze gebeurtenis"
     },
     "tooltip": {
       "privateEvent": "Bezet\nStart: {{start}}\nEinde: {{end}}",
       "eventDetails": "{{title}}\nToegewezen aan: {{assigned}}\nStart: {{start}}\nEinde: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Verwijdering kon niet worden gecontroleerd. Probeer het opnieuw."
+      "validateDeletion": "Verwijdering kon niet worden gecontroleerd. Probeer het opnieuw.",
+      "deleteUnavailable": "De verwijderactie is niet beschikbaar."
     }
   },
   "badges": {

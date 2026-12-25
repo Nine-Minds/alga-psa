@@ -74,7 +74,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       ) : (
         <Save size={14} />
       )}
-      {t('common.actions.save', { defaultValue: 'Save' })}
+      {t('common:actions.save')}
     </Button>
   );
 

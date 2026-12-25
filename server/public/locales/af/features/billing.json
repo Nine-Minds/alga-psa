@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Benoemde betalingsvoorwaardes",
+    "help": "Wysigings geld vir toekomstige fakture. Geargiveerde voorwaardes bly van krag waar dit reeds toegeken is. U kan ’n geargiveerde naam hergebruik.",
+    "add": "Voeg voorwaarde by",
+    "name": "Naam van voorwaarde",
+    "rule": "Reël vir vervaldatum",
+    "days": "Dae ná faktuurdatum",
+    "month_day": "Dag van hierdie maand of volgende maand as die dag reeds verby is",
+    "next_month_day": "Dag van volgende maand",
+    "month_end": "Einde van hierdie maand",
+    "next_month_end": "Einde van volgende maand",
+    "after_month_end": "Dae ná maandeinde",
+    "day": "Dag van die maand (1–31)",
+    "count": "Aantal dae (0–3650)",
+    "issue": "Faktuurdatum",
+    "calculated": "Berekende vervaldatum",
+    "edit": "Wysig",
+    "archive": "Argiveer",
+    "archived": "Geargiveer",
+    "invalid": "Kies ’n unieke naam en ’n geldige reël.",
+    "loadFailed": "Kon nie betalingsvoorwaardes laai nie. Gaan die kliënt en faktureringsprofiel na en probeer weer.",
+    "failed": "Kon nie die betalingsvoorwaarde stoor nie.",
+    "system": "Stelselverstek (Netto 30 dae)",
+    "inherit": "Erf betalingsvoorwaardes",
+    "restore": "Herstel berekende datum",
+    "term": "Betalingsvoorwaardes",
+    "partialMatch": "Die betalingsvoorwaarde word uitgevoer wanneer albei reëls dieselfde vervaldatum gee. Anders word slegs die vervaldatum uitgevoer.",
+    "incompatible": "Die gekoppelde voorwaarde het ’n ander of onbekende reël. Slegs die vervaldatum sal uitgevoer word. Maak seker dat die reëls ooreenstem en stoor die koppeling weer.",
+    "moveUp": "Skuif op",
+    "moveDown": "Skuif af",
+    "reorderInvalid": "Kies 'n geldige lys pasgemaakte betaalvoorwaardes om te herrangskik.",
+    "legacyTitle": "Onherkende nalatenskap-betaalvoorwaardes",
+    "legacyHelp": "Hierdie waardes val tans terug na u verstek-betaalvoorwaardes. Koppel dit aan 'n aktiewe voorwaarde of maak dit skoon om die verstek te erf. Uitgereikte fakture word nie verander nie.",
+    "legacyCounts": "{{clients}} kliënte, {{profiles}} faktureringsprofiele",
+    "legacyTargetLabel": "Koppel aan",
+    "legacyTargetPlaceholder": "Kies betaalvoorwaarde...",
+    "legacyClearOption": "Maak skoon (erf verstek)",
+    "legacyMapButton": "Koppel",
+    "legacyMapSuccess": "Nalatenskap-betaalvoorwaarde gekoppel vir toekomstige fakture.",
+    "legacyMapFailed": "Kon nie die nalatenskap-betaalvoorwaarde koppel nie.",
+    "legacyMapInvalid": "Kies 'n geldige betaalvoorwaarde om hierdie nalatenskapwaarde te koppel."
+  },
   "title": "Rekeningadministrasie",
   "overview": "Oorsig",
   "tabs": {
@@ -34,6 +76,8 @@
     "partial": "Gedeeltelik betaal",
     "draft": "Konsep",
     "finalized": "Gefinaliseer",
+    "voided": "Nietig verklaar",
+    "voidedNotPayable": "Nietig verklaar – nie betaalbaar nie",
     "sendEmail": "Stuur per e-pos",
     "sendEmailFailed": "Die faktuur kon nie per e-pos gestuur word nie. Probeer asseblief weer.",
     "loadFailed": "Die faktuurbesonderhede kon nie gelaai word nie. Probeer asseblief weer.",
@@ -67,7 +111,24 @@
     "arrearsTiming": "Agterna",
     "paymentSummaryServicePeriods": "Die betaling vereffen die faktuursaldo vir hierdie herhalende dienstydperke. Maak die faktuurbesonderhede hieronder oop vir ’n volledige uiteensetting van elke reëlitem.",
     "creditNote": "Kredietnota",
-    "prepayment": "Vooruitbetaling"
+    "prepayment": "Vooruitbetaling",
+    "licenceBreakdown": {
+      "title": "Lisensie-uiteensetting",
+      "billingPeriod": "Faktureringstydperk",
+      "product": "Produk",
+      "serviceDates": "Diensdatums",
+      "quantity": "Hoeveelheid",
+      "unitPrice": "Eenheidsprys",
+      "total": "Totaal",
+      "adjustment": "Aanpassing",
+      "prorated": "Proporsioneel",
+      "proratedDays": "Proporsioneel · {{coveredDays}}/{{periodDays}} dae"
+    },
+    "creditAppliedAmount": "Krediet toegepas: {{amount}}",
+    "sending": "Word gestuur...",
+    "preparing": "Voorbereiding is aan die gang...",
+    "productBadge": "Produk",
+    "sendEmailShort": "Stuur e-pos"
   },
   "invoices": {
     "locations": {
@@ -119,6 +180,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle dienste",
+    "pool": "Urepoel",
     "title": "Diensure",
     "remaining": "Oorblywende ure",
     "used": "Ure gebruik",
@@ -164,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Ligging vir kwotasie",
       "changeButton": "Verander",
-      "cancelChange": "Kanselleer",
       "notSet": "Geen ligging gekies nie",
       "groupHeading": "Ligging",
       "pickerPlaceholder": "Kies ’n ligging",
@@ -185,7 +247,6 @@
       "acceptQuote": "Aanvaar kwotasie",
       "acceptedBanner": "Kwotasie aanvaar.",
       "acceptedBannerOptional": "Kwotasie aanvaar. Die opsionele items wat u gekies het, is met die MSP gedeel.",
-      "backToQuotes": "Terug na kwotasies",
       "cancel": "Kanselleer",
       "columns": {
         "amount": "Bedrag",
@@ -231,7 +292,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Bepalings en voorwaardes",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kon nie die kwotasiebesonderhede laai nie. U het moontlik nie toegang tot hierdie kwotasie nie.",
+      "acceptFailed": "Kon nie die kwotasie aanvaar nie. Probeer weer.",
+      "rejectFailed": "Kon nie die kwotasie afkeur nie. Probeer weer."
     },
     "publicDecision": {
       "accepted": {
@@ -305,6 +369,10 @@
         "signIn": "Meld by die kliënteportaal aan",
         "signInHint": "Het u reeds ’n rekening op die kliënteportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "quoteForm": {
@@ -333,10 +401,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "moreActions": "Meer aksies",
-      "saving": "Word gestoor…",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "sendToClient": "Stuur aan kliënt",
@@ -406,7 +472,6 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
       "unsaved": "Wysigings wat nog nie gestoor is nie"
     },
     "sidebar": {
@@ -559,5 +624,11 @@
       "creditCard": "Kredietkaart"
     },
     "tenantDefault": "Huurderverstek ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Begindatum onbekend",
+    "unknownEnd": "Einddatum onbekend"
   }
 }

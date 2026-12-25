@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -788,27 +789,18 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
               </>
             )}
 
-            <div className="space-x-2">
-              <Button 
-                id="save-setting-button" 
-                type="submit"
-                className={!editedSetting.frequency || editedSetting.frequency < 1 ? 'opacity-50' : ''}
-              >
-                {t('common:actions.save')}
-              </Button>
-              <Button 
-                id="cancel-edit-button" 
-                onClick={() => {
-                  setIsEditing(false);
-                  setHasAttemptedSubmit(false);
-                  setValidationErrors([]);
-                }} 
-                variant="outline" 
-                type="button"
-              >
-                {t('common:actions.cancel')}
-              </Button>
-            </div>
+            <FormActions
+              id="time-period-setting"
+              cancelId="cancel-edit-button"
+              saveId="save-setting-button"
+              mode="edit"
+              onCancel={() => {
+                setIsEditing(false);
+                setHasAttemptedSubmit(false);
+                setValidationErrors([]);
+              }}
+              className="justify-start"
+            />
           </div>
         </form>
       ) : (

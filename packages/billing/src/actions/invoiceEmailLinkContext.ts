@@ -33,6 +33,8 @@ export interface InvoiceEmailLinkContext {
   portalUrl?: string;
   /** True when the invoice is AlgaPay-owned and its hosted link is still provisioning. */
   paymentLinkPending?: boolean;
+  /** True when an AlgaPay payment (e.g. pending ACH) is already processing, suppressing checkout links. */
+  paymentPending?: boolean;
   /** Retained for server logging when Checkout link creation fails. */
   paymentError?: Error;
 }
@@ -115,6 +117,8 @@ export async function getInvoiceEmailLinkContext(
         context.paymentUrl = lookup.url;
       } else if (lookup.status === 'pending') {
         context.paymentLinkPending = true;
+      } else if (lookup.status === 'unavailable' && lookup.reason === 'payment_pending') {
+        context.paymentPending = true;
       }
     } catch (error) {
       const wrapped = error instanceof Error ? error : new Error(String(error));

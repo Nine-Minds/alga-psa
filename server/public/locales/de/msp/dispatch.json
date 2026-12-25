@@ -140,14 +140,16 @@
       "unassigned": "Nicht zugewiesen",
       "unknownAgent": "Unbekannter Mitarbeiter",
       "untitled": "Ohne Titel",
-      "thisScheduleEntry": "diesen Termineintrag"
+      "thisScheduleEntry": "diesen Termineintrag",
+      "untitledEvent": "Ereignis ohne Titel"
     },
     "tooltip": {
       "privateEvent": "Beschäftigt\nStart: {{start}}\nEnde: {{end}}",
       "eventDetails": "{{title}}\nZugewiesen an: {{assigned}}\nStart: {{start}}\nEnde: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Löschung konnte nicht geprüft werden. Bitte versuchen Sie es erneut."
+      "validateDeletion": "Löschung konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
+      "deleteUnavailable": "Die Löschaktion ist nicht verfügbar."
     }
   },
   "badges": {

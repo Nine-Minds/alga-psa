@@ -107,7 +107,7 @@
   {
     "id": "T012",
     "description": "Playwright: asset list Held by/Due columns and overdue filter show a past-due checkout; bulk check out to a location and bulk check in update all selected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022",
       "F023",
@@ -154,7 +154,7 @@
   {
     "id": "T017",
     "description": "Playwright: checkout with requires-acceptance sends an email (MailHog/emulator) whose link opens /accept/[token]; accepting sets accepted, stores the receipt document on asset and contact, and publishes CHECKOUT_ACCEPTED",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F033",
       "F034",
@@ -269,7 +269,7 @@
   {
     "id": "T029",
     "description": "Playwright (portal): contact sees My equipment with an effectively held asset, an MSP-owned loaner checked out to them and a pending acceptance, accepts inline; a contact-scope peer cannot see it; a client-scope user also sees location-held items",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F062",
       "F063"
@@ -289,7 +289,7 @@
   {
     "id": "T031",
     "description": "Integration (portal): client-scope user sees the read-only checkout ledger without commercial fields",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F067"
     ]
@@ -297,7 +297,7 @@
   {
     "id": "T032",
     "description": "Playwright: Checkouts ledger filters to overdue and exports CSV with display names only",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F068",
       "F069"
@@ -306,7 +306,7 @@
   {
     "id": "T033",
     "description": "API contract: checkouts REST endpoints check out, patch due date, check in and list with filters; assignments endpoint keeps its response shape from the ledger",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F070",
       "F071"
@@ -315,7 +315,7 @@
   {
     "id": "T034",
     "description": "Mobile: asset detail shows holder/due/acceptance and scan check-in closes the checkout",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F073",
       "F074"
@@ -355,7 +355,7 @@
   {
     "id": "T038",
     "description": "Docs check: user-facing pages exist for checkouts, acceptance, licenses, stock pools, portal equipment and Snipe-IT import, with screenshots",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F085"
     ]
@@ -408,7 +408,7 @@
   {
     "id": "T044",
     "description": "Integration + Playwright: custody-history API orders checkouts, approvals, acceptance, custody events, receiving, delivery and staging for one asset, and the timeline renders them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F095",
       "F096"

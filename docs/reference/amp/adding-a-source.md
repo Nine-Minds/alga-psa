@@ -20,7 +20,7 @@ puller's own descriptors drive the connection form, the review step and the job
 page. What a new source does need is a handful of one-line entries in existing
 files — the registry, the source-type list, the dialog's source list, the
 file-set validator — and the checklist below names every one of them. The
-HaloPSA sketch at the end lists them again for a concrete source; count them
+HaloPSA example at the end lists them again for a concrete source; count them
 before promising anyone a source is free.
 
 ## The checklist
@@ -39,8 +39,12 @@ before promising anyone a source is free.
      `requiredUnless` expresses "an API key, *or* a user name and password".
    - `feeds` — one per file the connector reads, with the connector's own file
      name and its format (`odata-json` or `csv`, with `columns` for CSV).
-   - `options` — whether the source can apply `since` and `excludeBoards`. An
-     option declared `false` is *refused* when asked for, never ignored.
+   - `options` — whether the source can apply `since`, `excludeBoards` and
+     `excludeRecordTypes`. An option declared `false` is *refused* when asked
+     for, never ignored.
+   - `recordTypes` — the types an operator may leave out, from
+     `recordTypeSelection.ts`. Each feed names its `recordType`. Skip an excluded
+     feed in `check` and `pull`, without requesting it.
    - `needsOutboundAddresses` — true when the source sits behind a firewall and
      the operator has to allow the runner's address.
    - `check` — authenticate and count, downloading no records.
@@ -85,17 +89,31 @@ before promising anyone a source is free.
      `validate` choice for the new source type;
    - `packages/jobs/src/lib/migrations/conversionWorker.ts` — the `connector`
      name in the `ConversionTask` union;
+   - `packages/migration-connectors/worker/conversionWorker.mjs` — the connector
+     the conversion thread runs. An unknown name throws, and the compiler does
+     not see this file;
    - `server/src/lib/migrations/migrationJobCreation.ts` —
      `SOURCE_DISPLAY_NAMES` (the compiler asks for this one), plus
      `validateFileSet` and the `sourceExport` account-key rule if the source
      can also be uploaded by hand.
+
+   Then tell the import what kind of source it is:
+   - `isExternalPsaSource` in `packages/jobs/src/lib/migrations/sourceTypes.ts`,
+     by the manifest's `source_system`. A PSA left out of it publishes its prices
+     on apply, loses the attachment warning and skips the vendor permission check;
+   - `SOURCE_SYSTEM_LABELS` in
+     `packages/jobs/src/lib/migrations/apply/carriedHistory.ts` and
+     `KNOWN_IMPORT_SOURCE_LABELS` in
+     `packages/assets/src/lib/assetImportSourceDisplay.ts` — the product name
+     shown beside imported comments and assets.
 9. **Add the strings.** `importExport.migration.pull.fields.<source>.*` for the
    field labels and help, and
    `importExport.migration.pull.connect.permission.<sourceType>` for the "what
    you need" line, in **every** locale under `server/public/locales/*/msp/settings.json`.
-   A source that is also uploaded by hand needs its instructions and omissions
-   copy too, and the per-source lines in `MigrationJobsHome`'s upload tab (the
-   `accept` list and which instructions to show). Then
+   Every source with a puller also has an upload tab, so it needs its
+   instructions, omissions and account-key copy, and an entry in
+   `SOURCE_UPLOAD` in `MigrationJobsHome.tsx`. New diagnostic codes go in
+   `migrationConversionMessages.ts`, and upload codes in `migrationUi.ts`. Then
    `node scripts/generate-pseudo-locales.cjs`,
    `node scripts/validate-translations.cjs` and
    `node tools/i18n/audit-all.cjs`.
@@ -141,68 +159,66 @@ are the same process, so there is nothing to keep in step.
 
 ## Worked example: HaloPSA
 
-HaloPSA is *not* implemented. It is the shape the framework was checked
-against: an HTTPS REST API with the OAuth 2.0 client-credentials grant, paged
-collections, and boards (it calls them teams). Here is every change it would
-need.
+HaloPSA is implemented this way: an HTTPS REST API with the OAuth 2.0
+client-credentials grant, paged lists, and boards (it calls them teams). It
+follows the published API documentation and has not been run against a real
+account.
 
 **New files**
 
 ```
+packages/migration-connectors/src/halopsa/feeds.ts     files, columns, open API questions
 packages/migration-connectors/src/halopsa/index.ts     the connector
 packages/migration-connectors/src/halopsa/README.md    its file and column contract
+packages/migration-connectors/fixtures/halopsa/        anonymized files
 packages/migration-connectors/tests/halopsa.test.ts    conformance, from fixtures
-packages/migration-sources/src/halopsa/feeds.ts        feed names and file names
+packages/migration-sources/src/halopsa/feeds.ts        feeds and request pace
 packages/migration-sources/src/halopsa/index.ts        the puller
 packages/migration-sources/tests/haloPsaPuller.test.ts the pull, against a fake
+packages/jobs/src/lib/migrations/haloPsaUpload.ts      its file validator
+server/src/test/integration/haloPsaMigrationImport.integration.test.ts  the import, on a database
 ```
 
-**New lines in existing files** — nine, and no more than one or two each
+**Lines in existing files**
 
 ```
-packages/migration-connectors/src/index.ts       export { haloPsaConnector }
-packages/jobs/src/lib/migrations/sourceTypes.ts  'halopsa-rest' in the list
-packages/migration-sources/src/index.ts          registerPuller(haloPsaPuller)
-server/src/components/.../migrationUi.ts         MIGRATION_SOURCE_PICKER entry
-server/src/lib/migrations/migrationJobCreation.ts SOURCE_DISPLAY_NAMES entry
-packages/jobs/src/lib/handlers/migrationPrepareHandler.ts  its file validator
-packages/jobs/src/lib/migrations/conversionWorker.ts       its connector name
-server/public/locales/*/msp/settings.json        the field and permission strings
-docs/reference/amp/connectors.md, cli.md         one row each
+packages/migration-connectors/src/framework.ts, index.ts     listConnectors, exports
+packages/migration-connectors/worker/conversionWorker.mjs    the connector for the thread
+packages/migration-connectors/src/recordTypeSelection.ts     record types, and the file of each
+packages/migration-connectors/src/csv/engine.ts              EXPORT_REFERENCE_COLUMNS, its id columns
+packages/migration-sources/src/index.ts                      registerPuller(haloPsaPuller)
+packages/jobs/src/lib/migrations/sourceTypes.ts              the type, and isExternalPsaSource
+packages/jobs/src/lib/migrations/conversionWorker.ts         its connector name
+packages/jobs/src/lib/migrations/migrationUploadErrors.ts    its upload codes
+packages/jobs/src/lib/handlers/migrationPrepareHandler.ts    its file validator
+packages/jobs/src/lib/migrations/MigrationStager.ts          tables that follow an excluded type
+packages/jobs/src/lib/migrations/apply/carriedHistory.ts     its product name
+packages/assets/src/lib/assetImportSourceDisplay.ts          its product name
+server/src/lib/migrations/migrationJobCreation.ts            display name, files, account key
+server/src/lib/migrations/migrationPriceAccess.ts            files that need billing:read
+server/src/components/settings/migrations/migrationUi.ts     picker entry, upload messages
+server/src/components/settings/migrations/MigrationJobsHome.tsx            SOURCE_UPLOAD, uploadRoster
+server/src/components/settings/migrations/migrationConversionMessages.ts   diagnostic codes
+server/public/locales/*/msp/settings.json                    all of its copy
+scripts/lib/citus-runtime-inventory.mjs                      the database test
+docs/reference/amp/connectors.md, cli.md                     its documentation
 ```
 
-**The puller itself**, in outline — the parts that are not boilerplate:
+What it shows about the puller, beyond the boilerplate:
 
-```ts
-export const HALOPSA_FIELDS = [
-  { name: 'baseUrl', kind: 'text', labelKey: '…halopsa.baseUrl', required: true },
-  { name: 'tokenUrl', kind: 'text', labelKey: '…halopsa.tokenUrl', required: true },
-  { name: 'clientId', kind: 'text', labelKey: '…halopsa.clientId', required: true },
-  { name: 'clientSecret', kind: 'secret', labelKey: '…halopsa.clientSecret', required: true },
-] as const;
+- **Build the token address from two fields.** Hosted HaloPSA wants the tenant as
+  a query parameter on `<authorisation server>/token`.
+- **End a list at the count the source reports**, not at a short page, unless the
+  page size limit is documented. A list that ends below its count is
+  `source_pull_incomplete`.
+- **Pace the requests to the documented limit**, and raise `maxAttempts` so a 429
+  without `Retry-After` can outlast the window. Both are constructor options.
+- **Report progress for records that return nothing.** A ticket without actions
+  stores no row, and the idle watch would otherwise end the pull.
+- **Write an allowlist of columns.** The API returns portal passwords and the ids
+  of other integrations next to the fields the import needs.
+- **Apply an option yourself when the API documents no filter for it.** HaloPSA
+  describes none for the update date, so the puller compares each ticket.
 
-const client = (connection: ValidatedPullConnection, context: PullContext) => new PullHttpClient({
-  baseUrl: String(connection.values.baseUrl),
-  // The grant is already in the transport (FR50): nothing new to write.
-  auth: {
-    kind: 'oauth-cc',
-    tokenUrl: String(connection.values.tokenUrl),
-    clientId: String(connection.values.clientId),
-    clientSecret: String(connection.values.clientSecret),
-    scope: 'all:read',
-  },
-  outbound: context.outbound,
-});
-```
-
-`check` asks each collection for its first page and reads the `record_count`
-HaloPSA returns, plus `/Team` for the board choices. `pull` walks
-`?page_no=&page_size=` until a short page, stores each batch through the sink,
-and filters the ticket collection with HaloPSA's own `?lastupdatefrom=` for
-`since` — then filters actions (its ticket comments) against the ticket ids it
-actually stored, which is the closure rule in step 4.
-
-Three things it would **not** need, and this is the whole claim: a new
-transport, a new job state, or a line of browser *logic* — the one browser
-change is its name in the source list, and the connection form, the review step
-and the job page come from the descriptors above.
+It needed no new transport, job state or schema, and no browser logic beyond its
+entries in the lists above.

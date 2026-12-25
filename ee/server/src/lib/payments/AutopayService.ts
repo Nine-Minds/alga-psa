@@ -15,6 +15,7 @@ import { startInvoiceAutopay, signalInvoiceAutopay, signalProfileAutopayChanged 
 import { getSystemEmailService } from '@alga-psa/email';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
+import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
 
 type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; ip?: string | null; userAgent?: string | null; consentTextVersion: string };
@@ -78,7 +79,8 @@ export class AutopayService {
     let authorizedBy: string | null = null;
     if (enrollment?.authorized_by_user_id) {
       const author = await this.table('users').where({ user_id: enrollment.authorized_by_user_id }).first('first_name', 'last_name', 'email');
-      authorizedBy = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim() || author?.email || 'Unknown user';
+      // Null when the user has no name or record: the screen shows its own translated "unknown user".
+      authorizedBy = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim() || author?.email || null;
     }
     const safeMethods = methods.map(({ external_payment_method_id: _externalId, ...method }: any) => method);
     const chargeableMethodIds = new Set(methods.filter((method: any) => method.status === 'active' && !!method.external_payment_method_id).map((method: any) => method.payment_method_id));
@@ -139,6 +141,11 @@ export class AutopayService {
   }
 
   async prepareInvoiceAutopay(invoiceId: string): Promise<{ status: 'skip'; reason: string } | { attemptId: string; scheduledFor: string; processingStartedAt?: string }> {
+    const { owner } = await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex });
+    if (!ownerPermitsDirectAutopay(owner)) {
+      logger.info('[AutopayService] Skipping prepareInvoiceAutopay for non-direct owner', { tenantId: this.tenantId, invoiceId, owner });
+      return { status: 'skip', reason: 'not_direct_owner' };
+    }
     const invoice = await this.table('invoices').where({ invoice_id: invoiceId }).first();
     const open = await this.table('invoice_autopay_attempts').where({ invoice_id: invoiceId }).whereIn('status', ['scheduled', 'processing']).first();
     if (open) {
@@ -147,6 +154,9 @@ export class AutopayService {
         processingStartedAt: open.status === 'processing' ? new Date(open.updated_at).toISOString() : undefined };
     }
     if (!invoice || invoice.status !== 'sent' || invoice.invoice_type === 'credit_note') return { status: 'skip', reason: 'invoice_ineligible' };
+    if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, invoiceId)) {
+      return { status: 'skip', reason: 'algapay_payment_pending' };
+    }
     const profileId = invoice.billing_profile_id ?? (await this.table('client_billing_profiles').where({ client_id: invoice.client_id, is_default: true }).first())?.billing_profile_id;
     if (!profileId) return { status: 'skip', reason: 'no_billing_profile' };
     const [config, enrollment, payments] = await Promise.all([
@@ -175,7 +185,7 @@ export class AutopayService {
       failure_code: null, failure_message: null, decline_code: null, created_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
     return { attemptId, scheduledFor: dueDate.toISOString() };
   }
-  async executeAttempt(attemptId: string): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: 'invoice_settled' | 'no_balance' | 'no_chargeable_method'; retryAt?: string | null; hard?: boolean; processingStartedAt?: string }> {
+  async executeAttempt(attemptId: string): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner'; retryAt?: string | null; hard?: boolean; processingStartedAt?: string }> {
     let attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
     if (attempt.status === 'failed' || attempt.status === 'requires_action') return this.reconcileAttempt(attemptId);
@@ -186,9 +196,19 @@ export class AutopayService {
       attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
       if (claimed !== 1 && attempt?.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
     }
+    const { owner } = await resolveInvoiceCollectionOwner({ tenantId: this.tenantId, invoiceId: attempt.invoice_id, purpose: 'autopay', knex: this.knex });
+    if (!ownerPermitsDirectAutopay(owner)) {
+      logger.info('[AutopayService] Cancelling direct auto-pay attempt for non-direct owner', { tenantId: this.tenantId, invoiceId: attempt.invoice_id, attemptId, owner });
+      await this.cancelAttempt(attemptId);
+      return { status: 'cancelled', reason: 'not_direct_owner' };
+    }
     const invoice = await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
     if (!invoice) throw new Error(`Invoice ${attempt.invoice_id} not found`);
     if (['paid', 'cancelled', 'void'].includes(invoice.status)) { await this.cancelAttempt(attemptId); return { status: 'cancelled', reason: 'invoice_settled' }; }
+    if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, attempt.invoice_id)) {
+      await this.cancelAttempt(attemptId);
+      return { status: 'cancelled', reason: 'invoice_settled' };
+    }
     const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
     if (!config) throw new Error('Auto-pay is not configured for this tenant');
     const settings = (config?.settings ?? {}) as Record<string, any>;
@@ -353,7 +373,19 @@ export class AutopayService {
     const result = new Map<string, boolean>();
     for (const row of missed) result.set(row.invoice_id, false);
     for (const row of open) result.set(row.invoice_id, true);
-    return [...result].map(([invoiceId, hasOpenAttempt]) => ({ invoiceId, hasOpenAttempt }));
+    const candidates = [...result].map(([invoiceId, hasOpenAttempt]) => ({ invoiceId, hasOpenAttempt }));
+    const permitted = await Promise.all(
+      candidates.map(async (item) => {
+        const { owner } = await resolveInvoiceCollectionOwner({
+          tenantId: this.tenantId,
+          invoiceId: item.invoiceId,
+          purpose: 'autopay',
+          knex: this.knex,
+        });
+        return ownerPermitsDirectAutopay(owner) ? item : null;
+      }),
+    );
+    return permitted.filter((item): item is { invoiceId: string; hasOpenAttempt: boolean } => item !== null);
   }
 
   private async failAttempt(attempt: any, failure: any): Promise<{ status: 'failed' | 'requires_action'; retryAt: string | null; hard: boolean }> {

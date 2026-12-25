@@ -13,8 +13,6 @@
       "reactivate": "Heraktiveer",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Word gestoor...",
       "search": "Soek",
       "select": "Kies",
       "update": "Werk by",
@@ -39,6 +37,9 @@
     "addContact": "+ Voeg kontakpersoon by",
     "actions": "Aksies",
     "searchPlaceholder": "Soek in kontakpersone, notas en interaksies",
+    "clientFilter": {
+      "placeholder": "Alle kliënte"
+    },
     "resetFilters": "Stel terug",
     "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
     "unknownClient": "Onbekende kliënt",
@@ -95,11 +96,9 @@
   "contactDetails": {
     "title": "Kontakpersoon se besonderhede",
     "description": "Aansig van die kontakpersoon se besonderhede met oortjies, direkte redigering, portaaltoegang, etikette en notas",
-    "backToContacts": "Terug na kontakpersone",
     "inactiveBadge": "onaktief",
     "actions": {
-      "goToContact": "Gaan na kontakpersoon",
-      "saveChanges": "Stoor wysigings"
+      "goToContact": "Gaan na kontakpersoon"
     },
     "tabs": {
       "details": "Besonderhede",
@@ -196,8 +195,7 @@
       "nameRequired": "’n Naam word vereis.",
       "emailRequired": "’n E-posadres word vereis.",
       "invalidEmail": "Ongeldige e-posadresformaat",
-      "processingCsv": "Fout met die verwerking van CSV-data",
-      "importFailed": "Invoer het misluk"
+      "processingCsv": "Fout met die verwerking van CSV-data"
     },
     "importOptions": {
       "updateExisting": {
@@ -210,20 +208,16 @@
       }
     },
     "results": {
-      "title": "Invoerresultate",
       "downloadFailedRecords": "Laai rekords met invoerfoute af"
     },
     "table": {
       "status": "Status",
       "name": "Naam",
       "email": "E-pos",
-      "message": "Boodskap",
       "exists": "Bestaan",
       "issues": "Probleme"
     },
     "tooltips": {
-      "importSuccessful": "Invoer suksesvol",
-      "importFailed": "Invoer het misluk",
       "validReady": "Geldig – gereed vir invoer",
       "invalidHasErrors": "Ongeldig – bevat foute"
     },
@@ -257,15 +251,6 @@
       "totalRecords": "Totale aantal rekords:",
       "valid": "Geldig:",
       "invalid": "Ongeldig:"
-    },
-    "importing": {
-      "title": "Kontakpersone word ingevoer",
-      "processing": "Word verwerk: {{current}} van {{total}}",
-      "currentItem": "Word tans verwerk: {{item}}"
-    },
-    "complete": {
-      "title": "Invoer voltooi",
-      "successMessage": "Kontakpersone suksesvol ingevoer: {{count}}"
     },
     "confirmUpdate": {
       "title": "Werk bestaande kontakpersone by",
@@ -312,11 +297,20 @@
       "customTypeSearchPlaceholder": "Soek ’n pasgemaakte e-postipe of voer een in...",
       "customTypeEmpty": "Geen ooreenstemmende pasgemaakte e-postipes nie.",
       "customTypeUseValue": "Gebruik “{{value}}”"
+    },
+    "validation": {
+      "enterEmail": "Voer ’n e-posadres in.",
+      "enterValidEmail": "Voer ’n geldige e-posadres in.",
+      "enterCustomLabel": "Voer ’n eie e-posetiket in.",
+      "useTypePicker": "Gebruik die standaard tipekieser vir hierdie etiket.",
+      "matchesPrimary": "Die bykomende e-posadres mag nie dieselfde as die primêre e-posadres wees nie.",
+      "duplicate": "Bykomende e-posadresse moet uniek wees.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefoonnommers",
-    "description": "Redigeerder vir telefoonnommers met tipebestuur, validering, verstekinstellings en ondersteuning vir bynommers",
+    "description": "Voeg een of meer telefoonnommers by en kies presies een as die versteknommer.",
     "actions": {
       "addPhone": "Voeg telefoonnommer by"
     },
@@ -367,7 +361,7 @@
     "boardCount_one": "{{count}} bord",
     "boardCount_other": "{{count}} borde",
     "title": "Portaaltoegang",
-    "description": "Bestuur van ’n kontakpersoon se toegang tot die kliënteportaal, insluitend uitnodigings en rolwysigings",
+    "description": "Bestuur hierdie kontakpersoon se toegang tot die kliënteportaal en toestemmings",
     "loadingDescription": "Portaalinligting word gelaai...",
     "information": "Uitnodigings word via u organisasie se e-posstelsel gestuur. Antwoorde gaan na die e-posadres van u kliënt se verstekligging.",
     "activeAccess": "Portaaltoegang aktief",
@@ -988,6 +982,7 @@
       "groupInUse": "U kan nie die sigbaarheidsgroep skrap terwyl dit aan kontakpersone toegewys is nie.",
       "importEmailInvalid": "Ongeldige e-posadresformaat vir kontakpersoon: {{name}}",
       "importClientMissing": "Geen kliënt is vir die kontakpersoon “{{name}}” gevind nie.",
+      "importClientAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
       "invalidEmailValue": "Ongeldige e-posadresformaat: {{email}}",
       "invalidData": "Ongeldige kontakbesonderhede",
       "phoneExtensionInvalid": "Telefoonnommer {{index}}: Voer ’n geldige bynommer in.",
@@ -1022,6 +1017,8 @@
       "locationClientMismatch": "Daardie ligging behoort aan ’n ander kliënt.",
       "importLocationUnknown": "{{name}} kan nie ingevoer word nie. Die ligging “{{location}}” bestaan nie vir daardie kliënt nie.",
       "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
+      "importWorkArrangementInvalid": "Die werkreëling moet “on_site”, “hybrid” of “remote” wees",
+      "importEmailLabelRepeated": "Die e-postipe “{{label}}” word meer as een keer in hierdie ry gebruik",
       "emailInUse": "Hierdie e-posadres is reeds in gebruik."
     }
   },

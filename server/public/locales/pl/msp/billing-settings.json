@@ -6,7 +6,8 @@
     "tax": "Podatek",
     "payments": "Płatności",
     "costRates": "Stawki kosztów",
-    "priceBooks": "Cenniki"
+    "priceBooks": "Cenniki",
+    "pricingPolicies": "Zasady cenowe"
   },
   "general": {
     "currency": {
@@ -79,9 +80,6 @@
           "placeholder": "np. 30, 7, 1",
           "help": "Dni przed wygaśnięciem, na które należy wysyłać powiadomienia (oddzielone przecinkami)"
         }
-      },
-      "actions": {
-        "save": "Zapisz"
       },
       "toast": {
         "updated": "Ustawienia wygaśnięcia kredytu zostały zaktualizowane."
@@ -156,10 +154,6 @@
       "states": {
         "unnamedBoard": "Tablica bez nazwy"
       },
-      "actions": {
-        "save": "Zapisz",
-        "saving": "Zapisywanie..."
-      },
       "toast": {
         "updated": "Ustawienia automatyzacji odnawiania zostały zaktualizowane."
       },
@@ -192,9 +186,6 @@
           "help": "Nowe oferty są ważne przez tę liczbę dni."
         }
       },
-      "actions": {
-        "save": "Zapisz"
-      },
       "toast": {
         "updated": "Ustawienia ofert zostały zaktualizowane."
       },
@@ -212,9 +203,6 @@
           "label": "Warunki płatności",
           "help": "Dotyczy tylko nowych faktur. Istniejące faktury i klienci z własnymi warunkami zachowują je."
         }
-      },
-      "actions": {
-        "save": "Zapisz"
       },
       "toast": {
         "updated": "Domyślne warunki płatności zostały zaktualizowane."
@@ -252,8 +240,7 @@
       },
       "help": "Bez stawki domyślnej nowe pozycje katalogu pozostają nieopodatkowane, a klienci używają najstarszej aktywnej stawki, jeśli istnieje.",
       "actions": {
-        "save": "Zapisz domyślną",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz domyślną"
       },
       "toast": {
         "saved": "Zapisano domyślną stawkę."
@@ -323,8 +310,7 @@
       "loading": "Ładowanie ustawień...",
       "actions": {
         "cancel": "Anuluj",
-        "save": "Zapisz ustawienia",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz ustawienia"
       },
       "toast": {
         "saved": "Ustawienia źródła podatku zostały zapisane pomyślnie."
@@ -359,10 +345,7 @@
         "add": "Dodaj region podatkowy",
         "edit": "Redagować",
         "activate": "Aktywować",
-        "deactivate": "Dezaktywować",
-        "cancel": "Anuluj",
-        "save": "Zapisz zmiany",
-        "saving": "Zapisywanie..."
+        "deactivate": "Dezaktywować"
       },
       "toast": {
         "created": "Region podatkowy został pomyślnie utworzony.",
@@ -429,6 +412,12 @@
           "validateDeletion": "Nie udało się zweryfikować usunięcia. Spróbuj ponownie.",
           "delete": "Nie udało się usunąć stawki podatkowej."
         }
+      },
+      "validation": {
+        "codeRequired": "Kod regionu jest wymagany",
+        "codeMax": "Kod regionu może mieć maksymalnie 10 znaków",
+        "nameRequired": "Nazwa regionu jest wymagana",
+        "nameMax": "Nazwa regionu może mieć maksymalnie 100 znaków"
       }
     },
     "thresholds": {
@@ -477,8 +466,6 @@
         "edit": "Redagować",
         "delete": "Usuwać",
         "cancel": "Anuluj",
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       },
       "delete": {
@@ -495,6 +482,12 @@
         "create": "Nie udało się utworzyć progu podatkowego.",
         "update": "Nie udało się zaktualizować progu podatkowego.",
         "delete": "Nie udało się usunąć przedziału podatkowego."
+      },
+      "validation": {
+        "rateMin": "Stawka musi wynosić co najmniej 0",
+        "rateMax": "Stawka nie może przekraczać 100%",
+        "minAmountMin": "Kwota minimalna musi wynosić co najmniej 0",
+        "maxAboveMin": "Kwota maksymalna musi być większa niż kwota minimalna"
       }
     },
     "components": {
@@ -547,8 +540,6 @@
         "edit": "Redagować",
         "delete": "Usuwać",
         "cancel": "Anuluj",
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       },
       "delete": {
@@ -564,6 +555,13 @@
         "create": "Nie udało się utworzyć składnika podatku.",
         "update": "Nie udało się zaktualizować składnika podatku.",
         "delete": "Nie udało się usunąć składnika podatku."
+      },
+      "validation": {
+        "rateMin": "Stawka musi wynosić co najmniej 0",
+        "rateMax": "Stawka nie może przekraczać 100%",
+        "nameRequired": "Nazwa jest wymagana",
+        "nameMax": "Nazwa może mieć maksymalnie 100 znaków",
+        "sequenceMin": "Kolejność musi wynosić co najmniej 1"
       }
     },
     "holidays": {
@@ -599,8 +597,6 @@
         "edit": "Redagować",
         "delete": "Usuwać",
         "cancel": "Anuluj",
-        "save": "Zapisz",
-        "saving": "Zapisywanie...",
         "deleting": "Usuwanie..."
       },
       "delete": {
@@ -617,6 +613,12 @@
         "create": "Nie udało się utworzyć wakacji podatkowych.",
         "update": "Nie udało się zaktualizować wakacji podatkowych.",
         "delete": "Nie udało się usunąć wakacji podatkowych."
+      },
+      "validation": {
+        "startDateRequired": "Data rozpoczęcia jest wymagana",
+        "endDateRequired": "Data zakończenia jest wymagana",
+        "descriptionMax": "Opis może mieć maksymalnie 255 znaków",
+        "endAfterStart": "Data zakończenia musi być późniejsza niż data rozpoczęcia"
       }
     },
     "delegation": {
@@ -762,7 +764,6 @@
     "actions": {
       "add": "Dodaj typ niestandardowy",
       "importFromStandard": "Importuj ze standardowych typów usług",
-      "save": "Zapisz",
       "close": "Zamknąć"
     },
     "validation": {
@@ -882,8 +883,7 @@
       "delete": "Usuwać",
       "addCurrency": "+ Dodaj walutę",
       "remove": "Usunąć",
-      "cancel": "Anuluj",
-      "saveChanges": "Zapisz zmiany"
+      "cancel": "Anuluj"
     },
     "bulk": {
       "selectedCount": "Zaznaczono {{count}}",
@@ -1103,6 +1103,7 @@
       "summary": "Proszę naprawić następujące błędy:",
       "serviceNameRequired": "Nazwa usługi jest wymagana",
       "serviceTypeRequired": "Typ usługi jest wymagany",
+      "currencyRequired": "Wybierz walutę lub poczekaj na załadowanie domyślnej waluty.",
       "priceRequired": "Wymagana jest co najmniej jedna cena",
       "billingMethodRequired": "Metoda rozliczeniowa jest wymagana",
       "skuRequiredForHardware": "W przypadku sprzętu wymagana jest jednostka SKU",
@@ -1125,8 +1126,7 @@
       "addCurrency": "+ Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj",
-      "create": "Tworzyć",
-      "save": "Zapisz"
+      "create": "Tworzyć"
     },
     "fields": {
       "productName": {
@@ -1224,6 +1224,11 @@
       },
       "barcode": {
         "label": "Kod kreskowy (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Obrazy i pliki",
+        "help": "Tylko do użytku wewnętrznego. Jako zdjęcia produktu użyj pliku JPEG lub PNG; plików HEIC nie można wyświetlić.",
+        "saveFirst": "Aby dodać obrazy i pliki, najpierw utwórz produkt, a następnie go edytuj."
       }
     },
     "options": {
@@ -1245,6 +1250,18 @@
     "errors": {
       "create": "Nie udało się utworzyć produktu",
       "update": "Nie udało się zaktualizować produktu"
+    },
+    "inventory": {
+      "settingsFailed": "Nie udało się zaktualizować ustawień magazynowych",
+      "trackingEnabled": "Śledzenie stanów magazynowych włączone",
+      "trackingFailed": "Nie udało się zaktualizować śledzenia stanów magazynowych",
+      "serializationFailed": "Nie udało się zaktualizować serializacji",
+      "kitFailed": "Nie udało się zaktualizować oznaczenia zestawu",
+      "createdWithError": "Produkt utworzono, ale: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Oferty dostawców",
+      "preferred": "Preferowany"
     }
   },
   "clientTaxSettings": {
@@ -1293,8 +1310,7 @@
       },
       "actions": {
         "cancel": "Anuluj",
-        "save": "Zapisz status zwolnienia z podatku",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz status zwolnienia z podatku"
       }
     },
     "advanced": {
@@ -1347,7 +1363,6 @@
       "importWithResolutions": "Importuj z rozdzielczościami",
       "remove": "Usunąć",
       "reset": "Nastawić",
-      "save": "Zapisz",
       "update": "Aktualizacja"
     },
     "columns": {
@@ -1437,10 +1452,13 @@
       "missingFieldNamed": "Brakuje wymaganego pola stawki podatku: {{field}}.",
       "capInvalid": "Limit musi być nieujemną liczbą całkowitą możliwą do dokładnego zapisania w najmniejszych jednostkach waluty.",
       "capCurrencyRequired": "Wybierz walutę przed ustawieniem lub zmianą limitu podatku.",
-      "currencyInvalid": "Wybierz obsługiwaną walutę stawki."
+      "currencyInvalid": "Wybierz obsługiwaną walutę stawki.",
+      "defaultMutationBlocked": "Ta stawka podatku jest domyślna dla organizacji, a te zmiany spowodowałyby jej nieprawidłowość. Najpierw wybierz inną stawkę domyślną, a potem edytuj tę.",
+      "defaultDeleteBlocked": "Ta stawka podatku jest domyślna dla organizacji. Przed jej usunięciem wybierz inną stawkę domyślną w ustawieniach rozliczeń."
     },
     "tax": {
       "defaultRequiresActiveRate": "Skonfiguruj co najmniej jedną aktywną stawkę podatku przed utworzeniem domyślnych ustawień podatkowych.",
+      "componentInUse": "Przed usunięciem tego składnika usuń go ze złożonych stawek podatkowych.",
       "componentNotFound": "Nie znaleziono składnika podatku. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "bracketNotFound": "Nie znaleziono progu podatkowego. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "holidayNotFound": "Nie znaleziono wakacji podatkowych. Mogły zostać zaktualizowane lub usunięte. Odśwież stronę i spróbuj ponownie.",
@@ -1449,11 +1467,13 @@
       "duplicate": "Rekord podatkowy o takich danych już istnieje.",
       "notAllowed": "Jedna z wartości podatku jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola podatku.",
-      "missingFieldNamed": "Brakuje wymaganego pola podatku: {{field}}."
+      "missingFieldNamed": "Brakuje wymaganego pola podatku: {{field}}.",
+      "backfillPreviewRequired": "Wymagana jest domyślna stawka podatku z podglądu. Wczytaj podgląd ponownie i spróbuj jeszcze raz."
     },
     "taxRegion": {
       "duplicateCode": "Region podatkowy o kodzie „{{code}}” już istnieje.",
-      "notFoundCode": "Nie znaleziono regionu podatkowego o kodzie „{{code}}”."
+      "notFoundCode": "Nie znaleziono regionu podatkowego o kodzie „{{code}}”.",
+      "defaultRegionBlocked": "Ten region zawiera domyślną stawkę podatku organizacji. Przed dezaktywacją regionu wybierz inną stawkę domyślną."
     }
   },
   "toast": {
@@ -1491,10 +1511,6 @@
         "label": "Podgląd następnego numeru",
         "help": "To jest numer, który zostanie przypisany następnemu rekordowi."
       }
-    },
-    "actions": {
-      "save": "Zapisz zmiany",
-      "cancel": "Anuluj"
     },
     "dialog": {
       "title": "Zaktualizuj ustawienia numeracji",
@@ -1661,8 +1677,7 @@
         "description": "Jak długo działa link do płatności w e-mailach z fakturą (od 1 godziny do 30 dni). Każde kliknięcie otwiera nową, bezpieczną płatność, dopóki faktura jest nieopłacona."
       },
       "actions": {
-        "save": "Zapisz ustawienia",
-        "saving": "Zapisywanie..."
+        "save": "Zapisz ustawienia"
       },
       "autopay": {
         "label": "Zezwalaj na płatność automatyczną",
@@ -1769,8 +1784,6 @@
       "edit": "Edytuj",
       "delete": "Usuń",
       "cancel": "Anuluj",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "continue": "Kontynuuj"
     },
     "warning": {
@@ -1807,7 +1820,6 @@
     "previewFailed": "Nie udało się załadować podglądu zmiany ceny.",
     "skip": "Zapisz tylko cenę",
     "apply": "Zastosuj do linii dziedziczonych",
-    "applying": "Zapisywanie…",
     "effectiveDate": "Data obowiązywania",
     "effectiveDateHint": "Domyślnie następna granica okresu rozliczeniowego.",
     "willChange": "Zmieni się",
@@ -1941,7 +1953,11 @@
         "monthly": "Zmiana przychodu miesięcznego ({{currency}}): {{amount}}",
         "title": "Wpływ na umowy",
         "unreviewed": "Jeszcze nieprzejrzane",
-        "willChange": "Zostaną zmienione"
+        "willChange": "Zostaną zmienione",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / godzina (stawka dla typu użytkownika)",
+        "tierRate": "{{min}}–{{max}} jednostek: {{rate}} / jednostka (skonfigurowany próg)",
+        "alreadyInvoiced": "Już zafakturowano: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",
@@ -2032,7 +2048,39 @@
         "create": "Utwórz pozycję",
         "match": "Dopasuj istniejącą"
       },
-      "resume": "Przejrzyj i wznów zapisany import"
+      "resume": "Przejrzyj i wznów zapisany import",
+      "marketplace": {
+        "destWholesale": "Koszt hurtowy → Koszt datowany oferty dostawcy",
+        "destMsrp": "Sugerowana cena detaliczna (MSRP) → Tylko informacyjnie (nigdy niepublikowana jako cena sprzedaży MSP)",
+        "destSellCurrency": "Cena sprzedaży MSP ({{currency}}) → Cennik katalogowy",
+        "destSell": "Cena sprzedaży MSP → Cennik katalogowy",
+        "destinationsTitle": "Miejsca docelowe kolumn walutowych",
+        "columns": {
+          "product": "Produkt",
+          "offer": "Oferta dostawcy",
+          "wholesale": "Koszt hurtowy (oferta)",
+          "msrp": "Sugerowana cena detaliczna (tylko ref.)",
+          "sell": "Cena sprzedaży MSP (katalog)",
+          "authority": "Źródło nadrzędne"
+        },
+        "competingBadge": "Konkurujące: {{sources}}",
+        "chooseAuthority": "Wybierz źródło nadrzędne",
+        "authorityConflictMessage": "Co najmniej jeden wiersz ma tę samą tożsamość oferty dostawcy co istniejąca obserwacja kosztu z API lub wyciągu. Wybierz źródło nadrzędne przed zastosowaniem; wszystkie konkurujące obserwacje pozostają zachowane do uzgodnienia.",
+        "defaultAuthorityLabel": "Zastosuj zasadę źródła nadrzędnego do wierszy w konflikcie",
+        "rowsTitle_one": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersz)",
+        "rowsTitle_few": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersze)",
+        "rowsTitle_many": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wierszy)",
+        "rowsTitle_other": "Podgląd cen hurtowych i referencyjnych ofert dostawców ({{count}} wiersza)",
+        "authorityOptions": {
+          "providerApi": "Nadrzędne API dostawcy",
+          "csvImport": "Nadrzędny import CSV",
+          "statement": "Nadrzędne zestawienie",
+          "manual": "Nadrzędna wartość ręczna",
+          "providerApiRetainCsv": "Nadrzędne API dostawcy (zachowaj CSV do uzgodnienia)",
+          "csvImportRetainApi": "Nadrzędny import CSV (zachowaj API do uzgodnienia)",
+          "manualCost": "Nadrzędny koszt ręczny"
+        }
+      }
     },
     "reactivate": {
       "confirm": "Utwórz cennik",
@@ -2119,6 +2167,209 @@
       "notConfigured": "Usługa AlgaPay nie jest skonfigurowana dla tej instalacji.",
       "remote": "Nie udało się połączyć z AlgaPay lub żądanie zostało odrzucone. Nie wprowadzono żadnych zmian.",
       "failed": "Nie udało się wykonać czynności AlgaPay."
+    }
+  },
+  "marketplace": {
+    "costSources": {
+      "provider_api": "API dostawcy",
+      "csv_import": "Import CSV",
+      "statement": "Zestawienie",
+      "manual": "Ręcznie"
+    },
+    "errors": {
+      "notEnabled": "Rdzeń marketplace nie jest włączony dla tego konta.",
+      "permissionDenied": "Brak uprawnień do konfiguracji marketplace."
+    },
+    "policies": {
+      "title": "Zasady cenowe marketplace",
+      "description": "Wielokrotnego użytku reguły cenowe z historią wersji dla narzutu, docelowej marży brutto, stałej stawki lub publikacji w katalogu.",
+      "showArchived": "Pokaż zarchiwizowane zasady",
+      "loading": "Ładowanie zasad cenowych...",
+      "autoApply": "Zastosuj automatycznie",
+      "actions": {
+        "new": "Nowa zasada cenowa",
+        "newVersion": "Nowa wersja",
+        "archive": "Archiwizuj",
+        "createPolicy": "Utwórz zasadę",
+        "saveVersion": "Dodaj wersję"
+      },
+      "errors": {
+        "nameRequired": "Nazwa zasady jest wymagana.",
+        "nonNegativeRate": "Podaj nieujemną wartość procentową.",
+        "marginBelow100": "Docelowa marża brutto musi być mniejsza niż 100%.",
+        "fixedAmountRequired": "Podaj nieujemną stałą cenę jednostkową."
+      },
+      "toast": {
+        "versionCreated": "Zapisano nową wersję zasady cenowej.",
+        "created": "Utworzono zasadę cenową.",
+        "archived": "Zarchiwizowano zasadę cenową."
+      },
+      "columns": {
+        "name": "Zasada",
+        "mode": "Reguła",
+        "timing": "Moment aktualizacji ceny",
+        "authority": "Źródło kosztu",
+        "version": "Wersja",
+        "status": "Status",
+        "actions": "Działania"
+      },
+      "modeSummary": {
+        "markup": "Narzut {{rate}}",
+        "targetMargin": "Marża docelowa {{rate}}",
+        "fixedRate": "Stała {{amount}}",
+        "catalogPrice": "Cena katalogowa"
+      },
+      "timing": {
+        "renewalOnly": "Tylko przy odnowieniu",
+        "nextBoundary": "Następna granica okresu usługi"
+      },
+      "authority": {
+        "inheritOffer": "Z oferty",
+        "providerApi": "API dostawcy",
+        "csvImport": "Import CSV / XLSX",
+        "statement": "Zestawienie rozliczeniowe",
+        "manual": "Koszt ręczny"
+      },
+      "dialog": {
+        "versionTitle": "Nowa wersja dla {{name}}",
+        "createTitle": "Utwórz zasadę cenową"
+      },
+      "fields": {
+        "name": "Nazwa zasady",
+        "namePlaceholder": "np. Standardowa marża docelowa 20%",
+        "description": "Opis",
+        "mode": "Tryb wyceny",
+        "currency": "Ograniczenie waluty",
+        "targetMarginPercent": "Docelowa marża brutto (%) — poniżej 100%",
+        "markupPercent": "Procent narzutu (%) — nieujemny",
+        "fixedPrice": "Stała cena jednostkowa sprzedaży",
+        "repricingTiming": "Moment aktualizacji cen",
+        "costAuthority": "Zasada źródła kosztu",
+        "unit": "Ograniczenie jednostki (opcjonalnie)",
+        "unitPlaceholder": "np. stanowisko",
+        "effectiveStart": "Obowiązuje od",
+        "autoApply": "Zezwól na autoryzowaną automatyczną aktualizację cen na kwalifikujących granicach"
+      },
+      "modes": {
+        "markup": "Narzut na koszt (%)",
+        "targetMargin": "Docelowa marża brutto (%)",
+        "fixedRate": "Stała stawka jednostkowa",
+        "catalogPrice": "Cena katalogowa"
+      },
+      "archive": {
+        "title": "Archiwizuj zasadę cenową",
+        "message": "Zarchiwizować „{{name}}”? Istniejące historyczne decyzje cenowe zostaną zachowane."
+      },
+      "status": {
+        "active": "Aktywna",
+        "archived": "Zarchiwizowana"
+      }
+    },
+    "product": {
+      "title": "Oferty dostawców i ceny marketplace",
+      "subtitle": "Przypisz wiele SKU i warunków dystrybutorów do tego produktu, wybierz źródło kosztu przy rozbieżnościach i sprawdź podgląd cen sprzedaży.",
+      "loading": "Ładowanie ofert dostawców i reguł cenowych...",
+      "actions": {
+        "linkOffer": "Powiąż ofertę dostawcy"
+      },
+      "toast": {
+        "authorityUpdated": "Zaktualizowano zasadę źródła nadrzędnego. Wszystkie konkurujące obserwacje kosztów pozostają zachowane.",
+        "offerLinked": "Oferta dostawcy powiązana z produktem.",
+        "manualCostSaved": "Zapisano przypisany koszt ręczny.",
+        "policyRemoved": "Wyczyszczono zasadę cenową produktu.",
+        "policyAssigned": "Zapisano zasadę cenową produktu.",
+        "alreadyPublished": "Cena katalogowa była już opublikowana (brak zmian).",
+        "published": "Opublikowano cenę katalogową."
+      },
+      "errors": {
+        "invalidCost": "Podaj nieujemny koszt jednostkowy.",
+        "loadFailed": "Nie udało się załadować konfiguracji marketplace produktu.",
+        "noteRequired": "Podaj notatkę wyjaśniającą ręcznie wprowadzony koszt hurtowy.",
+        "publishBlocked": "Publikacja w katalogu zablokowana przez konflikt weryfikacji."
+      },
+      "offers": {
+        "vendor": "Dostawca",
+        "offer": "Oferta / SKU",
+        "term": "Okres",
+        "effectiveCost": "Efektywny koszt hurtowy",
+        "governing": "Nadrzędne: {{source}}",
+        "competingSources": "Konkurujące: {{sources}}",
+        "msrpRef": "Ref. MSRP: {{amount}}",
+        "authorityPolicy": "Źródło nadrzędne",
+        "authorityUnset": "Nie ustawiono",
+        "recordManualCost": "Koszt ręczny",
+        "empty": "Do tego produktu nie powiązano jeszcze żadnych ofert dostawców marketplace."
+      },
+      "policy": {
+        "title": "Zasada cenowa produktu",
+        "selectPolicy": "Zasada cenowa",
+        "none": "Brak (ręczna wycena katalogowa)",
+        "costBasisOffer": "Oferta bazowa kosztu",
+        "autoSingleOffer": "Auto (gdy powiązana jest jedna oferta)",
+        "authorityOverride": "Nadpisanie źródła kosztu",
+        "inheritAuthority": "Użyj domyślnego dla oferty / zasady",
+        "timingOverride": "Nadpisanie momentu aktualizacji",
+        "inheritTiming": "Użyj domyślnego dla zasady",
+        "effectiveDate": "Data wejścia w życie publikacji",
+        "saveRule": "Zapisz regułę produktu",
+        "previewPublish": "Podgląd ceny katalogowej"
+      },
+      "preview": {
+        "title": "Podgląd publikacji katalogowej",
+        "proposedPrice": "Proponowana cena sprzedaży:",
+        "effectiveDate": "Data obowiązywania:",
+        "costBasis": "Koszt hurtowy: {{cost}} ({{source}})",
+        "apply": "Zastosuj cenę katalogową"
+      },
+      "linkDialog": {
+        "title": "Powiąż ofertę dostawcy",
+        "save": "Powiąż ofertę",
+        "existingOffer": "Powiąż nieprzypisaną ofertę dostawcy (opcjonalnie)",
+        "createNew": "Utwórz nową ofertę dostawcy",
+        "vendor": "Dostawca / dystrybutor",
+        "noVendor": "Nieokreślony",
+        "offerName": "Nazwa oferty",
+        "offerCode": "SKU dostawcy / kod oferty",
+        "commitmentTerm": "Zobowiązanie",
+        "billingTerm": "Okres rozliczeniowy",
+        "currency": "Waluta",
+        "authority": "Początkowa zasada źródła kosztu"
+      },
+      "manualCost": {
+        "title": "Zapisz ręczny koszt hurtowy — {{offer}}",
+        "save": "Zapisz koszt ręczny",
+        "amount": "Jednostkowy koszt hurtowy",
+        "currency": "Waluta",
+        "unit": "Jednostka miary",
+        "effectiveDate": "Obowiązuje od",
+        "note": "Notatka przypisania (wymagana)",
+        "notePlaceholder": "np. Wycena e-mailowa dystrybutora nr #4412"
+      },
+      "costStatus": {
+        "missing": "Brak",
+        "authority_conflict": "Konflikt źródeł nadrzędnych",
+        "currency_conflict": "Konflikt walut"
+      },
+      "previewStatus": {
+        "ready": "Gotowe",
+        "already_applied": "Już zastosowano",
+        "noop_no_policy": "Bez zmian (brak zasady)",
+        "blocked": "Zablokowane"
+      }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Brak kosztu",
+      "unit_mismatch": "Niezgodność jednostki",
+      "currency_mismatch": "Niezgodność waluty",
+      "invalid_margin": "Nieprawidłowa marża",
+      "ambiguous_authority": "Niejednoznaczne źródło nadrzędne",
+      "competing_price_book": "Konkurujący cennik",
+      "pending_manual_revision": "Oczekująca ręczna zmiana",
+      "concurrent_policy_edit": "Równoczesna edycja zasady",
+      "billed_period_protected": "Rozliczony okres jest chroniony",
+      "shared_template_conflict": "Konflikt współdzielonego szablonu",
+      "unauthorized_auto_apply": "Nieautoryzowana automatyczna aktualizacja cen",
+      "ineligible_target": "Cel nie kwalifikuje się"
     }
   }
 }

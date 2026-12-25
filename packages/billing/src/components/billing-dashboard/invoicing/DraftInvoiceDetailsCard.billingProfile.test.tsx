@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   updateDraftInvoiceProperties: vi.fn(),
   loadProfiles: vi.fn(),
+  loadTerms: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
@@ -23,6 +24,7 @@ vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
 }));
 vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
   getClientBillingProfilesForBilling: mocks.loadProfiles,
+  getInvoiceTermChoices: mocks.loadTerms,
 }));
 vi.mock('@alga-psa/ui/lib', () => ({
   useCurrencyFormat: () => ({ money: (value: number) => `$${(value / 100).toFixed(2)}` }),
@@ -84,6 +86,7 @@ describe('draft invoice details — the profile it bills', () => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     mocks.loadProfiles.mockResolvedValue(segmented);
+    mocks.loadTerms.mockResolvedValue(null);
     mocks.updateDraftInvoiceProperties.mockResolvedValue({
       invoiceId: 'invoice-1',
       invoiceNumber: 'INV001012',
@@ -98,6 +101,24 @@ describe('draft invoice details — the profile it bills', () => {
     cleanup();
   });
 
+  it('reports unavailable choices for an inaccessible client or profile', async () => {
+    render(<DraftInvoiceDetailsCard invoice={invoice()} />);
+    expect(await screen.findByText('namedTerms.loadFailed')).toBeTruthy();
+    expect(screen.queryByText('namedTerms.invalid')).toBeNull();
+  });
+
+  it('previews a stored calendar rule and offers to restore it after a manual date', async () => {
+    const term = { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 }, active: true };
+    mocks.loadTerms.mockResolvedValue({ catalog: [term], inherited: term, date: '2026-09-25' });
+    render(<DraftInvoiceDetailsCard invoice={invoice({
+      payment_term_id: '211e04f6-d409-4ec8-92af-b88cc7f5af49', payment_term_source: 'invoice',
+      payment_term_rule: { kind: 'next_month_day', days: 1 }, payment_term_name: 'First day', due_date_overridden: true,
+    })} />);
+    expect(await screen.findByText('namedTerms.calculated 2026-10-01')).toBeTruthy();
+    fireEvent.click(screen.getByText('namedTerms.restore'));
+    expect(screen.queryByText('namedTerms.restore')).toBeNull();
+  });
+
   it('names the profile the draft was raised against', async () => {
     render(
       <DraftInvoiceDetailsCard
@@ -109,7 +130,7 @@ describe('draft invoice details — the profile it bills', () => {
       />,
     );
 
-    expect(await screen.findByText('Billing Profile')).toBeTruthy();
+    expect(await screen.findByText('Billing profile')).toBeTruthy();
     const trigger = await screen.findByRole('combobox');
     await waitFor(() => expect(trigger.textContent).toContain('12345'));
   });
@@ -158,7 +179,7 @@ describe('draft invoice details — the profile it bills', () => {
     fireEvent.click(await screen.findByRole('option', { name: '12345' }));
     await waitFor(() => expect(trigger.textContent).toContain('12345'));
 
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalled());
     const payload = mocks.updateDraftInvoiceProperties.mock.calls[0][1];
@@ -197,7 +218,7 @@ describe('draft invoice details — the profile it bills', () => {
     fireEvent.click(await screen.findByRole('option', { name: '12345' }));
     fireEvent.change(document.getElementById('draft-due-date-input')!, { target: { value: '2026-11-30' } });
 
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalledTimes(1));
     expect(mocks.updateDraftInvoiceProperties.mock.calls[0][1]).toMatchObject({
@@ -220,7 +241,7 @@ describe('draft invoice details — the profile it bills', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Northstar Dental Group/ }));
     fireEvent.change(document.getElementById('draft-due-date-input')!, { target: { value: '' } });
 
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalledTimes(2));
     expect(mocks.updateDraftInvoiceProperties.mock.calls[1][1]).toMatchObject({
@@ -242,13 +263,13 @@ describe('draft invoice details — the profile it bills', () => {
       />,
     );
 
-    expect(screen.queryByText('Billing Profile')).toBeNull();
+    expect(screen.queryByText('Billing profile')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
 
     // An unsegmented draft must save exactly what it saved before profiles
     // existed: the key is absent, so nothing re-points.
     fireEvent.change(screen.getByDisplayValue('INV001012'), { target: { value: 'INV001013' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
     await waitFor(() => expect(mocks.updateDraftInvoiceProperties).toHaveBeenCalled());
     expect(mocks.updateDraftInvoiceProperties.mock.calls[0][1]).not.toHaveProperty('billingProfileId');
   });

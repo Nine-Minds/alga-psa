@@ -638,7 +638,7 @@ test.describe('Workflow Designer UI - events tab', () => {
       await openEventsTab(page, tenantId);
       await page.getByText('workflow.detail').click();
       await waitForEventDetailLoaded(page);
-      await expect(page.getByText(/^Event Detail$/)).toBeVisible();
+      await expect(page.getByText(/^Event detail$/)).toBeVisible();
       await expect(page.locator('#workflow-event-detail-event-id')).toHaveText(eventId);
       await expect(page.locator('#workflow-event-detail-correlation')).toHaveText('corr-detail');
       await expect(page.locator('#workflow-event-payload')).toHaveValue(/"example": "value"/);
@@ -765,7 +765,7 @@ test.describe('Workflow Designer UI - events tab', () => {
       await openEventsTab(page, tenantId);
       await page.getByText('workflow.missing').click();
       await waitForEventDetailLoaded(page);
-      await expect(page.getByText(/^Event Detail$/)).toBeVisible();
+      await expect(page.getByText(/^Event detail$/)).toBeVisible();
       await expect(page.getByText(/^Matched run$/)).toHaveCount(0);
       await expect(page.getByText('Wait ID:')).toHaveCount(0);
     } finally {

@@ -8,9 +8,10 @@
  * who will be notified and added as a resource when tickets reach that level.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import { IUser } from '@alga-psa/types';
@@ -26,7 +27,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Save, RefreshCw, Info } from 'lucide-react';
+import { RefreshCw, Info } from 'lucide-react';
 
 interface PendingChange {
   boardId: string;
@@ -40,6 +41,9 @@ const isReturnedActionError = (value: unknown): value is { actionError: string }
 
 export const EscalationManagerSettings: React.FC = () => {
   const { t } = useTranslation('msp/settings');
+  // Read through a ref: a language switch must not reload and drop unsaved changes.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [configs, setConfigs] = useState<IBoardEscalationConfig[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,8 +71,9 @@ export const EscalationManagerSettings: React.FC = () => {
       setUsers(usersData);
       setPendingChanges(new Map());
     } catch (err) {
-      handleError(err, 'Failed to load escalation configurations');
-      setError('Failed to load escalation configurations');
+      const message = tRef.current('escalationManager.loadError', { defaultValue: 'Failed to load escalation configurations' });
+      handleError(err, message);
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -132,11 +137,12 @@ export const EscalationManagerSettings: React.FC = () => {
         }
       }
 
-      toast.success('Escalation managers updated successfully');
+      toast.success(t('escalationManager.saveSuccess', { defaultValue: 'Escalation managers updated successfully' }));
       await fetchData();
     } catch (err) {
-      handleError(err, 'Failed to save escalation managers');
-      setError('Failed to save changes');
+      const message = t('escalationManager.saveError', { defaultValue: 'Failed to save escalation managers' });
+      handleError(err, message);
+      setError(message);
     } finally {
       setSaving(false);
     }
@@ -158,14 +164,14 @@ export const EscalationManagerSettings: React.FC = () => {
 
   const columns: ColumnDefinition<IBoardEscalationConfig>[] = [
     {
-      title: 'Board',
+      title: t('escalationManager.columns.board', { defaultValue: 'Board' }),
       dataIndex: 'board_name',
       render: (value: string) => (
         <span className="font-medium text-gray-800">{value}</span>
       ),
     },
     {
-      title: 'Level 1 Manager',
+      title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 1 }),
       dataIndex: 'level_1',
       render: (_, record) => (
         <UserPicker
@@ -174,14 +180,14 @@ export const EscalationManagerSettings: React.FC = () => {
           onValueChange={(value) => handleManagerChange(record.board_id, 1, value || null)}
           users={users}
           userTypeFilter="internal"
-          placeholder="None"
+          placeholder={t('escalationManager.noManager', { defaultValue: 'None' })}
           buttonWidth="full"
           labelStyle="none"
         />
       ),
     },
     {
-      title: 'Level 2 Manager',
+      title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 2 }),
       dataIndex: 'level_2',
       render: (_, record) => (
         <UserPicker
@@ -190,14 +196,14 @@ export const EscalationManagerSettings: React.FC = () => {
           onValueChange={(value) => handleManagerChange(record.board_id, 2, value || null)}
           users={users}
           userTypeFilter="internal"
-          placeholder="None"
+          placeholder={t('escalationManager.noManager', { defaultValue: 'None' })}
           buttonWidth="full"
           labelStyle="none"
         />
       ),
     },
     {
-      title: 'Level 3 Manager',
+      title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 3 }),
       dataIndex: 'level_3',
       render: (_, record) => (
         <UserPicker
@@ -206,7 +212,7 @@ export const EscalationManagerSettings: React.FC = () => {
           onValueChange={(value) => handleManagerChange(record.board_id, 3, value || null)}
           users={users}
           userTypeFilter="internal"
-          placeholder="None"
+          placeholder={t('escalationManager.noManager', { defaultValue: 'None' })}
           buttonWidth="full"
           labelStyle="none"
         />
@@ -225,24 +231,25 @@ export const EscalationManagerSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-medium text-gray-900">Escalation Managers</h3>
+        <h3 className="text-lg font-medium text-gray-900">{t('escalationManager.title', { defaultValue: 'Escalation managers' })}</h3>
         <p className="text-sm text-gray-600 mt-1">
-          Configure escalation managers for each board. When a ticket reaches an escalation threshold,
-          the assigned manager will be added to the ticket and notified via in-app notification and email.
+          {t('escalationManager.description', {
+            defaultValue: 'Configure escalation managers for each board. When a ticket reaches an escalation threshold, the assigned manager will be added to the ticket and notified via in-app notification and email.',
+          })}
         </p>
       </div>
 
       <Alert>
         <Info className="h-4 w-4" />
         <AlertDescription>
-          <strong>Escalation Levels:</strong>
+          <strong>{t('escalationManager.levels.title', { defaultValue: 'Escalation levels:' })}</strong>
           <ul className="list-disc list-inside mt-2 space-y-1">
-            <li><strong>Level 1:</strong> Typically triggered at 70% of SLA time elapsed</li>
-            <li><strong>Level 2:</strong> Typically triggered at 90% of SLA time elapsed</li>
-            <li><strong>Level 3:</strong> Typically triggered at 110% of SLA time elapsed (breach)</li>
+            <li><strong>{t('escalationManager.levels.label', { defaultValue: 'Level {{level}}:', level: 1 })}</strong> {t('escalationManager.levels.trigger', { defaultValue: 'Typically triggered at {{percent}}% of SLA time elapsed', percent: 70 })}</li>
+            <li><strong>{t('escalationManager.levels.label', { defaultValue: 'Level {{level}}:', level: 2 })}</strong> {t('escalationManager.levels.trigger', { defaultValue: 'Typically triggered at {{percent}}% of SLA time elapsed', percent: 90 })}</li>
+            <li><strong>{t('escalationManager.levels.label', { defaultValue: 'Level {{level}}:', level: 3 })}</strong> {t('escalationManager.levels.triggerBreach', { defaultValue: 'Typically triggered at {{percent}}% of SLA time elapsed (breach)', percent: 110 })}</li>
           </ul>
           <p className="mt-2">
-            Escalation thresholds can be configured per priority in each SLA policy's targets.
+            {t('escalationManager.levels.thresholdsHint', { defaultValue: "Escalation thresholds can be configured per priority in each SLA policy's targets." })}
           </p>
         </AlertDescription>
       </Alert>
@@ -255,7 +262,7 @@ export const EscalationManagerSettings: React.FC = () => {
 
       {configs.length === 0 ? (
         <div className="text-center py-8 text-gray-500">
-          No boards found. Create a board first to configure escalation managers.
+          {t('escalationManager.noBoards', { defaultValue: 'No boards found. Create a board first to configure escalation managers.' })}
         </div>
       ) : (
         <DataTable
@@ -273,7 +280,7 @@ export const EscalationManagerSettings: React.FC = () => {
           disabled={loading || saving}
         >
           <RefreshCw className="h-4 w-4 mr-2" />
-          Refresh
+          {t('escalationManager.refresh', { defaultValue: 'Refresh' })}
         </Button>
         <div className="flex items-center gap-4">
           {pendingChanges.size > 0 && (
@@ -281,14 +288,14 @@ export const EscalationManagerSettings: React.FC = () => {
               {t('escalationManager.unsavedChanges', { defaultValue: '{{count}} unsaved changes', count: pendingChanges.size })}
             </span>
           )}
-          <Button
-            id="save-escalation-configs"
-            onClick={handleSaveChanges}
-            disabled={pendingChanges.size === 0 || saving}
-          >
-            <Save className="h-4 w-4 mr-2" />
-            {saving ? 'Saving...' : 'Save Changes'}
-          </Button>
+          <FormActions
+            id="escalation-configs"
+            saveId="save-escalation-configs"
+            mode="edit"
+            isSaving={saving}
+            saveDisabled={pendingChanges.size === 0}
+            onSave={handleSaveChanges}
+          />
         </div>
       </div>
     </div>

@@ -53,7 +53,8 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
   const isMixed = trace.profiles.length > 1;
   const workItemProfiles = trace.workItemProfiles ?? [];
 
-  const termsLabel = (value: ContractBillingTraceTerms['value']) =>
+  const termsLabel = ({ value, name }: ContractBillingTraceTerms) =>
+    !TERMS_LABELS[value] ? name :
     t(`contractOverview.billing.terms.${value}`, { defaultValue: TERMS_LABELS[value] });
 
   const termsSourceLabel = (source: ContractBillingTraceTerms['source']) =>
@@ -89,7 +90,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
       ? t('contractOverview.billing.dueSentenceWorkItem', {
           invoiceDate: terms.dueDateExample.invoiceDate,
           dueDate: terms.dueDateExample.dueDate,
-          terms: termsLabel(terms.value),
+          terms: termsLabel(terms),
           source: termsSourceLabel(terms.source),
           defaultValue:
             'A {{invoiceDate}} invoice is due {{dueDate}} — {{terms}} {{source}}, unless the ticket or project is billed to another profile',
@@ -97,7 +98,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
       : t('contractOverview.billing.dueSentence', {
           invoiceDate: terms.dueDateExample.invoiceDate,
           dueDate: terms.dueDateExample.dueDate,
-          terms: termsLabel(terms.value),
+          terms: termsLabel(terms),
           source: termsSourceLabel(terms.source),
           defaultValue: 'A {{invoiceDate}} invoice is due {{dueDate}} — {{terms}} {{source}}',
         });
@@ -110,7 +111,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
       const params = {
         attributed: profile.name,
         invoice: profile.invoiceProfile.name,
-        terms: termsLabel(profile.terms.value),
+        terms: termsLabel(profile.terms),
         dueDate: profile.terms.dueDateExample.dueDate,
       };
       // An inactive profile rolls up to the default whatever its bills-separately
@@ -291,7 +292,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
                 invoice profile: one headline value would read as if it covered the whole contract. */}
             {isMixed && (
               <div className="pl-2 text-sm text-muted-foreground" data-testid={`billing-profile-terms-${profile.billingProfileId}`}>
-                {termsLabel(profile.terms.value)} · {termsSourceLabel(profile.terms.source)}
+                {termsLabel(profile.terms)} · {termsSourceLabel(profile.terms.source)}
                 <div>{dueSentence(profile, workItemCaveat && profile.isDefault)}</div>
               </div>
             )}
@@ -320,7 +321,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
               {t('contractOverview.billing.termsLabel', { defaultValue: 'Payment terms' })}
             </span>
             <span className="font-medium text-[rgb(var(--color-text-900))]" data-testid="billing-terms-value">
-              {termsLabel(trace.terms.value)}
+              {termsLabel(trace.terms)}
             </span>
             <span className="text-xs text-muted-foreground" data-testid="billing-terms-source">
               {termsSourceLabel(trace.terms.source)}

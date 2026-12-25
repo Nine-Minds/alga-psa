@@ -17,8 +17,6 @@
     "refresh": "Uppdatera",
     "remove": "Ta bort",
     "reset": "Återställ",
-    "save": "Spara",
-    "saving": "Sparar…",
     "success": "Lyckades",
     "update": "Uppdatera",
     "yes": "Ja",
@@ -32,7 +30,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "backToPresets": "Tillbaka till listan över förinställningar för avtalsrader",
     "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",
@@ -53,7 +50,8 @@
       "serviceCategories": "Tjänstekategorier",
       "serviceCatalog": "Tjänster",
       "products": "Produkter",
-      "payments": "Betalningar"
+      "payments": "Betalningar",
+      "marketplaceIssues": "Ärendekö för fakturering"
     }
   },
   "overview": {
@@ -254,6 +252,7 @@
       "creditUnit": "Kreditering per enhet ({{currencySymbol}})",
       "taxTreatment": "Skattehantering",
       "nonTaxable": "Ej skattepliktig",
+      "accountingSystemTax": "Bestäms av bokföringssystemet",
       "location": "Plats",
       "clientDefaultLocation": "Kundens standard",
       "billingProfile": "Faktureringsprofil",
@@ -286,7 +285,8 @@
       "fixedAmount": "Fast belopp"
     },
     "errors": {
-      "serviceRequired": "Tilldela en tjänst till avgiften innan du sparar."
+      "serviceRequired": "Tilldela en tjänst till avgiften innan du sparar.",
+      "priceRequired": "Artikeln har inget katalogpris. Ange ett pris innan du sparar."
     }
   },
   "contractLineServices": {
@@ -371,9 +371,6 @@
       "remove": "Ta bort",
       "addSelectedServices": "Lägg till markerade tjänster",
       "addSelectedServicesWithCount": "Lägg till markerade tjänster ({{count}})",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…",
       "reset": "Återställ"
     },
     "navigationDialog": {
@@ -438,7 +435,7 @@
         "clientSearch": "Kundsökning",
         "invoiceStatuses": "Fakturastatusar",
         "notes": "Anteckningar",
-        "realm": "Målföretag (Realm)"
+        "realm": "Målföretag (realm)"
       },
       "placeholders": {
         "clientSearch": "Valfritt filter för kundnamn",
@@ -469,6 +466,7 @@
     "toast": {
       "created": "Batchen för bokföringsexport har skapats",
       "executing": "Batchkörningen har startats",
+      "copiesOmitted": "Kopiefältet på QuickBooks-fakturorna är fullt. Inte tillagda: {{emails}}",
       "loadBatchesError": "Det gick inte att läsa in batcher för bokföringsexport",
       "loadDetailError": "Det gick inte att läsa in batchdetaljer",
       "createError": "Det gick inte att skapa exportbatchen",
@@ -528,7 +526,8 @@
     "loading": "Läser in förhandsgranskning av mallen…",
     "errorPrefix": "Fel:",
     "empty": "Välj en faktura och en mall att förhandsgranska.",
-    "frameTitle": "Förhandsgranskning av faktura"
+    "frameTitle": "Förhandsgranskning av faktura",
+    "renderFailed": "Det gick inte att rendera mallen med Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -571,8 +570,7 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "saveQuantity": "Spara antal",
-      "saving": "Sparar…"
+      "saveQuantity": "Spara antal"
     },
     "errors": {
       "saveFailed": "Det gick inte att uppdatera antalet. Försök igen."
@@ -668,7 +666,8 @@
       "otherClientLocations": "Åtkomst nekad: du kan inte komma åt en annan kunds platser",
       "clientPortalUnavailable": "Åtkomst nekad: åtgärden är inte tillgänglig i kundportalen",
       "resolveCurrency": "Åtkomst nekad: kundens faktureringsvaluta kan inte fastställas",
-      "clientBillingAccess": "Åtkomst nekad: du har inte tillgång till denna kunds faktureringsuppgifter."
+      "clientBillingAccess": "Åtkomst nekad: du har inte tillgång till denna kunds faktureringsuppgifter.",
+      "exportExecute": "Åtkomst nekad: behörighet att köra bokföringsexporter krävs"
     },
     "context": {
       "tenantNotFound": "Organisationen hittades inte",
@@ -814,6 +813,20 @@
       "itemNotFound": "Den posten finns inte längre.",
       "alreadyInvoiced": "Den posten har redan fakturerats.",
       "contractLineNotFound": "Den avtalsraden finns inte längre."
+    },
+    "rateReview": {
+      "previewFailed": "Det gick inte att läsa in priserna för granskning. Försök igen.",
+      "lineNotFound": "Avtalsraden hittades inte eller är en mall.",
+      "linePreviewFailed": "Det gick inte att kontrollera radens pris. Försök igen.",
+      "applyFailed": "Det gick inte att tillämpa prisgranskningen. Inga ändringar gjordes.",
+      "resetFailed": "Det gick inte att återställa radens pris. Inga ändringar gjordes."
+    },
+    "rollout": {
+      "usageFailed": "Det gick inte att läsa in tjänsteförbrukningen. Försök igen.",
+      "invalidRate": "Det nya priset får inte vara negativt.",
+      "serviceNotFound": "Tjänsten hittades inte.",
+      "previewFailed": "Det gick inte att förhandsgranska prisändringen. Försök igen.",
+      "applyFailed": "Det gick inte att spara prisändringen. Inga ändringar gjordes."
     }
   },
   "cadenceFrequencyAudit": {
@@ -831,11 +844,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay-betalningar",
-      "description": "Hantera din AlgaPay-handlaranslutning, granska funktioner och transaktionsavgifter samt välj standardhandlare för framtida förpliktelser."
+      "description": "Övervaka indrivningar, utbetalningar, synkroniseringsstatus och granskningskonflikter samt hantera din AlgaPay-handlaranslutning.",
+      "staffDescription": "Övervaka AlgaPay-indrivningar, utbetalningar, synkroniseringsstatus och avstämningskonflikter."
+    },
+    "tabs": {
+      "collections": "Indrivningar",
+      "payouts": "Utbetalningar",
+      "reviewQueue": "Granskningskö",
+      "connection": "Anslutning"
     },
     "states": {
       "accessDeniedTitle": "Åtkomst nekad",
-      "accessDeniedDescription": "Du saknar behörighet att hantera betalningsanslutningar för AlgaPay."
+      "accessDeniedDescription": "Du saknar behörighet att komma åt AlgaPay-betalningar."
     },
     "status": {
       "ready": "Redo",
@@ -915,6 +935,8 @@
       "abandonedBody": "Den tidigare anslutningssessionen övergavs före godkännande. Starta om anslutningen när du är redo att ansluta."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifieringen granskas",
+      "reviewDescription": "AlgaPay granskar de inskickade verifieringsuppgifterna. Uppdatera statusen för att se om det finns något nytt.",
       "title": "Ytterligare verifiering krävs",
       "description": "Slutför återstående verifieringskrav i AlgaPay innan skarp betalningsinsamling kan börja."
     },
@@ -1043,7 +1065,459 @@
     },
     "errors": {
       "title": "Åtgärden kunde inte slutföras",
-      "generic": "AlgaPay-åtgärden kunde inte slutföras. Försök igen."
+      "generic": "AlgaPay-åtgärden kunde inte slutföras. Försök igen.",
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "permissionDenied": "Åtkomst nekad: åtkomst till fakturering eller AlgaPay-hantering krävs.",
+      "readPermissionDenied": "Åtkomst nekad: behörighet att läsa fakturor eller faktureringsuppgifter krävs.",
+      "invalidQuery": "Ogiltiga frågeparametrar för åtgärder.",
+      "invalidInvoice": "Ogiltigt faktura-ID.",
+      "resolutionNoteRequired": "Ange en lösningsanteckning innan du löser avvikelsen.",
+      "clientScopeDenied": "Åtkomst nekad: du har inte tillgång till den här kunden.",
+      "discrepancyAccessDenied": "Åtkomst nekad: du har inte tillgång till den här avvikelsen.",
+      "tenantDiscrepancyAccessDenied": "Åtkomst nekad: du har inte tillgång till avvikelser för hela organisationen.",
+      "resolvePermissionDenied": "Åtkomst nekad: behörighet att uppdatera faktureringsuppgifter eller hantera AlgaPay krävs för att lösa avvikelser.",
+      "discrepancyNotFound": "Avstämningsavvikelsen hittades inte.",
+      "invoiceNotFound": "Fakturan hittades inte.",
+      "alreadyResolved": "Avstämningsavvikelsen har redan lösts.",
+      "resolveFailed": "Det gick inte att lösa avstämningsavvikelsen.",
+      "refundFailed": "Återbetalningen kunde inte köas.",
+      "refundPermissionDenied": "Åtkomst nekad: algapay:refund krävs för att göra AlgaPay-återbetalningar.",
+      "invalidRefundInput": "Ange ett giltigt positivt återbetalningsbelopp och en orsak.",
+      "notDelegated": "Den här fakturan är inte delegerad till AlgaPay.",
+      "connectionUnavailable": "Anslutningen till AlgaPay är inte tillgänglig för återbetalningar just nu.",
+      "refundsDisabled": "Återbetalningar är inte aktiverade för den här AlgaPay-handlaranslutningen.",
+      "missingRefundGrant": "Anslutningen till AlgaPay har inte behörigheten refunds:write.",
+      "paymentNotFound": "Ingen reglerad AlgaPay-betalning med den referensen hittades på fakturan.",
+      "currencyMismatch": "Betalningens valuta stämmer inte med fakturans valuta och kräver manuell granskning.",
+      "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
+      "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
+    },
+    "alerts": {
+      "openReviewQueue": "Öppna granskningskö",
+      "viewPayouts": "Visa utbetalningar",
+      "viewConnection": "Granska anslutning",
+      "viewCollections": "Visa indrivningar"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-synkroniseringsstatus",
+      "repairRequired": "Åtgärd krävs",
+      "stale": "Inaktuell synkronisering",
+      "healthy": "Felfri",
+      "notConnected": "Ej ansluten",
+      "refresh": "Uppdatera",
+      "refreshing": "Uppdaterar...",
+      "lastSync": "Senaste synkronisering / kontroll",
+      "never": "Aldrig",
+      "lastPoll": "Kontrollerad:",
+      "outboxQueue": "Utgående kö",
+      "queued": "i kö",
+      "parked": "parkerade",
+      "oldestPending": "Äldst väntande:",
+      "authorityExpiry": "Indrivningsfullmakt",
+      "expired": "utgången",
+      "expiringSoon": "löper ut snart",
+      "nearestExpiry": "Nästa utgång:",
+      "stuckConfirmations": "Fastnade bekräftelser",
+      "oldestStuck": "Äldsta ålder:",
+      "discrepancies": "Avvikelser",
+      "openReview": "öppna för granskning",
+      "quarantinedEvents": "karantänsatta händelser",
+      "sequence": "Sekvensnr {{sequence}}"
+    },
+    "feeLedger": {
+      "title": "Separata AlgaPay-avgiftssummor",
+      "description": "Bearbetnings-, retur-, tvist- och utbetalningsavgifter spåras separat från fakturornas bruttofordringar.",
+      "processing": "Bearbetning:",
+      "return": "Retur:",
+      "dispute": "Tvist:",
+      "payout": "Utbetalning:"
+    },
+    "collections": {
+      "title": "Indrivningar och betalningsstatusar",
+      "description": "Övervaka kommande indrivningar, väntande ACH-avräkningar, avräknade betalningar, misslyckanden, returer, tvister och återbetalningar.",
+      "empty": "Ingen indrivningsaktivitet i AlgaPay matchar detta filter.",
+      "autopayScheduled": "Autogiro",
+      "recovered": "Återställd",
+      "needsRecovery": "Kräver återställning",
+      "achSuppressed": "Väntande ACH — påminnelser och kassa pausade",
+      "evidenceDue": "Underlag ska lämnas senast:",
+      "refundedPartial": "Återbetald:",
+      "withdrawError": "Kunde inte dra tillbaka fakturan från AlgaPay.",
+      "withdrawSuccess": "Begäran om tillbakadragande köad till AlgaPay.",
+      "withdrawDialogTitle": "Dra tillbaka faktura från AlgaPay",
+      "withdrawDialogBody": "Tillbakadragande stoppar onlineindrivning hos AlgaPay och loggar din orsak i granskningsloggen.",
+      "withdrawReasonLabel": "Orsak (granskningsloggad)",
+      "withdrawReasonPlaceholder": "t.ex. Kunden betalar direkt via banköverföring",
+      "withdrawing": "Drar tillbaka...",
+      "confirmWithdraw": "Bekräfta tillbakadragande",
+      "filters": {
+        "all": "Alla",
+        "upcoming": "Kommande",
+        "processing": "Behandlas",
+        "settled": "Avräknade",
+        "failed": "Misslyckade",
+        "returned": "Returnerade",
+        "disputed": "Tvistade",
+        "refunded": "Återbetalda",
+        "ariaLabel": "Filter för inkasseringsstatus"
+      },
+      "status": {
+        "upcoming": "Kommande",
+        "processing": "Behandlas",
+        "settled": "Avräknad",
+        "failed": "Misslyckad",
+        "returned": "Returnerad",
+        "disputed": "Tvistad",
+        "refunded": "Återbetald"
+      },
+      "dispute": {
+        "opened": "Tvist öppen",
+        "won": "Tvist vunnen",
+        "lost": "Tvist förlorad"
+      },
+      "columns": {
+        "invoice": "Faktura och kund",
+        "status": "Status",
+        "method": "Metod och ref.",
+        "amount": "Belopp",
+        "fees": "Avgifter",
+        "updated": "Tidsstämpel",
+        "actions": "Åtgärder"
+      },
+      "actions": {
+        "refund": "Återbetala",
+        "withdraw": "Dra tillbaka"
+      },
+      "methods": {
+        "achDebit": "ACH-autogiro",
+        "card": "Kort"
+      }
+    },
+    "payouts": {
+      "title": "Handlarutbetalningar",
+      "description": "Avräkningsutbetalningar med brutto-, avgifts- och nettouppdelning kopplade till avräknade fakturor.",
+      "refresh": "Uppdatera utbetalningar",
+      "refreshing": "Uppdaterar...",
+      "empty": "Inga utbetalningar har registrerats ännu.",
+      "paidAt": "Utbetald:",
+      "arrivalDate": "Ankomstdatum:",
+      "viewDetail": "Visa detaljer",
+      "drawerTitle": "Utbetalningsdetaljer",
+      "close": "Stäng",
+      "includedPayments": "Inkluderade fakturor och betalningar",
+      "noLinkedPayments": "Inga länkade fakturabetalningar hittades för denna utbetalning.",
+      "invoiceColumn": "Faktura",
+      "clientColumn": "Kund",
+      "paymentRefColumn": "Betalningsref.",
+      "amountColumn": "Belopp",
+      "status": {
+        "pending": "Väntande",
+        "inTransit": "På väg",
+        "paid": "Utbetald",
+        "failed": "Misslyckad",
+        "canceled": "Avbruten"
+      },
+      "columns": {
+        "reference": "Utbetalning",
+        "status": "Status",
+        "arrival": "Ankomst / utbetald",
+        "gross": "Brutto",
+        "fees": "Avgifter",
+        "net": "Netto",
+        "payments": "Betalningar",
+        "details": "Detaljer"
+      }
+    },
+    "reviewQueue": {
+      "title": "Manuell granskningskö",
+      "description": "Karantänsatta valuta-, identitets-, saldo-, överbetalnings- och avräkningskonflikter med oföränderlig lösningshistorik.",
+      "empty": "Inga avstämningskonflikter matchar valda filter.",
+      "resolve": "Lös",
+      "expected": "Förväntat:",
+      "actual": "Faktiskt:",
+      "historyTitle": "Lösningshistorik",
+      "resolveError": "Kunde inte lösa avstämningskonflikten.",
+      "resolveSuccess": "Konflikten löst och tillagd i granskningshistoriken.",
+      "resolveDialogTitle": "Lös avstämningskonflikt",
+      "resolveDialogBody": "Dokumentera hur denna konflikt granskades och löstes. Tidigare historik och bokföringsposter förblir oföränderliga.",
+      "resolveNoteLabel": "Lösningsanteckning",
+      "resolveNotePlaceholder": "t.ex. Bekräftade återbetalning i fel valuta i handlarkonsolen",
+      "confirmResolve": "Markera som löst",
+      "filters": {
+        "open": "Öppna",
+        "resolved": "Lösta",
+        "all": "Alla",
+        "ariaLabel": "Statusfilter för granskningskön"
+      },
+      "status": {
+        "open": "Öppen",
+        "resolved": "Löst"
+      },
+      "kinds": {
+        "all": "Alla konflikttyper",
+        "currency": "Valutan stämmer inte",
+        "identity": "Identiteten stämmer inte",
+        "balance": "Saldokonflikt",
+        "overpayment": "Överbetalning",
+        "non_payable_invoice": "Faktura som inte kan betalas",
+        "reversal_mismatch": "Återföringen stämmer inte",
+        "payout_failed": "Utbetalningen misslyckades",
+        "dispute_opened": "Tvist öppnad",
+        "other": "Annan konflikt"
+      },
+      "actions": {
+        "detected": "Upptäckt",
+        "staffResolved": "Löst av personalen",
+        "disputeOpened": "Tvist öppnad",
+        "disputeWon": "Tvist vunnen",
+        "disputeLost": "Tvist förlorad",
+        "payoutFailed": "Utbetalningen misslyckades",
+        "payoutPaid": "Utbetalningen genomförd"
+      }
+    },
+    "refund": {
+      "title": "Gör AlgaPay-återbetalning",
+      "cancel": "Avbryt",
+      "confirm": "Bekräfta återbetalning",
+      "submitting": "Skickar återbetalning...",
+      "remainingLabel": "Kvarstående återbetalningsbart:",
+      "originalGross": "Ursprunglig betalning:",
+      "alreadyRefunded": "Redan återbetalt/återfört:",
+      "pendingRefund": "Väntande återbetalning:",
+      "paymentRef": "Referens:",
+      "paymentSelectLabel": "Avräknad betalning",
+      "amountLabel": "Återbetalningsbelopp ({{currency}})",
+      "fullAmount": "Hela återstående beloppet",
+      "exceedsRemaining": "Beloppet överskrider återstående återbetalningsbart saldo.",
+      "reasonLabel": "Orsak (granskningsloggad)",
+      "reasonPlaceholder": "t.ex. Delvis SLA-kredit godkänd för kund",
+      "ledgerNotice": "Ursprungliga betalningsposter bevaras. En motbokföring för återbetalningen bokförs när AlgaPay bekräftar avräkningen.",
+      "queued": "Begäran om återbetalning skickad till AlgaPay.",
+      "error": "Kunde inte skicka begäran om återbetalning.",
+      "paymentOption": "{{paymentId}} — {{amount}} återstår"
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Du har inte behörighet att visa ärendekön för Marketplace-fakturering.",
+    "actions": {
+      "refresh": "Uppdatera",
+      "history": "Historik ({{entries}})",
+      "map": "Mappa",
+      "retry": "Försök igen",
+      "acknowledge": "Bekräfta",
+      "resolve": "Lös",
+      "inspectSource": "Granska källa",
+      "openContract": "Öppna avtal"
+    },
+    "description": "Jämför inköpta, tilldelade/förbrukade och avtalsfakturerade kvantiteter över kompatibla perioder, åtgärda omappade objekt och lös faktureringsspärrar utan att påverka andra kunder.",
+    "empty": {
+      "issues": "Inga åtgärdbara faktureringsavvikelser matchar de aktuella filtren.",
+      "reviews": "Inga omappade eller tvetydiga objekt behöver granskas.",
+      "variances": "Inga förväntade avvikelser eller outnyttjad poolkapacitet har registrerats för aktiva perioder."
+    },
+    "errors": {
+      "loadFailed": "Kunde inte läsa in ärendekön för marketplace-fakturering.",
+      "historyLoadFailed": "Det gick inte att läsa in ärendehistoriken.",
+      "acknowledgeFailed": "Det gick inte att bekräfta ärendet.",
+      "resolveFailed": "Det gick inte att lösa ärendet.",
+      "retryFailed": "Det gick inte att försöka igen med avstämningen.",
+      "mapTargetUnknown": "Det gick inte att fastställa mappningsmålet för det här ärendet.",
+      "mapFailed": "Det gick inte att tillämpa mappningskorrigeringen."
+    },
+    "filters": {
+      "searchPlaceholder": "Sök efter kund, avtal, produkt eller objekt...",
+      "statusLabel": "Filter för ärendestatus",
+      "severityLabel": "Filter för allvarlighetsgrad",
+      "openAndAcknowledged": "Öppna och bekräftade",
+      "openOnly": "Endast öppna",
+      "acknowledgedOnly": "Endast bekräftade",
+      "resolvedOnly": "Endast lösta",
+      "allStatuses": "Alla statusar",
+      "allSeverities": "Alla allvarlighetsgrader",
+      "blockingHolds": "Blockerande spärrar",
+      "warnings": "Varningar"
+    },
+    "history": {
+      "title": "Ärendehistorik",
+      "titleFor": "Ärendehistorik — {{client}} · {{product}}",
+      "summary_one": "Inträffade först {{date}} · Aktuell status: {{status}} · Öppnat igen {{count}} gång",
+      "summary_other": "Inträffade först {{date}} · Aktuell status: {{status}} · Öppnat igen {{count}} gånger",
+      "loading": "Läser in kronologisk ärendehistorik...",
+      "actor": "Utfört av: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Öppnat",
+      "acknowledged": "Bekräftat",
+      "resolved": "Löst",
+      "reopened": "Öppnat igen"
+    },
+    "issue": {
+      "acknowledgedBanner": "Bekräftat av {{actor}} den {{date}}: ”{{reason}}”",
+      "acknowledgedHeldBanner": "Bekräftat av {{actor}} den {{date}}: ”{{reason}}” — Faktureringsspärren är fortfarande aktiv; bekräftelsen tillför ingen kostnad och godkänner inte en spärrad debitering.",
+      "assignedUsage": "Tilldelat / förbrukning",
+      "billed": "Fakturerat",
+      "billingHold": "Faktureringsspärr",
+      "contractLink": "Avtal: {{name}}",
+      "contracted": "Avtalat",
+      "derivedRate": "Härlett pris",
+      "draft": "Utkast {{number}}",
+      "draftWithAmount": "Utkast {{number}} ({{amount}})",
+      "firstOccurred_one": "Inträffade först: {{date}} ({{count}} förekomst)",
+      "firstOccurred_other": "Inträffade först: {{date}} ({{count}} förekomster)",
+      "heldDerivedCharge": "Spärrad härledd debitering",
+      "operator": "operatör",
+      "period": "Period: {{start}} – {{end}}",
+      "procured": "Inköpt",
+      "reopened": "Öppnat igen {{times}}×",
+      "resolvedBanner": "Löst av {{actor}} den {{date}}: ”{{reason}}”",
+      "resolvedKindBanner": "Löst ({{kind}}) av {{actor}} den {{date}}: ”{{reason}}”",
+      "sourceEvidence": "Källunderlag ({{source}})",
+      "sourceFallback": "Källa",
+      "system": "systemet"
+    },
+    "issueCodes": {
+      "over_allocated": "Övertilldelat",
+      "billed_quantity_variance": "Avvikelse i fakturerad kvantitet",
+      "conflicting_identity_claim": "Motstridigt identitetsanspråk",
+      "unallocated_pool_assignment": "Ofördelad pooltilldelning",
+      "missing_evidence": "Underlag saknas",
+      "stale_evidence": "Inaktuellt underlag",
+      "incomplete_coverage": "Ofullständig täckning",
+      "missing_price_evidence": "Prisunderlag saknas",
+      "stale_price_evidence": "Inaktuellt prisunderlag",
+      "currency_mismatch": "Valutan stämmer inte",
+      "ambiguous_cost_basis": "Tvetydig kostnadsbas",
+      "unit_mismatch": "Enheten stämmer inte",
+      "overlapping_authority": "Överlappande auktoritet"
+    },
+    "loading": "Läser in ärendekön för fakturering...",
+    "mapDialog": {
+      "title": "Mappa objekt",
+      "subjectTitle": "Mappa objekt — {{name}}",
+      "offerTitle": "Mappa erbjudande — {{name}}",
+      "submit": "Spara mappning och omvärdera",
+      "applying": "Tillämpar...",
+      "targetTypeLabel": "Typ av mappningsmål",
+      "client": "Kund",
+      "sharedPool": "Delad licenspool",
+      "product": "Produkt",
+      "supplierOffer": "Leverantörserbjudande",
+      "targetClient": "Målkund",
+      "targetSupplierOffer": "Målerbjudande från leverantör",
+      "targetProduct": "Målprodukt",
+      "selectTarget": "Välj mål...",
+      "noteLabel": "Lösningsanteckning (valfritt)",
+      "notePlaceholder": "Notera varför den här mappningen valdes...",
+      "help": "När du sparar korrigeras mappningen, lagrade observationer bearbetas igen och endast de berörda bindningarna och utkasten omvärderas."
+    },
+    "notices": {
+      "acknowledged": "Ärendet har bekräftats. Eventuella aktiva faktureringsspärrar gäller tills underliggande underlag har åtgärdats.",
+      "mapped": "Mappning uppdaterad. Omvärderat: {{bindings}}. Löst: {{issues}}. Orelaterade kunder och utkast ändrades inte.",
+      "mappedBindings_one": "{{count}} berörd bindning",
+      "mappedBindings_other": "{{count}} berörda bindningar",
+      "mappedIssues_one": "{{count}} ärende",
+      "mappedIssues_other": "{{count}} ärenden",
+      "resolved": "Ärendet har lösts och registrerats i granskningshistoriken.",
+      "retryCleared_one": "Omförsök slutfört: {{count}} ärende löstes efter omvärdering.",
+      "retryCleared_other": "Omförsök slutfört: {{count}} ärenden löstes efter omvärdering.",
+      "retryRefreshed": "Omförsök slutfört: ärendeunderlaget har omvärderats."
+    },
+    "proFeature": {
+      "description": "Ärendekön för Marketplace-fakturering kräver Alga PSA Pro.",
+      "title": "Enterprise Edition-funktion"
+    },
+    "readOnlyNotice": "Skrivskyddad vy: du kan granska ärenden, underlagslänkar och granskningshistorik, men behörighet för faktureringsändringar krävs för att mappa, försöka igen, bekräfta eller lösa avvikelser.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Bekräfta faktureringsärende",
+      "resolveTitle": "Lös faktureringsärende",
+      "confirmAcknowledge": "Bekräfta att du har tagit del",
+      "confirmResolve": "Bekräfta lösningen",
+      "holdWarning": "Bekräftelsen registrerar endast att en operatör har granskat ärendet. Den häver inga aktiva faktureringsspärrar, tillför ingen kostnad som saknas och godkänner inte en spärrad härledd debitering.",
+      "reasonLabel": "Orsak (obligatoriskt)",
+      "acknowledgePlaceholder": "Förklara varför avvikelsen bekräftas och vilken uppföljning som återstår...",
+      "resolvePlaceholder": "Förklara hur avvikelsen löstes..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Löst genom avstämning",
+      "mapping_repaired": "Mappning korrigerad",
+      "operator_resolved": "Löst av operatör"
+    },
+    "reviewStatus": {
+      "unmapped": "Omappat",
+      "ambiguous": "Tvetydigt",
+      "resolved": "Löst",
+      "dismissed": "Avfärdat"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Objekt",
+        "kindStatus": "Typ / status",
+        "sourceReason": "Källa och orsak",
+        "affected": "Berörda avtal och utkast",
+        "action": "Åtgärd"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "Sett {{times}}×",
+      "noneLinked": "Inget kopplat ännu",
+      "mappedTo": "Mappat till {{target}}"
+    },
+    "sections": {
+      "actionable": "Åtgärdbara faktureringsavvikelser",
+      "actionableDescription": "Avvikelser som blockerar härledda debiteringar, kräver att underlag som saknas eller är inaktuellt återställs eller tyder på kvantitets- eller prisskillnader.",
+      "expectedVariances": "Förväntade avvikelser och normal outnyttjad poolkapacitet",
+      "expectedVariancesDescription": "Information om outnyttjad poolkapacitet, avtalade minimikvantiteter och rena kostnadsfördelningar. Det här är normala skillnader i driften, inte faktureringsavvikelser eller spärrar som kräver åtgärd.",
+      "mappingReviews": "Omappade och tvetydiga objekt",
+      "mappingReviewsDescription": "Mappa omappade eller tvetydiga erbjudanden, konton, prenumerationer och pooler direkt från kön. Endast berörda bindningar och utkast omvärderas."
+    },
+    "severity": {
+      "blocking": "Blockerande",
+      "warning": "Varning"
+    },
+    "status": {
+      "open": "Öppet",
+      "acknowledged": "Bekräftat",
+      "resolved": "Löst"
+    },
+    "subjectKinds": {
+      "offer": "Erbjudande",
+      "account": "Konto",
+      "subscription_term": "Prenumerationsperiod",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Öppna avvikelser",
+      "blockingHolds": "Blockerande faktureringsspärrar",
+      "acknowledgedHeld": "Bekräftade (spärrade)",
+      "unmappedSubjects": "Omappade / tvetydiga objekt",
+      "expectedUnusedCapacity": "Förväntad outnyttjad kapacitet"
+    },
+    "title": "Ärendekö för marketplace-fakturering",
+    "varianceCodes": {
+      "expected_pool_residual": "Förväntad återstående poolkapacitet",
+      "expected_contracted_commitment": "Förväntat avtalat åtagande",
+      "expected_cost_only_attribution": "Förväntad ren kostnadsfördelning"
+    },
+    "variances": {
+      "columns": {
+        "item": "Kund / avtal / produkt",
+        "classification": "Klassificering",
+        "quantities": "Inköpt jämfört med tilldelat / återstående",
+        "period": "Period",
+        "contract": "Avtal"
+      },
+      "procured": "Inköpt: {{quantity}}",
+      "assigned": "Tilldelat: {{quantity}}",
+      "unusedPool": "Outnyttjad poolkapacitet: {{quantity}}"
+    }
+  },
+  "proFeature": {
+    "title": "Pro-funktion",
+    "billingFeatures": "Avancerade faktureringsfunktioner kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "invoiceTemplates": "Anpassade fakturamallar kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "paymentProcessing": "Avancerad betalningshantering kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "billingReports": "Avancerade faktureringsrapporter kräver Pro. Uppgradera för att få tillgång till funktionen.",
+    "paymentProviders": "Integration med betalningsleverantörer (Stripe) är tillgänglig i AlgaPSA Pro.",
+    "stripe": "Betalningsintegrationen med Stripe är tillgänglig i AlgaPSA Pro.",
+    "paymentSettings": "Konfiguration av betalningsinställningar är tillgänglig i AlgaPSA Pro."
   }
 }

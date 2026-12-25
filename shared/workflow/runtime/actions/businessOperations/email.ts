@@ -377,6 +377,7 @@ export function registerEmailActions(): void {
         const attachments: Array<{ filename: string; content: Buffer; contentType?: string }> = [];
         if (attachmentFileIds.length) {
           const { StorageProviderFactory } = await import('@alga-psa/storage/StorageProviderFactory');
+          const { isProductArtifact } = await import('@alga-psa/storage/productArtifacts');
           if (!provider.capabilities.supportsAttachments) {
             throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Email provider does not support attachments' });
           }
@@ -385,7 +386,7 @@ export function registerEmailActions(): void {
           const db = tenantDb(tx.trx, tx.tenantId);
           for (const fileId of attachmentFileIds) {
             const file = await db.table('external_files').where({ file_id: fileId, is_deleted: false }).first();
-            if (!file) {
+            if (!file || isProductArtifact(file)) {
               throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Attachment file not found', details: { file_id: fileId } });
             }
             const size = Number(file.file_size ?? 0);

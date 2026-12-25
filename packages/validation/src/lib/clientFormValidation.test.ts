@@ -495,9 +495,9 @@ describe('validateStateProvince', () => {
   });
 
   it('rejects invalid states/provinces', () => {
-    expect(validateStateProvince('😀')).toBe('State/Province cannot contain emojis');
-    expect(validateStateProvince('12345')).toBe('State/Province must contain letters');
-    expect(validateStateProvince('a'.repeat(101))).toBe('State/Province must be 100 characters or less');
+    expect(validateStateProvince('😀')).toBe('State/province cannot contain emojis');
+    expect(validateStateProvince('12345')).toBe('State/province must contain letters');
+    expect(validateStateProvince('a'.repeat(101))).toBe('State/province must be 100 characters or less');
   });
 });
 

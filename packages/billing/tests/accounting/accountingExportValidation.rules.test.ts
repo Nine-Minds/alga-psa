@@ -514,7 +514,7 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
           expect.objectContaining({
             code: 'invalid_tax_mapping',
             message:
-              'Tax region DEFAULT is mapped to QuickBooks tax code "Out of scope (0%)", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.',
+              'Tax region DEFAULT is mapped to QuickBooks tax code "Out of scope (0%)", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.',
             metadata: expect.objectContaining({
               tax_region: 'DEFAULT',
               external_entity_id: '2',
@@ -639,17 +639,12 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
       );
     });
 
-    it('flags unmapped client payment terms', async () => {
+    it('leaves optional payment term lookup to the adapter', async () => {
       const resolver = createFakeResolver({ resolvePaymentTermMapping: vi.fn(async () => null) });
       const { repo } = await run(qboState(), resolver);
 
-      expect(repo.errors).toContainEqual(
-        expect.objectContaining({
-          code: 'missing_payment_term_mapping',
-          message: 'No payment term mapping for net_30',
-          metadata: expect.objectContaining({ client_id: 'client-1', payment_terms: 'net_30' }),
-        })
-      );
+      expect(repo.errors.some(error => error.code === 'missing_payment_term_mapping')).toBe(false);
+      expect(resolver.resolvePaymentTermMapping).not.toHaveBeenCalled();
     });
 
     it('does not apply QuickBooks rules to non-QuickBooks adapters', async () => {

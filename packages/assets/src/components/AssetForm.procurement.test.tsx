@@ -73,9 +73,6 @@ vi.mock('react-hot-toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => ({ openClientDrawer: vi.fn() }),
@@ -224,7 +221,7 @@ describe('AssetForm make & purchase fields', () => {
     fireEvent.change(manufacturer, { target: { name: 'manufacturer', value: 'Dell' } });
     fireEvent.change(screen.getByLabelText('asset-purchase-cost-input'), { target: { value: '2,000.50' } });
     fireEvent.change(screen.getByLabelText('asset-order-number-input'), { target: { name: 'order_number', value: 'PO-9' } });
-    fireEvent.submit(document.getElementById('asset-edit-form-element') ?? screen.getByRole('button', { name: /Save changes/i }).closest('form')!);
+    fireEvent.submit(document.getElementById('asset-edit-form-element') ?? screen.getByRole('button', { name: 'common:actions.saveChanges' }).closest('form')!);
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalled());
     const [, payload] = mockUpdateAsset.mock.calls[0];
@@ -240,7 +237,7 @@ describe('AssetForm make & purchase fields', () => {
 
     fireEvent.change(manufacturer, { target: { name: 'manufacturer', value: '' } });
     fireEvent.change(screen.getByLabelText('asset-purchase-cost-input'), { target: { value: '' } });
-    fireEvent.submit(screen.getByRole('button', { name: /Save changes/i }).closest('form')!);
+    fireEvent.submit(screen.getByRole('button', { name: 'common:actions.saveChanges' }).closest('form')!);
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalled());
     const [, payload] = mockUpdateAsset.mock.calls[0];
@@ -260,7 +257,7 @@ describe('AssetForm make & purchase fields', () => {
     fireEvent.change(screen.getByDisplayValue('Reception PC'), {
       target: { name: 'name', value: 'Renamed reception PC' },
     });
-    fireEvent.submit(screen.getByRole('button', { name: /Save changes/i }).closest('form')!);
+    fireEvent.submit(screen.getByRole('button', { name: 'common:actions.saveChanges' }).closest('form')!);
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
     const [assetId, payload] = mockUpdateAsset.mock.calls[0];

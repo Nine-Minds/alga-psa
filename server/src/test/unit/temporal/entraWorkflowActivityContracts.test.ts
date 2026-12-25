@@ -181,4 +181,20 @@ describe('Entra Temporal workflow/activity contracts', () => {
     expect(allTenantsWorkflow).toContain("includeCreateNew: input.trigger === 'manual'");
     expect(allTenantsWorkflow).toContain("if (mapping.mappingState === 'create_new')");
   });
+
+  it('S6/F021: all three Entra sync workflows guard directory-planned sync with Temporal patched() and keep legacy replay branches', () => {
+    const allTenantsWorkflow = readRepoFile('ee/temporal-workflows/src/workflows/entra-all-tenants-sync-workflow.ts');
+    const initialWorkflow = readRepoFile('ee/temporal-workflows/src/workflows/entra-initial-sync-workflow.ts');
+    const tenantWorkflow = readRepoFile('ee/temporal-workflows/src/workflows/entra-tenant-sync-workflow.ts');
+    const activities = readRepoFile('ee/temporal-workflows/src/activities/entra-sync-activities.ts');
+
+    expect(allTenantsWorkflow).toContain("patched('entra-directory-planned-sync-v1')");
+    expect(allTenantsWorkflow).toContain('activities.syncManagedDirectoryActivity');
+    expect(initialWorkflow).toContain("patched('entra-initial-directory-planned-sync-v1')");
+    expect(initialWorkflow).toContain('activities.syncManagedDirectoryActivity');
+    expect(tenantWorkflow).toContain("patched('entra-tenant-directory-planned-sync-v1')");
+    expect(tenantWorkflow).toContain('activities.syncManagedDirectoryActivity');
+    expect(activities).toContain('export async function syncManagedDirectoryActivity');
+    expect(activities).toContain('export async function syncTenantUsersActivity');
+  });
 });

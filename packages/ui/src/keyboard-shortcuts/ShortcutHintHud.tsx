@@ -295,7 +295,12 @@ export function ShortcutHintHud(): React.JSX.Element | null {
   if (!visible || entries.length === 0) return null;
 
   const macLabels: Record<ModifierName, string> = { meta: '⌘', ctrl: '⌃', alt: '⌥', shift: '⇧' };
-  const otherLabels: Record<ModifierName, string> = { meta: 'Meta', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift' };
+  const otherLabels: Record<ModifierName, string> = {
+    meta: t('platform.modifiers.meta', { defaultValue: 'Meta' }),
+    ctrl: t('platform.modifiers.ctrl', { defaultValue: 'Ctrl' }),
+    alt: t('platform.modifiers.alt', { defaultValue: 'Alt' }),
+    shift: t('platform.modifiers.shift', { defaultValue: 'Shift' }),
+  };
   const modLabels = platform === 'mac' ? macLabels : otherLabels;
   const modOrder: ModifierName[] = ['ctrl', 'alt', 'shift', 'meta'];
   const orderedHeldModifiers = modOrder.filter((m) => heldModifiers.has(m));

@@ -5,30 +5,30 @@ import { TICKET_ORIGINS } from '@alga-psa/types';
 import TicketOriginBadge from './TicketOriginBadge';
 
 describe('TicketOriginBadge render contract', () => {
-  it('T040: renders Created Internally label and data attribute for internal', () => {
+  it('T040: renders Created internally label and data attribute for internal', () => {
     const html = renderToStaticMarkup(
       <TicketOriginBadge origin={TICKET_ORIGINS.INTERNAL} />
     );
 
-    expect(html).toContain('Created Internally');
+    expect(html).toContain('Created internally');
     expect(html).toContain('data-ticket-origin="internal"');
   });
 
-  it('T041: renders Created via Client Portal label and data attribute for client_portal', () => {
+  it('T041: renders Created via client portal label and data attribute for client_portal', () => {
     const html = renderToStaticMarkup(
       <TicketOriginBadge origin={TICKET_ORIGINS.CLIENT_PORTAL} />
     );
 
-    expect(html).toContain('Created via Client Portal');
+    expect(html).toContain('Created via client portal');
     expect(html).toContain('data-ticket-origin="client_portal"');
   });
 
-  it('T042: renders Created via Inbound Email label and data attribute for inbound_email', () => {
+  it('T042: renders Created via inbound email label and data attribute for inbound_email', () => {
     const html = renderToStaticMarkup(
       <TicketOriginBadge origin={TICKET_ORIGINS.INBOUND_EMAIL} />
     );
 
-    expect(html).toContain('Created via Inbound Email');
+    expect(html).toContain('Created via inbound email');
     expect(html).toContain('data-ticket-origin="inbound_email"');
   });
 
@@ -46,7 +46,17 @@ describe('TicketOriginBadge render contract', () => {
       <TicketOriginBadge origin={'ai_agent'} />
     );
 
-    expect(html).toContain('Created via Other');
+    expect(html).toContain('Created via other');
     expect(html).toContain('data-ticket-origin="other"');
+  });
+
+  it('renders an imported ticket with its own label, not the Other fallback', () => {
+    const html = renderToStaticMarkup(
+      <TicketOriginBadge origin={'import'} systemLabel="Previous PSA" />
+    );
+
+    expect(html).toContain('Created via import');
+    expect(html).toContain('data-ticket-origin="import"');
+    expect(html).not.toContain('Created via other');
   });
 });

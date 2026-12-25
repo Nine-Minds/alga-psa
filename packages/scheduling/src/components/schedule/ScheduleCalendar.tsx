@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { momentLocalizer, NavigateAction, View, ToolbarProps } from 'react-big-calendar';
 import moment from 'moment';
 import CalendarSkeleton from '@alga-psa/ui/components/skeletons/CalendarSkeleton';
+import { useScheduleWorkItemLabel } from './useScheduleWorkItemLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Dynamic import for react-big-calendar
@@ -287,38 +288,10 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       work_week: 'Work week',
     };
 
-    const keyMap: Partial<Record<View, string>> = {
-      month: 'month',
-      week: 'week',
-      day: 'day',
-    };
-
-    const key = keyMap[calendarView];
-    return key
-      ? t(`calendar.toolbar.views.${key}`, { defaultValue: fallbackMap[calendarView] })
-      : fallbackMap[calendarView];
+    return t(`calendar.toolbar.views.${calendarView}`, { defaultValue: fallbackMap[calendarView] });
   }, [t]);
 
-  const getWorkItemLabel = useCallback((type: WorkItemType) => {
-    switch (type) {
-      case 'ticket':
-        return t('calendar.legend.types.ticket', { defaultValue: 'Ticket' });
-      case 'project_task':
-        return t('calendar.legend.types.projectTask', { defaultValue: 'Project task' });
-      case 'non_billable_category':
-        return t('calendar.legend.types.nonBillableCategory', { defaultValue: 'Non-billable category' });
-      case 'ad_hoc':
-        return t('calendar.legend.types.adHoc', { defaultValue: 'Ad-Hoc Entry' });
-      case 'interaction':
-        return t('calendar.legend.types.interaction', { defaultValue: 'Interaction' });
-      case 'appointment_request':
-        return t('calendar.legend.types.appointmentRequest', { defaultValue: 'Appointment Request' });
-      case 'opportunity_step':
-        return t('calendar.legend.types.opportunityStep', { defaultValue: 'Deal step' });
-      default:
-        return type;
-    }
-  }, [t]);
+  const getWorkItemLabel = useScheduleWorkItemLabel();
 
   const Legend = () => (
     <div className="flex justify-between items-center mb-4 p-2 rounded-lg bg-opacity-50">
@@ -329,7 +302,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
               className="w-4 h-4 mr-2 rounded"
               style={{ backgroundColor: `rgb(var(${fill}))` }}
             ></div>
-            <span className="capitalize text-sm font-medium text-[rgb(var(--color-text-900))]">
+            <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
               {getWorkItemLabel(type as WorkItemType)}
             </span>
           </div>
@@ -338,7 +311,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       {canViewOthers && (
         <div className="flex items-center">
           <SwitchWithLabel
-            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show Inactive Users' })}
+            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show inactive users' })}
             checked={showInactiveUsers}
             onCheckedChange={setShowInactiveUsers}
           />
@@ -695,7 +668,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
     void getScheduleEntryById(entrySelection.entryId, entrySelection.occurrenceStart).then((entry) => {
       if (generation !== entrySelectionGeneration.current || queryKey !== activeScheduleQueryKey.current) return;
       if (!entry || 'success' in entry || 'actionError' in entry || 'permissionError' in entry) {
-        toast.error(t('errors.entry.notFound', { defaultValue: 'This schedule entry is unavailable.' }));
+        toast.error(t('errors.entry.notFound', { defaultValue: 'Schedule entry not found.' }));
         onEntrySelectionChange?.(null);
         return;
       }
@@ -710,7 +683,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
     }).catch((error) => {
       if (generation !== entrySelectionGeneration.current || queryKey !== activeScheduleQueryKey.current) return;
       console.error('Failed to load linked schedule entry:', error);
-      toast.error(t('errors.entry.notFound', { defaultValue: 'This schedule entry is unavailable.' }));
+      toast.error(t('errors.entry.notFound', { defaultValue: 'Schedule entry not found.' }));
       onEntrySelectionChange?.(null);
     });
 
@@ -801,7 +774,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
         dependencies: [],
         alternatives: []
       };
-      setError(fallback.error ?? fallback.message ?? 'An error occurred while deleting the schedule entry');
+      setError(fallback.error ?? fallback.message ?? t('calendar.errors.deleteUnexpected', { defaultValue: 'An error occurred while deleting the schedule entry' }));
       return fallback;
     }
   };
@@ -1545,7 +1518,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       {isPreparingSchedulePrint && (
         <div className="app-print-root app-print-only">
           <PrintableTable
-            title={t('calendar.print.title', { defaultValue: 'Schedule Agenda' })}
+            title={t('calendar.print.title', { defaultValue: 'Schedule agenda' })}
             subtitle={t('calendar.print.subtitle', {
               defaultValue: '{{count}} scheduled entries',
               count: events.length,
@@ -1738,7 +1711,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
           setSelectedEvent(null);
           setPendingDeleteScope(undefined);
         }}
-        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete Schedule Entry' })}
+        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete schedule entry' })}
         message={selectedEvent?.is_recurring
           ? t('calendar.deleteDialog.messageRecurring', {
               defaultValue: 'Select which events to delete:',

@@ -246,14 +246,22 @@ export const deleteInteractionType = withAuth(async (
     await assertMspPermission(user, 'settings', 'update', 'Permission denied: Cannot manage interaction type settings');
 
     const { knex } = await createTenantKnex();
-    return await deleteEntityWithValidation('interaction_type', typeId, knex, tenant, async (trx, tenantId) => {
-      const deletedCount = await tenantDb(trx, tenantId).table<InteractionTypeRow>('interaction_types')
-        .where({ type_id: typeId })
-        .delete();
+    return await withTransaction(knex, async (tx) => {
+      // Wait for writers holding FOR SHARE, then count dependencies in a
+      // separate statement so we see interactions committed while waiting.
+      const type = await tenantDb(tx, tenant).table('interaction_types')
+        .where({ type_id: typeId }).forUpdate().first('type_id');
+      if (!type) throw new Error('Interaction type not found or not authorized');
 
-      if (deletedCount === 0) {
-        throw new Error('Interaction type not found or not authorized');
-      }
+      return deleteEntityWithValidation('interaction_type', typeId, tx, tenant, async (trx, tenantId) => {
+        const deletedCount = await tenantDb(trx, tenantId).table<InteractionTypeRow>('interaction_types')
+          .where({ type_id: typeId })
+          .delete();
+
+        if (deletedCount === 0) {
+          throw new Error('Interaction type not found or not authorized');
+        }
+      });
     });
   } catch (error) {
     const expected = interactionTypeActionErrorFrom(error);

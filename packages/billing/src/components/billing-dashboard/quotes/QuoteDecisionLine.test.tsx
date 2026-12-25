@@ -13,7 +13,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: (d: string) => `D(${d.slice(0, 10)})` }),
 }));
 
-import { QuoteDecisionLine, emailLinkDecisionForActivity, formatDecisionSigner } from './QuoteDecisionLine';
+import { QuoteDecisionLine, signedDecisionForActivity, formatDecisionSigner } from './QuoteDecisionLine';
 
 const base: IQuoteDecisionSummary = {
   decision_id: 'd1',
@@ -40,6 +40,14 @@ describe('QuoteDecisionLine', () => {
       .toBe('Rejected by Jane Doe (jane@client.com) via email link, D(2026-10-31) (CFO)');
   });
 
+  it('names the buyer and the external tool for an imported order, also in the activity log', () => {
+    const external = { ...base, decision_id: 'd9', method: 'external' as const };
+    render(<QuoteDecisionLine decision={external} />);
+    expect(screen.getByTestId('quote-decision-line').textContent)
+      .toBe('Ordered by Jane Doe (jane@client.com) in an external quoting tool, D(2026-10-31)');
+    expect(signedDecisionForActivity([external], { activity_type: 'accepted', metadata: { decision_id: 'd9' } })).toBe(external);
+  });
+
   it('formats a signer with only an email', () => {
     expect(formatDecisionSigner({ signer_name: null, signer_email: 'a@b.c' })).toBe('a@b.c');
   });
@@ -51,11 +59,11 @@ describe('QuoteDecisionLine', () => {
     const portalActivity = { activity_id: 'a2', activity_type: 'accepted', metadata: { decision_id: 'd2' } };
     const dangling = { activity_id: 'a3', activity_type: 'accepted', metadata: { decision_id: 'gone' } };
     const decisions = [portal, base];
-    expect(emailLinkDecisionForActivity(decisions, legacy)).toBeNull();
-    expect(emailLinkDecisionForActivity(decisions, emailLink)?.decision_id).toBe('d1');
-    expect(emailLinkDecisionForActivity(decisions, portalActivity)).toBeNull();
-    expect(emailLinkDecisionForActivity(decisions, dangling)).toBeNull();
-    expect(emailLinkDecisionForActivity(decisions, { activity_type: 'sent', metadata: { decision_id: 'd1' } })).toBeNull();
+    expect(signedDecisionForActivity(decisions, legacy)).toBeNull();
+    expect(signedDecisionForActivity(decisions, emailLink)?.decision_id).toBe('d1');
+    expect(signedDecisionForActivity(decisions, portalActivity)).toBeNull();
+    expect(signedDecisionForActivity(decisions, dangling)).toBeNull();
+    expect(signedDecisionForActivity(decisions, { activity_type: 'sent', metadata: { decision_id: 'd1' } })).toBeNull();
   });
 
   it('activity log: an older legacy accepted activity beside an email-link one — only the latter renders the signer line', () => {
@@ -66,7 +74,7 @@ describe('QuoteDecisionLine', () => {
     render(
       <ul>
         {activities.map((a) => {
-          const linked = emailLinkDecisionForActivity([base], a);
+          const linked = signedDecisionForActivity([base], a);
           return <li key={a.activity_id} data-testid={a.activity_id}>{linked ? <QuoteDecisionLine decision={linked} /> : a.description}</li>;
         })}
       </ul>,

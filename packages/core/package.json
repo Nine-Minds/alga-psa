@@ -1,8 +1,9 @@
 {
   "name": "@alga-psa/core",
-  "version": "2.0.5",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
@@ -21,6 +22,10 @@
     "./capability/server": {
       "import": "./dist/capability/server.js",
       "types": "./src/capability/server.ts"
+    },
+    "./jobEnqueue": {
+      "import": "./dist/lib/jobEnqueue.js",
+      "types": "./src/lib/jobEnqueue.ts"
     },
     "./jobRunnerAccessor": {
       "import": "./dist/lib/jobRunnerAccessor.js",
@@ -41,6 +46,22 @@
     "./formatters": {
       "import": "./dist/lib/formatters.js",
       "types": "./src/lib/formatters.ts"
+    },
+    "./version": {
+      "import": "./dist/lib/version.js",
+      "types": "./src/lib/version.ts"
+    },
+    "./constants/currency": {
+      "import": "./dist/constants/currency.js",
+      "types": "./src/constants/currency.ts"
+    },
+    "./csvParser": {
+      "import": "./dist/lib/csvParser.js",
+      "types": "./src/lib/csvParser.ts"
+    },
+    "./documentServingPolicy": {
+      "import": "./dist/lib/documentServingPolicy.js",
+      "types": "./src/lib/documentServingPolicy.ts"
     },
     "./address": {
       "import": "./dist/lib/address.js",

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Search } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { Kbd, SHORTCUT_ACTION_CATALOG, parseCommandPaletteQuery } from '@alga-psa/ui/keyboard-shortcuts';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { navigationSections, bottomMenuItems, type MenuItem } from '@/config/menuConfig';
@@ -66,6 +67,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
   const [recordResults, setRecordResults] = useState<PaletteResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Assets → Checkouts (S38) is offered only with `asset-checkout` on, like the sidebar entry.
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled =
+    typeof assetCheckoutFlag === 'boolean' ? assetCheckoutFlag : assetCheckoutFlag?.enabled ?? false;
   const parsed = useMemo(() => parseCommandPaletteQuery(query), [query]);
   const firstField = parsed.terms.find((term) => term.field)?.field;
   const normalizedQuery = parsed.terms.map((term) => term.value).join(' ').trim();
@@ -83,6 +88,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
       ...bottomMenuItems,
     ]);
     return menuItems
+      .filter((item) => assetCheckoutEnabled || item.href !== '/msp/assets/checkouts')
       .filter((item) => item.href && (!normalizedQuery || matches(item.name, normalizedQuery) || matches(item.href, normalizedQuery)))
       .map((item) => ({
         id: `nav:${item.href}`,
@@ -91,7 +97,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
         description: item.href,
         url: item.href,
       }));
-  }, [firstField, normalizedQuery]);
+  }, [firstField, normalizedQuery, assetCheckoutEnabled]);
 
   const actionResults = useMemo<PaletteResult[]>(() => {
     if (firstField && firstField !== 'action') return [];
@@ -206,7 +212,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps): React.JS
       id="command-palette"
       isOpen={open}
       onClose={onClose}
-      title={t('commandPalette.title', { defaultValue: 'Command Palette' })}
+      title={t('commandPalette.title', { defaultValue: 'Command palette' })}
       className="max-w-2xl"
       hideCloseButton
     >

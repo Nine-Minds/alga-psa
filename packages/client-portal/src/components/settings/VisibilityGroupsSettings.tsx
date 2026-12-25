@@ -172,7 +172,7 @@ export function VisibilityGroupsSettings() {
       if (isReturnedActionError(group)) {
         toast({
           variant: 'destructive',
-          title: t('clientSettings.visibilityGroups.loadError', 'Unable to load visibility group'),
+          title: t('clientSettings.visibilityGroups.loadError', 'Unable to load visibility groups'),
           description: getErrorMessage(group),
         });
         return;
@@ -192,7 +192,7 @@ export function VisibilityGroupsSettings() {
       console.error('Failed to load visibility group', error);
       toast({
         variant: 'destructive',
-        title: t('clientSettings.visibilityGroups.loadError', 'Unable to load visibility group')
+        title: t('clientSettings.visibilityGroups.loadError', 'Unable to load visibility groups')
       });
     } finally {
       setIsSaving(false);
@@ -358,9 +358,9 @@ export function VisibilityGroupsSettings() {
     <div className="space-y-8">
       <Card>
         <CardHeader>
-          <CardTitle>{t('clientSettings.visibilityGroups.title', 'Visibility Groups')}</CardTitle>
+          <CardTitle>{t('clientSettings.visibilityGroups.title', 'Visibility groups')}</CardTitle>
           <CardDescription>
-            {t('clientSettings.visibilityGroups.description', 'Manage ticket boards that each client portal contact can access.')}
+            {t('clientSettings.visibilityGroups.description', 'Manage which ticket boards each client portal contact can access.')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -542,7 +542,7 @@ export function VisibilityGroupsSettings() {
         </CardHeader>
         <CardContent className="space-y-2">
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading assignments...')}</p>
+            <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.loading', 'Loading groups...')}</p>
           ) : contacts.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('clientSettings.visibilityGroups.noContacts', 'No contacts available.')}</p>
           ) : (

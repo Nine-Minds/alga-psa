@@ -379,6 +379,9 @@ export const assetQuerySchema = z.object({
   status: z.string().optional(),
   ownership: z.enum(['client', 'msp']).optional(),
   in_custody: z.boolean().optional(),
+  holder_kind: z.enum(['contact', 'user', 'location', 'asset', 'client']).optional(),
+  checkout_overdue: z.boolean().optional(),
+  checkout_acceptance_state: z.enum(['not_required', 'pending', 'accepted', 'declined']).optional(),
   vendor_id: z.string().guid().optional(),
   group_id: z.string().guid().optional(),
   /** Only assets that are not in any group (the group drawer's Add assets). */

@@ -8,6 +8,7 @@ it.each(['index.ts', 'non-authored-index.ts'])('executes registered workflows fr
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
   const taskQueue = `production-index-${randomUUID()}`;
   const calls: Array<{ tenantId: string; jobName: string }> = [];
+  const discoveryInputs: unknown[] = [];
   try {
     const worker = await Worker.create({ connection: environment.nativeConnection, taskQueue,
       workflowsPath: path.resolve(import.meta.dirname, '..', index),
@@ -22,7 +23,10 @@ it.each(['index.ts', 'non-authored-index.ts'])('executes registered workflows fr
         } },
       }) },
       activities: {
-        listMarketingTenantIds: async () => ['tenant-a', 'tenant-b'],
+        listMarketingTenantIds: async (input: unknown) => {
+          discoveryInputs.push(input);
+          return ['tenant-a', 'tenant-b'];
+        },
         runMarketingJobForTenant: async (input: { tenantId: string; jobName: string }) => {
           calls.push(input);
           return { flipped: 2 };
@@ -40,6 +44,7 @@ it.each(['index.ts', 'non-authored-index.ts'])('executes registered workflows fr
         { tenantId: 'tenant-a', status: 'succeeded', result: { flipped: 2 } },
         { tenantId: 'tenant-b', status: 'succeeded', result: { flipped: 2 } },
       ] });
+      expect(discoveryInputs).toEqual([{ jobName }]);
       expect(calls.sort((a, b) => a.tenantId.localeCompare(b.tenantId))).toEqual([
         { tenantId: 'tenant-a', jobName }, { tenantId: 'tenant-b', jobName },
       ]);

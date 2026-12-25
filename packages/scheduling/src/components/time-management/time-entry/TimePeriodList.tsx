@@ -205,7 +205,7 @@ export function TimePeriodList({
     const statusBadgeConfig: Record<string, { variant: 'outline' | 'secondary' | 'success' | 'warning'; label: string }> = {
       DRAFT: {
         variant: 'outline',
-        label: t('common.states.inProgress', { defaultValue: 'In Progress' })
+        label: t('common.states.inProgress', { defaultValue: 'In progress' })
       },
       SUBMITTED: {
         variant: 'secondary',
@@ -217,7 +217,7 @@ export function TimePeriodList({
       },
       CHANGES_REQUESTED: {
         variant: 'warning',
-        label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' })
+        label: t('common.states.changesRequested', { defaultValue: 'Changes requested' })
       },
     };
 
@@ -329,19 +329,19 @@ export function TimePeriodList({
       }
     },
     {
-      title: t('timePeriodList.columns.hoursEntered', { defaultValue: 'Hours Entered' }),
+      title: t('timePeriodList.columns.hoursEntered', { defaultValue: 'Hours entered' }),
       dataIndex: 'hoursEntered',
       width: '12%',
       render: (hoursEntered: number) => formatHoursEntered(hoursEntered)
     },
     {
-      title: t('timePeriodList.columns.daysLogged', { defaultValue: 'Days Logged' }),
+      title: t('timePeriodList.columns.daysLogged', { defaultValue: 'Days logged' }),
       dataIndex: 'daysLogged',
       width: '10%',
       render: (daysLogged: number) => formatDaysLogged(daysLogged)
     },
     {
-      title: t('timePeriodList.columns.lastEntry', { defaultValue: 'Last Entry' }),
+      title: t('timePeriodList.columns.lastEntry', { defaultValue: 'Last entry' }),
       dataIndex: 'lastEntryDate',
       width: '14%',
       render: (lastEntryDate?: string) => formatLastEntryDate(lastEntryDate)
@@ -369,7 +369,7 @@ export function TimePeriodList({
     <div className="space-y-4 w-full">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold">
-          {t('timePeriodList.title', { defaultValue: 'Select a Time Period' })}
+          {t('timePeriodList.title', { defaultValue: 'Select a time period' })}
         </h2>
         {showTimeSettingsLink && (
           <Button
@@ -379,7 +379,7 @@ export function TimePeriodList({
             className="flex items-center gap-2"
           >
             <Settings className="h-4 w-4" />
-            {t('common.actions.manageTimePeriods', { defaultValue: 'Manage Time Periods' })}
+            {t('common.actions.manageTimePeriods', { defaultValue: 'Manage time periods' })}
           </Button>
         )}
       </div>

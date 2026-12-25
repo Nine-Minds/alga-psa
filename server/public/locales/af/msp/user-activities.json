@@ -111,14 +111,10 @@
     "saveDocumentError": "Die dokument kon nie gestoor word nie.",
     "timeEntryUpdatedSuccess": "Die tydinskrywing is suksesvol bygewerk.",
     "timeEntryUpdatedError": "Die tydinskrywing kon nie bygewerk word nie.",
-    "backToNotification": "Terug na kennisgewing",
     "documentTitleEdit": "Wysig dokument",
     "documentTitleViewer": "Dokumentkyker",
     "actions": {
-      "edit": "Wysig",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Stoor tans..."
+      "edit": "Wysig"
     },
     "menu": {
       "openMenu": "Maak kieslys oop",

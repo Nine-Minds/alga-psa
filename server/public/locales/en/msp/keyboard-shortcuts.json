@@ -1,6 +1,6 @@
 {
   "settings": {
-    "title": "Keyboard Shortcuts",
+    "title": "Keyboard shortcuts",
     "description": "Customize keyboard shortcuts for this device and account.",
     "loading": "Loading keyboard shortcuts...",
     "capturePrompt": "Press keys",
@@ -56,7 +56,10 @@
     "hint": "Hover a key to preview, click to rebind. Toggle modifier layers above to see prefixed shortcuts.",
     "modified": "Modified",
     "notSet": "Not set",
-    "modHint": "mod resolves to {{modKey}} on this device"
+    "modHint": "mod resolves to {{modKey}} on this device",
+    "layers": {
+      "plain": "Plain"
+    }
   },
   "help": {
     "title": "Keyboard shortcuts",
@@ -64,7 +67,7 @@
     "custom": "Custom"
   },
   "commandPalette": {
-    "title": "Command Palette",
+    "title": "Command palette",
     "placeholder": "Search navigation and actions",
     "placeholderFulltext": "Search records, comments, documents…",
     "loading": "Searching…",
@@ -114,7 +117,7 @@
       },
       "toggleChat": {
         "label": "Toggle AI chat",
-        "description": "Open the AI assistant or focus the current chat."
+        "description": "Open the AI Assistant or focus the current chat."
       },
       "openShortcuts": {
         "label": "Open keyboard shortcuts",
@@ -128,7 +131,7 @@
     "ai": {
       "quickAsk": {
         "label": "Quick ask AI",
-        "description": "Start a quick AI assistant prompt."
+        "description": "Start a quick AI Assistant prompt."
       }
     },
     "page": {
@@ -432,5 +435,10 @@
       "playPrompt": "Play macro: press register"
     },
     "visualRowRange": "Visual row range"
+  },
+  "profiles": {
+    "default": "Default",
+    "vim": "Vim-style",
+    "emacs": "Emacs-style"
   }
 }

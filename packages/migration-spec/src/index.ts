@@ -14,7 +14,10 @@ export {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
   AMP_PRICE_ERROR_EXTENSION_KEY,
+  AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
 } from './tables';
+export { normalizeContractBillingFrequency } from './billingFrequency';
+export type { AmpContractBillingFrequency } from './billingFrequency';
 export type { AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';
 
 export { AMP_ERROR_CODES, AMP_CLI_EXIT_CODES } from './errors';
@@ -25,9 +28,18 @@ export type { AmpLimits } from './limits';
 
 export {
   AMP_FORMAT_VERSION,
+  AMP_FORMAT_SERIES,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
+  AMP_28_COLUMNS,
+  AMP_29_COLUMNS,
   parseFormatVersion,
+  tablesRequiringAmp23,
+  tablesRequiringAmp27,
+  tablesRequiringAmp28,
+  columnsRequiringAmp28,
+  tablesRequiringAmp29,
+  columnsRequiringAmp29,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
@@ -60,6 +72,8 @@ export type {
   AmpTicketRecord,
   AmpTicketCommentRecord,
   AmpAssetRecord,
+  AmpContractRecord,
+  AmpTimeEntryRecord,
   AmpProductRecord,
   AmpServiceRecord,
   AmpCatalogPriceRecord,
@@ -82,8 +96,8 @@ export type {
   AmpPackageRows,
 } from './types';
 
-export { AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
+export { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_MONEY_CURRENCY_SOURCES, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_FIELDS, AMP_WORKSPACE_TABLES, moneyFields, workspaceFields } from './workspace';
 export type { AmpWorkspaceEntity, WorkspaceField } from './workspace';
 export { orderAmpRecords } from './graph';
-export { AMP_CONTENT_COLUMNS, ampContentUri, parseAmpContentUri } from './content';
+export { AMP_CONTENT_COLUMNS, ampContentFields, ampContentUri, parseAmpContentUri } from './content';
 export type { AmpContentReference } from './content';

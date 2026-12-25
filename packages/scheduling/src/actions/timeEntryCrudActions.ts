@@ -2,7 +2,7 @@
 
 import { delegateToTimeSource } from '../lib/timeSource';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 // Bucket usage MUST go through the shared canonical service. This package used
 // to carry a local fork (src/services/bucketUsageService.ts) that kept querying
 // the dropped `client_contract_lines` table and caused a prod outage on
@@ -20,8 +20,6 @@ import { validateData } from '@alga-psa/validation';
 import {
   fetchTimeEntriesParamsSchema,
   FetchTimeEntriesParams,
-  saveTimeEntryParamsSchema,
-  saveOperationalTimeEntryParamsSchema,
   SaveTimeEntryParams,
   updateTimeEntryApprovalStatusParamsSchema,
   UpdateTimeEntryApprovalStatusParams,
@@ -33,7 +31,7 @@ import {
 } from './timeEntryChangeRequestActions';
 import { deleteTimeEntryCore, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
 import { logSession } from '../lib/stopwatch/stopwatchCore';
-import { resolveTimeEntryMode, serviceRequiredForTimeEntry } from '../lib/timeEntryMode';
+import { prepareTimeEntryForSave, type PreparedTimeEntrySave } from '../lib/timeEntrySavePreparation';
 import { commercialEntriesOnly } from '../lib/timeApprovalScope';
 import { assertSeatOwnOperationalEntry, isSeatTimePrincipal } from '../lib/seatTimeAccess';
 import { attachTimeEntryChangeRequests } from '../lib/timeEntryChangeRequests';
@@ -257,7 +255,7 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
           console.warn(`Interaction not found for time entry: ${entry.work_item_id}`);
           workItem = {
             work_item_id: entry.work_item_id,
-            name: 'Deleted Interaction',
+            name: 'Deleted interaction',
             description: '',
             type: 'interaction'
           };
@@ -338,56 +336,6 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
   }
 });
 
-interface PreparedTimeEntrySave {
-  mode: Awaited<ReturnType<typeof resolveTimeEntryMode>>;
-  requestCache: RequestLocalAuthorizationCache;
-  validatedTimeEntry: SaveTimeEntryParams;
-}
-
-/**
- * The preamble every time-entry save runs: permission for the create/update, the billing mode
- * from the authenticated principal, payload validation and the service requirement. Shared by
- * saveTimeEntry and logStopwatchSession so a stopwatch entry is checked exactly like a manual one.
- */
-async function prepareTimeEntryForSave(
-  db: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
-  tenant: string,
-  user: IUser,
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null },
-  requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache(),
-): Promise<PreparedTimeEntrySave> {
-  // Check permission based on whether this is a create or update operation
-  if (timeEntry.entry_id) {
-    // Update operation
-    if (!await hasPermission(user, 'time_entry', 'update', db)) {
-      throw new Error('Permission denied: Cannot update time entries');
-    }
-  } else {
-    // Create operation
-    if (!await hasPermission(user, 'time_entry', 'create', db)) {
-      throw new Error('Permission denied: Cannot create time entries');
-    }
-  }
-
-  // The billing mode is decided here from the authenticated principal, never from the payload: a seat
-  // technician always writes operational, everyone else always commercial. A commercial field arriving
-  // on a seat save is rejected by the write core (OPERATIONAL_TIME_COMMERCIAL_FIELDS), not dropped.
-  const mode = await resolveTimeEntryMode(db, tenant, user.user_id, requestCache);
-  const serviceRequired = serviceRequiredForTimeEntry({ participates: mode === 'operational', mode });
-
-  // Validate input
-  const validatedTimeEntry = validateData<SaveTimeEntryParams>(
-    mode === 'operational' ? saveOperationalTimeEntryParamsSchema : saveTimeEntryParamsSchema,
-    timeEntry,
-  );
-
-  if (serviceRequired && !validatedTimeEntry.service_id?.trim()) {
-    throw new Error('Service is required for time entries');
-  }
-
-  return { mode, requestCache, validatedTimeEntry };
-}
-
 /** Work item details, analytics and the client-facing shape of one just-persisted entry. */
 async function buildSavedTimeEntryResult(
   db: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
@@ -437,7 +385,7 @@ async function buildSavedTimeEntryResult(
         .first();
       workItemDetails = {
         work_item_id: entry.work_item_id,
-        name: schedule?.title || 'Ad Hoc Entry',
+        name: schedule?.title || 'Ad hoc entry',
         description: '',
         type: 'ad_hoc',
         is_billable: entry.billable_duration > 0
@@ -558,7 +506,8 @@ async function logPreparedStopwatchEntries(
     }
   }
 
-  const persisted = await db.transaction(async (trx) => {
+  // withTransaction, not db.transaction: it sends the events the write core queues for after the commit.
+  const persisted = await withTransaction(db, async (trx) => {
     const logged = await logSession(trx, tenant, user, sessionId, {
       entries: prepared.map(({ validatedTimeEntry: entry }) => ({
         work_item_id: entry.work_item_id,
@@ -620,7 +569,7 @@ export const saveTimeEntry = withAuth(async (
       const target = await tenantScopedDb.table('time_entries').where({ entry_id: validatedTimeEntry.entry_id }).first('user_id', 'billing_mode');
       if (target) assertSeatOwnOperationalEntry(target, user.user_id);
     }
-    const persisted = await db.transaction(async (trx) =>
+    const persisted = await withTransaction(db, async (trx) =>
       persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
     );
 
@@ -928,7 +877,7 @@ export const getTimeEntryById = withAuth(async (
             .first();
           workItemDetails = {
             work_item_id: entry.work_item_id,
-            name: schedule?.title || 'Ad Hoc Entry',
+            name: schedule?.title || 'Ad hoc entry',
             description: '',
             type: 'ad_hoc',
             is_billable: entry.billable_duration > 0

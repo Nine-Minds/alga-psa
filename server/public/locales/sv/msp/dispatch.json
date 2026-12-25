@@ -140,14 +140,16 @@
       "unassigned": "Ej tilldelad",
       "unknownAgent": "Okänd handläggare",
       "untitled": "Utan titel",
-      "thisScheduleEntry": "den här schemaposten"
+      "thisScheduleEntry": "den här schemaposten",
+      "untitledEvent": "Namnlös händelse"
     },
     "tooltip": {
       "privateEvent": "Upptagen\nStart: {{start}}\nSlut: {{end}}",
       "eventDetails": "{{title}}\nTilldelad till: {{assigned}}\nStart: {{start}}\nSlut: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Det gick inte att validera raderingen. Försök igen."
+      "validateDeletion": "Det gick inte att validera raderingen. Försök igen.",
+      "deleteUnavailable": "Det går inte att radera här."
     }
   },
   "badges": {

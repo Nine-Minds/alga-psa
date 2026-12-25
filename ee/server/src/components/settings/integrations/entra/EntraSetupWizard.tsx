@@ -24,6 +24,7 @@ import { PilotSyncControl } from './PilotSyncControl';
 import { PreConsentDisclosure } from './PreConsentDisclosure';
 import { MicrosoftAppRegistrationPicker } from './MicrosoftAppRegistrationPicker';
 import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   ENTRA_SETUP_STEP_SHORT_LABEL_KEYS,
   deriveEntraSetupSteps,
@@ -32,6 +33,7 @@ import {
 } from './entraSetupModel';
 
 interface EntraSetupWizardProps {
+  back?: React.ReactNode;
   status: EntraStatusResponse | null;
   statusLoading: boolean;
   cippAvailable: boolean;
@@ -64,6 +66,7 @@ const STEP_DESCRIPTION_KEYS: Record<EntraSetupStepId, string> = {
  * three quarters of the screen and teaches nothing either.
  */
 export function EntraSetupWizard({
+  back,
   status,
   statusLoading,
   cippAvailable,
@@ -282,20 +285,14 @@ export function EntraSetupWizard({
   return (
     <div className="space-y-5" id="entra-setup-wizard">
       <div>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">
-                {t('integrations.entra.setup.title')}
-              </h1>
-              <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
-            </div>
-            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              {t('integrations.entra.setup.description')}
-            </p>
-          </div>
-
-          {isConnected ? (
+        <PageHeader
+          back={back}
+          title={t('integrations.entra.setup.title')}
+          badges={
+            <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
+          }
+          subtitle={t('integrations.entra.setup.description')}
+          actions={isConnected ? (
             <div className="flex flex-shrink-0 items-center gap-2" id="entra-setup-connection-state">
               <Badge variant="success">
                 {t('integrations.entra.setup.connectedVia', {
@@ -316,7 +313,7 @@ export function EntraSetupWizard({
               </Button>
             </div>
           ) : null}
-        </div>
+        />
 
         {cippView ? (
           <div className="mt-3 max-w-xl" id="entra-setup-cipp-connection">

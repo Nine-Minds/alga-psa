@@ -140,14 +140,16 @@
       "unassigned": "Non assegnato",
       "unknownAgent": "Agente sconosciuto",
       "untitled": "Senza titolo",
-      "thisScheduleEntry": "questa voce del calendario"
+      "thisScheduleEntry": "questa voce del calendario",
+      "untitledEvent": "Evento senza titolo"
     },
     "tooltip": {
       "privateEvent": "Occupato\nInizio: {{start}}\nFine: {{end}}",
       "eventDetails": "{{title}}\nAssegnato a: {{assigned}}\nInizio: {{start}}\nFine: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Impossibile convalidare l'eliminazione. Riprova."
+      "validateDeletion": "Impossibile convalidare l'eliminazione. Riprova.",
+      "deleteUnavailable": "L'azione di eliminazione non è disponibile."
     }
   },
   "badges": {

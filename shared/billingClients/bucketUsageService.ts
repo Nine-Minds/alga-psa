@@ -427,12 +427,13 @@ export async function resolveBucketDraw(
  * @param date The target date (ISO8601 string) for which to find the period.
  * @returns An object containing period start/end, plan ID, and frequency, or null if no suitable plan is found.
  */
-async function calculatePeriod(
-    trx: Knex.Transaction,
+export async function calculatePeriod(
+    trx: Knex | Knex.Transaction,
     tenant: string,
     clientId: string,
     contractLineId: string,
-    date: ISO8601String
+    date: ISO8601String,
+    historicalAssignmentId?: string
 ): Promise<PeriodInfo | null> {
     const targetDate = toPlainDate(date);
     const targetDateISO = toISODate(targetDate);
@@ -449,10 +450,14 @@ async function calculatePeriod(
     // cycle unknown rather than dropping the plan).
     db.tenantJoin(clientPlanQuery, 'clients as cli', 'cli.client_id', 'cc.client_id', { type: 'left' });
 
+    // Only historical readers select a specific, possibly terminated assignment.
+    // Draws and current balances must still resolve an active assignment.
+    if (historicalAssignmentId) clientPlanQuery.where('cc.client_contract_id', historicalAssignmentId);
+    else clientPlanQuery.where('cc.is_active', true);
+
     const clientPlan = await clientPlanQuery
         .where('cc.client_id', clientId)
         .andWhere('cl.contract_line_id', contractLineId)
-        .andWhere('cc.is_active', true)
         .andWhere('cc.start_date', '<=', targetDateISO)
         .andWhere(function() {
             this.where('cc.end_date', '>=', targetDateISO)
@@ -766,6 +771,7 @@ function previousPeriodStartFor(
 
 /**
  * Keeps a bucket on the usage window its minutes are already recorded on.
+ * Read-only: reporting uses this same reconciliation for unmaterialized periods.
  *
  * A client-cadence line whose stored frequency differs from its client's cycle
  * is BILLED on the cycle — the engine never reads the stored label — so the
@@ -781,16 +787,22 @@ function previousPeriodStartFor(
  * frequency is confirmed as the client's cycle: the recorded dates, not the
  * current frequency label, determine whether history needs protecting.
  */
-async function resolveRecordedUsageWindow(
+export async function resolveRecordedUsageWindow(
     db: ReturnType<typeof tenantDb>,
     tenant: string,
     bucketId: string,
     targetDate: Temporal.PlainDate,
     billedWindow: UsageWindow,
     storedFrequencyWindow: UsageWindow | null,
+    // Billing writes use the physical pool key. Read-only client projections
+    // must only reuse or infer cadence from their own ledger.
+    clientId?: string,
 ): Promise<{ reuse: IBucketUsage; window?: undefined } | { reuse?: undefined; window: UsageWindow }> {
-    const overlappingRecords = await db.table('bucket_usage')
-        .where({ tenant, bucket_id: bucketId })
+    const history = () => {
+        const query = db.table('bucket_usage').where({ tenant, bucket_id: bucketId });
+        return clientId === undefined ? query : query.where('client_id', clientId);
+    };
+    const overlappingRecords = await history()
         .andWhere('period_start', '<=', toISODate(billedWindow.periodEnd))
         .andWhere('period_end', '>=', toISODate(billedWindow.periodStart))
         .orderBy('period_start', 'asc')
@@ -839,8 +851,7 @@ async function resolveRecordedUsageWindow(
         // Check the entire proposed window, including dates outside the billed
         // window. Never create a second usage record over recorded minutes.
         const conflicts = establishedWindow
-            ? await db.table('bucket_usage')
-                .where({ tenant, bucket_id: bucketId })
+            ? await history()
                 .andWhere('period_start', '<=', toISODate(establishedWindow.periodEnd))
                 .andWhere('period_end', '>=', toISODate(establishedWindow.periodStart))
                 .select('*')
@@ -1131,23 +1142,15 @@ export async function updateBucketUsageMinutes(
 
 
 /**
- * Recalculates and updates the minutes_used and overage_minutes for a specific bucket usage record
- * based on the sum of associated billable time entries and usage tracking records within its period,
- * recomputed through the weighted burn calculator with the bucket's CURRENT config (re-weighting on
- * reconcile is the intended behavior for in-flight periods).
- *
- * @param trx The Knex transaction object.
- * @param bucketUsageId The ID of the bucket_usage record to reconcile.
- * @throws Error if the tenant context cannot be determined, the record or its pool is not found,
- *         or if the database queries/update fail.
+ * What the minutes_used and overage_minutes of a bucket usage record should be: the billable time
+ * entries and usage tracking records within its period, weighted with the bucket's CURRENT config.
+ * Reads only; `reconcileBucketUsageRecord` stores the result.
  */
-export async function reconcileBucketUsageRecord(
+export async function calculateBucketUsageRecord(
    trx: Knex.Transaction,
    bucketUsageId: string,
    explicitTenant?: string | null
- ): Promise<void> {
-   console.log(`Starting reconciliation for bucket usage ID: ${bucketUsageId}`);
-
+ ): Promise<{ minutesUsed: number; overageMinutes: number; timeEntriesWeighted: number; usageTrackingWeighted: number }> {
    const tenant = await resolveTenant(trx, explicitTenant);
 
    const db = tenantDb(trx, tenant);
@@ -1303,7 +1306,6 @@ export async function reconcileBucketUsageRecord(
            }
        }
    }
-   console.log(`Reconciliation: Found ${timeEntriesWeighted} weighted minutes from time entries.`);
 
    // 4. Sum weighted usage tracking: quantities at member multiplier (usage
    //    draws have no time span — no after-hours proration).
@@ -1338,7 +1340,6 @@ export async function reconcileBucketUsageRecord(
            }
        }
    }
-   console.log(`Reconciliation: Found ${usageTrackingWeighted} weighted minutes from usage tracking.`);
 
    // 5. Calculate total minutes used and overage
    const totalMinutesUsed = timeEntriesWeighted + usageTrackingWeighted;
@@ -1347,10 +1348,36 @@ export async function reconcileBucketUsageRecord(
        + toBucketNumber(usageRecord.rolled_over_minutes, 'bucket_usage.rolled_over_minutes');
    const newOverageMinutes = Math.max(0, totalMinutesUsed - totalAvailableMinutes);
 
+   return { minutesUsed: totalMinutesUsed, overageMinutes: newOverageMinutes, timeEntriesWeighted, usageTrackingWeighted };
+}
+
+/**
+ * Recalculates and updates the minutes_used and overage_minutes for a specific bucket usage record
+ * based on the sum of associated billable time entries and usage tracking records within its period,
+ * recomputed through the weighted burn calculator with the bucket's CURRENT config (re-weighting on
+ * reconcile is the intended behavior for in-flight periods).
+ *
+ * @param trx The Knex transaction object.
+ * @param bucketUsageId The ID of the bucket_usage record to reconcile.
+ * @throws Error if the tenant context cannot be determined, the record or its pool is not found,
+ *         or if the database queries/update fail.
+ */
+export async function reconcileBucketUsageRecord(
+   trx: Knex.Transaction,
+   bucketUsageId: string,
+   explicitTenant?: string | null
+ ): Promise<void> {
+   console.log(`Starting reconciliation for bucket usage ID: ${bucketUsageId}`);
+
+   const tenant = await resolveTenant(trx, explicitTenant);
+   const { minutesUsed: totalMinutesUsed, overageMinutes: newOverageMinutes, timeEntriesWeighted, usageTrackingWeighted } =
+       await calculateBucketUsageRecord(trx, bucketUsageId, tenant);
+   console.log(`Reconciliation: Found ${timeEntriesWeighted} weighted minutes from time entries.`);
+   console.log(`Reconciliation: Found ${usageTrackingWeighted} weighted minutes from usage tracking.`);
    console.log(`Reconciliation: Calculated total_minutes_used = ${totalMinutesUsed}, new_overage_minutes = ${newOverageMinutes}`);
 
    // 6. Update Bucket Usage Record
-   const updateCount = await db.table('bucket_usage')
+   const updateCount = await tenantDb(trx, tenant).table('bucket_usage')
        .where({
            usage_id: bucketUsageId,
        })
@@ -1386,6 +1413,8 @@ export async function computePoolContributionsByService(
     connection: Knex | Knex.Transaction,
     tenant: string,
     opts: {
+        /** Optional report scope when a contract line is shared across clients. */
+        clientId?: string;
         bucketId: string;
         contractLineId: string;
         coversAllServices: boolean;
@@ -1446,6 +1475,23 @@ export async function computePoolContributionsByService(
         if (!isLineScoped) {
             entriesQuery.whereIn('service_id', memberServiceIds);
         }
+        if (opts.clientId) {
+            const interactions = db.table('interactions').select('interaction_id').where('client_id', opts.clientId);
+            const tickets = db.table('tickets').select('ticket_id').where('client_id', opts.clientId);
+            const tasks = db.table('project_tasks as task').select('task.task_id');
+            db.tenantJoin(tasks, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
+            db.tenantJoin(tasks, 'projects as project', 'phase.project_id', 'project.project_id');
+            tasks.where('project.client_id', opts.clientId);
+            entriesQuery.where(function () {
+                this.where(function () {
+                    this.where('work_item_type', 'ticket').whereIn('work_item_id', tickets);
+                }).orWhere(function () {
+                    this.where('work_item_type', 'project_task').whereIn('work_item_id', tasks);
+                }).orWhere(function () {
+                    this.where('work_item_type', 'interaction').whereIn('work_item_id', interactions);
+                });
+            });
+        }
         const entries = await entriesQuery.select('service_id', 'start_time', 'end_time', 'billable_duration');
         for (const entry of entries) {
             if (!canDraw(entry.service_id)) continue;
@@ -1474,6 +1520,7 @@ export async function computePoolContributionsByService(
         if (!isLineScoped) {
             usageQuery.whereIn('service_id', memberServiceIds);
         }
+        if (opts.clientId) usageQuery.where('client_id', opts.clientId);
         const usageRows = await usageQuery.select('service_id', 'quantity');
         for (const usage of usageRows) {
             if (!canDraw(usage.service_id)) continue;

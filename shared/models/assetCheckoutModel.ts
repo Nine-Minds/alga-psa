@@ -72,6 +72,14 @@ export {
   type OverdueCheckoutFields,
 } from './checkoutOverdue';
 export { resolveCheckoutTimezone } from './checkoutTimezone';
+export {
+  CHECKOUT_ACCEPTANCE_FILTER_STATES,
+  CHECKOUT_LIST_STATUSES,
+  applyCheckoutLedgerFilters,
+  type CheckoutAcceptanceFilter,
+  type CheckoutLedgerFilters,
+  type CheckoutListStatus,
+} from './checkoutLedgerFilters';
 
 export const CHECKOUT_ITEM_KINDS: readonly CheckoutItemKind[] = ['asset', 'license', 'product'];
 
@@ -220,6 +228,8 @@ export interface CheckoutHolderRef {
 }
 
 export interface CheckOutOptions {
+  /** Restore a historical assignment without publishing live checkout events. */
+  workspaceRestore?: boolean;
   actorUserId?: string | null;
   source?: CheckoutSource;
   note?: string | null;
@@ -2973,6 +2983,9 @@ export async function checkOut(
       });
     }
 
+    if (options?.workspaceRestore && options.source === 'import' && !previousCheckout && !loanerUnit) {
+      return { checkout, previousCheckout };
+    }
     // Build all event payloads before registering after-commit hooks so any
     // payload construction error rolls back the transaction instead of failing
     // silently post-commit.
@@ -3641,6 +3654,45 @@ export async function updateCheckoutExpectedCheckin(
           updated_at: trx.fn.now(),
         });
     }
+
+    return mapCheckoutRow(updatedRow);
+  });
+}
+
+/**
+ * Updates `checkouts.checkout_note` on an OPEN checkout (S35 / F070). Tenant-scoped, locks the row
+ * `FOR UPDATE`, and touches nothing else: no stock, asset or history writes. Pass `trx` to run it in the
+ * same transaction as `updateCheckoutExpectedCheckin`. A blank note clears it.
+ */
+export async function updateCheckoutNote(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkout: CheckoutRef,
+  note: string | null,
+): Promise<Checkout> {
+  const checkoutId = resolveCheckoutId(checkout);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+  const normalizedNote = typeof note === 'string' && note.trim().length > 0 ? note.trim() : null;
+
+  return withTransaction(conn, async (trx) => {
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+    if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({ checkout_note: normalizedNote })
+      .returning('*');
 
     return mapCheckoutRow(updatedRow);
   });

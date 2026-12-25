@@ -40,7 +40,8 @@
     "sessionDetails": "Detalles de la sesión (para soporte)",
     "sessionId": "ID de sesión:",
     "goToAccountManagement": "Ir a Gestión de la cuenta",
-    "enterpriseOnly": "Esta función solo está disponible en Pro."
+    "enterpriseOnly": "Esta función solo está disponible en Pro.",
+    "backToUsers": "Volver a Usuarios"
   },
   "subscriptionForm": {
     "title": "Administrar suscripción de licencias",
@@ -173,7 +174,7 @@
     "unavailable": "El diseñador de flujos de trabajo requiere Pro. Actualice para acceder a esta función."
   },
   "runStudio": {
-    "unavailable": "Workflow Run Studio no está disponible en esta edición. (runId: {{runId}})"
+    "unavailable": "Workflow run studio no está disponible en esta edición. (runId: {{runId}})"
   },
   "aiConsent": {
     "title": "Compartición de datos de IA",
@@ -238,7 +239,6 @@
   },
   "managementPage": {
     "metaTitle": "Licencia",
-    "eyebrow": "Licenciamiento del dispositivo",
     "title": "Licencia",
     "subtitle": "Gestione el nivel de funciones de este dispositivo autohospedado.",
     "notSelfHost": {
@@ -454,7 +454,7 @@
       "error": {
         "operationConflict": "Esta solicitud ya se envió con datos distintos. Actualice e inicie de nuevo.",
         "trialClaimUnavailable": "Esta prueba ya está en uso o se inició para otro cliente. Actualice y vuelva a intentarlo.",
-        "trialSponsorNotEligible": "Este espacio de trabajo no es apto para una prueba de Seat. Compruebe el plan y el estado de facturación de la cuenta.",
+        "trialSponsorNotEligible": "Este espacio de trabajo no es apto para una prueba de seat. Compruebe el plan y el estado de facturación de la cuenta.",
         "invalidSeats": "Introduzca un número entero de puestos, como mínimo 1.",
         "invalidInvitation": "Elija un contacto al que invitar.",
         "contactNotFound": "Este contacto ya no está disponible. Elija otro contacto.",
@@ -870,7 +870,15 @@
       "target": "Registro",
       "technician": "Técnico",
       "unavailable": "Ya no está disponible",
-      "userProfile": "Perfil de usuario"
+      "userProfile": "Perfil de usuario",
+      "fields": {
+        "board_name": "Nombre del tablero",
+        "description": "Descripción",
+        "enable_live_ticket_timer": "Temporizador de tickets en vivo",
+        "first_name": "Nombre",
+        "last_name": "Apellido",
+        "timezone": "Zona horaria"
+      }
     },
     "policy": {
       "access": "Acceso",
@@ -918,7 +926,6 @@
       "role": "Rol",
       "saved": "Guardado.",
       "saveError": "No se pudo guardar. Recargue e inténtelo de nuevo.",
-      "save": "Guardar",
       "search": "Buscar",
       "shareTitle": "Lo que usted comparte",
       "team": "equipo",
@@ -930,7 +937,21 @@
       "viewOnly": "Solo lectura",
       "visibility": "Visibilidad de tickets",
       "whyTitle": "¿Por qué alguien no puede ver esto?",
-      "readOnly": "Puede ver esta configuración, pero no cambiarla."
+      "readOnly": "Puede ver esta configuración, pero no cambiarla.",
+      "reasons": {
+        "relationship_not_active": "La relación no está activa.",
+        "workspace_unavailable": "Uno de los espacios de trabajo no está disponible.",
+        "no_staff_assignment": "Esta persona no está asignada al cliente.",
+        "no_customer_grant": "El cliente no ha compartido este tablero.",
+        "grant_dormant_escalation_only": "El cliente solo comparte los tickets individuales que escala; el uso compartido de tableros está inactivo.",
+        "home_permission_denied": "Esta persona no tiene el permiso de tickets en su espacio de trabajo."
+      },
+      "layers": {
+        "lifecycle": "Relación",
+        "staff": "Asignación",
+        "grant": "Acceso concedido por el cliente",
+        "home": "Sus permisos"
+      }
     },
     "sharedTasks": {
       "link": "Tareas compartidas",
@@ -956,7 +977,6 @@
       "due": "Vence",
       "unassigned": "Sin asignar",
       "projectHeading": "Tareas del proyecto compartido",
-      "back": "Volver a Tareas compartidas",
       "search": "Buscar proyectos compartidos",
       "searchSubmit": "Buscar",
       "resultCount": "{{count}} resultados",
@@ -986,7 +1006,6 @@
       "reloadLatest": "Recargar la última versión",
       "rejected": "No se pudo guardar esta tarea.",
       "saved": "Guardado.",
-      "save": "Guardar",
       "projectNotFound": "Este proyecto no está disponible. Es posible que ya no se comparta con usted."
     },
     "sla": {
@@ -1023,7 +1042,6 @@
       "note": "Nota de traspaso",
       "noteAudience": "Visible para el personal de TI autorizado de ambas organizaciones. Esta nota no se envía a los solicitantes.",
       "uncertain": "No se pudo confirmar el resultado. Reintente la misma solicitud o recargue el estado actual antes de hacer otro cambio.",
-      "saving": "Guardando…",
       "retry": "Reintentar",
       "reload": "Recargar estado actual",
       "cancel": "Cancelar",
@@ -1331,11 +1349,13 @@
       "label": "¿Quién necesita un puesto?",
       "answer": "Solo los técnicos de sus clientes. Quienes solo envían tickets no pagan, y sus propios técnicos están cubiertos por sus licencias de AlgaPSA."
     },
-    "backToOverview": "TI cogestionada",
     "trialSeatsNote": "Su puesto de prueba gratuita es adicional y no se cuenta aquí."
   },
   "common": {
-    "cancel": "Cancelar",
-    "save": "Guardar"
+    "cancel": "Cancelar"
+  },
+  "billingErrors": {
+    "customerUnverified": "No pudimos verificar la cuenta de facturación de este espacio de trabajo, por lo que los cambios de facturación están en pausa. Volver a intentarlo no servirá: nuestro equipo de soporte debe verificar y vincular la cuenta.",
+    "contactSupport": "Contactar con el soporte de Nine Minds"
   }
 }

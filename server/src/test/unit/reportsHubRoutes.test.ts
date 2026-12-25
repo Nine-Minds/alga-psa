@@ -31,11 +31,11 @@ describe('/msp/reports/[reportId]', () => {
 
   it('restores the window from the query string, falling back when a link is half-written', () => {
     expect(source).toContain("parseDays(firstValue(query.days))");
-    expect(source).toContain("parseRange(firstValue(query.from), firstValue(query.to))");
+    expect(source).toContain("parseRange(firstValue(query.from), firstValue(query.to), firstValue(query.timeZone))");
     expect(source).toContain("parseMonth(firstValue(query.month))");
     // A ?days= value that is not a preset, or only one of from/to, must not be trusted.
     expect(source).toContain('(PRESET_DAYS as readonly number[]).includes(parsed)');
-    expect(source).toContain('isDay(from) && isDay(to) ? { from, to } : null');
+    expect(source).toContain('isDay(from) && isDay(to) ? { from, to, ...(timeZone ? { timeZone } : {}) } : null');
     // ...and neither must a ?month= that is not a month: it would reach the action and come back as a
     // validation error, which reads as a broken report rather than a broken link.
     expect(source).toContain('raw && isValidMonth(raw) ? raw : null');
@@ -89,6 +89,7 @@ describe('inventory report pages agree with the catalog', () => {
     ['server/src/app/msp/inventory/margin/page.tsx', 'inventory-margin'],
     ['server/src/app/msp/inventory/write-offs/page.tsx', 'inventory-write-offs'],
     ['server/src/app/msp/inventory/ghost-usage/page.tsx', 'inventory-ghost-usage'],
+    ['server/src/app/msp/inventory/value/page.tsx', 'inventory-value'],
   ] as const;
 
   it.each(pages)('%s 404s a viewer the hub hides it from', (relativePath, reportId) => {

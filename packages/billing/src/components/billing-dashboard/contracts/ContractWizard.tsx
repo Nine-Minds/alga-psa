@@ -22,6 +22,7 @@ import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { useBillingClient } from "../../../hooks/useBillingClient";
+import { useProductCatalogRates } from "../../../hooks/useProductCatalogRates";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
 import { ProductsStep } from "./wizard-steps/ProductsStep";
@@ -94,6 +95,10 @@ import {
   getFixedServiceBasisIssue,
   hasBundleFixedService,
 } from "../../../lib/fixedServiceBasis";
+import {
+  evaluateProductPricingLines,
+  hasBlockingProductLineIssues,
+} from "../../../lib/productPricingStatus";
 import { DEFAULT_HOURLY_MINUTES } from "../../../constants/billing";
 
 const REQUIRED_STEPS = [0, 5];
@@ -547,25 +552,40 @@ export function ContractWizard({
 
   const isTemplateMode = Boolean(wizardData.template_id);
 
+  // Share the module-level catalog pricing cache across steps so step 2
+  // validation, the Skip guard, and step 5 Finish checks stay in sync with
+  // ProductsStep and ReviewContractStep without duplicate fetches.
+  const productServiceIds = useMemo(
+    () =>
+      open && !isTemplateMode
+        ? (wizardData.product_services ?? []).map((line) => line.service_id)
+        : [],
+    [open, isTemplateMode, wizardData.product_services],
+  );
+  const { rates: productCatalogRates } = useProductCatalogRates(
+    open && !isTemplateMode ? wizardData.currency_code : null,
+    productServiceIds,
+  );
+
   const stepLabels = useMemo(
     () =>
       isTemplateMode
         ? [
-            t("wizard.steps.contractBasics", { defaultValue: "Contract Basics" }),
-            t("wizard.steps.templateLines", { defaultValue: "Template Lines" }),
-            t("wizard.steps.reviewCreate", { defaultValue: "Review & Create" }),
+            t("wizard.steps.contractBasics", { defaultValue: "Contract basics" }),
+            t("wizard.steps.templateLines", { defaultValue: "Template lines" }),
+            t("wizard.steps.reviewCreate", { defaultValue: "Review & create" }),
           ]
         : [
-      t("wizard.steps.contractBasics", { defaultValue: "Contract Basics" }),
+      t("wizard.steps.contractBasics", { defaultValue: "Contract basics" }),
       t("wizard.steps.fixedFeeServices", {
-        defaultValue: "Fixed Fee Services",
+        defaultValue: "Fixed fee services",
       }),
       t("wizard.steps.products", { defaultValue: "Products" }),
-      t("wizard.steps.hourlyServices", { defaultValue: "Hourly Services" }),
+      t("wizard.steps.hourlyServices", { defaultValue: "Hourly services" }),
       t("wizard.steps.usageBasedServices", {
-        defaultValue: "Usage-Based Services",
+        defaultValue: "Usage-based services",
       }),
-      t("wizard.steps.reviewCreate", { defaultValue: "Review & Create" }),
+      t("wizard.steps.reviewCreate", { defaultValue: "Review & create" }),
     ],
     [t, isTemplateMode],
   );
@@ -1017,6 +1037,45 @@ export function ContractWizard({
     });
   };
 
+  const getProductPricingValidationError = (): string | null => {
+    const productLines = wizardData.product_services ?? [];
+    if (productLines.length === 0) return null;
+
+    const { missing, unknown } = evaluateProductPricingLines(
+      productLines,
+      productCatalogRates,
+    );
+
+    const formatProductNames = (lines: typeof productLines) =>
+      formatList.format(
+        Array.from(
+          new Set(
+            lines.map((line) => line.service_name?.trim() || line.service_id),
+          ),
+        ),
+      );
+
+    if (missing.length > 0) {
+      return t("wizard.validation.productPricingMissing", {
+        defaultValue:
+          "No {{currency}} catalog price or unit price override for {{products}}. Enter a unit price override before continuing.",
+        currency: wizardData.currency_code,
+        products: formatProductNames(missing),
+      });
+    }
+
+    if (unknown.length > 0) {
+      return t("wizard.validation.productPricingUnknown", {
+        defaultValue:
+          "Catalog prices in {{currency}} are still loading or could not be verified for {{products}}. Wait for prices to load or enter a unit price override before continuing.",
+        currency: wizardData.currency_code,
+        products: formatProductNames(unknown),
+      });
+    }
+
+    return null;
+  };
+
   // `stepIndex` selects the validation logic (logical step); `errorKey` is the
   // visible step index the dialog renders errors from (they differ in template mode).
   const validateStep = (stepIndex: number, errorKey: number = currentStep): boolean => {
@@ -1212,6 +1271,14 @@ export function ContractWizard({
           }));
           return false;
         }
+        const productPricingError = getProductPricingValidationError();
+        if (productPricingError) {
+          setErrors((prev) => ({
+            ...prev,
+            [errorKey]: productPricingError,
+          }));
+          return false;
+        }
         return true;
       }
       case 5: {
@@ -1324,6 +1391,26 @@ export function ContractWizard({
           }));
           return false;
         }
+        const hasMissingProduct = (wizardData.product_services ?? []).some(
+          (p) => !p?.service_id,
+        );
+        if (hasMissingProduct) {
+          setErrors((prev) => ({
+            ...prev,
+            [errorKey]: t("wizard.validation.selectProductForEachLine", {
+              defaultValue: "Please select a product for each product line",
+            }),
+          }));
+          return false;
+        }
+        const productPricingError = getProductPricingValidationError();
+        if (productPricingError) {
+          setErrors((prev) => ({
+            ...prev,
+            [errorKey]: productPricingError,
+          }));
+          return false;
+        }
         const recurringAuthoringError = getRecurringAuthoringValidationError();
         if (recurringAuthoringError) {
           setErrors((prev) => ({
@@ -1365,6 +1452,16 @@ export function ContractWizard({
       .length > 0 ||
       divergentTemplateLineBlocker(templateView, wizardData.template_lines ?? []) !== null);
 
+  // Products step: Skip is blocked while any product line is unselected,
+  // missing a price in the contract currency, or still waiting on catalog pricing.
+  const productSkipBlocked =
+    !isTemplateMode &&
+    activeStep === 2 &&
+    hasBlockingProductLineIssues(
+      wizardData.product_services ?? [],
+      productCatalogRates,
+    );
+
   // Review-step "save to template" option: null hides it.
   const saveTemplateRatesLabel = (() => {
     if (
@@ -1397,7 +1494,7 @@ export function ContractWizard({
   })();
 
   const handleSkip = () => {
-    if (templateSkipBlocked) return;
+    if (templateSkipBlocked || productSkipBlocked) return;
     if (
       currentStep < stepLabels.length - 1 &&
       !REQUIRED_STEPS.includes(activeStep)
@@ -1724,17 +1821,21 @@ export function ContractWizard({
       onFinish={() => handleFinish()}
       onSaveDraft={() => requestSaveDraft()}
       isNextDisabled={isLoading || isClientCycleUnknown}
-      isSkipDisabled={REQUIRED_STEPS.includes(activeStep) || templateSkipBlocked}
+      isSkipDisabled={
+        REQUIRED_STEPS.includes(activeStep) ||
+        templateSkipBlocked ||
+        productSkipBlocked
+      }
       isLoading={isLoading}
       showSaveDraft
       backLabel={t("wizard.nav.back", { defaultValue: "Back" })}
       nextLabel={t("wizard.nav.next", { defaultValue: "Next" })}
       skipLabel={t("wizard.nav.skip", { defaultValue: "Skip" })}
-      finishLabel={t("wizard.nav.finish", { defaultValue: "Finish Setup" })}
+      finishLabel={t("wizard.nav.finish", { defaultValue: "Finish setup" })}
       saveDraftLabel={t("wizard.nav.saveDraft", {
-        defaultValue: "Save as Draft",
+        defaultValue: "Save as draft",
       })}
-      savingLabel={t("wizard.nav.saving", { defaultValue: "Saving..." })}
+      savingLabel={t("common:actions.saving")}
       completingLabel={t("wizard.nav.completing", {
         defaultValue: "Completing...",
       })}
@@ -1748,13 +1849,13 @@ export function ContractWizard({
         onClose={handleCloseRequest}
         title={
           createdContract
-            ? t("wizardCreated.title", { defaultValue: "Contract Created" })
+            ? t("wizardCreated.title", { defaultValue: "Contract created" })
             : editingContract
               ? t("wizard.title.editContract", {
-                  defaultValue: "Edit Contract",
+                  defaultValue: "Edit contract",
                 })
               : t("wizard.title.createNewContract", {
-                  defaultValue: "Create New Contract",
+                  defaultValue: "Create new contract",
                 })
         }
         className="max-w-4xl max-h-[90vh]"
@@ -1873,7 +1974,7 @@ export function ContractWizard({
             "You have unsaved changes. If you close this dialog now, your changes will be discarded.",
         })}
         confirmLabel={t("wizard.dialogs.unsavedChanges.confirm", {
-          defaultValue: "Discard Changes",
+          defaultValue: "Discard changes",
         })}
         cancelLabel={t("wizard.dialogs.unsavedChanges.cancel", {
           defaultValue: "Stay",

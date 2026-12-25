@@ -46,9 +46,16 @@ export function getImapOauthSecretNames(provider: {
   email_provider_id?: string;
   oauth_token_url?: string | null;
   oauth_credentials_secret_version?: number | null;
+  credential_generation?: string | null;
 }): { clientSecret: string; refreshToken: string } {
   const providerId = provider.id ?? provider.email_provider_id;
   if (!providerId) throw new Error('IMAP provider ID is required to resolve OAuth secret names');
+  if (provider.credential_generation) {
+    return {
+      clientSecret: `imap_oauth_client_secret_${providerId}_${provider.credential_generation}`,
+      refreshToken: `imap_refresh_token_${providerId}_${provider.credential_generation}`,
+    };
+  }
   if (Number(provider.oauth_credentials_secret_version || 0) < 1 || !provider.oauth_token_url) {
     return {
       clientSecret: `imap_oauth_client_secret_${providerId}`,

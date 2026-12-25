@@ -168,7 +168,7 @@ describe('SlaPauseSettings board-owned ticket statuses', () => {
     expect(billingCheckbox).toBeChecked();
 
     await user.click(helpDeskCheckbox!);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(mockBulkUpdateStatusSlaPauseConfigs).toHaveBeenCalledWith([

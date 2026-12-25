@@ -19,6 +19,7 @@ const translatedManualInvoiceErrorCodes = new Set<ManualInvoiceErrorCode>([
   'CLIENT_CONTRACT_NOT_FOUND',
   'SERVICE_NOT_FOUND',
   'SERVICE_REQUIRED',
+  'INVALID_PAYMENT_TERM',
   'INVALID_QUANTITY',
   'NO_TAX_RATE',
   'TAX_RATE_COVERAGE_GAP',
@@ -70,7 +71,11 @@ export function translateManualInvoiceFailure(
     });
   }
 
-  return t(`manualInvoices.errors.${result.code}`, {
+  // The tax service names the region only when it knows one.
+  const key = result.code === 'TAX_RATE_COVERAGE_GAP' && result.params?.region
+    ? 'TAX_RATE_COVERAGE_GAP_REGION'
+    : result.code;
+  return t(`manualInvoices.errors.${key}`, {
     ...result.params,
     defaultValue: message,
   });

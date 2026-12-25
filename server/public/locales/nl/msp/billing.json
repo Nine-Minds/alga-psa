@@ -17,8 +17,6 @@
     "refresh": "Vernieuwen",
     "remove": "Verwijderen",
     "reset": "Opnieuw instellen",
-    "save": "Opslaan",
-    "saving": "Opslaan...",
     "success": "Succes",
     "update": "Bijwerken",
     "yes": "Ja",
@@ -32,7 +30,6 @@
       "description": "Ons vernieuwde factureringssysteem bevindt zich momenteel in de bètafase. Het kan zijn dat u problemen of onvolledige functies tegenkomt. We stellen uw geduld op prijs terwijl we de ervaring blijven verbeteren."
     },
     "errorPrefix": "Fout:",
-    "backToPresets": "Terug naar de lijst met voorinstellingen voor contractregels",
     "quoteTemplatesHeading": "Offertesjablonen",
     "tabs": {
       "quotes": "Offertes",
@@ -53,7 +50,8 @@
       "serviceCategories": "Servicecategorieën",
       "serviceCatalog": "Diensten",
       "products": "Producten",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "marketplaceIssues": "Probleemwachtrij"
     }
   },
   "overview": {
@@ -76,7 +74,7 @@
       },
       "activeServices": {
         "title": "Actieve diensten",
-        "subtitle": "In Catalogus"
+        "subtitle": "In catalogus"
       },
       "outstandingAmount": {
         "title": "Uitstaand bedrag",
@@ -228,7 +226,7 @@
       "itemDiscount": "Artikelkorting",
       "invoiceDiscount": "Factuurkorting",
       "appliedTo": "Toegepast op: {{description}}",
-      "selectService": "Selecteer Dienst",
+      "selectService": "Selecteer dienst",
       "taxable": "(belastbaar)",
       "nonTaxable": "(Niet-belastbaar)",
       "calculatedOnSave": "(berekend bij opslaan)",
@@ -254,6 +252,7 @@
       "creditUnit": "Krediet per eenheid ({{currencySymbol}})",
       "taxTreatment": "Fiscale behandeling",
       "nonTaxable": "Niet-belastbaar",
+      "accountingSystemTax": "Bepaald door boekhoudsysteem",
       "location": "Locatie",
       "clientDefaultLocation": "Standaard van de klant",
       "billingProfile": "Facturatieprofiel",
@@ -286,7 +285,8 @@
       "fixedAmount": "Vast bedrag"
     },
     "errors": {
-      "serviceRequired": "Wijs een dienst toe aan deze kostenpost voordat u opslaat."
+      "serviceRequired": "Wijs een dienst toe aan deze kostenpost voordat u opslaat.",
+      "priceRequired": "Dit artikel heeft geen catalogusprijs. Voer een tarief in voordat u opslaat."
     }
   },
   "contractLineServices": {
@@ -371,9 +371,6 @@
       "remove": "Verwijderen",
       "addSelectedServices": "Voeg geselecteerde services toe",
       "addSelectedServicesWithCount": "Geselecteerde services toevoegen ({{count}})",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan...",
       "reset": "Opnieuw instellen"
     },
     "navigationDialog": {
@@ -469,6 +466,7 @@
     "toast": {
       "created": "Boekhoudexportbatch gemaakt",
       "executing": "Batchuitvoering gestart",
+      "copiesOmitted": "Het kopieveld van de QuickBooks-facturen is vol. Niet toegevoegd: {{emails}}",
       "loadBatchesError": "Kan boekhoudexportbatches niet laden",
       "loadDetailError": "Kan batchdetails niet laden",
       "createError": "Kan exportbatch niet maken",
@@ -528,7 +526,8 @@
     "loading": "Sjabloonvoorbeeld laden...",
     "errorPrefix": "Fout:",
     "empty": "Selecteer een factuur en een sjabloon om een ​​voorbeeld te bekijken.",
-    "frameTitle": "Factuurvoorbeeld"
+    "frameTitle": "Factuurvoorbeeld",
+    "renderFailed": "Kan sjabloon niet renderen met Wasm."
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -571,8 +570,7 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saveQuantity": "Hoeveelheid opslaan",
-      "saving": "Opslaan..."
+      "saveQuantity": "Hoeveelheid opslaan"
     },
     "errors": {
       "saveFailed": "Kan aantal niet updaten. Probeer het opnieuw."
@@ -668,7 +666,8 @@
       "otherClientLocations": "Toestemming geweigerd: locaties van een andere klant zijn niet toegankelijk",
       "clientPortalUnavailable": "Toestemming geweigerd: bewerking niet beschikbaar in het klantenportaal",
       "resolveCurrency": "Toestemming geweigerd: de factuurvaluta van de klant kan niet worden bepaald",
-      "clientBillingAccess": "Toestemming geweigerd: u hebt geen toegang tot de facturatie van deze klant."
+      "clientBillingAccess": "Toestemming geweigerd: u hebt geen toegang tot de facturatie van deze klant.",
+      "exportExecute": "Toestemming geweigerd: rechten voor het uitvoeren van boekhoudexports vereist"
     },
     "context": {
       "tenantNotFound": "Tenant niet gevonden",
@@ -814,6 +813,20 @@
       "itemNotFound": "Dat item bestaat niet meer.",
       "alreadyInvoiced": "Dat item is al gefactureerd.",
       "contractLineNotFound": "Die contractregel bestaat niet meer."
+    },
+    "rateReview": {
+      "previewFailed": "De tarieven konden niet worden geladen voor beoordeling. Probeer het opnieuw.",
+      "lineNotFound": "Contractregel niet gevonden of het is een sjabloon.",
+      "linePreviewFailed": "Het tarief van de regel kon niet worden gecontroleerd. Probeer het opnieuw.",
+      "applyFailed": "De tariefbeoordeling kon niet worden toegepast. Er zijn geen wijzigingen aangebracht.",
+      "resetFailed": "Het tarief van de regel kon niet worden hersteld. Er zijn geen wijzigingen aangebracht."
+    },
+    "rollout": {
+      "usageFailed": "Het servicegebruik kon niet worden geladen. Probeer het opnieuw.",
+      "invalidRate": "Het nieuwe tarief mag niet negatief zijn.",
+      "serviceNotFound": "Service niet gevonden.",
+      "previewFailed": "Er kon geen voorbeeld van de prijswijziging worden weergegeven. Probeer het opnieuw.",
+      "applyFailed": "De prijswijziging kon niet worden opgeslagen. Er zijn geen wijzigingen aangebracht."
     }
   },
   "cadenceFrequencyAudit": {
@@ -831,11 +844,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay-betalingen",
-      "description": "Beheer uw AlgaPay-handelaarsverbinding, bekijk mogelijkheden en verwerkingskosten en kies de standaardhandelaar voor toekomstige verplichtingen."
+      "description": "Monitor incasso's, uitbetalingen, synchronisatiestatus en beoordelingsconflicten en beheer uw AlgaPay-handelaarsverbinding.",
+      "staffDescription": "Monitor AlgaPay-incasso's, uitbetalingen, synchronisatiestatus en afstemmingsconflicten."
+    },
+    "tabs": {
+      "collections": "Incasso's",
+      "payouts": "Uitbetalingen",
+      "reviewQueue": "Beoordelingswachtrij",
+      "connection": "Verbinding"
     },
     "states": {
       "accessDeniedTitle": "Toegang geweigerd",
-      "accessDeniedDescription": "U heeft geen toestemming om AlgaPay-betalingsverbindingen te beheren."
+      "accessDeniedDescription": "U heeft geen toestemming om toegang te krijgen tot AlgaPay-betalingen."
     },
     "status": {
       "ready": "Gereed",
@@ -915,6 +935,8 @@
       "abandonedBody": "De vorige onboardingsessie is afgebroken vóór goedkeuring. Start onboarding opnieuw wanneer u klaar bent om te verbinden."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificatie wordt beoordeeld",
+      "reviewDescription": "AlgaPay beoordeelt de ingediende verificatiegegevens. Vernieuw de status om te zien of er een update is.",
       "title": "Aanvullende verificatie vereist",
       "description": "Voltooi de resterende verificatievereisten in AlgaPay voordat live betalingsincasso kan starten."
     },
@@ -1043,7 +1065,459 @@
     },
     "errors": {
       "title": "Actie kon niet worden voltooid",
-      "generic": "De AlgaPay-actie kon niet worden voltooid. Probeer het opnieuw."
+      "generic": "De AlgaPay-actie kon niet worden voltooid. Probeer het opnieuw.",
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "permissionDenied": "Toestemming geweigerd: toegang tot facturatie of AlgaPay-beheer vereist.",
+      "readPermissionDenied": "Toestemming geweigerd: leesrechten voor facturen of facturatie vereist.",
+      "invalidQuery": "Ongeldige queryparameters voor bewerkingen.",
+      "invalidInvoice": "Ongeldige factuur-ID.",
+      "resolutionNoteRequired": "Voer een oplossingsnotitie in voordat u dit verschil oplost.",
+      "clientScopeDenied": "Toestemming geweigerd: u hebt geen toegang tot deze klant.",
+      "discrepancyAccessDenied": "Toestemming geweigerd: u hebt geen toegang tot dit verschil.",
+      "tenantDiscrepancyAccessDenied": "Toestemming geweigerd: u hebt geen toegang tot verschillen voor de hele tenant.",
+      "resolvePermissionDenied": "Toestemming geweigerd: bijwerkrechten voor facturatie of rechten voor AlgaPay-beheer zijn vereist om verschillen op te lossen.",
+      "discrepancyNotFound": "Afstemmingsverschil niet gevonden.",
+      "invoiceNotFound": "Factuur niet gevonden.",
+      "alreadyResolved": "Dit afstemmingsverschil is al opgelost.",
+      "resolveFailed": "Het afstemmingsverschil kon niet worden opgelost.",
+      "refundFailed": "De terugbetaling kon niet in de wachtrij worden geplaatst.",
+      "refundPermissionDenied": "Toestemming geweigerd: algapay:refund is vereist om AlgaPay-terugbetalingen uit te voeren.",
+      "invalidRefundInput": "Voer een geldig positief terugbetalingsbedrag en een reden in.",
+      "notDelegated": "Deze factuur is niet aan AlgaPay gedelegeerd.",
+      "connectionUnavailable": "De AlgaPay-verbinding is momenteel niet beschikbaar voor terugbetalingen.",
+      "refundsDisabled": "Terugbetalingen zijn niet ingeschakeld voor deze AlgaPay-handelaarsverbinding.",
+      "missingRefundGrant": "De AlgaPay-verbinding heeft niet het recht refunds:write.",
+      "paymentNotFound": "Er is op deze factuur geen afgewikkelde AlgaPay-betaling met die referentie gevonden.",
+      "currencyMismatch": "De valuta van de betaling komt niet overeen met die van de factuur en vereist handmatige controle.",
+      "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
+      "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
+    },
+    "alerts": {
+      "openReviewQueue": "Beoordelingswachtrij openen",
+      "viewPayouts": "Uitbetalingen bekijken",
+      "viewConnection": "Verbinding inspecteren",
+      "viewCollections": "Incasso's bekijken"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-synchronisatiestatus",
+      "repairRequired": "Herstel vereist",
+      "stale": "Verouderde synchronisatie",
+      "healthy": "Gezond",
+      "notConnected": "Niet verbonden",
+      "refresh": "Vernieuwen",
+      "refreshing": "Vernieuwen...",
+      "lastSync": "Laatste synchronisatie / peiling",
+      "never": "Nooit",
+      "lastPoll": "Gepeild:",
+      "outboxQueue": "Uitgaande wachtrij",
+      "queued": "in wachtrij",
+      "parked": "geparkeerd",
+      "oldestPending": "Oudste wachtend:",
+      "authorityExpiry": "Incassomachtiging",
+      "expired": "verlopen",
+      "expiringSoon": "verloopt binnenkort",
+      "nearestExpiry": "Volgende vervaldatum:",
+      "stuckConfirmations": "Vastgelopen bevestigingen",
+      "oldestStuck": "Oudste leeftijd:",
+      "discrepancies": "Afwijkingen",
+      "openReview": "open ter beoordeling",
+      "quarantinedEvents": "gebeurtenissen in quarantaine",
+      "sequence": "Volgnr. {{sequence}}"
+    },
+    "feeLedger": {
+      "title": "Afzonderlijke AlgaPay-kostentotalen",
+      "description": "Verwerkings-, retour-, geschil- en uitbetalingskosten worden afzonderlijk van bruto factuurvorderingen bijgehouden.",
+      "processing": "Verwerking:",
+      "return": "Retour:",
+      "dispute": "Geschil:",
+      "payout": "Uitbetaling:"
+    },
+    "collections": {
+      "title": "Incasso's & betalingsstatussen",
+      "description": "Monitor aankomende incasso's, openstaande ACH-verrekeningen, verrekende betalingen, mislukkingen, retouren, geschillen en terugbetalingen.",
+      "empty": "Geen AlgaPay-incassoactiviteit komt overeen met dit filter.",
+      "autopayScheduled": "Automatische betaling",
+      "recovered": "Hersteld",
+      "needsRecovery": "Herstel nodig",
+      "achSuppressed": "ACH in behandeling — herinneringen en betalen onderdrukt",
+      "evidenceDue": "Bewijs vereist voor:",
+      "refundedPartial": "Terugbetaald:",
+      "withdrawError": "Kan factuur niet intrekken bij AlgaPay.",
+      "withdrawSuccess": "Intrekkingsverzoek in de wachtrij gezet voor AlgaPay.",
+      "withdrawDialogTitle": "Factuur intrekken bij AlgaPay",
+      "withdrawDialogBody": "Intrekken stopt online incasso bij AlgaPay en legt uw reden vast in het auditlogboek.",
+      "withdrawReasonLabel": "Reden (geaudit)",
+      "withdrawReasonPlaceholder": "bijv. Klant betaalt rechtstreeks per bankoverschrijving",
+      "withdrawing": "Intrekken...",
+      "confirmWithdraw": "Intrekking bevestigen",
+      "filters": {
+        "all": "Alle",
+        "upcoming": "Aankomend",
+        "processing": "In verwerking",
+        "settled": "Verrekend",
+        "failed": "Mislukt",
+        "returned": "Teruggestort",
+        "disputed": "Betwist",
+        "refunded": "Terugbetaald",
+        "ariaLabel": "Filters voor incassostatus"
+      },
+      "status": {
+        "upcoming": "Aankomend",
+        "processing": "In verwerking",
+        "settled": "Verrekend",
+        "failed": "Mislukt",
+        "returned": "Teruggestort",
+        "disputed": "Betwist",
+        "refunded": "Terugbetaald"
+      },
+      "dispute": {
+        "opened": "Geschil open",
+        "won": "Geschil gewonnen",
+        "lost": "Geschil verloren"
+      },
+      "columns": {
+        "invoice": "Factuur & klant",
+        "status": "Status",
+        "method": "Methode & ref.",
+        "amount": "Bedrag",
+        "fees": "Kosten",
+        "updated": "Tijdstempel",
+        "actions": "Acties"
+      },
+      "actions": {
+        "refund": "Terugbetalen",
+        "withdraw": "Intrekken"
+      },
+      "methods": {
+        "achDebit": "ACH-incasso",
+        "card": "Kaart"
+      }
+    },
+    "payouts": {
+      "title": "Handelaarsuitbetalingen",
+      "description": "Verrekeningsuitbetalingen met bruto-, kosten- en nettospecificatie gekoppeld aan verrekende facturen.",
+      "refresh": "Uitbetalingen vernieuwen",
+      "refreshing": "Vernieuwen...",
+      "empty": "Er zijn nog geen uitbetalingen geregistreerd.",
+      "paidAt": "Uitbetaald:",
+      "arrivalDate": "Aankomstdatum:",
+      "viewDetail": "Details bekijken",
+      "drawerTitle": "Uitbetalingsdetails",
+      "close": "Sluiten",
+      "includedPayments": "Opgenomen facturen & betalingen",
+      "noLinkedPayments": "Geen gekoppelde factuurbetalingen gevonden voor deze uitbetaling.",
+      "invoiceColumn": "Factuur",
+      "clientColumn": "Klant",
+      "paymentRefColumn": "Betalingsref.",
+      "amountColumn": "Bedrag",
+      "status": {
+        "pending": "In behandeling",
+        "inTransit": "Onderweg",
+        "paid": "Uitbetaald",
+        "failed": "Mislukt",
+        "canceled": "Geannuleerd"
+      },
+      "columns": {
+        "reference": "Uitbetaling",
+        "status": "Status",
+        "arrival": "Aankomst / uitbetaald",
+        "gross": "Bruto",
+        "fees": "Kosten",
+        "net": "Netto",
+        "payments": "Betalingen",
+        "details": "Details"
+      }
+    },
+    "reviewQueue": {
+      "title": "Handmatige beoordelingswachtrij",
+      "description": "In quarantaine geplaatste valuta-, identiteits-, saldo-, overbetalings- en verrekeningsconflicten met onveranderlijke oplossingsgeschiedenis.",
+      "empty": "Geen afstemmingsconflicten komen overeen met de geselecteerde filters.",
+      "resolve": "Oplossen",
+      "expected": "Verwacht:",
+      "actual": "Werkelijk:",
+      "historyTitle": "Oplossingsgeschiedenis",
+      "resolveError": "Kan afstemmingsconflict niet oplossen.",
+      "resolveSuccess": "Conflict opgelost en toegevoegd aan auditgeschiedenis.",
+      "resolveDialogTitle": "Afstemmingsconflict oplossen",
+      "resolveDialogBody": "Leg vast hoe dit conflict is beoordeeld en opgelost. Eerdere geschiedenis en grootboekmutaties blijven onveranderlijk.",
+      "resolveNoteLabel": "Oplossingsnotitie",
+      "resolveNotePlaceholder": "bijv. Terugbetaling in verkeerde valuta geverifieerd in handelaarsconsole",
+      "confirmResolve": "Als opgelost markeren",
+      "filters": {
+        "open": "Open",
+        "resolved": "Opgelost",
+        "all": "Alle",
+        "ariaLabel": "Statusfilters voor de beoordelingswachtrij"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Opgelost"
+      },
+      "kinds": {
+        "all": "Alle conflicttypen",
+        "currency": "Afwijkende valuta",
+        "identity": "Afwijkende identiteit",
+        "balance": "Saldoconflict",
+        "overpayment": "Overbetaling",
+        "non_payable_invoice": "Niet-betaalbare factuur",
+        "reversal_mismatch": "Afwijkende terugboeking",
+        "payout_failed": "Uitbetaling mislukt",
+        "dispute_opened": "Betwisting geopend",
+        "other": "Ander conflict"
+      },
+      "actions": {
+        "detected": "Gedetecteerd",
+        "staffResolved": "Opgelost door medewerkers",
+        "disputeOpened": "Betwisting geopend",
+        "disputeWon": "Betwisting gewonnen",
+        "disputeLost": "Betwisting verloren",
+        "payoutFailed": "Uitbetaling mislukt",
+        "payoutPaid": "Uitbetaling voldaan"
+      }
+    },
+    "refund": {
+      "title": "AlgaPay-terugbetaling uitvoeren",
+      "cancel": "Annuleren",
+      "confirm": "Terugbetaling bevestigen",
+      "submitting": "Terugbetaling verzenden...",
+      "remainingLabel": "Resterend terugbetaalbaar:",
+      "originalGross": "Oorspronkelijke betaling:",
+      "alreadyRefunded": "Al terugbetaald/teruggedraaid:",
+      "pendingRefund": "Openstaande terugbetaling:",
+      "paymentRef": "Referentie:",
+      "paymentSelectLabel": "Verrekende betaling",
+      "amountLabel": "Terugbetalingsbedrag ({{currency}})",
+      "fullAmount": "Volledig resterend bedrag",
+      "exceedsRemaining": "Bedrag overschrijdt het resterende terugbetaalbare saldo.",
+      "reasonLabel": "Reden (geaudit)",
+      "reasonPlaceholder": "bijv. Gedeeltelijke SLA-creditering goedgekeurd voor klant",
+      "ledgerNotice": "Oorspronkelijke betalingsgegevens blijven behouden. Een compenserende terugbetalingsboeking wordt verwerkt zodra AlgaPay de verrekening bevestigt.",
+      "queued": "Terugbetalingsverzoek ingediend bij AlgaPay.",
+      "error": "Kan terugbetalingsverzoek niet indienen.",
+      "paymentOption": "{{paymentId}} — {{amount}} resterend"
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "U heeft geen machtiging om de Marketplace-factureringsprobleemwachtrij te bekijken.",
+    "actions": {
+      "refresh": "Vernieuwen",
+      "history": "Geschiedenis ({{entries}})",
+      "map": "Koppelen",
+      "retry": "Opnieuw proberen",
+      "acknowledge": "Bevestigen",
+      "resolve": "Oplossen",
+      "inspectSource": "Bron inspecteren",
+      "openContract": "Contract openen"
+    },
+    "description": "Vergelijk ingekochte, toegewezen/verbruikte en contractueel gefactureerde aantallen over compatibele periodes, herstel niet-gekoppelde objecten en los factureringsblokkades op zonder andere klanten te verstoren.",
+    "empty": {
+      "issues": "Geen factureringsuitzonderingen waarvoor actie nodig is, voldoen aan de huidige filters.",
+      "reviews": "Geen niet-gekoppelde of dubbelzinnige objecten hoeven te worden beoordeeld.",
+      "variances": "Geen verwachte afwijkingen of ongebruikte poolcapaciteit vastgelegd voor actieve periodes."
+    },
+    "errors": {
+      "loadFailed": "Kon de marketplace-factureringsprobleemwachtrij niet laden.",
+      "historyLoadFailed": "Kan probleemgeschiedenis niet laden.",
+      "acknowledgeFailed": "Kan probleem niet bevestigen.",
+      "resolveFailed": "Kan probleem niet oplossen.",
+      "retryFailed": "Kan reconciliatie niet opnieuw uitvoeren.",
+      "mapTargetUnknown": "Kan het koppelingsdoel voor dit probleem niet bepalen.",
+      "mapFailed": "Kan koppelingsherstel niet toepassen."
+    },
+    "filters": {
+      "searchPlaceholder": "Zoeken op klant, contract, product of object...",
+      "statusLabel": "Filter op probleemstatus",
+      "severityLabel": "Filter op ernst van probleem",
+      "openAndAcknowledged": "Openstaand en bevestigd",
+      "openOnly": "Alleen openstaand",
+      "acknowledgedOnly": "Alleen bevestigd",
+      "resolvedOnly": "Alleen opgelost",
+      "allStatuses": "Alle statussen",
+      "allSeverities": "Alle ernstniveaus",
+      "blockingHolds": "Blokkades",
+      "warnings": "Waarschuwingen"
+    },
+    "history": {
+      "title": "Probleemgeschiedenis",
+      "titleFor": "Probleemgeschiedenis — {{client}} · {{product}}",
+      "summary_one": "Eerste keer {{date}} · Huidige status: {{status}} · {{count}} keer heropend",
+      "summary_other": "Eerste keer {{date}} · Huidige status: {{status}} · {{count}} keer heropend",
+      "loading": "Chronologische probleemgeschiedenis laden...",
+      "actor": "Uitgevoerd door: {{actor}}"
+    },
+    "historyEvents": {
+      "opened": "Geopend",
+      "acknowledged": "Bevestigd",
+      "resolved": "Opgelost",
+      "reopened": "Heropend"
+    },
+    "issue": {
+      "acknowledgedBanner": "Bevestigd door {{actor}} op {{date}}: \"{{reason}}\"",
+      "acknowledgedHeldBanner": "Bevestigd door {{actor}} op {{date}}: \"{{reason}}\" — De factureringsblokkade blijft actief; een bevestiging levert geen kosten aan en keurt geen geblokkeerde kosten goed.",
+      "assignedUsage": "Toegewezen / verbruik",
+      "billed": "Gefactureerd",
+      "billingHold": "Factureringsblokkade",
+      "contractLink": "Contract: {{name}}",
+      "contracted": "Contractueel",
+      "derivedRate": "Afgeleid tarief",
+      "draft": "Concept {{number}}",
+      "draftWithAmount": "Concept {{number}} ({{amount}})",
+      "firstOccurred_one": "Eerste keer: {{date}} ({{count}} voorval)",
+      "firstOccurred_other": "Eerste keer: {{date}} ({{count}} voorvallen)",
+      "heldDerivedCharge": "Geblokkeerde afgeleide kosten",
+      "operator": "medewerker",
+      "period": "Periode: {{start}} – {{end}}",
+      "procured": "Ingekocht",
+      "reopened": "{{times}}× heropend",
+      "resolvedBanner": "Opgelost door {{actor}} op {{date}}: \"{{reason}}\"",
+      "resolvedKindBanner": "Opgelost ({{kind}}) door {{actor}} op {{date}}: \"{{reason}}\"",
+      "sourceEvidence": "Bronbewijs ({{source}})",
+      "sourceFallback": "Bron",
+      "system": "systeem"
+    },
+    "issueCodes": {
+      "over_allocated": "Te veel toegewezen",
+      "billed_quantity_variance": "Afwijking in gefactureerde hoeveelheid",
+      "conflicting_identity_claim": "Conflicterende identiteitsclaim",
+      "unallocated_pool_assignment": "Niet-verdeelde pooltoewijzing",
+      "missing_evidence": "Ontbrekend bewijs",
+      "stale_evidence": "Verouderd bewijs",
+      "incomplete_coverage": "Onvolledige dekking",
+      "missing_price_evidence": "Ontbrekend prijsbewijs",
+      "stale_price_evidence": "Verouderd prijsbewijs",
+      "currency_mismatch": "Afwijkende valuta",
+      "ambiguous_cost_basis": "Dubbelzinnige kostenbasis",
+      "unit_mismatch": "Afwijkende eenheid",
+      "overlapping_authority": "Overlappende autoriteit"
+    },
+    "loading": "Factureringsprobleemwachtrij laden...",
+    "mapDialog": {
+      "title": "Object koppelen",
+      "subjectTitle": "Object koppelen — {{name}}",
+      "offerTitle": "Aanbieding koppelen — {{name}}",
+      "submit": "Koppeling opslaan en opnieuw evalueren",
+      "applying": "Toepassen...",
+      "targetTypeLabel": "Type koppelingsdoel",
+      "client": "Klant",
+      "sharedPool": "Gedeelde licentiepool",
+      "product": "Product",
+      "supplierOffer": "Leveranciersaanbieding",
+      "targetClient": "Doelklant",
+      "targetSupplierOffer": "Doelaanbieding van leverancier",
+      "targetProduct": "Doelproduct",
+      "selectTarget": "Doel selecteren...",
+      "noteLabel": "Notitie bij oplossing (optioneel)",
+      "notePlaceholder": "Noteer waarom deze koppeling is gekozen...",
+      "help": "Bij opslaan wordt deze koppeling hersteld, worden bewaarde waarnemingen opnieuw verwerkt en worden alleen de betrokken koppelingen en concepten opnieuw geëvalueerd."
+    },
+    "notices": {
+      "acknowledged": "Probleem bevestigd. Een actieve factureringsblokkade blijft van kracht totdat het onderliggende bewijs is hersteld.",
+      "mapped": "Koppeling bijgewerkt. Opnieuw geëvalueerd: {{bindings}}. Opgelost: {{issues}}. Andere klanten en concepten zijn niet gewijzigd.",
+      "mappedBindings_one": "{{count}} betrokken koppeling",
+      "mappedBindings_other": "{{count}} betrokken koppelingen",
+      "mappedIssues_one": "{{count}} probleem",
+      "mappedIssues_other": "{{count}} problemen",
+      "resolved": "Probleem opgelost en vastgelegd in de auditgeschiedenis.",
+      "retryCleared_one": "Opnieuw proberen voltooid: {{count}} probleem opgelost na herbeoordeling.",
+      "retryCleared_other": "Opnieuw proberen voltooid: {{count}} problemen opgelost na herbeoordeling.",
+      "retryRefreshed": "Opnieuw proberen voltooid: probleembewijs opnieuw geëvalueerd."
+    },
+    "proFeature": {
+      "description": "De Marketplace-factureringsprobleemwachtrij vereist Alga PSA Pro.",
+      "title": "Enterprise Edition-functie"
+    },
+    "readOnlyNotice": "Alleen-lezen weergave: u kunt problemen, bewijslinks en auditgeschiedenis inzien, maar rechten voor factureringsbewerking zijn vereist om uitzonderingen te koppelen, opnieuw te proberen, te bevestigen of op te lossen.",
+    "reasonDialog": {
+      "acknowledgeTitle": "Factureringsprobleem bevestigen",
+      "resolveTitle": "Factureringsprobleem oplossen",
+      "confirmAcknowledge": "Kennisneming bevestigen",
+      "confirmResolve": "Oplossing bevestigen",
+      "holdWarning": "Een bevestiging legt alleen vast dat een medewerker het probleem heeft beoordeeld. Actieve factureringsblokkades worden niet opgeheven, ontbrekende kosten worden niet aangevuld en geblokkeerde afgeleide kosten worden niet goedgekeurd.",
+      "reasonLabel": "Reden (verplicht)",
+      "acknowledgePlaceholder": "Leg uit waarom deze uitzondering wordt bevestigd en welke opvolging nog nodig is...",
+      "resolvePlaceholder": "Leg uit hoe deze uitzondering is opgelost..."
+    },
+    "resolutionKinds": {
+      "reconciliation_cleared": "Opgelost door reconciliatie",
+      "mapping_repaired": "Koppeling hersteld",
+      "operator_resolved": "Opgelost door medewerker"
+    },
+    "reviewStatus": {
+      "unmapped": "Niet gekoppeld",
+      "ambiguous": "Dubbelzinnig",
+      "resolved": "Opgelost",
+      "dismissed": "Afgewezen"
+    },
+    "reviews": {
+      "columns": {
+        "subject": "Object",
+        "kindStatus": "Soort / status",
+        "sourceReason": "Bron en reden",
+        "affected": "Betrokken contracten en concepten",
+        "action": "Actie"
+      },
+      "sku": "SKU: {{sku}}",
+      "seen": "{{times}}× gezien",
+      "noneLinked": "Nog niets gekoppeld",
+      "mappedTo": "Gekoppeld aan {{target}}"
+    },
+    "sections": {
+      "actionable": "Actievereisende factureringsuitzonderingen",
+      "actionableDescription": "Uitzonderingen die afgeleide kosten blokkeren, herstel van ontbrekend of verouderd bewijs vereisen of op verschillen in hoeveelheid of prijs wijzen.",
+      "expectedVariances": "Verwachte afwijkingen en normale ongebruikte poolcapaciteit",
+      "expectedVariancesDescription": "Informatie over resterende poolcapaciteit, toegezegde minima en toewijzingen van alleen kosten. Dit zijn normale operationele verschillen, geen factureringsuitzonderingen of blokkades waarvoor actie nodig is.",
+      "mappingReviews": "Niet-gekoppelde en dubbelzinnige objecten",
+      "mappingReviewsDescription": "Koppel niet-gekoppelde of dubbelzinnige aanbiedingen, accounts, abonnementen en pools rechtstreeks vanuit de wachtrij. Alleen betrokken koppelingen en concepten worden opnieuw geëvalueerd."
+    },
+    "severity": {
+      "blocking": "Blokkerend",
+      "warning": "Waarschuwing"
+    },
+    "status": {
+      "open": "Openstaand",
+      "acknowledged": "Bevestigd",
+      "resolved": "Opgelost"
+    },
+    "subjectKinds": {
+      "offer": "Aanbieding",
+      "account": "Account",
+      "subscription_term": "Abonnementslooptijd",
+      "pool": "Pool"
+    },
+    "summary": {
+      "openExceptions": "Openstaande uitzonderingen",
+      "blockingHolds": "Blokkerende factureringsblokkades",
+      "acknowledgedHeld": "Bevestigd (geblokkeerd)",
+      "unmappedSubjects": "Niet-gekoppelde / dubbelzinnige objecten",
+      "expectedUnusedCapacity": "Verwachte ongebruikte capaciteit"
+    },
+    "title": "Marketplace-factureringsprobleemwachtrij",
+    "varianceCodes": {
+      "expected_pool_residual": "Verwacht poolrestant",
+      "expected_contracted_commitment": "Verwachte contractuele verplichting",
+      "expected_cost_only_attribution": "Verwachte toewijzing van alleen kosten"
+    },
+    "variances": {
+      "columns": {
+        "item": "Klant / contract / product",
+        "classification": "Classificatie",
+        "quantities": "Ingekocht tegenover toegewezen / restant",
+        "period": "Periode",
+        "contract": "Contract"
+      },
+      "procured": "Ingekocht: {{quantity}}",
+      "assigned": "Toegewezen: {{quantity}}",
+      "unusedPool": "Ongebruikte poolcapaciteit: {{quantity}}"
+    }
+  },
+  "proFeature": {
+    "title": "Pro-functie",
+    "billingFeatures": "Voor geavanceerde factureringsfuncties is Pro vereist. Voer een upgrade uit om deze functie te gebruiken.",
+    "invoiceTemplates": "Voor aangepaste factuursjablonen is Pro vereist. Voer een upgrade uit om deze functie te gebruiken.",
+    "paymentProcessing": "Voor geavanceerde betalingsverwerking is Pro vereist. Voer een upgrade uit om deze functie te gebruiken.",
+    "billingReports": "Voor geavanceerde factureringsrapporten is Pro vereist. Voer een upgrade uit om deze functie te gebruiken.",
+    "paymentProviders": "Integratie met betalingsproviders (Stripe) is beschikbaar in AlgaPSA Pro.",
+    "stripe": "De Stripe-betalingsintegratie is beschikbaar in AlgaPSA Pro.",
+    "paymentSettings": "Het configureren van betalingsinstellingen is beschikbaar in AlgaPSA Pro."
   }
 }

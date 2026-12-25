@@ -165,7 +165,7 @@ describe('Action1 settings', () => {
   });
   it('offers the four condition signals, off by default, with their grace periods', async () => {
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     for (const label of ['Endpoint offline', 'Reboot required', 'Missing critical updates', 'Critical vulnerabilities']) {
       expect(screen.getByRole('switch', { name: label })).not.toBeChecked();
     }
@@ -175,7 +175,7 @@ describe('Action1 settings', () => {
   });
   it('saves the signals a user turned on, with the grace period they typed', async () => {
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     fireEvent.click(screen.getByRole('switch', { name: 'Endpoint offline' }));
     fireEvent.change(screen.getAllByLabelText('Grace (minutes)')[0], { target: { value: '30' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Critical vulnerabilities' }));
@@ -190,7 +190,7 @@ describe('Action1 settings', () => {
   });
   it('runs a condition check on demand and reports what the cycle did', async () => {
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
     await waitFor(() => expect(h.checkAlerts).toHaveBeenCalled());
     expect(await screen.findByText('Condition check complete: 2 ticket(s) opened, 1 resolved.')).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('Action1 settings', () => {
   it('names the missing alert rule when a condition is recorded without a ticket', async () => {
     h.checkAlerts.mockResolvedValue({ success: true, data: { opened: 0, recorded: 13, resolved: 0, warnings: 0 } });
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
     expect(await screen.findByText(/13 condition\(s\) were recorded without a ticket because no alert rule matched them\./))
       .toBeInTheDocument();

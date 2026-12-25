@@ -15,32 +15,32 @@
       "loadProvidersError": "Failed to load email providers"
     },
     "editDrawer": {
-      "title": "Edit Email Provider",
+      "title": "Edit email provider",
       "description": "Update configuration for {{providerName}}"
     },
     "header": {
-      "title": "Email Provider Configuration",
+      "title": "Email provider configuration",
       "description": "Configure Gmail, Microsoft 365, or IMAP providers to receive and process inbound emails as tickets",
       "counts": "Gmail: {{gmail}} · Microsoft: {{microsoft}} · IMAP: {{imap}}"
     },
     "actions": {
-      "addProvider": "Add Email Provider"
+      "addProvider": "Add email provider"
     },
     "nav": {
       "providers": "Providers",
       "defaults": "Defaults",
-      "inboundRules": "Inbound Rules"
+      "inboundRules": "Inbound rules"
     },
     "setup": {
-      "title": "Setup Instructions",
+      "title": "Setup instructions",
       "microsoft": {
-        "title": "Microsoft 365 Setup",
+        "title": "Microsoft 365 setup",
         "ownApp": "Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.",
         "providersPointer": "Microsoft app setup is managed in Providers.",
         "openProviders": "Open Providers"
       },
       "gmail": {
-        "title": "Gmail Setup",
+        "title": "Gmail setup",
         "enterpriseSteps": {
           "enterAddress": "Enter your Gmail address and provider name",
           "connect": "Click \"Connect Gmail\" to authorize access",
@@ -58,11 +58,11 @@
   },
   "list": {
     "header": {
-      "title": "Email Providers ({{count}})"
+      "title": "Email providers ({{count}})"
     },
     "filters": {
       "searchPlaceholder": "Search providers...",
-      "allProviders": "All Providers"
+      "allProviders": "All providers"
     },
     "actions": {
       "refresh": "Refresh"
@@ -70,13 +70,13 @@
   },
   "selector": {
     "header": {
-      "title": "Choose Your Email Provider",
+      "title": "Choose your email provider",
       "description": "Select the email service you want to use for inbound email processing. You can configure multiple email providers per account."
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Google Workspace / Gmail Integration",
+        "description": "Google Workspace / Gmail integration",
         "features": {
           "accounts": "✓ Gmail and Google Workspace accounts",
           "filtering": "✓ Label-based email filtering",
@@ -87,7 +87,7 @@
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Microsoft 365 / Outlook Integration",
+        "description": "Microsoft 365 / Outlook integration",
         "features": {
           "accounts": "✓ Microsoft 365 and Outlook accounts",
           "filtering": "✓ Folder-based email filtering",
@@ -98,7 +98,7 @@
       },
       "imap": {
         "title": "IMAP",
-        "description": "Custom IMAP Server Integration",
+        "description": "Custom IMAP server integration",
         "features": {
           "accounts": "✓ Any IMAP-compliant mailbox",
           "filtering": "✓ Folder-based email filtering",
@@ -115,8 +115,8 @@
   },
   "wizard": {
     "title": {
-      "select": "Choose Email Provider",
-      "setup": "{{provider}} Configuration"
+      "select": "Choose email provider",
+      "setup": "{{provider}} configuration"
     },
     "actions": {
       "cancel": "Cancel",
@@ -148,19 +148,19 @@
       "daysAgo": "{{count}}d ago"
     },
     "actions": {
-      "edit": "Edit Configuration",
+      "edit": "Edit configuration",
       "testing": "Testing…",
-      "testConnection": "Test Connection",
-      "refreshWatch": "Refresh Pub/Sub & Watch",
-      "retryRenewal": "Retry Renewal",
-      "runDiagnostics": "Run Microsoft 365 Diagnostics",
+      "testConnection": "Test connection",
+      "refreshWatch": "Refresh Pub/Sub & watch",
+      "retryRenewal": "Retry renewal",
+      "runDiagnostics": "Run Microsoft 365 diagnostics",
       "reconnectOauth": "Reconnect OAuth",
       "resyncing": "Resyncing…",
-      "resyncMailbox": "Resync Mailbox",
+      "resyncMailbox": "Resync mailbox",
       "pause": "Pause inbound email",
       "resume": "Resume inbound email",
-      "delete": "Delete Provider",
-      "runGmailDiagnostics": "Run Gmail Delivery Diagnostics"
+      "delete": "Delete provider",
+      "runGmailDiagnostics": "Run Gmail delivery diagnostics"
     },
     "feedback": {
       "paused": "Inbound email paused.",
@@ -175,12 +175,12 @@
     },
     "fields": {
       "status": "Status",
-      "lastSync": "Last Sync",
+      "lastSync": "Last sync",
       "lastIngested": "Last ingested",
       "delivery": "Delivery",
       "created": "Created",
       "subscription": "Subscription",
-      "defaults": "Ticket Defaults",
+      "defaults": "Ticket defaults",
       "error": "Error:"
     },
     "delivery": {
@@ -211,46 +211,65 @@
       "empty": "No defaults available"
     },
     "empty": {
-      "title": "No Email Providers Configured",
+      "title": "No email providers configured",
       "description": "Add an email provider to start receiving and processing inbound emails as tickets.",
-      "action": "Add Email Provider"
+      "action": "Add email provider"
     },
     "gmailWatch": {
       "expiredTitle": "Gmail is no longer sending new mail here",
-      "expiredDescription": "The Gmail watch for {{mailbox}} expired, so Google has stopped publishing notifications. Messages are not lost — they remain in the mailbox. Refresh Pub/Sub & Watch to resume delivery.",
+      "expiredDescription": "The Gmail watch for {{mailbox}} expired, so Google has stopped publishing notifications. Messages are not lost — they remain in the mailbox. Refresh Pub/Sub & watch to resume delivery.",
       "missingTitle": "Gmail push delivery is not registered",
-      "missingDescription": "No Gmail watch is registered for {{mailbox}}, so no inbound mail will arrive. Refresh Pub/Sub & Watch to register one.",
+      "missingDescription": "No Gmail watch is registered for {{mailbox}}, so no inbound mail will arrive. Refresh Pub/Sub & watch to register one.",
       "expiringTitle": "Gmail push delivery expires within a day",
-      "expiringDescription": "Gmail watches last seven days. Refresh Pub/Sub & Watch before this one lapses, or inbound mail will stop without further notice."
+      "expiringDescription": "Gmail watches last seven days. Refresh Pub/Sub & watch before this one lapses, or inbound mail will stop without further notice."
+    },
+    "trustedGateway": {
+      "title": "Trusted inbound gateway",
+      "description": "If a mail-security gateway rewrites messages before this mailbox receives them, the receiving server may fail the sender's authentication even though the gateway verified it. Choose how to trust the gateway's verdict. This only affects matching the sender to a client contact — it never applies to internal users.",
+      "modeLabel": "Gateway trust mode",
+      "modes": {
+        "off": "Off (receiving mail server only)",
+        "arcSealed": "Verify the gateway's ARC seal",
+        "mtaArcPass": "Rely on the mail server's ARC result"
+      },
+      "idsLabel": "Trusted authserv-ids",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Comma-separated. Use the name the gateway puts at the start of its Authentication-Results header (for example mx.avanan.net). Only gateways you list here are trusted.",
+      "contactOnly": "Contact attribution only. Messages from addresses that belong to internal users are still verified by the receiving server alone.",
+      "verifies": {
+        "arcSealed": "Alga checks the message's ARC seals itself. A listed gateway is trusted only when the seal verifies, the seal's signing domain is the gateway's authserv-id or a parent domain of it, and the gateway reports an aligned SPF or DKIM pass.",
+        "mtaArcPass": "Alga does not check the ARC seal itself. It relies on your receiving mail server reporting arc=pass. A listed gateway is trusted only when the seal's signing domain is its authserv-id or a parent domain of it, and it reports an aligned SPF or DKIM pass."
+      },
+      "saved": "Trusted gateway settings saved",
+      "saveFailed": "Failed to save trusted gateway settings"
     }
   },
   "forms": {
     "common": {
       "actions": {
         "cancel": "Cancel",
-        "saving": "Saving...",
-        "updateProvider": "Update Provider",
-        "addProvider": "Add Provider",
-        "createProvider": "Create Provider",
+        "updateProvider": "Update provider",
+        "addProvider": "Add provider",
+        "createProvider": "Create provider",
         "manageDefaults": "Manage defaults",
         "refreshList": "Refresh list",
-        "openProvidersSettings": "Open Providers Settings"
+        "openProvidersSettings": "Open Providers settings"
       },
       "validation": {
         "requiredFieldsTitle": "Please fill in the required fields:",
         "fixHighlightedFields": "Please fix the highlighted fields and try again."
       },
       "ticketDefaults": {
-        "title": "Ticket Defaults",
+        "title": "Ticket defaults",
         "description": "Select defaults to apply to email-created tickets",
-        "label": "Inbound Ticket Defaults",
+        "label": "Inbound ticket defaults",
         "placeholder": "Select defaults (optional)",
         "empty": "No defaults available"
       },
       "oauth": {
         "authorizing": "Authorizing...",
         "authorized": "Authorized",
-        "authorizeAccess": "Authorize Access"
+        "authorizeAccess": "Authorize access"
       },
       "messages": {
         "setupIncomplete": "Provider saved but setup incomplete: {{error}}"
@@ -272,19 +291,19 @@
         "issuerRequired": "Choose a Microsoft app before signing in"
       },
       "requiredFields": {
-        "providerName": "Configuration Name",
-        "emailAddress": "Email Address"
+        "providerName": "Configuration name",
+        "emailAddress": "Email address"
       },
       "basic": {
-        "title": "Basic Configuration",
+        "title": "Basic configuration",
         "description": "Basic settings for your Microsoft 365 email provider",
-        "providerNameLabel": "Configuration Name *",
-        "providerNamePlaceholder": "e.g., Support Mailbox (internal)",
-        "emailLabel": "Email Address *",
+        "providerNameLabel": "Configuration name *",
+        "providerNamePlaceholder": "e.g., Support mailbox (internal)",
+        "emailLabel": "Email address *",
         "emailPlaceholder": "support@client.com",
         "enableProvider": "Enable this provider",
         "providerNameHelp": "Internal name used to identify this configuration. Not shown in outbound emails.",
-        "senderDisplayNameLabel": "Sender Display Name",
+        "senderDisplayNameLabel": "Sender display name",
         "senderDisplayNamePlaceholder": "e.g., Acme Support",
         "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails. It applies when this mailbox matches the configured outbound ticketing address. Leave blank to use the ticket board name."
       },
@@ -310,15 +329,16 @@
         "pendingConsentEmpty": "Your Microsoft app is waiting for Microsoft 365 administrator approval. Once it is approved in Providers, come back to sign in.",
         "pendingConsentHint": "Your own Microsoft app is still waiting for Microsoft 365 administrator approval.",
         "ownAppPrompt": "Prefer to sign in with your own Microsoft app?",
-        "ownAppSetupLink": "Set it up in Providers"
+        "ownAppSetupLink": "Set it up in Providers",
+        "loadFailed": "Failed to load Microsoft app options"
       },
       "advanced": {
-        "title": "Advanced Settings",
+        "title": "Advanced settings",
         "description": "Configure advanced email processing options",
-        "folderFiltersLabel": "Folder Filters",
+        "folderFiltersLabel": "Folder filters",
         "folderFiltersPlaceholder": "Inbox, Support, Custom Folder",
         "folderFiltersHelp": "Comma-separated list of folders to monitor (default: Inbox). Use the exact folder name as it appears in Outlook, and write nested folders as Inbox/Subfolder.",
-        "maxEmailsPerSync": "Max Emails Per Sync"
+        "maxEmailsPerSync": "Max emails per sync"
       }
     },
     "gmail": {
@@ -340,19 +360,19 @@
         "settingUp": "Setting up Gmail notifications..."
       },
       "requiredFields": {
-        "providerName": "Configuration Name",
-        "gmailAddress": "Gmail Address"
+        "providerName": "Configuration name",
+        "gmailAddress": "Gmail address"
       },
       "basic": {
-        "title": "Basic Configuration",
+        "title": "Basic configuration",
         "description": "Basic settings for your Gmail email provider",
-        "providerNameLabel": "Configuration Name *",
+        "providerNameLabel": "Configuration name *",
         "providerNamePlaceholder": "e.g., Support Gmail (internal)",
-        "mailboxLabel": "Gmail Address *",
+        "mailboxLabel": "Gmail address *",
         "mailboxPlaceholder": "support@client.com",
         "enableProvider": "Enable this provider",
         "providerNameHelp": "Internal name used to identify this configuration. Not shown in outbound emails.",
-        "senderDisplayNameLabel": "Sender Display Name",
+        "senderDisplayNameLabel": "Sender display name",
         "senderDisplayNamePlaceholder": "e.g., Acme Support",
         "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant's outbound ticketing-from address. Leave blank to fall back to the ticket's board name."
       },
@@ -362,21 +382,21 @@
         "setupLabel": "Google Cloud Console",
         "notConfigured": "Google integration is not configured for this tenant.",
         "setupHelp": "Configure tenant-owned Google OAuth + Pub/Sub first: Settings → Integrations → Providers.",
-        "openSettings": "Open Google Settings",
-        "requiredTitle": "OAuth Authorization Required",
+        "openSettings": "Open Google settings",
+        "requiredTitle": "OAuth authorization required",
         "requiredDescriptionAdd": "You must complete OAuth authorization above before adding the provider to enable Gmail notifications.",
         "requiredDescriptionUpdate": "You must complete OAuth authorization above before updating the provider to enable Gmail notifications.",
-        "stepTitle": "Step 1: OAuth Authorization",
+        "stepTitle": "Step 1: OAuth authorization",
         "stepDescription": "Complete OAuth flow to grant access to Gmail",
         "buttonSuccessSaving": "Successfully authorized! Saving your settings..."
       },
       "advanced": {
-        "title": "Advanced Settings",
+        "title": "Advanced settings",
         "description": "Configure advanced email processing options",
-        "completeSetupSuffix": " & Complete Setup"
+        "completeSetupSuffix": " & Complete setup"
       },
       "processing": {
-        "labelFiltersLabel": "Gmail Labels to Monitor",
+        "labelFiltersLabel": "Gmail labels to monitor",
         "labelFiltersPlaceholder": "INBOX, Support, Custom Label",
         "labelFiltersHelp": "Comma-separated list of Gmail labels to monitor (default: INBOX)"
       }
@@ -389,54 +409,59 @@
         "hostRequired": "IMAP host is required",
         "usernameRequired": "IMAP username is required",
         "oauthInitiateFailed": "Failed to initiate IMAP OAuth",
-        "senderDisplayNameInvalid": "Display name cannot contain quotes, angle brackets, or line breaks"
+        "senderDisplayNameInvalid": "Display name cannot contain quotes, angle brackets, or line breaks",
+        "trustedAuthservIdsInvalid": "Each authserv-id must be a single token with no spaces, \";\" or \"=\"",
+        "trustedAuthservIdsTooMany": "Too many authserv-ids"
       },
       "basic": {
-        "title": "Basic Settings",
+        "title": "Basic settings",
         "description": "Define the IMAP mailbox connection details.",
-        "providerName": "Configuration Name",
-        "mailboxAddress": "Mailbox Address",
-        "host": "IMAP Host",
+        "providerName": "Configuration name",
+        "mailboxAddress": "Mailbox address",
+        "host": "IMAP host",
         "port": "Port",
         "useTls": "Use TLS/SSL",
-        "allowStarttls": "Allow STARTTLS Upgrade",
+        "allowStarttls": "Allow STARTTLS upgrade",
         "providerNamePlaceholder": "e.g., Support IMAP (internal)",
         "providerNameHelp": "Internal name used to identify this configuration. Not shown in outbound emails.",
-        "senderDisplayName": "Sender Display Name",
+        "senderDisplayName": "Sender display name",
         "senderDisplayNamePlaceholder": "e.g., Acme Support",
         "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant's outbound ticketing-from address. Leave blank to fall back to the ticket's board name."
       },
       "auth": {
         "title": "Authentication",
         "description": "Choose password or OAuth2 authentication.",
-        "typeLabel": "Authentication Type",
+        "typeLabel": "Authentication type",
         "passwordOption": "Password",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Username",
-        "password": "Password / App Password",
+        "password": "Password / app password",
         "passwordHelp": "Passwords are stored securely and will not be displayed. Leave blank to keep the existing password.",
-        "oauthStatus": "OAuth Status",
+        "oauthStatus": "OAuth status",
         "connected": "Connected",
         "notConnected": "Not connected",
         "reauthorizationRequired": "Reauthorization required",
         "reconnectOauth": "Reconnect OAuth",
         "authorizeUrl": "Authorize URL",
         "tokenUrl": "Token URL",
-        "clientId": "OAuth Client ID",
-        "clientSecret": "OAuth Client Secret",
-        "scopes": "OAuth Scopes",
+        "clientId": "OAuth client ID",
+        "clientSecret": "OAuth client secret",
+        "scopes": "OAuth scopes",
         "scopesPlaceholder": "space-delimited scopes",
         "clientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret."
       },
       "processing": {
-        "title": "Processing Settings",
+        "title": "Processing settings",
         "description": "Choose folders and processing behavior.",
-        "folderFilters": "Folder Filters",
+        "folderFilters": "Folder filters",
         "folderFiltersPlaceholder": "Inbox, Support, Tickets",
-        "active": "Active"
+        "active": "Active",
+        "trustedAuthservIds": "Trusted Authentication-Results servers",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA's authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id."
       },
       "messages": {
-        "reconnectRequired": "OAuth settings changed. Reconnect the mailbox to authorize it with the new settings."
+        "reconnectRequired": "Connection or authentication settings changed. Enter replacement credentials or reconnect OAuth before testing the connection."
       }
     }
   },
@@ -456,13 +481,13 @@
     },
     "fields": {
       "shortName": {
-        "label": "Short Name *",
+        "label": "Short name *",
         "placeholder": "email-general",
         "help": "Unique identifier (e.g., email-general, support-billing)"
       },
       "displayName": {
-        "label": "Display Name *",
-        "placeholder": "General Email Support"
+        "label": "Display name *",
+        "placeholder": "General email support"
       },
       "description": {
         "label": "Description",
@@ -473,7 +498,7 @@
       },
       "board": {
         "label": "Board *",
-        "placeholder": "Select Board"
+        "placeholder": "Select board"
       },
       "status": {
         "label": "Status *",
@@ -487,7 +512,7 @@
       },
       "client": {
         "label": "Client *",
-        "placeholder": "Select Client",
+        "placeholder": "Select client",
         "help": "Required: used as a catch-all when no client can be matched from the email."
       },
       "category": {
@@ -503,13 +528,13 @@
         "help": "Only applied when the catch-all client is used (no match case)."
       },
       "enteredBy": {
-        "label": "Entered By",
+        "label": "Entered by",
         "placeholder": "System (null)",
         "help": "Used only when we cannot match a contact or client. System tickets will show \"System\" as creator."
       }
     },
     "section": {
-      "ticketDefaults": "Ticket Defaults"
+      "ticketDefaults": "Ticket defaults"
     },
     "optionSuffix": {
       "default": "(Default)"
@@ -518,14 +543,14 @@
       "cancel": "Cancel",
       "updating": "Updating...",
       "creating": "Creating...",
-      "update": "Update Defaults",
-      "create": "Create Defaults"
+      "update": "Update defaults",
+      "create": "Create defaults"
     }
   },
   "imapForm": {
     "sections": {
       "basic": {
-        "title": "Basic Settings",
+        "title": "Basic settings",
         "description": "Define the IMAP mailbox connection details."
       },
       "auth": {
@@ -533,38 +558,41 @@
         "description": "Choose password or OAuth2 authentication."
       },
       "processing": {
-        "title": "Processing Settings",
+        "title": "Processing settings",
         "description": "Choose folders and processing behavior."
       }
     },
     "fields": {
-      "providerName": "Configuration Name",
-      "mailboxAddress": "Mailbox Address",
-      "imapHost": "IMAP Host",
+      "providerName": "Configuration name",
+      "mailboxAddress": "Mailbox address",
+      "imapHost": "IMAP host",
       "port": "Port",
       "useTls": "Use TLS/SSL",
-      "allowStarttls": "Allow STARTTLS Upgrade",
-      "authenticationType": "Authentication Type",
+      "allowStarttls": "Allow STARTTLS upgrade",
+      "authenticationType": "Authentication type",
       "username": "Username",
-      "passwordLabel": "Password / App Password",
+      "passwordLabel": "Password / app password",
       "authorizeUrl": "Authorize URL",
       "tokenUrl": "Token URL",
-      "oauthClientId": "OAuth Client ID",
-      "oauthClientSecret": "OAuth Client Secret",
-      "oauthScopes": "OAuth Scopes",
+      "oauthClientId": "OAuth client ID",
+      "oauthClientSecret": "OAuth client secret",
+      "oauthScopes": "OAuth scopes",
       "oauthScopesPlaceholder": "space-delimited scopes",
-      "folderFilters": "Folder Filters",
+      "folderFilters": "Folder filters",
       "folderFiltersPlaceholder": "Inbox, Support, Tickets",
       "active": "Active",
-      "ticketDefaultsLabel": "Ticket Defaults",
+      "ticketDefaultsLabel": "Ticket defaults",
       "ticketDefaultsPlaceholder": "Select defaults...",
       "ticketDefaultsEmpty": "No defaults available",
       "providerNamePlaceholder": "e.g., Support IMAP (internal)",
       "providerNameHelp": "Internal name used to identify this configuration. Not shown in outbound emails.",
-      "senderDisplayName": "Sender Display Name",
+      "senderDisplayName": "Sender display name",
       "senderDisplayNamePlaceholder": "e.g., Acme Support",
       "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant's outbound ticketing-from address. Leave blank to fall back to the ticket's board name.",
-      "oauthClientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret."
+      "oauthClientSecretHelp": "The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret.",
+      "trustedAuthservIds": "Trusted Authentication-Results servers",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA's authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id."
     },
     "authOptions": {
       "password": "Password",
@@ -574,7 +602,7 @@
       "editHelp": "Passwords are stored securely and will not be displayed. Leave blank to keep the existing password."
     },
     "oauth": {
-      "statusLabel": "OAuth Status",
+      "statusLabel": "OAuth status",
       "connected": "Connected",
       "notConnected": "Not connected",
       "reauthorizationRequired": "Reauthorization required",
@@ -586,63 +614,62 @@
     },
     "actions": {
       "cancel": "Cancel",
-      "saving": "Saving...",
-      "updateProvider": "Update Provider",
-      "createProvider": "Create Provider"
+      "updateProvider": "Update provider",
+      "createProvider": "Create provider"
     },
     "messages": {
-      "reconnectRequired": "OAuth settings changed. Reconnect the mailbox to authorize it with the new settings."
+      "reconnectRequired": "Connection or authentication settings changed. Enter replacement credentials or reconnect OAuth before testing the connection."
     }
   },
   "microsoftForm": {
     "header": {
-      "title": "Microsoft 365 Integration",
+      "title": "Microsoft 365 integration",
       "description": "Simply connect your Microsoft 365 account and configure your email processing preferences to get started."
     },
     "sections": {
       "accountSetup": {
-        "title": "Microsoft 365 Account Setup",
+        "title": "Microsoft 365 account setup",
         "description": "Configure your Microsoft 365 account for inbound email processing"
       },
       "authentication": {
-        "title": "Microsoft 365 Authentication",
+        "title": "Microsoft 365 authentication",
         "description": "Connect your Microsoft 365 account to enable email processing"
       },
       "processing": {
-        "title": "Email Processing Settings",
+        "title": "Email processing settings",
         "description": "Configure how emails are processed and imported"
       },
       "ticketDefaults": {
-        "title": "Ticket Defaults",
+        "title": "Ticket defaults",
         "description": "Select defaults to apply to email-created tickets"
       }
     },
     "fields": {
-      "providerNameLabel": "Configuration Name *",
-      "providerNamePlaceholder": "e.g., Support Mailbox (internal)",
-      "mailboxLabel": "Microsoft 365 Address *",
+      "providerNameLabel": "Configuration name *",
+      "providerNamePlaceholder": "e.g., Support mailbox (internal)",
+      "mailboxLabel": "Microsoft 365 address *",
       "mailboxPlaceholder": "support@client.com",
       "enableProvider": "Enable this provider",
-      "foldersLabel": "Folders to Monitor",
+      "foldersLabel": "Folders to monitor",
       "foldersPlaceholder": "Inbox, Support, Custom Folder",
       "foldersHelp": "Comma-separated list of folders to monitor (default: Inbox)",
-      "maxEmailsLabel": "Max Emails Per Sync",
+      "maxEmailsLabel": "Max emails per sync",
       "maxEmailsHelp": "Maximum number of emails to process in each sync (1-1000)",
-      "inboundDefaultsLabel": "Inbound Ticket Defaults",
+      "inboundDefaultsLabel": "Inbound ticket defaults",
       "inboundDefaultsPlaceholder": "Select defaults (optional)",
       "providerNameHelp": "Internal name used to identify this configuration. Not shown in outbound emails.",
-      "senderDisplayNameLabel": "Sender Display Name",
+      "senderDisplayNameLabel": "Sender display name",
       "senderDisplayNamePlaceholder": "e.g., Acme Support",
       "senderDisplayNameHelp": "Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant's outbound ticketing-from address. Leave blank to fall back to the ticket's board name."
     },
     "oauth": {
-      "connectionTitle": "Microsoft 365 Connection",
+      "connectionTitle": "Microsoft 365 connection",
       "descriptionIdle": "Authorize access to your Microsoft 365 account",
       "descriptionSuccess": "Successfully connected! Complete setup by saving below.",
       "connecting": "Connecting...",
       "connected": "Connected",
       "connectButton": "Connect Microsoft 365",
-      "requiredTitle": "Microsoft 365 Connection Required",
+      "requiredTitle": "Microsoft 365 connection required",
       "requiredDescriptionUpdate": "You must connect your Microsoft 365 account above before updating the provider.",
       "requiredDescriptionAdd": "You must connect your Microsoft 365 account above before adding the provider.",
       "authError": "Please fill in all required fields before authorizing",
@@ -653,42 +680,41 @@
       "hostedCredentialsMissing": "Hosted Microsoft client credentials not available"
     },
     "nextStep": {
-      "title": "Complete Setup",
+      "title": "Complete setup",
       "autoSubmit": "Auto-completing in",
       "secondsSuffix": "seconds, or click",
       "clickNow": "below now.",
       "manualInstruction": "Click",
       "manualSuffix": "below to finish configuration.",
-      "cancelAutoSubmit": "Cancel Auto-Submit"
+      "cancelAutoSubmit": "Cancel auto-submit"
     },
     "buttons": {
-      "updateProvider": "Update Provider",
-      "addProvider": "Add Provider",
+      "updateProvider": "Update provider",
+      "addProvider": "Add provider",
       "manageDefaults": "Manage defaults",
       "refreshList": "Refresh list",
-      "cancel": "Cancel",
-      "completeSetupSuffix": "& Complete Setup",
+      "completeSetupSuffix": "& Complete setup",
       "settingUp": "Setting up Microsoft 365 integration..."
     },
     "validation": {
       "requiredFieldsTitle": "Please fill in the required fields:",
-      "providerName": "Configuration Name",
-      "mailbox": "Microsoft 365 Address"
+      "providerName": "Configuration name",
+      "mailbox": "Microsoft 365 address"
     }
   },
   "gmailForm": {
     "header": {
-      "title": "Gmail Integration",
+      "title": "Gmail integration",
       "description": "Connect your Gmail account and configure your email processing preferences."
     },
     "basicConfig": {
-      "title": "Gmail Account Setup",
+      "title": "Gmail account setup",
       "description": "Configure your Gmail account for inbound email processing"
     },
     "authentication": {
-      "title": "Gmail Authentication",
+      "title": "Gmail authentication",
       "description": "Connect your Gmail account to enable email processing",
-      "connectionTitle": "Gmail Connection",
+      "connectionTitle": "Gmail connection",
       "descriptionIdle": "Authorize access to your Gmail account",
       "descriptionSuccess": "Successfully connected! Saving your settings...",
       "buttonIdle": "Connect Gmail",
@@ -696,14 +722,14 @@
       "buttonSuccess": "Connected"
     },
     "processing": {
-      "title": "Email Processing Settings",
+      "title": "Email processing settings",
       "description": "Configure how emails are processed and imported"
     },
     "ticketDefaults": {
-      "title": "Ticket Defaults",
+      "title": "Ticket defaults",
       "description": "Select defaults to apply to email-created tickets",
       "manageDefaults": "Manage defaults",
-      "inboundDefaultsLabel": "Inbound Ticket Defaults",
+      "inboundDefaultsLabel": "Inbound ticket defaults",
       "inboundDefaultsPlaceholder": "Select defaults (optional)",
       "refreshList": "Refresh list"
     },
@@ -711,10 +737,10 @@
       "notConfigured": "Google integration is not configured for this tenant.",
       "configureHint": "Configure tenant-owned Google OAuth + Pub/Sub first:",
       "settingsPath": "Settings → Integrations → Providers",
-      "openSettings": "Open Google Settings"
+      "openSettings": "Open Google settings"
     },
     "oauth": {
-      "requiredTitle": "Gmail Connection Required",
+      "requiredTitle": "Gmail connection required",
       "requiredDescriptionUpdate": "You must connect your Gmail account above before updating the provider.",
       "requiredDescriptionAdd": "You must connect your Gmail account above before adding the provider.",
       "fillRequiredFields": "Please fill in all required fields before authorizing",
@@ -723,24 +749,24 @@
     },
     "validation": {
       "requiredFieldsTitle": "Please fill in the required fields:",
-      "providerName": "Provider Name",
-      "mailbox": "Gmail Address"
+      "providerName": "Provider name",
+      "mailbox": "Gmail address"
     },
     "warnings": {
       "setupIncomplete": "Provider saved but setup incomplete: {{error}}",
       "setupWarningsTitle": "Setup completed with warnings:"
     },
     "buttons": {
-      "updateProvider": "Update Provider",
-      "addProvider": "Add Provider",
-      "completeSetupSuffix": "& Complete Setup",
+      "updateProvider": "Update provider",
+      "addProvider": "Add provider",
+      "completeSetupSuffix": "& Complete setup",
       "cancel": "Cancel",
       "settingUp": "Setting up Gmail integration..."
     }
   },
   "managed": {
     "proFeature": {
-      "title": "Pro Feature",
+      "title": "Pro feature",
       "domainsDescription": "Managed domains require Pro.",
       "settingsDescription": "Managed email settings require Pro."
     },
@@ -768,16 +794,16 @@
       "senderSettingsUpdated": "Sender identities updated."
     },
     "tabs": {
-      "inboundEmail": "Inbound Email",
-      "outboundEmail": "Outbound Email"
+      "inboundEmail": "Inbound email",
+      "outboundEmail": "Outbound email"
     },
     "outbound": {
       "intro": "Configure outbound email for your organization.",
-      "providerTitle": "Outbound Provider",
+      "providerTitle": "Outbound provider",
       "providerDescription": "Choose how outbound emails are sent from your organization.",
       "providerPlaceholder": "Select outbound provider",
       "providerOptions": {
-        "resend": "Nine Minds Managed",
+        "resend": "Nine Minds managed",
         "smtp": "SMTP",
         "microsoft": "Microsoft 365 (Microsoft Graph)"
       },
@@ -785,15 +811,15 @@
       "smtpDescription": "Emails are sent through your own SMTP server.",
       "smtpLabel": "SMTP",
       "upgradeNotice": "Managed email domains are not available on your current plan. Upgrade to use Nine Minds managed outbound infrastructure with custom domains.",
-      "domainsTitle": "Managed Domains",
+      "domainsTitle": "Managed domains",
       "domainsDescription": "Add a custom domain and follow the DNS instructions to verify ownership.",
       "domainLabel": "Domain",
       "domainPlaceholder": "example.com",
-      "addDomainButton": "Add Domain",
-      "smtpConfigTitle": "SMTP Configuration",
+      "addDomainButton": "Add domain",
+      "smtpConfigTitle": "SMTP configuration",
       "smtpConfigDescription": "Enter your SMTP server details to send outbound email.",
       "smtp": {
-        "hostLabel": "SMTP Host",
+        "hostLabel": "SMTP host",
         "hostPlaceholder": "smtp.example.com",
         "portLabel": "Port",
         "usernameLabel": "Username",
@@ -801,30 +827,29 @@
         "passwordLabel": "Password",
         "passwordPlaceholder": "Enter password",
         "authHint": "Leave username and password blank if your relay accepts mail without authentication.",
-        "fromLabel": "From Address",
+        "fromLabel": "From address",
         "fromPlaceholder": "noreply@example.com",
         "ticketIdentityRequired": "Choose a ticket email identity below to set the sending domain.",
         "fromHelp": "Enter the mailbox name. The domain comes from the ticket email identity below.",
         "security": {
-          "title": "Connection Security",
+          "title": "Connection security",
           "secure": "Use implicit TLS (SSL on connect, typically port 465)",
           "requireTls": "Require STARTTLS upgrade (ports 587 / 25)",
           "verifyCert": "Verify server certificate",
           "verifyCertHint": "Turn this off only for a trusted relay on your own network that uses a self-signed certificate."
         },
-        "savingButton": "Saving...",
-        "saveButton": "Save SMTP Settings",
+        "saveButton": "Save SMTP settings",
         "test": {
-          "title": "Test Outbound Email",
+          "title": "Test outbound email",
           "description": "Saves the current settings, then verifies the provider connection. Enter an address to also send a test message.",
           "recipientLabel": "Send test to (optional)",
           "recipientPlaceholder": "you@example.com",
           "testingButton": "Testing...",
-          "runButton": "Test Connection"
+          "runButton": "Test connection"
         }
       },
       "ticketingFrom": {
-        "title": "Ticketing From Address",
+        "title": "Ticketing From address",
         "description": "Choose the email address that will appear in the From header on ticket notifications.",
         "smtpHint": "Address should use a domain associated with your SMTP server ({{domain}}). Replies work best when you use a connected inbound inbox.",
         "managedHint": "Address must use your outbound domain ({{domain}}). Replies work best when you use a connected inbound inbox.",
@@ -845,23 +870,22 @@
         "nameHelp": "Shown as the sender name on ticket notifications. Leave blank to use the mailbox's configured name or the board name.",
         "warningTitle": "Heads up",
         "errorTitle": "Fix the from address",
-        "clearButton": "Clear From Address",
-        "savingButton": "Saving...",
-        "saveButton": "Save From Address"
+        "clearButton": "Clear From address",
+        "saveButton": "Save From address"
       },
       "microsoft": {
-        "configTitle": "Microsoft 365 Configuration",
+        "configTitle": "Microsoft 365 configuration",
         "configDescription": "Choose which authorized Microsoft 365 mailbox sends outbound email.",
-        "mailboxLabel": "Sending Mailbox",
+        "mailboxLabel": "Sending mailbox",
         "mailboxPlaceholder": "Select a connected Microsoft 365 mailbox",
         "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send.",
-        "none": "Add and authorize a Microsoft 365 provider on the Inbound Email tab first.",
-        "noneConnected": "Authorize a Microsoft 365 mailbox on the Inbound Email tab first.",
+        "none": "Add and authorize a Microsoft 365 provider on the Inbound email tab first.",
+        "noneConnected": "Authorize a Microsoft 365 mailbox on the Inbound email tab first.",
         "description": "Messages are sent as the selected mailbox through Microsoft Graph and saved to Sent Items.",
         "loadFailed": "Could not load Microsoft 365 mailboxes.",
         "saved": "Outbound sending mailbox updated."
       },
-      "diagnosticsButton": "Run Outbound Diagnostics",
+      "diagnosticsButton": "Run outbound diagnostics",
       "saveSettings": "Save outbound settings",
       "discardChanges": "Discard changes",
       "unsaved": "Unsaved changes",
@@ -883,11 +907,11 @@
         "confirm": "Clear identity"
       },
       "removeDomain": {
-        "title": "Remove Managed Domain",
+        "title": "Remove managed domain",
         "messageWithClear": "Remove {{domain}}? This will also clear the active outbound domain setting.",
         "message": "Remove {{domain}}?",
         "fallbackDomain": "this domain",
-        "confirm": "Remove Domain"
+        "confirm": "Remove domain"
       },
       "cancel": "Cancel"
     },
@@ -909,8 +933,8 @@
       "providerFallback": "Managed via Resend",
       "failureReason": "Failure reason: {{reason}}",
       "recheckButton": "Re-check DNS",
-      "removeButton": "Remove Domain",
-      "dnsRecordsHeading": "DNS Records",
+      "removeButton": "Remove domain",
+      "dnsRecordsHeading": "DNS records",
       "dnsRecordsHelp": "Copy each record below into your DNS provider (GoDaddy, Cloudflare, etc.). We cannot change your DNS for you.",
       "dnsEmpty": {
         "pending": "We asked Resend to generate the DNS records for this domain. Once they show up, copy them into your DNS provider because we cannot update it automatically.",
@@ -922,8 +946,8 @@
       "status": {
         "matched": "Detected",
         "mismatch": "Mismatch",
-        "missing": "Not Found",
-        "unknown": "Waiting for Check"
+        "missing": "Not found",
+        "unknown": "Waiting for check"
       },
       "detectedValues": "Detected values",
       "defaultEmpty": "We are preparing the DNS records for this domain. As soon as they appear, copy them into your DNS provider because we cannot update it for you.",
@@ -950,14 +974,14 @@
     },
     "dnsRecordInstructions": {
       "proFeature": {
-        "title": "Pro Feature",
+        "title": "Pro feature",
         "description": "DNS record instructions require Pro."
       }
     }
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Add Rule",
+      "addRule": "Add rule",
       "aiClassify": "Classify with AI",
       "aiClassifyUpsell": "Requires the AI Assistant add-on",
       "extractAssign": "Assign client from extracted text",
@@ -1005,11 +1029,11 @@
       "cancel": "Cancel",
       "conditions": "Conditions (all must match)",
       "create": "Create rule",
-      "createTitle": "Create Inbound Rule",
+      "createTitle": "Create inbound rule",
       "description": "Define when the rule matches and what happens to the email. Use the tester below to verify against a sample before saving.",
       "destination": "Destination (ticket defaults)",
       "destinationPlaceholder": "Select a defaults set",
-      "editTitle": "Edit Inbound Rule",
+      "editTitle": "Edit inbound rule",
       "endDelimiter": "End delimiter",
       "extractFrom": "Extract from",
       "extractionTemplate": "Extraction",
@@ -1031,7 +1055,6 @@
       "onNoMatch": "If no client matches",
       "pattern": "Pattern (capture group 1 is the client name)",
       "regexPlaceholder": "Regular expression",
-      "saving": "Saving…",
       "startDelimiter": "Start delimiter",
       "update": "Update rule",
       "valuePlaceholder": "Value",
@@ -1043,7 +1066,7 @@
     },
     "header": {
       "description": "Match inbound email by sender or subject to skip noise, assign the right client, or route to a destination. Rules run in order; the first match wins.",
-      "title": "Inbound Email Rules"
+      "title": "Inbound email rules"
     },
     "help": {
       "items": {
@@ -1052,7 +1075,7 @@
         "order": "• Rules run top to bottom on new inbound email; the first matching rule applies.",
         "replies": "• Replies to existing tickets always become comments — rules never touch them."
       },
-      "title": "How It Works"
+      "title": "How it works"
     },
     "loading": "Loading inbound rules...",
     "menu": {
@@ -1101,7 +1124,8 @@
       "to": "To",
       "contactEmail": "Contact email",
       "deviceName": "device name",
-      "ambiguous": "{{target}} matches at {{count}} clients — not assigned"
+      "ambiguous": "{{target}} matches at {{count}} clients — not assigned",
+      "subjectPlaceholder": "Critical alert (Acme Corp) - EDR detection"
     }
   },
   "errors": {
@@ -1213,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Sender is not on the ticket",
       "reply_outside_sender_audience": "Reply outside the notification audience",
+      "reply_to_named_conversation": "Reply to a named conversation",
       "co_managed_token_refused": "Co-managed reply link refused",
       "co_managed_token_unserved": "Co-managed thread not accepted here",
       "co_managed_sender_unauthenticated": "Co-managed sender not verified"

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AlgaPayValidationError,
+  CollectionModeSchema,
   ConsentedContactSchema,
   ConsentedInvoiceSummarySchema,
   CreatePaymentRequestRequestSchema,
@@ -25,12 +26,13 @@ import {
   buildAlgaPayCustomerIdempotencyKey,
   isValidAlgaPayHostedUrl,
 } from './publishPolicy';
+import { buildDelegationPatchFromRemoteRequest } from './delegationMutationGuard';
 import { sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
-} from './syncRegistry';
+} from './syncRegistryCore';
 
 /**
  * S5 outbound sync command handlers for Slice S7 invoice publication
@@ -71,6 +73,9 @@ export const PaymentRequestPublishCommandPayloadSchema = z
     time_zone: z.string().min(1).max(100),
     allowed_methods: z.array(PaymentMethodTypeSchema).min(1),
     authority_until: IsoDateTimeSchema,
+    collection_mode: CollectionModeSchema.optional(),
+    authorization_reference: OpaqueReferenceSchema.optional(),
+    scheduled_for: IsoDateTimeSchema.optional(),
     delivery: PaymentRequestDeliveryOwnersSchema,
     consent: z
       .object({
@@ -153,6 +158,9 @@ export function buildCreatePaymentRequestBody(
     resolvedPdfTransfer?: PdfTransferInput | null;
   },
 ): CreatePaymentRequestRequest {
+  const useAutomatic =
+    payload.collection_mode === 'automatic' && Boolean(payload.authorization_reference);
+
   const body: CreatePaymentRequestRequest = {
     external_reference: payload.external_reference,
     revision: payload.revision,
@@ -164,9 +172,13 @@ export function buildCreatePaymentRequestBody(
     time_zone: payload.time_zone,
     allowed_methods: [...payload.allowed_methods],
     collection: {
-      mode: 'manual',
+      mode: useAutomatic ? 'automatic' : 'manual',
       authority_until: payload.authority_until,
+      ...(useAutomatic && payload.scheduled_for ? { scheduled_for: payload.scheduled_for } : {}),
     },
+    ...(useAutomatic && payload.authorization_reference
+      ? { authorization_reference: payload.authorization_reference }
+      : {}),
     delivery: { ...payload.delivery },
   };
 
@@ -280,15 +292,20 @@ export function createAlgaPayPaymentRequestPublishHandler(
         });
       }
 
+      const currentDelegation =
+        ctx.command.delegation_id && typeof ctx.store?.findDelegationById === 'function'
+          ? await ctx.store.findDelegationById(ctx.tenant, ctx.command.delegation_id)
+          : (ctx.route.delegation ?? null);
+
       return {
-        delegationPatch: {
-          remote_request_id: created.request_id,
-          hosted_url: created.hosted_url,
-          revision: created.revision,
-          state: created.state,
-          authority_expires_at: new Date(created.collection.authority_until),
-          writer_generation: ctx.route.writerGeneration,
-        },
+        delegationPatch: buildDelegationPatchFromRemoteRequest(
+          currentDelegation,
+          created,
+          ctx.clock().toISOString(),
+          {
+            writerGeneration: ctx.route.writerGeneration,
+          },
+        ),
       };
     },
     onConflict: async (ctx, error, currentState) => {
@@ -302,16 +319,20 @@ export function createAlgaPayPaymentRequestPublishHandler(
         isValidAlgaPayHostedUrl(parsedCanonical.data.hosted_url)
       ) {
         const canonical = parsedCanonical.data;
+        const currentDelegation =
+          ctx.command.delegation_id && typeof ctx.store?.findDelegationById === 'function'
+            ? await ctx.store.findDelegationById(ctx.tenant, ctx.command.delegation_id)
+            : (ctx.route.delegation ?? null);
         return {
           outcome: 'succeeded',
-          delegationPatch: {
-            remote_request_id: canonical.request_id,
-            hosted_url: canonical.hosted_url,
-            revision: canonical.revision,
-            state: canonical.state,
-            authority_expires_at: new Date(canonical.collection.authority_until),
-            writer_generation: ctx.route.writerGeneration,
-          },
+          delegationPatch: buildDelegationPatchFromRemoteRequest(
+            currentDelegation,
+            canonical,
+            ctx.clock().toISOString(),
+            {
+              writerGeneration: ctx.route.writerGeneration,
+            },
+          ),
         };
       }
 

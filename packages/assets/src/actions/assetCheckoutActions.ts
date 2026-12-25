@@ -47,7 +47,8 @@ import {
   type RequestCheckinResult,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { isStrictCustodyEnabled } from '@alga-psa/shared/models/assetCheckoutSettingsModel';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getCheckoutAcceptanceEmailSender, getCheckoutAcceptanceReceiptEnqueuer } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { isClientInAssetReadScope } from '../lib/assetClientReadAuthorization';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
@@ -817,6 +818,156 @@ export const updateAssetCheckoutExpectedCheckin = withAuth(async (
   }
 });
 
+export interface BulkAssetCheckoutResult {
+  asset_id: string;
+  success: boolean;
+  /** Check in only: the asset had no open checkout, so there was nothing to do (not a failure). */
+  skipped?: boolean;
+  error?: string;
+}
+
+export interface BulkAssetCheckoutResponse {
+  total: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  results: BulkAssetCheckoutResult[];
+}
+
+const BULK_ASSET_CHECKOUT_LIMIT = 100;
+
+function normalizeBulkCheckoutAssetIds(assetIds: string[]): string[] {
+  const ids = Array.from(new Set((assetIds ?? []).map((id) => (typeof id === 'string' ? id.trim() : '')).filter(Boolean)));
+  if (ids.length === 0) throw new Error('Select at least one asset');
+  if (ids.length > BULK_ASSET_CHECKOUT_LIMIT) {
+    throw new Error(`Bulk actions are limited to ${BULK_ASSET_CHECKOUT_LIMIT} assets at a time`);
+  }
+  return ids;
+}
+
+function buildBulkCheckoutResponse(results: BulkAssetCheckoutResult[]): BulkAssetCheckoutResponse {
+  const skipped = results.filter((result) => result.skipped).length;
+  const succeeded = results.filter((result) => result.success && !result.skipped).length;
+  return {
+    total: results.length,
+    succeeded,
+    failed: results.length - succeeded - skipped,
+    skipped,
+    results,
+  };
+}
+
+function bulkFailureMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Action failed';
+}
+
+/**
+ * S36 / F023: bulk Check out. Runs `checkOutAsset` once per asset (its own transaction, so one refused asset never
+ * rolls back the others), which keeps the single-asset rules: coarse `asset:update`, record-level read/update on each
+ * asset and on the holder, and every engine rule (A3 already-out, A4 holder/client match, A11 separation of duties).
+ * Failures come back per asset for the partial-failure toast. Bulk never sends holder receipts.
+ */
+export const bulkCheckOutAssets = withAuth(async (
+  user,
+  _ctx,
+  assetIds: string[],
+  holder: CheckoutHolderRef,
+  options?: Omit<CheckOutAssetOptions, 'notifyHolder'>
+): Promise<BulkAssetCheckoutResponse | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  let ids: string[];
+  try {
+    ids = normalizeBulkCheckoutAssetIds(assetIds);
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+
+  const results: BulkAssetCheckoutResult[] = [];
+  for (const assetId of ids) {
+    try {
+      const result = await checkOutAsset(assetId, holder, { ...options, source: options?.source ?? 'manual' });
+      if (isAssetActionErrorResult(result)) {
+        results.push({ asset_id: assetId, success: false, error: actionErrorText(result) });
+      } else {
+        results.push({ asset_id: assetId, success: true });
+      }
+    } catch (error) {
+      results.push({ asset_id: assetId, success: false, error: bulkFailureMessage(error) });
+    }
+  }
+  return buildBulkCheckoutResponse(results);
+});
+
+/**
+ * S36 / F023: bulk Check in. Looks up each selected asset's open checkout server-side (so a selection that spans
+ * pages needs no client-side checkout ids), then runs `checkInAsset` per asset. Assets with no open checkout are
+ * reported as skipped. Permissions and the strict-custody / separation-of-duties rules are `checkInAsset`'s.
+ */
+export const bulkCheckInAssets = withAuth(async (
+  user,
+  { tenant },
+  assetIds: string[],
+  options?: CheckInAssetOptions
+): Promise<BulkAssetCheckoutResponse | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  let ids: string[];
+  try {
+    ids = normalizeBulkCheckoutAssetIds(assetIds);
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+
+  const { knex } = await createTenantKnex();
+  const openRows = await tenantDb(knex, tenant)
+    .table('checkouts')
+    .where({ item_kind: 'asset', state: 'open' })
+    .whereNull('checked_in_at')
+    .whereIn('item_id', ids)
+    .select<Array<{ checkout_id: string; item_id: string }>>('checkout_id', 'item_id');
+  const checkoutByAsset = new Map(openRows.map((row) => [row.item_id, row.checkout_id]));
+
+  const results: BulkAssetCheckoutResult[] = [];
+  for (const assetId of ids) {
+    const checkoutId = checkoutByAsset.get(assetId);
+    if (!checkoutId) {
+      results.push({ asset_id: assetId, success: true, skipped: true });
+      continue;
+    }
+    try {
+      const result = await checkInAsset(checkoutId, options);
+      if (isAssetActionErrorResult(result)) {
+        results.push({ asset_id: assetId, success: false, error: actionErrorText(result) });
+      } else {
+        results.push({ asset_id: assetId, success: true });
+      }
+    } catch (error) {
+      results.push({ asset_id: assetId, success: false, error: bulkFailureMessage(error) });
+    }
+  }
+  return buildBulkCheckoutResponse(results);
+});
+
+function isAssetActionErrorResult(value: unknown): value is AssetActionError {
+  return assetActionErrorFrom(value) !== null;
+}
+
+function actionErrorText(error: AssetActionError): string {
+  const candidate = error as { permissionError?: unknown; actionError?: unknown };
+  return typeof candidate.permissionError === 'string'
+    ? candidate.permissionError
+    : String(candidate.actionError ?? 'Action failed');
+}
+
 
 /**
  * Loads the checkout and enforces the approve/reject gate for the acceptance actions: coarse
@@ -860,12 +1011,15 @@ export type ResendAssetCheckoutAcceptanceResult = {
   checkout: Checkout;
   requestId: string;
   linkExpiresAt: string;
+  /** True when the new link was emailed to the holder. */
+  emailed: boolean;
 };
 
 /**
- * Resend the acceptance request for an asset checkout (F035): revokes the live link (`superseded`) and issues a
- * fresh one. Same gate as approve/reject. No email is sent in this slice (S33 hangs the email on
- * `resendCheckoutAcceptance`), so the action returns no token.
+ * Resend the acceptance request for an asset checkout (F035 / F040): revokes the live link (`superseded`),
+ * issues a fresh one and emails it to the holder. Same gate as approve/reject. The server-registered sender
+ * mints the link and emails it in one step, so the action never sees the raw token and returns none. Where no
+ * sender is registered (no server runtime) the link is issued without mail (`emailed: false`).
  */
 export const resendAssetCheckoutAcceptance = withAuth(async (
   user,
@@ -879,13 +1033,26 @@ export const resendAssetCheckoutAcceptance = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
-      const { checkout, requestId, linkExpiresAt } = await resendCheckoutAcceptance(trx, tenant, id, {
+    const id = await withTransaction(knex, (trx: Knex.Transaction) =>
+      assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId));
+    const sender = getCheckoutAcceptanceEmailSender();
+    if (!sender) {
+      const { checkout, requestId, linkExpiresAt } = await resendCheckoutAcceptance(knex, tenant, id, {
         actorUserId: user.user_id,
       });
-      return { checkout, requestId, linkExpiresAt };
-    });
+      return { checkout, requestId, linkExpiresAt, emailed: false };
+    }
+    const outcome = await sender(tenant, id, user.user_id);
+    // `in` narrows the union under every tsconfig (EE builds without strictNullChecks cannot narrow on `sent`).
+    if (!('reason' in outcome)) {
+      return { checkout: outcome.checkout, requestId: outcome.requestId, linkExpiresAt: outcome.linkExpiresAt, emailed: true };
+    }
+    const { reason } = outcome;
+    if (['checkout_not_found', 'checkout_not_open', 'acceptance_not_required', 'acceptance_already_decided'].includes(reason)) {
+      const refused = assetActionErrorFrom(new AssetCheckoutError(reason as any, 'The acceptance request could not be resent'));
+      if (refused) return refused;
+    }
+    return actionError(`The acceptance email was not sent (${reason.replace(/_/g, ' ')})`);
   } catch (error) {
     const expected = assetActionErrorFrom(error);
     if (expected) return expected;
@@ -910,10 +1077,20 @@ export const markAssetCheckoutAccepted = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
       return markCheckoutAccepted(trx, tenant, id, { actorUserId: user.user_id, note });
     });
+    // PRD D6: a receipt is stored on accept. Queued after commit through the server-registered enqueuer;
+    // a queueing failure never undoes the acceptance.
+    if (result.created && result.decision?.decision === 'accepted') {
+      try {
+        await getCheckoutAcceptanceReceiptEnqueuer()?.(tenant, result.decision.decision_id);
+      } catch (error) {
+        console.error('Failed to queue the acceptance receipt:', error instanceof Error ? error.message : 'unknown');
+      }
+    }
+    return result;
   } catch (error) {
     const expected = assetActionErrorFrom(error);
     if (expected) return expected;

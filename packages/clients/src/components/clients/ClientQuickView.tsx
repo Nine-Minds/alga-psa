@@ -53,7 +53,6 @@ import { useInsideDrawer } from '@alga-psa/ui/components/ModalityContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useRouter } from 'next/navigation';
-import { Heading } from '@radix-ui/themes';
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
@@ -66,6 +65,7 @@ import {
 } from './clientDetailsEntraSyncAction';
 import { useEntraSyncPermission } from './useEntraSyncPermission';
 import { ClientDetailsTabContent } from './ClientDetailsTabContent';
+import { clientDependencyLabel } from './clientDependencyLabel';
 import { clientWebsiteFieldsForSave } from '../../lib/clientWebsiteUpdate';
 
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
@@ -133,7 +133,20 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [inboundDestinations, setInboundDestinations] = useState<any[]>([]);
+  const inboundDestinationOptions = useMemo(
+    () => inboundDestinations.map((row) => ({
+      value: row.id as string,
+      label: row.is_active
+        ? `${row.display_name} (${row.short_name})`
+        : t('clientDetails.inboundDestinationInactive', {
+            name: row.display_name,
+            shortName: row.short_name,
+            defaultValue: '{{name}} ({{shortName}}) [inactive]',
+          }),
+    })),
+    [inboundDestinations, t]
+  );
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
   const [clientNameAliases, setClientNameAliases] = useState<Array<{ id: string; alias: string }>>([]);
   const [aliasDraft, setAliasDraft] = useState('');
@@ -299,19 +312,14 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         if (cancelled) return;
         if (isClientActionError(rows)) {
           toast.error(getErrorMessage(rows));
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
           return;
         }
-        setInboundDestinationOptions((rows ?? []).map((row: any) => ({
-          value: row.id,
-          label: row.is_active
-            ? `${row.display_name} (${row.short_name})`
-            : `${row.display_name} (${row.short_name}) [inactive]`,
-        })));
+        setInboundDestinations(rows ?? []);
       } catch (err) {
         if (!cancelled) {
           console.error('Failed to load inbound ticket destination options:', err);
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
         }
       } finally {
         if (!cancelled) {
@@ -435,7 +443,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       try {
         const nextStatus = await fetchEntraSyncRunStatus(entraSyncRunId);
         if (cancelled || !nextStatus) return;
-        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus));
+        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus, t));
         if (isTerminalEntraRunStatus(nextStatus)) {
           setEntraSyncRunId(null);
           await refreshClientData();
@@ -464,7 +472,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientInactiveWithContacts(editedClient.client_id, deactivateContacts);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to deactivate client'));
+        handleError(new Error(result.message || t('clientsPage.deactivateFailed', { defaultValue: 'Failed to deactivate client' })));
         setIsDeactivateDialogOpen(false);
         return;
       }
@@ -481,7 +489,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       setIsDeactivateDialogOpen(false);
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while deactivating the client. Please try again.');
+      handleError(err, t('clientDetails.deactivateError', {
+        defaultValue: 'An error occurred while deactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, router, setClientInactiveState, t]);
 
@@ -490,7 +500,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientActiveWithContacts(editedClient.client_id, reactivateContacts);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to reactivate client'));
+        handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
         setIsReactivateDialogOpen(false);
         return;
       }
@@ -507,7 +517,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       setIsReactivateDialogOpen(false);
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while reactivating the client. Please try again.');
+      handleError(err, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, router, setClientInactiveState, t]);
 
@@ -523,7 +535,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
       await handleDeactivateClient(false);
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, handleDeactivateClient]);
 
@@ -539,7 +553,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
       await handleReactivateClient(false);
     } catch (err) {
-      handleError(err, 'An error occurred while reactivating the client. Please try again.');
+      handleError(err, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   }, [editedClient?.client_id, handleReactivateClient]);
 
@@ -753,25 +769,6 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'service usage records'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
 
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
@@ -779,7 +776,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -798,13 +795,13 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -815,8 +812,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -895,7 +892,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientInactiveWithContacts(editedClient.client_id, true);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -912,7 +909,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   }, [editedClient?.client_id, resetDeleteState, router, setClientInactiveState, t]);
@@ -922,7 +921,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     try {
       const result = await markClientInactiveWithContacts(editedClient.client_id, false);
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -934,7 +933,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (err) {
-      handleError(err, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(err, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   }, [editedClient?.client_id, resetDeleteState, router, setClientInactiveState, t]);
@@ -973,7 +974,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         return;
       }
 
-      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId);
+      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId, t);
       if (syncState.shouldPoll && syncState.runId) {
         setEntraSyncRunId(syncState.runId);
         setEntraSyncStatus(syncState.statusMessage);
@@ -1011,7 +1012,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   }
 
   return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
       <div className="flex items-center space-x-5 mb-4 pt-2">
         <div className="flex items-center space-x-3">
           <EntityImageUpload
@@ -1033,9 +1034,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         </div>
 
         <div className="flex-1 flex items-center justify-between">
-          <Heading size="6" tabIndex={0} autoFocus>
+          <h2 tabIndex={0} autoFocus className="text-2xl font-semibold">
             {editedClient.client_name}
-          </Heading>
+          </h2>
 
           {isInDrawer && (
             <Button
@@ -1066,7 +1067,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                   ) : (
                     <RefreshCw className="h-4 w-4 mr-2" />
                   )}
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
+                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                 </Button>
                 {entraSyncStatus ? (
                   <p
@@ -1162,7 +1163,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey((prev) => prev + 1);
           }}
-          title={t('clientDetails.manageLocations', { defaultValue: 'Manage Locations' })}
+          title={t('clientDetails.manageLocations', { defaultValue: 'Manage locations' })}
         >
           <DialogContent className="max-w-4xl">
             <ClientLocations clientId={editedClient.client_id} isEditing={true} />
@@ -1186,7 +1187,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           isOpen={isDeactivateDialogOpen}
           onClose={() => setIsDeactivateDialogOpen(false)}
           onConfirm={() => handleDeactivateClient(true)}
-          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate Client' })}
+          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -1197,10 +1198,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </p>
               {activeContactsToDeactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}
@@ -1211,8 +1212,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.deactivateClientAndContacts', { defaultValue: 'Deactivate Client & Contacts' })}
-          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          confirmLabel={t('clientDetails.deactivateClientAndContacts', { defaultValue: 'Deactivate client & contacts' })}
+          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           onCancel={() => handleDeactivateClient(false)}
         />
 
@@ -1221,7 +1222,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           isOpen={isReactivateDialogOpen}
           onClose={() => setIsReactivateDialogOpen(false)}
           onConfirm={() => handleReactivateClient(true)}
-          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate Client' })}
+          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -1232,10 +1233,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </p>
               {inactiveContactsToReactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}
@@ -1246,8 +1247,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.reactivateClientAndContacts', { defaultValue: 'Reactivate Client & Contacts' })}
-          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          confirmLabel={t('clientDetails.reactivateClientAndContacts', { defaultValue: 'Reactivate client & contacts' })}
+          cancelLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           onCancel={() => handleReactivateClient(false)}
         />
       </div>

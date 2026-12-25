@@ -1,3 +1,4 @@
+import { extractTaskDescriptionText } from '@alga-psa/projects/lib/taskRichText';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
@@ -1058,7 +1059,7 @@ export async function fetchProjectActivities(
       return {
         id: task.task_id,
         title: task.task_name,
-        description: task.description || undefined,
+        description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || undefined,
         type: ActivityType.PROJECT_TASK,
         status: task.status_name || 'To Do', // Use the status name from standard_statuses
         statusColor: task.status_color || '#3b82f6', // Use the blue color for consistency
@@ -1080,7 +1081,7 @@ export async function fetchProjectActivities(
         actualHours: task.actual_hours || undefined,
         wbsCode: task.wbs_code,
         actions: [
-          { id: 'view', label: 'View Details' },
+          { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
         ],
         tenant: task.tenant,
@@ -1284,7 +1285,7 @@ export async function fetchTicketActivities(
         estimatedHours: ticket.estimated_hours,
         isClosed: ticket.is_closed,
         actions: [
-          { id: 'view', label: 'View Details' },
+          { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
         ],
         tenant: ticket.tenant,
@@ -1578,8 +1579,8 @@ function mapNotificationActivity(notification: any): NotificationActivity {
     metadata: notification.metadata,
     category: notification.category,
     actions: [
-      { id: 'view', label: 'View Details' },
-      { id: 'mark-read', label: notification.is_read ? 'Mark Unread' : 'Mark Read' }
+      { id: 'view', label: 'View details' },
+      { id: 'mark-read', label: notification.is_read ? 'Mark unread' : 'Mark read' }
     ],
     tenant: notification.tenant,
     createdAt: toIsoString(notification.created_at),
@@ -1765,7 +1766,7 @@ export async function fetchOpportunityActivities(
         workItemId: row.step_id,
         workItemType: 'opportunity_step',
         link,
-        actions: [{ id: 'view', label: 'Open Opportunity' }],
+        actions: [{ id: 'view', label: 'Open opportunity' }],
         isClosed: false,
         tenant,
         createdAt: new Date(row.created_at).toISOString(),

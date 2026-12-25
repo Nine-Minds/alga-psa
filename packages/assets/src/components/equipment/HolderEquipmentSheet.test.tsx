@@ -3,11 +3,18 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { HolderEquipmentResult } from '@alga-psa/types';
 import { HolderEquipmentSheet } from './HolderEquipmentSheet';
 
 const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+const pushMock = vi.hoisted(() => vi.fn());
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock('../shared/useAssetStatusOptions', () => ({
   useAssetStatusRegistry: () => ({
@@ -16,6 +23,7 @@ vi.mock('../shared/useAssetStatusOptions', () => ({
     ],
   }),
 }));
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }));
@@ -175,13 +183,11 @@ describe('HolderEquipmentSheet', () => {
 
     // Toolbar controls
     expect(document.getElementById('print-equipment-sheet-button')).toBeInTheDocument();
-    expect(document.getElementById('equipment-sheet-back-link')).toHaveAttribute(
-      'href',
-      '/msp/contacts/11111111-1111-4111-8111-111111111111',
-    );
+    fireEvent.click(document.getElementById('equipment-sheet-back-link')!);
+    expect(pushMock).toHaveBeenCalledWith('/msp/contacts/11111111-1111-4111-8111-111111111111');
 
     // Header & fields
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipment Held — Hannah Holder');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipment held — Hannah Holder');
     expect(screen.getByText('Acme Corp')).toBeInTheDocument();
     expect(screen.getByText('hannah@acme.test')).toBeInTheDocument();
 
@@ -190,6 +196,9 @@ describe('HolderEquipmentSheet', () => {
     expect(screen.getByText('Thunderbolt 4 Dock')).toBeInTheDocument();
     expect(screen.getByText('Via ThinkPad X1 Carbon')).toBeInTheDocument();
     expect(screen.getByText('Issued at onboarding')).toBeInTheDocument();
+
+    expect(screen.getByText('Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Peripheral')).toBeInTheDocument();
 
     // License seats
     expect(screen.getByText('Microsoft 365 Business Premium')).toBeInTheDocument();

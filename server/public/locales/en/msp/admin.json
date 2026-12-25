@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Save Settings",
-      "saving": "Saving...",
       "reset": "Reset",
       "refresh": "Refresh",
       "close": "Close",
@@ -20,25 +18,25 @@
   },
   "telemetry": {
     "loading": {
-      "title": "Organization Telemetry Settings",
+      "title": "Organization telemetry settings",
       "description": "Loading..."
     },
     "empty": {
-      "title": "Organization Telemetry Settings",
+      "title": "Organization telemetry settings",
       "description": "Error loading settings",
       "body": "Failed to load telemetry settings"
     },
     "page": {
-      "title": "Organization Telemetry & Analytics",
+      "title": "Organization telemetry & analytics",
       "description": "Configure telemetry settings for your entire organization. Telemetry is enabled by default to improve the platform, but users can opt-out individually unless you disable this option."
     },
     "toggles": {
       "enableTelemetry": {
-        "title": "Enable Telemetry",
+        "title": "Enable telemetry",
         "description": "Allow collection of anonymous usage data to improve the platform (enabled by default)"
       },
       "allowUserOptOut": {
-        "title": "Allow User Opt-Out",
+        "title": "Allow user opt-out",
         "description": "Allow individual users to opt-out of telemetry collection"
       }
     },
@@ -47,35 +45,35 @@
       "centralizedControl": "Centralized control: Users cannot opt-out individually. Ensure compliance with local privacy regulations."
     },
     "anonymization": {
-      "title": "Data Anonymization Level",
+      "title": "Data anonymization level",
       "description": "Choose how much data to anonymize before collection",
       "options": {
         "none": {
-          "title": "No Anonymization",
+          "title": "No anonymization",
           "description": "Collect data as-is (not recommended)"
         },
         "partial": {
-          "title": "Partial Anonymization",
+          "title": "Partial anonymization",
           "description": "Remove PII, keep correlation IDs"
         },
         "full": {
-          "title": "Full Anonymization",
+          "title": "Full anonymization",
           "description": "Maximum privacy, minimal correlation"
         }
       }
     },
     "compliance": {
-      "title": "Compliance Notes"
+      "title": "Compliance notes"
     },
     "privacy": {
-      "collectTitle": "What We Collect",
+      "collectTitle": "What we collect",
       "collectItems": {
         "errors": "• Error information (no sensitive data)",
         "performance": "• Performance metrics (page load times, API response times)",
         "usage": "• Feature usage patterns (which features are used)",
         "system": "• System metrics (for infrastructure optimization)"
       },
-      "excludeTitle": "What We DON'T Collect",
+      "excludeTitle": "What we DON'T collect",
       "excludeItems": {
         "personalInfo": "• Personal information (names, emails, addresses)",
         "clientData": "• Client data or business information",
@@ -98,19 +96,19 @@
     "loading": "Loading email settings...",
     "error": "Error: {{error}}",
     "tabs": {
-      "inbound": "Inbound Email",
-      "outbound": "Outbound Email"
+      "inbound": "Inbound email",
+      "outbound": "Outbound email"
     },
     "descriptions": {
       "outbound": "Configure SMTP or API settings for sending emails from your application",
       "inbound": "Configure email providers to receive and process emails as tickets"
     },
     "providerConfig": {
-      "title": "Email Provider Configuration",
-      "providerLabel": "Email Provider",
+      "title": "Email provider configuration",
+      "providerLabel": "Email provider",
       "options": {
-        "smtp": "SMTP (Traditional Email Server)",
-        "resend": "Resend (Modern API Service)",
+        "smtp": "SMTP (traditional email server)",
+        "resend": "Resend (modern API service)",
         "microsoft": "Microsoft 365 (Microsoft Graph)"
       },
       "placeholder": "Select email provider",
@@ -120,12 +118,12 @@
         "microsoft": "Send through the OAuth-connected Microsoft 365 mailbox used for inbound email"
       },
       "status": {
-        "provider": "{{provider}} Provider"
+        "provider": "{{provider}} provider"
       }
     },
     "smtp": {
       "host": {
-        "label": "SMTP Host",
+        "label": "SMTP host",
         "placeholder": "smtp.example.com"
       },
       "port": {
@@ -141,12 +139,12 @@
         "placeholder": "Enter password"
       },
       "fromAddress": {
-        "label": "From Address",
+        "label": "From address",
         "placeholder": "noreply@example.com"
       },
       "authHint": "Leave username and password blank if your relay accepts mail without authentication.",
       "security": {
-        "title": "Connection Security",
+        "title": "Connection security",
         "secure": "Use implicit TLS (SSL on connect, typically port 465)",
         "requireTls": "Require STARTTLS upgrade (ports 587 / 25)",
         "verifyCert": "Verify server certificate",
@@ -155,34 +153,35 @@
     },
     "resend": {
       "apiKey": {
-        "label": "Resend API Key",
+        "label": "Resend API key",
         "placeholder": "re_xxxxxxxxxxxxxxxxxx",
         "helpPrefix": "Get your API key from"
       },
       "fromAddress": {
-        "label": "From Address",
+        "label": "From address",
         "placeholder": "noreply@yourdomain.com",
         "help": "Must be from a verified domain. Use the Domains tab to add custom domains."
       }
     },
     "microsoft": {
       "mailbox": {
-        "label": "Sending Mailbox",
+        "label": "Sending mailbox",
         "placeholder": "Select a connected Microsoft 365 mailbox",
-        "none": "Add and authorize a Microsoft 365 provider on the Inbound Email tab first.",
-        "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send."
+        "none": "Add and authorize a Microsoft 365 provider on the Inbound email tab first.",
+        "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send.",
+        "loadFailed": "Failed to load Microsoft 365 mailboxes"
       }
     },
     "domains": {
       "verified": "Verified",
       "failed": "Failed",
       "pending": "Pending",
-      "requiredDnsRecords": "Required DNS Records:"
+      "requiredDnsRecords": "Required DNS records:"
     },
     "general": {
-      "title": "General Settings",
-      "trackingEnabled": "Enable Email Tracking",
-      "dailyLimit": "Daily Email Limit"
+      "title": "General settings",
+      "trackingEnabled": "Enable email tracking",
+      "dailyLimit": "Daily email limit"
     },
     "errors": {
       "loadEmailSettings": "Failed to load email settings",
@@ -192,11 +191,11 @@
       "testOutbound": "Failed to test outbound email"
     },
     "test": {
-      "title": "Test Outbound Email",
+      "title": "Test outbound email",
       "description": "Saves the current settings, then verifies the provider connection. Enter an address to also send a test message.",
       "recipientLabel": "Send test to (optional)",
       "recipientPlaceholder": "you@example.com",
-      "run": "Test Connection",
+      "run": "Test connection",
       "testing": "Testing..."
     },
     "senderIdentities": {
@@ -273,12 +272,17 @@
         "saveFailed": "Could not add sender. Check the address and try again.",
         "duplicateRoute": "That sender route already exists.",
         "saveRoutingFailed": "Could not save sender routing. Please try again."
+      },
+      "status": {
+        "unverified": "Unverified",
+        "verified": "Verified",
+        "failed": "Failed"
       }
     }
   },
   "microsoft365": {
     "title": {
-      "microsoft": "Microsoft 365 Diagnostics",
+      "microsoft": "Microsoft 365 diagnostics",
       "default": "Diagnostics"
     },
     "description": "Runs a live Graph check (including create+delete subscription) to diagnose mailbox, folder, and permission issues.",
@@ -295,7 +299,7 @@
       "error": "Error"
     },
     "actions": {
-      "copySupportBundle": "Copy Support Bundle",
+      "copySupportBundle": "Copy support bundle",
       "copied": "Copied"
     },
     "states": {
@@ -313,15 +317,15 @@
   "inboundDefaults": {
     "loading": "Loading ticket defaults...",
     "header": {
-      "title": "Inbound Ticket Defaults",
+      "title": "Inbound ticket defaults",
       "description": "Configure default values for tickets created from email processing"
     },
     "actions": {
-      "addDefaults": "Add Defaults"
+      "addDefaults": "Add defaults"
     },
     "form": {
-      "editTitle": "Edit Ticket Defaults",
-      "createTitle": "Create Ticket Defaults",
+      "editTitle": "Edit ticket defaults",
+      "createTitle": "Create ticket defaults",
       "description": "Configure the default values that will be applied to tickets created from email processing"
     },
     "empty": {
@@ -337,7 +341,7 @@
       "board": "Board:",
       "status": "Status:",
       "priority": "Priority:",
-      "enteredBy": "Entered By:"
+      "enteredBy": "Entered by:"
     },
     "fallbacks": {
       "notSet": "Not set",
@@ -349,7 +353,7 @@
       "deleting": "Deleting…"
     },
     "help": {
-      "title": "How It Works",
+      "title": "How it works",
       "items": {
         "providerReference": "• Each email provider can reference one ticket defaults configuration",
         "requiredValues": "• When an email creates a ticket, these defaults provide required field values",
@@ -367,7 +371,7 @@
       "role": "Role",
       "team": "Team",
       "user": "User",
-      "apiKey": "API Key"
+      "apiKey": "API key"
     },
     "templateSummaries": {
       "own": "records owned by the principal",
@@ -395,7 +399,7 @@
     },
     "upsell": {
       "title": "Authorization bundles",
-      "description": "Advanced Authorization Bundle management is available on the Pro tier. Upgrade to manage reusable narrowing bundles."
+      "description": "Advanced authorization bundle management is available on the Pro tier. Upgrade to manage reusable narrowing bundles."
     },
     "hero": {
       "badge": "Pro workspace",
@@ -467,7 +471,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Back to library",
       "updatedWithAssignments": "Updated {{date}} · {{count}} active assignment(s)",
       "eyebrow": "Bundle workspace",
       "fallbackBundleName": "Selected bundle",
@@ -484,7 +487,7 @@
       "editingDraftSuffix": ". Changes stay in draft until published.",
       "viewingPublishedPrefix": "Viewing the published revision for ",
       "viewingPublishedSuffix": ". No active draft revision exists right now.",
-      "publishDraft": "Publish Draft",
+      "publishDraft": "Publish draft",
       "publishing": "Publishing...",
       "publishedBadge": "Published",
       "loading": "Loading draft editor...",
@@ -496,10 +499,10 @@
       },
       "emptyRules": "No {{revisionType}} rules yet for {{resource}}.",
       "ruleForm": {
-        "addDraftTitle": "Add Draft Rule",
-        "editDraftTitle": "Edit Draft Rule",
-        "createDraftTitle": "Create Draft Rule",
-        "editPublishedTitle": "Edit Published Rule as Draft",
+        "addDraftTitle": "Add draft rule",
+        "editDraftTitle": "Edit draft rule",
+        "createDraftTitle": "Create draft rule",
+        "editPublishedTitle": "Edit published rule as draft",
         "helperEditPublished": "Saving will create a new draft revision with your changes to this published rule.",
         "helperCreateDraft": "Saving will create a new draft revision for this bundle.",
         "reset": "Reset",
@@ -507,15 +510,15 @@
         "template": "Template",
         "constraint": "Constraint (optional)",
         "constraintNone": "none",
-        "saveDraftRule": "Save Draft Rule",
-        "addDraftRule": "Add Draft Rule",
-        "saveAsDraftChange": "Save as Draft Change",
-        "createDraftRule": "Create Draft Rule"
+        "saveDraftRule": "Save draft rule",
+        "addDraftRule": "Add draft rule",
+        "saveAsDraftChange": "Save as draft change",
+        "createDraftRule": "Create draft rule"
       },
       "rule": {
         "edit": "Edit",
         "remove": "Remove",
-        "removeAsDraft": "Remove as Draft Change",
+        "removeAsDraft": "Remove as draft change",
         "removeDraftTooltip": "Remove this draft rule.",
         "removePublishedTooltip": "Create a new draft revision that removes this published rule.",
         "selectedClientScopes": "Selected client scopes",
@@ -556,14 +559,13 @@
       "loading": "Loading assignments...",
       "addAssignment": "Add assignment",
       "selectTargetPlaceholder": "Select {{target}}",
-      "addButton": "Add Assignment",
+      "addButton": "Add assignment",
       "adding": "Adding...",
       "empty": "No assignments for this bundle yet.",
       "groupEmpty": "No {{target}} assignments.",
       "statusActions": {
         "disable": "Disable",
-        "enable": "Enable",
-        "saving": "Saving..."
+        "enable": "Enable"
       },
       "statusLabels": {
         "active": "active",
@@ -607,9 +609,9 @@
       }
     },
     "createDialog": {
-      "title": "Create Authorization Bundle",
+      "title": "Create authorization bundle",
       "cancel": "Cancel",
-      "create": "Create Bundle",
+      "create": "Create bundle",
       "creating": "Creating...",
       "nameLabel": "Name",
       "namePlaceholder": "Finance Reviewer West",
@@ -617,7 +619,7 @@
       "descriptionPlaceholder": "Reusable narrowing bundle for a specific team, client group, or workflow."
     },
     "clone": {
-      "copySuffix": "{{name}} Copy"
+      "copySuffix": "{{name}} copy"
     },
     "errors": {
       "loadBundles": "Failed to load bundles.",
@@ -677,7 +679,6 @@
       "empty": "No clients. A user with an empty portfolio is denied everything a client portfolio rule covers.",
       "removeClient": "Remove {{client}}",
       "save": "Save portfolio",
-      "saving": "Saving...",
       "saved": "Client portfolio saved.",
       "errors": {
         "load": "Failed to load the client portfolio.",
@@ -688,7 +689,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Email Logs",
+      "title": "Email logs",
       "description": "Review outbound email activity and troubleshoot notification delivery."
     },
     "metrics": {
@@ -723,7 +724,7 @@
     "refresh": "Refresh",
     "close": "Close",
     "detail": {
-      "title": "Email Log Details",
+      "title": "Email log details",
       "noSubject": "No subject",
       "sentAt": "Sent at",
       "status": "Status",
@@ -736,7 +737,7 @@
     }
   },
   "gmailDiagnostics": {
-    "title": "Gmail Delivery Diagnostics",
+    "title": "Gmail delivery diagnostics",
     "description": "Checks the Pub/Sub topic, its permissions, the push endpoint and audience, the Gmail watch, and when a push last arrived.",
     "labels": {
       "provider": "Provider:",
@@ -751,7 +752,7 @@
       "actual": "Google is using:"
     },
     "actions": {
-      "copySupportBundle": "Copy Support Bundle",
+      "copySupportBundle": "Copy support bundle",
       "copied": "Copied"
     },
     "states": {
@@ -766,7 +767,7 @@
     }
   },
   "outboundDiagnostics": {
-    "title": "Outbound Email Diagnostics",
+    "title": "Outbound email diagnostics",
     "description": "Runs the saved outbound configuration through a provider checklist. No message is sent unless you explicitly enable the live send option below.",
     "unsavedNotice": "Unsaved changes on this screen are not included. Save settings before running diagnostics.",
     "states": {
@@ -778,7 +779,7 @@
     "actions": {
       "retry": "Retry",
       "rerun": "Run again",
-      "copyBundle": "Copy Support Bundle",
+      "copyBundle": "Copy support bundle",
       "copied": "Copied",
       "downloadBundle": "Download"
     },
@@ -859,7 +860,8 @@
           "pass": "Pass",
           "warn": "Warn",
           "fail": "Fail",
-          "skip": "Skip"
+          "skip": "Skip",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Edition, tier, and access readiness",
@@ -896,7 +898,7 @@
           "notClientPortal": "Not a client portal user",
           "edition": "Enterprise Edition",
           "integrationsTier": "Integrations tier",
-          "entraSyncTier": "Entra Sync tier (Pro)",
+          "entraSyncTier": "Entra sync tier (Pro)",
           "systemSettingsRead": "system_settings read"
         },
         "states": {
@@ -937,8 +939,9 @@
             "other": "Other"
           },
           "details": {
-            "completed": "Complete",
-            "latestSyncFailure": "Latest sync failure"
+            "latestSyncFailure": "Latest sync failure",
+            "completeYes": "Complete: yes",
+            "completeNo": "Complete: no"
           },
           "columns": {
             "client": "Client",
@@ -949,7 +952,8 @@
             "details": "Details"
           },
           "complete": "Complete",
-          "partial": "Partial"
+          "partial": "Partial",
+          "partialRun": "(partial)"
         },
         "remedies": {
           "connectEntra": "Connect Microsoft Entra from Settings > Integrations > Entra.",
@@ -1003,6 +1007,11 @@
           "schedulePaused": "Automatic sync is enabled but the Temporal schedule is paused; no runs will fire.",
           "temporalWorkerUnknown": "Temporal is reachable but worker poller evidence is unavailable; worker availability could not be confirmed.",
           "managedTenantConsentMissing": "Microsoft accepted the sign-in but refused the managed tenant list. A Global Administrator must grant admin consent for the requested permissions."
+        },
+        "connectionStatuses": {
+          "connected": "Connected",
+          "disconnected": "Disconnected",
+          "validation_failed": "Validation failed"
         }
       }
     }

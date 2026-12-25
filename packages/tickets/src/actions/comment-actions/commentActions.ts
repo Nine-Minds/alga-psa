@@ -35,6 +35,7 @@ import {
 } from '@shared/lib/tickets/commentEmailRecipients';
 import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../../lib/ticketRecordAuthorization';
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { attachCommentTimeEntries } from '../../lib/commentTimeEntryLinks';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
@@ -159,9 +160,13 @@ async function assertCanCreateComment(
         'parent.thread_id',
         'thread.thread_id'
       )
-      .select('thread.is_internal as thread_is_internal')
+      .select('thread.is_internal as thread_is_internal', 'thread.conversation_id as thread_conversation_id')
       .where('parent.comment_id', comment.parent_comment_id)
       .first();
+    // A named conversation's thread is refused as if the parent did not exist.
+    if (parentThread?.thread_conversation_id) {
+      throw new Error('Parent comment not found');
+    }
     if (parentThread?.thread_is_internal) {
       throw new Error('Reply visibility must match the thread root visibility');
     }
@@ -219,7 +224,8 @@ export const findCommentsByTicketId = withAuth(async (user, { tenant }, ticketId
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, comments);
-      return projectCommentsForPrincipal(user, comments, threads);
+      return projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, ticketId, comments), threads);
     });
   } catch (error) {
     console.error(error);
@@ -243,7 +249,8 @@ export const findCommentById = withAuth(async (user, { tenant }, commentId: stri
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, [comment]);
-      const [projected] = projectCommentsForPrincipal(user, [comment], threads);
+      const [projected] = projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, comment.ticket_id, [comment]), threads);
       if (!projected) {
         throw commentReadNotFound();
       }
@@ -360,9 +367,16 @@ export const createComment = withAuth(async (
             'parent.thread_id',
             'thread.thread_id'
           )
-          .select('thread.is_internal as thread_is_internal', 'thread.collaboration_audience as thread_audience')
+          .select(
+            'thread.is_internal as thread_is_internal',
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
+          )
           .where('parent.comment_id', commentToInsert.parent_comment_id)
           .first();
+        if (parentThread?.thread_conversation_id) {
+          throw new Error('Parent comment not found');
+        }
         if (parentThread) {
           effectiveIsInternal = Boolean(parentThread.thread_is_internal);
           // Replies inherit a labelled thread's audience; Comment.insert asserts it against the parent.

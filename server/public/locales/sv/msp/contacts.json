@@ -13,8 +13,6 @@
       "reactivate": "Återaktivera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -39,6 +37,9 @@
     "addContact": "+ Lägg till kontakt",
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
+    "clientFilter": {
+      "placeholder": "Alla kunder"
+    },
     "resetFilters": "Återställ",
     "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
@@ -97,11 +98,9 @@
   "contactDetails": {
     "title": "Kontaktuppgifter",
     "description": "Detaljvy för kontakter med flikar, direktredigering, portalåtkomst, taggar och anteckningar",
-    "backToContacts": "Tillbaka till kontakter",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Gå till kontakt",
-      "saveChanges": "Spara ändringar"
+      "goToContact": "Gå till kontakt"
     },
     "tabs": {
       "details": "Uppgifter",
@@ -198,8 +197,7 @@
       "nameRequired": "Namn krävs",
       "emailRequired": "E-post krävs",
       "invalidEmail": "Ogiltigt format för e-postadress",
-      "processingCsv": "Fel vid bearbetning av CSV-data",
-      "importFailed": "Importen misslyckades"
+      "processingCsv": "Fel vid bearbetning av CSV-data"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Importresultat",
       "downloadFailedRecords": "Ladda ner misslyckade poster"
     },
     "table": {
       "status": "Status",
       "name": "Namn",
       "email": "E-post",
-      "message": "Meddelande",
       "exists": "Finns redan",
       "issues": "Problem"
     },
     "tooltips": {
-      "importSuccessful": "Importen lyckades",
-      "importFailed": "Importen misslyckades",
       "validReady": "Giltig – klar för import",
       "invalidHasErrors": "Ogiltig – innehåller fel"
     },
@@ -259,15 +253,6 @@
       "totalRecords": "Totalt antal poster:",
       "valid": "Giltiga:",
       "invalid": "Ogiltiga:"
-    },
-    "importing": {
-      "title": "Importerar kontakter",
-      "processing": "Bearbetar: {{current}} av {{total}}",
-      "currentItem": "Bearbetar nu: {{item}}"
-    },
-    "complete": {
-      "title": "Importen är klar",
-      "successMessage": "Antal importerade kontakter: {{count}}"
     },
     "confirmUpdate": {
       "title": "Uppdatera befintliga kontakter",
@@ -314,11 +299,20 @@
       "customTypeSearchPlaceholder": "Sök efter eller ange en anpassad e-posttyp…",
       "customTypeEmpty": "Inga matchande anpassade e-posttyper.",
       "customTypeUseValue": "Använd ”{{value}}”"
+    },
+    "validation": {
+      "enterEmail": "Ange en e-postadress.",
+      "enterValidEmail": "Ange en giltig e-postadress.",
+      "enterCustomLabel": "Ange en egen e-postetikett.",
+      "useTypePicker": "Använd standardlistan med typer för den här etiketten.",
+      "matchesPrimary": "Den extra e-postadressen får inte vara samma som den primära.",
+      "duplicate": "Extra e-postadresser måste vara unika.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefonnummer",
-    "description": "Redigerare för telefonnummer med typhantering, validering, standardinställningar och stöd för anknytningar",
+    "description": "Lägg till ett eller flera telefonnummer och välj exakt ett standardnummer.",
     "actions": {
       "addPhone": "Lägg till telefonnummer"
     },
@@ -369,7 +363,7 @@
     "boardCount_one": "{{count}} tavla",
     "boardCount_other": "{{count}} tavlor",
     "title": "Portalåtkomst",
-    "description": "Hantering av en kontakts åtkomst till kundportalen, inklusive inbjudningar och rolluppdateringar",
+    "description": "Hantera åtkomst till kundportalen och behörigheter för den här kontakten",
     "loadingDescription": "Läser in portalinformation…",
     "information": "Inbjudningar skickas från din organisations e-postsystem. Svar skickas till e-postadressen för kundens standardplats.",
     "activeAccess": "Portalåtkomst aktiv",
@@ -992,6 +986,7 @@
       "groupInUse": "Det går inte att ta bort synlighetsgruppen medan den är tilldelad kontakter",
       "importEmailInvalid": "Ogiltigt e-postformat för kontakten: {{name}}",
       "importClientMissing": "Kunden hittades inte för kontakten: {{name}}",
+      "importClientAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
       "invalidEmailValue": "Ogiltigt e-postformat: {{email}}",
       "invalidData": "Ogiltiga kontaktdata",
       "phoneExtensionInvalid": "Telefon {{index}}: Ange en giltig anknytning",
@@ -1026,6 +1021,8 @@
       "locationClientMismatch": "Den platsen hör till en annan klient.",
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
       "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
+      "importWorkArrangementInvalid": "Arbetsformen måste vara ”on_site”, ”hybrid” eller ”remote”",
+      "importEmailLabelRepeated": "E-posttypen ”{{label}}” förekommer mer än en gång på den här raden",
       "emailInUse": "Den här e-postadressen används redan."
     }
   },

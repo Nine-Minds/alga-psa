@@ -13,8 +13,6 @@
       "reactivate": "Ponownie aktywuj",
       "remove": "Usuń",
       "retry": "Spróbuj ponownie",
-      "save": "Zapisz",
-      "saving": "Zapisywanie...",
       "search": "Szukaj",
       "select": "Wybierz",
       "update": "Zaktualizuj",
@@ -39,6 +37,9 @@
     "addContact": "+ Dodaj kontakt",
     "actions": "Akcje",
     "searchPlaceholder": "Szukaj kontaktów, notatek i interakcji",
+    "clientFilter": {
+      "placeholder": "Wszyscy klienci"
+    },
     "resetFilters": "Resetuj",
     "loadFailed": "Nie udało się załadować kontaktów.",
     "unknownClient": "Nieznany klient",
@@ -97,11 +98,9 @@
   "contactDetails": {
     "title": "Szczegóły kontaktu",
     "description": "Widok szczegółów kontaktu z kartami, edycją inline, dostępem do portalu, tagami i notatkami",
-    "backToContacts": "Powrót do kontaktów",
     "inactiveBadge": "nieaktywny",
     "actions": {
-      "goToContact": "Przejdź do kontaktu",
-      "saveChanges": "Zapisz zmiany"
+      "goToContact": "Przejdź do kontaktu"
     },
     "tabs": {
       "details": "Szczegóły",
@@ -198,8 +197,7 @@
       "nameRequired": "Nazwa jest wymagana",
       "emailRequired": "Adres e-mail jest wymagany",
       "invalidEmail": "Nieprawidłowy format e-mail",
-      "processingCsv": "Błąd podczas przetwarzania danych CSV",
-      "importFailed": "Import nie powiódł się"
+      "processingCsv": "Błąd podczas przetwarzania danych CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Wyniki importu",
       "downloadFailedRecords": "Pobierz nieudane rekordy"
     },
     "table": {
       "status": "Status",
       "name": "Nazwa",
       "email": "E-mail",
-      "message": "Wiadomość",
       "exists": "Istnieje",
       "issues": "Problemy"
     },
     "tooltips": {
-      "importSuccessful": "Import zakończony sukcesem",
-      "importFailed": "Import nie powiódł się",
       "validReady": "Poprawne - gotowe do importu",
       "invalidHasErrors": "Niepoprawne - zawiera błędy"
     },
@@ -259,15 +253,6 @@
       "totalRecords": "Łącznie rekordów:",
       "valid": "Poprawne:",
       "invalid": "Niepoprawne:"
-    },
-    "importing": {
-      "title": "Importowanie kontaktów",
-      "processing": "Przetwarzanie: {{current}} z {{total}}",
-      "currentItem": "Obecnie przetwarzany: {{item}}"
-    },
-    "complete": {
-      "title": "Import zakończony",
-      "successMessage": "Pomyślnie zaimportowano {{count}} kontaktów"
     },
     "confirmUpdate": {
       "title": "Aktualizuj istniejące kontakty",
@@ -314,11 +299,20 @@
       "customTypeSearchPlaceholder": "Wyszukaj lub wpisz niestandardowy typ adresu e-mail...",
       "customTypeEmpty": "Brak pasujących niestandardowych typów adresu e-mail.",
       "customTypeUseValue": "Użyj \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Wprowadź adres e-mail.",
+      "enterValidEmail": "Wprowadź poprawny adres e-mail.",
+      "enterCustomLabel": "Wprowadź własną etykietę adresu e-mail.",
+      "useTypePicker": "Dla tej etykiety użyj standardowego wyboru typu.",
+      "matchesPrimary": "Dodatkowy adres e-mail nie może być taki sam jak główny adres e-mail.",
+      "duplicate": "Dodatkowe adresy e-mail muszą być unikatowe.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Numery telefonu",
-    "description": "Edytor numerów telefonu z zarządzaniem typami, walidacją, wartościami domyślnymi i obsługą rozszerzeń",
+    "description": "Dodaj co najmniej jeden numer telefonu i wybierz dokładnie jeden domyślny.",
     "actions": {
       "addPhone": "Dodaj numer"
     },
@@ -369,7 +363,7 @@
     "boardCount_one": "{{count}} tablica",
     "boardCount_other": "{{count}} tablic",
     "title": "Dostęp do portalu",
-    "description": "Zarządzanie dostępem kontaktu do portalu klienta, w tym zaproszeniami i aktualizacją ról",
+    "description": "Zarządzaj dostępem do portalu klienta i uprawnieniami tego kontaktu",
     "loadingDescription": "Ładowanie informacji o portalu...",
     "information": "E-maile z zaproszeniami będą wysyłane z systemu pocztowego Twojej organizacji. Odpowiedzi trafią na domyślny adres e-mail lokalizacji klienta.",
     "activeAccess": "Dostęp do portalu aktywny",
@@ -1002,6 +996,7 @@
       "groupInUse": "Nie można usunąć grupy widoczności, dopóki jest przypisana do kontaktów",
       "importEmailInvalid": "Nieprawidłowy format adresu e-mail kontaktu: {{name}}",
       "importClientMissing": "Nie znaleziono klienta dla kontaktu: {{name}}",
+      "importClientAmbiguous": "Kilku klientów ma nazwę {{name}}, różniącą się wielkością liter",
       "invalidEmailValue": "Nieprawidłowy format adresu e-mail: {{email}}",
       "invalidData": "Nieprawidłowe dane kontaktu",
       "phoneExtensionInvalid": "Telefon {{index}}: wprowadź prawidłowy numer wewnętrzny",
@@ -1036,6 +1031,8 @@
       "locationClientMismatch": "Ta lokalizacja należy do innego klienta.",
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
       "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
+      "importWorkArrangementInvalid": "Tryb pracy musi mieć wartość „on_site”, „hybrid” lub „remote”",
+      "importEmailLabelRepeated": "Typ adresu e-mail „{{label}}” występuje w tym wierszu więcej niż raz",
       "emailInUse": "Ten adres e-mail jest już używany."
     }
   },

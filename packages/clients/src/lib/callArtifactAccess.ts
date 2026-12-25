@@ -1,0 +1,76 @@
+import type { Knex } from 'knex';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { tenantDb } from '@alga-psa/db';
+import { callClient, loadMergedClients } from '@alga-psa/shared/lib/callClients';
+import { hasMspPermission } from './authHelpers';
+
+/** Shared by the interaction drawer and the session-authenticated audio route.
+ * `onOtherClient` reports media withheld because the interaction now names
+ * another client than the call, so the drawer can say why nothing is listed. */
+export async function readableCallArtifacts(
+  trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
+  filter: { interactionId: string } | { artifactId: string } | { transcriptId: string },
+  onOtherClient?: () => void,
+) {
+  const { resolveNarrowedReadScope, applyReadScope } = await import('@alga-psa/authorization/readScope');
+  const scope = await resolveNarrowedReadScope(trx, { tenant, user, resourceType: 'interaction' });
+  const db = tenantDb(trx, tenant);
+  const query = db.table('telephony_call_artifacts as artifact');
+  db.tenantJoin(query, 'telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id');
+  db.tenantJoin(query, 'interactions as i', 'call.interaction_id', 'i.interaction_id');
+  db.tenantJoin(query, 'contacts as party', 'call.matched_contact_id', 'party.contact_name_id', { type: 'left' });
+  if (scope) {
+    if (scope.bundleRules.some(rule => rule.redactedFields?.length || rule.constraintKey === 'hide_sensitive_fields')) return [];
+    const { createInteractionRelationshipSqlAdapter } = await import('@alga-psa/authorization/clientScopeSqlAdapters');
+    applyReadScope(query, scope, { resourceType: 'interaction', adapter: createInteractionRelationshipSqlAdapter('i') });
+  }
+  if ('interactionId' in filter) query.where('call.interaction_id', filter.interactionId);
+  if ('artifactId' in filter) query.where('artifact.artifact_id', filter.artifactId).whereIn('artifact.artifact_type', ['recording', 'voicemail']);
+  if ('transcriptId' in filter) query.where('artifact.document_id', filter.transcriptId).where('artifact.artifact_type', 'transcript');
+
+  const candidates = await query.orderBy('artifact.created_date_time', 'asc').select(
+    'artifact.artifact_id', 'artifact.artifact_type', 'artifact.document_id', 'artifact.file_id', 'artifact.created_date_time',
+    'call.matched_client_id', 'i.client_id', 'party.client_id as contact_client_id',
+  );
+  const rows: typeof candidates = [];
+  const callInteractionClients = new Map<string, string>();
+  const merged = candidates.some(row => row.matched_client_id !== row.client_id) ? await loadMergedClients(db) : new Map();
+  for (const { matched_client_id, client_id, contact_client_id, ...row } of candidates) {
+    // Media stays with the client the call was with, even when a technician
+    // moves the interaction to another one.
+    if (!client_id || (matched_client_id !== client_id
+      && callClient({ matched_client_id, contact_client_id, interaction_client_id: client_id }, merged) !== client_id)) {
+      onOtherClient?.();
+      continue;
+    }
+    callInteractionClients.set(row.artifact_id, client_id);
+    rows.push(row);
+  }
+  const canReadDocuments = rows.some(row => row.document_id) && await hasMspPermission(user, 'document', 'read', trx);
+  const readable: Array<{
+    artifact_id: string;
+    artifact_type: 'recording' | 'transcript' | 'voicemail';
+    file_id: string | null;
+    document_id: string | null;
+    created_date_time: Date | string | null;
+    documentName: string | null;
+  }> = [];
+  for (const row of rows) {
+    // Only bare recordings have no document policy. A missing voicemail
+    // document must never turn its stored file into a bare recording.
+    if (!row.document_id) {
+      if (row.artifact_type === 'recording') readable.push({ ...row, documentName: null });
+      continue;
+    }
+    if (!canReadDocuments) continue;
+    const { getAuthorizedDocumentById } = await import('@alga-psa/shared/lib/documentAccess');
+    const { isDocumentFieldRedacted } = await import('@alga-psa/shared/lib/documentAuthorization');
+    const { resolveMeetingDocumentBrowserActor } = await import('@alga-psa/auth/lib/meetingDocumentActor');
+    const document = await getAuthorizedDocumentById(trx, tenant, user, row.document_id,
+      () => resolveMeetingDocumentBrowserActor(user, tenant), callInteractionClients.get(row.artifact_id));
+    if (!document || isDocumentFieldRedacted(document, 'content')) continue;
+    if (row.file_id && document.file_id !== row.file_id) continue;
+    readable.push({ ...row, documentName: document.document_name });
+  }
+  return readable;
+}

@@ -10,6 +10,10 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./server": {
+      "types": "./src/server.ts",
+      "import": "./src/server.ts"
+    },
     "./files": {
       "types": "./src/files/index.ts",
       "import": "./src/files/index.ts"
@@ -29,7 +33,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alga-psa/core": "*",
     "@alga-psa/db": "*",
+    "@alga-psa/shared": "*",
     "@alga-psa/storage": "*",
     "knex": "^3.1.0",
     "uuid": "^11.1.1"

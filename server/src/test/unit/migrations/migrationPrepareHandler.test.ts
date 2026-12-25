@@ -19,13 +19,23 @@ const hoisted = vi.hoisted(() => ({
   deferred: [] as Array<[string, Record<string, unknown>, Date]>,
   runConversionTask: vi.fn(),
   stage: vi.fn(),
-  uploadStream: vi.fn(async () => ({ file_id: 'package-file-1' })),
+  review: vi.fn(),
+  uploadStream: vi.fn(async (..._args: unknown[]) => ({ file_id: 'package-file-1' })),
   workDirectories: [] as string[],
 }));
 
 vi.mock('@alga-psa/jobs/lib/migrations/MigrationStager', () => ({ MigrationStager: class {
   stage = hoisted.stage;
 } }));
+
+// A whole-tenant import against a real database is `tenantImport.db.test.ts`.
+vi.mock('@alga-psa/jobs/lib/migrations/tenantImportReview', () => ({
+  loadReview: vi.fn(), reviewTenantImport: hoisted.review,
+  saveReport: vi.fn(async (_knex: unknown, _tenant: string, _job: string, report_type: string, summary: unknown) => { hoisted.reports.push({ report_type, summary }); }),
+}));
+vi.mock('@alga-psa/jobs/lib/migrations/tenantImportAdmission', () => ({ beginTenantImport: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/transferTicketReferences', () => ({ configureTicketReferences: vi.fn() }));
+vi.mock('@alga-psa/jobs/lib/migrations/apply/MigrationPlanner', () => ({ MigrationPlanner: class {} }));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -174,6 +184,17 @@ describe('migration_prepare', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('revalidates a narrowed upload and passes its exclusions to the worker', async () => {
+    hoisted.job = {
+      ...connectWiseJob('uploaded'), source_file_ids: JSON.stringify(CONNECTWISE_IDS.slice(0, -1)),
+      pull_options: { excludeRecordTypes: ['assets'] },
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    expect(hoisted.runConversionTask.mock.calls[0][0]).toMatchObject({ kind: 'connector', excludeRecordTypes: ['assets'] });
+    expect(hoisted.stage).toHaveBeenCalledOnce();
   });
 
   it('converts, stores and stages natively from the same local package', async () => {
@@ -391,6 +412,29 @@ describe('migration_prepare', () => {
     expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'source_missing' });
   });
 
+  it('rejects a substituted workspace package without overwriting its admitted digest', async () => {
+    const admitted = 'b'.repeat(64);
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp', source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'amp', created_target: true, package_sha256: admitted,
+      target_policies: { createTargetTenant: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true },
+    };
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
+      hoisted.workDirectories.push(directory);
+      const path = `${directory}/package.amp`;
+      writeFileSync(path, 'PK\u0003\u0004package');
+      return files.map(file => ({ ...file, path, size: 1024, sha256: 'a'.repeat(64) }));
+    });
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    expect(hoisted.job).toMatchObject({ state: 'failed', error: expect.stringContaining('original downloaded AMP package') });
+    expect(hoisted.job.package_sha256).toBe(admitted);
+    expect(hoisted.updates.some(row => row.update.package_sha256 !== undefined)).toBe(false);
+    expect(hoisted.stage).not.toHaveBeenCalled();
+  });
+
   it('validates an uploaded .amp package without converting it', async () => {
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
@@ -416,6 +460,32 @@ describe('migration_prepare', () => {
     expect(hoisted.updates.at(-1)!.update).toMatchObject({
       state: 'inspecting', source_file_id: CONNECTWISE_IDS[0], package_sha256: 'a'.repeat(64),
     });
+  });
+
+  it.each([['ready', 'transfer_review'], ['not_fresh', 'transfer_review'], ['blocked', 'blocked']])('leaves a whole tenant whose review is %s to its admin, unstaged and never as a failure', async (state, jobState) => {
+    hoisted.review.mockResolvedValue({ state, gaps: [], counts: {} });
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'amp', source_account_key: null, entity_type: null,
+    };
+    // The .amp path reads the real file it downloaded, so write one.
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
+      hoisted.workDirectories.push(directory);
+      const path = `${directory}/package.amp`;
+      writeFileSync(path, 'PK\u0003\u0004package');
+      return files.map((file) => ({ ...file, path, size: 1024, sha256: 'a'.repeat(64) }));
+    });
+    hoisted.runConversionTask.mockImplementation(conversionProducing({
+      ...VALID_VALIDATION, manifest: { ...VALID_VALIDATION.manifest, source_system: 'alga-psa' },
+      rowCounts: { ...VALID_VALIDATION.rowCounts, workspaces: 1 },
+    }));
+    await runPrepare();
+    expect(hoisted.job).toMatchObject({ state: jobState, failure_code: null, entity_type: 'workspaces', package_sha256: 'a'.repeat(64) });
+    expect(hoisted.reports).toContainEqual({ report_type: 'transfer_review', summary: expect.objectContaining({ state }) });
+    expect(hoisted.stage).not.toHaveBeenCalled();
   });
 
   it('refuses an uploaded .amp package that carries no importable record', async () => {

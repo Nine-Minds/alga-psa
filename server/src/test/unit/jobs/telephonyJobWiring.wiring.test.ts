@@ -28,6 +28,15 @@ const autoTicketPolicySource = read('packages/jobs/src/lib/handlers/telephonyAut
 const deferredAutoTicketSource = read('packages/jobs/src/lib/handlers/telephonyDeferredAutoTicketHandler.ts');
 
 describe('Telephony job wiring', () => {
+  it('forwards Zoom events to the EE worker and refreshes extensions daily', () => {
+    expect(jobActivitiesSource).toContain("registerForwardedJobHandler('process-zoom-phone-event')");
+    expect(registerHandlersSource).toContain('name: ZOOM_PHONE_EVENT_JOB,');
+    expect(registerHandlersSource).toContain('await processZoomPhoneEvent(data);');
+    expect(maintenanceFanoutSource).toContain('run: refreshZoomPhoneExtensions, tenants: tenantsWithZoomPhone');
+    expect(setupSchedulesSource).toContain("{ jobName: 'refresh-zoom-phone-extensions', cron: '25 3 * * *' }");
+    expect(middlewareSource).toContain("'/api/telephony/zoom-phone/'");
+  });
+
   it('T036: the Temporal worker forwards the call notification back to the server', () => {
     expect(jobActivitiesSource).toMatch(/registerForwardedJobHandler\(\s*'process-telephony-call-notification'\s*\)/);
   });

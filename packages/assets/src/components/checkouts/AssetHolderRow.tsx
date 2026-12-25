@@ -131,7 +131,11 @@ export function AssetHolderRow({
         toast.error(assetActionErrorMessage(result));
         return;
       }
-      toast.success(t('assetCheckouts.acceptanceControls.resendSuccess', { defaultValue: 'New acceptance link issued' }));
+      toast.success(
+        result.emailed
+          ? t('assetCheckouts.acceptanceControls.resendEmailed', { defaultValue: 'New acceptance link emailed to the holder' })
+          : t('assetCheckouts.acceptanceControls.resendIssuedOnly', { defaultValue: 'New acceptance link issued, but not emailed' })
+      );
       void mutate(matchAssetCacheKeys([assetId]));
     } catch (error) {
       toast.error(

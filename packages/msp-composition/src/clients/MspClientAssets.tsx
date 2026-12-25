@@ -30,6 +30,7 @@ import {
 import { AssetDetailDrawerClient } from '@alga-psa/assets/components/AssetDetailDrawerClient';
 import { ClientStockPoolsSection } from '@alga-psa/inventory/components/ClientStockPoolsSection';
 import { useAssetStatusRegistry } from '@alga-psa/assets/components/shared/useAssetStatusOptions';
+import { assetTypeLabel } from '@alga-psa/assets/components/shared/useAssetTypeOptions';
 import {
   ASSET_DRAWER_TABS,
   type AssetDrawerTab,
@@ -46,6 +47,7 @@ interface ClientAssetsProps {
 
 const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: tAssets } = useTranslation('msp/assets');
   // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
@@ -56,11 +58,11 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { canUpdate: canStartAudit } = useAssetAuditCapability();
   const [isStartAuditOpen, setIsStartAuditOpen] = useState(false);
   const assetTypeOptions: SelectOption[] = [
-    { value: 'all', label: t('clientTabs.assets.types.all', { defaultValue: 'All Asset Types' }) },
+    { value: 'all', label: t('clientTabs.assets.types.all', { defaultValue: 'All asset types' }) },
     { value: 'workstation', label: t('clientTabs.assets.types.workstation', { defaultValue: 'Workstation' }) },
-    { value: 'network_device', label: t('clientTabs.assets.types.networkDevice', { defaultValue: 'Network Device' }) },
+    { value: 'network_device', label: t('clientTabs.assets.types.networkDevice', { defaultValue: 'Network device' }) },
     { value: 'server', label: t('clientTabs.assets.types.server', { defaultValue: 'Server' }) },
-    { value: 'mobile_device', label: t('clientTabs.assets.types.mobileDevice', { defaultValue: 'Mobile Device' }) },
+    { value: 'mobile_device', label: t('clientTabs.assets.types.mobileDevice', { defaultValue: 'Mobile device' }) },
     { value: 'printer', label: t('clientTabs.assets.types.printer', { defaultValue: 'Printer' }) }
   ];
   const [summary, setSummary] = useState<ClientMaintenanceSummary | null>(null);
@@ -298,7 +300,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       render: (value: string, record: Asset) => (
         <div className="min-w-0">
           <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{value}</span>
-          <AssetIdentityMeta asset={record} />
+          <AssetIdentityMeta asset={record} typeLabel={assetTypeLabel(tAssets, record.asset_type, assetTypeEntries)} />
         </div>
       )
     },
@@ -438,7 +440,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex-1 max-w-xs">
             <label className="block text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-700))] mb-2">
-              {t('clientTabs.assets.filterByType', { defaultValue: 'Filter by Type' })}
+              {t('clientTabs.assets.filterByType', { defaultValue: 'Filter by type' })}
             </label>
             <CustomSelect
               options={typeFilterOptions}

@@ -1,8 +1,13 @@
+import { connectWiseFiles } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { MspManagerUploadError, type FeedUpload, type FileSetBounds } from './mspManagerUpload';
 
-export const CONNECTWISE_EXPORT_FILES = [
+export const CONNECTWISE_REQUIRED_FILES = [
   'companies.csv', 'sites.csv', 'contacts.csv', 'service_tickets.csv',
   'ticket_notes.csv', 'configurations.csv',
+] as const;
+
+export const CONNECTWISE_EXPORT_FILES = [
+  ...CONNECTWISE_REQUIRED_FILES, 'products.csv', 'agreements.csv', 'time_entries.csv', 'attachments.csv',
 ] as const;
 
 /** Accept only the connector's known basenames; uploaded names never become paths. */
@@ -19,7 +24,7 @@ export function validateConnectWiseFiles(input: unknown, bounds: FileSetBounds =
     if (!Number.isSafeInteger(file.size) || file.size <= 0) throw new MspManagerUploadError('AMP_CW_FILES_INVALID', [name]);
     return { name, size: file.size as number };
   });
-  const missing = CONNECTWISE_EXPORT_FILES.filter(name => !seen.has(name));
+  const missing = CONNECTWISE_REQUIRED_FILES.filter(name => !seen.has(name) && !bounds.excludeRecordTypes?.includes(connectWiseFiles[name]));
   if (missing.length) throw new MspManagerUploadError('AMP_CW_FEED_MISSING', missing);
   const maxTotalBytes = bounds.maxTotalBytes ?? null;
   if (maxTotalBytes !== null && files.reduce((sum, file) => sum + file.size, 0) > maxTotalBytes) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');

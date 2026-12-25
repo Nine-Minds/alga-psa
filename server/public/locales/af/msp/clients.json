@@ -14,8 +14,6 @@
       "import": "Voer in",
       "remove": "Verwyder",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Stoor tans...",
       "search": "Soek",
       "select": "Kies",
       "update": "Werk by",
@@ -153,7 +151,23 @@
       "serviceUsageRecord": "rekord van diensverbruik",
       "serviceUsageRecords": "rekords van diensverbruik",
       "bucketUsageRecord": "rekord van urepoelverbruik",
-      "bucketUsageRecords": "rekords van urepoelverbruik"
+      "bucketUsageRecords": "rekords van urepoelverbruik",
+      "invoiceCopyRecipient": "ontvanger van faktuurafskrifte",
+      "invoiceCopyRecipients": "ontvangers van faktuurafskrifte",
+      "surveyInvitation": "opname-uitnodiging",
+      "surveyInvitations": "opname-uitnodigings",
+      "surveyResponse": "antwoord op opname",
+      "surveyResponses": "antwoorde op opnames",
+      "ticketMaterial": "materiaal vir ondersteuningskaartjie",
+      "ticketMaterials": "materiaal vir ondersteuningskaartjies",
+      "projectMaterial": "projekmateriaal",
+      "projectMaterials": "projekmateriaal",
+      "assetAssociation": "batekoppeling",
+      "assetAssociations": "batekoppelings",
+      "coManagedWorkspace": "werkruimte vir gesamentlike IT-bestuur",
+      "coManagedWorkspaces": "werkruimtes vir gesamentlike IT-bestuur",
+      "coManagedSeatArrangement": "ooreenkoms vir gebruikerslisensies vir gesamentlike IT-bestuur",
+      "coManagedSeatArrangements": "ooreenkomste vir gebruikerslisensies vir gesamentlike IT-bestuur"
     },
     "deleteSelectedPrompt_one": "Is u seker u wil {{count}} geselekteerde kliënt skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
     "deleteSelectedPrompt_other": "Is u seker u wil {{count}} geselekteerde kliënte skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
@@ -193,7 +207,9 @@
         "more": "Meer",
         "clear": "Maak seleksie skoon"
       }
-    }
+    },
+    "reactivateFailed": "Kon nie kliënt heraktiveer nie",
+    "deactivateFailed": "Kon nie kliënt deaktiveer nie"
   },
   "clientDetails": {
     "opportunities": "Verkoopsgeleenthede",
@@ -203,7 +219,6 @@
     "clientSinceHelper": "Die datum waarop die verhouding begin het. Laat dit leeg om die datum te gebruik waarop die kliënt hier bygevoeg is.",
     "clientSincePlaceholder": "Datum waarop die kliënt bygevoeg is",
     "title": "Kliëntbesonderhede",
-    "backToClients": "Terug na kliënte",
     "openInNewTab": "Maak in ’n nuwe oortjie oop",
     "addTicket": "Voeg ondersteuningskaartjie by",
     "details": "Besonderhede",
@@ -275,7 +290,6 @@
     "taxSettings": "Belastinginstellings",
     "additionalInfo": "Bykomende inligting",
     "tickets": "Ondersteuningskaartjies",
-    "saveChanges": "Stoor",
     "requiredFields": "Vul al die verpligte velde in.",
     "syncEntraNow": "Sinchroniseer Entra nou",
     "deactivateClient": "Deaktiveer kliënt",
@@ -332,7 +346,26 @@
     },
     "audits": "Oudits",
     "submitServiceRequest": "Dien diensversoek in",
-    "editDetails": "Wysig besonderhede"
+    "editDetails": "Wysig besonderhede",
+    "serviceSummary": "Diensopsomming",
+    "marketplaceAllocations": "Intekeninge en toekennings",
+    "taxId": "Belasting-ID",
+    "tags": "Etikette",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [onaktief]",
+    "entraSyncStatus": {
+      "queued": "Entra-sinchronisasie in die tou",
+      "running": "Entra-sinchronisasie is aan die gang",
+      "completed": "Entra-sinchronisasie voltooi",
+      "failed": "Entra-sinchronisasie het misluk",
+      "partial": "Entra-sinchronisasie voltooi met probleme",
+      "other": "Entra-sinchronisasie: {{status}}",
+      "started": "Entra-sinchronisasie het vir hierdie kliënt begin."
+    },
+    "accountManagerHelp": "Kies die rekeningbestuurder vir hierdie kliënt",
+    "defaultContactMatchHelp": "Word gebruik wanneer die afsender van inkomende e-pos nie ’n bekende kontakpersoon is nie, maar wel via ’n gekonfigureerde domein vir inkomende e-pos by hierdie kliënt pas.",
+    "nameAliasesHelp": "Alternatiewe name vir hierdie kliënt soos dit in e-pos van derde partye verskyn (bv. onderwerpe van moniteringswaarskuwings). Reëls vir inkomende e-pos gebruik dit. Elke alternatiewe naam mag aan net een kliënt behoort.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Kies die SLA-beleid vir hierdie kliënt"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +496,8 @@
       "open": "oop ondersteuningskaartjies",
       "overdue": "agterstallig",
       "overdueTag": "agterstallig",
-      "unassigned": "Nie toegewys nie"
+      "unassigned": "Nie toegewys nie",
+      "summaryLink": "Diensopsomming"
     },
     "sla": {
       "atRisk": "SLA in gevaar",
@@ -559,7 +593,14 @@
     "createAndAddAnother": "Skep + voeg nog een by",
     "createAndView": "Skep + bekyk kliënt",
     "additionalDetails": "Bykomende besonderhede",
-    "createFailed": "Die kliënt kon nie geskep word nie. Probeer weer."
+    "createFailed": "Die kliënt kon nie geskep word nie. Probeer weer.",
+    "validation": {
+      "field": "Veld",
+      "onlySpaces": "{{field}} mag nie net spasies bevat nie.",
+      "contactNameRequired": "’n Volle naam word vereis wanneer ’n kontakpersoon bygevoeg word."
+    },
+    "tagsNotCreated_one": "{{count}} etiket kon nie geskep word nie.",
+    "tagsNotCreated_other": "{{count}} etikette kon nie geskep word nie."
   },
   "clientCreatedDialog": {
     "title": "Kliënt geskep",
@@ -791,7 +832,8 @@
     "quickAdd": "Voeg vinnig by",
     "billingProfile": "Faktureringsprofiel",
     "billingProfileUnassigned": "Nie toegewys nie",
-    "billingProfileUpdated": "Faktureringsprofiel bygewerk"
+    "billingProfileUpdated": "Faktureringsprofiel bygewerk",
+    "billingProfileDefault": "{{name}} (verstek)"
   },
   "clientContractDialog": {
     "assignTitle": "Wys kontrak aan kliënt toe",
@@ -848,7 +890,12 @@
     "noUsage": "Geen verbruiksdata vir die afgelope 30 dae nie.",
     "retry": "Probeer weer",
     "loadError": "Hierdie afdeling kon nie gelaai word nie.",
-    "balanceDue": "Saldo verskuldig"
+    "balanceDue": "Saldo verskuldig",
+    "bucketTooltip": {
+      "used": "Gebruik: {{hours}} uur",
+      "remaining": "Oor: {{hours}} uur",
+      "total": "Totaal: {{hours}} uur"
+    }
   },
   "clientContractLineGuide": {
     "title": "Gids vir die keuse van die regte kontrakreël",
@@ -964,7 +1011,6 @@
     "clientSpecificEnabled": "Die kliënt se eie instellings vir kredietverval is geaktiveer.",
     "notificationsUpdatedSuccess": "Die kennisgewingsdae is bygewerk.",
     "periodUpdatedSuccess": "Die vervaltydperk vir krediet is bygewerk.",
-    "save": "Stoor",
     "updatedSuccess": "Die instellings vir kredietverval is bygewerk.",
     "updateError": "Die instellings kon nie bygewerk word nie.",
     "useDefaultSuccess": "Die verstekinstellings vir kredietverval geld nou vir hierdie kliënt."
@@ -1009,7 +1055,6 @@
     "enableHelp": "Vir kliënte met ’n kredietsaldo in QuickBooks (bv. ná vooruitbetaling per tjek). ’n Kennisgewing op die portaal se rekeningadministrasiebladsy maak dit duidelik dat oop fakture nie noodwendig agterstallig is nie.",
     "note": "Nota wat die kliënt sien",
     "notePlaceholder": "bv. Betaal tot en met Desember 2026",
-    "save": "Stoor",
     "loadError": "Die instellings kon nie gelaai word nie.",
     "saveError": "Die instellings kon nie gestoor word nie.",
     "updatedSuccess": "Die instelling vir eksterne krediet is bygewerk.",
@@ -1105,7 +1150,6 @@
     "na": "N.v.t.",
     "noDefaultAssigned": "Geen verstekbelastingtarief toegewys nie.",
     "noDescription": "Geen beskrywing",
-    "saving": "Stoor tans...",
     "selectNewDefaultRate": "Kies nuwe verstektarief",
     "selectRateToAssign": "Kies belastingtarief om toe te wys",
     "taxRateCreatedSuccess": "Die belastingtarief is suksesvol geskep.",
@@ -1152,7 +1196,6 @@
     "mapFieldsTitle": "Karteer kliëntvelde na CSV-kolomme",
     "mapFieldsDescription": "Kies vir elke kliëntveld die CSV-kolom wat die data bevat. Velde met ’n * is verpligtend.",
     "previewTitle": "Bekyk voorskou van invoer",
-    "importComplete": "Invoer voltooi",
     "downloadTemplate": "Laai CSV-sjabloon af",
     "replaceExisting": "Vervang bestaande kliënte se data",
     "skipInvalidRecords": "Slaan ongeldige rekords oor",
@@ -1183,16 +1226,61 @@
     "exists": "Bestaan reeds",
     "email": "E-pos",
     "clientName": "Kliëntnaam",
-    "importCompleteMessage": "Kliënte suksesvol ingevoer: {{count}}",
-    "importCompleteWithErrors": "Invoer met foute voltooi",
-    "importResultSummary": "{{created}} geskep, {{updated}} bygewerk, {{skipped}} oorgeslaan, {{failed}} misluk",
-    "skippedExistingMessage": "Kliënte wat reeds bestaan en dus oorgeslaan is: {{count}}. Aktiveer “Werk bestaande kliënte by” om die bestaande data te oorskryf.",
-    "error": "Fout",
     "updateExistingTitle": "Werk bestaande kliënte by",
     "updateExistingMessage": "Aantal kliënte wat reeds bestaan: {{count}}. Wil u die kliëntdata met die nuwe inligting bywerk?",
     "invalidRowsBlocked": "Stel die ongeldige rye ({{count}}) reg of aktiveer “Slaan ongeldige rekords oor” voordat u die data invoer.",
     "noValidRows": "Daar is geen geldige kliëntrye om in te voer nie.",
-    "serverFailures": "Kliënte wat nie ingevoer kon word nie: {{failed}} van {{total}}. Gaan die probleme met die rye hieronder na."
+    "rows": {
+      "nameRequired": "Die kliëntnaam is verpligtend",
+      "nameAmbiguous": "Verskeie kliënte heet {{name}} met verskillende hoofletters",
+      "alreadyExists": "'n Kliënt met die naam {{name}} bestaan reeds",
+      "created": "Kliënt geskep",
+      "updated": "Kliënt bygewerk",
+      "phoneInvalid": "Voer 'n geldige telefoonnommer in",
+      "extensionInvalid": "Voer 'n geldige telefoonuitbreiding in",
+      "unknownCountry": "Onbekende land: {{value}}",
+      "clientSinceInvalid": "“Kliënt sedert” moet 'n datum in die formaat JJJJ-MM-DD wees",
+      "clientTypeInvalid": "Die kliënttipe moet “company” of “individual” wees",
+      "nameTaken": "Hierdie kliëntnaam is reeds in gebruik",
+      "nameTooLong": "Die kliëntnaam mag hoogstens {{max}} karakters bevat",
+      "emailTooLong": "Die e-posadres mag hoogstens {{max}} karakters bevat",
+      "websiteTooLong": "Die webwerf se URL mag hoogstens {{max}} karakters bevat",
+      "invalidData": "Hierdie ry bevat 'n waarde wat nie gestoor kan word nie"
+    },
+    "warnings": {
+      "autoInvoice": "Outomatiese faktuur moet true/false wees.",
+      "isInactive": "Is onaktief moet true/false wees.",
+      "isTaxExempt": "Is belastingvry moet true/false wees."
+    },
+    "errors": {
+      "readFile": "Die CSV-lêer kon nie gelees word nie.",
+      "requiredFieldNotMapped": "Die verpligte veld “{{field}}” is nie gekarteer nie.",
+      "processData": "Die CSV-data kon nie verwerk word nie.",
+      "importFailed": "Kon nie die kliënte invoer nie."
+    },
+    "note": "Let wel:",
+    "isInactiveNote": "is_inactive moet ‘true’ of ‘false’ wees (hoofletters maak nie saak nie)",
+    "validCount": "Geldig:",
+    "invalidCount": "Ongeldig:",
+    "fields": {
+      "client_name": "Kliëntnaam *",
+      "email": "E-pos",
+      "phone_number": "Telefoonnommer",
+      "phone_extension": "Bynommer",
+      "website": "Webwerf",
+      "client_type": "Kliënttipe",
+      "is_inactive": "Is onaktief",
+      "notes": "Notas",
+      "client_since": "Kliënt sedert",
+      "tags": "Etikette",
+      "location_name": "Liggingsnaam",
+      "address_line1": "Adresreël 1",
+      "address_line2": "Adresreël 2",
+      "city": "Stad",
+      "state_province": "Staat/provinsie",
+      "postal_code": "Poskode",
+      "country": "Land"
+    }
   },
   "clientsList": {
     "name": "Naam",
@@ -1226,7 +1314,6 @@
     "startDate": "Begindatum",
     "endDate": "Einddatum",
     "ongoing": "Deurlopend",
-    "cancel": "Kanselleer",
     "title": "Kies ’n kontrakreël"
   },
   "contractLines": {
@@ -1314,7 +1401,6 @@
     "reverseChargeApplicable": "Pas omgekeerde heffing toe",
     "reverseChargeHelp": "By omgekeerde heffing is die koper vir die belasting aanspreeklik. Dit kom dikwels voor by B2B-transaksies oor landsgrense heen.",
     "noSettings": "Geen belastinginstellings vir hierdie kliënt gevind nie.",
-    "save": "Stoor",
     "saveSuccess": "Belastinginstellings suksesvol bygewerk",
     "defaultCreatedSuccess": "Verstekbelastinginstellings suksesvol geskep",
     "taxExemptSuccess": "Belastingvrystellingstatus suksesvol bygewerk",
@@ -1329,8 +1415,6 @@
     "fetchError": "’n Fout het voorgekom toe die belastinginstellings verkry is.",
     "reverseCharge": "Pas omgekeerde heffing toe",
     "reverseChargeTooltip": "By omgekeerde heffing is die koper vir die belasting aanspreeklik. Dit kom dikwels voor by B2B-transaksies oor landsgrense heen.",
-    "saveTaxSettings": "Stoor",
-    "saving": "Stoor tans...",
     "taxCalculationDescription": "Stel in hoe belasting vir hierdie kliënt bereken word.",
     "taxCalculationSettings": "Belastingberekening",
     "taxExemptDescription": "Merk hierdie kliënt as vrygestel van belasting. U kan ook ’n sertifikaatnommer stoor.",
@@ -1345,7 +1429,6 @@
     "title": "Notas",
     "initialNote": "Aanvanklike nota",
     "lastUpdated": "Laas bygewerk: {{value}}",
-    "save": "Stoor",
     "retry": "Probeer weer",
     "loadError": "Notas kon nie gelaai word nie",
     "unknownError": "Onbekende fout",
@@ -1368,7 +1451,23 @@
     "disabled": "Outomatiese betaling gedeaktiveer",
     "linkCopied": "Skakel vir kaartopstelling gekopieer",
     "recentAttempts": "Onlangse pogings",
-    "noAttempts": "Nog geen pogings nie"
+    "noAttempts": "Nog geen pogings nie",
+    "setupLinkFailed": "Kon nie die opstellingskakel skep nie",
+    "source": {
+      "clientPortal": "Kliënteportaal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Geskeduleer",
+      "processing": "Verwerk tans",
+      "succeeded": "Geslaag",
+      "failed": "Misluk",
+      "requiresAction": "Aksie vereis",
+      "cancelled": "Gekanselleer"
+    },
+    "cardStatus": {
+      "active": "Aktief"
+    }
   },
   "actions": {
     "cancel": "Kanselleer",
@@ -1488,7 +1587,6 @@
   },
   "status": {
     "error": "Fout",
-    "saving": "Stoor tans...",
     "success": "Sukses"
   },
   "notes": {
@@ -1579,6 +1677,8 @@
       "rangeTooLong": "Interaksies mag nie langer as 24 uur duur nie.",
       "reflectionLabel": "Voeg interaksie vinnig by",
       "validationIntro": "Stel die volgende foute reg:",
+      "typeRequired": "Kies ’n interaksietipe.",
+      "titleRequired": "’n Titel word vereis.",
       "loadingEditor": "Laai tans die redigeerder...",
       "dialog": {
         "createTitle": "Voeg nuwe interaksie by",
@@ -1684,6 +1784,7 @@
         "status": "Status"
       },
       "empty": "Geen interaksies stem met hierdie filters ooreen nie.",
+      "incompleteEmpty": "Nog interaksies bly oor om te deursoek.",
       "loading": "Laai tans interaksies…",
       "openClient": "Maak kliënt {{name}} oop",
       "openContact": "Maak kontakpersoon {{name}} oop",
@@ -1704,12 +1805,15 @@
       "statusesLoadFailed": "Die interaksiestatusse kon nie gelaai word nie. Probeer weer."
     },
     "callArtifacts": {
-      "sectionTitle": "Opname en transkripsie van oproep",
+      "sectionTitle": "Oproepklank en transkripsies",
       "viewTranscript": "Bekyk transkripsie",
       "downloadRecording": "Laai opname af",
       "transcriptTitle": "Transkripsie van oproep",
       "loading": "Laai tans transkripsie…",
-      "loadFailed": "Die transkripsie kon nie gelaai word nie."
+      "loadFailed": "Die transkripsie kon nie gelaai word nie.",
+      "voicemail": "Stemboodskap",
+      "downloadVoicemail": "Laai stemboodskap af",
+      "withheld": "Hierdie oproep het opnames of transkripsies, maar dit was met ’n ander kliënt as dié van hierdie interaksie. Stel die interaksie terug na die oorspronklike kliënt om dit te sien."
     },
     "details": {
       "title": "Interaksiebesonderhede",
@@ -1742,10 +1846,6 @@
           "label": "Skrap interaksie",
           "helper": "Skrap hierdie interaksie permanent"
         },
-        "back": {
-          "label": "Terug",
-          "helper": "Gaan terug na die vorige aansig"
-        },
         "addTicket": {
           "label": "Voeg ondersteuningskaartjie by",
           "helper": "Skep ’n nuwe ondersteuningskaartjie vir hierdie interaksie"
@@ -1755,6 +1855,16 @@
           "helper": "Voeg ’n tydinskrywing vir hierdie interaksie by"
         }
       }
+    },
+    "callJournal": {
+      "unknownNumber": "Onbekende nommer",
+      "inbound": "Inkomende oproep van {{number}}",
+      "outbound": "Uitgaande oproep na {{number}}",
+      "missed": "Gemiste oproep van {{number}}",
+      "voicemailTitle": "Stemboodskap van {{number}}",
+      "from": "Van",
+      "to": "Aan",
+      "duration": "Duur"
     }
   },
   "clientDrawer": {
@@ -1964,7 +2074,35 @@
     "cardExpiry": ", verval {{month}}/{{year}}",
     "legacyPaymentTerms": "“{{value}}” is nie ’n erkende betalingsvoorwaarde nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
     "cardOnFile": "{{type}} wat op {{last4}} eindig{{expiry}}",
-    "tenantDefaultValue": "Huurderverstek: {{value}}"
+    "tenantDefaultValue": "Huurderverstek: {{value}}",
+    "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
+    "noInvoiceCopies": "Moenie afskrifte vir hierdie profiel stuur nie",
+    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Stuur fakture ook aan",
+    "help": "Hierdie mense kry ’n afskrif van elke faktuur-e-pos en betalingskwitansie. Die faktuur bly gerig aan die kontakpersoon vir rekeningadministrasie.",
+    "remove": "Verwyder {{name}}",
+    "contact": "Kontakpersoon",
+    "selectContact": "Kies ’n kontakpersoon",
+    "primaryEmail": "Primêre e-posadres: {{email}}",
+    "noPrimaryEmail": "Primêre e-posadres (nog geen)",
+    "name": "Naam (opsioneel)",
+    "email": "E-pos",
+    "add": "Voeg by lys",
+    "addContact": "Voeg kontakpersoon by",
+    "addAddress": "Voeg adres by",
+    "full": "Die lys is vol: dit kan {{limit}} mense bevat.",
+    "duplicate": "{{email}} is reeds in die lys.",
+    "invalidEmail": "Voer ’n geldige e-posadres in.",
+    "chooseContact": "Kies ’n kontakpersoon.",
+    "skipped": {
+      "inactiveContact": "Nie gestuur nie: die kontakpersoon is onaktief",
+      "addressRemoved": "Nie gestuur nie: die kontakpersoon het nie meer hierdie adres nie",
+      "contactNotOnClient": "Nie gestuur nie: die kontakpersoon behoort nie meer aan hierdie kliënt nie",
+      "duplicate": "Nie twee keer gestuur nie: hierdie adres is reeds in die lys",
+      "invalidEmail": "Nie gestuur nie: geen geldige e-posadres nie"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Waarskuwings oor vooruitbetaalde saldo’s",
@@ -1995,7 +2133,6 @@
     "replenishmentMinutesError": "Voer ’n positiewe heelgetal vir die aantal minute in.",
     "replenishmentHorizon": "Slaan aanvullings oor as die kontrak binne hierdie aantal dae eindig",
     "replenishmentHorizonError": "Voer ’n aantal dae van 0 tot 3 650 in.",
-    "save": "Stoor",
     "saveSuccess": "Instellings vir waarskuwings oor vooruitbetaalde saldo’s gestoor",
     "saveError": "Die instellings vir waarskuwings oor vooruitbetaalde saldo’s kon nie gestoor word nie.",
     "loadError": "Die instellings vir waarskuwings oor vooruitbetaalde saldo’s kon nie gelaai word nie.",
@@ -2119,6 +2256,7 @@
       "otherClient": "Daardie faktureringsprofiel behoort aan ’n ander kliënt.",
       "archived": "Daardie faktureringsprofiel is geargiveer.",
       "selectionNotThisClient": "Een van die gekose faktureringsprofiele behoort nie aan hierdie kliënt nie.",
+      "ignoredPaymentTerm": "Onbekende betalingsvoorwaarde “{{value}}” is geïgnoreer.",
       "invalidPaymentTerms": "Kies een van die gelyste betalingsvoorwaardes.",
       "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes."
     },
@@ -2139,6 +2277,39 @@
     "profileContacts": {
       "duplicateManager": "’n Faktureringsprofiel kan net een bestuurder hê.",
       "notThisClient": "Een van die gekose kontakpersone behoort nie aan die kliënt van hierdie faktureringsprofiel nie."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "’n Lys kan hoogstens {{limit}} mense bevat.",
+      "invalidRecipient": "Elke ontvanger het óf ’n kontakpersoon óf ’n e-posadres nodig.",
+      "invalidEmail": "“{{email}}” is nie ’n geldige e-posadres nie.",
+      "contactNotOnClient": "Een van die gekose kontakpersone behoort nie aan hierdie kliënt nie. Verfris die bladsy en probeer weer.",
+      "addressNotOnContact": "“{{email}}” is nie meer een van {{name}} se e-posadresse nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "“{{email}}” is reeds in die lys.",
+      "noCopiesWithRecipients": "Afskrifte kan nie afgeskakel word terwyl daar mense in die lys is nie."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is nie vir hierdie rekening geaktiveer nie.",
+      "readPermissionDenied": "Toegang geweier. U kan nie die AlgaPay-instellings vir outomatiese betaling lees nie.",
+      "managePermissionDenied": "Toegang geweier. U kan nie die AlgaPay-instellings vir outomatiese betaling bestuur nie.",
+      "invalidInput": "Die versoek is ongeldig.",
+      "invalidPolicy": "Die AlgaPay-instellings vir outomatiese betaling is ongeldig.",
+      "remote": "AlgaPay kon nie die versoek voltooi nie. Probeer asseblief weer.",
+      "failed": "Die AlgaPay-aksie vir die faktureringsprofiel het misluk.",
+      "notConfigured": "AlgaPay is nie vir hierdie installasie opgestel nie.",
+      "profileNotFound": "Die faktureringsprofiel is nie gevind nie.",
+      "directMandateActive": "Hierdie faktureringsprofiel het ’n aktiewe direkte mandaat vir outomatiese betaling.",
+      "connectionNotReady": "Die AlgaPay-verbinding is nie gereed nie.",
+      "connectionOtherInstallation": "Die AlgaPay-verbinding behoort aan ’n ander installasie. Voltooi die gemagtigde installasie-oordrag voordat u voortgaan.",
+      "connectionNeedsRepair": "Die AlgaPay-verbinding se momentopname moet herstel word voordat betalersessies begin kan word.",
+      "noPaymentMethods": "Geen aanlyn betaalmetodes is vir hierdie AlgaPay-verbinding geaktiveer nie.",
+      "autopayNotEnabled": "Outomatiese betaling deur AlgaPay is nie vir hierdie verbinding geaktiveer nie.",
+      "customerWriteMissing": "Die AlgaPay-verbinding het nie die vereiste skryftoestemming vir kliënte nie.",
+      "credentialsUnavailable": "Die AlgaPay-verbinding se aanmeldbewyse is nie beskikbaar nie.",
+      "credentialsUnreadable": "Die AlgaPay-verbinding se aanmeldbewyse kon nie gelees word nie.",
+      "connectionStaleWriter": "Die AlgaPay-verbinding is geblokkeer omdat hierdie installasie nie meer daarheen mag skryf nie. Voltooi die gemagtigde oordrag voordat u voortgaan.",
+      "connectionRevoked": "Die AlgaPay-verbinding is herroep.",
+      "invalidSessionUrl": "AlgaPay het ’n ongeldige URL vir die betaler se gehuisveste sessie teruggestuur.",
+      "authorizationMissing": "Daar is geen AlgaPay-magtiging vir hierdie faktureringsprofiel nie."
     }
   },
   "mergeClients": {
@@ -2198,7 +2369,8 @@
     "primaryLocation": "Primêr",
     "targetAlsoHas": "{{client}} het ook “{{location}}”",
     "useIt": "Gebruik dié ligging",
-    "contactLocationSummary": "Skakels tussen kontakpersone en liggings: {{count}}. Daarvan herlei: {{repointed}}."
+    "contactLocationSummary": "Skakels tussen kontakpersone en liggings: {{count}}. Daarvan herlei: {{repointed}}.",
+    "callRecords": "Oproeprekords"
   },
   "billingProfileContacts": {
     "title": "Profiel se kontakpersone",
@@ -2232,5 +2404,76 @@
     "loadError": "Die sagteware-inventaris kon nie gelaai word nie.",
     "moreAssets": "en nog {{count}} (die eerste {{limit}} volgens naam word gewys)",
     "searchPlaceholder": "Soek sagteware..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Voorafkennisgewing moet tussen 0 en 30 dae wees.",
+    "linkCopied": "AlgaPay-gehuisveste opstellingskakel gekopieer",
+    "policySaved": "AlgaPay-beleid vir outomatiese betaling gestoor",
+    "revoked": "AlgaPay-toestemming vir outomatiese betaling herroep",
+    "title": "AlgaPay-gestoorde metodes en outomatiese betaling · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopieer gehuisveste opstellingskakel",
+      "revokeConsent": "Herroep toestemming",
+      "savePolicy": "Stoor beleid"
+    },
+    "controls": {
+      "cap": "Goedkeuringsperk (opsioneel)",
+      "noticeDays": "Voorafkennisgewing (dae)",
+      "timing": "Heffingstydsberekening"
+    },
+    "fields": {
+      "cap": "Goedkeuringsperk",
+      "method": "Gestoorde metode",
+      "nextAttempt": "Volgende poging",
+      "noAttempt": "Geen geskeduleer nie",
+      "noCap": "Geen perk",
+      "noMethod": "Geen gestoor nie",
+      "schedule": "Skedule en kennisgewing"
+    },
+    "revokeDialog": {
+      "body": "Die herroeping van toestemming vir outomatiese betaling vir {{profile}} stop toekomstige outomatiese debiete onmiddellik.",
+      "title": "Herroep AlgaPay-toestemming vir outomatiese betaling"
+    },
+    "setupDialog": {
+      "body": "Deel hierdie herroepbare AlgaPay-gehuisveste skakel sodat u kliënt gestoorde metodes kan bestuur en outomatiese betaling kan magtig.",
+      "open": "Maak skakel oop",
+      "title": "AlgaPay-gehuisveste opstellingskakel"
+    },
+    "status": {
+      "active": "Aktief",
+      "none": "Nie ingeskryf nie",
+      "pending": "Wag op magtiging",
+      "revoked": "Herroep"
+    },
+    "timing": {
+      "dueDate": "Op vervaldatum",
+      "dueDateSummary": "Op vervaldatum ({{days}} d. kennisgewing)",
+      "finalization": "Met finalisering",
+      "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
+    }
+  },
+  "marketplaceAllocations": {
+    "title": "Intekeninge en gedeelde poel-toekennings",
+    "description": "Kliënt-spesifieke lisensietoekennings en direkte intekeninge. Onopgeloste poel-oorblyfsels bly op poelvlak en word nooit aan 'n kliënt toegeskryf nie.",
+    "loading": "Laai kliënt-intekeninge en -toekennings...",
+    "sharedPoolsHeading": "Gedeelde poel-toekennings",
+    "subscriptionsHeading": "Toegeskrewe intekeninge",
+    "noPoolAllocations": "Geen gedeelde poel-toekennings word aan hierdie kliënt toegeskryf nie.",
+    "noSubscriptions": "Geen direkte verskaffer-intekeninge is aan hierdie kliënt gekoppel nie.",
+    "attributed": "Toegeskryf",
+    "ongoing": "Deurlopend",
+    "columns": {
+      "product": "Produk",
+      "pool": "Gedeelde poel",
+      "quantity": "Toegeskrewe hoeveelheid",
+      "window": "Geldige tydvenster",
+      "source": "Toeskrywingsbron",
+      "status": "Status",
+      "subscription": "Intekening",
+      "provider": "Verskaffer",
+      "term": "Termyn"
+    },
+    "heldConflictsBadge": "{{count}} teruggehoue konflik(te) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} toewysingskonflik(te) waarby hierdie kliënt betrokke is, word tans teruggehou hangende identiteitsopklaring en word van outomatiese toeskrywing uitgesluit."
   }
 }

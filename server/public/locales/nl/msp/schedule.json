@@ -91,7 +91,9 @@
       "views": {
         "month": "Maand",
         "week": "Week",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Werkweek"
       }
     },
     "event": {
@@ -198,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Terug naar lijst",
       "title": "Details aanvragen",
       "section": {
         "requestInformation": "Vraag informatie aan"
@@ -413,15 +414,15 @@
       },
       "actions": {
         "save": "Bewaar gebruikersuren",
-        "retry": "Opnieuw proberen",
-        "saving": "Opslaan..."
+        "retry": "Opnieuw proberen"
       },
       "feedback": {
         "selectUserError": "Selecteer een gebruiker",
         "saveSuccess": "Gebruikersuren opgeslagen",
         "saveError": "Kan gebruikersuren niet opslaan",
         "deleteSuccess": "Beschikbaarheid van gebruiker verwijderd",
-        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen"
+        "deleteError": "Kan beschikbaarheid van gebruiker niet verwijderen",
+        "loadError": "Kan gebruikersuren niet laden"
       },
       "deleteDialog": {
         "title": "Beschikbaarheid van gebruiker verwijderen",
@@ -442,7 +443,7 @@
     },
     "serviceRules": {
       "serviceSelect": {
-        "label": "Selecteer Service om te configureren",
+        "label": "Selecteer service om te configureren",
         "placeholder": "Selecteer een service om te configureren"
       },
       "editor": {
@@ -511,7 +512,7 @@
       "form": {
         "title": "Uitzondering toevoegen",
         "date": {
-          "label": "Selecteer Datum"
+          "label": "Selecteer datum"
         },
         "user": {
           "label": "Gebruiker (optioneel - laat leeg voor het hele bedrijf)",
@@ -574,8 +575,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Opslaan",
-        "saving": "Opslaan...",
         "verify": "Verifiëren",
         "verifying": "Verifiëren...",
         "openRunbook": "Setup-runbook openen"
@@ -641,7 +640,6 @@
     "actions": {
       "cancel": "Annuleren",
       "close": "Sluiten",
-      "save": "Opslaan",
       "delete": "Invoer verwijderen"
     },
     "workItem": {
@@ -842,9 +840,7 @@
       "description": "Vrij/bezet toont alleen wanneer u bezet bent. Details bekijken toont uw items, behalve privé-items. Bewerken laat hen ook items voor u toevoegen en wijzigen."
     },
     "actions": {
-      "cancel": "Annuleren",
-      "saving": "Opslaan...",
-      "save": "Opslaan"
+      "cancel": "Annuleren"
     },
     "settings": {
       "title": "Agenda delen",

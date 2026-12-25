@@ -12,6 +12,8 @@ import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice
 import { toCalendarDisplayDate } from '@alga-psa/core';
 
 interface ContractHeaderProps {
+  /** The back control of the page, first in the title row. */
+  back?: React.ReactNode;
   contract: IContract;
   summary?: IContractSummary | null;
   liveStatus?: ClientContractDerivedStatus;
@@ -48,6 +50,7 @@ const formatNumber = (locale: string, value?: number, emptyLabel: string = '—'
 };
 
 const ContractHeader: React.FC<ContractHeaderProps> = ({
+  back,
   contract,
   summary,
   liveStatus,
@@ -67,7 +70,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
   // A client cycle is read from the cycle namespace: it has spellings
   // (bi-weekly, semi-annually) the line-frequency enum does not carry.
   const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
-  const emptyLabel = t('common.notAvailable', { defaultValue: '—' });
+  const emptyLabel = t('common.notAvailable', { defaultValue: '-' });
   const status = liveStatus ?? contract.status;
   const billedFrequencyLabel = billedCadenceMixed
     ? t('contractHeader.values.mixedFrequency', { defaultValue: 'Mixed' })
@@ -80,7 +83,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
           : emptyLabel;
   const stats: SummaryStat[] = [
     {
-      label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      label: t('contractHeader.labels.billingFrequency', { defaultValue: 'Billing frequency' }),
       value: billedFrequencyLabel,
       icon: Calendar,
     },
@@ -90,12 +93,12 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
       icon: Coins,
     },
     {
-      label: t('contractHeader.labels.contractLines', { defaultValue: 'Contract Lines' }),
+      label: t('contractHeader.labels.contractLines', { defaultValue: 'Contract lines' }),
       value: summary ? formatNumber(locale, summary.contractLineCount, emptyLabel) : emptyLabel,
       icon: Layers3,
     },
     {
-      label: t('contractHeader.labels.startDate', { defaultValue: 'Start Date' }),
+      label: t('contractHeader.labels.startDate', { defaultValue: 'Start date' }),
       value: summary?.earliestStartDate
         ? formatCalendarDate(summary.earliestStartDate, emptyLabel)
         : summary
@@ -104,7 +107,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
       icon: Calendar,
     },
     {
-      label: t('contractHeader.labels.endDate', { defaultValue: 'End Date' }),
+      label: t('contractHeader.labels.endDate', { defaultValue: 'End date' }),
       value: summary
         ? summary.latestEndDate
           ? formatCalendarDate(summary.latestEndDate, emptyLabel)
@@ -115,7 +118,7 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
       icon: CalendarClock,
     },
     {
-      label: t('contractHeader.labels.lastUpdated', { defaultValue: 'Last Updated' }),
+      label: t('contractHeader.labels.lastUpdated', { defaultValue: 'Last updated' }),
       value: contract.updated_at ? formatDate(contract.updated_at, { dateStyle: 'medium' }) : emptyLabel,
       icon: CalendarClock,
     },
@@ -126,35 +129,38 @@ const ContractHeader: React.FC<ContractHeaderProps> = ({
   return (
     <div className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-card p-4 card-elevated">
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold text-foreground">{contract.contract_name}</h1>
-          <Badge variant={
-            status === 'active' ? 'success' :
-            status === 'scheduled' ? 'info' :
-            status === 'terminated' ? 'warning' :
-            status === 'expired' ? 'error' :
-            'default-muted'
-          }>
-            {status === 'active'
-              ? t('contractHeader.status.active', { defaultValue: 'Active' })
-              : status === 'scheduled'
-                ? t('contractHeader.status.scheduled', { defaultValue: 'Scheduled' })
-              : status === 'terminated'
-                ? t('contractHeader.status.terminated', { defaultValue: 'Terminated' })
-                : status === 'expired'
-                  ? t('contractHeader.status.expired', { defaultValue: 'Expired' })
-                  : t('contractHeader.status.draft', { defaultValue: 'Draft' })}
-          </Badge>
-          {contract.is_template !== false && (
-            <Badge variant="info">
-              {t('contractHeader.badges.template', { defaultValue: 'Template' })}
+        <div className="flex items-start gap-3">
+          {back}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-foreground">{contract.contract_name}</h1>
+            <Badge variant={
+              status === 'active' ? 'success' :
+              status === 'scheduled' ? 'info' :
+              status === 'terminated' ? 'warning' :
+              status === 'expired' ? 'error' :
+              'default-muted'
+            }>
+              {status === 'active'
+                ? t('contractHeader.status.active', { defaultValue: 'Active' })
+                : status === 'scheduled'
+                  ? t('contractHeader.status.scheduled', { defaultValue: 'Scheduled' })
+                : status === 'terminated'
+                  ? t('contractHeader.status.terminated', { defaultValue: 'Terminated' })
+                  : status === 'expired'
+                    ? t('contractHeader.status.expired', { defaultValue: 'Expired' })
+                    : t('contractHeader.status.draft', { defaultValue: 'Draft' })}
             </Badge>
-          )}
-          {contract.is_template === false && contract.owner_client_id && (
-            <Badge variant="default-muted">
-              {t('contractHeader.badges.clientOwned', { defaultValue: 'Client-owned' })}
-            </Badge>
-          )}
+            {contract.is_template !== false && (
+              <Badge variant="info">
+                {t('contractHeader.badges.template', { defaultValue: 'Template' })}
+              </Badge>
+            )}
+            {contract.is_template === false && contract.owner_client_id && (
+              <Badge variant="default-muted">
+                {t('contractHeader.badges.clientOwned', { defaultValue: 'Client-owned' })}
+              </Badge>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

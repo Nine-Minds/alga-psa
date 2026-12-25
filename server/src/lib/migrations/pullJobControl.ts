@@ -17,12 +17,13 @@ import logger from '@alga-psa/core/logger';
 import { PullOptionUnsupported, normalizePullOptions, requirePuller } from '@alga-psa/migration-sources';
 import { MspManagerUploadError } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import { MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
-import { isPullOverLimit } from '@alga-psa/jobs/lib/migrations/pullReview';
+import { unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
+import { isPullOverLimit, matchesReviewedFeeds } from '@alga-psa/jobs/lib/migrations/pullReview';
 import { pullResumeIsIntact, storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { markConnectionUsed } from './sourceConnections';
-import type { MigrationPullOptionsRecord, MigrationPullProgress } from './types';
+import { parsePullOptionsRecord, type MigrationPullOptionsRecord, type MigrationPullProgress } from './types';
 
 export type MigrationPullAction = 'recount' | 'start' | 'cancel' | 'retry';
 
@@ -65,22 +66,19 @@ function parseProgress(raw: unknown): MigrationPullProgress | null {
   return value as MigrationPullProgress;
 }
 
-function parseOptions(raw: unknown): MigrationPullOptionsRecord {
-  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return { since: null, excludeBoards: [] };
-  const options = value as { since?: unknown; excludeBoards?: unknown };
-  return {
-    since: typeof options.since === 'string' ? options.since : null,
-    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
-  };
-}
-
 /** The options as a request may carry them, checked against the puller. */
-export function requestedPullOptions(sourceType: string, raw: unknown): MigrationPullOptionsRecord {
+export function requestedPullOptions(
+  sourceType: string,
+  raw: unknown,
+  stored?: MigrationPullOptionsRecord | null,
+): MigrationPullOptionsRecord {
   const puller = requirePuller(sourceType);
-  const asked = raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? raw as { since?: unknown; excludeBoards?: unknown }
-    : {};
+  // Partial edits retain the reviewed selection. Explicit null dates and
+  // empty lists still clear filters, as sent by the review form.
+  const asked: { since?: unknown; excludeBoards?: unknown; excludeRecordTypes?: unknown } = {
+    ...stored,
+    ...(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}),
+  };
   if (asked.since !== undefined && asked.since !== null && typeof asked.since !== 'string') {
     throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
   }
@@ -92,14 +90,20 @@ export function requestedPullOptions(sourceType: string, raw: unknown): Migratio
     const normalized = normalizePullOptions(puller.options, {
       since: typeof asked.since === 'string' && asked.since.length > 0 ? asked.since : null,
       excludeBoards: boards as string[],
+      excludeRecordTypes: asked.excludeRecordTypes as string[] | undefined,
     });
-    return { since: normalized.since ?? null, excludeBoards: [...(normalized.excludeBoards ?? [])] };
+    return {
+      since: normalized.since ?? null,
+      excludeBoards: [...(normalized.excludeBoards ?? [])],
+      excludeRecordTypes: [...(normalized.excludeRecordTypes ?? [])],
+    };
   } catch (error) {
-    if (error instanceof PullOptionUnsupported) throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+    if (error instanceof PullOptionUnsupported) throw new MspManagerUploadError(error.code);
     throw error;
   }
 }
 
+/** Every caller has moved the row with `unlessHeld`: a held tenant's runner skips the job. */
 async function schedulePull(
   tenant: string,
   userId: string,
@@ -133,17 +137,24 @@ export async function recountPull(
   if (job.state !== 'pull_review' && job.state !== 'connecting') {
     throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   }
-  const requested = requestedPullOptions(String(job.source_type), options);
-  const updated = await tenantDb(knex, tenant).table('migration_jobs')
-    .where({ migration_job_id: migrationJobId })
+  const requested = requestedPullOptions(String(job.source_type), options, parsePullOptionsRecord(job.pull_options));
+  const progress = parseProgress(job.pull_progress);
+  const updated = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, pull_options: job.pull_options })
     .whereIn('state', ['pull_review', 'connecting'])
     .update({
       state: 'connecting',
       pull_options: JSON.stringify(requested),
+      // Revoke the running check before scheduling its replacement. Preserve
+      // the last known source counts for feeds that cannot be counted alone.
+      pull_progress: JSON.stringify({
+        phase: 'connecting', feeds: progress?.feeds ?? [], attemptId: null,
+        trustServerCertificate: progress?.trustServerCertificate,
+      }),
       failure_code: null,
       error: null,
       updated_at: knex.fn.now(),
-    });
+    }));
   if (!updated) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   await schedulePull(tenant, userId, migrationJobId, 'check');
   return { state: 'connecting' };
@@ -167,16 +178,22 @@ export async function startPull(
   // The options may have been edited since the last count; if they differ, the
   // counts on screen are not the counts for this selection, so it is recounted
   // rather than started against stale numbers.
-  const stored = parseOptions(job.pull_options);
-  const requested = options === undefined ? stored : requestedPullOptions(String(job.source_type), options);
-  if (requested.since !== stored.since
+  const stored = parsePullOptionsRecord(job.pull_options) ?? { since: null, excludeBoards: [], excludeRecordTypes: [] };
+  const requested = options === undefined ? stored : requestedPullOptions(String(job.source_type), options, stored);
+  if (!matchesReviewedFeeds(progress, requirePuller(String(job.source_type)).feeds)
+    || requested.since !== stored.since
+    || requested.excludeRecordTypes.join(',') !== stored.excludeRecordTypes.join(',')
     || requested.excludeBoards.join(',') !== stored.excludeBoards.join(',')) {
-    return recountPull(knex, tenant, userId, migrationJobId, requested);
+    return recountPull(knex, tenant, userId, migrationJobId, options);
   }
   if (isPullOverLimit(progress)) throw new MspManagerUploadError('AMP_PULL_OVER_LIMIT');
 
-  const updated = await tenantDb(knex, tenant).table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, state: 'pull_review' })
+  const updated = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs')
+    // Another recount can finish between reading the limits and this write.
+    .where({
+      migration_job_id: migrationJobId, state: 'pull_review',
+      pull_options: job.pull_options, pull_progress: job.pull_progress,
+    })
     .update({
       state: 'pulling',
       pull_progress: JSON.stringify({
@@ -191,7 +208,7 @@ export async function startPull(
       failure_code: null,
       error: null,
       updated_at: knex.fn.now(),
-    });
+    }));
   if (!updated) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   await markConnectionUsed(knex, tenant, job.source_connection_id!);
   await schedulePull(tenant, userId, migrationJobId, 'pull');
@@ -253,9 +270,10 @@ export async function retryPull(
   // leaves — would resume inside feeds whose bytes are gone and import a
   // fraction of the source without saying so, so that job starts from the
   // check instead.
-  const resumable = pullResumeIsIntact(progress);
+  const resumable = pullResumeIsIntact(progress)
+    && matchesReviewedFeeds(progress, requirePuller(String(job.source_type)).feeds);
   const state = resumable ? 'pulling' : 'connecting';
-  const updated = await tenantDb(knex, tenant).table('migration_jobs')
+  const updated = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs')
     .where({ migration_job_id: migrationJobId })
     .whereIn('state', ['failed', 'cancelled'])
     .update({
@@ -275,10 +293,15 @@ export async function retryPull(
         // A resume that is not intact is not a resume: the row stops claiming
         // it, and the attempt's own sweep removes whatever objects are left
         // over, because the row no longer names them.
-        ...(resumable ? {} : { checkpoint: null, storedParts: [] }),
+        ...(resumable ? {} : {
+          checkpoint: null,
+          storedParts: [],
+          // An excluded feed may have a known count that the source cannot refresh.
+          feeds: progress?.feeds?.filter(feed => feed.state === 'excluded') ?? [],
+        }),
       }),
       updated_at: knex.fn.now(),
-    });
+    }));
   if (!updated) throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   await schedulePull(tenant, userId, migrationJobId, resumable ? 'pull' : 'check');
   logger.info('[migrations] pull retried', { tenant, migrationJobId, resumable });

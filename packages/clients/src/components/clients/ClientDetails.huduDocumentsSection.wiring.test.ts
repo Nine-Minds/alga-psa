@@ -9,7 +9,7 @@ const clientDetailsSource = readFileSync(
 describe('ClientDetails Hudu documents section wiring', () => {
   it('T238: the Hudu Documentation section renders in the documents tab only behind huduClientTab.visible', () => {
     expect(clientDetailsSource).toContain(
-      "import HuduClientDocumentsSection from './HuduClientDocumentsSection';"
+      "const HuduClientDocumentsSection = dynamic(() => import('./HuduClientDocumentsSection'), { loading: TabFallback });"
     );
     // Same gate as the Hudu tab (F229) — no separate probe.
     expect(clientDetailsSource).toContain(

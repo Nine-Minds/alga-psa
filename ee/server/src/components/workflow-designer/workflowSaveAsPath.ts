@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 const SCOPED_SAVE_AS_PREFIXES = ['payload.', 'vars.', 'meta.', 'error.', '/'] as const;
 const RESERVED_BARE_SAVE_AS_NAMES = new Set(['payload', 'vars', 'meta', 'error', 'env', 'secrets', 'item', '$index']);
 const SAFE_DOT_PATH_SEGMENT_PATTERN = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
@@ -30,14 +32,14 @@ export const getWorkflowSaveAsRoot = (saveAs: string | undefined | null): string
   return root || null;
 };
 
-export const validateWorkflowSaveAsPathShape = (saveAs: string | undefined | null): WorkflowSaveAsValidation => {
+export const validateWorkflowSaveAsPathShape = (saveAs: string | undefined | null, t: TFunction): WorkflowSaveAsValidation => {
   const trimmed = saveAs?.trim() ?? '';
   if (!trimmed) return null;
 
   if (RESERVED_BARE_SAVE_AS_NAMES.has(trimmed)) {
     return {
       type: 'error',
-      message: `"${trimmed}" is a reserved variable name`,
+      message: t('stepSaveOutput.validation.reservedName', { defaultValue: '"{{name}}" is a reserved variable name', name: trimmed }),
     };
   }
 
@@ -45,7 +47,7 @@ export const validateWorkflowSaveAsPathShape = (saveAs: string | undefined | nul
     if (trimmed === '/') {
       return {
         type: 'error',
-        message: 'JSON pointer save paths must target a payload field',
+        message: t('stepSaveOutput.validation.pointerField', { defaultValue: 'JSON pointer save paths must target a payload field' }),
       };
     }
     return null;
@@ -56,14 +58,14 @@ export const validateWorkflowSaveAsPathShape = (saveAs: string | undefined | nul
   if (!root || !['payload', 'vars', 'meta', 'error'].includes(root) || segments.length === 0) {
     return {
       type: 'error',
-      message: 'Save output path must be a variable name or a scoped path such as payload.result',
+      message: t('stepSaveOutput.validation.pathShape', { defaultValue: 'Save output path must be a variable name or a scoped path such as payload.result' }),
     };
   }
 
   if (segments.some((segment) => !SAFE_DOT_PATH_SEGMENT_PATTERN.test(segment))) {
     return {
       type: 'warning',
-      message: 'Path segments should start with a letter and contain only letters, numbers, and underscores',
+      message: t('stepSaveOutput.validation.segmentNames', { defaultValue: 'Path segments should start with a letter and contain only letters, numbers, and underscores' }),
     };
   }
 

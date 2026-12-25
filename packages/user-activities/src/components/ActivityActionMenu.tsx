@@ -23,6 +23,7 @@ import {
   submitTaskForm
 } from "@alga-psa/user-activities/actions";
 import { markAsReadAction } from "@alga-psa/notifications/actions";
+import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ActivityActionMenuProps {
@@ -114,8 +115,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
         onActionComplete();
       }
     } catch (error) {
-      console.error(`Error handling action ${actionId}:`, error);
-      // Here you could show an error notification
+      handleError(error, t('drawer.adHoc.toggleDoneError', { defaultValue: 'Failed to update item.' }));
     }
   };
 
@@ -188,9 +188,12 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
     if (activity.type === ActivityType.WORKFLOW_TASK) {
       try {
         await crossFeature.dismissTask?.(activity.id);
-      } catch (error: any) {
+      } catch (error) {
         console.error(`Error dismissing task:`, error);
-        alert(t('drawer.menu.dismissError', { defaultValue: 'Failed to dismiss task. Please try again.' }));
+        alert(t('drawer.menu.dismissError', {
+          defaultValue: 'Failed to dismiss task: {{message}}',
+          message: error instanceof Error ? error.message : String(error),
+        }));
       }
     } else {
       console.warn('Dismiss action is only supported for workflow tasks');

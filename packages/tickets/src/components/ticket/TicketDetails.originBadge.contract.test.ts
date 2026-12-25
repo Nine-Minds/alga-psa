@@ -28,9 +28,9 @@ describe('MSP TicketDetails origin badge contract', () => {
     expect(getTicketOrigin({ ticket_origin: 'inbound_email' })).toBe(TICKET_ORIGINS.INBOUND_EMAIL);
 
     // Origin labels moved to the `features/tickets` namespace (top-level `origin.*` keys).
-    expect(source).toContain("internal: t('origin.internal', 'Created Internally')");
-    expect(source).toContain("clientPortal: t('origin.clientPortal', 'Created via Client Portal')");
-    expect(source).toContain("inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email')");
+    expect(source).toContain("internal: t('origin.internal', 'Created internally')");
+    expect(source).toContain("clientPortal: t('origin.clientPortal', 'Created via client portal')");
+    expect(source).toContain("inboundEmail: t('origin.inboundEmail', 'Created via inbound email')");
   });
 
   it('T052: a structured origin link overrides the stored origin and feeds the badge tooltip', () => {

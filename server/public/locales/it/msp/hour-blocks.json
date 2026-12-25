@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Blocchi ore",
-    "description": "Blocchi di ore prepagate una tantum. Ricevono solo il tempo che nessuna linea contrattuale copre. I blocchi emessi da una linea contrattuale Blocco prepagato vengono scalati solo dal tempo di quella stessa linea.",
+    "description": "Blocchi di ore prepagate una tantum. Ricevono solo il tempo che nessuna linea contrattuale copre. I blocchi emessi da una linea contrattuale blocco prepagato vengono scalati solo dal tempo di quella stessa linea.",
     "availableBalance": "{{hours}} ore disponibili",
     "noBlocks": "Ancora nessun blocco ore. Vendi un blocco a questo cliente o concedi ore in omaggio.",
     "loadFailed": "Impossibile caricare i blocchi ore. Riprova."
@@ -16,7 +16,6 @@
     "viewDetails": "Visualizza dettagli",
     "openMenu": "Apri il menu",
     "close": "Chiudi",
-    "submit": "Salva",
     "cancel": "Annulla",
     "confirmVoid": "Annulla blocco",
     "viewInvoice": "Visualizza fattura"
@@ -31,7 +30,8 @@
     "expiration": "Scadenza",
     "source": "Origine",
     "actions": "Azioni",
-    "validFrom": "Valido dal {{date}}"
+    "validFrom": "Valido dal {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} ore"
   },
   "status": {
     "pending": "In sospeso",
@@ -132,7 +132,8 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contratto: {{contract}}",
     "remainingValue": "Valore delle ore residue: {{value}}",
-    "validFrom": "Valido dal {{date}}"
+    "validFrom": "Valido dal {{date}}",
+    "hours": "{{hours}} ore"
   },
   "expire": {
     "error": "Impossibile far scadere il blocco ore.",

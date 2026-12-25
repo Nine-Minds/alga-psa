@@ -2590,6 +2590,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "true",
       ".",
       ", ",
@@ -2603,6 +2604,7 @@
       "AI",
       "API",
       "CSV",
+      "Chat",
       "Dashboard",
       "Datto RMM",
       "Email",
@@ -2661,6 +2663,7 @@
       "Horizontal",
       "Normal",
       "Zoom",
+      "Zoom Phone",
       "Xero",
       "Xero CSV",
       "T&M",
@@ -2760,7 +2763,21 @@
       "{{devices}}; {{contacts}}.",
       "Online",
       "Action1",
-      "{{kilobytes}} KB"
+      "Salesbuildr",
+      "{{kilobytes}} KB",
+      "SHA-256",
+      "mx.example.net",
+      "{{value}} / 5",
+      "{{value}} h",
+      "SKU: {{sku}}",
+      "Pool",
+      "Link",
+      "{{count}} item",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "tenant:",
+      "logs"
     ],
     "caseInsensitive": [
       "api",

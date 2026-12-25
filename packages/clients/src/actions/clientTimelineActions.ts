@@ -303,6 +303,7 @@ async function listInvoiceCreatedEvents(
         'i.invoice_id',
         'i.invoice_number',
         'i.total_amount',
+        'i.currency_code',
         'i.status',
         'i.finalized_at',
         'i.created_at'
@@ -326,6 +327,7 @@ async function listInvoiceCreatedEvents(
       refLabel: label,
       summary: label,
       amountCents: Number(row.total_amount ?? 0),
+      currencyCode: row.currency_code,
       status: invoiceStatus(row),
     };
   });
@@ -347,6 +349,7 @@ async function listInvoiceFinalizedEvents(
         'i.invoice_id',
         'i.invoice_number',
         'i.total_amount',
+        'i.currency_code',
         'i.status',
         'i.finalized_at'
       ),
@@ -369,6 +372,7 @@ async function listInvoiceFinalizedEvents(
       refLabel: label,
       summary: label,
       amountCents: Number(row.total_amount ?? 0),
+      currencyCode: row.currency_code,
       status: invoiceStatus(row),
     };
   });

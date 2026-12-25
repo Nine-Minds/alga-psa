@@ -331,7 +331,7 @@ vi.mock('@alga-psa/core/config/deletion', () => ({
   countLiveCoManagedSeatArrangementsForClient: vi.fn(async () => 0),
 }));
 
-import { ClientMergeBlockedError, executeClientMerge, previewClientMerge } from './clientMergeEngine';
+import { ClientMergeBlockedError, applyExternalRemaps, executeClientMerge, previewClientMerge } from './clientMergeEngine';
 
 const TENANT = 'tenant-1';
 
@@ -1302,5 +1302,54 @@ describe('executeClientMerge contract handling', () => {
     expect(table('stock_locations').find((row) => row.location_id === 'loc-msp')).toMatchObject({ client_id: null });
     expect(table('stock_locations').find((row) => row.location_id === 'loc-src-site')).toMatchObject({ client_id: 'target' });
     expect(table('stock_locations').find((row) => row.location_id === 'loc-tgt-site')).toMatchObject({ client_id: 'target' });
+  });
+});
+
+describe('applyExternalRemaps with Salesbuildr placeholders', () => {
+  const REALM = 'https://acme.salesbuildr.com';
+  const mapping = (id: string, clientId: string, externalId: string, realm: string | null = REALM) => ({
+    tenant: TENANT, id, integration_type: 'salesbuildr', alga_entity_type: 'client',
+    alga_entity_id: clientId, external_entity_id: externalId, external_realm_id: realm, deleted_at: null,
+  });
+
+  it('moves a real link onto a target that only has a placeholder and drops the placeholder', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-target', 'target', 'unlinked:target'),
+    );
+
+    const preview = await previewClientMerge(fakeTrx, TENANT, { sourceClientId: 'source', targetClientId: 'target' });
+    expect(preview.externalMappings).toEqual([
+      expect.objectContaining({ mappingId: 'm-source', targetAlreadyMapped: false }),
+    ]);
+
+    const result = await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(result).toEqual({ remapped: ['m-source'], skipped: [] });
+    expect(table('tenant_external_entity_mappings')).toEqual([
+      expect.objectContaining({ id: 'm-source', alga_entity_id: 'target', external_entity_id: 'sb-company-1' }),
+    ]);
+  });
+
+  it('keeps a placeholder that belongs to another Salesbuildr account', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-other', 'target', 'unlinked:target', 'https://other.salesbuildr.com'),
+    );
+
+    await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(table('tenant_external_entity_mappings').map((row) => row.id).sort()).toEqual(['m-other', 'm-source']);
+  });
+
+  it('still refuses to overwrite a real link on the target', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-target', 'target', 'sb-company-2'),
+    );
+
+    const result = await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(result).toEqual({ remapped: [], skipped: ['m-source'] });
   });
 });

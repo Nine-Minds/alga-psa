@@ -1,14 +1,56 @@
-import { badRequest, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
+import { badRequest, conflict, dynamic, ok, parseJsonBody, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { confirmEntraMappings, type ConfirmEntraMappingInput } from '@enterprise/lib/integrations/entra/mapping/confirmMappingsService';
-import { findManagedTenantAssignmentConflicts } from '@enterprise/lib/integrations/entra/mapping/validation';
-import { createTenantKnex, runWithTenant } from '@enterprise/lib/db';
+import { entraRouteErrorMessage } from '../../_errors';
+import {
+  confirmEntraMappings,
+  type ConfirmEntraMappingInput,
+} from '@ee/lib/integrations/entra/mapping/confirmMappingsService';
+import { isEntraSharedDirectoryWritesEnabled } from '@ee/lib/integrations/entra/mapping/sharedDirectoryCapability';
+import {
+  EntraMappingValidationError,
+  findManagedTenantAssignmentConflicts,
+  isEntraMappingConflictError,
+  isEntraMappingValidationError,
+} from '@ee/lib/integrations/entra/mapping/validation';
+import { normalizeSnapshotId } from '@ee/lib/integrations/entra/snapshot/helpers';
+import { createTenantKnex, runWithTenant } from '@ee/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { getActiveEntraPartnerConnection } from '@enterprise/lib/integrations/entra/connectionRepository';
-import { getEntraProviderAdapter } from '@enterprise/lib/integrations/entra/providers';
+import { getActiveEntraPartnerConnection } from '@ee/lib/integrations/entra/connectionRepository';
+import { getEntraProviderAdapter } from '@ee/lib/integrations/entra/providers';
+import type { EntraProviderAdapter } from '@ee/lib/integrations/entra/providers/types';
 import { hasPermission } from '@alga-psa/auth/rbac';
 
 export { dynamic, runtime };
+
+function hasOwn(record: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+function readOptionalTriStateBoolean(
+  raw: Record<string, unknown>,
+  camelKey: string,
+  snakeKey: string
+): boolean | null | undefined {
+  if (hasOwn(raw, camelKey)) {
+    return raw[camelKey] as boolean | null | undefined;
+  }
+  if (hasOwn(raw, snakeKey)) {
+    return raw[snakeKey] as boolean | null | undefined;
+  }
+  return undefined;
+}
+
+function readOptionalField<T>(
+  raw: Record<string, unknown>,
+  ...keys: string[]
+): T | undefined {
+  for (const key of keys) {
+    if (hasOwn(raw, key)) {
+      return raw[key] as T;
+    }
+  }
+  return undefined;
+}
 
 export async function POST(request: Request): Promise<Response> {
   const accessGate = await requireEntraAccess('update');
@@ -24,28 +66,77 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const normalizedMappings: ConfirmEntraMappingInput[] = mappings.map((mapping) => {
-    const raw = mapping as Record<string, unknown>;
+    const raw = (mapping && typeof mapping === 'object' ? mapping : {}) as Record<string, unknown>;
+    const rawMappingId = readOptionalField<unknown>(raw, 'mappingId', 'mapping_id');
+    const rawMappingState = readOptionalField<unknown>(raw, 'mappingState', 'mapping_state');
+    const rawConfidenceScore = readOptionalField<unknown>(raw, 'confidenceScore', 'confidence_score');
+    const rawPartitionCriteria = readOptionalField<unknown>(
+      raw,
+      'partitionCriteria',
+      'partition_criteria'
+    );
+    const rawExpectedRevision = readOptionalField<unknown>(
+      raw,
+      'expectedRevision',
+      'expected_revision',
+      'revision'
+    );
+    const rawDeactivateExcluded = readOptionalTriStateBoolean(
+      raw,
+      'deactivateExcludedContacts',
+      'deactivate_excluded_contacts'
+    );
+    const rawProvisioningMode = readOptionalField<unknown>(
+      raw,
+      'clientPortalEntraProvisioningMode',
+      'client_portal_entra_provisioning_mode'
+    );
+    const rawMembershipMode = readOptionalField<unknown>(
+      raw,
+      'clientPortalEntitlementMembershipMode',
+      'client_portal_entitlement_membership_mode'
+    );
+    const rawWorkflowConfig = readOptionalField<unknown>(
+      raw,
+      'clientPortalWorkflowConfig',
+      'client_portal_workflow_config'
+    );
+
     return {
+      mappingId:
+        rawMappingId === undefined
+          ? undefined
+          : rawMappingId === null
+            ? null
+            : typeof rawMappingId === 'string'
+              ? rawMappingId
+              : String(rawMappingId),
       managedTenantId: String(raw.managedTenantId || raw.managed_tenant_id || ''),
       clientId:
         raw.clientId === null || raw.client_id === null
           ? null
           : String(raw.clientId || raw.client_id || ''),
-      mappingState: typeof raw.mappingState === 'string'
-        ? (raw.mappingState as ConfirmEntraMappingInput['mappingState'])
-        : undefined,
+      mappingState:
+        rawMappingState === undefined || rawMappingState === null
+          ? undefined
+          : (rawMappingState as ConfirmEntraMappingInput['mappingState']),
       confidenceScore:
-        typeof raw.confidenceScore === 'number'
-          ? raw.confidenceScore
-          : typeof raw.confidence_score === 'number'
-            ? raw.confidence_score
-            : null,
+        rawConfidenceScore === undefined
+          ? undefined
+          : (rawConfidenceScore as number | null),
+      partitionCriteria:
+        rawPartitionCriteria === undefined
+          ? undefined
+          : (rawPartitionCriteria as ConfirmEntraMappingInput['partitionCriteria']),
+      deactivateExcludedContacts: rawDeactivateExcluded,
+      expectedRevision:
+        rawExpectedRevision === undefined
+          ? undefined
+          : (rawExpectedRevision as number | null),
       clientPortalEntraProvisioningMode:
-        typeof raw.clientPortalEntraProvisioningMode === 'string'
-          ? (raw.clientPortalEntraProvisioningMode as ConfirmEntraMappingInput['clientPortalEntraProvisioningMode'])
-          : typeof raw.client_portal_entra_provisioning_mode === 'string'
-            ? (raw.client_portal_entra_provisioning_mode as ConfirmEntraMappingInput['clientPortalEntraProvisioningMode'])
-            : undefined,
+        rawProvisioningMode === undefined
+          ? undefined
+          : (rawProvisioningMode as ConfirmEntraMappingInput['clientPortalEntraProvisioningMode']),
       clientPortalEntitlementGroupId:
         raw.clientPortalEntitlementGroupId === null || raw.client_portal_entitlement_group_id === null
           ? null
@@ -55,11 +146,9 @@ export async function POST(request: Request): Promise<Response> {
               ? raw.client_portal_entitlement_group_id
               : undefined,
       clientPortalEntitlementMembershipMode:
-        raw.clientPortalEntitlementMembershipMode === 'transitive'
-          ? 'transitive'
-          : raw.client_portal_entitlement_membership_mode === 'transitive'
-            ? 'transitive'
-            : undefined,
+        rawMembershipMode === undefined
+          ? undefined
+          : (rawMembershipMode as ConfirmEntraMappingInput['clientPortalEntitlementMembershipMode']),
       clientPortalDefaultRoleName:
         raw.clientPortalDefaultRoleName === null || raw.client_portal_default_role_name === null
           ? null
@@ -77,19 +166,18 @@ export async function POST(request: Request): Promise<Response> {
               ? raw.client_portal_workflow_target
               : undefined,
       clientPortalWorkflowConfig:
-        raw.clientPortalWorkflowConfig === null || raw.client_portal_workflow_config === null
-          ? null
-          : raw.clientPortalWorkflowConfig && typeof raw.clientPortalWorkflowConfig === 'object' && !Array.isArray(raw.clientPortalWorkflowConfig)
-          ? (raw.clientPortalWorkflowConfig as Record<string, unknown>)
-          : raw.client_portal_workflow_config && typeof raw.client_portal_workflow_config === 'object' && !Array.isArray(raw.client_portal_workflow_config)
-            ? (raw.client_portal_workflow_config as Record<string, unknown>)
-            : undefined,
+        rawWorkflowConfig === undefined
+          ? undefined
+          : (rawWorkflowConfig as Record<string, unknown> | null),
     };
   });
 
-  const conflicts = findManagedTenantAssignmentConflicts(normalizedMappings);
-  if (conflicts.length > 0) {
-    return badRequest(conflicts[0].message);
+  const sharedDirectoryWritesEnabled = isEntraSharedDirectoryWritesEnabled();
+  if (!sharedDirectoryWritesEnabled) {
+    const conflicts = findManagedTenantAssignmentConflicts(normalizedMappings);
+    if (conflicts.length > 0) {
+      return badRequest(conflicts[0].message);
+    }
   }
 
   const invalidMappedDecision = normalizedMappings.find(
@@ -130,73 +218,115 @@ export async function POST(request: Request): Promise<Response> {
       (roleName) => !knownRoleNames.has(roleName.toLowerCase())
     );
     if (missingRoleName) {
-      return badRequest(`Client portal default role "${missingRoleName}" must be an existing client portal role.`);
+      return badRequest(
+        `Client portal default role "${missingRoleName}" must be an existing client portal role.`
+      );
     }
   }
 
-  const mappingsWithEntitlementGroup = normalizedMappings.filter(
-    (mapping) => typeof mapping.clientPortalEntitlementGroupId === 'string' && mapping.clientPortalEntitlementGroupId.trim().length > 0
-  );
-  if (mappingsWithEntitlementGroup.length > 0) {
-    const managedTenantRows = await runWithTenant(accessGate.tenantId, async () => {
-      const { knex } = await createTenantKnex();
-      const managedTenantIds = Array.from(
-        new Set(mappingsWithEntitlementGroup.map((mapping) => mapping.managedTenantId))
-      );
-      return tenantDb(knex, accessGate.tenantId).table('entra_managed_tenants')
-        .whereIn('managed_tenant_id', managedTenantIds)
-        .select(['managed_tenant_id', 'entra_tenant_id']);
-    });
+  let cachedProvider: EntraProviderAdapter | null = null;
+  const securityGroupsByManagedTenant = new Map<string, Set<string>>();
+  const directoryGroupsByManagedTenant = new Map<string, Set<string>>();
 
-    const managedToEntraTenant = new Map<string, string>();
-    for (const row of managedTenantRows) {
-      const managedTenantId = String((row as { managed_tenant_id?: string }).managed_tenant_id || '');
-      const entraTenantId = String((row as { entra_tenant_id?: string }).entra_tenant_id || '');
-      if (managedTenantId && entraTenantId) {
-        managedToEntraTenant.set(managedTenantId, entraTenantId);
-      }
+  const resolveProvider = async (): Promise<EntraProviderAdapter> => {
+    if (cachedProvider) {
+      return cachedProvider;
     }
-
     const activeConnection = await getActiveEntraPartnerConnection(accessGate.tenantId);
     if (!activeConnection) {
-      return badRequest('No active Entra connection exists for this tenant.');
+      throw new EntraMappingValidationError(
+        'No active Entra connection exists for this tenant.',
+        'NO_ACTIVE_CONNECTION'
+      );
     }
-    const provider = getEntraProviderAdapter(activeConnection.connection_type);
-    const groupIdsByManagedTenant = new Map<string, Set<string>>();
+    cachedProvider = getEntraProviderAdapter(activeConnection.connection_type);
+    return cachedProvider;
+  };
 
-    for (const mapping of mappingsWithEntitlementGroup) {
-      const managedTenantId = String(mapping.managedTenantId || '').trim();
-      if (!managedTenantId) {
-        continue;
-      }
+  try {
+    const result = await confirmEntraMappings({
+      tenant: accessGate.tenantId,
+      userId: accessGate.userId,
+      mappings: normalizedMappings,
+      allowSharedDirectoryWrites: sharedDirectoryWritesEnabled,
+      validateDirectoryGroups: async ({
+        tenant,
+        managedTenantId,
+        entraTenantId,
+        partitionGroupIds,
+        entitlementGroupIds,
+      }) => {
+        const provider = await resolveProvider();
 
-      if (!groupIdsByManagedTenant.has(managedTenantId)) {
-        const entraTenantId = managedToEntraTenant.get(managedTenantId);
-        if (!entraTenantId) {
-          return badRequest('Managed tenant was not found.');
+        if (partitionGroupIds.length > 0) {
+          let knownDirectoryGroupIds = directoryGroupsByManagedTenant.get(managedTenantId);
+          if (!knownDirectoryGroupIds) {
+            const groups = provider.listDirectoryGroupsForTenant
+              ? await provider.listDirectoryGroupsForTenant({
+                  tenant,
+                  managedTenantId: entraTenantId,
+                })
+              : await provider.listSecurityGroupsForTenant({
+                  tenant,
+                  managedTenantId: entraTenantId,
+                });
+            knownDirectoryGroupIds = new Set(
+              groups
+                .map((group) => normalizeSnapshotId(String(group.id)))
+                .filter((id): id is string => Boolean(id))
+            );
+            directoryGroupsByManagedTenant.set(managedTenantId, knownDirectoryGroupIds);
+          }
+
+          for (const groupId of partitionGroupIds) {
+            const normalized = normalizeSnapshotId(groupId);
+            if (!normalized || !knownDirectoryGroupIds.has(normalized)) {
+              throw new EntraMappingValidationError(
+                'Selected partition group must belong to the managed Entra tenant.',
+                'INVALID_PARTITION_GROUP'
+              );
+            }
+          }
         }
-        const groups = await provider.listSecurityGroupsForTenant({
-          tenant: accessGate.tenantId,
-          managedTenantId: entraTenantId,
-        });
-        groupIdsByManagedTenant.set(
-          managedTenantId,
-          new Set(groups.map((group) => String(group.id)))
-        );
-      }
 
-      const entitlementGroupId = String(mapping.clientPortalEntitlementGroupId || '').trim();
-      if (!groupIdsByManagedTenant.get(managedTenantId)?.has(entitlementGroupId)) {
-        return badRequest('Selected entitlement group must belong to the managed Entra tenant.');
-      }
+        if (entitlementGroupIds.length > 0) {
+          let knownSecurityGroupIds = securityGroupsByManagedTenant.get(managedTenantId);
+          if (!knownSecurityGroupIds) {
+            const groups = await provider.listSecurityGroupsForTenant({
+              tenant,
+              managedTenantId: entraTenantId,
+            });
+            knownSecurityGroupIds = new Set(
+              groups
+                .map((group) => normalizeSnapshotId(String(group.id)))
+                .filter((id): id is string => Boolean(id))
+            );
+            securityGroupsByManagedTenant.set(managedTenantId, knownSecurityGroupIds);
+          }
+
+          for (const entitlementGroupId of entitlementGroupIds) {
+            const normalized = normalizeSnapshotId(entitlementGroupId);
+            if (!normalized || !knownSecurityGroupIds.has(normalized)) {
+              throw new EntraMappingValidationError(
+                'Selected entitlement group must belong to the managed Entra tenant.',
+                'INVALID_ENTITLEMENT_GROUP'
+              );
+            }
+          }
+        }
+      },
+    });
+
+    return ok(result);
+  } catch (error: unknown) {
+    if (isEntraMappingConflictError(error)) {
+      return conflict(error.message, error.code);
     }
+    if (isEntraMappingValidationError(error)) {
+      return badRequest(error.message);
+    }
+    return badRequest(
+      entraRouteErrorMessage(error, 'Failed to save Entra tenant mappings.')
+    );
   }
-
-  const result = await confirmEntraMappings({
-    tenant: accessGate.tenantId,
-    userId: accessGate.userId,
-    mappings: normalizedMappings,
-  });
-
-  return ok(result);
 }

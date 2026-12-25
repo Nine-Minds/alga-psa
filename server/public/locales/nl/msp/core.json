@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Afschrijvingen",
     "inventoryMargin": "Marge",
     "inventoryGhostUsage": "Ghost-verbruik",
+    "inventoryValue": "Voorraadwaarde",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Leeneenheden",
     "inventoryKits": "Kits",
@@ -76,7 +77,8 @@
       "usageTracking": "Gebruikstracking",
       "reports": "Rapporten",
       "accountingExports": "Boekhoudexports",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "marketplaceIssues": "Probleemwachtrij"
     },
     "schedule": "Planning",
     "technicianDispatch": "Technicus-dispatch",
@@ -109,6 +111,7 @@
     "ticketsTemplates": "Ticketsjablonen",
     "assetsCustody": "Apparatuur in bewaring",
     "assetsLicenses": "Licenties",
+    "assetsCheckouts": "Uitgiften",
     "ticketsCannedResponses": "Standaardantwoorden",
     "ticketsCustomer": "Klanttickets",
     "profile": "Profiel",
@@ -134,7 +137,9 @@
     "collapseSection": "{{section}} samenvouwen",
     "expandSection": "{{section}} uitvouwen",
     "appLogoAlt": "{{appName}}-logo",
-    "poweredBy": "Mogelijk gemaakt door"
+    "poweredBy": "Mogelijk gemaakt door",
+    "version": "Versie {{version}}",
+    "poweredByVersion": "Mogelijk gemaakt door AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -163,7 +168,7 @@
       "timeEntry": "Tijdregistratie",
       "billing": "Facturatie",
       "secrets": "Geheimen",
-      "importExport": "Importeren/Exporteren",
+      "importExport": "Importeren/exporteren",
       "email": "E-mail",
       "integrations": "Integraties",
       "extensions": "Extensies",
@@ -270,12 +275,13 @@
       "openJobCenter": "Jobcentrum openen"
     },
     "breadcrumb": {
-      "label": "Broodkruimel",
       "dashboard": "Dashboard",
       "home": "Start"
     },
-    "tenantBadge": {
-      "ariaLabel": "Actieve tenant {{tenant}}"
+    "tenantId": {
+      "label": "Tenant-ID",
+      "copyAriaLabel": "Tenant-ID kopiëren",
+      "copied": "Gekopieerd"
     },
     "themeToggle": {
       "ariaLabel": "Thema wisselen",
@@ -288,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Vraag AI over deze workflow",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor workflowhulp"
+      "shortcutHint": "Open \"Snel vragen\" voor workflowhulp"
     },
     "stopwatch": {
       "untitled": "Zonder titel",
@@ -378,7 +384,8 @@
       "opportunity": "Nieuwe kans",
       "project": "Nieuw project toevoegen",
       "service": "Nieuwe dienst toevoegen"
-    }
+    },
+    "contactFallbackName": "Contact"
   },
   "rightSidebar": {
     "title": "Chat",
@@ -491,7 +498,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "create": "Aanmaken"
     },
     "actions": {
@@ -835,7 +841,7 @@
     "boundary": {
       "disabledTitle": "Marketing is niet ingeschakeld",
       "disabledDescription": "De marketingmodule is niet ingeschakeld voor dit account.",
-      "permissionTitle": "Geen toegang tot Marketing",
+      "permissionTitle": "Geen toegang tot marketing",
       "permissionDescription": "U heeft geen rechten om marketing te bekijken. Vraag een beheerder om het leesrecht voor marketing.",
       "backToDashboard": "Ga naar dashboard"
     }
@@ -883,6 +889,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Oproep",
+        "Email": "E-mail",
+        "Meeting": "Vergadering",
+        "Note": "Notitie",
+        "General": "Algemeen",
+        "Chat": "Chat",
+        "OnlineMeeting": "Onlinevergadering",
+        "MarketingPostPublished": "Marketingbericht gepubliceerd",
+        "MarketingEmailSent": "Marketingmail verzonden",
+        "MarketingEmailOpened": "Marketingmail geopend",
+        "MarketingEmailClicked": "Geklikt in marketingmail",
+        "MarketingFormSubmitted": "Marketingformulier verzonden"
+      },
       "title": "Inkomende oproep",
       "unknownCaller": "Onbekende beller",
       "noNumber": "Geen nummerweergave",
@@ -950,10 +970,10 @@
       "assignedTo": "Toegewezen aan",
       "timeMinutes": "Vast te leggen tijd (minuten)",
       "timeFromCall": "Vooraf ingevuld op basis van het gesprek. Vul 0 in om niets vast te leggen.",
-      "save": "Opslaan",
       "saveAndClose": "Opslaan en sluiten",
       "saveFailed": "Het gesprek kon niet worden opgeslagen.",
       "ticketExists": "Ticket {{number}} is opgeslagen — druk op Opslaan om de rest af te ronden.",
+      "callNotLinked": "Het ticket is opgeslagen. Het gesprek is er niet aan gekoppeld, omdat het bij een andere klant hoort.",
       "alreadyTicketed": "Dit gesprek heeft al een ticket. Uw notities en tijd worden daaraan toegevoegd.",
       "signInRequired": "Meld u aan om dit gesprek vast te leggen.",
       "noTicketPermission": "U heeft geen rechten om tickets aan te maken.",

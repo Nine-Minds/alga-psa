@@ -182,11 +182,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           setStatusFilterOptions([
             {
               value: 'all_open',
-              label: t('dashboard.filters.allOpen', { defaultValue: 'All Open' }),
+              label: t('dashboard.filters.allOpen', { defaultValue: 'All open' }),
             },
             {
               value: 'all_closed',
-              label: t('dashboard.filters.allClosed', { defaultValue: 'All Closed' }),
+              label: t('dashboard.filters.allClosed', { defaultValue: 'All closed' }),
             },
           ]);
           return;
@@ -198,11 +198,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         setStatusFilterOptions([
           {
             value: 'all_open',
-            label: t('dashboard.filters.allOpen', { defaultValue: 'All Open' }),
+            label: t('dashboard.filters.allOpen', { defaultValue: 'All open' }),
           },
           {
             value: 'all_closed',
-            label: t('dashboard.filters.allClosed', { defaultValue: 'All Closed' }),
+            label: t('dashboard.filters.allClosed', { defaultValue: 'All closed' }),
           },
         ]);
       }
@@ -666,7 +666,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         return {
           ...option,
           label: t('dashboard.filters.allOpen', {
-            defaultValue: option.label || 'All Open',
+            defaultValue: option.label || 'All open',
           }),
         };
       }
@@ -675,7 +675,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         return {
           ...option,
           label: t('dashboard.filters.allClosed', {
-            defaultValue: option.label || 'All Closed',
+            defaultValue: option.label || 'All closed',
           }),
         };
       }
@@ -952,7 +952,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             {t('dashboard.messages.accessDenied', {
-              defaultValue: 'Access Denied: You do not have permission to view the Technician Dispatch dashboard.',
+              defaultValue: 'Access denied: You do not have permission to view the Technician dispatch dashboard.',
             })}
           </AlertDescription>
         </Alert>
@@ -1011,7 +1011,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
 
         {scheduleResultsTruncated && (
           <div role="status" className="mb-2 rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-            {t('dashboard.scheduleResultsTruncated', { defaultValue: 'More schedule entries are available.' })}
+            {t('dashboard.scheduleResultsTruncated', { defaultValue: 'More schedule entries are available. Load the next page to see them.' })}
             <button id="dispatch-load-more-schedule" type="button" className="ml-2 underline disabled:opacity-50" onClick={loadMoreScheduleEntries} disabled={loadingScheduleContinuation}>
               {loadingScheduleContinuation ? t('dashboard.loading', { defaultValue: 'Loading…' }) : t('dashboard.loadMore', { defaultValue: 'Load more' })}
             </button>

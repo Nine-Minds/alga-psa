@@ -122,7 +122,7 @@ function ControlledActivitiesDataTableSection({
   filterOptions,
 }: ControlledProps) {
   const { t } = useTranslation('msp/user-activities');
-  const effectiveTitle = title ?? t('table.title.all', { defaultValue: 'All Activities' });
+  const effectiveTitle = title ?? t('table.title.all', { defaultValue: 'All activities' });
 const LIST_VIEW_OPTIONS: ViewSwitcherOption<ListViewMode>[] = [
     { value: 'flat', label: t('table.viewSwitcher.flat', { defaultValue: 'Flat' }), icon: List },
     { value: 'grouped', label: t('table.viewSwitcher.grouped', { defaultValue: 'Grouped' }), icon: LayoutList },
@@ -642,8 +642,8 @@ function formatActivityPrintDate(dateString?: string): string {
     },
     {
       key: 'dueDate',
-      label: t('table.columns.dueDate', { defaultValue: 'Due Date' }),
-      header: t('table.columns.dueDate', { defaultValue: 'Due Date' }),
+      label: t('table.columns.dueDate', { defaultValue: 'Due date' }),
+      header: t('table.columns.dueDate', { defaultValue: 'Due date' }),
       render: (activity) => formatActivityPrintDate(activity.dueDate) || t('table.values.noDueDate', { defaultValue: 'No due date' }),
       className: 'ua-print-date-column',
     },
@@ -728,7 +728,7 @@ function formatActivityPrintDate(dateString?: string): string {
                       void handleAddAdHoc();
                     }
                   }}
-                  placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add Activity' })}
+                  placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add activity' })}
                   className="h-9 max-w-sm text-sm"
                   disabled={isAddingAdHoc}
                 />

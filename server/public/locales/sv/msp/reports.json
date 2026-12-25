@@ -34,7 +34,8 @@
       "billing": "Fakturering",
       "inventory": "Lager",
       "service": "Servicenivåer",
-      "sales": "Försäljning"
+      "sales": "Försäljning",
+      "assets": "Tillgångar"
     },
     "actions": {
       "viewReport": "Visa rapport",
@@ -42,7 +43,10 @@
       "openReport": "Öppna rapport",
       "popOut": "Öppna i nytt fönster",
       "refresh": "Uppdatera",
-      "openOwningScreen": "Öppna på egen sida"
+      "openOwningScreen": "Öppna på egen sida",
+      "requiresTier": "Kräver {{tier}}",
+      "comingSoon": "Kommer snart",
+      "scheduleReport": "Schemalägg"
     },
     "errors": {
       "loadReport": "Det gick inte att läsa in rapporten."
@@ -69,10 +73,16 @@
       "selectRange": "Välj datumintervall",
       "month": "Månad",
       "contractBook": "Aktuell avtalsportfölj, intäkter för året till dags dato",
-      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna"
+      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna",
+      "asOfDate": "Saldon per det datum som valts nedan",
+      "stockOnHandNow": "Aktuellt lager, värderat till anskaffningsvärde",
+      "warrantyAsOfToday": "Varje hanterad enhet med ett garantidatum, räknat från i dag"
     },
     "units": {
-      "daysWithCount": "{{count}} d"
+      "daysWithCount": "{{count}} d",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Skapade",
@@ -80,6 +90,7 @@
       "openNow": "Öppna nu",
       "awaitingCustomer": "Väntar på kund",
       "awaitingInternal": "Väntar på internt svar",
+      "noResponseState": "Ingen svarsstatus",
       "under2Days": "Under 2 dagar",
       "days2To7": "2 till 7 dagar",
       "days8To30": "8 till 30 dagar",
@@ -223,6 +234,26 @@
       "opportunityPipeline": {
         "title": "Affärspipeline",
         "description": "Viktad pipeline och prognos per steg och valuta, med affärerna bakom varje summa."
+      },
+      "arAging": {
+        "title": "Åldersanalys kundfordringar",
+        "description": "Utestående fakturasaldon per kund, fördelade på aktuellt, 1–30, 31–60, 61–90 och 90+ dagar."
+      },
+      "slaBreach": {
+        "title": "SLA-brottsandel",
+        "description": "Andel brutna svars- och lösningstider per tekniker och per kund, med de brutna ärendena bakom varje andel."
+      },
+      "inventoryValue": {
+        "title": "Lagervärde",
+        "description": "Lager i hand värderat till anskaffningsvärde, per produkt och lagerplats, summerat per valuta."
+      },
+      "warrantyAging": {
+        "title": "Garantiålder",
+        "description": "Hanterade enheter grupperade efter hur mycket garanti som återstår, från redan utgången till 18 månader."
+      },
+      "clientServiceSummary": {
+        "title": "Serviceöversikt för kund",
+        "description": "En kund, en period: ärenden, servicenivåer, timmar, förbetalt saldo, projekt och nöjdhet — utskriftsklart för ett uppföljningsmöte."
       }
     },
     "table": {
@@ -302,7 +333,8 @@
       "success": "Lyckades",
       "failed": "Misslyckades",
       "partial": "Delvis",
-      "processing": "Bearbetas"
+      "processing": "Bearbetas",
+      "skipped": "Överhoppad"
     },
     "search": {
       "placeholder": "Sök rapporter",
@@ -319,6 +351,124 @@
       "client": "Kund",
       "pickClient": "Välj en kund",
       "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler. Endast kunder som faktureras via mer än en profil har något att jämföra."
+    },
+    "badges": {
+      "planned": "Planerad"
+    },
+    "warrantyAging": {
+      "asOf": "Återstående garanti per {{date}}",
+      "truncated": "Visar de {{count}} som löper ut först; siffrorna ovan omfattar alla enheter.",
+      "buckets": {
+        "expired": "Utgången",
+        "d30": "Inom 30 dagar",
+        "d60": "Inom 60 dagar",
+        "d90": "Inom 90 dagar",
+        "y1": "Inom 1 år",
+        "m18": "Inom 18 månader",
+        "later": "Senare"
+      },
+      "metrics": {
+        "withWarranty": "Enheter med garanti",
+        "expired": "Utgången",
+        "within90Days": "Utgången eller inom 90 dagar",
+        "clients": "Kunder som ingår"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
+      },
+      "table": {
+        "device": "Enhet",
+        "type": "Typ",
+        "serial": "Serienummer / inventarienummer",
+        "location": "Plats",
+        "expiry": "Garantin slutar",
+        "daysRemaining": "Återstående dagar",
+        "bucket": "Återstående tid",
+        "devices": "Enheter"
+      },
+      "assetTypes": {
+        "workstation": "Arbetsstation",
+        "server": "Server",
+        "network_device": "Nätverksenhet",
+        "mobile_device": "Mobil enhet",
+        "printer": "Skrivare"
+      }
+    },
+    "serviceSummary": {
+      "printTitle": "Serviceöversikt — {{client}}",
+      "pickClient": "Välj en kund",
+      "pickClientHint": "Välj en kund för att bygga deras serviceöversikt.",
+      "bucketLine": "{{used}} av {{purchased}} använda, {{remaining}} kvar",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Ärenden",
+        "sla": "Servicenivåer",
+        "hours": "Utfört arbete",
+        "buckets": "Förbetalda timmar",
+        "projects": "Projekt",
+        "csat": "Nöjdhet"
+      },
+      "metrics": {
+        "ticketsOpened": "Öppnade ärenden",
+        "ticketsClosed": "Avslutade ärenden",
+        "ticketsOpenAtEnd": "Öppna vid periodens slut",
+        "responseMet": "Svarstid uppfylld",
+        "resolutionMet": "Lösningstid uppfylld",
+        "avgResponse": "Genomsnittlig svarstid",
+        "avgResolution": "Genomsnittlig lösningstid",
+        "projectsOpen": "Öppna projekt",
+        "projectsCompleted": "Projekt slutförda under perioden",
+        "csatPeriod": "Nöjdhet",
+        "csatResponses": "Svar",
+        "csatAllTime": "Genomsnitt totalt",
+        "responseRate": "Svarsmål uppfyllt (%)",
+        "resolutionRate": "Lösningsmål uppfyllt (%)",
+        "avgResponseMinutes": "Genomsnittlig svarstid (minuter)",
+        "avgResolutionMinutes": "Genomsnittlig lösningstid (minuter)",
+        "responseMissed": "Svarsmål missat",
+        "resolutionMissed": "Lösningsmål missat",
+        "targetResponseMinutes": "Mål för svarstid (minuter)",
+        "targetResolutionMinutes": "Mål för lösningstid (minuter)",
+        "csatResponseRate": "Svarsfrekvens (%)"
+      },
+      "table": {
+        "ticketNumber": "Ärende",
+        "title": "Titel",
+        "priority": "Prioritet",
+        "status": "Status",
+        "opened": "Öppnat",
+        "closed": "Avslutat",
+        "project": "Projekt",
+        "start": "Start",
+        "end": "Sista datum",
+        "hoursVsBudget": "Timmar / budget",
+        "pool": "Förbetald pott",
+        "purchased": "Köpta",
+        "used": "Använda",
+        "rollover": "Överförda",
+        "remaining": "Återstående",
+        "service": "Tjänst",
+        "noService": "Övrigt arbete",
+        "noStatus": "Ingen status",
+        "projectNumber": "Projektnummer",
+        "completedInPeriod": "Slutfört under perioden",
+        "actualHours": "Registrerade timmar",
+        "budgetedHours": "Budgeterade timmar",
+        "yes": "Ja",
+        "no": "Nej"
+      },
+      "empty": {
+        "noBuckets": "Den här kunden har inga förbetalda timpotter."
+      },
+      "omitted": {
+        "permission": "{{section}} visas inte: din roll omfattar inte dessa uppgifter.",
+        "setting": "{{section}} visas inte: det är avstängt för den här rapporten.",
+        "scope": "{{section}} visas inte: du ser bara en del av den här kundens poster."
+      },
+      "incompleteUsage": "Ett streck betyder att det saknas tillräckliga användningsdata för att beräkna värdet.",
+      "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
+      "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }
   },
   "contractReports": {
@@ -402,7 +552,10 @@
       "neverExpires": "Aldrig",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Återstående värde",
-      "validFrom": "Giltig från"
+      "validFrom": "Giltig från",
+      "billingBasis": "Faktureringsgrund",
+      "fixedOnly": "Fast",
+      "fixedPlusVariableUsage": "Fast + rörlig förbrukning"
     },
     "statusValues": {
       "active": "Aktivt",
@@ -488,10 +641,10 @@
         "uncostedMinutes": "{{hours}} h utan beräknad kostnad",
         "unattributedMinutes": "{{hours}} h utan hänföring",
         "unapprovedMinutes": "{{hours}} h utan godkännande ingår",
-        "zeroDuration": "Tidposter med noll varaktighet: {{count}}",
-        "uncostedMaterials": "Materialposter utan beräknad kostnad: {{count}}",
-        "unconvertedRevenue": "Intäktsrader utan valutaomräkning: {{count}}",
-        "materialCurrencyMismatch": "Valutaavvikelser för material: {{count}}"
+        "zeroDuration": "Tidposter med noll varaktighet: {{formattedCount}}",
+        "uncostedMaterials": "Materialposter utan beräknad kostnad: {{formattedCount}}",
+        "unconvertedRevenue": "Intäktsrader utan valutaomräkning: {{formattedCount}}",
+        "materialCurrencyMismatch": "Valutaavvikelser för material: {{formattedCount}}"
       },
       "summary": {
         "revenue": "Intäkter",
@@ -512,7 +665,12 @@
         "ticketsDescription": "Arbete, materialkostnad, hänförda intäkter och marginal per ärende."
       },
       "fallbacks": {
-        "untitledTicket": "Ärende utan titel"
+        "untitledTicket": "Ärende utan titel",
+        "noClient": "Ingen kund",
+        "unknownClient": "Okänd kund",
+        "adHocAgreement": "Ad hoc / manuell",
+        "unattributedAgreement": "Ej attribuerad",
+        "unknownAgreement": "Okänt avtal"
       }
     },
     "columnsMenu": {
@@ -552,7 +710,8 @@
       "closing": "Utgående saldo",
       "currencyHeading": "Valuta",
       "noClients": "Inga kunder med förbetalda saldon den här månaden.",
-      "tenantTotal": "Totalt för organisationen"
+      "tenantTotal": "Totalt för organisationen",
+      "sectionLabel": "Saldoutveckling i {{currency}}"
     },
     "detail": {
       "credits": "Tillgodohavanden",
@@ -592,7 +751,11 @@
       "client": "Kund",
       "currency": "Valuta"
     },
-    "month": "Månad"
+    "month": "Månad",
+    "printColumns": {
+      "credits": "Tillgodohavanden: {{column}}",
+      "hours": "Timmar: {{column}}"
+    }
   },
   "errors": {
     "report": {
@@ -620,7 +783,283 @@
         "productUnavailable": "Den här rapporten är inte tillgänglig i den här arbetsytan.",
         "planRequired": "Den här rapporten ingår inte i din nuvarande plan.",
         "notPermitted": "Du har inte behörighet att visa den här rapporten."
-      }
+      },
+      "tierRequired": "Den här rapporten kräver nivån {{tierLabel}} eller högre."
+    }
+  },
+  "scheduledReports": {
+    "title": "Schemalagda rapporter",
+    "description": "Rapporter som skickas med e-post enligt ett intervall. Varje rapport körs med behörigheten hos den som skapade den.",
+    "timezoneNote": "Kadenstiderna gäller arbetsytans tidszon; körtiderna visas i din.",
+    "loading": "Laddar schemalagda rapporter…",
+    "empty": "Inget är schemalagt än. Använd ”Schemalägg” på en rapport ovan.",
+    "never": "—",
+    "nextRun": "Nästa körning",
+    "lastRun": "Senaste körning",
+    "lastError": "Senaste fel",
+    "owner": "Ägare",
+    "recipientSkipped": "En mottagare hoppades över: {{reason}}",
+    "recipientFailed": "Leveransen till {{email}} misslyckades: {{reason}}",
+    "sendNowQueued": "Rapporten skickas nu.",
+    "deleteTitle": "Ta bort den här schemalagda rapporten?",
+    "deleteMessage": "Den slutar skickas. Dess körhistorik tas bort med den.",
+    "defaultName": "{{report}}-sammanfattning",
+    "status": {
+      "active": "Aktiv",
+      "paused": "Pausad"
+    },
+    "cadence": {
+      "weekly": "Varje vecka",
+      "monthly": "Varje månad"
+    },
+    "cadenceSummary": {
+      "weekly": "Varje vecka på {{day}} kl. {{time}}",
+      "monthly": "Varje månad den {{day}} kl. {{time}}"
+    },
+    "monthDay": {
+      "last": "Månadens sista dag"
+    },
+    "weekday": {
+      "monday": "Måndag",
+      "tuesday": "Tisdag",
+      "wednesday": "Onsdag",
+      "thursday": "Torsdag",
+      "friday": "Fredag",
+      "saturday": "Lördag",
+      "sunday": "Söndag"
+    },
+    "range": {
+      "last7Days": "Senaste 7 dagarna",
+      "last30Days": "Senaste 30 dagarna",
+      "last90Days": "Senaste 90 dagarna",
+      "previousWeek": "Föregående vecka",
+      "previousMonth": "Föregående månad",
+      "monthToDate": "Månaden till dags dato"
+    },
+    "window": {
+      "month": "Månad {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Utveckling ({{currency}})",
+      "closingBalance": "Utgående ({{currency}})",
+      "spanningPeriods": "För timpottsperioder som sträcker sig över flera kalendermånader hänförs förbrukningen till den månad då perioden slutar.",
+      "missingLinkage": "Krediter med bokföringsposter som inte kan kopplas till en viss kredit redovisas med sitt nuvarande återstående saldo."
+    },
+    "dialog": {
+      "createTitle": "Schemalägg den här rapporten",
+      "editTitle": "Redigera schemalagd rapport",
+      "description": "Rapporten skickas som bilaga och skapas med din egen behörighet. Tiderna gäller i arbetsytans tidszon."
+    },
+    "fields": {
+      "name": "Schemats namn",
+      "cadence": "Intervall",
+      "weekday": "Veckodag",
+      "monthDay": "Dag i månaden",
+      "sendTime": "Sändningstid",
+      "range": "Omfattad period",
+      "noRange": "Den här rapporten omfattar allt aktivt arbete och tar ingen period.",
+      "client": "Kund",
+      "internalRecipients": "Interna mottagare",
+      "internalRecipientsHint": "Bara användare som själva får se rapporten kan läggas till.",
+      "noEligibleUsers": "Ingen användare i den här arbetsytan får ta emot rapporten.",
+      "contactRecipients": "Kundkontakter",
+      "noContacts": "Välj en kund för att välja kontakter.",
+      "contactsNotAllowed": "Den här rapporten kan inte delas med kundkontakter.",
+      "formats": "Bilagor",
+      "includeLink": "Ta med en länk till den aktuella rapporten (endast interna mottagare)",
+      "unavailableRecipient": "Otillgänglig mottagare ({{id}}) — avmarkera för att ta bort"
+    },
+    "actions": {
+      "save": "Spara schemat",
+      "sendNow": "Skicka nu",
+      "pause": "Pausa",
+      "resume": "Återuppta",
+      "edit": "Redigera",
+      "delete": "Ta bort"
+    },
+    "pausedReason": {
+      "manual": "Pausad manuellt",
+      "reportMissing": "Rapporten kan inte längre skickas med e-post.",
+      "ownerMissing": "Ägaren till det här schemat finns inte längre.",
+      "ownerInactive": "Ägaren till det här schemat har inaktiverats.",
+      "ownerLostPermission": "Ägaren har inte längre behörighet att läsa rapporten.",
+      "ownerLostClientAccess": "Ägaren har inte längre åtkomst till kunderna som rapporten omfattar.",
+      "tierNotIncluded": "Rapporten ingår inte längre i arbetsytans plan.",
+      "productNotIncluded": "Rapporten är inte längre en del av arbetsytans produkt.",
+      "ownerRefusedMidRun": "Rapporten kunde inte köras för sin ägare, så inget skickades.",
+      "tooManyFailures": "Leveransen misslyckades för många gånger i rad."
+    },
+    "errors": {
+      "loadFailed": "Schemalagda rapporter kunde inte laddas.",
+      "saveFailed": "Schemat kunde inte sparas.",
+      "recipientRefused": "En mottagare kan inte ta emot rapporten: {{reason}}",
+      "notOwner": "Bara schemats ägare eller en administratör kan ändra det.",
+      "cannotRead": "Du har inte behörighet att se rapporter.",
+      "cannotCreate": "Du har inte behörighet att schemalägga rapporter.",
+      "cannotUpdate": "Du har inte behörighet att ändra schemalagda rapporter.",
+      "cannotDelete": "Du har inte behörighet att ta bort schemalagda rapporter.",
+      "notFound": "Det schemat finns inte längre.",
+      "notAvailable": "Det schemat är inte tillgängligt för dig.",
+      "invalidPayload": "Det här schemat är ofullständigt: {{detail}}",
+      "unknownReport": "Den rapporten kan inte schemaläggas.",
+      "rangeNotOffered": "Den här rapporten använder inget datumintervall.",
+      "rangeNotAccepted": "Den här rapporten erbjuder inte den perioden.",
+      "clientRequired": "Den här rapporten gäller en enda kund, så en kund måste väljas.",
+      "clientNotAllowed": "Den här rapporten täcker hela arbetsytan och använder ingen kund.",
+      "invalidFields": "Kontrollera schemats fält och försök igen.",
+      "actionFailed": "Åtgärden för schemat misslyckades. Försök igen."
+    },
+    "accessRefusal": {
+      "notInternal": "Schemalagda rapporter är bara för interna användare.",
+      "inactive": "Den användaren är avaktiverad.",
+      "missingPermission": "Den användaren får inte läsa den här rapporten.",
+      "productNotIncluded": "Den här rapporten hör inte till arbetsytans produkt.",
+      "tierNotIncluded": "Den här rapporten ingår inte i arbetsytans plan.",
+      "clientNotInScope": "Den kunden ligger utanför användarens kundområde.",
+      "clientNarrowedUser": "Den här rapporten täcker hela arbetsytan, vilket användarens kundområde inte gör.",
+      "profilesRequired": "Rapporten kräver två aktiva faktureringsprofiler."
+    },
+    "recipientRefusal": {
+      "userMissing": "Den användaren finns inte längre.",
+      "userNoEmail": "Den användaren har ingen e-postadress.",
+      "contactMissing": "Den kontakten finns inte längre.",
+      "contactInactive": "Den kontakten är inaktiv.",
+      "contactEmailChanged": "Kontaktens e-postadress har ändrats. Välj kontakten igen.",
+      "contactNoEmail": "Den kontakten har ingen e-postadress.",
+      "contactOtherClient": "Den kontakten hör till en annan kund än rapporten.",
+      "notShareable": "Den här rapporten kan inte delas med kundens kontakter.",
+      "financialReport": "En finansiell rapport skickas aldrig till kundens kontakter.",
+      "notificationDisabled": "E-post för schemalagda rapporter är avstängd för den här arbetsytan.",
+      "notificationOptedOut": "Mottagaren har stängt av e-post för schemalagda rapporter i sin profil.",
+      "sendFailed": "Meddelandet kunde inte levereras."
+    },
+    "runError": {
+      "unknownReport": "Det här schemat pekar på en rapport som inte finns längre ({{reportId}}).",
+      "ownerMissing": "Ägaren till det här schemat finns inte längre.",
+      "ownerAccess": "Schemats ägare kan inte längre köra den här rapporten: {{reason}}",
+      "noRunner": "Den här rapporten kan inte skapas för e-post än ({{reportId}}).",
+      "reportRefused": "Rapporten kunde inte köras för sin ägare: {{reason}}",
+      "noRecipients": "Ingen mottagare av det här schemat får längre ta emot det.",
+      "deliveryFailed": "Leveransen misslyckades: {{reason}}",
+      "unknownCause": "ingen orsak angiven",
+      "executionFailed": "Den schemalagda rapporten kunde inte levereras. Försök igen eller kontakta administratören.",
+      "manualEnqueueFailed": "Det gick inte att lägga rapporten i kö. Försök igen.",
+      "enqueueFailed": "Rapporten kunde inte läggas i kö. Leveransen kommer att försökas igen.",
+      "runMissing": "Den schemalagda körningen slutfördes inte. Vissa eller alla mottagare kan ha gått miste om rapporten."
+    },
+    "rosterScope": {
+      "self": "Den här rapporten omfattar endast schemaägarens arbete.",
+      "managed": "Den här rapporten omfattar schemaägaren och de personer som hen leder."
+    },
+    "filters": {
+      "technicianId": "Tekniker",
+      "templateId": "Enkätmall",
+      "compare": "Jämför med föregående period",
+      "boardIds": "Tavlor",
+      "categoryIds": "Kategorier",
+      "unavailable": "Ej tillgängligt alternativ ({{id}})"
+    },
+    "amountUnits": "Beloppen anges i valutans mindre enheter (till exempel ören).",
+    "labels": {
+      "unknown": "Okänd",
+      "noPriority": "Ingen prioritet",
+      "unassigned": "Ej tilldelad",
+      "noService": "Ingen tjänst",
+      "noWorkType": "Ingen arbetstyp",
+      "unknownUser": "Okänd användare"
+    },
+    "workTypes": {
+      "ticket": "Ärende",
+      "project_task": "Projektuppgift",
+      "non_billable_category": "Ej debiterbar kategori",
+      "ad_hoc": "Tillfälligt",
+      "interaction": "Interaktion",
+      "appointment_request": "Bokningsförfrågan",
+      "opportunity_step": "Steg i affärsmöjlighet",
+      "co_managed": "Samförvaltning"
+    }
+  },
+  "arAging": {
+    "title": "Åldersanalys kundfordringar",
+    "description": "Utestående fakturasaldon per kund, räknade från förfallodatum, efter avdrag för använd kredit och mottagna betalningar. Återbetalningar och återföringar lägger tillbaka beloppet på saldot.",
+    "asOf": "Per datum",
+    "asOfNote": "Saldon per {{date}}.",
+    "empty": "Inga utestående saldon detta datum.",
+    "printTable": "Utestående saldon per kund",
+    "errors": {
+      "load": "Kunde inte läsa in åldersanalysen."
+    },
+    "table": {
+      "client": "Kund",
+      "currencyHeading": "Valuta",
+      "total": "Totalt utestående",
+      "totalsRow": "Totalt ({{currency}})",
+      "invoices": "Öppna fakturor"
+    },
+    "buckets": {
+      "current": "Aktuellt",
+      "d1To30": "1–30 dagar",
+      "d31To60": "31–60 dagar",
+      "d61To90": "61–90 dagar",
+      "d90Plus": "90+ dagar"
+    },
+    "detail": {
+      "invoice": "Faktura",
+      "dueDate": "Förfaller",
+      "bucket": "Ålder",
+      "balance": "Saldo",
+      "noDueDate": "Inget förfallodatum"
+    },
+    "csv": {
+      "totalsRow": "Totalt",
+      "sectionTitle": "Åldersanalys kundfordringar ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-brottsandel",
+    "description": "Andel brutna svars- och lösningstider per tekniker och per kund, var och en mot de ärenden vars klocka faktiskt gick.",
+    "notMeasured": "Ej mätt",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} av {{total}})",
+    "unassigned": "Ej tilldelad",
+    "noClient": "Ingen kund",
+    "printTable": "Brottsandel per {{dimension}}",
+    "columns": {
+      "technician": "Tekniker",
+      "client": "Kund",
+      "tickets": "Ärenden",
+      "response": "Svar",
+      "resolution": "Lösning",
+      "responseBreachRate": "Brottsandel svar",
+      "resolutionBreachRate": "Brottsandel lösning"
+    },
+    "detail": {
+      "ticket": "Ärende",
+      "client": "Kund",
+      "priority": "Prioritet",
+      "breached": "Brutet",
+      "truncatedNotice": "Visar de {{count}} senaste överträdelserna — antalet ärenden vid sidan av andelen täcker fortfarande hela fönstret. Begränsa datumintervallet för att se alla."
+    },
+    "empty": {
+      "noRows": "Inga SLA-utfall registrerade under perioden.",
+      "noBreachedTickets": "Inga brutna ärenden under perioden."
+    },
+    "errors": {
+      "load": "Kunde inte läsa in SLA-brottsrapporten.",
+      "drill": "Kunde inte läsa in de brutna ärendena."
+    },
+    "csv": {
+      "responseMeasured": "Svar mätt",
+      "responseBreached": "Svar brutet",
+      "responseRate": "% brutna svar",
+      "resolutionMeasured": "Lösning mätt",
+      "resolutionBreached": "Lösning bruten",
+      "resolutionRate": "% brutna lösningar",
+      "totalsRow": "Totalt"
     }
   }
 }

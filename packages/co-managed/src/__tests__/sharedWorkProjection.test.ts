@@ -112,7 +112,8 @@ describe('organization-name aliases', () => {
   });
   it('keeps the supported organization name aliases in one canonical list', () => {
     expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toEqual([
-      'client_name', 'organization_name', 'organizationName', 'values.organization_name', 'tenants',
+      'client_name', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'tenants',
+      'organizations.organization_name', 'project_tasks.organization_name', 'co_managed_project_task_references.organization_name',
     ]);
   });
   it('is not hidden by unrelated redactions', () => {

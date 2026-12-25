@@ -16,7 +16,7 @@ import RichTextEditorSkeleton from '@alga-psa/ui/components/skeletons/RichTextEd
 // from the module-scope dynamic() options.
 function NotesEditorSkeleton() {
   const { t } = useTranslation('msp/clients');
-  return <RichTextEditorSkeleton height="150px" title={t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction Notes' })} />;
+  return <RichTextEditorSkeleton height="150px" title={t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction notes' })} />;
 }
 
 const TextEditor = dynamic<any>(() => import('@alga-psa/ui/editor').then((mod) => mod.TextEditor), {
@@ -217,7 +217,7 @@ export function QuickAddInteraction({
     id: `${id}-type-select`,
     type: 'formField',
     fieldType: 'select',
-    label: t('interactions.quickAdd.fields.type.label', { defaultValue: 'Interaction Type' }),
+    label: t('interactions.quickAdd.fields.type.label', { defaultValue: 'Interaction type' }),
     helperText: t('interactions.quickAdd.fields.type.helper', { defaultValue: 'Select the type of interaction (phone call, email, meeting, etc.)' })
   });
 
@@ -225,7 +225,7 @@ export function QuickAddInteraction({
     id: `${id}-title-input`,
     type: 'formField',
     fieldType: 'textField',
-    label: t('interactions.quickAdd.fields.title.label', { defaultValue: 'Interaction Title' }),
+    label: t('interactions.quickAdd.fields.title.label', { defaultValue: 'Interaction title' }),
     helperText: t('interactions.quickAdd.fields.title.helper', { defaultValue: 'Enter a descriptive title for this interaction' })
   });
 
@@ -233,7 +233,7 @@ export function QuickAddInteraction({
     id: `${id}-notes-editor`,
     type: 'formField',
     fieldType: 'textField',
-    label: t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction Notes' }),
+    label: t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction notes' }),
     helperText: t('interactions.quickAdd.fields.notes.helper', { defaultValue: 'Add detailed notes about this interaction' })
   });
 
@@ -241,7 +241,7 @@ export function QuickAddInteraction({
     id: `${id}-status-select`,
     type: 'formField',
     fieldType: 'select',
-    label: t('interactions.quickAdd.fields.status.label', { defaultValue: 'Interaction Status' }),
+    label: t('interactions.quickAdd.fields.status.label', { defaultValue: 'Interaction status' }),
     helperText: t('interactions.quickAdd.fields.status.helper', { defaultValue: 'Set the current status of this interaction' })
   });
 
@@ -249,7 +249,7 @@ export function QuickAddInteraction({
     id: `${id}-user-picker`,
     type: 'formField',
     fieldType: 'select',
-    label: t('interactions.quickAdd.fields.user.label', { defaultValue: 'Assigned User' }),
+    label: t('interactions.quickAdd.fields.user.label', { defaultValue: 'Assigned user' }),
     helperText: t('interactions.quickAdd.fields.user.helper', { defaultValue: 'Select the user responsible for this interaction' })
   });
 
@@ -257,7 +257,7 @@ export function QuickAddInteraction({
     id: `${id}-client-picker`,
     type: 'formField',
     fieldType: 'select',
-    label: t('interactions.quickAdd.fields.client.label', { defaultValue: 'Associated Client' }),
+    label: t('interactions.quickAdd.fields.client.label', { defaultValue: 'Associated client' }),
     helperText: t('interactions.quickAdd.fields.client.helper', { defaultValue: 'Select the client this interaction is related to' })
   });
 
@@ -265,7 +265,7 @@ export function QuickAddInteraction({
     id: `${id}-contact-picker`,
     type: 'formField',
     fieldType: 'select',
-    label: t('interactions.quickAdd.fields.contact.label', { defaultValue: 'Associated Contact' }),
+    label: t('interactions.quickAdd.fields.contact.label', { defaultValue: 'Associated contact' }),
     helperText: t('interactions.quickAdd.fields.contact.helper', { defaultValue: 'Select the contact this interaction is with' })
   });
 
@@ -273,7 +273,7 @@ export function QuickAddInteraction({
     id: `${id}-start-time`,
     type: 'formField',
     fieldType: 'textField',
-    label: t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start Time' }),
+    label: t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start time' }),
     helperText: t('interactions.quickAdd.fields.startTime.helper', { defaultValue: 'When did this interaction start?' })
   });
 
@@ -281,7 +281,7 @@ export function QuickAddInteraction({
     id: `${id}-end-time`,
     type: 'formField',
     fieldType: 'textField',
-    label: t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End Time' }),
+    label: t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End time' }),
     helperText: t('interactions.quickAdd.fields.endTime.helper', { defaultValue: 'When did this interaction end?' })
   });
 
@@ -289,7 +289,7 @@ export function QuickAddInteraction({
     id: `${id}-duration-hours`,
     type: 'formField',
     fieldType: 'textField',
-    label: t('interactions.quickAdd.fields.durationHours.label', { defaultValue: 'Duration Hours' }),
+    label: t('interactions.quickAdd.fields.durationHours.label', { defaultValue: 'Duration hours' }),
     helperText: t('interactions.quickAdd.fields.durationHours.helper', { defaultValue: 'Duration hours of the interaction' })
   });
 
@@ -297,7 +297,7 @@ export function QuickAddInteraction({
     id: `${id}-duration-minutes`,
     type: 'formField',
     fieldType: 'textField',
-    label: t('interactions.quickAdd.fields.durationMinutes.label', { defaultValue: 'Duration Minutes' }),
+    label: t('interactions.quickAdd.fields.durationMinutes.label', { defaultValue: 'Duration minutes' }),
     helperText: t('interactions.quickAdd.fields.durationMinutes.helper', { defaultValue: 'Duration minutes of the interaction' })
   });
 
@@ -312,8 +312,8 @@ export function QuickAddInteraction({
     id: `${id}-save-button`,
     type: 'button',
     label: isEditMode
-      ? t('interactions.quickAdd.actions.update', { defaultValue: 'Update Interaction' })
-      : t('interactions.quickAdd.actions.save', { defaultValue: 'Save Interaction' }),
+      ? t('interactions.quickAdd.actions.update', { defaultValue: 'Update interaction' })
+      : t('interactions.quickAdd.actions.save', { defaultValue: 'Save interaction' }),
     helperText: isEditMode
       ? t('interactions.quickAdd.actions.updateHelper', { defaultValue: 'Save changes to this interaction' })
       : t('interactions.quickAdd.actions.saveHelper', { defaultValue: 'Create this new interaction' })
@@ -322,7 +322,7 @@ export function QuickAddInteraction({
   const { automationIdProps: closeButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: `${id}-close-button`,
     type: 'button',
-    label: t('interactions.quickAdd.actions.close', { defaultValue: 'Close Dialog' }),
+    label: t('interactions.quickAdd.actions.close', { defaultValue: 'Close dialog' }),
     helperText: t('interactions.quickAdd.actions.closeHelper', { defaultValue: 'Close the interaction dialog' })
   });
 
@@ -782,10 +782,12 @@ export function QuickAddInteraction({
     }
 
     if (!typeId) {
-      errors.push('Please select an interaction type');
+      errors.push(t('interactions.quickAdd.typeRequired', {
+        defaultValue: 'Please select an interaction type',
+      }));
     }
     if (!title.trim()) {
-      errors.push('Title is required');
+      errors.push(t('interactions.quickAdd.titleRequired', { defaultValue: 'Title is required' }));
     }
     if (isStandaloneCreate && !selectedClientId) {
       errors.push(t('interactions.quickAdd.clientRequired', {
@@ -1020,20 +1022,20 @@ export function QuickAddInteraction({
         disabled={!typeId || !title.trim() || !!endTimeError}
       >
         {isEditMode
-          ? t('interactions.quickAdd.actions.update', { defaultValue: 'Update Interaction' })
-          : t('interactions.quickAdd.actions.save', { defaultValue: 'Save Interaction' })}
+          ? t('interactions.quickAdd.actions.update', { defaultValue: 'Update interaction' })
+          : t('interactions.quickAdd.actions.save', { defaultValue: 'Save interaction' })}
       </Button>
     </div>
   );
 
   return (
-    <ReflectionContainer id={id} label={t('interactions.quickAdd.reflectionLabel', { defaultValue: 'Quick Add Interaction' })}>
+    <ReflectionContainer id={id} label={t('interactions.quickAdd.reflectionLabel', { defaultValue: 'Quick add interaction' })}>
       <Dialog
         isOpen={isOpen}
         onClose={handleClose}
         title={isEditMode
-          ? t('interactions.quickAdd.dialog.editTitle', { defaultValue: 'Edit Interaction' })
-          : t('interactions.quickAdd.dialog.createTitle', { defaultValue: 'Add New Interaction' })}
+          ? t('interactions.quickAdd.dialog.editTitle', { defaultValue: 'Edit interaction' })
+          : t('interactions.quickAdd.dialog.createTitle', { defaultValue: 'Add new interaction' })}
         className="max-w-2xl"
         hideCloseButton={false}
         footer={footer}
@@ -1068,7 +1070,7 @@ export function QuickAddInteraction({
                   options={typeOptions}
                   value={typeId}
                   onValueChange={setTypeId}
-                  placeholder={t('interactions.quickAdd.fields.type.placeholder', { defaultValue: 'Select Interaction Type' })}
+                  placeholder={t('interactions.quickAdd.fields.type.placeholder', { defaultValue: 'Select interaction type' })}
                   className={`w-fit ${hasAttemptedSubmit && !typeId ? 'ring-1 ring-red-500' : ''}`}
                   required
                 />
@@ -1196,7 +1198,7 @@ export function QuickAddInteraction({
                   <div>
                     {/* Only render TextEditor when content is ready */}
                     {isNotesContentReady ? (
-                      <Suspense fallback={<RichTextEditorSkeleton height="150px" title={t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction Notes' })} />}>
+                      <Suspense fallback={<RichTextEditorSkeleton height="150px" title={t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction notes' })} />}>
                         <TextEditor
                           key={isEditMode ? `edit-${editingInteraction?.interaction_id}` : 'add'}
                           {...notesEditorProps}
@@ -1226,7 +1228,7 @@ export function QuickAddInteraction({
                         }))}
                         value={statusId}
                         onValueChange={setStatusId}
-                        placeholder={t('interactions.quickAdd.fields.status.placeholder', { defaultValue: 'Select Status' })}
+                        placeholder={t('interactions.quickAdd.fields.status.placeholder', { defaultValue: 'Select status' })}
                         className="w-fit"
                       />
                     </div>
@@ -1239,7 +1241,7 @@ export function QuickAddInteraction({
                         value={selectedUserId}
                         onValueChange={setSelectedUserId}
                         getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                        placeholder={t('interactions.quickAdd.fields.user.placeholder', { defaultValue: 'Select User' })}
+                        placeholder={t('interactions.quickAdd.fields.user.placeholder', { defaultValue: 'Select user' })}
                         buttonWidth="fit"
                       />
                     </div>
@@ -1274,7 +1276,7 @@ export function QuickAddInteraction({
                         clientId={selectedClientId}
                         placeholder={!selectedClientId
                           ? t('interactions.quickAdd.selectClientFirst', { defaultValue: 'Select client first' })
-                          : t('interactions.quickAdd.fields.contact.placeholder', { defaultValue: 'Select Contact' })}
+                          : t('interactions.quickAdd.fields.contact.placeholder', { defaultValue: 'Select contact' })}
                         disabled={!selectedClientId}
                         buttonWidth="fit"
                         onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
@@ -1324,7 +1326,7 @@ export function QuickAddInteraction({
                       }))}
                       value={statusId}
                       onValueChange={setStatusId}
-                      placeholder={t('interactions.quickAdd.fields.status.placeholder', { defaultValue: 'Select Status' })}
+                      placeholder={t('interactions.quickAdd.fields.status.placeholder', { defaultValue: 'Select status' })}
                       className="w-fit"
                     />
                   </div>
@@ -1332,7 +1334,7 @@ export function QuickAddInteraction({
                       record, so logging a call for a colleague needs no schedule permission. */}
                   <div className="space-y-2">
                     <label className="text-sm font-medium">
-                      {t('interactions.quickAdd.assignedTo.label', { defaultValue: 'Assigned To' })}
+                      {t('interactions.quickAdd.assignedTo.label', { defaultValue: 'Assigned to' })}
                     </label>
                     <UserPicker
                       {...userPickerProps}
@@ -1350,7 +1352,7 @@ export function QuickAddInteraction({
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">{t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start Time' })}</label>
+                  <label className="text-sm font-medium">{t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start time' })}</label>
                   <DateTimePicker
                     id={`${id}-start-time`}
                     value={startTime}
@@ -1364,12 +1366,12 @@ export function QuickAddInteraction({
                       }
                     }}
                     placeholder={t('interactions.quickAdd.fields.startTime.placeholder', { defaultValue: 'Select start time' })}
-                    label={t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start Time' })}
+                    label={t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start time' })}
                     clearable
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">{t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End Time' })}</label>
+                  <label className="text-sm font-medium">{t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End time' })}</label>
                   <DateTimePicker
                     id={`${id}-end-time`}
                     value={endTime}
@@ -1384,7 +1386,7 @@ export function QuickAddInteraction({
                       }
                     }}
                     placeholder={t('interactions.quickAdd.fields.endTime.placeholder', { defaultValue: 'Select end time' })}
-                    label={t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End Time' })}
+                    label={t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End time' })}
                     minDate={startTime}
                     clearable
                   />
