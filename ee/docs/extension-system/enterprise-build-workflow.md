@@ -55,7 +55,6 @@ Server/Storage configuration (server process):
 - STORAGE_S3_ACCESS_KEY, STORAGE_S3_SECRET_KEY: MinIO credentials
 - STORAGE_S3_FORCE_PATH_STYLE: true (required for MinIO)
 - STORAGE_S3_BUNDLE_BUCKET: optional separate bucket for bundles (required by server code in this setup)
-- EXT_BUNDLES_ALLOW_INSECURE: true (for local/manual validation), or send header x-alga-admin: true
 - RUNNER_* not required for publishing (see Runner doc for serving/execution config)
 
 MinIO local setup:
@@ -68,8 +67,10 @@ CLI (via alga-client-sdk):
 - Sign: `alga sign <bundlePath> --algorithm cosign|x509|pgp`
 - Publish: `alga publish --bundle <bundle> --manifest <manifest.json> [...options]`
 
-Auth for local/manual runs:
-- Set ALGA_ADMIN_HEADER=true in the environment to automatically inject x-alga-admin: true on API calls from publish.ts.
+Auth (local runs included):
+- Publishing needs an API key whose user has the `extension:write` permission. By default only the MSP Admin role has it.
+- Pass the key and its tenant to `alga extension publish` with `--api-key` and `--tenant`, or set `ALGA_API_KEY` and `ALGA_TENANT_ID`.
+- The bundle is published under the key's tenant. An invalid key, or a key from another tenant, gets a 401. A user without the permission gets a 403.
 
 ## CI Example Outline
 
@@ -77,7 +78,8 @@ This is an outline; adapt to your CI system (GitHub Actions, GitLab CI, Jenkins,
 
 Environment variables/secrets (CI):
 - SERVER_BASE: Base URL of the server (e.g., https://ee.example.com or http://localhost:3000 in local CI)
-- ALGA_ADMIN_HEADER=true (for non-production/internal pipelines only)
+- ALGA_API_KEY: API key whose user has `extension:write` (store it as a secret)
+- ALGA_TENANT_ID: Tenant that owns the API key
 - STORAGE_* vars should be set on the server side; CI does not require them unless testing end-to-end with a local server+MinIO instance.
 
 Pipeline steps:

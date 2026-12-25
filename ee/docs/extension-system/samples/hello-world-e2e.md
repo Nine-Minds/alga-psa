@@ -12,7 +12,7 @@ This sample provides a minimal UI-only extension that displays “Hello World”
 
 Prereqs:
 - MinIO/S3 env configured (STORAGE_*), and app running.
-- Local RBAC bypass for dev: set EXT_BUNDLES_ALLOW_INSECURE=true or use admin header if needed.
+- Signed in as a staff user with the `extension:write` permission (by default, an MSP Admin).
 - Ensure the enterprise flow is configured per the E2E walkthrough: [e2e-minio-walkthrough.md](ee/docs/extension-system/e2e-minio-walkthrough.md:1)
 
 Steps:
@@ -45,8 +45,8 @@ Steps:
    - alga pack ee/extensions/samples/hello-world ./out/hello-world-bundle.tar.zst
 2) (Optional) Sign:
    - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
-3) Publish (requires local admin header env):
-   - ALGA_ADMIN_HEADER=true alga publish --bundle ./out/hello-world-bundle.tar.zst --manifest ee/extensions/samples/hello-world/manifest.json
+3) Publish with an API key whose user has `extension:write` (packs the directory, so steps 1 and 2 are optional here):
+   - alga extension publish ee/extensions/samples/hello-world --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID --base-url <server URL>
 4) Verify output and check the Extensions list.
 
 ## Notes
