@@ -53,7 +53,7 @@ const MultiUserPicker = ({
   loading = false,
   error = null,
   disabled = false,
-  placeholder = 'Select users...',
+  placeholder: placeholderProp,
   filterMode = false,
   includeUnassigned = false,
   onUnassignedChange,
@@ -63,6 +63,8 @@ const MultiUserPicker = ({
   'data-automation-id': dataAutomationId
 }: MultiUserPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const placeholder = placeholderProp ?? t('pickers.selectUsers', { defaultValue: 'Select users...' });
+  const unnamedUser = t('pickers.unnamedUser', { defaultValue: 'Unnamed user' });
   const [isOpen, setIsOpen] = useState(false);
   const showSearch = showSearchProp ?? (users?.length ?? 0) > AUTO_SEARCH_MIN_OPTIONS;
   const [searchQuery, setSearchQuery] = useState('');
@@ -315,7 +317,7 @@ const MultiUserPicker = ({
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}
+              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || unnamedUser}
             </span>
           </div>
         );
@@ -395,7 +397,7 @@ const MultiUserPicker = ({
                 avatarUrl={avatarUrls[user.user_id] || null}
                 size="xs"
               />
-              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}</span>
+              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || unnamedUser}</span>
             </div>
             <div
               role="button"
@@ -463,7 +465,7 @@ const MultiUserPicker = ({
               onChange={handleUnassignedToggle}
             />
             <UserMinus className="w-4 h-4 text-gray-400" />
-            <span className="text-sm">Unassigned</span>
+            <span className="text-sm">{t('pickers.unassigned', { defaultValue: 'Unassigned' })}</span>
           </div>
         )}
 
@@ -513,7 +515,7 @@ const MultiUserPicker = ({
                 <>
                   {filteredUsers.map((user): React.JSX.Element => {
                     const isSelected = values.includes(user.user_id);
-                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user';
+                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || unnamedUser;
 
                     return (
                       <div
@@ -557,7 +559,7 @@ const MultiUserPicker = ({
               onClick={handleClearAll}
               className="w-full text-sm text-gray-600 hover:text-gray-900 py-1"
             >
-              Clear all
+              {t('pickers.clearAll', { defaultValue: 'Clear all' })}
             </Button>
           </div>
         )}

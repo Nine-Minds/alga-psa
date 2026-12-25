@@ -57,17 +57,21 @@ export const CreditExpirationBadge = ({
   
   const getLabel = () => {
     switch (status) {
-      case 'active': return 'Active';
-      case 'expiring-soon': return 'Expiring Soon';
-      case 'expired': return 'Expired';
-      case 'no-expiration': return 'No Expiration';
-      default: return 'Unknown';
+      case 'active': return t('status.active', 'Active');
+      case 'expiring-soon': return t('credits.expiringSoon', 'Expiring soon');
+      case 'expired': return t('credits.expired', 'Expired');
+      case 'no-expiration': return t('credits.noExpiration', 'No expiration');
+      default: return t('common.unknown', 'Unknown');
     }
   };
   
   const getTooltipContent = () => {
-    if (status === 'no-expiration') return 'This credit has no expiration date';
-    if (status === 'expired') return `Expired on ${expirationDate ? format(new Date(expirationDate), 'yyyy-MM-dd') : 'unknown date'}`;
+    if (status === 'no-expiration') return t('credits.noExpirationDate', 'This credit has no expiration date');
+    if (status === 'expired') {
+      return expirationDate
+        ? t('credits.expiredOn', { defaultValue: 'Expired on {{date}}', date: format(new Date(expirationDate), 'yyyy-MM-dd') })
+        : t('credits.expiredOnUnknownDate', 'Expired on unknown date');
+    }
     if (status === 'expiring-soon') {
       const expDate = new Date(expirationDate!);
       const today = new Date();
@@ -80,7 +84,7 @@ export const CreditExpirationBadge = ({
       
       return t('credits.expiresInDaysOn', { defaultValue: 'Expires in {{count}} days on {{date}}', count: diffDays, date: format(expDate, 'yyyy-MM-dd') });
     }
-    return `Expires on ${expirationDate ? format(new Date(expirationDate), 'yyyy-MM-dd') : 'unknown date'}`;
+    return t('credits.expiresOn', { defaultValue: 'Expires on {{date}}', date: format(new Date(expirationDate!), 'yyyy-MM-dd') });
   };
   
   const sizeClasses = {

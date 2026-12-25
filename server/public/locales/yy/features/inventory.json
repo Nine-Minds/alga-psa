@@ -911,7 +911,8 @@
       "component": "〖Ƈȯḿƥȯƞḗƞŧ ····〗",
       "componentPlaceholder": "〖Şḗŀḗƈŧ ȧ ƥřȯḓŭƈŧ… ·······〗",
       "sku": "〖ŞĶŬ ··〗",
-      "unit": "〖Ŭƞīŧ ··〗"
+      "unit": "〖Ŭƞīŧ ··〗",
+      "defaultUnit": "〖Ķīŧ ··〗"
     },
     "loadComponentsFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈȯḿƥȯƞḗƞŧş ··········〗",
     "loadKitsFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ķīŧş ········〗",

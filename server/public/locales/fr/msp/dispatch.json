@@ -136,14 +136,16 @@
       "unassigned": "Non assigné",
       "unknownAgent": "Agent inconnu",
       "untitled": "Sans titre",
-      "thisScheduleEntry": "cette entrée de planning"
+      "thisScheduleEntry": "cette entrée de planning",
+      "untitledEvent": "Événement sans titre"
     },
     "tooltip": {
       "privateEvent": "Occupé\nDébut : {{start}}\nFin : {{end}}",
       "eventDetails": "{{title}}\nAssigné à : {{assigned}}\nDébut : {{start}}\nFin : {{end}}"
     },
     "errors": {
-      "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer."
+      "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer.",
+      "deleteUnavailable": "L’action de suppression n’est pas disponible."
     }
   },
   "badges": {

@@ -710,7 +710,8 @@
       "closing": "Cierre",
       "currencyHeading": "Moneda",
       "noClients": "No hay clientes con saldos prepagados este mes.",
-      "tenantTotal": "Total del tenant"
+      "tenantTotal": "Total del tenant",
+      "sectionLabel": "Evolución en {{currency}}"
     },
     "detail": {
       "credits": "Saldos de crédito",
@@ -750,7 +751,11 @@
       "client": "Cliente",
       "currency": "Moneda"
     },
-    "month": "Mes"
+    "month": "Mes",
+    "printColumns": {
+      "credits": "Créditos: {{column}}",
+      "hours": "Horas: {{column}}"
+    }
   },
   "errors": {
     "report": {

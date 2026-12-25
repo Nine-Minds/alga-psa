@@ -75,7 +75,12 @@
       "edit": "Edytuj",
       "runNow": "Uruchom teraz",
       "delete": "Usuń",
-      "confirmDelete": "Usunąć ten harmonogram?"
+      "confirmDelete": "Usunąć ten harmonogram?",
+      "statuses": {
+        "success": "Sukces",
+        "error": "Błąd",
+        "skipped": "Pominięto"
+      }
     },
     "secrets": {
       "title": "Wartości sekretów",
@@ -86,7 +91,8 @@
       "valuePlaceholder": "Wprowadź wartość sekretu",
       "storedHint": "Zapisany sekret istnieje. Wprowadź nową wartość, aby ją zmienić."
     },
-    "selectOption": "Wybierz opcję"
+    "selectOption": "Wybierz opcję",
+    "generalCategory": "Ogólne"
   },
   "communityEdition": {
     "listUnavailable": "Rozszerzenia nie są dostępne w tej edycji",
@@ -198,7 +204,9 @@
     "removeTitle": "Usuń rozszerzenie",
     "removeMessage": "Czy na pewno chcesz usunąć to rozszerzenie? Tej operacji nie można cofnąć.",
     "confirmRemove": "Usuń",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "versionsLoadFailed": "Nie udało się załadować wersji",
+    "loadDetailsFailed": "Nie udało się załadować szczegółów rozszerzenia"
   },
   "detailsModal": {
     "description": "Opis",
@@ -373,12 +381,52 @@
     "reprovisionFailed": "Ponowne udostępnienie nie powiodło się",
     "manifestReadFailed": "Nie udało się odczytać pliku manifestu",
     "invalidBundleExtension": "Plik musi kończyć się na \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Ten pakiet ma {{size}}. Obecny limit wynosi {{limit}} na pakiet."
+    "bundleTooLarge": "Ten pakiet ma {{size}}. Obecny limit wynosi {{limit}} na pakiet.",
+    "loadSchedulesFailed": "Nie udało się załadować harmonogramów rozszerzenia"
   },
   "debug": {
     "scopeToOneInstall": "Ogranicz do jednej instalacji",
     "overrideTenantContext": "Zastąp kontekst tenanta",
-    "matchRequestId": "Dopasuj x-request-id / context.request_id"
+    "matchRequestId": "Dopasuj x-request-id / context.request_id",
+    "title": "Konsola debugowania rozszerzeń",
+    "description": "Bieżące dane stdout/stderr i ustrukturyzowane logi przesyłane strumieniowo ze środowiska uruchomieniowego tego rozszerzenia. Użyj poniższych filtrów, aby zawęzić widok do organizacji, instalacji lub konkretnego przebiegu żądania.",
+    "extensionId": "Identyfikator rozszerzenia",
+    "installIdLabel": "Identyfikator instalacji (opcjonalnie, filtr po stronie klienta)",
+    "tenantIdLabel": "Identyfikator organizacji (opcjonalnie, zastąpienie przez administratora)",
+    "requestIdLabel": "Identyfikator żądania (opcjonalnie, filtr po stronie klienta)",
+    "stop": "Zatrzymaj",
+    "clear": "Wyczyść",
+    "empty": "Brak zdarzeń debugowania. Uruchom strumień i wywołaj swoje rozszerzenie.",
+    "emptyHelp": "Upewnij się, że strumień debugowania środowiska uruchomieniowego jest włączony, a rozszerzenie zapisuje logi przez udostępnione API logowania (alga.log) lub stderr w przypadku błędów.",
+    "event": {
+      "truncated": "[skrócono]",
+      "request": "żądanie:",
+      "tenant": "organizacja:",
+      "install": "instalacja:"
+    },
+    "help": {
+      "title": "Jak korzystać z tej konsoli",
+      "runner": "Uruchom środowisko uruchomieniowe rozszerzeń z włączonym strumieniem debugowania i skonfigurowanym tokenem usługi, aby `/api/ext-debug/stream` mógł go subskrybować. Jeśli powyżej widzisz błąd połączenia, sprawdź, czy `RUNNER_BASE_URL` (lub skonfigurowany punkt końcowy środowiska uruchomieniowego) jest osiągalny z tego serwera.",
+      "logging": "Używaj funkcji pomocniczych logowania rozszerzeń (np. `alga.log`) zamiast wypisywać sekrety; logi trafiają do tego widoku, gdy jest to dozwolone.",
+      "requestFlow": "Aby prześledzić konkretny przebieg żądania, skopiuj jego identyfikator (np. `x-request-id` lub `context.request_id`) do filtra identyfikatora żądania i uruchom strumień ponownie.",
+      "scope": "Ta konsola pokazuje tylko logi w kontekście organizacji osoby wywołującej, zgodnie z wymuszeniem na serwerze; dostęp do innych organizacji z tego interfejsu nie jest możliwy."
+    },
+    "sseFallback": "Połączenie SSE nie powiodło się. Przełączanie na tryb odpytywania. Kliknij „Uruchom strumień”, aby kontynuować z odpytywaniem.",
+    "openFailed": "Nie udało się otworzyć strumienia debugowania: {{error}}",
+    "sseUnavailable": "SSE niedostępne - używane jest odpytywanie",
+    "selectMode": "Wybierz tryb połączenia",
+    "sseUnavailableOption": "SSE (niedostępne)",
+    "polling": "Odpytywanie",
+    "connecting": "Łączenie…",
+    "startStream": "Uruchom strumień",
+    "showLogs": "logi",
+    "autoScroll": "automatyczne przewijanie",
+    "status": {
+      "polling": "odpytywanie",
+      "connected": "połączono",
+      "connecting": "łączenie",
+      "idle": "bezczynny"
+    }
   },
   "permissions": {
     "categoryHeadings": {

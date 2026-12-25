@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "Su aplicación de Microsoft espera la aprobación de un administrador de Microsoft 365. Una vez aprobada en Proveedores, vuelva para iniciar sesión.",
         "pendingConsentHint": "Su propia aplicación de Microsoft todavía espera la aprobación de un administrador de Microsoft 365.",
         "ownAppPrompt": "¿Prefiere iniciar sesión con su propia aplicación de Microsoft?",
-        "ownAppSetupLink": "Configurarla en Proveedores"
+        "ownAppSetupLink": "Configurarla en Proveedores",
+        "loadFailed": "No se pudieron cargar las opciones de aplicación de Microsoft"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "Para",
       "contactEmail": "correo del contacto",
       "deviceName": "nombre del dispositivo",
-      "ambiguous": "{{target}} coincide en {{count}} clientes; no se asignó"
+      "ambiguous": "{{target}} coincide en {{count}} clientes; no se asignó",
+      "subjectPlaceholder": "Alerta crítica (Acme Corp) - Detección de EDR"
     }
   },
   "errors": {

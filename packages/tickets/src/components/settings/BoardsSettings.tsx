@@ -689,7 +689,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       const defaultAddress = ticketDefault?.effectiveSenderAddress ?? fallbackSender?.email_address ?? '';
       const defaultName = ticketDefault?.effectiveSenderDisplayName ?? fallbackSender?.display_name ?? editingBoard.board_name;
       setTicketDefaultAddress(defaultName ? `${defaultAddress} · ${defaultName}` : defaultAddress);
-    }).catch((error) => toast.error(error instanceof Error ? error.message : 'Could not load ticket senders.'));
+    }).catch((error) => toast.error(error instanceof Error ? error.message : t('ticketing.boards.messages.error.loadSendersFailed')));
     return () => { active = false; };
   }, [editingBoard?.board_id, listEmailSenders, listSelectableSenders]);
 
@@ -1223,7 +1223,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               code: result.code || 'UNKNOWN',
               message: BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code]
                 ? t(BOARD_DELETE_BLOCKING_MESSAGE_KEYS[result.code])
-                : (result.message || 'Cannot delete board'),
+                : (result.message || t('ticketing.boards.messages.error.cannotDelete')),
               counts: result.counts,
               descriptions: result.descriptions
             }
@@ -2502,7 +2502,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     { value: '', label: t('ticketing.boards.fields.slaPolicy.none') },
                     ...slaPolicies.map((policy): SelectOption => ({
                       value: policy.sla_policy_id,
-                      label: policy.policy_name + (policy.is_default ? ' (Default)' : '')
+                      label: policy.is_default
+                        ? t('ticketing.boards.fields.slaPolicy.defaultOption', { name: policy.policy_name })
+                        : policy.policy_name
                     }))
                   ]}
                   placeholder={t('ticketing.boards.fields.slaPolicy.placeholder')}
@@ -3670,53 +3672,53 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
                 {/* Hardware */}
                 <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Hardware</h4>
+                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.hardware')}</h4>
                   <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Server</li>
-                    <li>• Desktop/Laptop</li>
-                    <li>• Network Equipment</li>
-                    <li>• Printer</li>
-                    <li>• Storage</li>
-                    <li>• Mobile Device</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.server')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.desktopLaptop')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.networkEquipment')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.printer')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.storage')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.mobileDevice')}</li>
                   </ul>
                 </div>
 
                 {/* Software */}
                 <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Software</h4>
+                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.software')}</h4>
                   <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Operating System</li>
-                    <li>• Business Application</li>
-                    <li>• Database</li>
-                    <li>• Email/Collaboration</li>
-                    <li>• Security Software</li>
-                    <li>• Custom Application</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.operatingSystem')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.businessApplication')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.database')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.emailCollaboration')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.securitySoftware')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.customApplication')}</li>
                   </ul>
                 </div>
 
                 {/* Network */}
                 <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Network</h4>
+                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.network')}</h4>
                   <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Connectivity</li>
-                    <li>• VPN</li>
-                    <li>• Wi-Fi</li>
-                    <li>• Internet Access</li>
-                    <li>• LAN/WAN</li>
-                    <li>• Firewall</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.connectivity')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.vpn')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.wiFi')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.internetAccess')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.lanWan')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.firewall')}</li>
                   </ul>
                 </div>
 
                 {/* Security */}
                 <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">Security</h4>
+                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.security')}</h4>
                   <ul className="text-sm text-gray-600 space-y-1">
-                    <li>• Malware/Virus</li>
-                    <li>• Unauthorized Access</li>
-                    <li>• Data Breach</li>
-                    <li>• Phishing/Spam</li>
-                    <li>• Policy Violation</li>
-                    <li>• Account Lockout</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.malwareVirus')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.unauthorizedAccess')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.dataBreach')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.phishingSpam')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.policyViolation')}</li>
+                    <li>• {t('ticketing.boards.itilInfo.subcategories.accountLockout')}</li>
                   </ul>
                 </div>
 
@@ -3725,14 +3727,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
                   <div className="grid grid-cols-2 gap-4">
                     <ul className="text-sm text-gray-600 space-y-1">
-                      <li>• Access Request</li>
-                      <li>• New User Setup</li>
-                      <li>• Software Installation</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.accessRequest')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.newUserSetup')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.softwareInstallation')}</li>
                     </ul>
                     <ul className="text-sm text-gray-600 space-y-1">
-                      <li>• Equipment Request</li>
-                      <li>• Information Request</li>
-                      <li>• Change Request</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.equipmentRequest')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.informationRequest')}</li>
+                      <li>• {t('ticketing.boards.itilInfo.subcategories.changeRequest')}</li>
                     </ul>
                   </div>
                 </div>

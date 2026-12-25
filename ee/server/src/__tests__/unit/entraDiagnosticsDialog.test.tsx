@@ -147,6 +147,20 @@ describe('EntraDiagnosticsDialog', () => {
     expect(screen.getByText(/Reconnect Microsoft Entra to issue a new refresh token/)).toBeTruthy();
   });
 
+  it('shows the stored connection status and severity codes through their labels', async () => {
+    mocks.runConnection.mockResolvedValue({
+      success: true,
+      data: {
+        ...connectionReport,
+        recommendations: [{ ...connectionReport.recommendations[0], severity: 'info' }],
+      },
+    });
+    render(<EntraDiagnosticsDialog isOpen onClose={() => {}} />);
+
+    await waitFor(() => expect(screen.getByText('Connected')).toBeTruthy());
+    expect(screen.getByText('Info')).toBeTruthy();
+  });
+
   it('shows client display names rather than GUIDs in the client table', async () => {
     mocks.runConnection.mockResolvedValue({ success: true, data: connectionReport });
     mocks.getMappings.mockResolvedValue({

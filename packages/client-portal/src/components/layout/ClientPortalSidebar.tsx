@@ -372,7 +372,9 @@ export function ClientPortalSidebar({
                 <div className="w-8 h-8 rounded-full bg-sidebar-text/5 flex items-center justify-center overflow-hidden flex-shrink-0">
                   <img
                     src={sidebarLogoUrl}
-                    alt={branding?.clientName || 'Client logo'}
+                    alt={branding?.clientName || t('clientSettings.fields.clientLogo', {
+                      defaultValue: 'Client logo',
+                    })}
                     className="w-full h-full object-contain"
                   />
                 </div>

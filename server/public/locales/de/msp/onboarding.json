@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "Alle Felder auf dieser Seite sind erforderlich, um fortzufahren."
+    },
+    "validation": {
+      "email": {
+        "required": "Die E-Mail-Adresse ist erforderlich",
+        "spacesOnly": "Die E-Mail-Adresse darf nicht nur aus Leerzeichen bestehen",
+        "noEmoji": "Die E-Mail-Adresse darf keine Emojis enthalten",
+        "invalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
+        "permanentBusiness": "Bitte verwenden Sie eine dauerhafte geschäftliche E-Mail-Adresse",
+        "business": "Bitte geben Sie eine gültige geschäftliche E-Mail-Adresse ein",
+        "domain": "Bitte geben Sie eine gültige E-Mail-Domain ein"
+      }
     }
   },
   "teamMembersStep": {

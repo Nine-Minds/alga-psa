@@ -60,7 +60,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onBackToMain,
   onMenuItemClick,
   appDisplayName = 'AlgaPSA',
-  appLogoAlt = 'AlgaPSA logo',
+  appLogoAlt,
   settingsSectionsOverride,
   billingSectionsOverride,
   extensionsSectionsOverride,
@@ -354,7 +354,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <div className="w-8 h-8 bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                 <Image
                   src="/images/avatar-purple-background.png"
-                  alt={t('sidebar.logoAlt', { defaultValue: appLogoAlt })}
+                  alt={appLogoAlt ?? t('sidebar.logoAlt', { defaultValue: 'AlgaPSA logo' })}
                   width={32}
                   height={32}
                   className="w-full h-full object-cover"
@@ -493,7 +493,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-sidebar-text/60 hover:text-sidebar-text transition-colors flex items-center gap-1"
-            title={sidebarOpen ? undefined : `Version ${appVersion}`}
+            title={sidebarOpen ? undefined : t('sidebar.version', { defaultValue: 'Version {{version}}', version: appVersion })}
           >
             {sidebarOpen ? (
               <>
@@ -512,7 +512,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             href="https://github.com/Nine-Minds/alga-psa/releases"
             target="_blank"
             rel="noopener noreferrer"
-            title={`Powered by AlgaPSA v${appVersion}`}
+            title={t('sidebar.poweredByVersion', { defaultValue: 'Powered by AlgaPSA v{{version}}', version: appVersion })}
             className={`mt-1.5 flex items-center gap-1.5 text-[11px] text-sidebar-text/60 hover:text-sidebar-text transition-colors ${
               sidebarOpen ? '' : 'justify-center'
             }`}

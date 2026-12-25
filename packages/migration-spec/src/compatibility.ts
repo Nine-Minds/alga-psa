@@ -1,4 +1,4 @@
-import { AMP_27_TABLES, AMP_28_TABLES, type AmpWorkspaceEntity } from './workspace';
+import { AMP_27_TABLES, AMP_28_TABLES, AMP_29_TABLES, type AmpWorkspaceEntity } from './workspace';
 
 /**
  * AMP format versioning. Additive changes (new optional columns or tables)
@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 8,
+  supportedMinor: 9,
 } as const;
 
 const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
@@ -44,6 +44,17 @@ export const AMP_28_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   billing_profiles: ['layout_package_record_id', 'standard_layout_code'],
 };
 
+/** Columns 2.9 added to tables of an earlier minor. */
+export const AMP_29_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  hour_blocks: ['issuance_package_record_id', 'replenishment_bucket_usage_package_record_id'],
+  invoice_charge_details: ['effective_pricing'],
+  invoice_charges: ['adjustment_discount_package_record_id', 'adjustment_discount_assignment_package_record_id',
+    'adjustment_pricing_revision_package_record_id', 'adjustment_assignment_revision_package_record_id',
+    'adjustment_segment_package_record_id', 'adjustment_reference'],
+  invoices: ['custom_field_values'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS];
+
 /**
  * Columns added by a minor version after the one that introduced their table.
  * A package written by an older producer legitimately lacks them, so the
@@ -52,8 +63,8 @@ export const AMP_28_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  * current minor have no entry: their column set is exact.
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  [...new Set([...Object.keys(EARLIER_ADDITIVE_COLUMNS), ...Object.keys(AMP_28_COLUMNS)])]
-    .map(table => [table, [...(EARLIER_ADDITIVE_COLUMNS[table] ?? []), ...(AMP_28_COLUMNS[table] ?? [])]])
+  [...new Set(ADDITIVE_COLUMNS.flatMap(columns => Object.keys(columns)))]
+    .map(table => [table, ADDITIVE_COLUMNS.flatMap(columns => columns[table] ?? [])])
 );
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -89,6 +100,16 @@ export function tablesRequiringAmp28(version: string): readonly AmpWorkspaceEnti
 export function columnsRequiringAmp28(version: string, table: string): readonly string[] {
   const parsed = parseFormatVersion(version);
   return parsed?.major === 2 && parsed.minor < 8 ? AMP_28_COLUMNS[table] ?? [] : [];
+}
+
+export function tablesRequiringAmp29(version: string): readonly AmpWorkspaceEntity[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 9 ? AMP_29_TABLES : [];
+}
+
+export function columnsRequiringAmp29(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 9 ? AMP_29_COLUMNS[table] ?? [] : [];
 }
 
 /**

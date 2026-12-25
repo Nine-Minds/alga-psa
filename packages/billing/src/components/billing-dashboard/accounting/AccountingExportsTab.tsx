@@ -115,6 +115,9 @@ const DEFAULT_ADAPTERS = [
   { id: 'quickbooks_desktop', label: 'QuickBooks Desktop' }
 ] as const;
 
+const adapterLabel = (adapterType: string): string =>
+  DEFAULT_ADAPTERS.find((adapter) => adapter.id === adapterType)?.label ?? adapterType;
+
 type LiveAccountingProvider = 'quickbooks_online' | 'xero';
 
 /**
@@ -609,7 +612,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 {batches.map((batch) => (
                   <TableRow key={batch.batch_id}>
                     <TableCell className="font-mono text-xs">{batch.batch_id}</TableCell>
-                    <TableCell>{batch.adapter_type}</TableCell>
+                    <TableCell>{adapterLabel(batch.adapter_type)}</TableCell>
                     <TableCell>{getStatusLabel(batch.status)}</TableCell>
                     <TableCell>{formatIso(batch.created_at)}</TableCell>
                     <TableCell>{formatIso(batch.updated_at)}</TableCell>
@@ -873,7 +876,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.fields.adapter', { defaultValue: 'Adapter' })}
                   </div>
-                  <div className="text-sm">{selectedBatch.adapter_type}</div>
+                  <div className="text-sm">{adapterLabel(selectedBatch.adapter_type)}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">

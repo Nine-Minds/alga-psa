@@ -1048,7 +1048,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   <CustomSelect
                     options={fallbackStatusOptions.map(mapping => ({
                       value: mapping.project_status_mapping_id,
-                      label: statusMappingLabel(mapping, 'Unnamed'),
+                      label: statusMappingLabel(mapping, t('import.unnamedStatus', 'Unnamed')),
                     }))}
                     value={defaultStatusMappingId}
                     onValueChange={(value) => setDefaultStatusMappingId(value)}
@@ -1495,7 +1495,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                         <CustomSelect
                           options={mapOptions.map(mapping => ({
                             value: mapping.project_status_mapping_id,
-                            label: statusMappingLabel(mapping, 'Unnamed'),
+                            label: statusMappingLabel(mapping, t('import.unnamedStatus', 'Unnamed')),
                           }))}
                           value={resolution?.mappedStatusId || ''}
                           onValueChange={(value) =>

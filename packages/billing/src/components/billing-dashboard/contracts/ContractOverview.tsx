@@ -115,6 +115,7 @@ const ContractLineCard: React.FC<{
   reportPeriodCountLabel,
   onStartLegacyTransition,
 }) => {
+  const { t } = useTranslation('msp/contracts');
   // The server resolves every Fixed line's amount with the shared valuation —
   // the rate the engine would bill this period, including an active pricing
   // schedule — so a line header can never disagree with the contract's monthly
@@ -300,8 +301,12 @@ const ContractLineCard: React.FC<{
                       second, separate amount. */}
                   {service.custom_rate !== null && !billedPerUnit(service) && (
                     <span className="font-medium text-[rgb(var(--color-text-700))]">
-                      {formatCurrencyCents(service.custom_rate, currencyCode)}
-                      {line.contract_line_type === 'Hourly' && '/hr'}
+                      {line.contract_line_type === 'Hourly'
+                        ? t('contractOverview.lines.hourlyRate', {
+                            amount: formatCurrencyCents(service.custom_rate, currencyCode),
+                            defaultValue: '{{amount}}/hr',
+                          })
+                        : formatCurrencyCents(service.custom_rate, currencyCode)}
                       {line.contract_line_type === 'Usage' && service.unit_of_measure && `/${service.unit_of_measure}`}
                     </span>
                   )}

@@ -6,7 +6,7 @@ import { reconcileTransfer, type ComparedRecord } from './reconcileTransfer';
 import { isAligned, restoreMatchedRoleGrants } from './seededRowMatching';
 import { notReconciled, requireTenantImporter } from '../tenantImportAdmission';
 import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
-import { stagedRecordBatches } from './stagedRecordBatches';
+import { defaultProfilesFirst, stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
 import { assertMigrationActivityActive, isMigrationConnectionInterruption, MigrationApplyInterruptedError } from './interruption';
 import { finalizeAmpContent } from './contentReferences';
@@ -680,7 +680,7 @@ export class MigrationDomainApplier {
     };
     const batches = selfColumns.length
       ? orderedStagedBatches(records, selfColumns, APPLY_BATCH_SIZE, checkpoint)
-      : stagedRecordBatches(records, APPLY_BATCH_SIZE);
+      : entityType === 'billing_profiles' ? defaultProfilesFirst(records, APPLY_BATCH_SIZE) : stagedRecordBatches(records, APPLY_BATCH_SIZE);
     for await (const batch of batches) {
       if (await checkpoint()) return true;
 

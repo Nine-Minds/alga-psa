@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × precio de catálogo (puestos recurrentes)",
       "bundleAllocation": "Reparto del precio del paquete — no son puestos facturables",
       "setUpRecurringSeats": "Configurar puestos recurrentes",
-      "reportPeriodCount": "Informar una cantidad del periodo"
+      "reportPeriodCount": "Informar una cantidad del periodo",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Líneas de contrato",
@@ -385,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Este servicio no tiene una configuración guardada que convertir. Actualiza la página e inténtalo de nuevo.",
-        "failed": "No se pudo cambiar la forma en que se mide este servicio."
+        "failed": "No se pudo cambiar la forma en que se mide este servicio.",
+        "boundaryLoadFailed": "No se pudo cargar la fecha de entrada en vigor."
       },
       "effectiveFrom": "Cambio de medición en vigor desde"
     },
@@ -1426,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Bloque prepagado",
       "noMinimum": "Sin mínimo",
-      "noRounding": "Sin redondeo"
+      "noRounding": "Sin redondeo",
+      "serviceTypes": {
+        "fixed": "Fijo",
+        "hourly": "Por hora",
+        "usage": "Uso",
+        "bucket": "Bolsa de horas",
+        "perUnit": "Por unidad"
+      }
     },
     "editBasicsTitle": "Editar información básica de la plantilla",
     "editGuidanceTitle": "Editar orientación de la plantilla",
@@ -1529,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Vender como bloque prepagado",
       "blockNeutral": "{{hours}} h / {{price}} (en la moneda del cliente)"
+    },
+    "recommendedServices": {
+      "title": "Servicios recomendados",
+      "unnamed": "Servicio sin nombre"
     }
   },
   "quickStart": {
@@ -2626,7 +2639,8 @@
     "diagnostics": {
       "title": "Notas de la simulación",
       "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
-      "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa."
+      "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
+      "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {
       "description": "Este contrato no tiene líneas de contrato. Añada primero líneas de contrato y vuelva para simular.",
@@ -2684,6 +2698,20 @@
         "month_other": "{{count}} meses",
         "week_one": "{{count}} semana",
         "week_other": "{{count}} semanas"
+      },
+      "chargeTypes": {
+        "fixed": "Cargo fijo",
+        "hourly": "Cargo por hora",
+        "usage": "Cargo por uso",
+        "bucketOverage": "Cargo por excedente",
+        "product": "Cargo por producto",
+        "license": "Cargo por licencia",
+        "discount": "Descuento",
+        "adjustment": "Ajuste",
+        "bucket": "Bolsa de horas",
+        "prepaidBlock": "Bloque prepagado",
+        "blockDraw": "Descuento del bloque",
+        "oneTime": "Único"
       }
     },
     "loadFailed": "No se pudo cargar el escenario del contrato.",
@@ -2849,7 +2877,9 @@
         "amount": "Importe",
         "rate": "Tarifa",
         "billingPeriod": "Período de facturación",
-        "timing": "Momento"
+        "timing": "Momento",
+        "minimum": "Mínimo",
+        "maximum": "Máximo"
       }
     },
     "timeline": {
@@ -2908,7 +2938,9 @@
       "catchAllExists": "Esta línea ya tiene una bolsa general.",
       "invalidAfterHoursRule": "Introduzca una regla válida fuera de horario.",
       "scheduleLoadFailed": "No se pudieron cargar los calendarios de horario laboral.",
-      "scheduleRequired": "Seleccione un calendario de horario laboral antes de aplicar esta regla."
+      "scheduleRequired": "Seleccione un calendario de horario laboral antes de aplicar esta regla.",
+      "loadFailed": "No se pudieron cargar los fondos de bolsas de horas",
+      "generic": "Se produjo un error"
     }
   },
   "wizardBucketPools": {
@@ -3299,7 +3331,8 @@
       "subjectRequired": "Seleccione una asignación vinculada de grupo o suscripción para la autoridad de cantidad adquirida/asignada.",
       "policyRequired": "Seleccione una política de precios reutilizable para la anulación del elemento del contrato.",
       "fixedPriceRequired": "Introduzca un precio unitario fijo no negativo.",
-      "applyBlocked": "La publicación de precios del contrato quedó bloqueada por un conflicto de revisión."
+      "applyBlocked": "La publicación de precios del contrato quedó bloqueada por un conflicto de revisión.",
+      "loadFailed": "No se pudieron cargar los controles del marketplace del contrato."
     },
     "toast": {
       "bindingSaved": "Vinculación de autoridad de cantidad guardada para este elemento del contrato.",
@@ -3318,7 +3351,16 @@
       "staleHours": "Umbral de obsolescencia (horas)",
       "effectiveStart": "Inicio de vigencia",
       "effectiveEnd": "Fin de vigencia (opcional)",
-      "save": "Guardar vinculación"
+      "save": "Guardar vinculación",
+      "authorityOptions": {
+        "costOnly": "Solo coste (atribución fija del paquete)",
+        "contracted": "Cantidad contratada",
+        "procured": "Cantidad de suscripción adquirida",
+        "assigned": "Puestos asignados del grupo"
+      },
+      "subjectRequired": "Seleccione el elemento obligatorio...",
+      "subjectNone": "Ninguno",
+      "offerAuto": "Automático / heredar del producto"
     },
     "pricingSection": {
       "title": "2. Control de política de precios (independiente de la cantidad)",
@@ -3329,7 +3371,24 @@
       "costAuthority": "Anulación de autoridad de costes",
       "fixedRate": "Precio unitario fijo acordado",
       "currency": "Moneda del contrato",
-      "save": "Guardar regla de precios"
+      "save": "Guardar regla de precios",
+      "modeOptions": {
+        "inheritNamed": "Heredar política del producto ({{policy}})",
+        "inherit": "Heredar política del producto o valor predeterminado del catálogo",
+        "contractPolicy": "Anulación con política de precios del elemento del contrato",
+        "fixedRate": "Anulación con tarifa fija acordada"
+      },
+      "selectPolicy": "Seleccionar política...",
+      "policyRate": {
+        "markup": "Margen sobre coste {{rate}}",
+        "targetMargin": "Margen objetivo {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Usar predeterminado de política",
+        "nextBoundary": "Siguiente límite del período de servicio",
+        "renewalOnly": "Solo al renovar"
+      },
+      "costAuthorityDefault": "Usar predeterminado de oferta/política"
     },
     "previewSection": {
       "periodStart": "Inicio del primer período elegible",
@@ -3337,7 +3396,68 @@
       "runPreview": "Previsualizar impacto del primer período elegible",
       "quantityHeading": "Conciliación de cantidades",
       "pricingHeading": "Impacto en precio unitario",
-      "apply": "Activar y aplicar al período elegible"
+      "apply": "Activar y aplicar al período elegible",
+      "held": "Retenido",
+      "authority": "Autoridad:",
+      "contracted": "Contratado:",
+      "proposed": "Propuesto:",
+      "holdActive": "Retención de facturación activa para este elemento",
+      "lastGoodQuantity": "Última evidencia válida de cantidad:",
+      "observedOn": "(observada el {{date}})",
+      "lastGoodPrice": "Última evidencia válida de precio:",
+      "noBinding": "Todavía no hay una vinculación activa de autoridad de cantidad; se aplica la cantidad contratada vigente.",
+      "eligiblePeriod": "Período elegible:",
+      "effectiveDate": "Fecha de vigencia del precio:",
+      "currentPrice": "Precio de venta unitario actual:",
+      "precedence": "Precedencia: {{source}}",
+      "wholesaleCost": "Coste mayorista: {{cost}} ({{source}})",
+      "alreadyApplied": "Ya aplicado para este período elegible (volver a aplicarlo no cambia nada).",
+      "previewOnly": "Solo vista previa: no se escribe ninguna modificación de facturación hasta que haga clic en «{{action}}»."
+    },
+    "quantityAuthority": {
+      "cost_only": "Solo coste",
+      "contracted": "Contratado",
+      "procured": "Adquirido",
+      "assigned": "Asignado"
+    },
+    "precedence": {
+      "catalog_default": "Valor predeterminado del catálogo",
+      "contract_item_fixed": "Tarifa fija del elemento del contrato",
+      "contract_item_override": "Política propia del elemento del contrato",
+      "product_policy": "Política del producto"
+    },
+    "outcomes": {
+      "in_sync": "Sincronizado",
+      "expected_unused_capacity": "Capacidad no utilizada esperada",
+      "actionable_variance": "Variación accionable"
+    },
+    "previewStatus": {
+      "ready": "Listo",
+      "already_applied": "Ya aplicado",
+      "noop_fixed": "Sin cambios (tarifa fija)",
+      "noop_no_policy": "Sin cambios (sin política)",
+      "noop_inherited_product_policy": "Sin cambios (política del producto)",
+      "blocked": "Bloqueado"
+    },
+    "costSources": {
+      "provider_api": "API del proveedor",
+      "csv_import": "Importación CSV",
+      "statement": "Extracto",
+      "manual": "Manual"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coste ausente",
+      "unit_mismatch": "Unidad no coincidente",
+      "currency_mismatch": "Moneda no coincidente",
+      "invalid_margin": "Margen no válido",
+      "ambiguous_authority": "Autoridad ambigua",
+      "competing_price_book": "Lista de precios en conflicto",
+      "pending_manual_revision": "Revisión manual pendiente",
+      "concurrent_policy_edit": "Edición simultánea de la política",
+      "billed_period_protected": "Período facturado protegido",
+      "shared_template_conflict": "Conflicto con plantilla compartida",
+      "unauthorized_auto_apply": "Actualización automática de precios no autorizada",
+      "ineligible_target": "Destino no elegible"
     }
   }
 }

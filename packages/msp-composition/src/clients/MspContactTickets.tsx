@@ -93,6 +93,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
   initialUsers = []
 }) => {
   const { t } = useTranslation('msp/contacts');
+  const { t: translateTicket } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
   const router = useRouter();
   const [tickets, setTickets] = useState<ITicketListItem[]>([]);
@@ -322,9 +323,10 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
       onTagsChange: handleTagsChange,
       showClient: true, // Show client column in contact view
       onClientClick: handleClientClick,
+      t: translateTicket,
       locale,
       dateFormat,
-    }), [initialCategories, initialCategoryAliases, initialBoards, displaySettings, handleTicketClick, handleTagsChange, handleClientClick, locale, dateFormat]);
+    }), [initialCategories, initialCategoryAliases, initialBoards, displaySettings, handleTicketClick, handleTagsChange, handleClientClick, translateTicket, locale, dateFormat]);
 
   const handleCategorySelect = (
     selectedCategories: string[],

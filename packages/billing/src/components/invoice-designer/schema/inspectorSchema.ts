@@ -20,6 +20,12 @@ export type DesignerInspectorTranslation = 'text-content' | 'node-label';
 /** Inspector tabs: what the block shows, how it looks, and how it is laid out and sized. */
 export type DesignerInspectorTab = 'content' | 'style' | 'layout';
 
+export const INSPECTOR_TAB_LABELS: Record<DesignerInspectorTab, string> = {
+  content: 'Content',
+  style: 'Style',
+  layout: 'Layout & size',
+};
+
 export type DesignerInspectorPanel = {
   id: string;
   title: string;
@@ -37,6 +43,8 @@ export type DesignerInspectorField =
       path: string;
       domId?: string;
       placeholder?: string;
+      /** The placeholder is words, not a CSS or number sample, so the inspector translates it. */
+      placeholderIsText?: boolean;
       enableExpressionInsert?: boolean;
       /** Offers standard, recipient-translated labels for this text. */
       translation?: DesignerInspectorTranslation;
@@ -51,6 +59,8 @@ export type DesignerInspectorField =
       path: string;
       domId?: string;
       placeholder?: string;
+      /** The placeholder is words, not a CSS or number sample, so the inspector translates it. */
+      placeholderIsText?: boolean;
       enableExpressionInsert?: boolean;
       translation?: DesignerInspectorTranslation;
       visibleWhen?: DesignerInspectorVisibleWhen;

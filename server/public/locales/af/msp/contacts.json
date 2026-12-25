@@ -297,6 +297,15 @@
       "customTypeSearchPlaceholder": "Soek ’n pasgemaakte e-postipe of voer een in...",
       "customTypeEmpty": "Geen ooreenstemmende pasgemaakte e-postipes nie.",
       "customTypeUseValue": "Gebruik “{{value}}”"
+    },
+    "validation": {
+      "enterEmail": "Voer ’n e-posadres in.",
+      "enterValidEmail": "Voer ’n geldige e-posadres in.",
+      "enterCustomLabel": "Voer ’n eie e-posetiket in.",
+      "useTypePicker": "Gebruik die standaard tipekieser vir hierdie etiket.",
+      "matchesPrimary": "Die bykomende e-posadres mag nie dieselfde as die primêre e-posadres wees nie.",
+      "duplicate": "Bykomende e-posadresse moet uniek wees.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

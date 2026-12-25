@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { WorkflowEventCatalogOptionV2 } from '@alga-psa/workflows/actions';
 
 import { buildSynonymKeywords } from './searchSynonyms';
@@ -11,15 +12,20 @@ export const getWorkflowTriggerEventCategoryKey = (category?: string | null): st
   return trimmed.length > 0 ? trimmed : WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_OTHER;
 };
 
-export const getWorkflowTriggerEventCategoryLabel = (categoryKey: string): string => {
-  if (categoryKey === WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_OTHER) return 'Other';
-  if (categoryKey === WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN) return 'Unknown event';
+export const getWorkflowTriggerEventCategoryLabel = (categoryKey: string, t: TFunction): string => {
+  if (categoryKey === WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_OTHER) {
+    return t('designer.form.eventCategoryOther', { defaultValue: 'Other' });
+  }
+  if (categoryKey === WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN) {
+    return t('designer.form.eventCategoryUnknown', { defaultValue: 'Unknown event' });
+  }
   return categoryKey;
 };
 
 export const buildWorkflowTriggerEventCategoryOptions = (
   entries: WorkflowEventCatalogOptionV2[],
-  selectedEventName?: string
+  selectedEventName: string | undefined,
+  t: TFunction
 ): Array<{ value: string; label: string }> => {
   const categoryMap = new Map<string, { value: string; label: string }>();
   entries.forEach((entry) => {
@@ -27,7 +33,7 @@ export const buildWorkflowTriggerEventCategoryOptions = (
     if (!categoryMap.has(value)) {
       categoryMap.set(value, {
         value,
-        label: getWorkflowTriggerEventCategoryLabel(value),
+        label: getWorkflowTriggerEventCategoryLabel(value, t),
       });
     }
   });
@@ -35,7 +41,7 @@ export const buildWorkflowTriggerEventCategoryOptions = (
   if (selectedEventName && !entries.some((entry) => entry.event_type === selectedEventName)) {
     categoryMap.set(WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN, {
       value: WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN,
-      label: getWorkflowTriggerEventCategoryLabel(WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN),
+      label: getWorkflowTriggerEventCategoryLabel(WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN, t),
     });
   }
 
@@ -65,7 +71,8 @@ export const buildWorkflowEventSearchKeywords = (
 export const buildWorkflowTriggerEventOptions = (
   entries: WorkflowEventCatalogOptionV2[],
   selectedCategory: string,
-  selectedEventName?: string
+  selectedEventName: string | undefined,
+  t: TFunction
 ): WorkflowTriggerEventOption[] => {
   // With no category chosen, every event is searchable; picking one also sets its category.
   const options: WorkflowTriggerEventOption[] = entries
@@ -81,7 +88,10 @@ export const buildWorkflowTriggerEventOptions = (
     selectedCategory === WORKFLOW_TRIGGER_EVENT_CATEGORY_KEY_UNKNOWN &&
     !entries.some((entry) => entry.event_type === selectedEventName)
   ) {
-    options.unshift({ value: selectedEventName, label: `Unknown event (${selectedEventName})` });
+    options.unshift({
+      value: selectedEventName,
+      label: t('designer.form.unknownEventOption', { defaultValue: 'Unknown event ({{eventName}})', eventName: selectedEventName }),
+    });
   }
 
   return options;

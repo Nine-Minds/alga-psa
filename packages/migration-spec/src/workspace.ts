@@ -1105,6 +1105,8 @@ export const AMP_WORKSPACE_FIELDS = {
     payment_term_source: { kind: 'text' },
     due_date_overridden: { kind: 'flag' },
     layout_package_record_id: { kind: 'reference', target: 'invoice_layouts' },
+    /** What an inbound webhook recorded about the payment. */
+    custom_field_values: { kind: 'json' },
   },
   invoice_charges: {
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
@@ -1146,6 +1148,13 @@ export const AMP_WORKSPACE_FIELDS = {
     manual_details: { kind: 'json' },
     bundle: { kind: 'json' },
     sales_order_line_package_record_id: { kind: 'reference', target: 'sales_order_lines' },
+    /** What adjusted this charge: the record of one of these types, or the reference a manual adjustment gave. */
+    adjustment_discount_package_record_id: { kind: 'reference', target: 'discounts', deferred: true },
+    adjustment_discount_assignment_package_record_id: { kind: 'reference', target: 'contract_discount_assignments', deferred: true },
+    adjustment_pricing_revision_package_record_id: { kind: 'reference', target: 'unit_pricing_revisions', deferred: true },
+    adjustment_assignment_revision_package_record_id: { kind: 'reference', target: 'assignment_unit_pricing_revisions', deferred: true },
+    adjustment_segment_package_record_id: { kind: 'reference', target: 'unit_adjustment_segments', deferred: true },
+    adjustment_reference: { kind: 'text' },
   },
   // A charge can aggregate several service configurations and periods. Keep
   // each detail instead of inventing a single contract line on the charge.
@@ -1158,6 +1167,8 @@ export const AMP_WORKSPACE_FIELDS = {
     service_period_start: { kind: 'date' },
     service_period_end: { kind: 'date' },
     billing_timing: { kind: 'text' },
+    /** The unit price this line was billed at and where it came from. Identities travel as package references. */
+    effective_pricing: { kind: 'json' },
   },
   quotes: {
     parent_quote_package_record_id: { kind: 'reference', target: 'quotes', deferred: true },
@@ -1480,6 +1491,9 @@ export const AMP_WORKSPACE_FIELDS = {
     voided_by_package_record_id: { kind: 'reference', target: 'people' },
     void_reason: { kind: 'text' },
     notes: { kind: 'text' },
+    /** The purchase that brought this block, and the bucket period it topped up. */
+    issuance_package_record_id: { kind: 'reference', target: 'prepaid_block_issuances' },
+    replenishment_bucket_usage_package_record_id: { kind: 'reference', target: 'bucket_usage' },
   },
   hour_block_allocations: {
     block_package_record_id: { kind: 'reference', target: 'hour_blocks', required: true },
@@ -1991,6 +2005,306 @@ export const AMP_WORKSPACE_FIELDS = {
     layout_package_record_id: { kind: 'reference', target: 'quote_layouts' },
     creator_package_record_id: { kind: 'reference', target: 'people' },
   },
+  // What contracts sell beside fixed services, usage totals, discounts and special tax rules, new in 2.9.
+  // A quantity or rate the product keeps with decimals travels as decimal text. An author is a person of
+  // the package, or else the name the row had, such as `system`.
+  /** Hours included in a contract line, billed as overage once they are used up. */
+  contract_buckets: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    calendar_package_record_id: { kind: 'reference', target: 'business_calendars' },
+    name: { kind: 'text' },
+    total_minutes: { kind: 'integer', required: true },
+    overage_rate: { kind: 'text', required: true },
+    rollover: { kind: 'flag', required: true },
+    period: { kind: 'text', required: true },
+    after_hours_multiplier: { kind: 'text' },
+    covers_all_services: { kind: 'flag', required: true },
+  },
+  /** A service that draws from a bucket, and how fast. */
+  contract_bucket_services: {
+    bucket_package_record_id: { kind: 'reference', target: 'contract_buckets', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    burn_multiplier: { kind: 'text', required: true },
+  },
+  /** What a contract line sells as prepaid hours, and when the next block is due. */
+  prepaid_block_terms: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    sold_as_service_package_record_id: { kind: 'reference', target: 'services' },
+    block_minutes: { kind: 'integer', required: true },
+    price_minor: { kind: 'money', required: true },
+    expiry_months: { kind: 'integer' },
+    replenish_when_empty: { kind: 'flag', required: true },
+    replenish_at_percent: { kind: 'integer' },
+    replenish_on_expiry: { kind: 'flag', required: true },
+    replenish_on_renewal: { kind: 'flag', required: true },
+    replenishment_tier: { kind: 'text', required: true },
+    issue_mode: { kind: 'text', required: true },
+    rollover_periods: { kind: 'integer', required: true },
+  },
+  /** One purchase of a prepaid block: scheduled, invoiced or called off. */
+  prepaid_block_issuances: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts', required: true },
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    source_block_package_record_id: { kind: 'reference', target: 'hour_blocks', deferred: true },
+    block_package_record_id: { kind: 'reference', target: 'hour_blocks', deferred: true },
+    invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+    trigger_kind: { kind: 'text', required: true },
+    due_on: { kind: 'date', required: true },
+    state: { kind: 'text', required: true },
+    block_minutes: { kind: 'integer' },
+    price_minor: { kind: 'money' },
+    currency_code: { kind: 'currency' },
+    cancel_reason: { kind: 'text' },
+  },
+  contract_service_defaults: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    line_kind: { kind: 'text' },
+    tax_behavior: { kind: 'text' },
+    details: { kind: 'json' },
+  },
+  /** A quantity or unit price of a contract line from a date on. */
+  unit_pricing_revisions: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    quantity: { kind: 'integer', required: true },
+    rate_minor: { kind: 'money' },
+    price_policy: { kind: 'text', required: true },
+    revision: { kind: 'integer', required: true },
+    effective_from: { kind: 'date', required: true },
+    mid_period_from: { kind: 'date' },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    creator_name: { kind: 'text' },
+    editor_package_record_id: { kind: 'reference', target: 'people' },
+    editor_name: { kind: 'text' },
+  },
+  /** The same for one client's assignment of the contract. */
+  assignment_unit_pricing_revisions: {
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts', required: true },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    quantity: { kind: 'integer', required: true },
+    rate_minor: { kind: 'money' },
+    price_policy: { kind: 'text', required: true },
+    revision: { kind: 'integer', required: true },
+    effective_from: { kind: 'date', required: true },
+    mid_period_from: { kind: 'date' },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    creator_name: { kind: 'text' },
+    editor_package_record_id: { kind: 'reference', target: 'people' },
+    editor_name: { kind: 'text' },
+  },
+  /** What a revision said before it was edited. */
+  unit_pricing_revision_history: {
+    // One of the two.
+    revision_package_record_id: { kind: 'reference', target: 'unit_pricing_revisions' },
+    assignment_revision_package_record_id: { kind: 'reference', target: 'assignment_unit_pricing_revisions' },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    quantity: { kind: 'integer', required: true },
+    rate_minor: { kind: 'money' },
+    price_policy: { kind: 'text', required: true },
+    revision: { kind: 'integer', required: true },
+    effective_from: { kind: 'date', required: true },
+    mid_period_from: { kind: 'date' },
+    superseded_by_package_record_id: { kind: 'reference', target: 'people' },
+    superseded_by_name: { kind: 'text' },
+    recorded_by_package_record_id: { kind: 'reference', target: 'people' },
+    recorded_by_name: { kind: 'text' },
+    original_creator_package_record_id: { kind: 'reference', target: 'people' },
+    original_creator_name: { kind: 'text' },
+    original_created_at: { kind: 'timestamp' },
+    original_editor_package_record_id: { kind: 'reference', target: 'people' },
+    original_editor_name: { kind: 'text' },
+    original_edited_at: { kind: 'timestamp' },
+  },
+  /** The amount a change of quantity in the middle of a period adds or credits. */
+  unit_adjustments: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    contract_package_record_id: { kind: 'reference', target: 'billing_contracts' },
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    // The revision it settles is one of the two.
+    revision_package_record_id: { kind: 'reference', target: 'unit_pricing_revisions' },
+    assignment_revision_package_record_id: { kind: 'reference', target: 'assignment_unit_pricing_revisions' },
+    revision: { kind: 'integer', required: true },
+    currency_code: { kind: 'currency', required: true },
+    period_start: { kind: 'date', required: true },
+    period_end: { kind: 'date', required: true },
+    mid_period_from: { kind: 'date', required: true },
+    previous_quantity: { kind: 'integer', required: true },
+    new_quantity: { kind: 'integer', required: true },
+    quantity_change: { kind: 'integer', required: true },
+    rate_minor: { kind: 'money', required: true },
+    covered_days: { kind: 'integer', required: true },
+    full_period_days: { kind: 'integer', required: true },
+    amount_minor: { kind: 'money', required: true },
+    price_policy: { kind: 'text', required: true },
+    reason: { kind: 'text', required: true },
+    state: { kind: 'text', required: true },
+    settled_invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    settled_charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+    settled_at: { kind: 'timestamp' },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    creator_name: { kind: 'text' },
+    editor_package_record_id: { kind: 'reference', target: 'people' },
+    editor_name: { kind: 'text' },
+  },
+  /** The same for one of several changes within one period. */
+  unit_adjustment_segments: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    contract_package_record_id: { kind: 'reference', target: 'billing_contracts' },
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    // The revision it settles is one of the two.
+    revision_package_record_id: { kind: 'reference', target: 'unit_pricing_revisions' },
+    assignment_revision_package_record_id: { kind: 'reference', target: 'assignment_unit_pricing_revisions' },
+    revision: { kind: 'integer', required: true },
+    currency_code: { kind: 'currency', required: true },
+    period_start: { kind: 'date', required: true },
+    period_end: { kind: 'date', required: true },
+    mid_period_from: { kind: 'date', required: true },
+    segment_ends_on: { kind: 'date', required: true },
+    segment_key: { kind: 'text', required: true },
+    previous_quantity: { kind: 'integer', required: true },
+    new_quantity: { kind: 'integer', required: true },
+    quantity_change: { kind: 'integer', required: true },
+    rate_minor: { kind: 'money', required: true },
+    covered_days: { kind: 'integer', required: true },
+    full_period_days: { kind: 'integer', required: true },
+    amount_minor: { kind: 'money', required: true },
+    price_policy: { kind: 'text', required: true },
+    reason: { kind: 'text', required: true },
+    state: { kind: 'text', required: true },
+    settled_invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    settled_charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+    settled_at: { kind: 'timestamp' },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    creator_name: { kind: 'text' },
+    editor_package_record_id: { kind: 'reference', target: 'people' },
+    editor_name: { kind: 'text' },
+  },
+  service_rate_tiers: {
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    from_quantity: { kind: 'integer', required: true },
+    to_quantity: { kind: 'integer' },
+    rate: { kind: 'text', required: true },
+  },
+  /** What a client used of a service in one period, entered as a total. */
+  usage_period_totals: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    period_start: { kind: 'date', required: true },
+    period_end: { kind: 'date', required: true },
+    quantity: { kind: 'integer', required: true },
+    revision: { kind: 'integer', required: true },
+    state: { kind: 'text', required: true },
+    invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+    consumed_at: { kind: 'timestamp' },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    creator_name: { kind: 'text' },
+  },
+  /** How a usage line is measured from a date on, with the prices that applied until then. */
+  usage_measurement_revisions: {
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs', required: true },
+    effective_from: { kind: 'date', required: true },
+    measurement: { kind: 'text', required: true },
+    pricing: { kind: 'json' },
+  },
+  /** One period of a bucket. The numbers are the source's, also when its time entries say something else. */
+  bucket_usage: {
+    bucket_package_record_id: { kind: 'reference', target: 'contract_buckets', required: true },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    service_package_record_id: { kind: 'reference', target: 'services' },
+    period_start: { kind: 'timestamp', required: true },
+    period_end: { kind: 'timestamp', required: true },
+    minutes_used: { kind: 'text', required: true },
+    overage_minutes: { kind: 'text', required: true },
+    rolled_over_minutes: { kind: 'text', required: true },
+  },
+  discounts: {
+    name: { kind: 'text', required: true },
+    kind: { kind: 'text', required: true },
+    value: { kind: 'text', required: true },
+    starts_at: { kind: 'timestamp', required: true },
+    ends_at: { kind: 'timestamp' },
+    active: { kind: 'flag' },
+    scope: { kind: 'text' },
+    service_package_record_id: { kind: 'reference', target: 'services' },
+    charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+    priority: { kind: 'integer' },
+  },
+  contract_line_discounts: {
+    discount_package_record_id: { kind: 'reference', target: 'discounts', required: true },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
+  },
+  contract_discount_assignments: {
+    discount_package_record_id: { kind: 'reference', target: 'discounts', required: true },
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts', required: true },
+  },
+  tax_holidays: {
+    rate_package_record_id: { kind: 'reference', target: 'tax_rates', required: true },
+    starts_on: { kind: 'date', required: true },
+    ends_on: { kind: 'date', required: true },
+    description: { kind: 'text' },
+  },
+  /** The rate that applies to a part of an amount. Amounts and rate are whole numbers, as the tax rate keeps them. */
+  tax_thresholds: {
+    rate_package_record_id: { kind: 'reference', target: 'tax_rates', required: true },
+    from_amount: { kind: 'integer' },
+    to_amount: { kind: 'integer' },
+    rate: { kind: 'integer', required: true },
+  },
+  /** A component of a combined rate. */
+  tax_composites: {
+    composite_package_record_id: { kind: 'reference', target: 'tax_rates', required: true },
+    component_package_record_id: { kind: 'reference', target: 'tax_rate_components', required: true },
+    sequence: { kind: 'integer', required: true },
+  },
+  /** Tax an accounting system calculated for an invoice, as it was brought back. */
+  external_tax_imports: {
+    invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
+    adapter: { kind: 'text', required: true },
+    external_reference: { kind: 'text' },
+    imported_at: { kind: 'timestamp' },
+    person_package_record_id: { kind: 'reference', target: 'people' },
+    state: { kind: 'text' },
+    internal_tax_minor: { kind: 'money' },
+    external_tax_minor: { kind: 'money' },
+    difference_minor: { kind: 'money' },
+    details: { kind: 'json' },
+  },
+  /** A contact who sees a billing profile in the client portal. */
+  billing_profile_contacts: {
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', required: true },
+    contact_package_record_id: { kind: 'reference', target: 'contacts', required: true },
+    manager: { kind: 'flag', required: true },
+    view_tickets: { kind: 'flag', required: true },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+  },
+  /** A portal user who was given a billing profile. */
+  portal_billing_profile_access: {
+    person_package_record_id: { kind: 'reference', target: 'people', required: true },
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', required: true },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+  },
 } as const satisfies Record<string, Record<string, WorkspaceField>>;
 export type AmpWorkspaceEntity = keyof typeof AMP_WORKSPACE_FIELDS;
 export const AMP_WORKSPACE_TABLES = Object.keys(AMP_WORKSPACE_FIELDS) as AmpWorkspaceEntity[];
@@ -2045,6 +2359,14 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   sales_orders: { own: 'currency_code' },
   ticket_materials: { own: 'currency_code' },
   project_materials: { own: 'currency_code' },
+  prepaid_block_terms: { through: 'contract_line_package_record_id' },
+  prepaid_block_issuances: { own: 'currency_code' },
+  unit_pricing_revisions: { through: 'contract_line_package_record_id' },
+  assignment_unit_pricing_revisions: { through: 'contract_line_package_record_id' },
+  unit_pricing_revision_history: { through: 'contract_line_package_record_id' },
+  unit_adjustments: { own: 'currency_code' },
+  unit_adjustment_segments: { own: 'currency_code' },
+  external_tax_imports: { through: 'invoice_package_record_id' },
 });
 
 /**
@@ -2153,12 +2475,39 @@ export const AMP_28_TABLES: readonly AmpWorkspaceEntity[] = [
   'quote_layout_assignments',
 ];
 
+/** Buckets, prepaid blocks, quantity revisions, usage totals, discounts, special tax and billing access, whole in 2.9. */
+export const AMP_29_TABLES: readonly AmpWorkspaceEntity[] = [
+  'contract_buckets',
+  'contract_bucket_services',
+  'prepaid_block_terms',
+  'prepaid_block_issuances',
+  'contract_service_defaults',
+  'unit_pricing_revisions',
+  'assignment_unit_pricing_revisions',
+  'unit_pricing_revision_history',
+  'unit_adjustments',
+  'unit_adjustment_segments',
+  'service_rate_tiers',
+  'usage_period_totals',
+  'usage_measurement_revisions',
+  'bucket_usage',
+  'discounts',
+  'contract_line_discounts',
+  'contract_discount_assignments',
+  'tax_holidays',
+  'tax_thresholds',
+  'tax_composites',
+  'external_tax_imports',
+  'billing_profile_contacts',
+  'portal_billing_profile_access',
+];
+
 /**
  * Every table of the tenant's own commercial records, whichever minor brought it.
  * A co-managed customer-admin export carries none of it: those records belong to the MSP's commercial relationship, not to
  * the customer workspace. A tenant exporting its own data carries all of it.
  */
-export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_27_TABLES, ...AMP_28_TABLES];
+export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_27_TABLES, ...AMP_28_TABLES, ...AMP_29_TABLES];
 
 /** Entity columns holding integer minor units, keyed by entity. */
 export function moneyFields(entity: string): string[] {

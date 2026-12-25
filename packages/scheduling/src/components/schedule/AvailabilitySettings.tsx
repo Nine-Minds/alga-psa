@@ -288,7 +288,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       setUserApproverTeamIds(userApprovers.teamIds);
     } catch (error) {
       if (requestId !== userHoursRequestRef.current) return;
-      setUserHoursError(error instanceof Error ? error.message : 'Failed to load user hours');
+      setUserHoursError(error instanceof Error ? error.message : t('availabilitySettings.userHours.feedback.loadError', { defaultValue: 'Failed to load user hours' }));
     } finally {
       if (requestId === userHoursRequestRef.current) setIsUserHoursLoading(false);
     }
