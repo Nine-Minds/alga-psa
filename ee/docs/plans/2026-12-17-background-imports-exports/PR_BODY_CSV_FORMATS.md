@@ -11,6 +11,7 @@ commas, and often an older text encoding that turned "Müller" into "M�ller". 
 
 **Clear errors.** A file that cannot be read now says why: it is empty, it has no header row, row 7 has 3 columns instead of 5, a
 quotation mark in row 9 is not closed, or the encoding is unknown. When an export has several files, the message names the file.
+In Settings, a CSV file without any content is refused before it is uploaded.
 
 **Row numbers match the file.** Notes, errors, the price book preview and its report count the header row and blank lines, as a
 spreadsheet does. Imports made before this change keep their old numbers.
@@ -75,7 +76,8 @@ not run**: this work had no running app. See the end.
 - HaloPSA files are written by our own pull, always as UTF-8 with commas and decimal points. A copy saved again in another format is
   read and noted, but its numbers are still expected with a decimal point.
 - A marketplace list with commas between columns and amounts such as `"12,50"` keeps its old upload identity. Uploading that same file
-  again into the same price book reopens the earlier report, where it was read as 1250.
+  again into the same price book reopens the earlier report, where it was read as 1250. The same holds for a price book with commas
+  or tabs whose cost dates have points, such as 24.12.2026: the earlier report, which refused those dates, opens again.
 - Not switched, because they do not go through these readers: the knowledge base and Stripe customer imports and the accounting API.
 
 ## Checked
@@ -88,5 +90,6 @@ not run**: this work had no running app. See the end.
 **Not run**
 
 - The two new cases in `records-import-dialogs.playwright.test.ts`: "files that Excel saves in Europe" for the Clients and Contacts
-  windows, and "the same kind of clients file through Settings > Import/Export". They need a running app.
+  windows, and "the same kind of clients file through Settings > Import/Export". They need a running app. There are no screenshots for
+  the same reason.
 - `price-book-csv-import.playwright.test.ts` and `opening-stock-import-dialog.playwright.test.ts`, where the expected row numbers changed.
