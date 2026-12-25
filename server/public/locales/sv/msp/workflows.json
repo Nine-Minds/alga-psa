@@ -2263,51 +2263,51 @@
       "string": {
         "description": "Konverterar ett värde till en sträng",
         "params": {
-          "value": "Värdet att konvertera"
+          "value": "Värde att konvertera"
         }
       },
       "length": {
         "description": "Returnerar längden på en sträng",
         "params": {
-          "str": "Strängen att mäta"
+          "str": "Sträng att mäta"
         }
       },
       "substringBefore": {
         "description": "Returnerar delsträngen före den första förekomsten av chars",
         "params": {
           "str": "Källsträngen",
-          "chars": "Avgränsaren att söka efter"
+          "chars": "Avgränsare att söka efter"
         }
       },
       "substringAfter": {
         "description": "Returnerar delsträngen efter den första förekomsten av chars",
         "params": {
           "str": "Källsträngen",
-          "chars": "Avgränsaren att söka efter"
+          "chars": "Avgränsare att söka efter"
         }
       },
       "uppercase": {
         "description": "Konverterar en sträng till versaler",
         "params": {
-          "str": "Strängen att konvertera"
+          "str": "Sträng att konvertera"
         }
       },
       "lowercase": {
         "description": "Konverterar en sträng till gemener",
         "params": {
-          "str": "Strängen att konvertera"
+          "str": "Sträng att konvertera"
         }
       },
       "trim": {
         "description": "Tar bort inledande och avslutande blanktecken",
         "params": {
-          "str": "Strängen att ta bort blanktecken från"
+          "str": "Sträng att ta bort blanktecken från"
         }
       },
       "pad": {
         "description": "Fyller ut en sträng till angiven bredd",
         "params": {
-          "str": "Strängen att fylla ut",
+          "str": "Sträng att fylla ut",
           "width": "Önskad bredd (negativ för utfyllnad till vänster)",
           "char": "Utfyllnadstecken (standard: mellanslag)"
         }
@@ -2315,7 +2315,7 @@
       "split": {
         "description": "Delar upp en sträng i en array med delsträngar",
         "params": {
-          "str": "Strängen att dela upp",
+          "str": "Sträng att dela upp",
           "separator": "Mönstret för avgränsaren",
           "limit": "Högsta antal uppdelningar"
         }
@@ -2323,7 +2323,7 @@
       "join": {
         "description": "Sammanfogar arrayelement till en sträng",
         "params": {
-          "array": "Arrayen att sammanfoga",
+          "array": "Array att sammanfoga",
           "separator": "Avgränsare mellan element (standard: tom sträng)"
         }
       },
@@ -2331,7 +2331,7 @@
         "description": "Ersätter förekomster av pattern med replacement",
         "params": {
           "str": "Källsträngen",
-          "pattern": "Mönstret att söka efter",
+          "pattern": "Mönster att söka efter",
           "replacement": "Ersättningstexten",
           "limit": "Högsta antal ersättningar"
         }
@@ -2339,7 +2339,7 @@
       "match": {
         "description": "Returnerar en array med matchningar för mönstret",
         "params": {
-          "str": "Strängen att söka i",
+          "str": "Sträng att söka i",
           "pattern": "Mönstret för det reguljära uttrycket",
           "limit": "Högsta antal matchningar"
         }
@@ -2347,7 +2347,7 @@
       "number": {
         "description": "Konverterar ett värde till ett tal",
         "params": {
-          "value": "Värdet att konvertera"
+          "value": "Värde att konvertera"
         }
       },
       "abs": {
@@ -2359,19 +2359,19 @@
       "floor": {
         "description": "Avrundar nedåt till närmaste heltal",
         "params": {
-          "number": "Talet att avrunda"
+          "number": "Tal att avrunda"
         }
       },
       "ceil": {
         "description": "Avrundar uppåt till närmaste heltal",
         "params": {
-          "number": "Talet att avrunda"
+          "number": "Tal att avrunda"
         }
       },
       "round": {
         "description": "Avrundar till angiven precision",
         "params": {
-          "number": "Talet att avrunda",
+          "number": "Tal att avrunda",
           "precision": "Antal decimaler (standard: 0)"
         }
       },
@@ -2394,7 +2394,7 @@
       "formatNumber": {
         "description": "Formaterar ett tal med en formatsträng",
         "params": {
-          "number": "Talet att formatera",
+          "number": "Tal att formatera",
           "picture": "Formatmönster",
           "options": "Formateringsalternativ"
         }
@@ -2438,20 +2438,20 @@
       "shuffle": {
         "description": "Blandar arrayelement slumpmässigt",
         "params": {
-          "array": "Arrayen att blanda"
+          "array": "Array att blanda"
         }
       },
       "sort": {
         "description": "Sorterar arrayelement",
         "params": {
-          "array": "Arrayen att sortera",
+          "array": "Array att sortera",
           "function": "Jämförelsefunktion"
         }
       },
       "distinct": {
         "description": "Returnerar unika värden från en array",
         "params": {
-          "array": "Arrayen att ta bort dubbletter från"
+          "array": "Array att ta bort dubbletter från"
         }
       },
       "zip": {
@@ -2469,14 +2469,14 @@
       "lookup": {
         "description": "Returnerar värdet för en nyckel i ett objekt",
         "params": {
-          "object": "Objektet att söka i",
-          "key": "Nyckeln att slå upp"
+          "object": "Objekt att söka i",
+          "key": "Nyckel att slå upp"
         }
       },
       "spread": {
         "description": "Konverterar ett objekt till en array med nyckel-värdepar",
         "params": {
-          "object": "Objektet att dela upp i nyckel-värdepar"
+          "object": "Objekt att dela upp i nyckel-värdepar"
         }
       },
       "merge": {
@@ -2488,33 +2488,33 @@
       "sift": {
         "description": "Filtrerar objektegenskaper med en predikatfunktion",
         "params": {
-          "object": "Objektet att filtrera",
+          "object": "Objekt att filtrera",
           "function": "Predikatfunktion"
         }
       },
       "each": {
         "description": "Tillämpar en funktion på varje nyckel-värdepar",
         "params": {
-          "object": "Objektet att iterera över",
+          "object": "Objekt att iterera över",
           "function": "Funktion att tillämpa"
         }
       },
       "boolean": {
         "description": "Konverterar ett värde till ett booleskt värde",
         "params": {
-          "value": "Värdet att konvertera"
+          "value": "Värde att konvertera"
         }
       },
       "not": {
         "description": "Returnerar den logiska negationen av ett värde",
         "params": {
-          "value": "Värdet att negera"
+          "value": "Värde att negera"
         }
       },
       "exists": {
         "description": "Returnerar true om värdet finns (inte undefined)",
         "params": {
-          "value": "Värdet att kontrollera"
+          "value": "Värde att kontrollera"
         }
       },
       "now": {
@@ -2536,7 +2536,7 @@
         }
       },
       "toMillis": {
-        "description": "Tolkar en datumsträng som millisekunder",
+        "description": "Konverterar en datumsträng till millisekunder",
         "params": {
           "timestamp": "Datumsträng att tolka",
           "picture": "Formatmönster"
@@ -2545,21 +2545,21 @@
       "map": {
         "description": "Tillämpar en funktion på varje element och returnerar en ny array",
         "params": {
-          "array": "Arrayen att mappa",
+          "array": "Array att mappa",
           "function": "Funktion att tillämpa"
         }
       },
       "filter": {
         "description": "Filtrerar arrayelement med en predikatfunktion",
         "params": {
-          "array": "Arrayen att filtrera",
+          "array": "Array att filtrera",
           "function": "Predikatfunktion"
         }
       },
       "reduce": {
         "description": "Reducerar en array till ett enda värde",
         "params": {
-          "array": "Arrayen att reducera",
+          "array": "Array att reducera",
           "function": "Reduceringsfunktion",
           "init": "Startvärde"
         }
@@ -2567,14 +2567,14 @@
       "single": {
         "description": "Returnerar det enda matchande elementet eller utlöser ett fel",
         "params": {
-          "array": "Arrayen att söka i",
+          "array": "Array att söka i",
           "function": "Predikatfunktion"
         }
       },
       "type": {
         "description": "Returnerar typen av ett värde som en sträng",
         "params": {
-          "value": "Värdet att kontrollera"
+          "value": "Värde att kontrollera"
         }
       },
       "assert": {
@@ -2627,7 +2627,7 @@
     },
     "hover": {
       "examples": "Exempel:",
-      "optional": "(valfritt)",
+      "optional": "(valfri)",
       "returns": "Returnerar:",
       "parameters": "Parametrar:",
       "properties": "Egenskaper:",
@@ -2656,10 +2656,10 @@
         "object": "Det fångade felobjektet."
       },
       "forEach": {
-        "item": "Aktuell post i forEach-loopen.",
-        "index": "Aktuellt index i forEach-loopen (0-baserat)."
+        "item": "Aktuell post i forEach-slingan.",
+        "index": "Aktuellt index i forEach-slingan (0-baserat)."
       },
-      "items": "Poster:",
+      "items": "Element:",
       "values": "Värden:",
       "operators": {
         "and": {
