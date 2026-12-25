@@ -196,7 +196,7 @@
             "addTitle": "QuickBooks-kortingskoppeling toevoegen",
             "editTitle": "QuickBooks-kortingskoppeling bewerken",
             "externalField": "QuickBooks-artikelnaam",
-            "helpText": "Voer de naam in van het QuickBooks-artikel waarmee kortingsregels moeten worden geëxporteerd.",
+            "helpText": "Voer de naam in van het QuickBooks-artikel waaronder kortingsregels moeten worden geëxporteerd.",
             "deleteTitle": "Kortingskoppeling verwijderen"
           },
           "taxCodes": {
@@ -207,11 +207,11 @@
             "deleteTitle": "Belastingcodekoppeling verwijderen"
           },
           "paymentTerms": {
-            "addButton": "Betalingsvoorwaardekoppeling toevoegen",
+            "addButton": "Betalingsvoorwaardenkoppeling toevoegen",
             "externalColumn": "QuickBooks-betalingsvoorwaarde",
-            "addTitle": "QuickBooks-betalingsvoorwaardekoppeling toevoegen",
-            "editTitle": "QuickBooks-betalingsvoorwaardekoppeling bewerken",
-            "deleteTitle": "Betalingsvoorwaardekoppeling verwijderen"
+            "addTitle": "QuickBooks-betalingsvoorwaardenkoppeling toevoegen",
+            "editTitle": "QuickBooks-betalingsvoorwaardenkoppeling bewerken",
+            "deleteTitle": "Betalingsvoorwaardenkoppeling verwijderen"
           }
         },
         "alga": {
@@ -251,7 +251,7 @@
             "addTitle": "Xero-kortingskoppeling toevoegen",
             "editTitle": "Xero-kortingskoppeling bewerken",
             "externalField": "Xero-artikelcode",
-            "helpText": "Voer de artikelcode uit Xero in waarmee kortingsregels moeten worden geëxporteerd.",
+            "helpText": "Voer de artikelcode uit Xero in waaronder kortingsregels moeten worden geëxporteerd.",
             "deleteTitle": "Kortingskoppeling verwijderen"
           },
           "taxCodes": {
@@ -266,7 +266,7 @@
         },
         "qbo": {
           "itemsServices": {
-            "description": "Koppel Alga-services aan QuickBooks-artikelen. Artikelen worden live geladen uit de verbonden QuickBooks-administratie.",
+            "description": "Koppel Alga-services aan QuickBooks-artikelen. Artikelen worden live geladen uit het verbonden QuickBooks-bedrijf.",
             "addButton": "Artikelkoppeling toevoegen",
             "externalColumn": "QuickBooks-artikel",
             "addTitle": "Live QuickBooks-artikelkoppeling toevoegen",
@@ -275,7 +275,7 @@
             "deleteTitle": "Artikelkoppeling verwijderen"
           },
           "taxCodes": {
-            "description": "Koppel Alga-belastingregio's aan belastingcodes uit de verbonden QuickBooks-administratie.",
+            "description": "Koppel Alga-belastingregio's aan belastingcodes uit het verbonden QuickBooks-bedrijf.",
             "addButton": "Belastingcodekoppeling toevoegen",
             "externalColumn": "QuickBooks-belastingcode",
             "addTitle": "Live QuickBooks-belastingkoppeling toevoegen",
@@ -284,13 +284,13 @@
             "deleteTitle": "Belastingcodekoppeling verwijderen"
           },
           "paymentTerms": {
-            "description": "Koppel Alga-betalingsvoorwaarden aan betalingsvoorwaarden uit de verbonden QuickBooks-administratie.",
-            "addButton": "Betalingsvoorwaardekoppeling toevoegen",
+            "description": "Koppel Alga-betalingsvoorwaarden aan betalingsvoorwaarden uit het verbonden QuickBooks-bedrijf.",
+            "addButton": "Betalingsvoorwaardenkoppeling toevoegen",
             "externalColumn": "QuickBooks-betalingsvoorwaarde",
-            "addTitle": "Live QuickBooks-betalingsvoorwaardekoppeling toevoegen",
-            "editTitle": "Live QuickBooks-betalingsvoorwaardekoppeling bewerken",
+            "addTitle": "Live QuickBooks-betalingsvoorwaardenkoppeling toevoegen",
+            "editTitle": "Live QuickBooks-betalingsvoorwaardenkoppeling bewerken",
             "helpText": "Selecteer de QuickBooks-betalingsvoorwaarde die overeenkomt met deze Alga-betalingsvoorwaarde.",
-            "deleteTitle": "Betalingsvoorwaardekoppeling verwijderen"
+            "deleteTitle": "Betalingsvoorwaardenkoppeling verwijderen"
           },
           "discounts": {
             "description": "Kies het QuickBooks-artikel waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
@@ -298,7 +298,7 @@
             "externalColumn": "QuickBooks-artikel",
             "addTitle": "Live QuickBooks-kortingskoppeling toevoegen",
             "editTitle": "Live QuickBooks-kortingskoppeling bewerken",
-            "helpText": "Selecteer het QuickBooks-artikel waarmee kortingsregels moeten worden geëxporteerd.",
+            "helpText": "Selecteer het QuickBooks-artikel waaronder kortingsregels moeten worden geëxporteerd.",
             "deleteTitle": "Kortingskoppeling verwijderen"
           }
         },
@@ -320,7 +320,7 @@
             "externalColumn": "Xero-doel",
             "addTitle": "Live Xero-kortingskoppeling toevoegen",
             "editTitle": "Live Xero-kortingskoppeling bewerken",
-            "helpText": "Kies het Xero-artikel of de Xero-opbrengstrekening waarmee kortingsregels moeten worden geëxporteerd.",
+            "helpText": "Kies het Xero-artikel of de Xero-opbrengstrekening waaronder kortingsregels moeten worden geëxporteerd.",
             "deleteTitle": "Kortingskoppeling verwijderen",
             "invalidNotice": "Deze koppeling komt niet meer overeen met een bruikbaar record in de verbonden Xero-organisatie. Kies een geldig Xero-artikel of een geldige Xero-opbrengstrekening."
           },
