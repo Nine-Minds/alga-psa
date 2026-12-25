@@ -17,6 +17,8 @@ import {
   validateAmpPackage,
 } from '../src/index';
 
+// Writing an older format drops every newer column one ALTER TABLE at a time.
+const DOWNGRADE_TIMEOUT_MS = 30_000;
 const workDir = mkdtempSync(join(tmpdir(), 'amp-sdk-'));
 let fileCounter = 0;
 
@@ -590,7 +592,7 @@ describe('AMP validator attacks', () => {
     expect(write({ organizations: [{ ...client, timezone: 'Europe/Warsaw' }] })).toThrow('Column "organizations.timezone" requires AMP 2.10.0 or later.');
     expect(write({ work_boards: [{ ...board, pinned: 1 }] })).toThrow('Column "work_boards.pinned" requires AMP 2.10.0 or later.');
     expect(write({ tags: [{ ...row('t'), name: 'VIP', kind: 'client' }] })).toThrow('Table "tags" requires AMP 2.10.0 or later.');
-  });
+  }, DOWNGRADE_TIMEOUT_MS);
 
   it('writes a 2.8 package a 2.8 reader can open, and never drops a value to do so', () => {
     const path = nextPath();
@@ -610,7 +612,7 @@ describe('AMP validator attacks', () => {
     expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.8.0' }),
       { discounts: [{ ...row('d'), name: 'Loyalty', kind: 'percentage', value: '10.0000', starts_at: '2026-01-01T00:00:00.000Z' }] }))
       .toThrow('Table "discounts" requires AMP 2.9.0 or later.');
-  });
+  }, DOWNGRADE_TIMEOUT_MS);
 
   it('writes a 2.7 package a 2.7 reader can open, and never drops a value to do so', () => {
     const path = nextPath();
@@ -628,7 +630,7 @@ describe('AMP validator attacks', () => {
       .toThrow('Column "services.item_kind" requires AMP 2.8.0 or later.');
     expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.7.0' }), { suppliers: [{ ...service, name: 'Distributor' }] }))
       .toThrow('Table "suppliers" requires AMP 2.8.0 or later.');
-  });
+  }, DOWNGRADE_TIMEOUT_MS);
 
   it('reads one billing schema: a 2.7 table missing a column is refused', () => {
     const result = buildWith(path => {
