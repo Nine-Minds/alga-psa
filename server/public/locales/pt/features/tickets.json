@@ -1168,6 +1168,8 @@
     "clipboardDraftMessage": "Esta descrição de adição rápida inclui imagens coladas que ainda não foram anexadas a um ticket salvo. Continuar editando ou excluir as imagens preparadas e fechar?",
     "clipboardUploadSessionRequired": "A sessão do usuário é necessária para o upload da imagem da área de transferência.",
     "clipboardUploadFailed": "Falha no upload da imagem da área de transferência.",
+    "clipboardImageTooLarge": "A imagem da área de transferência excede o limite de upload de {{limit}} MB.",
+    "clipboardNotAnImage": "Da área de transferência, somente imagens podem ser anexadas aos comentários do ticket.",
     "clipboardUploadPartialFailure": "Ticket criado, mas não foi possível anexar imagens coladas à descrição.",
     "teamAssignmentPartialFailure": "Ticket criado, mas falha na atribuição da equipe",
     "tagCreatePartialFailure_one": "Não foi possível criar a tag {{count}}",

@@ -1168,6 +1168,8 @@
     "clipboardDraftMessage": "Deze snelle beschrijving bevat geplakte afbeeldingen die nog niet aan een opgeslagen ticket zijn gekoppeld. Wilt u doorgaan met bewerken of de klaargezette afbeeldingen verwijderen en sluiten?",
     "clipboardUploadSessionRequired": "Gebruikerssessie is vereist voor het uploaden van een afbeelding via het klembord.",
     "clipboardUploadFailed": "Upload van klembordafbeelding is mislukt.",
+    "clipboardImageTooLarge": "De klembordafbeelding overschrijdt de uploadlimiet van {{limit}} MB.",
+    "clipboardNotAnImage": "Van het klembord kunnen alleen afbeeldingen aan ticketopmerkingen worden toegevoegd.",
     "clipboardUploadPartialFailure": "Ticket aangemaakt, maar geplakte afbeeldingen konden niet aan de beschrijving worden gekoppeld.",
     "teamAssignmentPartialFailure": "Ticket aangemaakt, maar teamtoewijzing is mislukt",
     "tagCreatePartialFailure_one": "{{count}} tag kon niet worden aangemaakt",

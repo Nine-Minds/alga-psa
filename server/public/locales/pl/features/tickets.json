@@ -1176,6 +1176,8 @@
     "clipboardDraftMessage": "Ten opis szybkiego dodawania zawiera wklejone obrazy, które nie zostały jeszcze dołączone do zapisanego zgłoszenia. Kontynuować edycję czy usunąć przygotowane obrazy i zamknąć?",
     "clipboardUploadSessionRequired": "Do przesłania obrazu z schowka wymagana jest sesja użytkownika.",
     "clipboardUploadFailed": "Nie udało się przesłać obrazu z schowka.",
+    "clipboardImageTooLarge": "Obraz ze schowka przekracza limit przesyłania wynoszący {{limit}} MB.",
+    "clipboardNotAnImage": "Do komentarzy zgłoszenia można dołączać ze schowka tylko obrazy.",
     "clipboardUploadPartialFailure": "Zgłoszenie zostało utworzone, ale wklejone obrazy nie mogły zostać dołączone do opisu.",
     "teamAssignmentPartialFailure": "Zgłoszenie zostało utworzone, ale przypisanie zespołu nie powiodło się",
     "tagCreatePartialFailure_one": "Nie udało się utworzyć {{count}} tagu",

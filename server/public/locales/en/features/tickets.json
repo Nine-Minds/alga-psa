@@ -1168,6 +1168,8 @@
     "clipboardDraftMessage": "This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?",
     "clipboardUploadSessionRequired": "User session is required for clipboard image upload.",
     "clipboardUploadFailed": "Clipboard image upload failed.",
+    "clipboardImageTooLarge": "Clipboard image exceeds the {{limit}}MB upload limit.",
+    "clipboardNotAnImage": "Only image clipboard content can be attached to ticket comments.",
     "clipboardUploadPartialFailure": "Ticket created, but pasted images could not be attached to the description.",
     "teamAssignmentPartialFailure": "Ticket created but team assignment failed",
     "tagCreatePartialFailure_one": "{{count}} tag could not be created",

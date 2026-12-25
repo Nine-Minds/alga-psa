@@ -1168,6 +1168,8 @@
     "clipboardDraftMessage": "Cette description de création rapide contient des images collées qui n'ont pas encore été jointes à un ticket enregistré. Continuer la modification ou supprimer les images préparées et fermer ?",
     "clipboardUploadSessionRequired": "Une session utilisateur est requise pour le téléchargement d’images dans le presse-papiers.",
     "clipboardUploadFailed": "Le téléchargement de l'image du presse-papiers a échoué.",
+    "clipboardImageTooLarge": "L'image du presse-papiers dépasse la limite de téléversement de {{limit}} Mo.",
+    "clipboardNotAnImage": "Depuis le presse-papiers, seules des images peuvent être jointes aux commentaires du ticket.",
     "clipboardUploadPartialFailure": "Ticket créé, mais les images collées n'ont pas pu être jointes à la description.",
     "teamAssignmentPartialFailure": "Ticket créé mais l'affectation de l'équipe a échoué",
     "tagCreatePartialFailure_one": "Impossible de créer la balise {{count}}",

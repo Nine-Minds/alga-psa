@@ -69,14 +69,21 @@ export function useQuickAddRichTextUploadSession({
     async (file: File): Promise<string> => {
       const validation = validateClipboardImageFile(file);
       if (!validation.valid) {
-        const reason = validation.error || t('quickAdd.clipboardUploadFailed', 'Clipboard image upload failed.');
+        const message = validation.reason === 'tooLarge'
+          ? t('quickAdd.clipboardImageTooLarge', {
+              defaultValue: 'Clipboard image exceeds the {{limit}}MB upload limit.',
+              limit: validation.limitMb,
+            })
+          : t('quickAdd.clipboardNotAnImage', {
+              defaultValue: 'Only image clipboard content can be attached to ticket comments.',
+            });
         console.warn(`[${componentLabel}] Clipboard upload rejected by validation`, {
           mimeType: file.type,
           sizeBytes: file.size,
-          reason,
+          reason: validation.error,
         });
-        toastApi.error(reason);
-        throw new Error(reason);
+        toastApi.error(message);
+        throw new Error(message);
       }
 
       const sequence = (clipboardUploadSequenceRef.current += 1);

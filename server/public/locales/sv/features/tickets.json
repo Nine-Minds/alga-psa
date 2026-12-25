@@ -1068,6 +1068,8 @@
     "clipboardDraftMessage": "Beskrivningen i snabbregistreringen innehåller inklistrade bilder som ännu inte har bifogats till ett sparat ärende. Vill du fortsätta redigera eller radera de tillfälliga bilderna och stänga?",
     "clipboardUploadSessionRequired": "En användarsession krävs för att ladda upp bilder från urklipp.",
     "clipboardUploadFailed": "Det gick inte att ladda upp bilden från urklipp.",
+    "clipboardImageTooLarge": "Bilden från urklipp överskrider uppladdningsgränsen på {{limit}} MB.",
+    "clipboardNotAnImage": "Från urklipp kan endast bilder bifogas till ärendekommentarer.",
     "clipboardUploadPartialFailure": "Ärendet har skapats, men de inklistrade bilderna kunde inte bifogas till beskrivningen.",
     "teamAssignmentPartialFailure": "Ärendet har skapats, men teamtilldelningen misslyckades",
     "tagCreatePartialFailure_one": "{{count}} tagg kunde inte skapas",
