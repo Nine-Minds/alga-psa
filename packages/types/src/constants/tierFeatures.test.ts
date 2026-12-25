@@ -63,6 +63,7 @@ describe('tierFeatures', () => {
         TIER_FEATURES.CREDENTIALS,
         TIER_FEATURES.SERVICE_PRINCIPALS,
         TIER_FEATURES.CLIENT_SERVICE_SUMMARY,
+        TIER_FEATURES.TICKET_CONVERSATIONS_PRO,
       ]);
     });
   });
@@ -116,6 +117,15 @@ describe('tierFeatures', () => {
       expect(tierHasFeature('essentials', TIER_FEATURES.SERVICE_PRINCIPALS)).toBe(false);
       expect(tierHasFeature('solo', TIER_FEATURES.SERVICE_PRINCIPALS)).toBe(false);
       expect(tierHasFeature('pro', TIER_FEATURES.SERVICE_PRINCIPALS)).toBe(true);
+    });
+  });
+
+  describe('ticket conversations Pro parts', () => {
+    it('require pro; essentials and solo are locked out', () => {
+      expect(FEATURE_MINIMUM_TIER[TIER_FEATURES.TICKET_CONVERSATIONS_PRO]).toBe('pro');
+      expect(tierHasFeature('essentials', TIER_FEATURES.TICKET_CONVERSATIONS_PRO)).toBe(false);
+      expect(tierHasFeature('solo', TIER_FEATURES.TICKET_CONVERSATIONS_PRO)).toBe(false);
+      expect(tierHasFeature('pro', TIER_FEATURES.TICKET_CONVERSATIONS_PRO)).toBe(true);
     });
   });
 
