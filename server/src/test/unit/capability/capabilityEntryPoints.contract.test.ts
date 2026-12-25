@@ -211,6 +211,15 @@ export const ADAPTER_EXPORTS = new Set([
   'resolveCoManagedPurchaseDiscovery',
   // Trial discovery checks intake for new trials and client scope for existing-trial recovery.
   'canDiscoverSeatTrial',
+  // The ticket-conversations guard (start or serve), from @alga-psa/conversations/server.
+  'isTicketConversationsOpen',
+  'requireTicketConversations',
+]);
+
+/** Guards that name no capability argument because they gate exactly one. */
+export const FIXED_CAPABILITY_ADAPTERS = new Map<string, CapabilityKey>([
+  ['isTicketConversationsOpen', 'ticket-conversations'],
+  ['requireTicketConversations', 'ticket-conversations'],
 ]);
 
 /** Adapters whose first argument is the capability key; Rule A requires it to be the family's own capability. */
@@ -357,9 +366,11 @@ export function ruleA(files: SourceFile[]): string[] {
         const name = calleeName(n);
         if (name && ADAPTER_EXPORTS.has(name)) {
           const first = n.arguments[0];
-          if (CAPABILITY_ARG_ADAPTERS.has(name) && first && ts.isStringLiteralLike(first) && first.text !== capability) {
+          const gated = FIXED_CAPABILITY_ADAPTERS.get(name)
+            ?? (CAPABILITY_ARG_ADAPTERS.has(name) && first && ts.isStringLiteralLike(first) ? first.text : capability);
+          if (gated !== capability) {
             // Gated on another capability's key: that does not gate this surface.
-            wrongCapability ??= first.text;
+            wrongCapability ??= gated;
           } else {
             adapterPos = Math.min(adapterPos, n.getStart(sf));
           }
@@ -407,6 +418,7 @@ export const SESSION_TENANT_ADAPTERS = new Map([
   ['capabilityRouteGuard', 1],
   ['requireCapabilityForPage', 1],
   ['canDiscoverSeatTrial', 1],
+  ['requireTicketConversations', 0],
 ]);
 /** Calls whose result carries the session tenant at `.tenant` (user) or `.user.tenant` (session). */
 const SESSION_OBJECT_SOURCES = new Set(['getSession', 'auth', 'getServerSession', 'getCurrentUser', 'getCurrentUserWithRevocationCheck']);

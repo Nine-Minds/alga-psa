@@ -341,12 +341,14 @@ the first tenant; until then the capability stays closed.
 
 **Affected Areas:**
 - **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
-  eligible, so the flag alone admits it; it is not served until its participation resolver is
-  registered. No conversation UI exists yet.
+  eligible, so the flag alone admits it. It is served to a tenant with at least one `conversations`
+  row, whatever the flag says. No conversation UI, action or route exists yet.
 
 **Behavior:**
 - When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
-- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
+- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
+  `served: true` once it has a conversation).
+- Turning the flag off again stops new conversations; stored ones stay readable.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
@@ -426,7 +428,7 @@ on `ticket-conversations`.
 | --- | --- | --- |
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
-| `ticket-conversations` | every tenant (a constant `true` seeded in core, no SQL), so the `ticket-conversations` flag alone admits it | unregistered until the conversations package registers it; an admitted tenant is meanwhile not served (`resolver-unregistered`) |
+| `ticket-conversations` | every tenant (a constant `true` seeded in core, no SQL), so the `ticket-conversations` flag alone admits it | a tenant with at least one `conversations` row (registered by `@alga-psa/conversations/server`) |
 
 **Seat surfaces on the hot path.** With no release flag to answer first, the seat surfaces ask
 `serves('co-managed-seat')` only where the authorization facts loaded with the reader say a seat
@@ -488,7 +490,8 @@ evaluation sends).
 caller's own tenant decision and reasons with `Cache-Control: no-store`, or the standard 404
 while the gate is closed. An unknown key gets the same 404, so the probe cannot be used to list
 capabilities. It accepts no parameters. With the flag on, `/api/v1/capabilities/ticket-conversations`
-answers `admitted: true, served: false` (`reasons.served: resolver-unregistered`).
+answers `admitted: true, served: false` (`reasons.served: not-participating`) until the tenant has a
+conversation.
 
 **Kill switch `FORCE_CAPABILITIES`** (server env): comma-separated `key:on|off`, e.g.
 `co-managed:off` or `ticket-conversations:off`. A malformed value on a known key forces that capability off. It overrides the
