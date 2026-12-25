@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} kerne",
       "cpuCoreCount_many": "{{count}} kerne"
     },
-    "setupFee": "Opstelling: {{item}}"
+    "setupFee": "Opstelling: {{item}}",
+    "discount": "Afslag",
+    "orderImported": "Die bestelling is as kwotasie {{quote}} ingevoer.",
+    "orderImportedNumbered": "Bestelling {{order}} is as kwotasie {{quote}} ingevoer."
   },
   "errors": {
     "permissions": {

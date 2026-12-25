@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} núcleos",
       "cpuCoreCount_many": "{{count}} núcleos"
     },
-    "setupFee": "Puesta en marcha: {{item}}"
+    "setupFee": "Puesta en marcha: {{item}}",
+    "discount": "Descuento",
+    "orderImported": "El pedido se importó como cotización {{quote}}.",
+    "orderImportedNumbered": "El pedido {{order}} se importó como cotización {{quote}}."
   },
   "errors": {
     "permissions": {

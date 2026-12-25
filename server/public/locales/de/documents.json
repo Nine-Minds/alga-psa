@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} Kerne",
       "cpuCoreCount_many": "{{count}} Kerne"
     },
-    "setupFee": "Einrichtung: {{item}}"
+    "setupFee": "Einrichtung: {{item}}",
+    "discount": "Rabatt",
+    "orderImported": "Die Bestellung wurde als Angebot {{quote}} importiert.",
+    "orderImportedNumbered": "Die Bestellung {{order}} wurde als Angebot {{quote}} importiert."
   },
   "errors": {
     "permissions": {

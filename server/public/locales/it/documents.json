@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} core",
       "cpuCoreCount_many": "{{count}} core"
     },
-    "setupFee": "Configurazione iniziale: {{item}}"
+    "setupFee": "Configurazione iniziale: {{item}}",
+    "discount": "Sconto",
+    "orderImported": "L’ordine è stato importato come preventivo {{quote}}.",
+    "orderImportedNumbered": "L’ordine {{order}} è stato importato come preventivo {{quote}}."
   },
   "errors": {
     "permissions": {

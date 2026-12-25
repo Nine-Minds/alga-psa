@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} kernen",
       "cpuCoreCount_many": "{{count}} kernen"
     },
-    "setupFee": "Installatie: {{item}}"
+    "setupFee": "Installatie: {{item}}",
+    "discount": "Korting",
+    "orderImported": "De bestelling is geïmporteerd als offerte {{quote}}.",
+    "orderImportedNumbered": "Bestelling {{order}} is geïmporteerd als offerte {{quote}}."
   },
   "errors": {
     "permissions": {

@@ -150,7 +150,7 @@ Line items modeled on `invoice_charges` with quote-specific fields.
 | `tax_amount` | BIGINT | Calculated tax (cents) |
 | `is_discount` | BOOLEAN | If true, this is a discount line |
 | `discount_type` | TEXT | percentage or fixed |
-| `discount_percentage` | DECIMAL | For percentage discounts |
+| `discount_percentage` | INTEGER | For percentage discounts; whole percentages only |
 | `applies_to_item_id` | UUID | Scoped to specific item |
 | `applies_to_service_id` | UUID | Scoped to specific service |
 | `phase` | TEXT | Phase/section label for grouping |
@@ -462,7 +462,7 @@ A client may already have ordered from a quote built in an outside quoting tool.
 - The quote keeps its origin: `source.system` (a lowercase key such as `salesbuildr`), `source.external_quote_id`, and optionally `source.external_number` and `source.url`. The quote detail and quote form show **"Ordered in {source}, #{number}"** with a link back to the source, whatever the quote's later status. The decision and the activity log read "Ordered by … in an external quoting tool"; the signed document labels the method **External order** and does not name the tool.
 - Each line is exactly one of: a catalog `service_id`, a `product` descriptor (name, SKU, MPN, vendor, manufacturer, cost, serialized), or `custom: true` for free text such as labour or a setup fee. Amounts are integers in minor units. Lines may carry a percentage or fixed discount and, for recurring lines, a `billing_frequency`.
 - A free-text line stays on the accepted quote and is converted from there. It cannot be recurring, because a contract bills recurring lines on a catalog item.
-- An optional `discount` (percentage or fixed) applies to the whole order and is spread over its lines, like a whole-quote discount entered in AlgaPSA.
+- An optional `discount` (percentage or fixed) applies to the whole order and is spread over its lines, like a whole-quote discount entered in AlgaPSA. Quotes hold whole percentages only, so a fractional percentage on a line or on the order is stored as the fixed amount it takes off.
 
 ### Follow-on options
 

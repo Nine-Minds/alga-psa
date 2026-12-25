@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} cœurs",
       "cpuCoreCount_many": "{{count}} cœurs"
     },
-    "setupFee": "Mise en service : {{item}}"
+    "setupFee": "Mise en service : {{item}}",
+    "discount": "Rabais",
+    "orderImported": "La commande a été importée en tant que devis {{quote}}.",
+    "orderImportedNumbered": "La commande {{order}} a été importée en tant que devis {{quote}}."
   },
   "errors": {
     "permissions": {

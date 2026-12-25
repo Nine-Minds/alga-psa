@@ -368,6 +368,37 @@ describe('what each target creates', () => {
     expect(fixed.quote).toMatchObject({ subtotal: 5000, discount_total: 1200 });
   });
 
+  it('takes a fractional percentage off to the cent, on a line and on the whole order', async () => {
+    const clientId = await addClient();
+    const item = await addCatalogItem();
+    const support = await addCatalogItem({ item_kind: 'service', billing_method: 'fixed' });
+    const result = await run(order(clientId, {
+      lines: [
+        { service_id: item.serviceId, description: 'Laptop', quantity: 1, unit_price: 10010, discount: { type: 'percentage', percentage: 7.5 } },
+        { service_id: support.serviceId, description: 'Support', quantity: 1, unit_price: 5000, is_recurring: true, billing_frequency: 'monthly' },
+      ],
+      discount: { type: 'percentage', percentage: 12.5, description: 'Partner' },
+      options: { one_time_products: 'sales_order', recurring_lines: 'draft_contract' },
+    }));
+    // 7.5% of 100.10 is 7.51; 12.5% of 150.10 is 18.76, as for a whole percentage.
+    expect(result).toMatchObject({ complete: true, quote: { subtotal: 15010, discount_total: 751 + 1876 } });
+    expect((await t('quote_items').where({ quote_id: result.quote.quote_id, is_discount: true }).orderBy('display_order'))
+      .map((row) => [row.discount_type, Number(row.unit_price), row.discount_percentage])).toEqual([['fixed', 751, null], ['fixed', 1876, null]]);
+  });
+
+  it('writes its own texts in the language of the client', async () => {
+    const clientId = await addClient({ properties: JSON.stringify({ defaultLocale: 'fr' }) });
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 1, unit_price: 1000 }],
+      discount: { type: 'percentage', percentage: 10 },
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId } },
+    }));
+    expect(await t('quote_items').where({ quote_id: result.quote.quote_id, is_discount: true }).first('description')).toEqual({ description: 'Rabais' });
+    const ticket = await t('tickets').where({ client_id: clientId }).first();
+    expect(JSON.stringify(ticket)).toContain(`La commande SB-1001 a été importée en tant que devis ${result.quote.quote_number}.`);
+  });
+
   it('frees a line for conversion again when its material is removed', async () => {
     const clientId = await addClient();
     const ticketId = await addTicket(clientId);

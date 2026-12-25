@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "⟦{{count}} ƈȯřḗş⟧",
       "cpuCoreCount_many": "⟦{{count}} ƈȯřḗş⟧"
     },
-    "setupFee": "⟦Şḗŧŭƥ: {{item}}⟧"
+    "setupFee": "⟦Şḗŧŭƥ: {{item}}⟧",
+    "discount": "⟦Ḓīşƈȯŭƞŧ⟧",
+    "orderImported": "⟦Ŧħḗ ȯřḓḗř ẇȧş īḿƥȯřŧḗḓ ȧş ʠŭȯŧḗ {{quote}}.⟧",
+    "orderImportedNumbered": "⟦Ȯřḓḗř {{order}} ẇȧş īḿƥȯřŧḗḓ ȧş ʠŭȯŧḗ {{quote}}.⟧"
   },
   "errors": {
     "permissions": {

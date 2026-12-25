@@ -181,7 +181,10 @@
       "cpuCoreCount_other": "{{count}} cores",
       "cpuCoreCount_many": "{{count}} cores"
     },
-    "setupFee": "Setup: {{item}}"
+    "setupFee": "Setup: {{item}}",
+    "discount": "Discount",
+    "orderImported": "The order was imported as quote {{quote}}.",
+    "orderImportedNumbered": "Order {{order}} was imported as quote {{quote}}."
   },
   "errors": {
     "permissions": {

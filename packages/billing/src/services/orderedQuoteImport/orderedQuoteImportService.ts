@@ -31,6 +31,7 @@ import { resolveQuoteDiscountConversionShares } from '@alga-psa/shared/billingCl
 import { resolveProductServiceIds } from '@alga-psa/shared/billingClients/quoteToContractLines';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import type { IQuote, IQuoteItem } from '@alga-psa/types';
 import Quote from '../../models/quote';
@@ -234,6 +235,27 @@ async function assertReferences(trx: Knex.Transaction, tenant: string, order: Pa
   }
 }
 
+type OrderDiscount = NonNullable<ParsedOrderedQuote['discount']>;
+
+/**
+ * A quote holds whole percentages only: the column, the discount allocation and the contract all round
+ * them. A fraction such as 12.5% is therefore stored as the amount it takes off, rounded as they do.
+ */
+function storedDiscount(discount: OrderDiscount, lines: ParsedOrderedQuote['lines']): OrderDiscount {
+  if (discount.type !== 'percentage' || Number.isInteger(discount.percentage)) return discount;
+  const base = lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0);
+  return { type: 'fixed', amount: Math.round((base * discount.percentage) / 100), description: discount.description };
+}
+
+/** Translator for text the import writes where the client reads it, in the language of that client's documents. */
+async function clientLabels(trx: Knex.Transaction, tenant: string, clientId: string): Promise<(key: string, options: Record<string, string>) => string> {
+  const locale = await resolveEmailLocale(tenant, { email: '', userType: 'client', clientId }, trx);
+  // Loaded here, so that importing this module does not pull in Next's request APIs.
+  const { getServerTranslation } = await import('@alga-psa/ui/lib/i18n/serverOnly');
+  const { t } = await getServerTranslation(locale, 'documents');
+  return (key, options) => String(t(key, options));
+}
+
 async function createAcceptedQuote(
   trx: Knex.Transaction,
   context: StepContext,
@@ -287,12 +309,13 @@ async function createAcceptedQuote(
     ...order.lines.map(({ discount }, index) => ({ discount, appliesTo: lines[index].quote_item_id as string | null })),
     { discount: order.discount, appliesTo: null },
   ];
-  for (const { discount, appliesTo } of discounts) {
-    if (!discount) continue;
+  for (const { discount: ordered, appliesTo } of discounts) {
+    if (!ordered) continue;
+    const discount = storedDiscount(ordered, order.lines.filter((_line, index) => appliesTo === null || lines[index].quote_item_id === appliesTo));
     await QuoteItem.create(trx, tenant, {
       ...author,
       service_id: null,
-      description: discount.description ?? 'Discount',
+      description: discount.description ?? (await clientLabels(trx, tenant, order.client_id))('labels.discount', { defaultValue: 'Discount' }),
       quantity: 1,
       unit_price: discount.type === 'fixed' ? discount.amount : 0,
       is_optional: false,
@@ -500,10 +523,14 @@ async function openOrderTicket(
   { board_id: boardId, title }: NonNullable<OrderedQuoteOptions['new_ticket']>,
   externalNumber: string | null,
 ): Promise<{ ticket_id: string; ticket_number: string }> {
+  const label = await clientLabels(trx, tenant, quote.client_id as string);
+  const number = quote.quote_number ?? quote.quote_id;
   const ticket = await TicketModel.createTicketWithRetry(
     {
       title: title ?? quote.title.slice(0, 255),
-      description: `Order imported as quote ${quote.quote_number ?? quote.quote_id}${externalNumber ? ` (${externalNumber})` : ''}.`,
+      description: externalNumber
+        ? label('labels.orderImportedNumbered', { order: externalNumber, quote: number, defaultValue: 'Order {{order}} was imported as quote {{quote}}.' })
+        : label('labels.orderImported', { quote: number, defaultValue: 'The order was imported as quote {{quote}}.' }),
       client_id: quote.client_id as string,
       contact_id: quote.contact_id ?? undefined,
       board_id: boardId,
