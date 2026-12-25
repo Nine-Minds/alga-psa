@@ -2279,6 +2279,7 @@ export class TicketService extends BaseService<ITicket> {
         await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_ADDED', context.tenant, link, context.userId ?? null);
       }
 
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(fullTicket);
       return fullTicket;
     }
 
@@ -2857,9 +2858,8 @@ export class TicketService extends BaseService<ITicket> {
         });
       }
 
-      const updated = this.withDescriptionHtml(ticket as ITicket);
-      if (isClientUserType(context.user?.user_type)) hideContactGroup(updated);
-      return updated;
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(ticket);
+      return this.withDescriptionHtml(ticket as ITicket);
     });
   }
 
@@ -2992,6 +2992,7 @@ export class TicketService extends BaseService<ITicket> {
       suppressInternalNotifications,
     }));
 
+    if (isClientUserType(context.user?.user_type)) hideContactGroup(fullTicket);
     return fullTicket;
   }
 
