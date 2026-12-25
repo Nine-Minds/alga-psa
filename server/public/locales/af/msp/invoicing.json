@@ -2042,6 +2042,44 @@
           "running": "Aan die gang",
           "success": "Sukses",
           "error": "Fout"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Eenvoudige dienste",
+            "description": "Klein dienstefaktuur met eenvoudige arbeids- en moniteringsitems."
+          },
+          "sample-mixed-recurring": {
+            "label": "Gemeng: herhalend + eenmalig",
+            "description": "Faktuur met sowel herhalende dienste as eenmalige projekheffings."
+          },
+          "sample-discount-credit": {
+            "label": "Afslag + krediet",
+            "description": "Faktuur met afslag- en kredietaanpassings."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Tydbesonderhede per ondersteuningskaartjie",
+            "description": "Gefaktureerde tyd gekoppel aan ondersteuningskaartjies, met groepering per ondersteuningskaartjie, ’n ondersteuningskaartjie met verskillende tariewe en tyd vir projektake."
+          },
+          "sample-high-line-count": {
+            "label": "Baie reëlitems",
+            "description": "Groot faktuur om die weergawe van digte tabelle en totale te valideer."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Bundels vir bestuurde dienste",
+            "description": "Vaste bundels met komponentrye: aantal gebruikersplekke, +/- verandering teenoor die vorige tydperk en ’n gemengde bundel met gebruikersplekke en toegewysde hoeveelhede."
+          },
+          "sample-simple-quote": {
+            "label": "Eenvoudige kwotasie",
+            "description": "Klein dienstekwotasie met eenvoudige herhalende items."
+          },
+          "sample-phased-quote": {
+            "label": "Gefaseerde projek",
+            "description": "Kwotasie vir ’n projek met verskeie fases, opsionele byvoegings en afslag."
+          },
+          "sample-large-quote": {
+            "label": "Groot onderneming",
+            "description": "Kwotasie met baie reëlitems vir implementering in ’n onderneming."
+          }
         }
       },
       "tabs": {
