@@ -252,17 +252,20 @@ vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
 }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
-    narrowing: async (resource: string) => ({ apply: (query: any) => {
-      if (resource === 'contact' && !state.contactScope) query.whereIn('contacts.contact_name_id', []);
-      if (resource === 'client' && state.pickerScopeIds) query.whereIn('c.client_id', state.pickerScopeIds);
-      return query;
-    } }),
+    narrowing: async (resource: string) => ({
+      narrowed: resource === 'client' && state.pickerScopeIds !== null,
+      apply: (query: any) => {
+        if (resource === 'contact' && !state.contactScope) query.whereIn('contacts.contact_name_id', []);
+        if (resource === 'client' && state.pickerScopeIds) query.whereIn('c.client_id', state.pickerScopeIds);
+        return query;
+      },
+    }),
     permits: async () => state.clientScopePermitted,
   }),
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, searchProjectClientsForPicker, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, mutateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
+import { getAllClientsForProjects, isSavedProjectViewClientObsolete, searchProjectClientsForPicker, getProjectEditAccess, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, getProjectClientLocationContactsQuickView, getProjectClientLocationEquipment, updateProjectClientLocationQuickView, mutateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase, loadProjectListItemsByIds, updateProject } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 function largeClientDirectory() {
@@ -533,6 +536,36 @@ describe('project action authorization boundaries', () => {
     else expect(result).toEqual([{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false, logoUrl: null }]);
     expect(state.logoUrls).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('https://cdn.example.test/acme-secret.png');
+  });
+
+  it('verifies saved-view references by ID within the tenant, independent of picker pages', async () => {
+    state.usePickerQuery = true;
+    state.clientRows = [...largeClientDirectory(), { tenant: 'other-tenant', client_id: 'deleted' }];
+    for (const id of ['c-204', 'deleted']) {
+      state.clientDecisions.set(id, { allowed: true, redactedFields: [] });
+    }
+
+    await expect(isSavedProjectViewClientObsolete('c-204')).resolves.toBe(false);
+    await expect(isSavedProjectViewClientObsolete('deleted')).resolves.toBe(true);
+    expect(state.pickerWhereIn.mock.calls).toEqual([
+      ['c.client_id', ['c-204']],
+      ['c.client_id', ['deleted']],
+    ]);
+    expect(state.logoUrls).not.toHaveBeenCalled();
+  });
+
+  it('keeps saved-view references whose absence cannot be confirmed under client authorization', async () => {
+    state.usePickerQuery = true;
+    await expect(isSavedProjectViewClientObsolete('denied')).resolves.toBe(false);
+    state.clientDecisions.set('hidden', { allowed: true, redactedFields: ['fields.client_name'] });
+    await expect(isSavedProjectViewClientObsolete('hidden')).resolves.toBe(false);
+    state.clientDecisions.set('scoped', { allowed: true, redactedFields: [] });
+    state.pickerScopeIds = [];
+    await expect(isSavedProjectViewClientObsolete('scoped')).resolves.toBe(false);
+    state.pickerScopeIds = null;
+    state.permission.mockImplementation(async (_user, resource) => resource !== 'client');
+    await expect(isSavedProjectViewClientObsolete('scoped')).resolves.toBe(false);
+    expect(state.queryTable).not.toHaveBeenCalled();
   });
 
   it('serializes only permitted picker fields for scoped and record-authorized clients', async () => {

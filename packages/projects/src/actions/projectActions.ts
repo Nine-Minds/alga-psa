@@ -545,6 +545,26 @@ export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promi
   return loadProjectPickerClients(tenant, user);
 });
 
+/** A saved filter can be dropped only when authorized lookup confirms the client is gone. */
+export const isSavedProjectViewClientObsolete = withAuth(async (user, { tenant }, clientId: string): Promise<boolean> => {
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (!await hasPermission(user, 'client', 'read', trx)) return false;
+    const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('client', 'c');
+    // A scoped miss cannot distinguish an obsolete reference from a client outside the reader's scope.
+    if (narrowing.narrowed) return false;
+    const decide = await createClientReadDecider(trx, tenant, user);
+    const { allowed, redactedFields } = await decide({ client_id: clientId });
+    if (!allowed || isClientQuickViewFieldHidden(redactedFields, 'client_id')
+      || isClientQuickViewFieldHidden(redactedFields, 'client_name')) return false;
+
+    const rows = await narrowing.apply(tenantScopedTable(trx, 'clients as c', tenant))
+      .whereIn('c.client_id', [clientId])
+      .select('c.client_id');
+    return rows.length === 0;
+  });
+});
+
 /** Table decoration for clients referenced by visible project rows. */
 export const getProjectTableClients = withAuth(async (user, { tenant }, ids: string[]): Promise<ProjectPickerClient[]> => {
   if (!ids.length) return [];
@@ -2636,6 +2656,12 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
             }
 
             const validatedData = updateProjectSchema.parse(safeProjectData);
+            if (validatedData.client_id !== undefined && validatedData.client_id !== beforeProject.client_id) {
+                const destination = await getAuthorizedProjectPickerClients(trx, tenant, user, [validatedData.client_id]);
+                if (destination.length === 0) {
+                    throw new Error('Permission denied: Cannot select this project client');
+                }
+            }
             let project = beforeProject;
             if (Object.keys(validatedData).length > 0) {
                 project = await ProjectModel.update(trx, tenant, projectId, validatedData);

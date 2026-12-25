@@ -5,18 +5,17 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadDecider } from './projectReadAuthorization';
-import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
-import { coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
+import { coManagedColumnHidden, coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
 import { Knex } from 'knex';
 
 export interface ProjectCompletionMetrics {
   taskCompletionPercentage: number;
-  hoursCompletionPercentage: number | null;
+  hoursCompletionPercentage?: number | null;
   totalTasks: number;
   completedTasks: number;
-  budgetedHours: number | null;
-  spentHours: number;
-  remainingHours: number | null;
+  budgetedHours?: number | null;
+  spentHours?: number;
+  remainingHours?: number | null;
 }
 
 /**
@@ -58,9 +57,7 @@ export const calculateProjectCompletion = withAuth(async (
     if (coManagedProjectFamilyMask(decision.redactedFields, 'project').dropRow) {
       throw new Error('Permission denied: Cannot read project');
     }
-    const budgetHidden = isCoManagedReadFieldHidden(decision.redactedFields, [
-      'budgeted_hours', 'projects.budgeted_hours', 'fields.budgeted_hours',
-    ]);
+    const budgetHidden = coManagedColumnHidden(decision.redactedFields, 'projects', 'budgeted_hours');
     const budgetRow = budgetHidden ? undefined : await scopedDb.table('projects')
       .where({ project_id: projectId })
       .select('budgeted_hours')
@@ -89,6 +86,10 @@ export const calculateProjectCompletion = withAuth(async (
     const totalTasks = tasks.length;
     const completedTasks = tasks.filter(task => task.is_closed === true).length;
     const taskCompletionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+
+    if (decision.governed && budgetHidden) {
+      return { taskCompletionPercentage, totalTasks, completedTasks };
+    }
 
     // Get time entries for the project
     const timeEntriesQuery = scopedDb.table<ITimeEntry>('time_entries');

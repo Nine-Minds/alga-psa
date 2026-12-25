@@ -334,6 +334,19 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
     expect(queries.join('\n')).not.toMatch(/service_catalog/);
   });
 
+  it('computes task completion for a budget-closed seat without reading budget or time entries', async () => {
+    as(tech);
+    queries.length = 0;
+    const metrics = await calculateProjectCompletion(shared.projectId);
+    expect(queries).toEqual(expect.arrayContaining([expect.stringContaining('"project_tasks"')]));
+    expect(queries.join('\n')).not.toMatch(/budgeted_hours|time_entries|billable_duration/);
+    expect(JSON.parse(JSON.stringify(metrics))).toEqual({
+      taskCompletionPercentage: 0,
+      totalTasks: 1,
+      completedTasks: 0,
+    });
+  });
+
   it('still returns every column to MSP staff', async () => {
     as(msp);
     const details = asRecord(await getProjectDetails(shared.projectId));

@@ -13,6 +13,9 @@ import Projects from './Projects';
 const h = vi.hoisted(() => ({
   t: (key: string, options?: string | { defaultValue?: string }) =>
     typeof options === 'string' ? options : options?.defaultValue ?? key,
+  listViews: vi.fn(),
+  getView: vi.fn(),
+  isObsolete: vi.fn(),
   contacts: vi.fn(async () => []),
   search: vi.fn(async () => []),
   searchClients: vi.fn<ClientPickerSearchFn>(),
@@ -46,7 +49,10 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   ShortcutActiveRegion: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   usePageCreateShortcut: () => undefined,
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({}) }));
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({
+  listListViews: h.listViews, getListView: h.getView, createListView: vi.fn(),
+  deleteListView: vi.fn(), setMyDefaultListView: vi.fn(), updateListView: vi.fn(),
+}));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => <button id="projects-view-picker">Default view</button> }));
 vi.mock('./ProjectQuickAdd', () => ({ default: () => null }));
 vi.mock('./ProjectDetailsEdit', () => ({ default: () => null }));
@@ -56,7 +62,7 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   getAllContacts: h.contacts, renderQuickAddContact: () => null,
 }) }));
 vi.mock('../actions/projectActions', () => ({
-  getProjectTableClients: h.tableClients, searchProjectClientsForPicker: h.searchClients, searchProjectListIds: h.search, loadProjectListItemsByIds: vi.fn(), deleteProject: vi.fn(),
+  isSavedProjectViewClientObsolete: h.isObsolete, getProjectTableClients: h.tableClients, searchProjectClientsForPicker: h.searchClients, searchProjectListIds: h.search, loadProjectListItemsByIds: vi.fn(), deleteProject: vi.fn(),
 }));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -88,6 +94,9 @@ beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => {};
   window.history.replaceState(null, '', '/msp/projects');
   h.tableClients.mockClear();
+  h.listViews.mockReset().mockResolvedValue({ views: [], defaultViewId: null, canShare: false });
+  h.getView.mockReset();
+  h.isObsolete.mockReset();
   h.searchClients.mockReset().mockImplementation(async ({ ids }) => ({
     clients: clients.filter((client) => ids?.includes(client.client_id)),
     total: ids?.length ?? 0,
@@ -194,5 +203,45 @@ describe('Projects filter interactions', () => {
       fs.writeFileSync(process.env.PROJECT_FILTER_LAYOUT_HTML, toolbar.outerHTML);
     }
     expect(container.querySelector('#project-client-filter')).toBeTruthy();
+  });
+});
+
+describe.each(['personal default', 'direct link'])('Projects saved view via %s', (entry) => {
+  it.each([
+    { label: 'confirmed deleted client', obsolete: true, clientId: 'deleted', rows: ['Late client', 'Other client'] },
+    { label: 'client beyond page one', obsolete: false, clientId: 'directory-204', rows: ['Late client'] },
+    { label: 'failed lookup', obsolete: undefined, clientId: 'directory-204', rows: ['Late client'] },
+    { label: 'returned authorization refusal', obsolete: { actionError: 'Access unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
+  ])('applies the correct filters and rows for $label', async ({ obsolete, clientId, rows }) => {
+    const view = {
+      view_id: 'saved-view', list_key: 'projects', name: 'Saved view',
+      settings: { filters: { clientId, status: 'inactive' }, pageSize: 25 },
+    };
+    if (entry === 'direct link') {
+      window.history.replaceState(null, '', '/msp/projects?view=saved-view');
+      h.getView.mockResolvedValue(view);
+    } else {
+      h.listViews.mockResolvedValue({ views: [view], defaultViewId: view.view_id, canShare: false });
+    }
+    if (obsolete === undefined) h.isObsolete.mockRejectedValue(new Error('Lookup failed'));
+    else h.isObsolete.mockResolvedValue(obsolete);
+    const initialProjects = [
+      { project_id: 'p1', project_name: 'Late client', client_id: 'directory-204', is_inactive: true },
+      { project_id: 'p2', project_name: 'Other client', client_id: 'c2', is_inactive: true },
+      { project_id: 'p3', project_name: 'Active project', client_id: 'directory-204', is_inactive: false },
+    ] as IProject[];
+
+    render(<Projects initialProjects={initialProjects} canCreateProjects={false} />);
+
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get('view')).toBe(view.view_id);
+      expect(params.get('status')).toBe('inactive');
+      expect(params.get('clientId')).toBe(obsolete === true ? null : clientId);
+      expect(Array.from(screen.getByTestId('project-rows').children, row => row.textContent)).toEqual(rows);
+    });
+    expect(h.isObsolete).toHaveBeenCalledExactlyOnceWith(clientId);
+    if (entry === 'direct link') expect(h.getView).toHaveBeenCalledExactlyOnceWith(view.view_id);
+    else expect(h.getView).not.toHaveBeenCalled();
   });
 });

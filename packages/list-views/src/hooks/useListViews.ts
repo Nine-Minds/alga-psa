@@ -70,6 +70,8 @@ export interface UseListViewsOptions<TLive, F> {
   // one address bar race Next's action queue. Collapse to a single list-URL
   // writer once the list-query state machine has one home.
   ownsUrl?: boolean;
+  /** Resolve data needed to sanitize the specific view before applying it. */
+  sanitizeOnApply?: (settings: ListViewSettings<F>) => Promise<ReturnType<ListViewAdapter<TLive, F>['sanitize']>>;
   /** Hold off first-load resolution until the list can apply a view (e.g. options loaded). */
   ready?: boolean;
   /** When the route resolves the initial view, the screen also seeds its live state. */
@@ -155,6 +157,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApply,
   urlHasExplicitState = false,
   ownsUrl = false,
+  sanitizeOnApply,
   ready = true,
   initial,
   initialCollection,
@@ -196,6 +199,9 @@ export function useListViews<TLive, F = Record<string, unknown>>({
    */
   const seededViewToCheckRef = useRef<ListViewSummary<F> | null>(initialAppliedView ?? null);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
+  const sanitizeOnApplyRef = useRef(sanitizeOnApply);
+  sanitizeOnApplyRef.current = sanitizeOnApply;
+  const applySequence = useRef(0);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
   /**
@@ -238,6 +244,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   }, [refresh]);
 
   const applySummary = useCallback((view: ListViewSummary<F> | null) => {
+    const sequence = ++applySequence.current;
     const currentAdapter = adapterRef.current;
     // A list that owns its URL writes the applied filters and `view=` together in
     // onApply; writing here too would be the second, racing history write this
@@ -250,19 +257,29 @@ export function useListViews<TLive, F = Record<string, unknown>>({
       if (!listWritesUrl) writeViewParam(null);
       return;
     }
-    const { settings, dropped } = currentAdapter.sanitize(view.settings);
-    if (dropped.length > 0) {
-      const fields = dropped.map((entry) => entry.field).join(', ');
-      toast(t('listViews.toasts.droppedReferences', {
-        defaultValue: 'Some items in "{{name}}" no longer exist and were skipped: {{fields}}',
-        name: view.name,
-        fields,
-      }));
+    const apply = ({ settings, dropped }: ReturnType<typeof currentAdapter.sanitize>) => {
+      if (!mountedRef.current || sequence !== applySequence.current) return;
+      if (dropped.length > 0) {
+        const fields = dropped.map((entry) => entry.field).join(', ');
+        toast(t('listViews.toasts.droppedReferences', {
+          defaultValue: 'Some items in "{{name}}" no longer exist and were skipped: {{fields}}',
+          name: view.name,
+          fields,
+        }));
+      }
+      onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
+      setActiveViewId(view.view_id);
+      setAppliedSettings(settings);
+      if (!listWritesUrl) writeViewParam(view.view_id);
+    };
+    const sanitize = sanitizeOnApplyRef.current;
+    if (sanitize) {
+      void sanitize(view.settings).then(apply).catch((error) => {
+        console.error('[listViews] failed to validate view references', error);
+      });
+    } else {
+      apply(currentAdapter.sanitize(view.settings));
     }
-    onApplyRef.current(currentAdapter.apply(settings, liveRef.current), { viewId: view.view_id });
-    setActiveViewId(view.view_id);
-    setAppliedSettings(settings);
-    if (!listWritesUrl) writeViewParam(view.view_id);
   }, [t]);
 
   useEffect(() => {
@@ -289,9 +306,10 @@ export function useListViews<TLive, F = Record<string, unknown>>({
         applySummary(listed);
         return;
       }
+      const sequence = applySequence.current;
       void (async () => {
         const result = (await getListView(requested)) as ActionResult<ListViewSummary<F>>;
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || sequence !== applySequence.current) return;
         if (!isFailure(result) && result.list_key === adapterRef.current.listKey) {
           applySummary(result);
           return;

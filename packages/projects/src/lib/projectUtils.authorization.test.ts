@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   permission: true,
-  decision: { allowed: true, redactedFields: [] as string[] },
+  decision: { allowed: true, governed: false, redactedFields: [] as string[] },
   queriedTables: [] as string[],
   projectIdentity: { project_id: 'p1', client_id: 'c1', assigned_to: null },
 }));
@@ -43,7 +43,7 @@ import { calculateProjectCompletion } from './projectUtils';
 describe('calculateProjectCompletion authorization', () => {
   beforeEach(() => {
     state.permission = true;
-    state.decision = { allowed: true, redactedFields: [] };
+    state.decision = { allowed: true, governed: false, redactedFields: [] };
     state.queriedTables = [];
   });
 
@@ -54,7 +54,7 @@ describe('calculateProjectCompletion authorization', () => {
   });
 
   it('denies excluded records before loading task and time metrics', async () => {
-    state.decision = { allowed: false, redactedFields: [] };
+    state.decision = { allowed: false, governed: false, redactedFields: [] };
     await expect(calculateProjectCompletion('p1')).rejects.toThrow('Permission denied');
     expect(state.queriedTables).toEqual([]);
   });
@@ -70,16 +70,20 @@ describe('calculateProjectCompletion authorization', () => {
     ['table-qualified project identifier', 'projects.project_id'],
     ['project reference alias', 'project'],
   ])('denies completion metrics when %s redaction hides the project', async (_label, redaction) => {
-    state.decision = { allowed: true, redactedFields: [redaction] };
+    state.decision = { allowed: true, governed: false, redactedFields: [redaction] };
 
     await expect(calculateProjectCompletion('p1')).rejects.toThrow('Permission denied: Cannot read project');
     expect(state.queriedTables).toEqual([]);
   });
 
-  it.each(['budgeted_hours', 'fields.budgeted_hours', 'projects.budgeted_hours'])('omits budget and derived metrics for redaction %s', async (redaction) => {
-    state.decision = { allowed: true, redactedFields: [redaction] };
+  it.each([
+    'budgeted_hours', 'fields.budgeted_hours', 'projects.budgeted_hours',
+    'values.budgeted_hours', 'fields.values.budgeted_hours',
+  ])('omits budget and derived metrics for redaction %s', async (redaction) => {
+    state.decision = { allowed: true, governed: false, redactedFields: [redaction] };
     const result = await calculateProjectCompletion('p1');
-    expect(result).toEqual({
+    expect(state.queriedTables).toEqual(['project_tasks', 'time_entries']);
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
       taskCompletionPercentage: 50,
       hoursCompletionPercentage: null,
       totalTasks: 2,
@@ -87,6 +91,18 @@ describe('calculateProjectCompletion authorization', () => {
       budgetedHours: null,
       spentHours: 1,
       remainingHours: null,
+    });
+  });
+
+  it.each(['budgeted_hours', 'fields.values.budgeted_hours'])('returns only task metrics for a governed reader with %s closed', async (redaction) => {
+    state.decision = { allowed: true, governed: true, redactedFields: [redaction] };
+    const result = await calculateProjectCompletion('p1');
+
+    expect(state.queriedTables).toEqual(['project_tasks']);
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      taskCompletionPercentage: 50,
+      totalTasks: 2,
+      completedTasks: 1,
     });
   });
 
@@ -100,7 +116,6 @@ describe('calculateProjectCompletion authorization', () => {
       spentHours: 1,
       remainingHours: 731 / 60 - 1,
     });
-    expect(state.queriedTables).toContain('project_tasks');
-    expect(state.queriedTables).toContain('time_entries');
+    expect(state.queriedTables).toEqual(['project_budget', 'project_tasks', 'time_entries']);
   });
 });

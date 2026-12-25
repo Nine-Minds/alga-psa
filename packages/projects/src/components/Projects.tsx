@@ -13,7 +13,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ProjectQuickAdd from './ProjectQuickAdd';
 import { ProjectClientCell } from './ProjectClientCell';
 import { projectTableClientIds } from '../lib/projectClientPresentation';
-import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, searchProjectClientsForPicker, getProjectTableClients, type ProjectPickerClient } from '../actions/projectActions';
+import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, searchProjectClientsForPicker, isSavedProjectViewClientObsolete, getProjectTableClients, type ProjectPickerClient } from '../actions/projectActions';
 import { findUserById } from '@alga-psa/user-composition/actions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { TagFilter } from '@alga-psa/ui/components';
@@ -43,7 +43,8 @@ import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
-import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views';
+import type { ListViewSettings } from '@alga-psa/types';
+import { LIST_VIEW_URL_PARAM, type ProjectListViewFilters } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
@@ -435,6 +436,23 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     known: {},
   }), []);
 
+  const sanitizeProjectView = useCallback(async (settings: ListViewSettings<ProjectListViewFilters>) => {
+    const sanitized = projectListViewAdapter.sanitize(settings);
+    const { clientId, ...filters } = sanitized.settings.filters ?? {};
+    if (!clientId) return sanitized;
+    try {
+      if ((await isSavedProjectViewClientObsolete(clientId)) === true) {
+        return {
+          settings: { ...sanitized.settings, filters },
+          dropped: [...sanitized.dropped, { field: 'clientId', count: 1 }],
+        };
+      }
+    } catch (error) {
+      console.error('[projects] failed to verify saved-view client', error);
+    }
+    return sanitized;
+  }, [projectListViewAdapter]);
+
   const handleListViewApply = useCallback((next: ProjectListLiveState, meta: { viewId: string | null }) => {
     if (filterUpdateTimeoutRef.current) {
       clearTimeout(filterUpdateTimeoutRef.current);
@@ -458,6 +476,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
 
   const listViews = useListViews({
     adapter: projectListViewAdapter,
+    sanitizeOnApply: sanitizeProjectView,
     live: listViewLive,
     onApply: handleListViewApply,
     urlHasExplicitState: entryUrlHasFilters.current,
