@@ -74,6 +74,15 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+function autopayIntentEvidence(tenant: string, request: ChargeSavedPaymentMethodRequest, id: string) {
+  return {
+    id, status: 'succeeded', amount_received: request.amount, amount: request.amount,
+    currency: request.currency.toLowerCase(), customer: request.customerId, payment_method: request.paymentMethodId,
+    metadata: { tenant_id: tenant, invoice_id: request.invoiceId, client_id: request.clientId,
+      billing_profile_id: request.billingProfileId, autopay_attempt_id: request.attemptId },
+  };
+}
+
 const directPayment = vi.hoisted(() => ({
   prepareCharge: vi.fn(async () => undefined),
   charge: vi.fn(async (_input: ChargeSavedPaymentMethodRequest): Promise<SavedPaymentMethodChargeResult> => ({
@@ -111,6 +120,9 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
       expirePaymentLink: directPayment.expireLink,
       getPaymentLinkStatus: directPayment.linkStatus,
       getVerifiedUnusedCheckout: directPayment.verifiedUnused,
+      getAutopayProviderScope: async () => 'test-account-scope',
+      observeReservedAutopayIntent: ({ request }: { request: ChargeSavedPaymentMethodRequest }) =>
+        directPayment.retrieveIntent(request.attemptId),
       prepareSavedPaymentMethodCharge: async (input: ChargeSavedPaymentMethodRequest) => {
         await directPayment.prepareCharge();
         return () => directPayment.charge(input);
@@ -1393,6 +1405,8 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await autopayMigration.up(db);
       const submissionMigration = await import('../../../../ee/server/migrations/20261221223106_mark_unsubmitted_recovered_autopay.cjs');
       await submissionMigration.up(db);
+      const reservationMigration = await import('../../../../ee/server/migrations/20261225014000_reserve_recovered_autopay_submission.cjs');
+      await reservationMigration.up(db);
       directPayment.charge.mockReset();
       directPayment.createLink.mockReset().mockResolvedValue({
         paymentLinkId: 'cs_legacy_new', externalLinkId: 'cs_legacy_new', url: 'https://checkout.stripe.com/legacy',
@@ -1670,11 +1684,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         });
         directPayment.retrieveIntent.mockResolvedValueOnce(null);
         expect(await autopay.reconcileAttempt(attemptId, !lostResponse)).toMatchObject({ status: 'unresolved' });
-        directPayment.retrieveIntent.mockResolvedValueOnce({
-          id: 'pi_t022_synthetic', status: 'succeeded', amount_received: 45_000,
-        });
+        directPayment.retrieveIntent.mockResolvedValueOnce(
+          autopayIntentEvidence(tenant, directPayment.charge.mock.calls[0][0], 'pi_t022_synthetic'),
+        );
         expect(await autopay.reconcileAttempt(attemptId)).toEqual({ status: 'succeeded' });
-        expect(directPayment.retrieveIntent.mock.calls).toEqual([[attemptId], [attemptId]]);
+        expect(directPayment.retrieveIntent.mock.calls.every(([id]) => id === attemptId)).toBe(true);
         expect(await originalAttempt()).toMatchObject({
           ...submitted, status: 'succeeded', payment_intent_id: 'pi_t022_synthetic',
         });
@@ -5249,7 +5263,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
       const restarted = await AutopayService.create(tenant);
-      expect(await restarted.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: true }]);
+      expect(await restarted.listAutopayReconcileWork()).toEqual([{ invoiceId, hasOpenAttempt: true, resumeProtectedAttempt: true }]);
       const results = await Promise.all([
         restarted.reconcileAttempt(attemptId, hours > 72),
         restarted.executeAttempt(attemptId),
@@ -5304,35 +5318,165 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(directPayment.charge).not.toHaveBeenCalled();
     });
 
-    it('T022 reconciles an accepted charge after the response is lost and protects an inconclusive lookup', async () => {
-      const { tenant, invoiceId, autopay, service, attemptId } = await recoveredCheckoutFixture();
+    it.each([0, 73])('T022 recovers when a worker disappears at the submission boundary (%s hours)', async (hours) => {
+      const { tenant, invoiceId, autopay, service, attemptId, remoteConnectionId } = await recoveredCheckoutFixture();
       const attempt = () => db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId });
-      const accepted = new Map<string, { id: string; status: string; amount_received: number }>();
-      directPayment.charge.mockImplementationOnce(async ({ attemptId: submittedId, amount }) => {
-        accepted.set(submittedId, { id: 'pi_t022_accepted_without_response', status: 'succeeded', amount_received: amount });
-        throw new Error('Stripe accepted the charge before the response was lost');
+      const original = await attempt().first();
+      // Suspend the submit closure before any request reaches the provider. The
+      // original execution never returns, throws, or runs cleanup.
+      let atBoundary!: () => void;
+      const boundary = new Promise<void>((resolve) => { atBoundary = resolve; });
+      const accepted = new Map<string, SavedPaymentMethodChargeResult>();
+      let replayArrived!: () => void;
+      const overlappingReplay = new Promise<void>((resolve) => { replayArrived = resolve; });
+      const providerCharge = vi.fn(async (request: ChargeSavedPaymentMethodRequest) => {
+        let result = accepted.get(request.idempotencyKey);
+        if (result) {
+          replayArrived();
+          return result;
+        }
+        result = { status: 'succeeded', paymentIntentId: 'pi_t022_resumed' };
+        accepted.set(request.idempotencyKey, result);
+        await overlappingReplay;
+        return result;
       });
-      expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
-      expect(await attempt().first()).toMatchObject({ submission_pending: false, payment_intent_id: null });
-      await attempt().update({ updated_at: new Date(Date.now() - 73 * 3_600_000) });
-      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-      directPayment.retrieveIntent.mockResolvedValueOnce(null);
-      expect(await autopay.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved' });
+      directPayment.charge.mockImplementationOnce(() => {
+        atBoundary();
+        return new Promise(() => {});
+      }).mockImplementation(providerCharge);
+      void autopay.executeAttempt(attemptId);
+      await boundary;
+
+      expect(providerCharge).not.toHaveBeenCalled();
+      const reserved = await attempt().first();
+      expect(reserved).toMatchObject({
+        status: 'processing', amount: 45_000, payment_intent_id: null, idempotency_key: original.idempotency_key,
+        submission_reservation: { request: directPayment.charge.mock.calls[0][0] },
+      });
+      expect(reserved.submission_reservation.request).toMatchObject({
+        amount: 45_000, attemptId, idempotencyKey: original.idempotency_key,
+      });
       expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
-      await autopay.finishAutopayWithFallback(invoiceId, attemptId, 'payment_failed');
-      expect(await attempt().first()).toMatchObject({ status: 'processing', idempotency_key: expect.any(String) });
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
+      const restarted = await AutopayService.create(tenant);
+      expect(await restarted.prepareInvoiceAutopay(invoiceId)).toMatchObject({ attemptId });
+      directPayment.retrieveIntent.mockResolvedValue(null);
+      if (hours) {
+        vi.setSystemTime(new Date(Date.parse(reserved.submission_reservation.reservedAt) + hours * 3_600_000));
+        expect(await restarted.reconcileAttempt(attemptId)).toMatchObject({ status: 'unresolved' });
+        expect(await restarted.reconcileAttempt(attemptId, true)).toMatchObject({
+          status: 'cancelled', reason: 'no_intent_found',
+        });
+        expect(await restarted.prepareInvoiceAutopay(invoiceId, true)).toMatchObject({
+          status: 'skip', reason: 'protected_attempt_closed',
+        });
+        expect(providerCharge).not.toHaveBeenCalled();
+        expect(await attempt().first()).toMatchObject({ status: 'cancelled', amount: 45_000 });
+        await expectCheckoutLedger(tenant, invoiceId, []);
+        directPayment.reserveLink.mockResolvedValue({
+          id: 'cs_t022_after_absence', status: 'open', url: 'https://checkout.stripe.com/after-absence',
+        });
+        directPayment.linkStatus.mockResolvedValue(openCheckout(
+          tenant, invoiceId, 'cs_t022_after_absence', 45_000, 'https://checkout.stripe.com/after-absence',
+        ));
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: 'cs_t022_after_absence' });
+        expect(directPayment.reserveLink).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ line_items: [expect.objectContaining({ price_data: expect.objectContaining({ unit_amount: 45_000 }) })] }),
+          expect.any(String), false, expect.any(Function),
+        );
+      } else {
+        const overlappingWorker = await AutopayService.create(tenant);
+        expect(await Promise.all([
+          restarted.reconcileAttempt(attemptId), overlappingWorker.executeAttempt(attemptId),
+        ])).toEqual([{ status: 'succeeded' }, { status: 'succeeded' }]);
+        expect(providerCharge.mock.calls).toEqual([
+          [reserved.submission_reservation.request], [reserved.submission_reservation.request],
+        ]);
+        expect(accepted.size).toBe(1);
+        expect(directPayment.reserveLink).not.toHaveBeenCalled();
+        await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+      }
+      const postings = await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'payment' });
+      expect(postings.map(({ amount }) => Number(amount))).toEqual(hours ? [] : [45_000]);
+      expect(await attempt().first()).toMatchObject({ idempotency_key: original.idempotency_key });
+      expect(await db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId })).toHaveLength(1);
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
+    });
+
+    it.each(['lost response', 'worker disappears'])('T022 reconciles an accepted charge after %s and protects inconclusive lookups', async (interruption) => {
+      const { tenant, invoiceId, autopay, service, attemptId, remoteConnectionId } = await recoveredCheckoutFixture();
+      const attempt = () => db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId });
+      const accepted = new Map<string, ReturnType<typeof autopayIntentEvidence>>();
+      let acceptedByStripe!: () => void;
+      const acceptedSignal = new Promise<void>((resolve) => { acceptedByStripe = resolve; });
+      directPayment.charge.mockImplementationOnce((request) => {
+        accepted.set(request.attemptId, autopayIntentEvidence(tenant, request, 'pi_t022_accepted_without_response'));
+        acceptedByStripe();
+        if (interruption === 'lost response') return Promise.reject(new Error('Stripe response lost'));
+        return new Promise(() => {});
+      });
+      const execution = autopay.executeAttempt(attemptId);
+      await acceptedSignal;
+      if (interruption === 'lost response') expect(await execution).toMatchObject({ status: 'processing' });
+      const reserved = await attempt().first();
+      expect(reserved).toMatchObject({
+        payment_intent_id: null, submission_reservation: { request: directPayment.charge.mock.calls[0][0] },
+      });
+      vi.setSystemTime(new Date(Date.parse(reserved.submission_reservation.reservedAt) + 73 * 3_600_000));
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const { AutopayService } = await import('../../../../ee/server/src/lib/payments/AutopayService');
+      const worker = await AutopayService.create(tenant);
+      directPayment.retrieveIntent.mockRejectedValueOnce(new Error('Stripe unavailable'));
+      expect(await worker.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+      directPayment.retrieveIntent.mockResolvedValueOnce(undefined);
+      expect(await worker.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+      directPayment.retrieveIntent.mockResolvedValueOnce({ ...accepted.get(attemptId), amount: 50_000 });
+      expect(await worker.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      await worker.finishAutopayWithFallback(invoiceId, attemptId, 'payment_failed');
+      await expect(worker.createRetryAttempt(attemptId, new Date().toISOString())).rejects.toThrow(/unresolved/);
+      expect(await attempt().first()).toMatchObject({ status: 'processing', idempotency_key: reserved.idempotency_key });
       expect(directPayment.reserveLink).not.toHaveBeenCalled();
       await expectCheckoutLedger(tenant, invoiceId, []);
 
-      directPayment.retrieveIntent.mockImplementation(async (id) => accepted.get(id));
-      expect(await autopay.reconcileAttempt(attemptId, true)).toEqual({ status: 'succeeded' });
-      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      let observing!: () => void;
+      const observed = new Promise<void>((resolve) => { observing = resolve; });
+      let reportAbsence!: (result: null) => void;
+      directPayment.retrieveIntent.mockImplementationOnce(() => {
+        observing();
+        return new Promise<null>((resolve) => { reportAbsence = resolve; });
+      }).mockImplementation(async (id) => accepted.get(id));
+      const staleWorker = await AutopayService.create(tenant);
+      const staleReconciliation = staleWorker.reconcileAttempt(attemptId, true);
+      await observed;
+      directPayment.retrieveIntent.mockResolvedValueOnce({
+        ...accepted.get(attemptId), status: 'processing', amount_received: 0,
+      });
+      expect(await worker.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved', recoveryPending: true });
+      expect(await attempt().first()).toMatchObject({
+        status: 'processing', payment_intent_id: 'pi_t022_accepted_without_response',
+      });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      const otherWorker = await AutopayService.create(tenant);
+      expect(await Promise.all([
+        worker.reconcileAttempt(attemptId, true), otherWorker.reconcileAttempt(attemptId, true),
+      ])).toEqual([{ status: 'succeeded' }, { status: 'succeeded' }]);
+      reportAbsence(null);
+      expect(await staleReconciliation).toEqual({ status: 'succeeded' });
+      expect(await worker.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+      expect(await readRequests(remoteConnectionId)).toHaveLength(0);
       expect(directPayment.charge).toHaveBeenCalledTimes(1);
       expect(accepted.size).toBe(1);
       expect(await attempt().first()).toMatchObject({
         status: 'succeeded', payment_intent_id: 'pi_t022_accepted_without_response', amount: 45_000,
       });
       await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+      const postings = await db('transactions').where({ tenant, invoice_id: invoiceId, type: 'payment' });
+      expect(postings).toHaveLength(1);
+      expect(Number(postings[0].amount)).toBe(45_000);
+      expect(postings[0].metadata).toMatchObject({ stripe_payment_intent_id: 'pi_t022_accepted_without_response' });
     });
 
     it.each(['creating', 'checkout_creating'])('T022 honors an uncertain %s claim from either version', async (status) => {

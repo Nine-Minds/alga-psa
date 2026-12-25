@@ -18,9 +18,9 @@ async function refuseChargeWhileHeld(tenantId: string): Promise<void> {
   if (await isHeldForTenantImport(await getConnection(tenantId), tenantId)) throw new TenantImportActiveError();
 }
 
-export async function prepareInvoiceAutopay(input: { tenantId: string; invoiceId: string }) {
+export async function prepareInvoiceAutopay(input: { tenantId: string; invoiceId: string; resumeProtectedAttempt?: true }) {
   await refuseChargeWhileHeld(input.tenantId);
-  try { return await (await AutopayService.create(input.tenantId)).prepareInvoiceAutopay(input.invoiceId); }
+  try { return await (await AutopayService.create(input.tenantId)).prepareInvoiceAutopay(input.invoiceId, input.resumeProtectedAttempt); }
   catch (error) { return failValidation(error); }
 }
 
@@ -31,6 +31,7 @@ export async function executeAutopayAttempt(input: { tenantId: string; invoiceId
 }
 
 export async function reconcileAutopayAttempt(input: { tenantId: string; invoiceId: string; attemptId: string; noIntentFound?: boolean }) {
+  await refuseChargeWhileHeld(input.tenantId);
   return (await AutopayService.create(input.tenantId)).reconcileAttempt(input.attemptId, input.noIntentFound === true);
 }
 
@@ -58,6 +59,10 @@ export async function listAutopayReconcileWork() {
       .whereRaw('ppc.tenant = tenants.tenant')
       .where({ 'ppc.provider_type': 'stripe', 'ppc.is_enabled': true })
       .whereRaw("ppc.settings->>'autopayEnabled' = 'true'");
+  }).orWhereExists(function (this: any) {
+    this.select(knex.raw('1')).from('invoice_autopay_attempts as aa')
+      .whereRaw('aa.tenant = tenants.tenant')
+      .where({ 'aa.status': 'processing' }).whereNotNull('aa.submission_pending');
   }).select('tenant');
   const results = await Promise.all(tenants.map(async ({ tenant }: { tenant: string }) =>
     await isHeldForTenantImport(knex, tenant) ? []
@@ -70,7 +75,8 @@ export async function listAutopayReconcileWork() {
     try {
       const description = await client.workflow.getHandle(`invoice-autopay:${item.tenantId}:${item.invoiceId}`).describe();
       const status = description.status.name;
-      return ['FAILED', 'TERMINATED', 'CANCELLED', 'TIMED_OUT'].includes(status) ? item : null;
+      return ['FAILED', 'TERMINATED', 'CANCELLED', 'TIMED_OUT'].includes(status)
+        || (item.resumeProtectedAttempt && status === 'COMPLETED') ? item : null;
     } catch (error) {
       if ((error as any)?.name === 'WorkflowNotFoundError') return item;
       throw error;
@@ -79,22 +85,23 @@ export async function listAutopayReconcileWork() {
   return filtered.filter(Boolean);
 }
 
-export async function startInvoiceAutopayWorkflow(input: { tenantId: string; invoiceId: string }): Promise<void> {
-  const knex = await getConnection();
-  const { owner } = await resolveInvoiceCollectionOwner({
-    tenantId: input.tenantId,
-    invoiceId: input.invoiceId,
-    purpose: 'autopay',
-    knex,
-  });
-  if (!ownerPermitsDirectAutopay(owner)) return;
+export async function startInvoiceAutopayWorkflow(input: { tenantId: string; invoiceId: string; resumeProtectedAttempt?: true }): Promise<void> {
+  if (!input.resumeProtectedAttempt) {
+    const { owner } = await resolveInvoiceCollectionOwner({
+      tenantId: input.tenantId,
+      invoiceId: input.invoiceId,
+      purpose: 'autopay',
+      knex: await getConnection(),
+    });
+    if (!ownerPermitsDirectAutopay(owner)) return;
+  }
   const client = await getTemporalClient();
   try {
     await client.workflow.start('invoiceAutopayWorkflow', {
       workflowId: `invoice-autopay:${input.tenantId}:${input.invoiceId}`,
       taskQueue: 'tenant-workflows',
       args: [input],
-      workflowIdReusePolicy: 'ALLOW_DUPLICATE_FAILED_ONLY',
+      workflowIdReusePolicy: input.resumeProtectedAttempt ? 'ALLOW_DUPLICATE' : 'ALLOW_DUPLICATE_FAILED_ONLY',
     });
   } catch (error) {
     if ((error as any)?.name === 'WorkflowExecutionAlreadyStartedError') return;

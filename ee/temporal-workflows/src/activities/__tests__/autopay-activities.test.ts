@@ -29,6 +29,8 @@ describe('listAutopayReconcileWork', () => {
     const candidates = [
       { invoiceId: 'failed', hasOpenAttempt: true },
       { invoiceId: 'running', hasOpenAttempt: true },
+      { invoiceId: 'older-completed', hasOpenAttempt: true, resumeProtectedAttempt: true },
+      { invoiceId: 'ordinary-completed', hasOpenAttempt: true },
       { invoiceId: 'missing', hasOpenAttempt: true },
       { invoiceId: 'cancelled', hasOpenAttempt: true },
       { invoiceId: 'timed-out', hasOpenAttempt: true },
@@ -36,12 +38,13 @@ describe('listAutopayReconcileWork', () => {
     ];
     const configQuery: any = {
       whereExists(callback: (this: any) => void) { callback.call({ select() { return this; }, from() { return this; }, whereRaw() { return this; }, where() { return this; } }); return this; },
+      orWhereExists() { return this; },
       select: async () => [{ tenant: 'tenant-1' }],
     };
     const knex: any = Object.assign(() => configQuery, { raw: vi.fn() });
     getConnectionMock.mockResolvedValue(knex);
     createServiceMock.mockReturnValue({ listAutopayReconcileWork: async () => candidates });
-    const statuses: Record<string, string> = { failed: 'FAILED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
+    const statuses: Record<string, string> = { 'older-completed': 'COMPLETED', 'ordinary-completed': 'COMPLETED', failed: 'FAILED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
     getTemporalClientMock.mockResolvedValue({
       workflow: {
         start: vi.fn(async () => undefined),
@@ -59,6 +62,7 @@ describe('listAutopayReconcileWork', () => {
   it('restarts only open attempts whose workflow is closed or missing, and retains lost starts', async () => {
     await expect(listAutopayReconcileWork()).resolves.toEqual([
       { invoiceId: 'failed', hasOpenAttempt: true, tenantId: 'tenant-1' },
+      { invoiceId: 'older-completed', hasOpenAttempt: true, resumeProtectedAttempt: true, tenantId: 'tenant-1' },
       { invoiceId: 'missing', hasOpenAttempt: true, tenantId: 'tenant-1' },
       { invoiceId: 'cancelled', hasOpenAttempt: true, tenantId: 'tenant-1' },
       { invoiceId: 'timed-out', hasOpenAttempt: true, tenantId: 'tenant-1' },

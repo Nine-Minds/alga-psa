@@ -62,6 +62,10 @@ function makeKnex(updatedAt = new Date(), invoiceStatus = 'sent', attemptStatus 
       const query: any = {
         where: (clause: Record<string, any>) => { whereClauses.push(clause); scopedWhere.push(clause); return query; },
         whereIn: () => query,
+        whereNotNull: (column: string) => {
+          if (rows[name]?.[column] == null) query.first = async () => undefined;
+          return query;
+        },
         update: async (values: Record<string, any>) => {
           updates.push({ table: name, where: scopedWhere, values });
           if (name === 'invoice_autopay_attempts') {

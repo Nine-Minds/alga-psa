@@ -249,6 +249,32 @@ describe('invoiceAutopayWorkflow', () => {
     } finally { await test.env.teardown(); }
   });
 
+  it('keeps a protected attempt in reconciliation after the 72-hour check', async () => {
+    const observed: Array<{ attemptId: string; noIntentFound?: boolean }> = [];
+    const started = new Date(Date.now() - 73 * 3_600_000).toISOString();
+    const test = await setup({
+      executeAutopayAttempt: async () => ({ status: 'processing', processingStartedAt: started, recoveryPending: true }),
+      reconcileAutopayAttempt: async (args: { attemptId: string; noIntentFound?: boolean }) => {
+        observed.push(args);
+        return observed.length === 1 ? { status: 'unresolved', recoveryPending: true } : { status: 'succeeded' };
+      },
+    });
+    try {
+      await test.worker.runUntil(async () => {
+        const handle = await test.env.client.workflow.start(invoiceAutopayWorkflow, {
+          args: [input], taskQueue: test.taskQueue, workflowId: 'autopay-protected-no-intent',
+        });
+        await handle.result();
+      });
+      expect(observed).toEqual([
+        expect.objectContaining({ attemptId: 'attempt-1', noIntentFound: true }),
+        expect.objectContaining({ attemptId: 'attempt-1', noIntentFound: true }),
+      ]);
+      expect(test.calls.filter(({ name }) => name === 'fallback')).toHaveLength(0);
+      expect(test.calls.filter(({ name }) => name === 'retry')).toHaveLength(0);
+    } finally { await test.env.teardown(); }
+  });
+
   it('honours invoice settlement while waiting and bounds workflow history', async () => {
     let prepared!: () => void;
     const ready = new Promise<void>((resolve) => { prepared = resolve; });

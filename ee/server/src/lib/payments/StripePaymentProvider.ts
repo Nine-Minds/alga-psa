@@ -124,6 +124,17 @@ type CheckoutHistoryAttribution = 'invoice' | 'other' | 'uncertain';
 type CheckoutHistoryCapture = (entry: CheckoutHistoryEntry) => Promise<CheckoutHistoryAttribution>;
 type CheckoutHistoryOptions = { paid?: PaidCheckoutAmount; capture?: CheckoutHistoryCapture };
 
+export type AutopaySubmissionReservation = {
+  request: ChargeSavedPaymentMethodRequest;
+  requestFingerprint: string;
+  providerScope: string;
+  authorizedAt: string;
+  reservedAt: string;
+};
+
+// Leave an hour of margin before Stripe can prune a v1 idempotency key.
+export const AUTOPAY_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
 export class StripePaymentProvider implements PaymentProvider {
   readonly providerType = 'stripe';
 
@@ -258,10 +269,58 @@ export class StripePaymentProvider implements PaymentProvider {
     return (await this.getStripe()).setupIntents.retrieve(setupIntentId);
   }
 
-  async retrieveAttemptPaymentIntent(attemptId: string): Promise<Stripe.PaymentIntent | null> {
+  async retrieveAttemptPaymentIntent(attemptId: string, intentId?: string | null): Promise<Stripe.PaymentIntent | null | undefined> {
     const stripe = await this.getStripe();
-    const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: 1 });
+    if (intentId) return stripe.paymentIntents.retrieve(intentId);
+    const result = await stripe.paymentIntents.search({ query: `metadata['autopay_attempt_id']:'${attemptId}'`, limit: 2 });
+    if (result.has_more || result.data.length > 1) return undefined;
     return result.data[0] ?? null;
+  }
+
+  async getAutopayProviderScope(): Promise<string> {
+    const stripe = await this.getStripe();
+    const mode = /^(?:sk|rk)_(live|test)_/.exec(this.config!.secretKey)?.[1];
+    if (!mode) throw new Error('Cannot determine Stripe autopay key mode');
+    const account = await stripe.accounts.retrieve();
+    if (!account.id) throw new Error('Cannot identify Stripe autopay account');
+    return JSON.stringify([account.id, mode, process.env.STRIPE_API_BASE_URL ?? 'https://api.stripe.com']);
+  }
+
+  async observeReservedAutopayIntent(
+    reservation: AutopaySubmissionReservation,
+    intentId: string | null,
+  ): Promise<Stripe.PaymentIntent | null | undefined> {
+    if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
+    const stripe = await this.getStripe();
+    if (intentId) return stripe.paymentIntents.retrieve(intentId);
+
+    // Stripe Search can lag. Query the original customer on the original
+    // account and require a complete list response for absence. An incomplete
+    // page may conceal a duplicate or a conflicting intent.
+    const reservedAt = Date.parse(reservation.reservedAt);
+    if (!Number.isFinite(reservedAt)) return undefined;
+    const day = 24 * 60 * 60 * 1000;
+    const list = await stripe.paymentIntents.list({
+      customer: reservation.request.customerId,
+      created: { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) },
+      limit: 100,
+    });
+    if (list.has_more !== false) return undefined;
+    const { attemptId, invoiceId, amount, currency } = reservation.request;
+    const matches = list.data.filter((intent) => intent.metadata.autopay_attempt_id === attemptId);
+    if (matches.length > 1) return undefined;
+
+    // An active intent for this invoice, or an unattributed intent for the
+    // same amount, may be the original submission with incomplete metadata.
+    const ambiguous = list.data.some((intent) => {
+      if (intent.metadata.autopay_attempt_id === attemptId) return false;
+      const attributedInvoice = intent.metadata.invoice_id;
+      if (attributedInvoice === invoiceId && !intent.metadata.autopay_attempt_id) return true;
+      if (intent.status === 'canceled' || intent.status === 'requires_payment_method') return false;
+      return attributedInvoice === invoiceId || (!attributedInvoice
+        && intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase());
+    });
+    return ambiguous ? undefined : matches[0] ?? null;
   }
 
   async updateSavedPaymentMethodMetadata(externalId: string, metadata: Record<string, string>): Promise<Record<string, string>> {
@@ -324,13 +383,20 @@ export class StripePaymentProvider implements PaymentProvider {
     return submit();
   }
 
-  async prepareSavedPaymentMethodCharge(request: ChargeSavedPaymentMethodRequest): Promise<() => Promise<SavedPaymentMethodChargeResult>> {
+  async prepareSavedPaymentMethodCharge(request: ChargeSavedPaymentMethodRequest): Promise<(replayDeadline?: number) => Promise<SavedPaymentMethodChargeResult>> {
     const stripe = await this.getStripe();
     const charge = buildAutopayPaymentIntentRequest(this.tenantId, request);
-    return async () => {
+    return async (replayDeadline) => {
+      if (replayDeadline !== undefined && Date.now() >= replayDeadline) {
+        throw new Error('Stripe autopay submission window closed');
+      }
       try {
-        const intent = await stripe.paymentIntents.create(charge.params, charge.options);
-        return { status: intent.status === 'succeeded' ? 'succeeded' : intent.status === 'processing' ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
+        const options = replayDeadline === undefined ? charge.options
+          : { ...charge.options, maxNetworkRetries: 0, timeout: 30_000 };
+        const intent = await stripe.paymentIntents.create(charge.params, options);
+        const pending = intent.status === 'processing'
+          || (replayDeadline !== undefined && (intent.status === 'requires_capture' || intent.status === 'requires_confirmation'));
+        return { status: intent.status === 'succeeded' ? 'succeeded' : pending ? 'processing' : intent.status === 'requires_action' ? 'requires_action' : 'failed',
           paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code,
           message: intent.last_payment_error?.message };
       } catch (error) {

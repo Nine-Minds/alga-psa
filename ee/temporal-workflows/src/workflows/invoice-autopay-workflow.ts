@@ -1,11 +1,11 @@
-import { condition, defineSignal, proxyActivities, setHandler, sleep } from '@temporalio/workflow';
+import { condition, continueAsNew, defineSignal, proxyActivities, setHandler, sleep } from '@temporalio/workflow';
 
-export interface InvoiceAutopayInput { tenantId: string; invoiceId: string }
+export interface InvoiceAutopayInput { tenantId: string; invoiceId: string; resumeProtectedAttempt?: true }
 export interface InvoiceAutopayAttempt { attemptId: string; scheduledFor: string; processingStartedAt?: string }
 export type AutopayOutcome =
   | { status: 'succeeded' | 'requires_action' }
-  | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner' }
-  | { status: 'processing'; processingStartedAt?: string }
+  | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner' | 'no_intent_found' }
+  | { status: 'processing'; processingStartedAt?: string; recoveryPending?: true }
   | { status: 'failed'; retryAt: string | null; hard: boolean };
 export type EnrollmentEvaluation = { status: 'enabled'; paymentMethodId: string } | { status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string };
 
@@ -17,12 +17,12 @@ export const chargeNow = defineSignal('chargeNow');
 const activities = proxyActivities<{
   prepareInvoiceAutopay(input: InvoiceAutopayInput): Promise<{ status: 'skip'; reason: string } | InvoiceAutopayAttempt>;
   executeAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string }): Promise<AutopayOutcome>;
-  reconcileAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string; noIntentFound?: boolean }): Promise<AutopayOutcome | { status: 'unresolved' }>;
+  reconcileAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string; noIntentFound?: boolean }): Promise<AutopayOutcome | { status: 'unresolved'; recoveryPending?: true }>;
   evaluateEnrollmentForInvoice(input: InvoiceAutopayInput & { attemptId: string }): Promise<EnrollmentEvaluation>;
   createRetryAttempt(input: InvoiceAutopayInput & { previousAttemptId: string; retryAt: string }): Promise<InvoiceAutopayAttempt>;
   finishAutopayWithFallback(input: InvoiceAutopayInput & { attemptId?: string; reason: string }): Promise<void>;
   cancelAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string }): Promise<void>;
-  listAutopayReconcileWork(): Promise<Array<{ tenantId: string; invoiceId: string }>>;
+  listAutopayReconcileWork(): Promise<InvoiceAutopayInput[]>;
   startInvoiceAutopayWorkflow(input: InvoiceAutopayInput): Promise<void>;
 }>({ startToCloseTimeout: '5m', retry: { maximumAttempts: 3 } });
 
@@ -89,6 +89,7 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       return;
     }
     if (outcome.status === 'processing') {
+      const protectedRecovery = outcome.recoveryPending === true;
       const processingStartedAt = outcome.processingStartedAt ? new Date(outcome.processingStartedAt).getTime() : Date.now();
       let backoffMs = 60 * 60 * 1000;
       while (Date.now() - processingStartedAt < NO_INTENT_LIMIT_MS) {
@@ -115,8 +116,16 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       }
       if (outcome.status === 'processing') {
         const marked = await activities.reconcileAutopayAttempt({ ...input, attemptId: attempt.attemptId, noIntentFound: true });
+        if ((marked.status === 'unresolved' || marked.status === 'processing') && marked.recoveryPending) {
+          // Preserve the protected attempt after the long-stop check and bound
+          // workflow history while waiting for authoritative evidence.
+          await sleep('1h');
+          return continueAsNew<typeof invoiceAutopayWorkflow>({ ...input, resumeProtectedAttempt: true });
+        }
+        if (protectedRecovery && marked.status === 'succeeded') return;
         outcome = marked.status === 'unresolved' ? { status: 'failed', retryAt: null, hard: false } : marked;
       }
+      if (protectedRecovery && outcome.status === 'succeeded') return;
     }
       if (outcome.status === 'failed' && outcome.retryAt) {
       const next = await activities.createRetryAttempt({ ...input, previousAttemptId: attempt.attemptId, retryAt: outcome.retryAt });
@@ -130,5 +139,8 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
 
 export async function autopayReconcileWorkflow(): Promise<void> {
   const work = await activities.listAutopayReconcileWork();
-  await Promise.all(work.map((item: any) => activities.startInvoiceAutopayWorkflow({ tenantId: item.tenantId, invoiceId: item.invoiceId })));
+  await Promise.all(work.map((item) => activities.startInvoiceAutopayWorkflow({
+    tenantId: item.tenantId, invoiceId: item.invoiceId,
+    ...(item.resumeProtectedAttempt && { resumeProtectedAttempt: true }),
+  })));
 }
