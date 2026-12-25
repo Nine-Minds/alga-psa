@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -58,6 +59,7 @@ export async function resolveReactionTargets(
     deleted_at: string | null;
   }> = await tenantDb(trx, tenant).table('comments')
     .whereIn('comment_id', ids)
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
     .select('comment_id', 'ticket_id', 'thread_id', 'is_internal', 'publish_state', 'deleted_at');
 
   const isMsp = isMspPrincipalUserType(user?.user_type);

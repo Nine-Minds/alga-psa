@@ -1,5 +1,6 @@
 'use server';
 
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -188,6 +189,7 @@ export const getWorkflowTicketReplySummaryAction = withAuth(async (user, { tenan
   }
   const latest = () => orderTicketCommentsNewestFirst(
     tenantDb(knex, tenant).table('comments').where('ticket_id', ticketId)
+      .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
   );
   const customerReply = await whereCustomerAuthoredComment(latest()).first('comment_id', 'created_at');
   const row = customerReply ?? await latest().first('comment_id', 'created_at');

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { reconcileCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import type { Knex } from 'knex';
@@ -115,6 +116,7 @@ const Comment = {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const rows = await commentsQuery
         .where('comments.ticket_id', ticket_id)
+        .whereRaw('?', [mainStreamCommentSql(knexOrTrx, 'comments')])
         .orderBy('comments.created_at', 'asc');
 
       const comments = await resolveVoicemailComments(knexOrTrx, tenant, rows);
@@ -150,7 +152,8 @@ const Comment = {
     try {
       const query = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant)
         .select('comments.*')
-        .where('comments.comment_id', id);
+        .where('comments.comment_id', id)
+        .whereRaw('?', [mainStreamCommentSql(knexOrTrx, 'comments')]);
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) query.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const comment = await query.first();

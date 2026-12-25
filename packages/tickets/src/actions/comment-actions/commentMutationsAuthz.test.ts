@@ -162,7 +162,7 @@ describe('comment mutations: client principals need record access to the owning 
     commentDelete.mockReset().mockImplementation(() => {
       writes.push({ table: 'comments', op: 'delete' });
     });
-    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: 'tenant-1' });
     withTransactionMock.mockReset().mockImplementation(async (_k: any, cb: any) => cb(makeTrx()));
   });
 
@@ -526,6 +526,7 @@ describe('comment mutations: client principals need record access to the owning 
           return target[prop];
         } });
       };
+      wrapped.raw = (sql: string) => sql;
       createTenantKnexMock.mockResolvedValue({ knex: wrapped, tenant: 'tenant-1' });
       await getCommentsReactionsBatch(['c-vis', 'c-hid']);
       expect(seen[0]).toEqual(['comment_id', ['c-vis']]);
@@ -672,7 +673,7 @@ describe('scheduled comment management: real ticket authorization plus authorshi
     ticketRow = ownTicket;
     commentRow = scheduledComment('i-1');
     hasPermissionMock.mockReset().mockResolvedValue(true);
-    createTenantKnexMock.mockReset().mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
+    createTenantKnexMock.mockReset().mockResolvedValue({ knex: { raw: (sql: string) => sql }, tenant: 'tenant-1' });
     withTransactionMock.mockReset().mockImplementation(async (_k: any, cb: any) => cb(makeTrx()));
     vi.mocked(cancelScheduledJob).mockReset().mockResolvedValue(true);
     vi.mocked(scheduleJobAt).mockReset().mockResolvedValue({ jobId: 'job-2' } as any);

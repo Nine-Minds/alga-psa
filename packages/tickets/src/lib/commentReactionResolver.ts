@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
@@ -19,5 +20,6 @@ export async function findReactionComment(
 ): Promise<Record<string, any> | undefined> {
   const where: Record<string, string> = { comment_id: commentId };
   if (ticketId !== undefined) where.ticket_id = ticketId;
-  return tenantDb(trx, tenant).table('comments').where(where).first();
+  return tenantDb(trx, tenant).table('comments').where(where)
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')]).first();
 }

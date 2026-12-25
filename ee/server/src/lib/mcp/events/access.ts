@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { getUserWithRoles, isTenantSuspended, runWithTenant, tenantDb } from '@alga-psa/db';
 import { mayHoldApiCredentials } from '@alga-psa/authorization/subject/principalKind';
@@ -155,6 +156,7 @@ async function refuseTicketEvent(
   const comment = await tenantDb(db, tenant).table('comments as c')
     .where({ 'c.ticket_id': ticketId, 'c.comment_id': commentId, 'c.publish_state': 'published' })
     .whereNull('c.deleted_at')
+    .whereRaw('?', [mainStreamCommentSql(db, 'c')])
     .modify((query) => {
       if (audience) query.whereRaw('?', [audience.commentVisible('c.comment_id')]);
     })

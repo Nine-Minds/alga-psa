@@ -20,7 +20,7 @@
   {
     "id": "T003",
     "description": "Migrated database: post into a named conversation, then assert that ticket stream, portal detail and dashboard, search index and ACL, REST, mobile, email export, counts and comment email exclude it while a main-stream comment on the same ticket still appears",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F005",
       "F006",
@@ -30,7 +30,7 @@
   {
     "id": "T004",
     "description": "Contract: every comment_threads reader uses the exclusion helper or is listed as conversation-aware; adding an unlisted reader fails",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F008"
     ]

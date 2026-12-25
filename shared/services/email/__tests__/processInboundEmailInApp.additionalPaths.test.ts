@@ -126,7 +126,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
     oneOffRecipientRows.rows = [];
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
-      const trx = vi.fn((table: string) => {
+      const trx: any = vi.fn((table: string) => {
         if (table === 'comments') {
           return makeRowListQueryBuilder(oneOffRecipientRows.rows);
         }
@@ -144,6 +144,7 @@ describe('processInboundEmailInApp additional authorship paths', () => {
         throw new Error(`Unexpected table in unit test: ${table}`);
       });
 
+      trx.raw = (sql: string) => sql;
       return callback(trx);
     });
 

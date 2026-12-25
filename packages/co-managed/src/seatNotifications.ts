@@ -1,3 +1,4 @@
+import { mainStreamCommentSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { isCapabilityServed } from '@alga-psa/core/capability';
 import { liveSeatArrangement, tenantDb } from '@alga-psa/db';
@@ -249,12 +250,13 @@ export async function resolveCoManagedSeatSharedNoteRecipients(
   const commentQuery = sponsor.table('comments as c').where({ 'c.comment_id': input.commentId, 'c.ticket_id': input.ticketId });
   sponsor.tenantJoin(commentQuery, 'comment_threads as th', 'c.thread_id', 'th.thread_id');
   sponsor.tenantJoin(commentQuery, 'comments as root', 'th.root_comment_id', 'root.comment_id');
+  commentQuery.whereRaw('?', [mainStreamThreadSql(db, 'th')]);
   const comment = await commentQuery.first({ audience: commentAudienceSql(db, 'th', 'root', 'c'), publish_state: 'c.publish_state' });
   if (comment?.audience !== 'shared_it' || comment.publish_state !== 'published') return [];
 
   const [assignees, authors, handoffActors] = await Promise.all([
     getAllTicketAssignees(db, tenant, input.ticketId),
-    sponsor.table('comments').where('ticket_id', input.ticketId).whereNotNull('user_id').distinct('user_id').pluck('user_id'),
+    sponsor.table('comments').where('ticket_id', input.ticketId).whereRaw('?', [mainStreamCommentSql(db, 'comments')]).whereNotNull('user_id').distinct('user_id').pluck('user_id'),
     sponsor.table('co_managed_seat_ticket_handoffs').where({ ticket_id: input.ticketId, arrangement_id: arrangement.arrangement_id })
       .distinct('actor_user_id').pluck('actor_user_id'),
   ]);

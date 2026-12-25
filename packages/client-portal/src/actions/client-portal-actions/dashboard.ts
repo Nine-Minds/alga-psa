@@ -2,6 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal dashboard actions intentionally compose ticket visibility helpers to keep dashboard counts and recent activity aligned with canonical client portal ticket visibility rules. */
 
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -381,6 +382,7 @@ export const getRecentActivity = withAuth(async (
             this.whereNull('ct.is_internal')
               .orWhere('ct.is_internal', false);
           })
+          .whereRaw('?', [mainStreamThreadSql(trx, 'ct')])
           // Scheduled/canceled comments are an MSP-only draft state and must not
           // surface their note as a client activity excerpt before publication.
           // Null-tolerant so tickets without any comment (left join) are kept,

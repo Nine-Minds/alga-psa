@@ -76,9 +76,15 @@ describe('TICKET_LIST_SORT_SQL', () => {
     expect(PUBLIC.sql).toContain('c_act.tenant = ? AND c_act.tenant = t.tenant');
     expect(PUBLIC.sql).toContain('c_act.deleted_at IS NULL');
     expect(PUBLIC.sql).toContain("c_act.publish_state = 'published'");
-    // The internal-facing expression stays unfiltered: agents see all activity.
+    // The internal-facing expression has no audience filter: agents see all main-stream activity.
     expect(INTERNAL.sql).not.toContain('is_internal');
-    expect(INTERNAL.sql).not.toContain('comment_threads');
+  });
+
+  it('counts no named conversation as activity, for staff or the portal', () => {
+    expect(INTERNAL.sql).toContain('NOT EXISTS (SELECT 1 FROM comment_threads ms_t');
+    expect(INTERNAL.sql).toContain('ms_t.tenant = c_act.tenant');
+    expect(INTERNAL.sql).toContain('NOT (ms_t.conversation_id IS NULL)');
+    expect(PUBLIC.sql).toContain('AND ct_act.conversation_id IS NULL');
   });
 
   it('resolves unknown or absent keys to the entered_at default', () => {

@@ -467,6 +467,37 @@ export function commentAudienceSql(
   [threadAlias, rootAlias, commentAlias, threadAlias, threadAlias, threadAlias, rootAlias, commentAlias, threadAlias]);
 }
 
+/**
+ * Ticket conversations: `comment_threads.conversation_id` set means the thread belongs to a named
+ * conversation; NULL means the ticket's main stream. Every reader that shows, counts, sorts by,
+ * searches, emails or reasons over ticket comments keeps the main stream only, through these four
+ * functions. `server/src/test/contract/mainStreamThreadReaders.contract.test.ts` fails on a reader
+ * that does not. The `Condition` forms are for SQL text built without a connection; `alias` is
+ * always a constant written in code, never input.
+ */
+export function mainStreamThreadCondition(threadAlias: string): string {
+  return `${threadAlias}.conversation_id IS NULL`;
+}
+
+/** `<alias>.conversation_id IS NULL`. Also right over a LEFT JOIN: a missing thread row passes. */
+export function mainStreamThreadSql(db: Knex | Knex.Transaction, alias: string): Knex.Raw {
+  return db.raw(mainStreamThreadCondition(alias));
+}
+
+/**
+ * The same rule for a statement that reads `comments` without joining the thread: an anti-join on
+ * the comment's own tenant and thread, so it stays on one shard and adds no statement. Phrased as
+ * "not in a named thread" so it uses the partial index and changes nothing where none exists.
+ */
+export function mainStreamCommentCondition(commentAlias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM comment_threads ms_t WHERE ms_t.tenant = ${commentAlias}.tenant`
+    + ` AND ms_t.thread_id = ${commentAlias}.thread_id AND NOT (${mainStreamThreadCondition('ms_t')}))`;
+}
+
+export function mainStreamCommentSql(db: Knex | Knex.Transaction, commentAlias: string): Knex.Raw {
+  return db.raw(mainStreamCommentCondition(commentAlias));
+}
+
 /** Where a query exposes the comment's audience and its owning organization. */
 export interface CommentAudienceSqlSource {
   /** `comment_threads` alias. */

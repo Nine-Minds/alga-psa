@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from './commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb, type TenantDb } from '@alga-psa/db';
 import { joinCallClient, loadMergedClients } from './callClients';
@@ -36,7 +37,8 @@ export async function resolveVoicemailComments<T extends Record<string, any>>(
   const db = tenantDb(knex, tenant);
   const query = db.table('comments as vm')
     .whereIn('vm.comment_id', references.map((row) => row.comment_id))
-    .where({ 'vm.is_internal': true, 'vm.user_id': null, 'vm.contact_id': null });
+    .where({ 'vm.is_internal': true, 'vm.user_id': null, 'vm.contact_id': null })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'vm')]);
   db.tenantJoin(query, 'tickets as target', 'vm.ticket_id', 'target.ticket_id');
   db.tenantJoin(query, 'telephony_call_records as origin', 'target.client_id', 'origin.matched_client_id');
   db.tenantJoin(query, 'telephony_call_artifacts as media', 'origin.call_record_id', 'media.call_record_id');

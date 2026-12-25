@@ -18,7 +18,7 @@ import { compareHistoricalTimestamps } from '../tickets/historicalTimestamp';
 import { tenantDb } from '@alga-psa/db';
 import { isCommercialTimeEntry, operationalTimeEntriesOnly } from '@alga-psa/types';
 import { attachViaPrincipalNames } from '../viaPrincipal/viaPrincipalNames';
-import { admitInternalReaderAudienceSql, type InternalReaderAudienceSql, type InternalReaderIdentity } from '../commentAudience';
+import { admitInternalReaderAudienceSql, mainStreamCommentCondition, mainStreamCommentSql, type InternalReaderAudienceSql, type InternalReaderIdentity } from '../commentAudience';
 
 import type {
   TicketActivityChanges,
@@ -104,6 +104,17 @@ function activityVisibleToInternalReaderSql(knex: Knex | Knex.Transaction, audie
   [audience.staff, audience.commentVisible(entityUuid()), audience.documentVisible(entityUuid())]);
 }
 
+/**
+ * Activity rows are about the main stream: an event recorded against a comment of a named
+ * conversation is left out for every reader, staff included.
+ */
+function mainStreamActivitySql(knex: Knex | Knex.Transaction): Knex.Raw {
+  return knex.raw(`(ticket_audit_logs.entity_type <> 'comment' OR NOT EXISTS (SELECT 1 FROM comments ms_c
+      WHERE ms_c.tenant = ticket_audit_logs.tenant
+        AND ms_c.comment_id = CASE WHEN ticket_audit_logs.entity_id ~ ? THEN ticket_audit_logs.entity_id::uuid END
+        AND NOT (${mainStreamCommentCondition('ms_c')})))`, [UUID_PATTERN]);
+}
+
 function tenantScopedTable(
   conn: Knex | Knex.Transaction,
   table: string,
@@ -136,6 +147,7 @@ export async function readTicketActivity(
       { column: 'audit_id', order: 'desc' },
     ]);
 
+  q = q.whereRaw('?', [mainStreamActivitySql(knex)]);
   const audience = opts.internalReaderId ? admitInternalReaderAudienceSql(knex, tenant, opts.internalReaderId) : null;
   if (audience) q = q.whereRaw('?', [activityVisibleToInternalReaderSql(knex, audience)]);
   // Read-side filtering also covers existing audit rows and removed links. No
@@ -313,6 +325,7 @@ export async function buildUnifiedTicketTimeline(
 
   let commentQuery = tenantScopedTable(knex, 'comments', tenant)
     .where({ ticket_id: ticketId })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at_iso'));
   if (!includeInternal) {
     commentQuery = commentQuery.where((qb) =>

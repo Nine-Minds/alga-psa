@@ -27,6 +27,16 @@ function canonicalCadenceName(value: string | null | undefined): string | null {
   return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
 
+/**
+ * `mainStreamCommentCondition` of `@alga-psa/shared/lib/commentAudience`, copied for the reason
+ * above: ticket AI context reads the main stream only, never a named conversation. The contract
+ * test `mainStreamThreadReaders` holds the two texts equal.
+ */
+export function mainStreamCommentCondition(commentAlias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM comment_threads ms_t WHERE ms_t.tenant = ${commentAlias}.tenant`
+    + ` AND ms_t.thread_id = ${commentAlias}.thread_id AND NOT (ms_t.conversation_id IS NULL))`;
+}
+
 const MAX_ENTITY_CONTEXT_CHARS = 12000;
 const MAX_COMMENTS = 20;
 const MAX_COMMENT_CHARS = 500;
@@ -88,6 +98,7 @@ async function resolveTicket(knex: Knex, entityId: string, tenant: string): Prom
     )
     .where('c.ticket_id', entityId)
     .whereNot('c.is_system_generated', true)
+    .whereRaw(mainStreamCommentCondition('c'))
     .orderBy('c.created_at', 'desc')
     .limit(MAX_COMMENTS);
   db.tenantJoin(commentsQuery, 'users as u', 'c.user_id', 'u.user_id', { type: 'left' });

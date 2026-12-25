@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { TaggedEntityType } from '@alga-psa/types';
@@ -303,6 +304,7 @@ async function fetchCommentAuthorFields(
     .select(...COMMENT_AUTHOR_SELECT, 'cco.full_name as comment_contact_name',
       'uco.full_name as user_contact_name')
     .where({ 'c.comment_id': commentId })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'c')])
     .first();
 
   return row ? toCommentAuthorFields(row) : {};
@@ -593,6 +595,7 @@ export async function fetchTicketCommentsForWebhook(
     .where({
       'c.ticket_id': ticketId,
     })
+    .whereRaw('?', [mainStreamCommentSql(knex, 'c')])
     .orderBy('c.created_at', 'asc');
 
   return rows.map((row: any) => ({

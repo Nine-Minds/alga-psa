@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { withAdminTransaction, tenantDb } from '@alga-psa/db';
 import { claimDelivery, finishDelivery, flagStaleSendingDeliveries, CO_MANAGED_LEDGER } from '@alga-psa/shared/lib/deliveryLedger';
@@ -65,7 +66,8 @@ async function loadSharedTicket(trx: Knex.Transaction, tenant: string, ticketId:
 }
 
 async function threadForComment(trx: Knex.Transaction, tenant: string, commentId: string) {
-  const comment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId }).first('thread_id', 'is_internal');
+  const comment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId })
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')]).first('thread_id', 'is_internal');
   if (!comment) return null;
   const thread = comment.thread_id ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: comment.thread_id }).first('collaboration_audience', 'is_internal') : null;
   return { threadId: (comment.thread_id as string | null) ?? null, audience: resolveCommentAudience(thread ?? { is_internal: comment.is_internal }) };

@@ -1,3 +1,4 @@
+import { mainStreamCommentCondition, mainStreamThreadCondition } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import {
   normalizeTicketListSortKey,
@@ -58,8 +59,8 @@ export function ticketLatestActivitySql(
     ? ' LEFT JOIN comment_threads ct_act ON ct_act.tenant = c_act.tenant AND ct_act.thread_id = c_act.thread_id'
     : '';
   const visibility = options.publicOnly
-    ? ' AND c_act.is_internal = false AND (ct_act.is_internal IS NULL OR ct_act.is_internal = false)'
-    : '';
+    ? ` AND c_act.is_internal = false AND (ct_act.is_internal IS NULL OR ct_act.is_internal = false) AND ${mainStreamThreadCondition('ct_act')}`
+    : ` AND ${mainStreamCommentCondition('c_act')}`;
 
   return {
     sql: `GREATEST(t.updated_at, t.entered_at, (SELECT MAX(c_act.created_at) FROM comments c_act${threadJoin} WHERE c_act.tenant = ? AND c_act.tenant = t.tenant AND c_act.ticket_id = t.ticket_id AND c_act.deleted_at IS NULL AND c_act.publish_state = 'published'${visibility}))`,

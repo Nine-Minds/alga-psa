@@ -149,10 +149,12 @@ describe('timeline reader history', () => {
         await buildUnifiedTicketTimeline(db, 'tenant-1', 'ticket-1', { includeExternalLinkActivity: false });
       }
       const query = queries.find(q => q.sql.includes('from "ticket_audit_logs"'))!;
+      expect(query.sql).toContain('conversation_id IS NULL');
       expect(query.sql).toContain('not "source" =');
       expect(query.sql).toContain('not "event_type" like');
       expect(query.bindings).toEqual([
-        'tenant-1', 'ticket-1', 'external_link', 'TICKET_EXTERNAL_LINK_%',
+        // The third binding is the UUID guard of the main-stream predicate.
+        'tenant-1', 'ticket-1', expect.any(String), 'external_link', 'TICKET_EXTERNAL_LINK_%',
         ...(reader === 'activity' ? [5] : []),
       ]);
       // No lookup of the current link: removal and pre-policy audit rows are protected too.
@@ -175,7 +177,7 @@ describe('timeline reader history', () => {
       expect(rows[0].details).toEqual({ external_id: 'OLD-42' });
       expect(rows[0].occurred_at).toBe('2026-07-03T10:00:00.123900Z');
       expect('occurred_at_iso' in rows[0]).toBe(false);
-      expect(queries[0].bindings).toEqual(['tenant-1', 'ticket-1']);
+      expect(queries[0].bindings).toEqual(['tenant-1', 'ticket-1', expect.any(String)]);
       expect(queries[0].sql).toContain(`to_char("ticket_audit_logs"."occurred_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "occurred_at_iso"`);
       expect(queries[0].sql).not.toContain('AS "occurred_at"');
     } finally {

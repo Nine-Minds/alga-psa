@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
@@ -85,6 +86,7 @@ async function computePendingCloses(
   const commentActivity = db.table('comments as c')
     .select('c.tenant', 'c.ticket_id')
     .max('c.created_at as last_comment_at')
+    .whereRaw('?', [mainStreamCommentSql(conn, 'c')])
     .groupBy('c.tenant', 'c.ticket_id')
     .as('comment_activity');
   const auditActivity = db.table('ticket_audit_logs as a')
