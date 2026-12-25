@@ -14,7 +14,7 @@ import {
   AUTOPAY_HISTORY_READ, beginStripeObservationEvidence, lockAbandonedStripeObservations, lockStripeObservation,
   reclaimAbandonedStripeObservations, reserveStripeObservation, retainFailedStripeObservation, startStripeObservation,
 } from './stripeObservationReceipt';
-import { AUTOPAY_REPLAY_WINDOW_MS, createStripePaymentProvider, type AutopaySubmissionReservation } from './StripePaymentProvider';
+import { AUTOPAY_REPLAY_WINDOW_MS, createStripePaymentProvider, isStripeIntentStatus, type AutopaySubmissionReservation } from './StripePaymentProvider';
 import { buildAutopayPaymentIntentRequest } from './stripeAutopayParams';
 import { classifyAutopayFailure, isAutopayEnrollmentValid, resolveConsentTextVersion, retryAt, shouldParkPaymentMethod, shouldScheduleAutopay } from './autopayPolicy';
 import { PAYMENT_LINK_EXPIRATION_MAX_HOURS, type ChargeSavedPaymentMethodRequest, type PaymentWebhookEvent } from '@alga-psa/types';
@@ -708,13 +708,13 @@ export class AutopayService {
     ));
     const history = await this.readAutopayObservations(attempt, reservation);
     return history.every((row) => row.same_reservation && row.processing_status !== 'failed' &&
-      (row.processed || (abandoned.has(row.event_id) && row.event_data.payment_intent_ids.length > 0)) &&
+      !row.event_data.unidentified_evidence && (row.processed || (abandoned.has(row.event_id) && row.event_data.payment_intent_ids.length > 0)) &&
       row.event_data.payment_intent_ids.every((id) => id === intentId) &&
       (succeeded || !row.event_data.succeeded_intent_id));
   }
 
   private async readAutopayObservations(attempt: any, reservation: AutopaySubmissionReservation): Promise<Array<{
-    event_data: { payment_intent_ids: string[]; succeeded_intent_id?: string };
+    event_data: { payment_intent_ids: string[]; succeeded_intent_id?: string; unidentified_evidence?: boolean };
     event_id: string;
     processed: boolean;
     processing_status: string;
@@ -739,7 +739,7 @@ export class AutopayService {
     if (intent === undefined || (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id)) return undefined;
 
     const history = await this.readAutopayObservations(attempt, reservation);
-    if (history.some((row) => !row.same_reservation || row.processing_status === 'failed')) return undefined;
+    if (history.some((row) => !row.same_reservation || row.processing_status === 'failed' || row.event_data.unidentified_evidence)) return undefined;
     const ids = new Set<string>(history.flatMap((row) => row.event_data.payment_intent_ids));
     if (ids.size > 1 || (intent && ids.size && !ids.has(intent.id))) return undefined;
     if (!intent && ids.size === 1) {
@@ -770,9 +770,10 @@ export class AutopayService {
     const owner = { tenant: this.tenantId, invoice_id: attempt.invoice_id };
     const paymentIntentIds = new Set<string>();
     let succeededIntent: string | undefined;
+    let unidentifiedEvidence = false;
     const data = () => ({
       attempt_id: attempt.attempt_id, reservation, payment_intent_ids: [...paymentIntentIds],
-      succeeded_intent_id: succeededIntent,
+      succeeded_intent_id: succeededIntent, unidentified_evidence: unidentifiedEvidence || undefined,
     });
     const reserved = await this.knex.transaction(async (trx) => {
       const guarded = new AutopayService(this.tenantId, trx);
@@ -794,6 +795,7 @@ export class AutopayService {
       }));
     let writePending = false;
     let storedOnReceipt = false;
+    let storedOnFallback = false;
     let acceptingEvidence = false;
     let intent: Stripe.PaymentIntent | null | undefined;
     const completed = { processed: true, processing_status: 'completed', processed_at: this.knex.fn.now() };
@@ -803,64 +805,62 @@ export class AutopayService {
         writePending = true;
         if (await startStripeObservation(receipt, this.knex, 'repeatable-read') !== 1) return undefined;
         writePending = false;
-        return provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidates) => {
-          writePending = true;
-          let matches = false;
-          let validPage = true;
-          try {
-            // Build the complete page before the first fallible receipt write.
-            // Fallback evidence must also include any competing payment.
-            for (const candidate of candidates) {
-              if (!await this.matchesRecoveredIntent(attempt, candidate, reservation)) {
-                validPage = false;
-                continue;
-              }
-              matches = true;
-              paymentIntentIds.add(candidate.id);
-              if (candidate.status === 'succeeded') succeededIntent = candidate.id;
+        return provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidates, unidentified) => {
+          // Build the entire observation before the first fallible receipt
+          // write so fallback retains every exact identity on this page.
+          unidentifiedEvidence ||= Boolean(unidentified);
+          for (const candidate of candidates) {
+            if (typeof candidate.id !== 'string' || !candidate.id.startsWith('pi_')) {
+              unidentifiedEvidence = true;
+              continue;
             }
+            paymentIntentIds.add(candidate.id);
+            if (candidate.status === 'succeeded') succeededIntent = candidate.id;
+          }
+
+          writePending = true;
+          try {
             if (!acceptingEvidence) {
               if (await beginStripeObservationEvidence(receipt, this.knex) !== 1) {
                 throw new Error('Stripe autopay observation could not start recording evidence');
               }
               acceptingEvidence = true;
             }
-            if (matches) {
-              if (await receipt.clone().update({ event_data: data() }) !== 1) {
-                throw new Error('Stripe autopay observation receipt no longer exists');
-              }
-              storedOnReceipt = true;
+            if (await receipt.clone().update({ event_data: data() }) !== 1) {
+              throw new Error('Stripe autopay observation receipt no longer exists');
             }
+            storedOnReceipt = true;
           } catch (error) {
-            if (matches) {
-              try {
-                // Publish exact evidence independently, including when the
-                // phase change itself failed, before releasing reader ownership.
-                await this.table('payment_webhook_events').insert({
-                  ...event, ...owner, ...completed, event_data: data(),
-                  external_event_id: `psa:autopay-read:${randomUUID()}`,
-                });
-                writePending = false;
-              } catch (fallbackError) {
-                await retainUncertainty();
-                throw new AggregateError([error, fallbackError], 'Stripe autopay evidence writes failed');
-              }
-            } else {
+            try {
+              // Publish independently before releasing reader ownership.
+              await this.table('payment_webhook_events').insert({
+                ...event, ...owner, ...completed, event_data: data(),
+                external_event_id: `psa:autopay-read:${randomUUID()}`,
+              });
+              storedOnFallback = true;
+              writePending = false;
+            } catch (fallbackError) {
               await retainUncertainty();
+              throw new AggregateError([error, fallbackError], 'Stripe autopay evidence writes failed');
             }
             throw error;
           }
           writePending = false;
-          return validPage;
+
+          if (unidentifiedEvidence) return false;
+          for (const candidate of candidates) {
+            if (!await this.matchesRecoveredIntent(attempt, candidate, reservation)) return false;
+          }
+          return true;
         });
       });
     } finally {
-      // A failed receipt keeps collection held. A completed fallback survives
-      // cleanup of the original receipt.
+      // Keep incomplete reads and malformed evidence. The only empty row
+      // removed here is a clean absence or one superseded by durable fallback.
       if (!writePending) {
         if (storedOnReceipt) {
           await receipt.clone().update(completed);
-        } else {
+        } else if (intent === null || storedOnFallback) {
           await receipt.clone().delete();
         }
       }
@@ -873,6 +873,8 @@ export class AutopayService {
       || reservation.request.currency !== attempt.currency || reservation.request.idempotencyKey !== attempt.idempotency_key
       || reservation.request.attemptId !== attempt.attempt_id || reservation.request.invoiceId !== attempt.invoice_id
       || reservation.request.billingProfileId !== attempt.billing_profile_id)) return false;
+    if (reservation && (!isStripeIntentStatus(intent.status) || typeof intent.currency !== 'string' ||
+      ((intent.status === 'canceled' || intent.status === 'requires_payment_method') && intent.amount_received !== 0))) return false;
     const invoice = reservation ? null : await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first('client_id');
     const method = reservation ? null : await this.table('payment_methods')
       .where({ payment_method_id: attempt.payment_method_id }).first('external_customer_id', 'external_payment_method_id');

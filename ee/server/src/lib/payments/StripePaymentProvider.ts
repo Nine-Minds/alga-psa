@@ -136,6 +136,15 @@ export type AutopaySubmissionReservation = {
 // Leave an hour of margin before Stripe can prune a v1 idempotency key.
 export const AUTOPAY_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
 
+const stripeIntentStatuses = new Set<string>([
+  'canceled', 'processing', 'requires_action', 'requires_capture', 'requires_confirmation',
+  'requires_payment_method', 'succeeded',
+]);
+
+export function isStripeIntentStatus(status: Stripe.PaymentIntent.Status): boolean {
+  return stripeIntentStatuses.has(status);
+}
+
 export class StripePaymentProvider implements PaymentProvider {
   readonly providerType = 'stripe';
 
@@ -291,11 +300,10 @@ export class StripePaymentProvider implements PaymentProvider {
     reservation: AutopaySubmissionReservation,
     intentId: string | null,
     isResolvedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
-    capturePage?: (intents: Stripe.PaymentIntent[]) => Promise<boolean>,
+    capturePage?: (intents: Stripe.PaymentIntent[], unidentifiedEvidence?: boolean) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
     if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
     const stripe = await this.getStripe();
-    if (intentId) return stripe.paymentIntents.retrieve(intentId);
 
     // Stripe Search can lag. Exhaust the original customer's submission window
     // so a later page can supply the matching intent or contradict the result.
@@ -305,34 +313,57 @@ export class StripePaymentProvider implements PaymentProvider {
     const created = { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) };
     const { attemptId, invoiceId, amount, currency, customerId } = reservation.request;
     const seen = new Set<string>();
+    const usableId = (intent: Stripe.PaymentIntent) => typeof intent?.id === 'string' && intent.id.startsWith('pi_');
+    const identifiesAttempt = (intent: Stripe.PaymentIntent) => intent?.metadata?.autopay_attempt_id === attemptId;
     const validEntry = (intent: Stripe.PaymentIntent) => {
       const customer = typeof intent?.customer === 'string' ? intent.customer : intent?.customer?.id;
-      return typeof intent?.id === 'string' && intent.id.startsWith('pi_') &&
-        customer === customerId && intent.status && Number.isSafeInteger(intent.amount) &&
+      return usableId(intent) && customer === customerId && isStripeIntentStatus(intent.status) &&
+        Number.isSafeInteger(intent.amount) && typeof intent.currency === 'string' &&
         /^[a-z]{3}$/i.test(intent.currency) && (intent.created === undefined ||
           (Number.isSafeInteger(intent.created) && intent.created >= created.gte && intent.created <= created.lte));
     };
+    if (intentId) {
+      const intent = await stripe.paymentIntents.retrieve(intentId);
+      return validEntry(intent) ? intent : undefined;
+    }
+
     let match: Stripe.PaymentIntent | null = null;
+    let inconclusive = false;
     let cursor: string | undefined;
     for (;;) {
       const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
         customer: customerId, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
       });
-      if (!Array.isArray(page?.data)) return undefined;
-      // Journal every attributable match in this page before classifying it.
-      // A contradictory entry cannot erase exact evidence from the same page.
-      if (capturePage) {
-        const candidates = page.data.filter((candidate) =>
-          candidate?.metadata?.autopay_attempt_id === attemptId && validEntry(candidate));
-        if (candidates.length && !await capturePage(candidates)) return undefined;
+      const entries = Array.isArray(page?.data) ? page.data : [];
+      const last = entries.at(-1);
+      const invalidPage = !Array.isArray(page?.data) || typeof page.has_more !== 'boolean' ||
+        (page.has_more && (!last || !usableId(last) || seen.has(last.id)));
+      const candidates = entries.filter(identifiesAttempt);
+      const unidentifiedEvidence = invalidPage || candidates.some((intent) => !usableId(intent)) ||
+        entries.some((intent) => !identifiesAttempt(intent) && !validEntry(intent));
+      // Journal the entire page's attributable identities, including conflicting
+      // entries, before making any decision about which payment can be used.
+      if (unidentifiedEvidence) {
+        await capturePage?.(candidates, true);
+        inconclusive = true;
+      } else if (candidates.length && capturePage && !await capturePage(candidates)) {
+        inconclusive = true;
       }
-      if (typeof page.has_more !== 'boolean' || (page.has_more && !page.data.length)) return undefined;
-      for (const intent of page.data) {
-        if (!validEntry(intent) || seen.has(intent.id)) return undefined;
-        seen.add(intent.id);
+      if (invalidPage) return undefined;
+      for (const intent of entries) {
+        if (seen.has(intent?.id)) {
+          await capturePage?.([], true);
+          inconclusive = true;
+          continue;
+        }
+        if (usableId(intent)) seen.add(intent.id);
+        if (!validEntry(intent)) {
+          inconclusive = true;
+          continue;
+        }
         const metadata = intent.metadata ?? {};
-        if (metadata.autopay_attempt_id === attemptId) {
-          if (match) return undefined;
+        if (identifiesAttempt(intent)) {
+          if (match) inconclusive = true;
           match = intent;
           continue;
         }
@@ -345,10 +376,16 @@ export class StripePaymentProvider implements PaymentProvider {
         if (ambiguous && (metadata.autopay_attempt_id || (intent.status !== 'succeeded' && intent.status !== 'canceled') ||
             intent.currency.toUpperCase() !== currency.toUpperCase() ||
             (metadata.tenant_id !== undefined && metadata.tenant_id !== this.tenantId) ||
-            !await isResolvedCheckout?.(intent))) return undefined;
+            !await isResolvedCheckout?.(intent).catch(async (error) => {
+              await capturePage?.([], true);
+              throw error;
+            }))) {
+          await capturePage?.([], true);
+          inconclusive = true;
+        }
       }
-      if (!page.has_more) return match;
-      cursor = page.data.at(-1)!.id;
+      if (!page.has_more) return inconclusive ? undefined : match;
+      cursor = last!.id;
     }
   }
 
