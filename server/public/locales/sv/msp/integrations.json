@@ -173,6 +173,189 @@
           "taxCodes": "Skattekoder",
           "paymentTerms": "Betalningsvillkor",
           "discounts": "Rabatter"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Lägg till kundmappning",
+            "externalColumn": "QuickBooks-kund",
+            "addTitle": "Lägg till kundmappning för QuickBooks",
+            "editTitle": "Redigera kundmappning för QuickBooks",
+            "deleteTitle": "Radera kundmappning"
+          },
+          "itemsServices": {
+            "addButton": "Lägg till artikelmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till artikelmappning för QuickBooks",
+            "editTitle": "Redigera artikelmappning för QuickBooks",
+            "deleteTitle": "Radera artikelmappning"
+          },
+          "discounts": {
+            "description": "Välj den QuickBooks-artikel som automatiska avtalsrabatter ska bokföras på. Rabattrader saknar Alga-tjänst och behöver därför en egen artikel.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till rabattmappning för QuickBooks",
+            "editTitle": "Redigera rabattmappning för QuickBooks",
+            "externalField": "Artikelnamn i QuickBooks",
+            "helpText": "Ange det artikelnamn i QuickBooks som rabattrader ska exporteras med.",
+            "deleteTitle": "Radera rabattmappning"
+          },
+          "taxCodes": {
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "QuickBooks-skattekod",
+            "addTitle": "Lägg till skattekodsmappning för QuickBooks",
+            "editTitle": "Redigera skattekodsmappning för QuickBooks",
+            "deleteTitle": "Radera skattekodsmappning"
+          },
+          "paymentTerms": {
+            "addButton": "Lägg till villkorsmappning",
+            "externalColumn": "QuickBooks-villkor",
+            "addTitle": "Lägg till villkorsmappning för QuickBooks",
+            "editTitle": "Redigera villkorsmappning för QuickBooks",
+            "deleteTitle": "Radera villkorsmappning"
+          }
+        },
+        "alga": {
+          "client": "Alga-kund",
+          "service": "Alga-tjänst",
+          "discount": "Alga-rabatt",
+          "taxRegion": "Alga-skatteregion",
+          "paymentTerm": "Alga-betalningsvillkor",
+          "automaticDiscounts": "Automatiska avtalsrabatter",
+          "product": "[Produkt] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Mappa Alga-kunder till kontaktnamn i Xero. Kontaktnamnet visas i kolumnen ”ContactName” i CSV-exporten.",
+            "addButton": "Lägg till kundmappning",
+            "externalColumn": "Xero-kontakt",
+            "addTitle": "Lägg till kontaktmappning för Xero",
+            "editTitle": "Redigera kontaktmappning för Xero",
+            "externalField": "Kontaktnamn i Xero",
+            "helpText": "Ange kontaktnamnet exakt som det visas i Xero.",
+            "deleteTitle": "Radera kundmappning"
+          },
+          "itemsServices": {
+            "description": "Mappa Alga-tjänster till lagerartikelkoder i Xero. Artikelkoden visas i kolumnen ”InventoryItemCode” i CSV-exporten.",
+            "addButton": "Lägg till artikelmappning",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Lägg till artikelmappning för Xero",
+            "editTitle": "Redigera artikelmappning för Xero",
+            "externalField": "Artikelkod i Xero",
+            "helpText": "Ange artikelkoden från Xero (finns under ”Products and Services”).",
+            "deleteTitle": "Radera artikelmappning"
+          },
+          "discounts": {
+            "description": "Välj den artikelkod i Xero som automatiska avtalsrabatter ska bokföras på. Rabattrader saknar Alga-tjänst och behöver därför en egen artikel.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Lägg till rabattmappning för Xero",
+            "editTitle": "Redigera rabattmappning för Xero",
+            "externalField": "Artikelkod i Xero",
+            "helpText": "Ange den artikelkod från Xero som rabattrader ska exporteras med.",
+            "deleteTitle": "Radera rabattmappning"
+          },
+          "taxCodes": {
+            "description": "Mappa Alga-skatteregioner till skattetyper i Xero. Skattetypen visas i kolumnen ”TaxType” i CSV-exporten. Skattetyper finns under ”Settings” → ”Tax Rates” i Xero.",
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "Xero-skattetyp",
+            "addTitle": "Lägg till skattetypmappning för Xero",
+            "editTitle": "Redigera skattetypmappning för Xero",
+            "helpText": "Ange koden för skattetypen från Xero (t.ex. OUTPUT2, ZERORATEDINPUT, TAX001). Koderna finns under ”Settings” → ”Tax Rates” i Xero.",
+            "deleteTitle": "Radera skattekodsmappning"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Mappa Alga-tjänster till QuickBooks-artiklar. Artiklarna hämtas direkt från det anslutna QuickBooks-företaget.",
+            "addButton": "Lägg till artikelmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till artikelmappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera artikelmappning för direktanslutning till QuickBooks",
+            "helpText": "Välj den QuickBooks-artikel som ska användas när den här tjänsten exporteras.",
+            "deleteTitle": "Radera artikelmappning"
+          },
+          "taxCodes": {
+            "description": "Mappa Alga-skatteregioner till skattekoder från det anslutna QuickBooks-företaget.",
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "QuickBooks-skattekod",
+            "addTitle": "Lägg till skattemappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera skattemappning för direktanslutning till QuickBooks",
+            "helpText": "Välj den QuickBooks-skattekod som ska exporteras för den här Alga-skatteregionen.",
+            "deleteTitle": "Radera skattekodsmappning"
+          },
+          "paymentTerms": {
+            "description": "Mappa Alga-betalningsvillkor till villkor från det anslutna QuickBooks-företaget.",
+            "addButton": "Lägg till mappning av betalningsvillkor",
+            "externalColumn": "QuickBooks-villkor",
+            "addTitle": "Lägg till villkorsmappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera villkorsmappning för direktanslutning till QuickBooks",
+            "helpText": "Välj det QuickBooks-villkor som motsvarar det här Alga-betalningsvillkoret.",
+            "deleteTitle": "Radera mappning av betalningsvillkor"
+          },
+          "discounts": {
+            "description": "Välj den QuickBooks-artikel som automatiska avtalsrabatter ska bokföras på. Rabattrader saknar Alga-tjänst och behöver därför en egen artikel.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Lägg till rabattmappning för direktanslutning till QuickBooks",
+            "editTitle": "Redigera rabattmappning för direktanslutning till QuickBooks",
+            "helpText": "Välj den QuickBooks-artikel som rabattrader ska exporteras som.",
+            "deleteTitle": "Radera rabattmappning"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Mappa varje Alga-tjänst till ett mål i Xero. ”Xero-artikel” skickar artikelkoden (ItemCode) från din katalog ”Products and Services”. ”Xero-intäktskonto” är för organisationer som fakturerar utan artiklar: rader skickas endast med kontokoden (AccountCode). Artikelkoder och kontokoder är olika begrepp i Xero – ett värde som 200 kan finnas i båda katalogerna, så välj måltypen uttryckligen. Uppföljningskategorier kan anges i JSON-metadata som `tracking`.",
+            "addButton": "Lägg till tjänstemappning",
+            "externalColumn": "Xero-mål",
+            "addTitle": "Lägg till tjänstemappning för direktanslutning till Xero",
+            "editTitle": "Redigera tjänstemappning för direktanslutning till Xero",
+            "externalField": "Xero-artikel eller konto",
+            "helpText": "Artikelkod och kontokod är olika begrepp i Xero: en artikel kommer från ”Products and Services”, medan ett intäktskonto kommer från kontoplanen. Välj först måltypen och sedan posten. Valfria JSON-metadata kan innehålla {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; artikelmappningar kan även ange {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Radera tjänstemappning",
+            "invalidNotice": "Den här mappningen motsvarar inte längre en användbar post i den anslutna Xero-organisationen. Välj en giltig Xero-artikel eller byt uttryckligen till ett Xero-intäktskonto – mappningen konverteras inte automatiskt."
+          },
+          "discounts": {
+            "description": "Välj var automatiska avtalsrabatter ska bokföras i Xero. Rabattrader saknar Alga-tjänst och behöver därför en egen Xero-artikel eller ett eget intäktskonto.",
+            "addButton": "Lägg till rabattmappning",
+            "externalColumn": "Xero-mål",
+            "addTitle": "Lägg till rabattmappning för direktanslutning till Xero",
+            "editTitle": "Redigera rabattmappning för direktanslutning till Xero",
+            "helpText": "Välj den Xero-artikel eller det intäktskonto som rabattrader ska exporteras som.",
+            "deleteTitle": "Radera rabattmappning",
+            "invalidNotice": "Den här mappningen motsvarar inte längre en användbar post i den anslutna Xero-organisationen. Välj en giltig Xero-artikel eller ett giltigt intäktskonto."
+          },
+          "taxCodes": {
+            "description": "Mappa Alga-skatteregioner till skattetyper från den anslutna Xero-organisation som är vald som standard.",
+            "addButton": "Lägg till skattekodsmappning",
+            "externalColumn": "Xero-skattetyp",
+            "addTitle": "Lägg till skattemappning för direktanslutning till Xero",
+            "editTitle": "Redigera skattemappning för direktanslutning till Xero",
+            "helpText": "Välj den Xero-skattetyp som ska exporteras för den här Alga-skatteregionen.",
+            "deleteTitle": "Radera skattekodsmappning"
+          },
+          "target": {
+            "label": "Mappa till",
+            "item": "Xero-artikel",
+            "account": "Xero-intäktskonto",
+            "itemOption": "Artikel · {{name}}",
+            "accountOption": "Intäktskonto · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Radera mappningen för {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Radera mappningen för {{algaName}}?",
+          "externalOnly": "Radera mappningen ↔ {{externalName}}?",
+          "unnamed": "Radera mappningen?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Radera mappningen för {{algaName}} ↔ {{externalName}}? Åtgärden kan inte ångras.",
+          "algaOnly": "Radera mappningen för {{algaName}}? Åtgärden kan inte ångras.",
+          "externalOnly": "Radera mappningen ↔ {{externalName}}? Åtgärden kan inte ångras.",
+          "unnamed": "Radera mappningen? Åtgärden kan inte ångras."
+        },
+        "deleteDiscountMessage": {
+          "named": "Radera rabattmappningen ↔ {{externalName}}? Fakturor med automatiska rabatter kan inte exporteras förrän en ny mappning har lagts till.",
+          "unnamed": "Radera rabattmappningen? Fakturor med automatiska rabatter kan inte exporteras förrän en ny mappning har lagts till."
         }
       },
       "adjustmentMappings": {
