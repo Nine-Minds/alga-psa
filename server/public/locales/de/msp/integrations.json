@@ -207,7 +207,7 @@
             "deleteTitle": "Steuercodezuordnung löschen"
           },
           "paymentTerms": {
-            "addButton": "Zuordnung von Zahlungsbedingungen hinzufügen",
+            "addButton": "Zahlungsbedingung zuordnen",
             "externalColumn": "QuickBooks-Zahlungsbedingung",
             "addTitle": "Zuordnung von QuickBooks-Zahlungsbedingungen hinzufügen",
             "editTitle": "Zuordnung von QuickBooks-Zahlungsbedingungen bearbeiten",
@@ -241,7 +241,7 @@
             "addTitle": "Xero-Artikelzuordnung hinzufügen",
             "editTitle": "Xero-Artikelzuordnung bearbeiten",
             "externalField": "Xero-Artikelcode",
-            "helpText": "Geben Sie den Artikelcode aus Xero ein (unter „Produkte und Dienste“).",
+            "helpText": "Geben Sie den Artikelcode aus Xero ein (unter „Products and Services“).",
             "deleteTitle": "Artikelzuordnung löschen"
           },
           "discounts": {
@@ -255,12 +255,12 @@
             "deleteTitle": "Rabattzuordnung löschen"
           },
           "taxCodes": {
-            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten in Xero zu. Die Steuerart erscheint in der Spalte „TaxType“ des CSV-Exports. Sie finden die Steuerarten in Xero unter „Einstellungen → Steuersätze“.",
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten in Xero zu. Die Steuerart erscheint in der Spalte „TaxType“ des CSV-Exports. Sie finden die Steuerarten in Xero unter „Settings → Tax Rates“.",
             "addButton": "Steuercodezuordnung hinzufügen",
             "externalColumn": "Xero-Steuerart",
             "addTitle": "Xero-Steuerartzuordnung hinzufügen",
             "editTitle": "Xero-Steuerartzuordnung bearbeiten",
-            "helpText": "Geben Sie den Steuerartcode aus Xero ein (z. B. OUTPUT2, ZERORATEDINPUT, TAX001). Sie finden diese Codes in Xero unter „Einstellungen → Steuersätze“.",
+            "helpText": "Geben Sie den Steuerartcode aus Xero ein (z. B. OUTPUT2, ZERORATEDINPUT, TAX001). Sie finden diese Codes in Xero unter „Settings → Tax Rates“.",
             "deleteTitle": "Steuercodezuordnung löschen"
           }
         },
@@ -269,8 +269,8 @@
             "description": "Ordnen Sie Alga-Dienste den Artikeln in QuickBooks zu. Die Artikel werden direkt aus dem verbundenen QuickBooks-Unternehmen geladen.",
             "addButton": "Artikelzuordnung hinzufügen",
             "externalColumn": "QuickBooks-Artikel",
-            "addTitle": "Artikelzuordnung zur QuickBooks-Direktanbindung hinzufügen",
-            "editTitle": "Artikelzuordnung zur QuickBooks-Direktanbindung bearbeiten",
+            "addTitle": "Live-QuickBooks-Artikelzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Artikelzuordnung bearbeiten",
             "helpText": "Wählen Sie den QuickBooks-Artikel, der beim Export dieses Dienstes verwendet werden soll.",
             "deleteTitle": "Artikelzuordnung löschen"
           },
@@ -278,17 +278,17 @@
             "description": "Ordnen Sie Alga-Steuerregionen den Steuercodes aus dem verbundenen QuickBooks-Unternehmen zu.",
             "addButton": "Steuercodezuordnung hinzufügen",
             "externalColumn": "QuickBooks-Steuercode",
-            "addTitle": "Steuerzuordnung zur QuickBooks-Direktanbindung hinzufügen",
-            "editTitle": "Steuerzuordnung zur QuickBooks-Direktanbindung bearbeiten",
+            "addTitle": "Live-QuickBooks-Steuerzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Steuerzuordnung bearbeiten",
             "helpText": "Wählen Sie den QuickBooks-Steuercode, der für diese Alga-Steuerregion exportiert werden soll.",
             "deleteTitle": "Steuercodezuordnung löschen"
           },
           "paymentTerms": {
             "description": "Ordnen Sie Alga-Zahlungsbedingungen den Zahlungsbedingungen aus dem verbundenen QuickBooks-Unternehmen zu.",
-            "addButton": "Zuordnung von Zahlungsbedingungen hinzufügen",
+            "addButton": "Zahlungsbedingung zuordnen",
             "externalColumn": "QuickBooks-Zahlungsbedingung",
-            "addTitle": "Zuordnung von Zahlungsbedingungen zur QuickBooks-Direktanbindung hinzufügen",
-            "editTitle": "Zuordnung von Zahlungsbedingungen zur QuickBooks-Direktanbindung bearbeiten",
+            "addTitle": "Live-Zuordnung von QuickBooks-Zahlungsbedingungen hinzufügen",
+            "editTitle": "Live-Zuordnung von QuickBooks-Zahlungsbedingungen bearbeiten",
             "helpText": "Wählen Sie die QuickBooks-Zahlungsbedingung, die dieser Alga-Zahlungsbedingung entspricht.",
             "deleteTitle": "Zuordnung von Zahlungsbedingungen löschen"
           },
@@ -296,21 +296,21 @@
             "description": "Wählen Sie den QuickBooks-Artikel, auf den automatische Vertragsrabatte gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Artikel.",
             "addButton": "Rabattzuordnung hinzufügen",
             "externalColumn": "QuickBooks-Artikel",
-            "addTitle": "Rabattzuordnung zur QuickBooks-Direktanbindung hinzufügen",
-            "editTitle": "Rabattzuordnung zur QuickBooks-Direktanbindung bearbeiten",
-            "helpText": "Wählen Sie den QuickBooks-Artikel, als den Rabattpositionen exportiert werden sollen.",
+            "addTitle": "Live-QuickBooks-Rabattzuordnung hinzufügen",
+            "editTitle": "Live-QuickBooks-Rabattzuordnung bearbeiten",
+            "helpText": "Wählen Sie den QuickBooks-Artikel, unter dem Rabattpositionen exportiert werden sollen.",
             "deleteTitle": "Rabattzuordnung löschen"
           }
         },
         "xero": {
           "itemsServices": {
-            "description": "Ordnen Sie jeden Alga-Dienst einem Xero-Ziel zu. „Xero-Artikel“ übermittelt den Artikelcode (ItemCode) aus Ihrem Katalog „Produkte und Dienste“. „Xero-Erlöskonto“ ist für Organisationen vorgesehen, die Rechnungen ohne Artikel erstellen: Positionen werden nur mit dem Kontocode (AccountCode) übermittelt. Artikelcodes und Kontocodes sind unterschiedliche Konzepte in Xero – ein Wert wie 200 kann in beiden Katalogen vorkommen. Wählen Sie daher den Zieltyp ausdrücklich aus. Nachverfolgungskategorien können im Metadaten-JSON als `tracking` referenziert werden.",
+            "description": "Ordnen Sie jeden Alga-Dienst einem Xero-Ziel zu. „Xero-Artikel“ übermittelt den Artikelcode (ItemCode) aus Ihrem Katalog „Products and Services“. „Xero-Erlöskonto“ ist für Organisationen vorgesehen, die Rechnungen ohne Artikel erstellen: Positionen werden nur mit dem Kontocode (AccountCode) übermittelt. Artikelcodes und Kontocodes sind unterschiedliche Konzepte in Xero – ein Wert wie 200 kann in beiden Katalogen vorkommen. Wählen Sie daher den Zieltyp ausdrücklich aus. Tracking-Kategorien können im Metadaten-JSON als `tracking` referenziert werden.",
             "addButton": "Dienstzuordnung hinzufügen",
             "externalColumn": "Xero-Ziel",
-            "addTitle": "Dienstzuordnung zur Xero-Direktanbindung hinzufügen",
-            "editTitle": "Dienstzuordnung zur Xero-Direktanbindung bearbeiten",
+            "addTitle": "Live-Xero-Dienstzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Dienstzuordnung bearbeiten",
             "externalField": "Xero-Artikel oder -Konto",
-            "helpText": "Xero-Artikelcodes und -Kontocodes sind unterschiedliche Konzepte: Ein Artikel stammt aus „Produkte und Dienste“, ein Erlöskonto hingegen aus dem Kontenplan. Wählen Sie zuerst den Zieltyp und dann den Datensatz. Das optionale Metadaten-JSON kann {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} enthalten; bei Artikelzuordnungen kann zusätzlich {\"accountCode\":\"200\"} festgelegt werden.",
+            "helpText": "Xero-Artikelcodes und -Kontocodes sind unterschiedliche Konzepte: Ein Artikel stammt aus „Products and Services“, ein Erlöskonto hingegen aus dem Kontenplan. Wählen Sie zuerst den Zieltyp und dann den Datensatz. Das optionale Metadaten-JSON kann {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} enthalten; bei Artikelzuordnungen kann zusätzlich {\"accountCode\":\"200\"} festgelegt werden.",
             "deleteTitle": "Dienstzuordnung löschen",
             "invalidNotice": "Diese Zuordnung entspricht keinem verwendbaren Datensatz mehr in der verbundenen Xero-Organisation. Wählen Sie einen gültigen Xero-Artikel oder stellen Sie die Zuordnung ausdrücklich auf ein Xero-Erlöskonto um. Sie wird nicht automatisch umgewandelt."
           },
@@ -318,18 +318,18 @@
             "description": "Wählen Sie, wohin automatische Vertragsrabatte in Xero gebucht werden. Rabattpositionen haben keinen Alga-Dienst und benötigen daher einen eigenen Xero-Artikel oder ein eigenes Erlöskonto.",
             "addButton": "Rabattzuordnung hinzufügen",
             "externalColumn": "Xero-Ziel",
-            "addTitle": "Rabattzuordnung zur Xero-Direktanbindung hinzufügen",
-            "editTitle": "Rabattzuordnung zur Xero-Direktanbindung bearbeiten",
+            "addTitle": "Live-Xero-Rabattzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Rabattzuordnung bearbeiten",
             "helpText": "Wählen Sie den Xero-Artikel oder das Erlöskonto, unter dem Rabattpositionen exportiert werden sollen.",
             "deleteTitle": "Rabattzuordnung löschen",
             "invalidNotice": "Diese Zuordnung entspricht keinem verwendbaren Datensatz mehr in der verbundenen Xero-Organisation. Wählen Sie einen gültigen Xero-Artikel oder ein gültiges Erlöskonto."
           },
           "taxCodes": {
-            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten aus der als Standard festgelegten verbundenen Xero-Organisation zu.",
+            "description": "Ordnen Sie Alga-Steuerregionen den Steuerarten aus der verbundenen Xero-Standardorganisation zu.",
             "addButton": "Steuercodezuordnung hinzufügen",
             "externalColumn": "Xero-Steuerart",
-            "addTitle": "Steuerzuordnung zur Xero-Direktanbindung hinzufügen",
-            "editTitle": "Steuerzuordnung zur Xero-Direktanbindung bearbeiten",
+            "addTitle": "Live-Xero-Steuerzuordnung hinzufügen",
+            "editTitle": "Live-Xero-Steuerzuordnung bearbeiten",
             "helpText": "Wählen Sie die Xero-Steuerart, die für diese Alga-Steuerregion exportiert werden soll.",
             "deleteTitle": "Steuercodezuordnung löschen"
           },
