@@ -304,12 +304,12 @@
         },
         "xero": {
           "itemsServices": {
-            "description": "Mappa varje Alga-tjänst till ett mål i Xero. ”Xero-artikel” skickar artikelkoden (ItemCode) från din katalog ”Products and Services”. ”Xero-intäktskonto” är för organisationer som fakturerar utan artiklar: rader skickas endast med kontokoden (AccountCode). Artikelkoder och kontokoder är olika begrepp i Xero – ett värde som 200 kan finnas i båda katalogerna, så välj måltypen uttryckligen. Uppföljningskategorier kan anges i JSON-metadata som `tracking`.",
+            "description": "Mappa varje Alga-tjänst till ett mål i Xero. ”Xero-artikel” skickar artikelkoden (ItemCode) från din katalog ”Products and Services”. ”Xero-intäktskonto” är för organisationer som fakturerar utan artiklar: rader skickas endast med kontokoden (AccountCode). Artikelkoder och kontokoder är olika begrepp i Xero – ett värde som 200 kan finnas i båda katalogerna, så välj måltypen uttryckligen. Spårningskategorier kan anges i JSON-metadata som `tracking`.",
             "addButton": "Lägg till tjänstemappning",
             "externalColumn": "Xero-mål",
             "addTitle": "Lägg till tjänstemappning för direktanslutning till Xero",
             "editTitle": "Redigera tjänstemappning för direktanslutning till Xero",
-            "externalField": "Xero-artikel eller konto",
+            "externalField": "Xero-artikel eller Xero-konto",
             "helpText": "Artikelkod och kontokod är olika begrepp i Xero: en artikel kommer från ”Products and Services”, medan ett intäktskonto kommer från kontoplanen. Välj först måltypen och sedan posten. Valfria JSON-metadata kan innehålla {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; artikelmappningar kan även ange {\"accountCode\":\"200\"}.",
             "deleteTitle": "Radera tjänstemappning",
             "invalidNotice": "Den här mappningen motsvarar inte längre en användbar post i den anslutna Xero-organisationen. Välj en giltig Xero-artikel eller byt uttryckligen till ett Xero-intäktskonto – mappningen konverteras inte automatiskt."
