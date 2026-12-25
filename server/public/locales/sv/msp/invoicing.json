@@ -2062,19 +2062,19 @@
           },
           "sample-high-line-count": {
             "label": "Många rader",
-            "description": "Stor faktura för att kontrollera hur täta tabeller och totalsummor visas."
+            "description": "Stor faktura för att kontrollera visningen av täta tabeller och totalsummor."
           },
           "sample-managed-services-bundles": {
             "label": "Paket för hanterade IT-tjänster",
-            "description": "Fasta paket med komponentrader: antal användarlicenser, förändring +/- jämfört med föregående period och ett paket med både användarlicenser och fördelade belopp."
+            "description": "Paket med fast avgift och komponentrader: antal användarlicenser, ändring (+/-) från föregående period och ett paket med både användarlicenser och fördelade belopp."
           },
           "sample-simple-quote": {
             "label": "Enkel offert",
-            "description": "Liten tjänsteoffert med enkla återkommande rader."
+            "description": "Liten tjänsteoffert med enkla återkommande poster."
           },
           "sample-phased-quote": {
             "label": "Projekt i faser",
-            "description": "Offert för ett projekt i flera faser med valfria tillägg och rabatter."
+            "description": "Offert för ett projekt i flera faser med tillval och rabatter."
           },
           "sample-large-quote": {
             "label": "Stort företag",
