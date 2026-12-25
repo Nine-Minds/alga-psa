@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { recordTicketAssigneeChange } from '@alga-psa/db';
+import { applySystemTaskPatch, type WorkflowProvenance } from '../../../../lib/projects/projectTaskWriteCore';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '../../../../lib/humanWork/assertHumanWorkAssignee';
 import { computeWorkDateFields, resolveUserTimeZone, truncateToMinute } from '@alga-psa/db/workDate';
 import { Temporal } from '@js-temporal/polyfill';
@@ -906,8 +907,10 @@ async function applyProjectTaskAssignmentSideEffects(params: {
   tenantId: string;
   taskId: string;
   entryUserId: string;
+  actorUserId: string;
+  workflow: WorkflowProvenance;
 }): Promise<void> {
-  const { trx, tenantId, taskId, entryUserId } = params;
+  const { trx, tenantId, taskId, entryUserId, actorUserId, workflow } = params;
 
   const task = await tenantScopedTable(trx, 'project_tasks', tenantId)
     .where({ task_id: taskId })
@@ -939,12 +942,11 @@ async function applyProjectTaskAssignmentSideEffects(params: {
   }
 
   if (!task.assigned_to) {
-    await tenantScopedTable(trx, 'project_tasks', tenantId)
-      .where({ task_id: taskId })
-      .update({
-        assigned_to: entryUserId,
-        updated_at: new Date().toISOString(),
-      });
+    // The entry owner has already passed the human-work guard. Their own time sends no assignment notice.
+    await applySystemTaskPatch(trx, tenantId, { userId: actorUserId, workflow }, { taskId }, { assigned_to: entryUserId }, {
+      skipAssigneeGuard: true,
+      assignment: entryUserId === actorUserId ? 'none' : 'publish',
+    });
   }
 }
 
@@ -952,9 +954,10 @@ export async function createWorkflowTimeEntry(params: {
   trx: Knex.Transaction;
   tenantId: string;
   actorUserId: string;
+  workflow: WorkflowProvenance;
   input: WorkflowTimeCreateEntryInput;
 }): Promise<WorkflowTimeCreatedEntrySummary> {
-  const { trx, tenantId, actorUserId, input } = params;
+  const { trx, tenantId, actorUserId, workflow, input } = params;
 
   const user = await tenantScopedTable(trx, 'users', tenantId)
     .where({ user_id: input.user_id })
@@ -1122,6 +1125,8 @@ export async function createWorkflowTimeEntry(params: {
       tenantId,
       taskId: input.link.id,
       entryUserId: input.user_id,
+      actorUserId,
+      workflow,
     });
   }
 
@@ -1222,9 +1227,10 @@ export async function updateWorkflowTimeEntry(params: {
   trx: Knex.Transaction;
   tenantId: string;
   actorUserId: string;
+  workflow: WorkflowProvenance;
   input: WorkflowTimeUpdateEntryInput;
 }): Promise<WorkflowTimeCreatedEntrySummary> {
-  const { trx, tenantId, actorUserId, input } = params;
+  const { trx, tenantId, actorUserId, workflow, input } = params;
 
   const existing = await tenantScopedTable(trx, 'time_entries', tenantId)
     .where({ entry_id: input.entry_id })
@@ -1461,6 +1467,8 @@ export async function updateWorkflowTimeEntry(params: {
       tenantId,
       taskId: effectiveLink.id,
       entryUserId: String(existing.user_id),
+      actorUserId,
+      workflow,
     });
   }
 

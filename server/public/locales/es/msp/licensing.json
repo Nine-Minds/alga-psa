@@ -870,7 +870,15 @@
       "target": "Registro",
       "technician": "Técnico",
       "unavailable": "Ya no está disponible",
-      "userProfile": "Perfil de usuario"
+      "userProfile": "Perfil de usuario",
+      "fields": {
+        "board_name": "Nombre del tablero",
+        "description": "Descripción",
+        "enable_live_ticket_timer": "Temporizador de tickets en vivo",
+        "first_name": "Nombre",
+        "last_name": "Apellido",
+        "timezone": "Zona horaria"
+      }
     },
     "policy": {
       "access": "Acceso",
@@ -929,7 +937,21 @@
       "viewOnly": "Solo lectura",
       "visibility": "Visibilidad de tickets",
       "whyTitle": "¿Por qué alguien no puede ver esto?",
-      "readOnly": "Puede ver esta configuración, pero no cambiarla."
+      "readOnly": "Puede ver esta configuración, pero no cambiarla.",
+      "reasons": {
+        "relationship_not_active": "La relación no está activa.",
+        "workspace_unavailable": "Uno de los espacios de trabajo no está disponible.",
+        "no_staff_assignment": "Esta persona no está asignada al cliente.",
+        "no_customer_grant": "El cliente no ha compartido este tablero.",
+        "grant_dormant_escalation_only": "El cliente solo comparte los tickets individuales que escala; el uso compartido de tableros está inactivo.",
+        "home_permission_denied": "Esta persona no tiene el permiso de tickets en su espacio de trabajo."
+      },
+      "layers": {
+        "lifecycle": "Relación",
+        "staff": "Asignación",
+        "grant": "Acceso concedido por el cliente",
+        "home": "Sus permisos"
+      }
     },
     "sharedTasks": {
       "link": "Tareas compartidas",

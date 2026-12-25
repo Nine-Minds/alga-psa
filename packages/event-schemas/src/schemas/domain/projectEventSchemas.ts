@@ -68,6 +68,17 @@ export const projectTaskAssignedEventPayloadSchema = BaseDomainEventPayloadSchem
 
 export type ProjectTaskAssignedEventPayload = z.infer<typeof projectTaskAssignedEventPayloadSchema>;
 
+export const projectTaskUnassignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  taskId: taskIdSchema,
+  projectId: projectIdSchema,
+  previousAssignedToId: z.string().guid().describe('User or team the task was assigned to before'),
+  previousAssignedToType: assignedToTypeSchema,
+  unassignedByUserId: userIdSchema.optional(),
+  unassignedAt: z.string().datetime().optional(),
+}).describe('Payload for PROJECT_TASK_UNASSIGNED');
+
+export type ProjectTaskUnassignedEventPayload = z.infer<typeof projectTaskUnassignedEventPayloadSchema>;
+
 export const projectTaskStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,

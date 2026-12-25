@@ -86,7 +86,7 @@ describe('search index source event publishing contracts', () => {
 
   it('T060 project CRUD and child entity CRUD emit project-family events', () => {
     const projectSource = readRepoFile('packages/projects/src/actions/projectActions.ts');
-    const taskSource = readRepoFile('packages/projects/src/actions/projectTaskActions.ts');
+    const taskSource = readRepoFile('shared/lib/projects/projectTaskEvents.ts');
     const commentSource = readRepoFile('packages/projects/src/lib/taskComments/taskCommentService.ts');
 
     for (const eventType of [
@@ -104,6 +104,7 @@ describe('search index source event publishing contracts', () => {
       'PROJECT_TASK_CREATED',
       'PROJECT_TASK_UPDATED',
       'PROJECT_TASK_DELETED',
+      'PROJECT_TASK_UNASSIGNED',
     ]) {
       expect(taskSource).toContain(`eventType: '${eventType}'`);
     }

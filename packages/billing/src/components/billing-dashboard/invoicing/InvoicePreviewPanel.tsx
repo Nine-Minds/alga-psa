@@ -367,7 +367,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         if (isAuthenticationFailure(templateId)) throw Object.assign(new Error('AuthenticationError'), { name: 'AuthenticationError' });
         if (isReturnedActionError(templateId)) throw new Error(getErrorMessage(templateId));
         if (!viewModel) {
-          throw new Error(`Invoice data for ID ${invoiceId} not found.`);
+          throw new Error(t('invoicePreview.errors.notFound', { defaultValue: 'Invoice not found.' }));
         }
 
         // Extract tax source from the enriched view model (mapped as taxSource).
@@ -385,7 +385,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           return;
         }
         console.error(`Error fetching detailed data for invoice ${invoiceId}:`, err);
-        const message = err instanceof Error ? err.message : 'An unknown error occurred.';
+        const message = err instanceof Error ? err.message : t('invoicePreview.errors.unknown', {
+          defaultValue: 'An unknown error occurred.',
+        });
         setError(t('invoicePreview.errors.loadFailed', {
           message,
           defaultValue: 'Failed to load preview: {{message}}',
@@ -569,7 +571,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
       setPreviewRefreshCounter((c) => c + 1);
       await onInvoiceVoided?.();
     } catch (err) {
-      setVoidError(err instanceof Error ? err.message : 'Failed to void invoice.');
+      setVoidError(err instanceof Error ? err.message : t('invoicePreview.errors.voidFailed', {
+        defaultValue: 'Failed to void invoice.',
+      }));
     } finally {
       setVoidLoading(false);
     }
@@ -839,7 +843,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       await resolveAccountingDriftReExport(invoiceId);
                       setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.driftReexportQueued', { provider: syncProviderLabel, defaultValue: 'Re-export to {{provider}} queued.' }) });
                     } catch (err) {
-                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Re-export failed.' });
+                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : t('invoicePreview.syncFeedback.driftReexportFailed', {
+                        defaultValue: 'Re-export failed.',
+                      }) });
                     } finally {
                       setSyncActionLoading(false);
                     }
@@ -873,7 +879,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       await resolveAccountingDriftAccept(invoiceId);
                       setSyncActionFeedback({ type: 'success', message: t('invoicePreview.syncFeedback.driftAccepted', { provider: syncProviderLabel, defaultValue: '{{provider}} version accepted.' }) });
                     } catch (err) {
-                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Accept failed.' });
+                      setSyncActionFeedback({ type: 'error', message: err instanceof Error ? err.message : t('invoicePreview.syncFeedback.driftAcceptFailed', {
+                        defaultValue: 'Accept failed.',
+                      }) });
                     } finally {
                       setSyncActionLoading(false);
                     }

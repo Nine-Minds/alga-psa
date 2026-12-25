@@ -611,7 +611,12 @@
       "fromTicketView": "Tempo neste ticket. Ajuste se necessário.",
       "chip": "Tempo registrado com este comentário",
       "unavailableScheduled": "Não é possível registrar tempo com um comentário agendado"
-    }
+    },
+    "publishTimeRequired": "Escolha um horário de publicação",
+    "publishTimeInPast": "Escolha um horário de publicação futuro",
+    "publishTimeInvalid": "Escolha um horário de publicação válido",
+    "publishesTimeZone": "Publicação: {{timeZone}}",
+    "deletedPlaceholder": "[excluído]"
   },
   "responseState": {
     "awaitingYourResponse": "Aguardando sua resposta",
@@ -958,7 +963,7 @@
       "selectMasterTicket": "Selecione o ticket mestre...",
       "syncUpdates": "Sincronizar atualizações do mestre para os filhos (respostas públicas + alterações no fluxo de trabalho)",
       "syncUpdatesHelp": "Os tickets filhos mantêm seu status atual ao serem agrupados. Com a sincronização ativada, fechar ou reabrir o mestre fecha ou reabre todos os filhos, as alterações de status, responsável e prioridade no mestre se aplicam a eles e seus campos de fluxo de trabalho ficam bloqueados. Sem a sincronização, os filhos gerenciam por conta própria status, responsável e prioridade. As notas internas permanecem no mestre.",
-      "childrenDescription": "Os tickets filhos mantêm seu status atual. Os campos de fluxo de trabalho ficam bloqueados somente no modo Sync updates. As respostas recebidas dos filhos são exibidas abaixo como somente leitura.",
+      "childrenDescription": "Os tickets filhos mantêm seu status atual. Os campos de fluxo de trabalho ficam bloqueados somente no modo \"Sincronizar atualizações\". As respostas recebidas dos filhos são exibidas abaixo como somente leitura.",
       "checkingMasters": "Verificando pacotes existentes...",
       "existingMasterSuffix": "(mestre existente)",
       "existingMasterLocked": "Um ticket selecionado já é um pacote master. Ele será usado como mestre; os outros serão adicionados como filhos.",
@@ -2029,7 +2034,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Os tickets filhos mantêm seu status atual ao serem agrupados. No modo Sync updates, fechar ou reabrir o mestre fecha ou reabre todos os filhos, as alterações de status, responsável e prioridade no mestre se aplicam a eles e seus campos de fluxo de trabalho ficam bloqueados. No modo Link only, os filhos gerenciam por conta própria status, responsável e prioridade. As notas internas permanecem no mestre.",
+      "childrenDescription": "Os tickets filhos mantêm seu status atual ao serem agrupados. No modo \"Sincronizar atualizações\", fechar ou reabrir o mestre fecha ou reabre todos os filhos, as alterações de status, responsável e prioridade no mestre se aplicam a eles e seus campos de fluxo de trabalho ficam bloqueados. No modo \"Somente vincular\", os filhos gerenciam por conta própria status, responsável e prioridade. As notas internas permanecem no mestre.",
       "title": "Pacote",
       "masterBanner": "Este ticket é o mestre de um pacote ({{count}} filhos). Modo: {{mode}}.",
       "childLockedNotice": "Os campos de fluxo de trabalho estão bloqueados; trabalhe a partir do ticket mestre.",
@@ -2070,19 +2075,26 @@
       "reopenMasterLabel": "Adicionar e reabrir o ticket principal",
       "reopenMasterHelp": "Reabre apenas o ticket principal. Os tickets filhos já fechados neste pacote permanecem fechados; as notificações de reabertura e o SLA se aplicam ao ticket principal.",
       "closedMasterGating": "As regras de fechamento do quadro não permitem tickets filhos abertos sob um ticket principal fechado, portanto manter o ticket principal fechado não é uma opção.",
-      "modeSwitchDialogIntro": "O ticket principal está fechado. Escolha o que deve acontecer com os tickets filhos abertos quando o pacote mudar para Sync updates.",
-      "modeSwitchConfirm": "Mudar para Sync updates",
+      "modeSwitchDialogIntro": "O ticket principal está fechado. Escolha o que deve acontecer com os tickets filhos abertos quando o pacote mudar para \"Sincronizar atualizações\".",
+      "modeSwitchConfirm": "Mudar para \"Sincronizar atualizações\"",
       "keepClosedSwitchLabel": "Mudar e manter o ticket principal fechado",
       "keepClosedSwitchHelp": "Os tickets filhos abertos permanecem abertos com o próprio cronômetro de SLA. O pacote será exibido como inconsistente até que sejam resolvidos.",
       "applyResolutionSwitchLabel": "Mudar e aplicar a resolução do ticket principal aos tickets filhos abertos",
       "applyResolutionSwitchHelp": "Fecha cada ticket filho aberto com o status {{status}} e publica nele a resolução do ticket principal como comentário público.",
       "applyResolutionSwitchHelpNoComment": "Fecha cada ticket filho aberto com o status {{status}}. O ticket principal não tem um comentário de resolução público para publicar.",
-      "reopenMasterSwitchLabel": "Mudar e reabrir o ticket principal"
+      "reopenMasterSwitchLabel": "Mudar e reabrir o ticket principal",
+      "modes": {
+        "sync_updates": "Sincronizar atualizações",
+        "link_only": "Somente vincular"
+      },
+      "childBanner": "Este ticket está agrupado em {{ticket}}."
     },
     "autoClose": "Será fechado automaticamente em {{date}}, a menos que haja nova atividade.",
     "autoCloseWarned": "O cliente foi avisado.",
     "duplicatedFrom": "Duplicado de #{{number}}",
-    "fromTemplate": "A partir do modelo: {{name}}"
+    "fromTemplate": "A partir do modelo: {{name}}",
+    "checklistProgress_one": "{{done}} de {{count}} item obrigatório da lista de verificação concluído",
+    "checklistProgress_other": "{{done}} de {{count}} itens obrigatórios da lista de verificação concluídos"
   },
   "invalidTicketData": "Dados de ticket inválidos",
   "timeEntries": {
@@ -2667,7 +2679,10 @@
     "notConfigured": "A pesquisa inteligente não está configurada neste servidor",
     "failedCount": "Não foi possível pontuar {{count}} tickets",
     "unscored": "Não pontuados",
-    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA"
+    "addOnRequired": "A pesquisa inteligente requer o complemento Assistente de IA",
+    "failed": "Falha na pesquisa inteligente",
+    "endedEarly": "A pesquisa terminou antes que tudo fosse pontuado",
+    "interrupted": "A conexão foi encerrada antes do fim da pesquisa"
   },
   "recurring": {
     "actions": {
@@ -3608,7 +3623,8 @@
     "toggleChildren": "Mostrar/ocultar tickets filhos do pacote",
     "bundledTo": "Agrupado → {{ticketNumber}}",
     "master": "Principal",
-    "openChildrenShort": "abertos"
+    "openChildrenShort": "abertos",
+    "masterCount": "Pacote · {{childCount}}"
   },
   "statusChange": {
     "title": "Atualizar status do ticket",
@@ -3697,5 +3713,13 @@
       "codeEmailSubject": "Seu código para baixar o anexo",
       "codeEmailBody": "Seu código para baixar o anexo é {{code}}. Ele expira em dez minutos. Se você não o solicitou, ignore este email."
     }
+  },
+  "assetTypes": {
+    "workstation": "Estação de trabalho",
+    "server": "Servidor",
+    "networkDevice": "Dispositivo de rede",
+    "mobileDevice": "Dispositivo móvel",
+    "printer": "Impressora",
+    "unknown": "Outro"
   }
 }

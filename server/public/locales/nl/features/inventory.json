@@ -911,7 +911,8 @@
       "component": "Component",
       "componentPlaceholder": "Selecteer een product…",
       "sku": "SKU",
-      "unit": "Eenheid"
+      "unit": "Eenheid",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Componenten laden mislukt",
     "loadKitsFailed": "Kits laden mislukt",

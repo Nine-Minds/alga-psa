@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 /**
  * Whether to render the per-client "Sync Entra Now" action.
  *
@@ -31,23 +33,27 @@ export const isTerminalEntraRunStatus = (status: string | null | undefined): boo
   return terminalEntraSyncStatuses.has(status.trim().toLowerCase());
 };
 
-const ENTRA_RUN_STATUS_LABELS: Record<string, string> = {
-  queued: 'Entra sync queued',
-  running: 'Entra sync running',
-  completed: 'Entra sync completed',
-  failed: 'Entra sync failed',
-  partial: 'Entra sync completed with issues',
-};
-
-export const formatEntraRunStatusLabel = (status: string | null | undefined): string => {
+export const formatEntraRunStatusLabel = (status: string | null | undefined, t: TFunction): string => {
   const normalized = String(status || '').trim().toLowerCase();
-  if (!normalized) {
-    return 'Entra sync status unknown';
+  switch (normalized) {
+    case '':
+      return t('clientDetails.entraSyncStatusUnknown', { defaultValue: 'Sync status unavailable' });
+    case 'queued':
+      return t('clientDetails.entraSyncStatus.queued', { defaultValue: 'Entra sync queued' });
+    case 'running':
+      return t('clientDetails.entraSyncStatus.running', { defaultValue: 'Entra sync running' });
+    case 'completed':
+      return t('clientDetails.entraSyncStatus.completed', { defaultValue: 'Entra sync completed' });
+    case 'failed':
+      return t('clientDetails.entraSyncStatus.failed', { defaultValue: 'Entra sync failed' });
+    case 'partial':
+      return t('clientDetails.entraSyncStatus.partial', { defaultValue: 'Entra sync completed with issues' });
+    default:
+      return t('clientDetails.entraSyncStatus.other', { defaultValue: 'Entra sync: {{status}}', status: normalized });
   }
-  return ENTRA_RUN_STATUS_LABELS[normalized] || `Entra sync: ${normalized}`;
 };
 
-export const resolveEntraClientSyncStartState = (runId: string | null | undefined): {
+export const resolveEntraClientSyncStartState = (runId: string | null | undefined, t: TFunction): {
   runId: string | null;
   statusMessage: string;
   shouldPoll: boolean;
@@ -56,14 +62,14 @@ export const resolveEntraClientSyncStartState = (runId: string | null | undefine
   if (!normalizedRunId) {
     return {
       runId: null,
-      statusMessage: 'Entra sync started for this client.',
+      statusMessage: t('clientDetails.entraSyncStatus.started', { defaultValue: 'Entra sync started for this client.' }),
       shouldPoll: false,
     };
   }
 
   return {
     runId: normalizedRunId,
-    statusMessage: formatEntraRunStatusLabel('queued'),
+    statusMessage: formatEntraRunStatusLabel('queued', t),
     shouldPoll: true,
   };
 };

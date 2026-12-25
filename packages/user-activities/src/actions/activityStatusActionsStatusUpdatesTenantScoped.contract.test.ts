@@ -21,8 +21,9 @@ describe('activity status update tenant-scoped query contract', () => {
 
     expect(section).toContain('const tenantScopedTable = (table: string) => tenantDb(trx, ');
     expect(section).toContain('tenantScopedTable("schedule_entries")');
-    expect(section).toContain('tenantScopedTable("project_status_mappings")');
-    expect(section).toContain('tenantScopedTable("project_tasks")');
+    expect(section).toContain('loadProjectTaskStatusOptions(trx, tenant, ');
+    expect(section.match(/assertTaskEditAllowed\(trx, tenant, /g)).toHaveLength(2);
+    expect(section.match(/moveProjectTaskStatus\(trx, tenant, /g)).toHaveLength(2);
     expect(section).toContain('tenantScopedTable("statuses")');
     // Ticket writes go through the shared writer, which scopes by tenant itself.
     expect(section).toContain('applyTicketPatch(trx');

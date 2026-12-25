@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { ownRows } from '../ownRows';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { isReplaceable, stillTheSame } from '../tenantImportReplacements';
 import type { ApplierContext } from './context';
@@ -48,6 +49,7 @@ interface MatchRule {
 
 const text = (value: unknown): string => String(value ?? '').trim().toLowerCase();
 const flag = (value: unknown): boolean => value === true;
+const number = (value: unknown): number | null => value == null ? null : Number(value);
 const byName = (column: string): MatchRule => ({ name: column, same: (existing, packaged) => text(existing[column]) === text(packaged[column]) });
 const day = (value: unknown): string => value instanceof Date
   ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}` : String(value ?? '').slice(0, 10);
@@ -74,6 +76,14 @@ const RULES: Partial<Record<AmpWorkspaceEntity, MatchRule>> = {
   tax_regions: { aligned: true, same: (existing, packaged) => existing.region_code === packaged.region_code },
   tax_rates: { aligned: true, same: (existing, packaged) => (existing.region_code ?? null) === (packaged.region_code ?? null)
     && Number(existing.tax_percentage) === Number(packaged.tax_percentage) && text(existing.description) === text(packaged.description) },
+  // What a matched rate was set up with here: the same thing twice would tax twice.
+  tax_rate_components: { aligned: true, same: (existing, packaged) => existing.tax_rate_id === packaged.tax_rate_id && text(existing.name) === text(packaged.name)
+    && Number(existing.rate) === Number(packaged.rate) && number(existing.sequence) === number(packaged.sequence) && flag(existing.is_compound) === flag(packaged.is_compound)
+    && day(existing.start_date) === day(packaged.start_date) && day(existing.end_date) === day(packaged.end_date) },
+  tax_holidays: { same: (existing, packaged) => existing.tax_rate_id === packaged.tax_rate_id && (existing.description ?? null) === (packaged.description ?? null)
+    && day(existing.start_date) === day(packaged.start_date) && day(existing.end_date) === day(packaged.end_date) },
+  tax_thresholds: { same: (existing, packaged) => existing.tax_rate_id === packaged.tax_rate_id
+    && ['min_amount', 'max_amount', 'rate'].every(column => number(existing[column]) === number(packaged[column])) },
   service_types: byName('name'),
   service_categories: byName('category_name'),
   // Only the service the product itself adds. One the admin made during setup stays beside the restored ones.
@@ -108,7 +118,7 @@ const MISCELLANEOUS_SERVICE = 'Miscellaneous / One-time charge';
  */
 const SET_UP_WITH_ITEM: Readonly<Record<string, string>> = {
   service_prices: 'service_id', service_catalog_mode_defaults: 'service_id', vendor_products: 'service_id',
-  product_inventory_settings: 'service_id', kit_components: 'kit_service_id', stock_levels: 'service_id',
+  product_inventory_settings: 'service_id', kit_components: 'kit_service_id', stock_levels: 'service_id', service_rate_tiers: 'service_id',
 };
 
 /** Records that decide what somebody may do, and folders without their record: an import may leave them out, never guess. */
@@ -192,6 +202,12 @@ export async function matchSeededRow(
     case 'service_policy_settings': {
       const { tenant: _tenant, ...values } = native;
       return await own.table(table).update(values) ? matched(context.tenant) : null;
+    }
+    case 'tax_composites': {
+      const row = () => ownRows(own, table).where({ composite_tax_id: native.composite_tax_id, tax_component_id: native.tax_component_id });
+      if (!await row().first(key)) return null;
+      await row().update({ sequence: native.sequence });
+      return matched(native.composite_tax_id);
     }
     case 'service_policies':
     case 'business_calendars':

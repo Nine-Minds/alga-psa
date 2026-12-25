@@ -120,11 +120,11 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
       if (result.success && result.documents) {
         setDocuments(result.documents);
       } else if (!result.success) {
-        setError(result.error || 'Failed to load documents');
+        setError(result.error || t('selector.errors.load', { defaultValue: 'Failed to load documents' }));
       }
     } catch (err) {
       console.error('Error fetching documents:', err);
-      setError('Failed to load documents');
+      setError(t('selector.errors.load', { defaultValue: 'Failed to load documents' }));
     } finally {
       setLoading(false);
     }

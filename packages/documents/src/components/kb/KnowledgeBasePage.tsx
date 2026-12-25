@@ -41,6 +41,7 @@ interface KnowledgeBasePageProps {
 
 export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantEnabled = false }: KnowledgeBasePageProps) {
   const { t } = useTranslation('msp/knowledge-base');
+  const { t: tCommon } = useTranslation('common');
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
@@ -168,7 +169,9 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         if (user?.user_id) {
           setUserId(user.user_id);
           const nameParts = [user.first_name, user.last_name].filter(Boolean);
-          setUserName(nameParts.join(' ').trim() || user.email || 'User');
+          setUserName(nameParts.join(' ').trim() || user.email || tCommon('documents.fallbackUserName', {
+            defaultValue: 'User',
+          }));
           setTenantId(user.tenant ?? '');
         } else {
           setUserLoadError(t('page.feedback.userLoadError', { defaultValue: 'Failed to load user. Article editing is unavailable.' }));

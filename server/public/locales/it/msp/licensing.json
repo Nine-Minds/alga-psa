@@ -870,7 +870,15 @@
       "target": "Elemento",
       "technician": "Tecnico",
       "unavailable": "Non più disponibile",
-      "userProfile": "Profilo utente"
+      "userProfile": "Profilo utente",
+      "fields": {
+        "board_name": "Nome della bacheca",
+        "description": "Descrizione",
+        "enable_live_ticket_timer": "Timer ticket in tempo reale",
+        "first_name": "Nome",
+        "last_name": "Cognome",
+        "timezone": "Fuso orario"
+      }
     },
     "policy": {
       "access": "Accesso",
@@ -929,7 +937,21 @@
       "viewOnly": "Sola lettura",
       "visibility": "Visibilità dei ticket",
       "whyTitle": "Perché qualcuno non riesce a vederlo?",
-      "readOnly": "Puoi visualizzare questa configurazione ma non modificarla."
+      "readOnly": "Puoi visualizzare questa configurazione ma non modificarla.",
+      "reasons": {
+        "relationship_not_active": "La relazione non è attiva.",
+        "workspace_unavailable": "Uno degli spazi di lavoro non è disponibile.",
+        "no_staff_assignment": "Questa persona non è assegnata al cliente.",
+        "no_customer_grant": "Il cliente non ha condiviso questa bacheca.",
+        "grant_dormant_escalation_only": "Il cliente condivide solo i singoli ticket che mette in escalation; la condivisione delle bacheche è inattiva.",
+        "home_permission_denied": "Questa persona non dispone dell'autorizzazione per i ticket nel tuo spazio di lavoro."
+      },
+      "layers": {
+        "lifecycle": "Relazione",
+        "staff": "Assegnazione",
+        "grant": "Accesso concesso dal cliente",
+        "home": "Le tue autorizzazioni"
+      }
     },
     "sharedTasks": {
       "link": "Attività condivise",

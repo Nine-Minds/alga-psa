@@ -3,7 +3,7 @@ import { getWebhookEventDefinition } from './eventRegistry';
 /**
  * Payload for `payload_mode = 'ids_only'` rows: the entity ids the registry names for the event,
  * plus `board_id` for ticket events and `comment_id` when the event is about a comment. The comment
- * id comes from the bus event because the full payload does not carry it.
+ * id comes from the bus event because a ticket's full payload does not carry it.
  */
 export function buildIdsOnlyPayload(
   publicEventType: string,

@@ -577,7 +577,12 @@
       "fromTicketView": "Zeit auf diesem Ticket. Bei Bedarf anpassen.",
       "chip": "Mit diesem Kommentar erfasste Zeit",
       "unavailableScheduled": "Mit einem geplanten Kommentar kann keine Zeit erfasst werden"
-    }
+    },
+    "publishTimeRequired": "Wählen Sie einen Veröffentlichungszeitpunkt",
+    "publishTimeInPast": "Wählen Sie einen Veröffentlichungszeitpunkt in der Zukunft",
+    "publishTimeInvalid": "Wählen Sie einen gültigen Veröffentlichungszeitpunkt",
+    "publishesTimeZone": "Veröffentlichung: {{timeZone}}",
+    "deletedPlaceholder": "[gelöscht]"
   },
   "responseState": {
     "awaitingYourResponse": "Warten auf Ihre Antwort",
@@ -892,7 +897,7 @@
       "selectMasterTicket": "Hauptticket auswählen...",
       "syncUpdates": "Synchronisiere Aktualisierungen vom Hauptticket zu den Untertickets (öffentliche Antworten + Workflow-Änderungen)",
       "syncUpdatesHelp": "Untergeordnete Tickets behalten beim Bündeln ihren aktuellen Status. Bei aktivierter Synchronisierung schließt oder öffnet das Schließen bzw. Wiederöffnen des Masters alle untergeordneten Tickets, Status-, Bearbeiter- und Prioritätsänderungen am Master werden auf sie angewendet, und ihre Workflow-Felder sind gesperrt. Ohne Synchronisierung verwalten untergeordnete Tickets Status, Bearbeiter und Priorität selbst. Interne Notizen verbleiben am Master.",
-      "childrenDescription": "Untergeordnete Tickets behalten ihren aktuellen Status. Workflow-Felder sind nur im Modus Sync Updates gesperrt. Eingehende Antworten auf untergeordnete Tickets werden unten schreibgeschützt angezeigt.",
+      "childrenDescription": "Untergeordnete Tickets behalten ihren aktuellen Status. Workflow-Felder sind nur im Modus „Aktualisierungen synchronisieren“ gesperrt. Eingehende Antworten auf untergeordnete Tickets werden unten schreibgeschützt angezeigt.",
       "checkingMasters": "Vorhandene Bündel werden geprüft...",
       "existingMasterSuffix": "(vorhandenes Hauptticket)",
       "existingMasterLocked": "Ein ausgewähltes Ticket ist bereits ein Hauptticket. Es wird als Hauptticket verwendet; die anderen werden als Untertickets hinzugefügt.",
@@ -1899,7 +1904,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Untergeordnete Tickets behalten beim Bündeln ihren aktuellen Status. Im Modus Sync Updates schließt oder öffnet das Schließen bzw. Wiederöffnen des Masters alle untergeordneten Tickets, Status-, Bearbeiter- und Prioritätsänderungen am Master werden auf sie angewendet, und ihre Workflow-Felder sind gesperrt. Im Modus Link Only verwalten untergeordnete Tickets Status, Bearbeiter und Priorität selbst. Interne Notizen verbleiben am Master.",
+      "childrenDescription": "Untergeordnete Tickets behalten beim Bündeln ihren aktuellen Status. Im Modus „Aktualisierungen synchronisieren“ schließt oder öffnet das Schließen bzw. Wiederöffnen des Masters alle untergeordneten Tickets, Status-, Bearbeiter- und Prioritätsänderungen am Master werden auf sie angewendet, und ihre Workflow-Felder sind gesperrt. Im Modus „Nur verknüpfen“ verwalten untergeordnete Tickets Status, Bearbeiter und Priorität selbst. Interne Notizen verbleiben am Master.",
       "title": "Bündel",
       "masterBanner": "Dieses Ticket ist das Hauptticket eines Bündels ({{count}} Untertickets). Modus: {{mode}}.",
       "childLockedNotice": "Workflow-Felder sind gesperrt; arbeiten Sie am Master-Ticket.",
@@ -1940,19 +1945,26 @@
       "reopenMasterLabel": "Hinzufügen und Haupt-Ticket wieder öffnen",
       "reopenMasterHelp": "Öffnet nur das Haupt-Ticket wieder. Bereits geschlossene Untertickets in diesem Bündel bleiben geschlossen; Benachrichtigungen zur Wiedereröffnung und SLA gelten für das Haupt-Ticket.",
       "closedMasterGating": "Die Abschlussregeln des Boards lassen keine offenen Untertickets unter einem geschlossenen Haupt-Ticket zu. Daher ist es nicht möglich, das Haupt-Ticket geschlossen zu lassen.",
-      "modeSwitchDialogIntro": "Das Haupt-Ticket ist geschlossen. Wählen Sie, was mit den offenen Untertickets geschehen soll, wenn das Bündel auf Sync Updates umgestellt wird.",
-      "modeSwitchConfirm": "Auf Sync Updates umstellen",
+      "modeSwitchDialogIntro": "Das Haupt-Ticket ist geschlossen. Wählen Sie, was mit den offenen Untertickets geschehen soll, wenn das Bündel auf „Aktualisierungen synchronisieren“ umgestellt wird.",
+      "modeSwitchConfirm": "Auf „Aktualisierungen synchronisieren“ umstellen",
       "keepClosedSwitchLabel": "Umstellen und Haupt-Ticket geschlossen lassen",
       "keepClosedSwitchHelp": "Offene Untertickets bleiben mit eigener SLA-Uhr offen. Das Bündel wird als inkonsistent angezeigt, bis sie gelöst sind.",
       "applyResolutionSwitchLabel": "Umstellen und die Lösung des Haupt-Tickets auf offene Untertickets anwenden",
       "applyResolutionSwitchHelp": "Schließt jedes offene Unterticket mit dem Status {{status}} und veröffentlicht die Lösung des Haupt-Tickets als öffentlichen Kommentar darin.",
       "applyResolutionSwitchHelpNoComment": "Schließt jedes offene Unterticket mit dem Status {{status}}. Das Haupt-Ticket hat keinen öffentlichen Lösungskommentar zum Veröffentlichen.",
-      "reopenMasterSwitchLabel": "Umstellen und Haupt-Ticket wieder öffnen"
+      "reopenMasterSwitchLabel": "Umstellen und Haupt-Ticket wieder öffnen",
+      "modes": {
+        "sync_updates": "Aktualisierungen synchronisieren",
+        "link_only": "Nur verknüpfen"
+      },
+      "childBanner": "Dieses Ticket ist unter {{ticket}} gebündelt."
     },
     "autoClose": "Wird am {{date}} automatisch geschlossen, sofern keine neue Aktivität erfolgt.",
     "autoCloseWarned": "Der Kunde wurde benachrichtigt.",
     "duplicatedFrom": "Dupliziert von #{{number}}",
-    "fromTemplate": "Aus Vorlage: {{name}}"
+    "fromTemplate": "Aus Vorlage: {{name}}",
+    "checklistProgress_one": "{{done}} von {{count}} erforderlichen Checklistenpunkt erledigt",
+    "checklistProgress_other": "{{done}} von {{count}} erforderlichen Checklistenpunkten erledigt"
   },
   "invalidTicketData": "Ungültige Ticketdaten",
   "timeEntries": {
@@ -2529,7 +2541,10 @@
     "notConfigured": "Die intelligente Suche ist auf diesem Server nicht konfiguriert",
     "failedCount": "{{count}} Tickets konnten nicht bewertet werden",
     "unscored": "Nicht bewertet",
-    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on"
+    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on",
+    "failed": "Intelligente Suche fehlgeschlagen",
+    "endedEarly": "Die Suche wurde beendet, bevor alles bewertet war",
+    "interrupted": "Die Verbindung wurde getrennt, bevor die Suche abgeschlossen war"
   },
   "recurring": {
     "actions": {
@@ -3470,7 +3485,8 @@
     "toggleChildren": "Untertickets des Bündels ein-/ausblenden",
     "bundledTo": "Gebündelt → {{ticketNumber}}",
     "master": "Hauptticket",
-    "openChildrenShort": "offen"
+    "openChildrenShort": "offen",
+    "masterCount": "Bündel · {{childCount}}"
   },
   "statusChange": {
     "title": "Ticketstatus aktualisieren",
@@ -3559,5 +3575,13 @@
       "codeEmailSubject": "Ihr Code zum Herunterladen des Anhangs",
       "codeEmailBody": "Ihr Code zum Herunterladen des Anhangs lautet {{code}}. Er läuft in zehn Minuten ab. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail."
     }
+  },
+  "assetTypes": {
+    "workstation": "Arbeitsplatz",
+    "server": "Server",
+    "networkDevice": "Netzwerkgerät",
+    "mobileDevice": "Mobilgerät",
+    "printer": "Drucker",
+    "unknown": "Sonstiges"
   }
 }

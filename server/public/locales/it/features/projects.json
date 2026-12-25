@@ -313,7 +313,28 @@
     "timeline": "Cronologia",
     "loadingTimeline": "Caricamento cronologia...",
     "bulkTagsSuccess_few": "Tag aggiunti a {{count}} attività",
-    "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività"
+    "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività",
+    "tasksLoadFailed": "Impossibile caricare le attività del progetto",
+    "checklistLabel": "Lista di controllo:",
+    "phasesLoadFailed": "Impossibile caricare le fasi del progetto",
+    "taskMoveFailed": "Impossibile spostare l'attività",
+    "initialDataLoadFailed": "Impossibile caricare i dati iniziali",
+    "phaseTasksLoadFailed": "Impossibile caricare le attività della fase selezionata",
+    "taskLoadFailed": "Impossibile caricare l'attività",
+    "tasksMoveFailed": "Impossibile spostare le attività",
+    "phaseReorderFailed": "Impossibile riordinare la fase",
+    "taskAddFailed": "Impossibile aggiungere la nuova attività. Riprova.",
+    "taskUpdateFailed": "Impossibile aggiornare l'attività",
+    "taskAssigneeUpdateFailed": "Impossibile aggiornare l'assegnatario dell'attività. Riprova.",
+    "taskUpdateFailedRetry": "Impossibile aggiornare l'attività. Riprova.",
+    "dependencyAddFailed": "Impossibile aggiungere la dipendenza. Riprova.",
+    "dependencyRemoveFailed": "Impossibile rimuovere la dipendenza. Riprova.",
+    "phaseUpdateFailed": "Impossibile aggiornare la fase. Riprova.",
+    "phaseDeleteFailed": "Impossibile eliminare la fase. Riprova.",
+    "tasksReorderFailed": "Impossibile riordinare le attività",
+    "taskDuplicateLoadFailed": "Impossibile caricare i dettagli dell'attività da duplicare.",
+    "taskDuplicateFailed": "Impossibile duplicare l'attività.",
+    "taskDeleteFailed": "Impossibile eliminare l'attività."
   },
   "taskForm": {
     "addTitle": "Aggiungi attività",
@@ -806,7 +827,8 @@
       "invalidValue": "Uno dei valori di questa riga non è valido.",
       "created": "Attività creata",
       "nameNotConfirmed": "«{{name}}» non esiste e la sua creazione non è stata confermata"
-    }
+    },
+    "unnamedStatus": "Senza nome"
   },
   "dialogs": {
     "moveTask": {
@@ -1047,7 +1069,17 @@
       "rename_impact_following": "Recepisce subito questa rinomina: {{columns}} colonna/e in {{projects}}.",
       "rename_impact_keeping": "Mantiene il nome «{{name}}»: {{columns}} colonna/e in {{projects}}. Queste colonne non sono collegate a questo stato della Libreria stati attività, quindi quei progetti continueranno a riportare il nome precedente finché non rinomini la colonna lì.",
       "rename_impact_more": "e altre {{remaining}}",
-      "rename_impact_none": "Questo stato non è ancora usato come colonna in nessun progetto."
+      "rename_impact_none": "Questo stato non è ancora usato come colonna in nessun progetto.",
+      "unnamed": "Stato senza nome",
+      "icon_categories": {
+        "Status": "Stato",
+        "Progress": "Avanzamento",
+        "Tasks": "Attività",
+        "Time": "Tempo",
+        "Markers": "Marcatori",
+        "Alerts": "Avvisi",
+        "Actions": "Azioni"
+      }
     }
   },
   "templates": {
@@ -1079,7 +1111,12 @@
       "replace_failed": "Impossibile sostituire la colonna di stato",
       "repair_status_columns": "Ripara colonne di stato",
       "unresolved_apply_guard": "Le colonne di stato devono essere riparate ({{count}})",
-      "pending_row_hint": "Completa la colonna di stato vuota prima di aggiungerne un’altra."
+      "pending_row_hint": "Completa la colonna di stato vuota prima di aggiungerne un’altra.",
+      "add_failed": "Impossibile aggiungere la colonna di stato",
+      "remove_failed": "Impossibile rimuovere la colonna di stato",
+      "reorder_failed": "Impossibile riordinare le colonne di stato",
+      "copy_failed": "Impossibile copiare le impostazioni predefinite del modello",
+      "revert_failed": "Impossibile ripristinare gli stati della fase"
     },
     "list": {
       "title": "Modelli di progetto",
@@ -1306,7 +1343,8 @@
       "additionalAgentsLabel": "Agenti aggiuntivi",
       "additionalAgentsHelp": "Altri membri del team da assegnare a questa attività",
       "assignedWhenApplied": "Questo utente verrà assegnato quando il modello sarà applicato",
-      "dependenciesLabel": "Dipendenze"
+      "dependenciesLabel": "Dipendenze",
+      "newDependency": "Nuova"
     },
     "wizard": {
       "next": "Avanti",
@@ -1403,7 +1441,9 @@
         "estimatedHours": "Ore stimate",
         "taskDetailsByPhase": "Dettagli attività per fase",
         "readyToCreate": "Pronto per la creazione",
-        "readyDescription": "Una volta creato questo modello, potrai usarlo per avviare rapidamente nuovi progetti con questa struttura. Clicca su \"{{action}}\" per terminare."
+        "readyDescription": "Una volta creato questo modello, potrai usarlo per avviare rapidamente nuovi progetti con questa struttura. Clicca su \"{{action}}\" per terminare.",
+        "itemCount_one": "{{count}} elemento",
+        "itemCount_other": "{{count}} elementi"
       },
       "clientPortal": {
         "title": "Visibilità portale cliente",
@@ -1472,7 +1512,8 @@
     "onHold": "In attesa",
     "cancelled": "Annullato",
     "active": "Attivo",
-    "inactive": "Inattivo"
+    "inactive": "Inattivo",
+    "planning": "Pianificazione"
   },
   "messages": {
     "noProjects": "Nessun progetto trovato",
@@ -1548,7 +1589,13 @@
     "loading": "Caricamento...",
     "empty": "Nessun commento ancora. Sii il primo a commentare!",
     "loadError": "Impossibile caricare i commenti.",
-    "retry": "Riprova"
+    "retry": "Riprova",
+    "audiences": {
+      "requester": "Richiedente e IT",
+      "shared_it": "Condiviso con i team IT",
+      "organization_private": "Solo la nostra organizzazione"
+    },
+    "deletedPlaceholder": "[eliminato]"
   },
   "clientPortal": {
     "clientsWillSee": "I clienti vedranno:",
@@ -1616,7 +1663,8 @@
     "nameRequired": "Il nome dello stato è obbligatorio",
     "duplicateName": "Esiste già uno stato con questo nome",
     "createdSuccess": "Stato \"{{name}}\" creato con successo",
-    "createFailed": "Impossibile creare lo stato"
+    "createFailed": "Impossibile creare lo stato",
+    "clickToChangeColor": "Fai clic per cambiare colore"
   },
   "dependencies": {
     "dependsOn": "Dipende da",
@@ -2071,7 +2119,10 @@
     "notConfigured": "La ricerca intelligente non è configurata su questo server",
     "failedCount": "{{count}} progetti non sono stati valutati",
     "unscored": "Non valutati",
-    "addOnRequired": "La ricerca intelligente richiede il componente aggiuntivo Assistente IA"
+    "addOnRequired": "La ricerca intelligente richiede il componente aggiuntivo Assistente IA",
+    "failed": "Ricerca intelligente non riuscita",
+    "endedEarly": "La ricerca è terminata prima che tutto fosse valutato",
+    "interrupted": "La connessione si è chiusa prima della fine della ricerca"
   },
   "dependencyGuard": {
     "blockedTitle": "Questa attività è bloccata",
@@ -2279,5 +2330,11 @@
         "inventoryStock": "Hai bisogno dell'accesso all'inventario per vedere i livelli di stock."
       }
     }
-  }
+  },
+  "allOpenProjects": "Tutti i progetti aperti",
+  "allClosedProjects": "Tutti i progetti chiusi",
+  "taskList": {
+    "clickToEdit": "Fai clic per modificare"
+  },
+  "taskCompletionHelp": "Mostra la percentuale di attività completate nell'intero progetto"
 }

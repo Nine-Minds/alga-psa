@@ -26,9 +26,11 @@ import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { estimateExportMemory } from '@alga-psa/jobs/lib/migrations/exportMemory';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
-import { BILLING_DETAIL_OF, uncarriedBillingColumns, UNCARRIED_DETAILS, UNCARRIED_PARENT_SCOPED_TABLES } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
+import { BILLING_DETAIL_OF, uncarriedBillingColumns, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
+import { tenantDb } from '@alga-psa/db';
+import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 
 beforeAll(async () => {
@@ -194,7 +196,8 @@ describe('billing details of a full transfer', () => {
     expect(job.state, job.error).toBe('completed');
     for (const entity of AMP_BILLING_TABLES) {
       const { table } = WORKSPACE_MAPPING[entity];
-      expect(await own(table), table).toHaveLength((await db(table).where({ tenant: source })).length);
+      const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), table);
+      expect(await rowsOf(target), table).toHaveLength((await rowsOf(source)).length);
     }
     expect(await own('user_type_rates').first()).toMatchObject({ user_type: 'internal', rate: '125.50' });
 
@@ -478,14 +481,18 @@ describe('billing details of a full transfer', () => {
     const add = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
     // What is added, how it is removed, and the area the declaration names when it is a whole table.
     const unsupported: Array<[string, () => Promise<unknown>, () => Promise<unknown>, string?]> = [
-      ['discounts', () => add('discounts', { discount_id: randomUUID(), discount_name: 'Loyalty', discount_type: 'percentage', value: 5, start_date: '2026-01-01', is_active: true }), () => db('discounts').where({ tenant: source }).delete(), 'discounts'],
-      // These name no tenant of their own; it is their tax rate's.
-      ['tax_holidays', () => db('tax_holidays').insert({ tax_holiday_id: randomUUID(), tax_rate_id: id.rate, start_date: '2026-11-01', end_date: '2026-11-30' }), () => db('tax_holidays').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
-      ['tax_rate_thresholds', () => db('tax_rate_thresholds').insert({ tax_rate_threshold_id: randomUUID(), tax_rate_id: id.rate, min_amount: 0, rate: 2 }), () => db('tax_rate_thresholds').where({ tax_rate_id: id.rate }).delete(), 'special_tax_rules'],
-      ['contract_assignment_unit_pricing_revisions', () => add('contract_assignment_unit_pricing_revisions', { client_contract_id: id.assignment, contract_line_id: id.line, service_id: id.service, config_id: id.config, quantity: 5, effective_period_start: '2026-11-01' }),
-        () => db('contract_assignment_unit_pricing_revisions').where({ tenant: source }).delete(), 'contract_pricing'],
+      ['contract_templates', () => add('contract_templates', { template_id: randomUUID(), template_name: 'Standard care', currency_code: 'USD' }), () => db('contract_templates').where({ tenant: source }).delete(), 'contract_templates'],
+      // Prices of a price book import that nobody finished.
+      ['price_list_drafts', async () => {
+        const book = randomUUID(), job = randomUUID();
+        await add('migration_jobs', { migration_job_id: job, owner_user_id: id.user, source_file_name: 'prices.csv' });
+        await add('catalog_price_books', { price_book_id: book, name: 'Spring list', effective_date: '2027-01-01', source_migration_job_id: job });
+        await add('catalog_price_book_staged_prices', { migration_job_id: job, price_book_id: book, price_id: randomUUID(), service_id: id.service, currency_code: 'USD', rate: 9500, effective_date: '2027-01-01' });
+      }, async () => {
+        for (const table of ['catalog_price_book_staged_prices', 'catalog_price_books', 'migration_jobs']) await db(table).where({ tenant: source }).delete();
+      }, 'price_list_drafts'],
       // A column of a record whose other fields travel.
-      ['invoice_charges', () => db('invoice_charges').where({ tenant: source, item_id: id.credit }).update({ adjustment_source_id: randomUUID() }), () => db('invoice_charges').where({ tenant: source }).update({ adjustment_source_id: null })],
+      ['client_contracts', () => db('client_contracts').where({ tenant: source }).update({ template_contract_id: randomUUID() }), () => db('client_contracts').where({ tenant: source }).update({ template_contract_id: null })],
       // An identity this build cannot place inside a document.
       ['quote_activities', () => db('quote_activities').where({ tenant: source }).update({ metadata: { shipment: randomUUID() } }), () => db('quote_activities').where({ tenant: source }).update({ metadata: {} })],
     ];
@@ -499,7 +506,7 @@ describe('billing details of a full transfer', () => {
       expect(blocking(notes)).toEqual([`FINANCIAL_HISTORY_UNSUPPORTED:${named ?? entity}`]);
       // The records of a carried type arrive, so the declaration names what does not.
       const gap = exportRestoreVerdict({ formats: ['amp'], rowCounts: {}, exclusions: notes }).reasons.find(reason => reason.category === 'money');
-      expect(gap?.fields, entity).toBe(named ? undefined : { invoice_charges: 'adjustment_source', quote_activities: 'record_links' }[entity]);
+      expect(gap?.fields, entity).toBe(named ? undefined : { client_contracts: 'contract_template', quote_activities: 'record_links' }[entity]);
       const target = randomUUID(), refused = await preflightWorkspaceTransfer(db, path, target);
       expect(refused.issues.map(issue => issue.code), entity).toEqual(['TRANSFER_EXCLUSIONS']);
       await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: target, name: 'Refused', email: 'admin@example.invalid', transfer: true, expectedDigest: refused.package.sha256 })).rejects.toThrow('TRANSFER_EXCLUSIONS');
@@ -537,13 +544,9 @@ describe('billing details of a full transfer', () => {
       uncarried.push(...uncarriedBillingColumns(entity, Object.keys(await db(table).columnInfo())).map(column => `${table}.${column}`));
     }
     expect(uncarried.sort()).toEqual([
-      'client_contracts.template_contract_id', 'credit_tracking.refund_origin_leg_id',
-      'hour_blocks.issuance_id', 'hour_blocks.replenishment_bucket_usage_id',
-      'invoice_charge_details.effective_pricing', 'invoice_charges.adjustment_source_id',
-      'invoices.custom_fields', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
+      'client_contracts.template_contract_id', 'credit_tracking.refund_origin_leg_id', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
     ]);
     expect(uncarried.filter(column => !Object.hasOwn(BILLING_DETAIL_OF, column.split('.')[1])), 'details an admin cannot be told by name').toEqual([]);
-    for (const table of Object.keys(UNCARRIED_PARENT_SCOPED_TABLES)) expect(await db.schema.hasTable(table), table).toBe(true);
   });
 
   // Declarations are only as good as the column names in them.

@@ -78,7 +78,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Change password</CardTitle>
+        <CardTitle>{t('profile.changePassword.title', { defaultValue: 'Change password' })}</CardTitle>
       </CardHeader>
       <CardContent>
         {needsPasswordReset && (
@@ -86,7 +86,9 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
         )}
         <form onSubmit={handleChangePassword} className="space-y-4">
           <div>
-            <Label htmlFor="client-current-password">Current password</Label>
+            <Label htmlFor="client-current-password">{t('profile.changePassword.current', {
+              defaultValue: 'Current password',
+            })}</Label>
             <div className="relative">
               <Input
                 id="client-current-password"
@@ -111,7 +113,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             </div>
           </div>
           <div>
-            <Label htmlFor="client-new-password">New password</Label>
+            <Label htmlFor="client-new-password">{t('profile.changePassword.new', { defaultValue: 'New password' })}</Label>
             <div className="relative">
               <Input
                 id="client-new-password"
@@ -136,7 +138,9 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             </div>
           </div>
           <div>
-            <Label htmlFor="client-confirm-password">Confirm new password</Label>
+            <Label htmlFor="client-confirm-password">{t('profile.changePassword.confirm', {
+              defaultValue: 'Confirm new password',
+            })}</Label>
             <div className="relative">
               <Input
                 id="client-confirm-password"
@@ -167,7 +171,7 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             <div className="text-green-500 text-sm">{passwordSuccess}</div>
           )}
           <Button id="change-password-button" type="submit" variant="default">
-            Change password
+            {t('profile.changePassword.title', { defaultValue: 'Change password' })}
           </Button>
         </form>
       </CardContent>

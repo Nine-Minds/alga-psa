@@ -242,7 +242,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           <AlertDescription className="flex justify-between items-center">
             <span>{successMessage}</span>
             <Button id="client-tax-dismiss-success" variant="ghost" size="sm" onClick={dismissSuccess}>
-              Dismiss
+              {t('taxSettingsForm.dismiss', { defaultValue: 'Dismiss' })}
             </Button>
           </AlertDescription>
         </Alert>

@@ -67,6 +67,7 @@ export const projectTaskIndexer: EntityIndexer = {
     'PROJECT_TASK_UPDATED',
     'PROJECT_TASK_DELETED',
     'PROJECT_TASK_ASSIGNED',
+    'PROJECT_TASK_UNASSIGNED',
     'PROJECT_TASK_COMPLETED',
     'PROJECT_TASK_STATUS_CHANGED',
   ],

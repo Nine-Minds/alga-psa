@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { BASELINE_REPORT, type NamedRecords } from './types';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import { ownRows } from './ownRows';
 import './unregisteredTables';
 
 /**
@@ -89,6 +90,10 @@ export const DEPENDENT_TABLES: readonly string[] = [
   'project_staging_lines', 'staging_containers', 'staging_container_members',
   'purchase_order_lines', 'po_landed_costs', 'vendor_bill_lines', 'sales_order_lines', 'ticket_materials', 'project_materials',
   'template_sections', 'layout_blocks', 'conditional_display_rules',
+  'contract_line_buckets', 'contract_line_bucket_services', 'bucket_usage', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+  'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_assignment_unit_pricing_revisions',
+  'contract_line_unit_pricing_revision_history', 'contract_recurring_unit_adjustments', 'contract_recurring_unit_adjustment_segments',
+  'usage_period_totals', 'usage_measurement_revisions', 'contract_line_discounts', 'contract_discount_assignments', 'external_tax_imports',
 ];
 
 /** Tables a new tenant may hold rows in: what creation and onboarding write, and settings an admin makes while getting ready. */
@@ -111,6 +116,9 @@ export const SETUP_TABLES: readonly string[] = [
   // Vendors, stock locations, how products are stocked and sold as kits, and document layouts. An empty level is written with the settings.
   'vendors', 'vendor_products', 'stock_locations', 'product_inventory_settings', 'kit_components', 'stock_levels',
   'invoice_templates', 'invoice_template_assignments', 'quote_document_templates', 'quote_document_template_assignments',
+  // Discounts and rate tiers prepared before the first contract, what a tax rate was set up with, and who sees a billing profile.
+  'discounts', 'service_rate_tiers', 'tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings',
+  'billing_profile_contacts', 'client_portal_user_billing_profiles',
 ];
 
 const SAMPLE_NAMES = 5;
@@ -192,7 +200,7 @@ export async function readBaselineRows(knex: Knex, tenant: string): Promise<Tena
   const baseline: Record<string, string[]> = {};
   for (const [table, identity] of Object.entries(IDENTITIES)) {
     if (NOT_IN_BASELINE.has(table) || !await knex.schema.hasTable(table)) continue;
-    const rows: Record<string, unknown>[] = await tenantDb(knex, tenant).table(table).select([...identity]);
+    const rows: Record<string, unknown>[] = await ownRows(tenantDb(knex, tenant), table).select([...identity]);
     if (rows.length) baseline[table] = rows.map(row => identity.map(column => String(row[column])).join(':'));
   }
   return baseline;
@@ -213,6 +221,7 @@ const LISTED: ReadonlyArray<{ table: string; area: string; name: string }> = [
   { table: 'stock_locations', area: 'inventory_locations', name: 'name' },
   { table: 'invoice_templates', area: 'invoice_layouts', name: 'name' },
   { table: 'quote_document_templates', area: 'quote_layouts', name: 'name' },
+  { table: 'discounts', area: 'discounts', name: 'discount_name' },
 ];
 
 /** Ids this job restored or matched, whatever they were in the package. */

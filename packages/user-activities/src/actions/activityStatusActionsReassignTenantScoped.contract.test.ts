@@ -19,7 +19,7 @@ describe('activity reassignment tenant-scoped query contract', () => {
 
     expect(section).toContain('const tenantScopedTable = (table: string) => tenantDb(trx, ');
     expect(section).toContain('tenantScopedTable("schedule_entries")');
-    expect(section).toContain('tenantScopedTable("project_tasks")');
+    expect(section).toContain('editProjectTask(trx, tenant, ');
     // Ticket writes go through the shared writer, which scopes by tenant itself.
     expect(section).toContain('applyTicketPatch(trx');
     expect(section).toContain('tenantScopedTable("workflow_tasks")');

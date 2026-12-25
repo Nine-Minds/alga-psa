@@ -10,7 +10,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     Download,
     Trash2,
@@ -331,6 +331,7 @@ function DocumentStorageCardComponent({
     forceRefresh
 }: DocumentStorageCardProps): React.JSX.Element {
     const { t } = useTranslation('common');
+    const { formatDate, formatNumber } = useFormatters();
     const [previewContent, setPreviewContent] = useState<{
         content?: string;
         previewImage?: string;
@@ -517,7 +518,9 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to validate deletion. Please try again.',
+                message: t('documents.messages.deleteValidationFailed', {
+                  defaultValue: 'Failed to validate deletion. Please try again.',
+                }),
                 dependencies: [],
                 alternatives: []
             });
@@ -549,7 +552,7 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to delete document.',
+                message: t('documents.messages.deleteFailed', { defaultValue: 'Failed to delete document' }),
                 dependencies: [],
                 alternatives: []
             });
@@ -658,21 +661,29 @@ function DocumentStorageCardComponent({
                                 </h3>
                             </div>
                             <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                {document.created_by_full_name || (document.created_by ? `User ${document.created_by.substring(0, 8)}...` : "Unknown User")}
+                                {document.created_by_full_name || (document.created_by
+                                    ? t('documents.card.userWithId', {
+                                      id: document.created_by.substring(0, 8),
+                                      defaultValue: 'User {{id}}...',
+                                    })
+                                    : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.entered_at).toLocaleDateString()}
+                                        • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.updated_at).toLocaleDateString()}
+                                        • {formatDate(document.updated_at)}
                                     </span>
                                 )}
                             </p>
                             {document.type_name && (
                                 <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                    Type: {document.type_name}
+                                    {t('documents.card.type', {
+                                      type: document.type_name,
+                                      defaultValue: 'Type: {{type}}',
+                                    })}
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
@@ -719,7 +730,10 @@ function DocumentStorageCardComponent({
 
                         {document.file_size && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
-                                Size: {(document.file_size / 1024).toFixed(1)} KB
+                                {t('documents.card.size', {
+                                  size: formatNumber(document.file_size / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                                  defaultValue: 'Size: {{size}} KB',
+                                })}
                             </p>
                         )}
                     </div>
@@ -727,7 +741,9 @@ function DocumentStorageCardComponent({
                     {/* Preview Content */}
                     {!isInView ? (
                         <div className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded">
-                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">Loading...</span>
+                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">{t('status.loading', {
+                              defaultValue: 'Loading...',
+                            })}</span>
                         </div>
                     ) : isLoading ? (
                         <div className="mt-4 flex justify-center">

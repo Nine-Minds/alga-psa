@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "Twoja aplikacja Microsoft czeka na zatwierdzenie przez administratora Microsoft 365. Po zatwierdzeniu u Dostawców wróć tutaj, aby się zalogować.",
         "pendingConsentHint": "Twoja własna aplikacja Microsoft nadal czeka na zatwierdzenie przez administratora Microsoft 365.",
         "ownAppPrompt": "Wolisz zalogować się za pomocą własnej aplikacji Microsoft?",
-        "ownAppSetupLink": "Skonfiguruj ją u Dostawców"
+        "ownAppSetupLink": "Skonfiguruj ją u Dostawców",
+        "loadFailed": "Nie udało się wczytać opcji aplikacji Microsoft"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "Do",
       "contactEmail": "e-mail kontaktu",
       "deviceName": "nazwa urządzenia",
-      "ambiguous": "{{target}} pasuje do {{count}} klientów — nie przypisano"
+      "ambiguous": "{{target}} pasuje do {{count}} klientów — nie przypisano",
+      "subjectPlaceholder": "Alert krytyczny (Acme Corp) - Wykrycie EDR"
     }
   },
   "errors": {

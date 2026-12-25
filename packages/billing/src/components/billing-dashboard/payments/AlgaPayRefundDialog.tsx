@@ -261,7 +261,11 @@ export function AlgaPayRefundDialog({
               onValueChange={handleSelectPayment}
               options={eligiblePayments.map((p) => ({
                 value: p.paymentId,
-                label: `${p.paymentId} — ${formatMinorAmount(p.remainingRefundableMinor, p.currencyCode, locale)} remaining`,
+                label: t('payments.refund.paymentOption', {
+                  paymentId: p.paymentId,
+                  amount: formatMinorAmount(p.remainingRefundableMinor, p.currencyCode, locale),
+                  defaultValue: '{{paymentId}} — {{amount}} remaining',
+                }),
               }))}
             />
           ) : null}

@@ -58,7 +58,7 @@ export function CoManagedLocalTicketDataSourceProvider({ ticketId, readOnly = fa
     const native = nativeTicketDataSource.comments;
     const viaWriter = (audience: unknown, parent?: string | null) =>
       !!session && (audience === 'shared_it' || (!!parent && session.audienceOf(parent) === 'shared_it'));
-    const failure = (error: unknown) => ({ actionError: error instanceof Error ? error.message : 'Failed to add comment' }) as never;
+    const failure = (error: unknown) => ({ actionError: error instanceof Error ? error.message : t('messages.addCommentFailed', { defaultValue: 'Failed to add comment' }) }) as never;
     // A `shared_it` message is written to the shared thread, so nothing the native comment
     // seam carries alongside the comment travels with it — including a paired status change
     // (`statusAfterPosting`). The composer keeps the two apart: picking a status narrows the

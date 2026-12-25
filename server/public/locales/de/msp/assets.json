@@ -254,13 +254,6 @@
       "agent": "Agent: {{value}}",
       "sourceId": "Quell-ID: {{value}}"
     },
-    "types": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
-    },
     "columns": {
       "select": "wählen",
       "name": "Name",
@@ -1032,13 +1025,6 @@
       "type": "Typ",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Arbeitsplatz",
-      "server": "Server",
-      "network_device": "Netzwerkgerät",
-      "mobile_device": "Mobilgerät",
-      "printer": "Drucker"
-    },
     "relationshipTypes": {
       "affected": "Betroffen",
       "related": "Verwandt"
@@ -1293,7 +1279,8 @@
       "taniumCriticality": "Tanium-Kritikalität"
     },
     "values": {
-      "never": "Nie"
+      "never": "Nie",
+      "unknown": "Unbekannt"
     },
     "empty": {
       "title": "RMM Vitalwerte",
@@ -1429,10 +1416,14 @@
       "noneScheduled": "Keine geplant"
     },
     "actions": {
-      "scheduleMaintenance": "Wartung planen"
+      "scheduleMaintenance": "Wartung planen",
+      "pause": "Wartungsplan pausieren",
+      "reactivate": "Wartungsplan reaktivieren"
     },
     "errors": {
-      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden"
+      "deleteFailed": "Der Wartungsplan konnte nicht gelöscht werden",
+      "noOpenOccurrence": "Für diesen Plan wurde kein offener Wartungstermin gefunden",
+      "completeFailed": "Wartung konnte nicht abgeschlossen werden"
     },
     "table": {
       "scheduleName": "Zeitplanname",
@@ -1567,6 +1558,11 @@
       "overdue": "{{count}} T. überfällig",
       "dueToday": "heute fällig",
       "inDays": "in {{count}} T."
+    },
+    "statuses": {
+      "completed": "Abgeschlossen",
+      "skipped": "Übersprungen",
+      "cancelled": "Abgebrochen"
     },
     "actions": {
       "cancel": "Abbrechen",
@@ -1713,7 +1709,13 @@
     "errors": {
       "performedDateRequired": "Ein Durchführungsdatum ist erforderlich.",
       "completeFailed": "Die Wartung konnte nicht abgeschlossen werden."
-    }
+    },
+    "nextDue": "Die nächste Fälligkeit verschiebt sich ab diesem Abschlussdatum auf den {{date}}.",
+    "nextDueUnavailable": "Die nächste Fälligkeit kann ab diesem Abschlussdatum nicht ermittelt werden.",
+    "complete": "Abschließen",
+    "performedDate": "Durchführungsdatum",
+    "checklist": "Checkliste",
+    "notes": "Notizen"
   },
   "relatedAssetsTab": {
     "title": "Zugehörige Assets ({{count}})",
@@ -1865,7 +1867,30 @@
     },
     "activeAlerts": "Aktive Warnungen",
     "acknowledge": "Bestätigen",
-    "createTicket": "Ticket erstellen"
+    "createTicket": "Ticket erstellen",
+    "loading": "Alarme werden geladen...",
+    "empty": "Keine aktiven Alarme",
+    "acknowledged": "Bestätigt",
+    "ticketCreated": "Ticket erstellt",
+    "severities": {
+      "critical": "Kritisch",
+      "major": "Schwerwiegend",
+      "moderate": "Mittel",
+      "minor": "Gering",
+      "none": "Keiner"
+    },
+    "activityTypes": {
+      "condition": "Zustandswarnung",
+      "deviceOffline": "Gerät offline",
+      "monitor": "Überwachungswarnung",
+      "dattoAlert": "Datto-Warnung",
+      "tacticalRmmAlert": "Tactical-RMM-Warnung",
+      "levelAlert": "Warnung von Level.io",
+      "endpointOffline": "Endpunkt offline",
+      "rebootRequired": "Neustart erforderlich",
+      "missingCriticalUpdates": "Fehlende kritische Updates",
+      "criticalVulnerabilities": "Kritische Schwachstellen"
+    }
   },
   "actions": {
     "print": "Drucken",
@@ -1965,7 +1990,8 @@
     "owner": "Eigentümer",
     "ownerMsp": "MSP",
     "physicalLocation": "Physischer Standort",
-    "inCustody": "In Verwahrung"
+    "inCustody": "In Verwahrung",
+    "diskFree": "{{free}} GB von {{total}} GB frei"
   },
   "assetTimeline": {
     "title": "Verlauf",
