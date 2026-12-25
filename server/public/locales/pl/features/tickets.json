@@ -461,6 +461,7 @@
     "removeAgentFailed": "Nie udało się usunąć pracownika",
     "saveCommentFailed": "Nie udało się zapisać zmian komentarza",
     "updateDescriptionFailed": "Nie udało się zaktualizować opisu",
+    "updateDescriptionAuthRequired": "Zaloguj się, aby zaktualizować opis",
     "prepareTimeEntryFailed": "Wystąpił błąd podczas przygotowywania wpisu czasu. Spróbuj ponownie.",
     "updateContactFailed": "Nie udało się zaktualizować kontaktu",
     "updateClientFailed": "Nie udało się zaktualizować klienta",
