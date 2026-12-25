@@ -160,6 +160,14 @@ describe('ContactsImportDialog — Tags presence from the column mapping', () =>
     expect(rows[0]).toMatchObject({ full_name: 'Jürgen Größe', email: 'j@example.com', phone_number: '+49221123', client: 'Müller GmbH', role: 'Einkauf' });
   });
 
+  it.each([
+    ['Name,Secondary Email,Email', 'Ada,old@x.com,ada@x.com'],
+    ['Name,Email Opt In,Email', 'Ada,yes,ada@x.com'],
+  ])('takes the address from the column "Email" of %s', async (header, row) => {
+    const { rows } = await importCsv(`${header}\n${row}\n`);
+    expect(rows).toEqual([expect.objectContaining({ full_name: 'Ada', email: 'ada@x.com' })]);
+  });
+
   it('does not take half a name for the name', async () => {
     render(
       <RecordsImportClientProvider client={client}>

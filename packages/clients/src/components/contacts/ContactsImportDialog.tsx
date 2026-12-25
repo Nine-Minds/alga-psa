@@ -74,8 +74,8 @@ const GERMAN_COLUMNS = {
 
 function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
   const fields = mapGermanColumns<MappableField>(headers, GERMAN_COLUMNS, (header) => {
-    // "Firmenname" and "Vorname" contain "name".
-    if (isGermanColumnName(header)) return null;
+    // Only for the loose rules: "Firmenname" contains "name", but "Email" is also how the German "E-Mail" reads.
+    const isGerman = isGermanColumnName(header);
     const headerLower = header.toLowerCase();
     let contactField: MappableField | null = null;
 
@@ -90,10 +90,10 @@ function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
     else if (headerLower.includes('primary') && headerLower.includes('email') && headerLower.includes('type')) contactField = 'primary_email_type';
     else if (headerLower.includes('email')) contactField = 'email';
     else if (headerLower.includes('phone')) contactField = 'phone_number';
-    else if (headerLower.includes('tag')) contactField = 'tags';
+    else if (!isGerman && headerLower.includes('tag')) contactField = 'tags';
     else if (headerLower.includes('role')) contactField = 'role';
     else if (headerLower.includes('note')) contactField = 'notes';
-    else if (headerLower.includes('name')) contactField = 'full_name';
+    else if (!isGerman && headerLower.includes('name')) contactField = 'full_name';
 
     return contactField;
   });
