@@ -11,13 +11,13 @@ file without a known column name was refused, and a column nobody recognized cou
 - **Countries in the clients window** can be written in German or as a code: Deutschland, Österreich, CH. Only English names worked before.
 - **Amounts.** The step shows how the first prices and costs will be read, for example `12,50 → €12.50`, and names the ones that
   will be left out and why. 12.50 never becomes 0.125 or 1,250.00.
-- **Products without a price** are saved without one and show "—". They used to get a price of 0. This covers an empty price, an
-  amount that could not be read, and products from AlgaPSA packages, ConnectWise, HaloPSA and Snipe-IT. A price of 0 stays 0.
+- **Products without a price** in a spreadsheet are saved without one and show "—". They used to get a price of 0. This covers an
+  empty price and an amount that could not be read. A price of 0 stays 0.
 - **How the file was read** (text encoding, separator, decimal mark) is shown, but cannot be changed.
 - **Large files.** Files over 64 MB skip the step. Their columns are matched by name, and a notice says so.
 
 If an import is tried again, it uses the same choices. AlgaPSA packages and imports from ConnectWise, HaloPSA, MSP Manager and
-Snipe-IT get no new step. Only their products without a price are saved differently, as described above.
+Snipe-IT work as before.
 
 **What was not done**
 
@@ -38,8 +38,8 @@ Snipe-IT get no new step. Only their products without a price are saved differen
 2. **Locations and Ticket comments** in Settings cannot be imported from a single spreadsheet, and never could: each row must link to a
    client or ticket by its ID inside the same package, and one spreadsheet holds only one type of record. The step now warns about it.
    Either remove the two from the list, or look the client or ticket up by its name or number.
-3. **Products without a price from packages and other systems.** They now have no price too, so billing their usage asks for a price
-   instead of charging 0. Products imported earlier keep their 0. Is the same rule for every source right?
+3. **Products without a price from packages and other systems** still get a price of 0, so their usage is billed at 0. A product
+   without a price from a spreadsheet makes billing ask for one. Should the other sources follow the same rule?
 
 ## What changed
 
@@ -59,8 +59,11 @@ Snipe-IT get no new step. Only their products without a price are saved differen
 - **Storage.** `migration_jobs.column_mapping` is a new nullable `jsonb` column. `POST /api/migrations/jobs` accepts `columnMapping` for
   a single spreadsheet, checks every field and the required ones, and answers `AMP_SPREADSHEET_MAPPING_INVALID` otherwise. Each attempt
   to convert the file reads the mapping from the job. Without one, the column names decide, as before.
-- **No price.** `ProductMigrationApplier` passes the existing `unpriced` option of `createProductCore` when the record has no
-  `price_minor`, so `service_catalog.default_rate` stays NULL. Price book jobs are unchanged: the book supplies the price there.
+- **No price.** For a package made from a spreadsheet (`source_system` `csv-upload`), `ProductMigrationApplier` passes the existing
+  `unpriced` option of `createProductCore` when the record has no `price_minor`, so `service_catalog.default_rate` stays NULL. Every
+  other source still stores 0, and in a price book job the book supplies the price. This is the one change in
+  `packages/jobs/src/lib/migrations` that goes beyond storing and passing the mapping: without it, an amount the step calls "not
+  imported" was saved as 0.00.
 - **Dates.** A warranty end such as `31.12.2026` used to refuse the whole file. It is now read like the purchase date. Real Excel
   date cells, typed or computed by a formula, now fill both fields; they used to be left out. A date computed by a formula in any other
   column is now kept as a plain UTC date too, not as text in the server's time zone. `scheduled_at` and `published_at` are read like

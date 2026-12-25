@@ -517,9 +517,9 @@ function legacySampleRows(): AmpPackageRows {
   return rows;
 }
 
-function buildPackage(name: string, rows: AmpPackageRows = legacySampleRows()): string {
+function buildPackage(name: string, rows: AmpPackageRows = legacySampleRows(), sourceSystem?: string): string {
   const packagePath = path.join(packageDir, `${name}-${uuidv4().slice(0, 8)}.amp`);
-  buildSamplePackage(packagePath, {}, rows);
+  buildSamplePackage(packagePath, sourceSystem ? { source_system: sourceSystem } : {}, rows);
   return packagePath;
 }
 
@@ -1833,21 +1833,24 @@ describe('AMP migration pipeline integration', () => {
       return created.serviceId;
     }
 
-    async function stageProducts(fixture: Fixture, rows: AmpPackageRows, serviceTypeId: string | null) {
+    async function stageProducts(fixture: Fixture, rows: AmpPackageRows, serviceTypeId: string | null, sourceSystem?: string) {
       const migrationJobId = await createJob(fixture);
-      const staging = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, buildPackage('products', rows));
+      const staging = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, buildPackage('products', rows, sourceSystem));
       expect(staging.rejected).toBe(false);
       await configureJob(fixture, migrationJobId, serviceTypeId ? { products: { serviceTypeId } } : {});
       return migrationJobId;
     }
 
-    it('saves a product without a price as unpriced and a price of 0 as 0', async () => {
+    it.each([
+      ['csv-upload', { rate: null, prices: [] }],
+      ['snipe-it', { rate: '0', prices: [] }],
+    ])('saves a product without a price from %s as %o and a price of 0 as 0', async (sourceSystem, withoutPrice) => {
       const fixture = await createFixture();
       const serviceTypeId = await productFixture(fixture, 'EUR');
       const product = (id: string, price?: number) => ({
         package_record_id: id, source_record_id: `src-${id}`, external_identifier_namespace: NS, name: id, sku: id, price_minor: price,
       });
-      const migrationJobId = await stageProducts(fixture, { products: [product('NO-PRICE'), product('FREE', 0)] }, serviceTypeId);
+      const migrationJobId = await stageProducts(fixture, { products: [product('NO-PRICE'), product('FREE', 0)] }, serviceTypeId, sourceSystem);
       expect(await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId))
         .toMatchObject({ created: 2, failed: 0 });
       const saved = async (sku: string) => {
@@ -1855,7 +1858,7 @@ describe('AMP migration pipeline integration', () => {
         const prices = await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: row.service_id });
         return { rate: row.default_rate, prices: prices.map((price: any) => Number(price.rate)) };
       };
-      expect(await saved('NO-PRICE')).toEqual({ rate: null, prices: [] });
+      expect(await saved('NO-PRICE')).toEqual(withoutPrice);
       expect(await saved('FREE')).toEqual({ rate: '0', prices: [0] });
     }, HOOK_TIMEOUT);
 
