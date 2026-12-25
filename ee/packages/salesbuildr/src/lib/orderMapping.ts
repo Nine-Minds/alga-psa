@@ -95,6 +95,8 @@ export interface OrderReferences {
   serviceIds: ReadonlyMap<string, string>;
 }
 
+type BillingFrequency = 'weekly' | 'monthly' | 'quarterly' | 'semi-annually' | 'annually';
+
 interface OrderLine {
   service_id?: string;
   product?: { name: string; sku?: string; mpn?: string; manufacturer?: string };
@@ -104,7 +106,7 @@ interface OrderLine {
   unit_price: number;
   cost?: number;
   is_recurring: boolean;
-  billing_frequency?: 'monthly' | 'annually';
+  billing_frequency?: BillingFrequency;
 }
 
 /** Structurally the engine's `OrderedQuoteImportInput`, which this package does not import. */
@@ -137,9 +139,13 @@ export interface OrderLineSource {
   product: Named | null;
 }
 
-const FREQUENCY: Record<string, { is_recurring: false } | { is_recurring: true; billing_frequency: 'monthly' | 'annually' }> = {
+/** Salesbuildr's terms the import has a billing frequency for. Not here: several years, `trial` and `activation`. */
+const FREQUENCY: Record<string, { is_recurring: false } | { is_recurring: true; billing_frequency: BillingFrequency }> = {
   'one-time': { is_recurring: false },
+  week: { is_recurring: true, billing_frequency: 'weekly' },
   month: { is_recurring: true, billing_frequency: 'monthly' },
+  quarter: { is_recurring: true, billing_frequency: 'quarterly' },
+  '6-month': { is_recurring: true, billing_frequency: 'semi-annually' },
   year: { is_recurring: true, billing_frequency: 'annually' },
 };
 

@@ -5432,7 +5432,7 @@
           "unknown_product": "Um produto não está vinculado. Vincule-o no mapeamento abaixo ou permita novos produtos e tente novamente.",
           "fractional_quantity": "Uma quantidade não é um número inteiro.",
           "invalid_price": "Um preço está ausente ou não pode ser lido.",
-          "unknown_term": "O AlgaPSA não tem este prazo de faturamento.",
+          "unknown_term": "A importação de pedidos não aceita este prazo de faturamento.",
           "recurring_free_text": "Uma linha recorrente não tem produto. Atribua um produto a ela no Salesbuildr e tente novamente.",
           "no_lines": "A cotação não tem linhas.",
           "no_acting_user": "O usuário que ativou a importação de pedidos não pode mais criar registros. Salve as configurações para assumir a importação e tente novamente.",

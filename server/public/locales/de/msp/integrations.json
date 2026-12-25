@@ -5432,7 +5432,7 @@
           "unknown_product": "Ein Produkt ist nicht verknüpft. Verknüpfen Sie es unten in der Zuordnung oder erlauben Sie neue Produkte und versuchen Sie es erneut.",
           "fractional_quantity": "Eine Menge ist keine ganze Zahl.",
           "invalid_price": "Ein Preis fehlt oder ist nicht lesbar.",
-          "unknown_term": "AlgaPSA kennt diese Abrechnungsdauer nicht.",
+          "unknown_term": "Der Import unterstützt diese Abrechnungsdauer nicht.",
           "recurring_free_text": "Eine wiederkehrende Position hat kein Produkt. Geben Sie ihr in Salesbuildr ein Produkt und versuchen Sie es erneut.",
           "no_lines": "Das Angebot hat keine Positionen.",
           "no_acting_user": "Der Benutzer, der den Import aktiviert hat, kann keine Datensätze mehr erstellen. Speichern Sie die Einstellungen, um ihn zu übernehmen, und versuchen Sie es erneut.",

@@ -5432,7 +5432,7 @@
           "unknown_product": "Un produit n’est pas lié. Liez-le dans l’association ci-dessous ou autorisez les nouveaux produits, puis réessayez.",
           "fractional_quantity": "Une quantité n’est pas un nombre entier.",
           "invalid_price": "Un prix manque ou est illisible.",
-          "unknown_term": "AlgaPSA ne propose pas cette durée de facturation.",
+          "unknown_term": "L’importation des commandes ne prend pas en charge cette durée de facturation.",
           "recurring_free_text": "Une ligne récurrente n’a pas de produit. Attribuez-lui un produit dans Salesbuildr, puis réessayez.",
           "no_lines": "Le devis n’a aucune ligne.",
           "no_acting_user": "L’utilisateur qui a activé l’importation des commandes ne peut plus créer d’enregistrements. Enregistrez les paramètres pour prendre le relais, puis réessayez.",

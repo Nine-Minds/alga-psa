@@ -68,6 +68,11 @@ describe('an ordered quote', () => {
     expect(sources.map(({ name, product }) => [name, product?.id ?? null])).toEqual([['Care', 'p1'], ['Care', null], ['Licence', 'p1'], ['Labour', null]]);
   });
 
+  it.each([['week', 'weekly'], ['month', 'monthly'], ['quarter', 'quarterly'], ['6-month', 'semi-annually'], ['year', 'annually']])('bills a line per %s %s', (term, billing_frequency) => {
+    const { order, warnings } = map({ items: [item({ term })] });
+    expect([warnings, order.lines]).toMatchObject([[], [{ is_recurring: true, billing_frequency }]]);
+  });
+
   it('describes an unlinked product by its part number, and by name only when products may be created', () => {
     const refs = { serviceIds: new Map() };
     expect(map({}, {}, refs).order.lines[0]).toMatchObject({ product: { name: 'Dock', sku: 'D-1', manufacturer: 'Maker' } });
@@ -81,7 +86,7 @@ describe('an ordered quote', () => {
     expect(refusal(() => map({ items: [item({ quantity: 1.5 })] }))).toEqual(['fractional_quantity', 'Dock × 1.5']);
     expect(refusal(() => map({ items: [item({ price: null })] }))).toEqual(['invalid_price', 'Dock']);
     expect(refusal(() => map({ items: [item({ price: -1 })] }))).toEqual(['invalid_price', 'Dock']);
-    expect(refusal(() => map({ items: [item({ term: 'quarter' })] }))).toEqual(['unknown_term', 'Dock: quarter']);
+    for (const term of ['3-year', 'trial', 'activation']) expect(refusal(() => map({ items: [item({ term })] }))).toEqual(['unknown_term', `Dock: ${term}`]);
     expect(refusal(() => map({ items: [item({ term: 'month', product: null })] }))).toEqual(['recurring_free_text', 'Dock']);
     expect(refusal(() => map({ items: [] }))).toEqual(['no_lines', null]);
   });

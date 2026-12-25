@@ -5432,7 +5432,7 @@
           "unknown_product": "’n Produk is nie gekoppel nie. Koppel dit in die kartering hieronder of laat nuwe produkte toe, en probeer weer.",
           "fractional_quantity": "’n Hoeveelheid is nie ’n heelgetal nie.",
           "invalid_price": "’n Prys ontbreek of kan nie gelees word nie.",
-          "unknown_term": "AlgaPSA het nie hierdie faktureringstermyn nie.",
+          "unknown_term": "Die bestellinginvoer ondersteun nie hierdie faktureringstermyn nie.",
           "recurring_free_text": "’n Herhalende lyn het geen produk nie. Gee dit ’n produk in Salesbuildr en probeer weer.",
           "no_lines": "Die kwotasie het geen lyne nie.",
           "no_acting_user": "Die gebruiker wat die invoer van bestellings aangeskakel het, kan nie meer rekords skep nie. Stoor die instellings om oor te neem en probeer weer.",

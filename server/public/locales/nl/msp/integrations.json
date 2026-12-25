@@ -5432,7 +5432,7 @@
           "unknown_product": "Een product is niet gekoppeld. Koppel het hieronder bij de recordkoppeling of sta nieuwe producten toe en probeer het opnieuw.",
           "fractional_quantity": "Een aantal is geen geheel getal.",
           "invalid_price": "Een prijs ontbreekt of is niet leesbaar.",
-          "unknown_term": "AlgaPSA kent deze factureringstermijn niet.",
+          "unknown_term": "Het importeren van bestellingen ondersteunt deze factureringstermijn niet.",
           "recurring_free_text": "Een terugkerende regel heeft geen product. Geef de regel een product in Salesbuildr en probeer het opnieuw.",
           "no_lines": "De offerte heeft geen regels.",
           "no_acting_user": "De gebruiker die het importeren van bestellingen heeft ingeschakeld, kan geen records meer aanmaken. Sla de instellingen op om het over te nemen en probeer het opnieuw.",

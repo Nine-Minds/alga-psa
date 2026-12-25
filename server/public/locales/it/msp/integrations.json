@@ -5432,7 +5432,7 @@
           "unknown_product": "Un prodotto non è collegato. Collegalo nell’associazione qui sotto o consenti nuovi prodotti, poi riprova.",
           "fractional_quantity": "Una quantità non è un numero intero.",
           "invalid_price": "Un prezzo manca o non è leggibile.",
-          "unknown_term": "AlgaPSA non prevede questo periodo di fatturazione.",
+          "unknown_term": "L’importazione degli ordini non supporta questo periodo di fatturazione.",
           "recurring_free_text": "Una riga ricorrente non ha un prodotto. Assegnale un prodotto in Salesbuildr, poi riprova.",
           "no_lines": "Il preventivo non ha righe.",
           "no_acting_user": "L’utente che ha attivato l’importazione degli ordini non può più creare record. Salva le impostazioni per subentrare, poi riprova.",

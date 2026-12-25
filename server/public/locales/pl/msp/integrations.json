@@ -5454,7 +5454,7 @@
           "unknown_product": "Produkt nie jest powiązany. Powiąż go w mapowaniu poniżej lub zezwól na nowe produkty i ponów próbę.",
           "fractional_quantity": "Ilość nie jest liczbą całkowitą.",
           "invalid_price": "Brakuje ceny lub nie można jej odczytać.",
-          "unknown_term": "AlgaPSA nie obsługuje tego okresu rozliczeniowego.",
+          "unknown_term": "Import zamówień nie obsługuje tego okresu rozliczeniowego.",
           "recurring_free_text": "Pozycja cykliczna nie ma produktu. Przypisz jej produkt w Salesbuildr i ponów próbę.",
           "no_lines": "Oferta nie ma pozycji.",
           "no_acting_user": "Użytkownik, który włączył import zamówień, nie może już tworzyć rekordów. Zapisz ustawienia, aby przejąć tę rolę, i ponów próbę.",

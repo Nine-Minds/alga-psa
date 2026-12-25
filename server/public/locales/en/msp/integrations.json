@@ -5432,7 +5432,7 @@
           "unknown_product": "A product is not linked. Link it in the mapping below, or allow new products, then retry.",
           "fractional_quantity": "A quantity is not a whole number.",
           "invalid_price": "A price is missing or cannot be read.",
-          "unknown_term": "AlgaPSA does not have this billing term.",
+          "unknown_term": "The order import does not support this billing term.",
           "recurring_free_text": "A recurring line has no product. Give it a product in Salesbuildr, then retry.",
           "no_lines": "The quote has no lines.",
           "no_acting_user": "The user who turned on order import can no longer create records. Save the settings to take over, then retry.",

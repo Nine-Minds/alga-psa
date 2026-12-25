@@ -5432,7 +5432,7 @@
           "unknown_product": "En produkt är inte länkad. Länka den i mappningen nedan eller tillåt nya produkter och försök igen.",
           "fractional_quantity": "Ett antal är inte ett heltal.",
           "invalid_price": "Ett pris saknas eller kan inte läsas.",
-          "unknown_term": "AlgaPSA har inte den här faktureringsperioden.",
+          "unknown_term": "Importen av beställningar stöder inte den här faktureringsperioden.",
           "recurring_free_text": "En återkommande rad saknar produkt. Ge den en produkt i Salesbuildr och försök igen.",
           "no_lines": "Offerten har inga rader.",
           "no_acting_user": "Användaren som aktiverade importen av beställningar kan inte längre skapa poster. Spara inställningarna för att ta över och försök igen.",

@@ -13,7 +13,7 @@ const REASONS: Partial<Record<SalesbuildrOrderCode, string>> = {
   unknown_product: 'A product is not linked to an AlgaPSA product.',
   fractional_quantity: 'A line has a quantity that is not a whole number.',
   invalid_price: 'A line has no usable price.',
-  unknown_term: 'A line has a billing term AlgaPSA does not know.',
+  unknown_term: 'A line has a billing term that the order import does not support.',
   recurring_free_text: 'A recurring line is not a product from the catalog.',
   no_lines: 'The quote has no lines.',
   ambiguous_product: 'A product fits more than one AlgaPSA product.',
