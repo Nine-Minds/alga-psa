@@ -34,7 +34,7 @@ for everything else. The attribute works on `<html>` and on any element inside i
 | Surface | Set |
 |---|---|
 | Ticket list, ticket page, client list, billing settings | `compact` |
-| Top bar of the MSP app, side menu of the MSP app and of the client portal | `compact` |
+| Top bar of the MSP app, side menu of the MSP app (with the panel that opens beside the collapsed menu) and of the client portal | `compact` |
 | Other MSP pages, until their own gaps are reworked | `comfortable` |
 | Client portal pages and top bar, sign-in, quote, payment, survey and share pages, Teams | `comfortable` |
 | Dialogs and drawers | `comfortable`, unless the content is reworked: `<Dialog density="compact">` |

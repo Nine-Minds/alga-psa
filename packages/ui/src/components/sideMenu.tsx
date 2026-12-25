@@ -9,7 +9,10 @@ import type { UiDensity } from '../lib/uiDensity';
  * This is a .tsx file because Tailwind only scans .tsx in this package.
  */
 
-/** Goes on the panel: both menus read the compact steps, whatever set the page has. */
+/**
+ * Goes on the panel and on every popover that lists entries: a portal renders outside the
+ * panel. Both menus read the compact steps, whatever set the page has.
+ */
 export const SIDE_MENU_DENSITY: UiDensity = 'compact';
 
 const entryBox = (open: boolean) =>

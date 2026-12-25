@@ -39,6 +39,12 @@ describe('side menu measures', () => {
     },
   );
 
+  it('keeps the set of the menu in the flyout, which a portal renders outside the menu', () => {
+    const source = fs.readFileSync(path.join(root, 'server/src/components/layout/SidebarCollapsedFlyout.tsx'), 'utf8');
+    const panel = source.slice(source.indexOf('<Popover.Content'), source.indexOf('<ul className={sideMenu.list}>'));
+    expect(panel).toContain('data-ui-density={SIDE_MENU_DENSITY}');
+  });
+
   it.each([true, false])('gives a loading row the box of a real entry (open: %s)', (open) => {
     const { container } = render(<SideMenuSkeleton open={open} count={2} />);
     const rows = [...container.querySelectorAll('li')];
