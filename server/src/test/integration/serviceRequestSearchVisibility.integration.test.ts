@@ -72,6 +72,9 @@ type Marker = typeof markers[number];
 const contactRows: Marker[] = ['viewer', 'direct', 'indirect'];
 const groupRows: Marker[] = [...contactRows, 'same'];
 const companyRows: Marker[] = [...groupRows, 'different', 'unattributed'];
+const policyFieldPaths = (field: string) => [
+  field, `fields.service_request_submission.${field}`, `service_request_submissions.${field}`,
+];
 
 async function seed() {
   const tenant = await createTenant(trx, 'Service request visibility review');
@@ -449,7 +452,7 @@ describe('service-request visibility across search and portal reads', () => {
       expect(row).toHaveProperty('submission_id', ids.viewer);
       expect(row).not.toHaveProperty('submitted_at');
     }
-    const createdEvent = (await detail())?.audit_events.find(event => event.operation === 'service_request_submission_created');
+    const createdEvent = (await detail())?.audit_events?.find(event => event.operation === 'service_request_submission_created');
     expect(createdEvent).toBeDefined();
     expect(createdEvent).not.toHaveProperty('timestamp');
     const catalog = await renderCatalog();
@@ -463,30 +466,154 @@ describe('service-request visibility across search and portal reads', () => {
   });
 
   it.each([
-    ...['contactName', 'contact_name'].flatMap(field => [
-      field, `fields.service_request_submission.${field}`, `service_request_submissions.${field}`,
-    ]),
-    'contact_id', 'contactId', 'requester_user_id', 'submitted_by_user_id',
+    ...[
+      'contactName', 'contact_name',
+      'requester_user_id', 'requesterUserId', 'submitted_by_user_id', 'submittedByUserId',
+    ].flatMap(policyFieldPaths),
+    'contact_id', 'contactId',
   ])('hides the audit actor when %s is restricted', async (field) => {
     const fixture = await seed();
-    const { ids, table } = fixture;
-    const actor = 'Distinct Audit Actor';
+    const { ids, table, internal } = fixture;
     await table('users').where({ user_id: viewer.user_id }).update({
-      first_name: 'Distinct', last_name: 'Audit Actor',
+      first_name: 'Distinct', last_name: 'Requester Actor',
     });
-    const readDetail = () => getMyServiceRequestSubmissionDetailAction(ids.viewer);
-    const renderDetail = async () => renderToStaticMarkup(
-      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.viewer }) }),
-    );
-    const event = { operation: 'service_request_submission_created' };
-    expect((await readDetail())?.audit_events).toContainEqual(expect.objectContaining({ ...event, actor_name: actor }));
-    expect(await renderDetail()).toContain(actor);
+    await table('users').where({ user_id: internal.user_id }).update({
+      first_name: 'Distinct', last_name: 'Submitting Actor',
+    });
+    const readHistory = async (submissionId: string) => {
+      const detail = await getMyServiceRequestSubmissionDetailAction(submissionId);
+      return {
+        detail,
+        html: renderToStaticMarkup(await MyRequestDetailPage({ params: Promise.resolve({ submissionId }) })),
+      };
+    };
+    const submissions = [
+      { id: ids.viewer, actor: 'Distinct Requester Actor', outcome: 'Request processing failed' },
+      { id: ids.direct, actor: 'Distinct Submitting Actor', outcome: 'Request cancelled' },
+    ];
+    const readable = [];
+    for (const { id, actor, outcome } of submissions) {
+      const { detail, html } = await readHistory(id);
+      expect(detail?.audit_events).toHaveLength(2);
+      expect(detail?.audit_events).toContainEqual(expect.objectContaining({
+        operation: 'service_request_submission_created', actor_name: actor, timestamp: expect.any(Date),
+      }));
+      expect(html).toContain(actor);
+      expect(html).toContain(outcome);
+      readable.push({ id, actor, outcome, events: detail?.audit_events });
+    }
 
     await publishPolicy(fixture, viewer, 'selected_clients', [field]);
-    const restricted = await readDetail();
-    expect(restricted?.audit_events).toContainEqual(expect.objectContaining({ ...event, actor_name: null }));
-    expect(JSON.stringify(restricted)).not.toContain(actor);
-    expect(await renderDetail()).not.toContain(actor);
+    for (const { id, actor, outcome, events } of readable) {
+      const { detail, html } = await readHistory(id);
+      expect.soft(detail?.audit_events).toEqual(events?.map(event => ({ ...event, actor_name: null })));
+      expect.soft(JSON.stringify(detail)).not.toContain(actor);
+      expect.soft(html).not.toContain(actor);
+      expect(html).toContain('Request submitted');
+      expect(html).toContain(outcome);
+    }
+  });
+
+  it.each(['ticket_number', 'ticketNumber'].flatMap(policyFieldPaths))(
+    'hides the ticket number across portal surfaces when %s is restricted',
+    async (field) => {
+      const fixture = await seed();
+      const { tenant, client, ids, names, table } = fixture;
+      const ticketId = randomUUID();
+      const ticketNumber = 'SR3687-REDACTION-TEST';
+      const ticketHref = `/client-portal/tickets/${ticketId}`;
+      await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: ticketNumber, title: 'Linked request', client_id: client });
+      await table('service_request_submissions').where({ submission_id: ids.direct }).update({ created_ticket_id: ticketId });
+
+      const readPortal = async () => {
+        const catalog = await readMyCatalogSubmissions(2, ids.direct);
+        expect(catalog.successMessage).toBe('Confirmation for direct');
+        return [
+          await getMyServiceRequestSubmissionDetailAction(ids.direct),
+          (await listMyServiceRequestSubmissionsAction()).find(row => row.submission_id === ids.direct),
+          (await listMyRecentServiceRequestsAction(2)).find(row => row.submission_id === ids.direct),
+          catalog.recentSubmissions.find(row => row.submission_id === ids.direct),
+        ] as const;
+      };
+      const renderPortal = async () => {
+        const detail = renderToStaticMarkup(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: ids.direct }) }));
+        const list = renderToStaticMarkup(await MyRequestsPage());
+        const catalog = renderToStaticMarkup(await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: ids.direct }) }));
+        const alert = JSDOM.fragment(catalog).querySelector('[role="alert"]');
+        expect(alert?.textContent).toContain('Confirmation for direct');
+        return {
+          html: [detail, list, catalog],
+          links: [
+            JSDOM.fragment(detail).querySelector(`a[href="${ticketHref}"]`)?.textContent,
+            JSDOM.fragment(list).querySelector(`table a[href="${ticketHref}"]`)?.textContent,
+            JSDOM.fragment(catalog).querySelector(`table a[href="${ticketHref}"]`)?.textContent,
+            alert?.querySelector(`a[href="${ticketHref}"]`)?.textContent,
+          ],
+        };
+      };
+      const readable = await readPortal();
+      for (const row of readable) expect(row).toHaveProperty('ticket_number', ticketNumber);
+      expect(readable[0]?.audit_events).toHaveLength(2);
+      expect((await renderPortal()).links).toEqual(Array(4).fill(`#${ticketNumber}`));
+
+      await publishPolicy(fixture, viewer, 'selected_clients', [field]);
+      const restricted = await readPortal();
+      for (const row of restricted) {
+        expect(row).toMatchObject({
+          submission_id: ids.direct, request_name: names.direct, created_ticket_id: ticketId, execution_status: 'cancelled',
+        });
+        expect.soft(row).not.toHaveProperty('ticket_number');
+      }
+      expect(restricted[0]).toHaveProperty('audit_events', readable[0]?.audit_events);
+      expect.soft(JSON.stringify(restricted)).not.toContain(ticketNumber);
+      const { html, links } = await renderPortal();
+      expect.soft(links).toEqual(Array(4).fill('View ticket'));
+      for (const markup of html) expect.soft(markup).not.toContain(ticketNumber);
+    }
+  );
+
+  it('distinguishes withheld history from readable empty history', async () => {
+    const fixture = await seed();
+    const { ids, names, table } = fixture;
+    const detail = (id: string) => getMyServiceRequestSubmissionDetailAction(id);
+    const renderDetail = async (id: string) => JSDOM.fragment(renderToStaticMarkup(
+      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }),
+    ));
+    const historyHeading = (page: DocumentFragment) =>
+      [...page.querySelectorAll('h2')].find(heading => heading.textContent === 'History');
+    await table('audit_logs').where({ record_id: ids.direct, table_name: 'service_request_submissions' }).delete();
+
+    const auditQueries: string[] = [];
+    const onQuery = ({ sql }: { sql: string }) => {
+      if (sql.includes('"audit_logs"')) auditQueries.push(sql);
+    };
+    trx.on('query', onQuery);
+    try {
+      const readable = await detail(ids.viewer);
+      expect(readable?.audit_events?.map(event => event.operation)).toEqual(expect.arrayContaining([
+        'service_request_submission_created', 'service_request_submission_execution_failed',
+      ]));
+      expect(historyHeading(await renderDetail(ids.viewer))?.closest('section')?.textContent).toContain('Request submitted');
+      expect(await detail(ids.direct)).toHaveProperty('audit_events', []);
+      expect(historyHeading(await renderDetail(ids.direct))?.closest('section')?.textContent).toContain('No history recorded yet.');
+      expect(auditQueries.length).toBeGreaterThan(0);
+
+      await publishPolicy(fixture, viewer, 'selected_clients', ['audit_events']);
+      auditQueries.length = 0;
+      for (const key of ['viewer', 'direct'] as const) {
+        const withheld = await detail(ids[key]);
+        expect(withheld).toMatchObject({ submission_id: ids[key], request_name: names[key] });
+        expect.soft(withheld).not.toHaveProperty('audit_events');
+        expect.soft(JSON.stringify(withheld)).not.toContain('audit_events');
+        const page = await renderDetail(ids[key]);
+        expect(page.querySelector('h1')?.textContent).toBe(names[key]);
+        expect.soft(historyHeading(page)).toBeUndefined();
+        expect.soft(page.textContent).not.toMatch(/No history recorded yet\.|Request submitted|Request processing failed/);
+      }
+      expect(auditQueries).toEqual([]);
+    } finally {
+      trx.removeListener('query', onQuery);
+    }
   });
 
   it.each([
@@ -923,11 +1050,11 @@ describe('service-request visibility across search and portal reads', () => {
       .toEqual(['failed', 'cancelled', 'pending']);
     for (const [key, operation] of [['viewer', 'execution_failed'], ['direct', 'cancelled'], ['same', 'execution_succeeded'], ['indirect', null]] as const) {
       const detail = await getMyServiceRequestSubmissionDetailAction(ids[key]);
-      expect(detail?.audit_events.map(event => event.operation).sort()).toEqual([
+      expect(detail?.audit_events?.map(event => event.operation).sort()).toEqual([
         'service_request_submission_created',
         ...(operation ? [`service_request_submission_${operation}`] : []),
       ].sort());
-      expect(detail?.audit_events.find(event => event.operation === 'service_request_submission_created')?.actor_name).toEqual(expect.any(String));
+      expect(detail?.audit_events?.find(event => event.operation === 'service_request_submission_created')?.actor_name).toEqual(expect.any(String));
     }
     const unrestricted = await search(fixture, viewer, { query: 'titletestviewer' });
     expect(unrestricted.results[0]).toMatchObject({ id: ids.viewer, title: fixture.names.viewer });

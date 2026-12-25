@@ -515,7 +515,7 @@ describe('service request portal history', () => {
     }
 
     const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientId), submissionId);
-    expect(detail?.audit_events.map((event) => event.operation).sort()).toEqual([
+    expect(detail?.audit_events?.map((event) => event.operation).sort()).toEqual([
       'service_request_submission_created',
       'service_request_submission_execution_failed',
     ]);

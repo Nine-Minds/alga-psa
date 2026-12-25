@@ -171,6 +171,32 @@ describe('service request read authorization helper', () => {
   });
 
   it.each([
+    ['requester_user_id', 'audit_actor_name'],
+    ['requesterUserId', 'audit_actor_name'],
+    ['submitted_by_user_id', 'audit_actor_name'],
+    ['submittedByUserId', 'audit_actor_name'],
+    ['ticket_number', 'ticket_number'],
+    ['ticketNumber', 'ticket_number'],
+  ].flatMap(([field, display]) => [
+    { policyField: field, display },
+    { policyField: `fields.service_request_submission.${field}`, display },
+    { policyField: `service_request_submissions.${field}`, display },
+  ]))('omits $display under $policyField without removing independent fields', ({ policyField, display }) => {
+    const input = {
+      submission_id: 's1',
+      audit_actor_name: 'Distinct Audit Actor',
+      audit_events: true,
+      created_ticket_id: 't1',
+      ticket_number: 'Distinct Ticket Number',
+      execution_status: 'succeeded',
+    };
+    const visible = projectReadableRecord('service_request_submission', input, [policyField]);
+    const expected = Object.fromEntries(Object.entries(input).filter(([field]) => field !== display));
+
+    expect(visible).toEqual(expected);
+  });
+
+  it.each([
     'created_at', 'createdAt', 'submitted_at', 'submittedAt', 'values.created_at',
     'fields.service_request_submissions.created_at',
   ])(

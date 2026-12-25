@@ -58,7 +58,24 @@ describe('MyRequestDetailPage', () => {
     });
     render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'masked-request' }) }));
     expect(screen.getByRole('heading', { name: 'Readable request with hidden status' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('Request submitted')).toBeInTheDocument();
     expect(screen.queryByText(/pending|failed|cancelled/i)).not.toBeInTheDocument();
+  });
+
+  it('omits the history section when history is withheld', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'withheld-history',
+      request_name: 'Readable request with withheld history',
+      submitted_payload: {},
+      form_schema_snapshot: { fields: [] },
+    });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'withheld-history' }) }));
+
+    expect(screen.getByRole('heading', { name: 'Readable request with withheld history' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Request submitted')).not.toBeInTheDocument();
+    expect(screen.queryByText('No history recorded yet.')).not.toBeInTheDocument();
   });
 
   it('renders snapshot-aware answers and linked ticket references for submission history detail', async () => {
@@ -121,6 +138,8 @@ describe('MyRequestDetailPage', () => {
     expect(submittedAnswersSection).not.toBeNull();
     expect(within(submittedAnswersSection as HTMLElement).getByText('quote.pdf')).toBeInTheDocument();
 
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('No history recorded yet.')).toBeInTheDocument();
     const ticketLink = screen.getByRole('link', { name: '#100150' });
     expect(ticketLink).toHaveAttribute('href', '/client-portal/tickets/ticket-123');
     expect(screen.queryByText('submission-1')).not.toBeInTheDocument();

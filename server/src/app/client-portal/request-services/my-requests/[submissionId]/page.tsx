@@ -146,29 +146,31 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         </section>
       )}
 
-      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <h2 className="text-base font-semibold mb-2">{t('submissionDetail.historyTitle')}</h2>
-        {submission.audit_events.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.historyEmpty')}</p>
-        ) : (
-          <ol className="space-y-2">
-            {submission.audit_events.map((event) => (
-              <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
-                <p className="text-sm font-medium">
-                  {t(`submissionDetail.historyOperations.${event.operation}`)}
-                </p>
-                {(event.timestamp !== undefined || event.actor_name) && (
-                  <p className="text-xs text-[rgb(var(--color-text-600))]">
-                    {event.timestamp !== undefined && formatDateTime(event.timestamp, locale, dateFormat, unknownLabel)}
-                    {event.timestamp !== undefined && event.actor_name && ' · '}
-                    {event.actor_name && t('submissionDetail.historyActor', { actor: event.actor_name })}
+      {submission.audit_events && (
+        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+          <h2 className="text-base font-semibold mb-2">{t('submissionDetail.historyTitle')}</h2>
+          {submission.audit_events.length === 0 ? (
+            <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.historyEmpty')}</p>
+          ) : (
+            <ol className="space-y-2">
+              {submission.audit_events.map((event) => (
+                <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
+                  <p className="text-sm font-medium">
+                    {t(`submissionDetail.historyOperations.${event.operation}`)}
                   </p>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+                  {(event.timestamp !== undefined || event.actor_name) && (
+                    <p className="text-xs text-[rgb(var(--color-text-600))]">
+                      {event.timestamp !== undefined && formatDateTime(event.timestamp, locale, dateFormat, unknownLabel)}
+                      {event.timestamp !== undefined && event.actor_name && ' · '}
+                      {event.actor_name && t('submissionDetail.historyActor', { actor: event.actor_name })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
     </div>
   );
 }

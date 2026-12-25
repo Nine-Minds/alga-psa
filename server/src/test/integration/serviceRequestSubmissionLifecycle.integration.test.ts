@@ -266,7 +266,7 @@ describe('service request submission lifecycle (cancel + delete)', () => {
 
     const detail = await getClientServiceRequestSubmissionDetail(db, tenant, clientReadScope(tenant, clientId), submissionId);
     expect(detail?.execution_status).toBe('cancelled');
-    expect(detail?.audit_events.map((event) => event.operation)).toContain(
+    expect(detail?.audit_events?.map((event) => event.operation)).toContain(
       'service_request_submission_cancelled'
     );
   });

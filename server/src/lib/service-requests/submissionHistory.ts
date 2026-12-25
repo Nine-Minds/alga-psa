@@ -62,7 +62,8 @@ export interface ServiceRequestClientSubmissionDetail {
   /** Live display labels for lookup answers, keyed by field key; the payload itself holds ids. */
   lookup_labels?: Record<string, string>;
   attachments?: ServiceRequestClientSubmissionAttachment[];
-  audit_events: ServiceRequestClientSubmissionHistoryEvent[];
+  /** Omitted when policy withholds history. */
+  audit_events?: ServiceRequestClientSubmissionHistoryEvent[];
 }
 
 /** Client-visible history event: no user id and no audit details. */
@@ -551,8 +552,8 @@ export async function getClientServiceRequestSubmissionDetail(
     operations: row.execution_status == null
       ? ['service_request_submission_created']
       : CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS,
-  }) : [];
-  const auditEvents: ServiceRequestClientSubmissionHistoryEvent[] = auditRows.map((event) => ({
+  }) : undefined;
+  const auditEvents = auditRows?.map((event): ServiceRequestClientSubmissionHistoryEvent => ({
     audit_id: event.audit_id,
     operation: event.operation as ClientVisibleSubmissionAuditOperation,
     actor_name: showActorName ? event.actor_name : null,
@@ -591,6 +592,6 @@ export async function getClientServiceRequestSubmissionDetail(
       ),
     }),
     ...(showAttachments && { attachments: await listSubmissionAttachments(db, submissionId) }),
-    audit_events: auditEvents,
+    ...(auditEvents !== undefined && { audit_events: auditEvents }),
   };
 }

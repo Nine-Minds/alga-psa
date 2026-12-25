@@ -531,7 +531,7 @@ describe('service request store-only submissions', () => {
       result.submissionId
     );
     expect(clientDetail).not.toHaveProperty('definition_version_number');
-    expect(clientDetail?.audit_events.map((event) => event.operation)).toEqual([
+    expect(clientDetail?.audit_events?.map((event) => event.operation)).toEqual([
       'service_request_submission_created',
       'service_request_submission_execution_succeeded',
     ]);
