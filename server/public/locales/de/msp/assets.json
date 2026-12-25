@@ -13,8 +13,6 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "retry": "Wiederholen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -117,8 +115,8 @@
     "description": "Asset-Dashboard-Wrapper der obersten Ebene, der das Client-Asset-Erlebnis wiedergibt"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard-Client",
-    "description": "Hauptseite der Asset-Liste mit Filtern, Tabellen- und Rasteransichten, Massenaktionen und Schubladenabläufen",
+    "title": "Asset-Arbeitsbereich",
+    "description": "Arbeiten Sie auch bei großen Beständen effizient – mit Filtern, gespeicherten Ansichten und Massenaktionen.",
     "reflection": {
       "label": "Asset-Dashboard"
     },
@@ -516,7 +514,6 @@
   "assetDetailHeader": {
     "title": "Kopfzeile der Asset-Details",
     "description": "Header-Chrom für die Asset-Detailerfahrung, einschließlich Identität, Abzeichen und Aktualisierungsaktionen",
-    "backToAssets": "Zurück zu den Vermögenswerten",
     "assetTag": "Asset-Tag: {{tag}}",
     "actions": {
       "createTicket": "Ticket erstellen",
@@ -693,7 +690,6 @@
     "actions": {
       "viewClient": "Kunden ansehen",
       "manageClientLocations": "Kundenstandorte verwalten",
-      "saveChanges": "Änderungen speichern",
       "createVendor": "Lieferant anlegen",
       "clearHolder": "Halter entfernen"
     },
@@ -935,7 +931,6 @@
       "addTitle": "Fernzugriffslink hinzufügen",
       "editTitle": "Fernzugriffslink bearbeiten",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "label": "Schaltflächenbeschriftung",
       "template": "URL-Vorlage",
       "ninjaExample": "Beispiel für das NinjaOne-Geräte-Dashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Ersetzen Sie app im Host durch Ihre NinjaOne-Region: app, eu, ca, oc oder us2.",
@@ -1827,8 +1822,6 @@
     "dialog": {
       "addTitle": "Software hinzufügen",
       "editTitle": "Software bearbeiten",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
       "clear": "Leeren",
       "clearHint": "Ein leeres Feld löscht den gespeicherten Wert für dieses Gerät.",
       "installDatePlaceholder": "Datum auswählen",
@@ -2323,7 +2316,6 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "move": "Verschieben",
       "handOff": "Übergeben",
       "ship": "An Lieferanten versenden",
@@ -2363,8 +2355,7 @@
       "collectedBy": "Abgeholt von (optional)"
     },
     "edit": {
-      "title": "Verwahrungsdetails bearbeiten",
-      "submit": "Speichern"
+      "title": "Verwahrungsdetails bearbeiten"
     },
     "open": {
       "title": "In Verwahrung nehmen",
@@ -2609,8 +2600,7 @@
   },
   "fullIntake": {
     "title": "Asset hinzufügen",
-    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei.",
-    "back": "Zurück zu Assets"
+    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei."
   },
   "labelFirstIntake": {
     "start": "Erfassung per Etikett",
@@ -2677,8 +2667,6 @@
       "title": "Erwartete Rückgabe bearbeiten",
       "dateLabel": "Erwartetes Rückgabedatum",
       "heldBy": "Gehalten von:",
-      "submit": "Speichern",
-      "submitting": "Wird gespeichert...",
       "success": "Erwartetes Rückgabedatum aktualisiert",
       "errors": {
         "dateRequired": "Wählen Sie ein erwartetes Rückgabedatum.",
@@ -2794,7 +2782,6 @@
       "notePlaceholder": "Wie hat der Inhaber angenommen? Zum Beispiel mündlich vor Ort.",
       "noteRequired": "Geben Sie eine Notiz ein, wie der Inhaber angenommen hat.",
       "markAcceptedSubmit": "Als angenommen markieren",
-      "markAcceptedSubmitting": "Wird gespeichert...",
       "markAcceptedSuccess": "Ausgabe als angenommen markiert",
       "markAcceptedFailed": "Die Ausgabe konnte nicht als angenommen markiert werden."
     }
@@ -2830,7 +2817,6 @@
     "sheet": {
       "title": "Gehaltene Ausstattung — {{name}}",
       "fallbackTitle": "Gehaltene Ausstattung",
-      "back": "Zurück",
       "previewCaption": "Druckbare Übersicht der gehaltenen Ausstattung",
       "direct": "Direkt",
       "holderKinds": {
@@ -2880,7 +2866,6 @@
     "title": "Lizenzen",
     "mspInternal": "MSP-intern",
     "loading": "Lizenz wird geladen...",
-    "backToList": "Alle Lizenzen",
     "search": "Lizenzen suchen",
     "empty": "Keine Lizenzen gefunden.",
     "noExpiry": "Kein Ablaufdatum",
@@ -2929,8 +2914,6 @@
       "createTitle": "Lizenz erstellen",
       "editTitle": "Lizenz bearbeiten",
       "create": "Lizenz erstellen",
-      "save": "Änderungen speichern",
-      "saving": "Wird gespeichert...",
       "name": "Lizenzname",
       "client": "Kunde",
       "clientPlaceholder": "MSP-intern (kein Kunde)",

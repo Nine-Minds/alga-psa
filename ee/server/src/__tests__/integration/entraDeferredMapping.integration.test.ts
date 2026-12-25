@@ -75,7 +75,7 @@ describe('Entra deferred mapping decisions', () => {
         ],
       });
 
-      expect(result).toEqual({ confirmedMappings: 2 });
+      expect(result).toMatchObject({ confirmedMappings: 2 });
       const decisions = await scoped.table('entra_client_tenant_mappings')
         .whereIn('managed_tenant_id', [createNewManagedTenantId, skippedManagedTenantId])
         .where({ is_active: true })

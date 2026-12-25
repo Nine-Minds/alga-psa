@@ -17,8 +17,6 @@
     "refresh": "Uppdatera",
     "remove": "Ta bort",
     "reset": "Återställ",
-    "save": "Spara",
-    "saving": "Sparar…",
     "success": "Lyckades",
     "update": "Uppdatera",
     "yes": "Ja",
@@ -32,7 +30,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "backToPresets": "Tillbaka till listan över förinställningar för avtalsrader",
     "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",
@@ -53,7 +50,8 @@
       "serviceCategories": "Tjänstekategorier",
       "serviceCatalog": "Tjänster",
       "products": "Produkter",
-      "payments": "Betalningar"
+      "payments": "Betalningar",
+      "marketplaceIssues": "Ärendekö för fakturering"
     }
   },
   "overview": {
@@ -373,9 +371,6 @@
       "remove": "Ta bort",
       "addSelectedServices": "Lägg till markerade tjänster",
       "addSelectedServicesWithCount": "Lägg till markerade tjänster ({{count}})",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…",
       "reset": "Återställ"
     },
     "navigationDialog": {
@@ -440,7 +435,7 @@
         "clientSearch": "Kundsökning",
         "invoiceStatuses": "Fakturastatusar",
         "notes": "Anteckningar",
-        "realm": "Målföretag (Realm)"
+        "realm": "Målföretag (realm)"
       },
       "placeholders": {
         "clientSearch": "Valfritt filter för kundnamn",
@@ -471,6 +466,7 @@
     "toast": {
       "created": "Batchen för bokföringsexport har skapats",
       "executing": "Batchkörningen har startats",
+      "copiesOmitted": "Kopiefältet på QuickBooks-fakturorna är fullt. Inte tillagda: {{emails}}",
       "loadBatchesError": "Det gick inte att läsa in batcher för bokföringsexport",
       "loadDetailError": "Det gick inte att läsa in batchdetaljer",
       "createError": "Det gick inte att skapa exportbatchen",
@@ -573,8 +569,7 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "saveQuantity": "Spara antal",
-      "saving": "Sparar…"
+      "saveQuantity": "Spara antal"
     },
     "errors": {
       "saveFailed": "Det gick inte att uppdatera antalet. Försök igen."
@@ -924,6 +919,8 @@
       "abandonedBody": "Den tidigare anslutningssessionen övergavs före godkännande. Starta om anslutningen när du är redo att ansluta."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verifieringen granskas",
+      "reviewDescription": "AlgaPay granskar de inskickade verifieringsuppgifterna. Uppdatera statusen för att se om det finns något nytt.",
       "title": "Ytterligare verifiering krävs",
       "description": "Slutför återstående verifieringskrav i AlgaPay innan skarp betalningsinsamling kan börja."
     },
@@ -1176,7 +1173,7 @@
       "columns": {
         "reference": "Utbetalning",
         "status": "Status",
-        "arrival": "Ankomst / Utbetald",
+        "arrival": "Ankomst / utbetald",
         "gross": "Brutto",
         "fees": "Avgifter",
         "net": "Netto",
@@ -1198,7 +1195,6 @@
       "resolveDialogBody": "Dokumentera hur denna konflikt granskades och löstes. Tidigare historik och bokföringsposter förblir oföränderliga.",
       "resolveNoteLabel": "Lösningsanteckning",
       "resolveNotePlaceholder": "t.ex. Bekräftade återbetalning i fel valuta i handlarkonsolen",
-      "resolving": "Sparar...",
       "confirmResolve": "Markera som löst",
       "filters": {
         "open": "Öppna",
@@ -1233,5 +1229,34 @@
       "queued": "Begäran om återbetalning skickad till AlgaPay.",
       "error": "Kunde inte skicka begäran om återbetalning."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Du har inte behörighet att visa ärendekön för Marketplace-fakturering.",
+    "actions": {
+      "refresh": "Uppdatera"
+    },
+    "description": "Jämför inköpta, tilldelade/förbrukade och avtalsfakturerade kvantiteter över kompatibla perioder, åtgärda omappade objekt och lös faktureringsspärrar utan att påverka andra kunder.",
+    "errors": {
+      "loadFailed": "Kunde inte läsa in ärendekön för marketplace-fakturering."
+    },
+    "loading": "Läser in ärendekön för fakturering...",
+    "notices": {
+      "acknowledged": "Ärendet har bekräftats. Eventuella aktiva faktureringsspärrar gäller tills underliggande underlag har åtgärdats.",
+      "mapped": "Mappning uppdaterad. Omvärderade {{evaluated}} berörda bindningar och löste {{resolved}} ärenden; orelaterade kunder och utkast ändrades inte.",
+      "resolved": "Ärendet har lösts och registrerats i granskningshistoriken.",
+      "retryCleared": "Omförsök slutfört: {{count}} ärenden löstes efter omvärdering.",
+      "retryRefreshed": "Omförsök slutfört: ärendeunderlaget har omvärderats."
+    },
+    "proFeature": {
+      "description": "Ärendekön för Marketplace-fakturering kräver Alga PSA Pro.",
+      "title": "Enterprise Edition-funktion"
+    },
+    "readOnlyNotice": "Skrivskyddad vy: du kan granska ärenden, underlagslänkar och granskningshistorik, men behörighet för faktureringsändringar krävs för att mappa, försöka igen, bekräfta eller lösa avvikelser.",
+    "sections": {
+      "actionable": "Åtgärdbara faktureringsavvikelser",
+      "expectedVariances": "Förväntade avvikelser och normal outnyttjad poolkapacitet",
+      "mappingReviews": "Omappade och tvetydiga objekt"
+    },
+    "title": "Ärendekö för marketplace-fakturering"
   }
 }

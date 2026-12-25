@@ -46,11 +46,13 @@ export type PlaceThreecxCall = (
 ) => void | Promise<void>;
 
 export type PlaceYeastarCall = PlaceThreecxCall;
+export const TELEPHONY_CONNECTION_CHANGED = 'telephony-connection-changed';
 
 interface CallLinkContextValue {
   teamsCallEnabled: boolean;
   teamsPhoneConnected: boolean;
-  recordCallIntent?: (input: CallIntentTarget & { phoneNumber: string }) => void | Promise<void>;
+  zoomPhoneConnected?: boolean;
+  recordCallIntent?: (input: CallIntentTarget & { phoneNumber: string; provider?: 'zoom-phone' }) => void | Promise<void>;
   threecx: ThreecxCallLinkState;
   placeThreecxCall?: PlaceThreecxCall;
   yeastar: YeastarCallLinkState;
@@ -70,6 +72,7 @@ const CallLinkContext = createContext<CallLinkContextValue>({
 export function CallLinkProvider({
   teamsCallEnabled,
   teamsPhoneConnected = false,
+  zoomPhoneConnected = false,
   recordCallIntent,
   threecx = NO_THREECX,
   placeThreecxCall,
@@ -79,6 +82,7 @@ export function CallLinkProvider({
 }: {
   teamsCallEnabled: boolean;
   teamsPhoneConnected?: boolean;
+  zoomPhoneConnected?: boolean;
   recordCallIntent?: CallLinkContextValue['recordCallIntent'];
   threecx?: ThreecxCallLinkState;
   placeThreecxCall?: PlaceThreecxCall;
@@ -89,7 +93,7 @@ export function CallLinkProvider({
   return (
     <CallLinkContext.Provider
       value={{
-        teamsCallEnabled,
+        teamsCallEnabled, zoomPhoneConnected,
         teamsPhoneConnected,
         recordCallIntent,
         threecx,
@@ -143,7 +147,7 @@ export function CallLink({
   defaultCountry?: string | null;
 }) {
   const { t } = useTranslation('common');
-  const { teamsCallEnabled, recordCallIntent, threecx, placeThreecxCall, yeastar, placeYeastarCall } =
+  const { teamsCallEnabled, zoomPhoneConnected, recordCallIntent, threecx, placeThreecxCall, yeastar, placeYeastarCall } =
     useCallLinkContext();
   const formatted = formatPhoneForDisplay(phoneNumber, extension, defaultCountry);
   const displayText = formatPhoneLabel(formatted, t('phone.extension', { defaultValue: 'ext.' }));
@@ -233,6 +237,14 @@ export function CallLink({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
+      {zoomPhoneConnected && (
+        <ZoomPhoneCallLink
+          id={`${id}-zoom-phone`}
+          phoneNumber={dialPhoneNumber}
+          callIntent={callIntent}
+          className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))]"
+        />
+      )}
       {teamsHref ? (
         <Tooltip content={teamsCallLabel}>
           <a
@@ -372,6 +384,29 @@ export function TeamsCallLink({
         }}
       >
         {children ?? <Phone className="h-3.5 w-3.5" />}
+      </a>
+    </Tooltip>
+  );
+}
+
+export function ZoomPhoneCallLink({ id, phoneNumber, className, callIntent, children }: React.ComponentProps<typeof TeamsCallLink>) {
+  const { t } = useTranslation('common');
+  const { zoomPhoneConnected, recordCallIntent } = useCallLinkContext();
+  const number = buildTelHref(phoneNumber)?.slice(4);
+  if (!zoomPhoneConnected || !number) return null;
+  const label = t('callLink.zoomPhoneCall', { defaultValue: 'Call via Zoom Phone' });
+  return (
+    <Tooltip content={label}>
+      <a
+        id={id}
+        href={`zoomphonecall://${number}`}
+        aria-label={label}
+        className={className}
+        onClick={() => {
+          if (callIntent) void recordCallIntent?.({ ...callIntent, provider: 'zoom-phone', phoneNumber: number });
+        }}
+      >
+        {children ?? <PhoneOutgoing className="h-3.5 w-3.5" />}
       </a>
     </Tooltip>
   );

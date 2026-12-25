@@ -363,7 +363,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
             <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
               <CardDescription>
                 {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
               </CardDescription>
@@ -393,7 +393,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
             <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
               <CardDescription>
                 {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
               </CardDescription>
@@ -452,7 +452,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 <Sparkles className="h-5 w-5 text-indigo-600" />
               </div>
               <div>
-                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
+                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI usage' })}</CardTitle>
                 <CardDescription>
                   {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
                 </CardDescription>
@@ -694,7 +694,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 {savingAuto ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('aiUsage.autoTopup.saving', { defaultValue: 'Saving…' })}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   t('aiUsage.autoTopup.save', { defaultValue: 'Save auto top-up' })

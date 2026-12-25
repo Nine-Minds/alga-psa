@@ -138,7 +138,6 @@ import {
   AlgaPayConnectionService,
   AlgaPayPublishGate,
   AlgaPaySyncEngine,
-  algaPayPollHandleSecretName,
   createAlgaPayExternalReferenceResolver,
   createAlgaPaySyncHandlerRegistry,
   createKnexAlgaPayConnectionStore,
@@ -155,6 +154,7 @@ import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActi
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
 
@@ -385,7 +385,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   ): Promise<{ connectionId: string; remoteConnectionId: string }> {
     const started = await connService.start(tenant);
     const connId = started.view.connectionId;
-    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    const handle = await readAlgaPayPollHandle(secrets.store, tenant, connId);
     await control('algapay/actions/approve-onboarding', {
       pollHandle: handle,
       merchant: { supported_currencies: ['USD', 'EUR'] },

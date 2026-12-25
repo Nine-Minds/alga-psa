@@ -2207,8 +2207,14 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "Entry point",
+      "{{name}} (standard)",
       "(record: {{recordId}})",
       "true",
+      "Dead letter",
+      "Account manager",
+      "Project manager",
       "Layout",
       "1 asset",
       "Offline",
@@ -2221,6 +2227,7 @@
       "AI",
       "API",
       "Account",
+      "Ad hoc",
       "Africa",
       "Alga",
       "AlgaDesk",
@@ -2331,7 +2338,7 @@
       "Ticket",
       "Trigger",
       "Trigger:",
-      "Try/Catch",
+      "Try/catch",
       "URL",
       "UUID",
       "Vice",
@@ -2344,6 +2351,7 @@
       "XML",
       "Xero",
       "Xero CSV",
+      "Zoom Phone",
       "alert.id",
       "calendar",
       "common (multi-tenant)",
@@ -2397,8 +2405,12 @@
       "{{devices}}; {{contacts}}.",
       "Online",
       "Action1",
+      "Salesbuildr",
       "{{kilobytes}} KB",
-      "mx.example.net"
+      "SHA-256",
+      "mx.example.net",
+      "{{value}} / 5",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "account",

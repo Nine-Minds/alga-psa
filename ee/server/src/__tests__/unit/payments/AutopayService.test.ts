@@ -119,6 +119,8 @@ describe('AutopayService single-attempt executor', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const email = sendEmail.mock.calls[0][0];
     expect(email.html).toContain('/pay/TOKEN');
+    // A payment link is for the payer alone: invoice copy recipients never get this notice.
+    expect(email).not.toHaveProperty('cc');
     expect(email.text).toContain('https://app.example.test/pay/TOKEN');
     expect(email.html + email.text).not.toContain('stripe.com');
   });

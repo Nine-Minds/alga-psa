@@ -153,7 +153,7 @@
       "testConnection": "Verbinding testen",
       "refreshWatch": "Vernieuw Pub/Sub en kijk",
       "retryRenewal": "Probeer de verlenging opnieuw",
-      "runDiagnostics": "Voer Microsoft 365 Diagnostics uit",
+      "runDiagnostics": "Voer Microsoft 365 diagnostics uit",
       "reconnectOauth": "Maak opnieuw verbinding met OAuth",
       "resyncing": "Opnieuw synchroniseren…",
       "resyncMailbox": "Postbus opnieuw synchroniseren",
@@ -240,7 +240,6 @@
         "arcSealed": "Alga controleert de ARC-zegels van het bericht zelf. Een opgegeven gateway wordt alleen vertrouwd als het zegel geldig is, het ondertekeningsdomein van het zegel de authserv-id van de gateway of een bovenliggend domein daarvan is, en de gateway een uitgelijnde SPF- of DKIM-pass meldt.",
         "mtaArcPass": "Alga controleert het ARC-zegel niet zelf. Het vertrouwt erop dat uw ontvangende mailserver arc=pass meldt. Een opgegeven gateway wordt alleen vertrouwd als het ondertekeningsdomein van het zegel zijn authserv-id of een bovenliggend domein daarvan is, en hij een uitgelijnde SPF- of DKIM-pass meldt."
       },
-      "save": "Opslaan",
       "saved": "Instellingen voor vertrouwde gateway opgeslagen",
       "saveFailed": "Instellingen voor vertrouwde gateway konden niet worden opgeslagen"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Annuleren",
-        "saving": "Opslaan...",
         "updateProvider": "Aanbieder bijwerken",
         "addProvider": "Aanbieder toevoegen",
         "createProvider": "Aanbieder maken",
@@ -410,7 +408,9 @@
         "hostRequired": "IMAP-host is vereist",
         "usernameRequired": "IMAP-gebruikersnaam is vereist",
         "oauthInitiateFailed": "Kan IMAP OAuth niet starten",
-        "senderDisplayNameInvalid": "Weergavenaam mag geen aanhalingstekens, punthaken of regeleinden bevatten"
+        "senderDisplayNameInvalid": "Weergavenaam mag geen aanhalingstekens, punthaken of regeleinden bevatten",
+        "trustedAuthservIdsInvalid": "Elke authserv-id moet één token zijn zonder spaties, \";\" of \"=\"",
+        "trustedAuthservIdsTooMany": "Te veel authserv-ids"
       },
       "basic": {
         "title": "Basisinstellingen",
@@ -434,7 +434,7 @@
         "passwordOption": "Wachtwoord",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Gebruikersnaam",
-        "password": "Wachtwoord / App-wachtwoord",
+        "password": "Wachtwoord / app-wachtwoord",
         "passwordHelp": "Wachtwoorden worden veilig opgeslagen en worden niet weergegeven. Laat dit leeg om het bestaande wachtwoord te behouden.",
         "oauthStatus": "OAuth-status",
         "connected": "Aangesloten",
@@ -454,7 +454,10 @@
         "description": "Kies mappen en verwerkingsgedrag.",
         "folderFilters": "Mapfilters",
         "folderFiltersPlaceholder": "Inbox, ondersteuning, tickets",
-        "active": "Actief"
+        "active": "Actief",
+        "trustedAuthservIds": "Vertrouwde Authentication-Results-servers",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Door komma's gescheiden authserv-ids, bijvoorbeeld mx.example.net. Laat u het leeg, dan worden Authentication-Results-headers van deze mailbox niet vertrouwd: alleen via DKIM geverifieerde contactreacties tellen mee en toewijzing aan interne gebruikers blijft uit. Vermeld alleen de authserv-id van uw eigen ontvangende MTA, en alleen als die MTA binnenkomende Authentication-Results-headers met dezelfde id verwijdert of overschrijft."
       },
       "messages": {
         "reconnectRequired": "De verbindings- of authenticatie-instellingen zijn gewijzigd. Voer vervangende inloggegevens in of verbind OAuth opnieuw voordat u de verbinding test."
@@ -494,7 +497,7 @@
       },
       "board": {
         "label": "Bord *",
-        "placeholder": "Selecteer Bord"
+        "placeholder": "Selecteer bord"
       },
       "status": {
         "label": "Status *",
@@ -508,7 +511,7 @@
       },
       "client": {
         "label": "Klant *",
-        "placeholder": "Selecteer Klant",
+        "placeholder": "Selecteer klant",
         "help": "Vereist: gebruikt als verzamelpunt als er geen klant uit de e-mail kan worden gematcht."
       },
       "category": {
@@ -567,7 +570,7 @@
       "allowStarttls": "Sta STARTTLS-upgrade toe",
       "authenticationType": "Authenticatietype",
       "username": "Gebruikersnaam",
-      "passwordLabel": "Wachtwoord / App-wachtwoord",
+      "passwordLabel": "Wachtwoord / app-wachtwoord",
       "authorizeUrl": "Autoriseer URL",
       "tokenUrl": "Token-URL",
       "oauthClientId": "OAuth-client-ID",
@@ -585,7 +588,10 @@
       "senderDisplayName": "Weergavenaam afzender",
       "senderDisplayNamePlaceholder": "bv. Acme Support",
       "senderDisplayNameHelp": "Weergavenaam in het Van-veld van uitgaande ticket-e-mails (antwoorden, sluitingen). Alleen toegepast wanneer deze mailbox overeenkomt met het uitgaande ticket-verzendadres van de tenant. Laat leeg om de boardnaam van het ticket te gebruiken.",
-      "oauthClientSecretHelp": "Het clientgeheim wordt veilig opgeslagen en wordt niet getoond. Laat leeg om het bestaande geheim te behouden."
+      "oauthClientSecretHelp": "Het clientgeheim wordt veilig opgeslagen en wordt niet getoond. Laat leeg om het bestaande geheim te behouden.",
+      "trustedAuthservIds": "Vertrouwde Authentication-Results-servers",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Door komma's gescheiden authserv-ids, bijvoorbeeld mx.example.net. Laat u het leeg, dan worden Authentication-Results-headers van deze mailbox niet vertrouwd: alleen via DKIM geverifieerde contactreacties tellen mee en toewijzing aan interne gebruikers blijft uit. Vermeld alleen de authserv-id van uw eigen ontvangende MTA, en alleen als die MTA binnenkomende Authentication-Results-headers met dezelfde id verwijdert of overschrijft."
     },
     "authOptions": {
       "password": "Wachtwoord",
@@ -607,7 +613,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "updateProvider": "Aanbieder bijwerken",
       "createProvider": "Aanbieder maken"
     },
@@ -687,7 +692,6 @@
       "addProvider": "Aanbieder toevoegen",
       "manageDefaults": "Standaardinstellingen beheren",
       "refreshList": "Lijst vernieuwen",
-      "cancel": "Annuleren",
       "completeSetupSuffix": "& Installatie voltooien",
       "settingUp": "Microsoft 365-integratie instellen..."
     },
@@ -832,7 +836,6 @@
           "verifyCert": "Servercertificaat verifiëren",
           "verifyCertHint": "Schakel dit alleen uit voor een vertrouwde relay op uw eigen netwerk met een zelfondertekend certificaat."
         },
-        "savingButton": "Opslaan…",
         "saveButton": "SMTP-instellingen opslaan",
         "test": {
           "title": "Uitgaande e-mail testen",
@@ -867,7 +870,6 @@
         "warningTitle": "Let op",
         "errorTitle": "Corrigeer het afzenderadres",
         "clearButton": "Afzenderadres wissen",
-        "savingButton": "Opslaan…",
         "saveButton": "Afzenderadres opslaan"
       },
       "microsoft": {
@@ -1052,7 +1054,6 @@
       "onNoMatch": "Als geen klant overeenkomt",
       "pattern": "Patroon (capturegroep 1 is de klantnaam)",
       "regexPlaceholder": "Reguliere expressie",
-      "saving": "Opslaan…",
       "startDelimiter": "Beginscheidingsteken",
       "update": "Regel bijwerken",
       "valuePlaceholder": "Waarde",

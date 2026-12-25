@@ -59,8 +59,11 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_invoice_evidence_snapshot_segments',
+  'marketplace_invoice_evidence_snapshots',
   'marketplace_quantity_applications',
   'marketplace_workflow_occurrences',
+  'marketplace_renewal_window_rules',
   'marketplace_reconciliation_issue_history',
   'marketplace_reconciliation_issues',
   'marketplace_contract_item_bindings',
@@ -87,6 +90,13 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'marketplace_external_identities',
   'marketplace_sources',
   'marketplace_connections',
+  'algapay_adjustment_effects',
+  'algapay_adjustment_attempts',
+  'algapay_adjustment_component_allocations',
+  'algapay_refund_credit_origins',
+  'algapay_adjustment_legs',
+  'algapay_adjustment_components',
+  'algapay_adjustments',
   'algapay_reconciliation_discrepancies',
   'algapay_disputes',
   'algapay_payouts',
@@ -233,6 +243,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'contract_line_block_issuances',
   // Time tracking. Notes are children of time_sheets and must be deleted first.
   'time_tracking_session_entries',
+  'comment_time_entries',
   'time_tracking_session_segments',
   'time_tracking_sessions',
   'time_entry_suggestion_dismissals',
@@ -275,6 +286,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'teams_integrations',
   'microsoft_profiles',
   'telephony_call_artifacts',
+  'zoom_phone_pending_media',
   'telephony_call_intents',
   'telephony_call_records',
   'telephony_call_ticket_claims',
@@ -335,6 +347,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_staged_attachments',
   'migration_jobs',
   'migration_source_connections',
+  'tenant_export_downloads',
+  'tenant_export_jobs',
   'job_details',
   'jobs',
   'audit_logs',
@@ -356,6 +370,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'inbound_webhooks',
   'external_entity_mappings',
   'import_sources',
+  'report_schedule_runs',
+  'report_schedules',
   'recurring_ticket_client_assets',
   'recurring_ticket_occurrences',
   'recurring_ticket_definition_clients',
@@ -519,6 +535,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'client_name_aliases',
   'tenant_companies',
   'entra_contact_reconciliation_queue',
+  'entra_legacy_co_managed_seat_reviews',
+  'entra_transition_pending_effects',
+  'entra_contact_link_transitions',
   'entra_contact_links',
   'entra_managed_tenant_user_filters',
   'entra_client_tenant_mappings',
@@ -528,6 +547,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'entra_partner_connections',
   'entra_sync_settings',
   'hudu_integrations',
+  'salesbuildr_integrations',
   'provider_disconnect_records',
   'project_billing_schedule_entries',
   'project_billing_cap_usage',
@@ -693,6 +713,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'user_invitations',
   'client_portal_user_billing_profiles',
   'billing_profile_contacts',
+  'client_invoice_copy_recipients',
   'client_billing_profiles',
   'client_merges',
   'client_tax_id_migration_conflicts',
@@ -1698,6 +1719,17 @@ async function breakCircularDependencies(
 ): Promise<void> {
   log.info('Breaking circular dependencies for tenant', { tenantId });
   const tenantScopedDb = tenantDb(knex, tenantId);
+
+  // Credit documents refer to a leg through its origin. The adjustment in
+  // turn refers to its source invoice. Clear only the provenance edge during
+  // whole-tenant deletion so origins can be deleted before their legs.
+  for (const table of ['invoices', 'transactions', 'credit_tracking']) {
+    if (await knex.schema.hasColumn(table, 'refund_origin_leg_id')) {
+      await tenantScopedDb.table(table)
+        .whereNotNull('refund_origin_leg_id')
+        .update({ refund_origin_leg_id: null });
+    }
+  }
 
   // Step 1: NULL out account_manager_id in clients to break clients → users dependency
   try {

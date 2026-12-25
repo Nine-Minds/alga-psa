@@ -24,9 +24,7 @@
     "run": "Voer uit",
     "runReport": "Voer verslag uit",
     "running": "Word uitgevoer…",
-    "save": "Stoor",
     "saveFailed": "Stoor het misluk",
-    "saving": "Stoor tans…",
     "search": "Soek",
     "status": "Status",
     "to": "Tot",
@@ -526,10 +524,6 @@
       "recordInvalid": "Een van die gekose rekords vir leeneenhede is nie meer geldig nie. Verfris en probeer weer.",
       "returnLocationRequired": "Kies ’n ligging vir terugbesorging."
     },
-    "openingBalance": {
-      "conflict": "Die invoer bots met bestaande voorraadrekords. Valideer die lêer weer en probeer weer.",
-      "recordInvalid": "Een van die gekose beginsaldorekords is nie meer geldig nie. Valideer die lêer weer en probeer weer."
-    },
     "permissions": {
       "assetRead": "Toegang geweier. U het leestoegang tot bates nodig.",
       "inventoryRead": "Toegang geweier. U het leestoegang tot die voorraad nodig.",
@@ -819,39 +813,70 @@
     "actions": {
       "import": "Voer in",
       "importRows": "Voer rye in ({{count}})",
-      "importing": "Voer tans in…",
       "validate": "Valideer",
       "validating": "Valideer tans…"
     },
     "andMore": "…en nog {{count}}",
     "andMoreValidRows": "…nog geldige rye: {{count}}",
-    "apply": {
-      "receipt": "{{count}} ontvangs",
-      "receipts": "{{count}} ontvangste",
-      "success": "{{receipts}} ({{units}}, {{value}}) as “{{label}}” ingevoer.",
-      "unit": "{{count}} eenheid",
-      "units": "{{count}} eenhede"
-    },
     "chooseFileFirst": "Kies eers ’n CSV-lêer.",
     "dialogTitle": "Voer beginsaldo’s in",
     "errors": {
-      "headingPlural": "{{count}} foute — niks word ingevoer voordat elke ry geldig is nie:",
-      "headingSingular": "{{count}} fout — niks word ingevoer voordat elke ry geldig is nie:"
+      "heading": "Rye wat nie ingevoer kan word nie: {{count}}"
     },
     "fields": {
       "batchLabel": "Groepetiket",
       "csvFile": "CSV-lêer",
       "enableTracking": "Aktiveer voorraadnasporing vir produkte wat nog nie nagespoor word nie"
     },
-    "importFailed": "Invoer het misluk. Niks is gestoor nie.",
     "intro": {
       "downloadTemplate": "Laai die sjabloon af",
       "forColumns": "om die verwagte kolomme te sien.",
-      "text": "Voer u beginvoorraad uit ’n CSV-lêer in. Elke ry word as ’n ontvangs met die groepetiket in die grootboek geboek. Rye met ’n reeksnommer word afsonderlike eenhede en dié sonder ’n reeksnommer word grootmaathoeveelhede."
+      "text": "Voer u beginvoorraad uit ’n CSV-lêer in. Elke ry word as ’n ontvangs met die groepetiket in die grootboek geboek. Rye met ’n reeksnommer word afsonderlike eenhede en dié sonder ’n reeksnommer word grootmaathoeveelhede.",
+      "repeat": "’n Produk word een keer per groepetiket by ’n ligging gevoeg en ’n reeksnommer net een keer, dus kan dieselfde lêer veilig weer ingevoer word."
     },
     "openButton": "Voer beginsaldo’s in",
     "readFileFailed": "Die lêer kon nie gelees word nie.",
     "rowPrefix": "Ry {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Die lêer het ’n opskrifry nodig",
+      "tooManyRows": "’n Lêer kan hoogstens {{max}} rye bevat",
+      "columnMissing": "Ontbrekende kolom: {{column}}",
+      "rowTooLong": "Hierdie ry is te lank om in te voer",
+      "productMissing": "SKU of produk word vereis",
+      "locationMissing": "Ligging word vereis",
+      "quantityInvalid": "Hoeveelheid moet ’n positiewe heelgetal wees",
+      "serialQuantity": "’n Ry met ’n reeksnommer moet ’n hoeveelheid van 1 of geen hoeveelheid hê nie",
+      "quantityMissing": "Hoeveelheid word vereis vir ’n ry sonder ’n reeksnommer",
+      "costInvalid": "Eenheidskoste moet nul of ’n positiewe bedrag wees",
+      "locationNotFound": "Voorraadligging nie gevind nie, of u kan nie voorraad daarby voeg nie",
+      "productNotFound": "Produk nie gevind nie",
+      "alreadyImported": "Hierdie produk het reeds ’n beginsaldo by hierdie ligging met hierdie groepetiket",
+      "alreadyImportedOther": "Hierdie groepetiket het reeds {{imported}} by hierdie ligging bygevoeg, en die ry sê {{quantity}}. Die voorraad bly soos dit is. Voer ’n ontbrekende hoeveelheid met ’n ander groepetiket in",
+      "serialExists": "’n Eenheid met hierdie reeksnommer bestaan reeds",
+      "macExists": "’n Eenheid met hierdie MAC-adres bestaan reeds",
+      "trackingMissing": "Voorraadnasporing is nie vir hierdie produk opgestel nie",
+      "trackingOff": "Voorraadnasporing is vir hierdie produk afgeskakel",
+      "serialNeeded": "Hierdie produk word volgens reeksnommer nagespoor, en die ry het nie een nie",
+      "serialNotAllowed": "Hierdie produk word nie volgens reeksnommer nagespoor nie",
+      "mixedKinds": "Sommige rye van hierdie produk het ’n reeksnommer en ander nie. Gebruik een soort vir die hele produk",
+      "duplicatePair": "Dieselfde produk en ligging as ry {{row}}. Nie een van hierdie rye word ingevoer nie: sit die totaal op een reël",
+      "duplicateSerial": "Dieselfde produk en reeksnommer as ry {{row}}",
+      "duplicateMac": "Dieselfde MAC-adres as ry {{row}}",
+      "willAdd": "Die ligging het reeds {{quantity}} in voorraad. Die invoer sal daarby gevoeg word",
+      "conflict": "Die ry bots met ’n bestaande eenheid. Voer dit weer in.",
+      "referenceMissing": "Die produk of ligging van hierdie ry bestaan nie meer nie. Voer die lêer weer in.",
+      "invalidValue": "Een van die waardes in hierdie ry is ongeldig.",
+      "created": "Voorraad bygevoeg"
+    },
+    "skipInvalid": {
+      "label": "Slaan ongeldige rye oor",
+      "off": "Aktiveer dit om net die geldige rye in te voer, of stel die lêer reg en kies dit weer.",
+      "on": "Die rye hierbo word uitgelaat. Stel hulle reg en voer die lêer weer in: rye wat reeds ingevoer is, word nie twee keer bygevoeg nie."
+    },
+    "skipped": {
+      "heading": "Rye wat reeds ingevoer is en oorgeslaan sal word: {{count}}"
+    },
+    "skippedHelp": "Voorraad wat reeds ingevoer was, is nie weer bygevoeg nie. Om nog ’n groep van dieselfde produkte by te voeg, voer dit met ’n ander groepetiket in.",
     "summary": {
       "bulkQuantity": "Grootmaathoeveelheid:",
       "locations": "Liggings:",
@@ -1668,6 +1693,7 @@
       "selectedMany": "{{count}} eenhede gekies",
       "selectedOne": "{{count}} eenheid gekies",
       "shortStockNote": "Soos by outomatiese fakturering van materiaal, kry u ’n waarskuwing oor ’n voorraadtekort. U kan steeds die bestelling uitvoer.",
+      "nonStockNote": "Hierdie item hou nie voorraad by nie, so geen voorraad word verbruik nie.",
       "softAllocatedOther": "Voorlopig aan ’n ander bestelling toegewys",
       "sourceLocation": "Bronligging",
       "title": "Voer uit — {{name}}"

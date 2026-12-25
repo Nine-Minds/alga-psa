@@ -32,6 +32,8 @@ export interface TagReadScope {
   applyToMappings(query: Knex.QueryBuilder, mappingAlias: string): void;
   /** Narrow a query over `tag_definitions` (aliased `definitionAlias`) to definitions with a readable mapping. */
   applyToDefinitions(query: Knex.QueryBuilder, definitionAlias: string): void;
+  /** Narrow a query over tagged records themselves, by the column that holds their client. */
+  applyToRecords(query: Knex.QueryBuilder, clientColumn: string): void;
 }
 
 // Tags have no owner, assignee, team or client-visibility column: those templates match nothing.
@@ -60,6 +62,9 @@ export async function resolveTagReadScope(
         resourceType: 'tag',
         adapter: { ...noOwnerAdapter, applyClients: polymorphicClientsHook('tag_mappings', mappingAlias) },
       });
+    },
+    applyToRecords(query, clientColumn) {
+      applyReadScope(query, scope, { resourceType: 'tag', adapter: { ...noOwnerAdapter, clientColumn } });
     },
     applyToDefinitions(query, definitionAlias) {
       applyReadScope(query, scope, {

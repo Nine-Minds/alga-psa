@@ -25,6 +25,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@alga-psa/ui/components/Card";
+import { PageHeader } from "@alga-psa/ui/components/PageHeader";
 import {
   getLicenseStatus,
   submitLicense,
@@ -553,20 +554,13 @@ export default function LicenseManagementPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-6 text-[rgb(var(--color-text-700))]">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))]">
-          {t("managementPage.eyebrow", { defaultValue: "Appliance licensing" })}
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-[rgb(var(--color-text-900))]">
-          {t("managementPage.title", { defaultValue: "License" })}
-        </h1>
-        <p className="max-w-2xl text-sm text-[rgb(var(--color-text-500))]">
-          {t("managementPage.subtitle", {
-            defaultValue:
-              "Manage the feature tier for this self-hosted appliance.",
-          })}
-        </p>
-      </header>
+      <PageHeader
+        title={t("managementPage.title", { defaultValue: "License" })}
+        subtitle={t("managementPage.subtitle", {
+          defaultValue:
+            "Manage the feature tier for this self-hosted appliance.",
+        })}
+      />
 
       {error ? (
         <div

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -84,7 +84,7 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
     <Dialog
       isOpen={isOpen}
       onClose={() => onOpenChange(false)}
-      title={t('forms.editQuantity.dialogTitle', { defaultValue: 'Edit Service Quantity' })}
+      title={t('forms.editQuantity.dialogTitle', { defaultValue: 'Edit service quantity' })}
     >
       <form onSubmit={handleSubmit}>
         <DialogContent className="space-y-4">
@@ -140,22 +140,12 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button
-            id="edit-plan-service-quantity-cancel"
-            type="button"
-            variant="ghost"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="edit-plan-service-quantity-save"
-            type="submit"
-            disabled={saving}
-          >
-            {t('common.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id="edit-plan-service-quantity"
+            mode="edit"
+            isSaving={saving}
+            onCancel={() => onOpenChange(false)}
+          />
         </DialogFooter>
       </form>
     </Dialog>

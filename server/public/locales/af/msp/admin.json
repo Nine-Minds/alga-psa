@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Stoor instellings",
-      "saving": "Stoor tans...",
       "reset": "Stel terug",
       "refresh": "Verfris",
       "close": "Sluit",
@@ -467,7 +465,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Terug na biblioteek",
       "updatedWithAssignments": "Bygewerk op {{date}} · Aktiewe toewysings: {{count}}",
       "eyebrow": "Bundelwerkruimte",
       "fallbackBundleName": "Gekose bundel",
@@ -562,8 +559,7 @@
       "groupEmpty": "Geen toewysings vir die teikentipe “{{target}}” nie.",
       "statusActions": {
         "disable": "Deaktiveer",
-        "enable": "Aktiveer",
-        "saving": "Stoor tans..."
+        "enable": "Aktiveer"
       },
       "statusLabels": {
         "active": "aktief",
@@ -677,7 +673,6 @@
       "empty": "Geen kliënte nie. ’n Gebruiker met ’n leë portefeulje kry geen toegang tot enigiets wat onder ’n kliënteportefeuljereël val nie.",
       "removeClient": "Verwyder {{client}}",
       "save": "Stoor portefeulje",
-      "saving": "Stoor tans...",
       "saved": "Kliënteportefeulje gestoor.",
       "errors": {
         "load": "Die kliënteportefeulje kon nie gelaai word nie.",
@@ -896,7 +891,7 @@
           "notClientPortal": "Nie ’n gebruiker van die kliënteportaal nie",
           "edition": "Enterprise Edition",
           "integrationsTier": "Vlak vir integrasies",
-          "entraSyncTier": "Vlak vir Entra Sync (Pro)",
+          "entraSyncTier": "Vlak vir Entra sync (Pro)",
           "systemSettingsRead": "Leestoegang tot system_settings"
         },
         "states": {

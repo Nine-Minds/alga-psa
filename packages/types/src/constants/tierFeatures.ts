@@ -34,6 +34,7 @@ export namespace TIER_FEATURES {
   export const CONTRACT_SIMULATOR = 'CONTRACT_SIMULATOR' as TIER_FEATURES;
   export const CREDENTIALS = 'CREDENTIALS' as TIER_FEATURES;
   export const SERVICE_PRINCIPALS = 'SERVICE_PRINCIPALS' as TIER_FEATURES;
+  export const CLIENT_SERVICE_SUMMARY = 'CLIENT_SERVICE_SUMMARY' as TIER_FEATURES;
 }
 
 /**
@@ -63,6 +64,8 @@ export const FEATURE_MINIMUM_TIER: Record<TIER_FEATURES, TenantTier> = {
   [TIER_FEATURES.CONTRACT_SIMULATOR]: 'pro',
   [TIER_FEATURES.CREDENTIALS]: 'pro',
   [TIER_FEATURES.SERVICE_PRINCIPALS]: 'pro',
+  // The client-facing service summary report (MSP print + client portal).
+  [TIER_FEATURES.CLIENT_SERVICE_SUMMARY]: 'pro',
 } as const;
 
 const ADD_ON_ONLY_FEATURES = new Set<TIER_FEATURES>();

@@ -36,7 +36,10 @@ export type CsvTranslate = (
 /** One bucket-hours service as the usage tab receives it. */
 export interface BucketUsageHistoryService {
   service_id: string;
+  /** Empty for a pool with no name and no member service; the tab names it. */
   service_name: string;
+  contract_line_name?: string;
+  covers_all_services?: boolean;
   history: Array<{
     period_start: string;
     period_end: string;
@@ -119,7 +122,7 @@ export function hoursByServiceCsv(rows: ClientHoursByServiceResult[], t: CsvTran
   return buildCsv([
     [
       t('billing.columns.service', { defaultValue: 'Service' }),
-      t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service Type' }),
+      t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service type' }),
       t('billing.hoursByService.columns.hours', { defaultValue: 'Hours' }),
     ],
     ...rows.map((row) => [
@@ -146,10 +149,10 @@ export function usageMetricsCsv(
 ): string {
   const notAvailable = t('billing.columns.notAvailable', { defaultValue: 'N/A' });
   const lines: CsvCell[][] = [
-    [t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })],
+    [t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })],
     [
       t('billing.columns.service', { defaultValue: 'Service' }),
-      t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+      t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       t('billing.usageMetrics.columns.quantity', { defaultValue: 'Quantity' }),
     ],
     ...usageMetrics.map((row) => [
@@ -174,7 +177,7 @@ export function usageMetricsCsv(
 
   if (historyRows.length > 0) {
     lines.push([]);
-    lines.push([t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket Hours Usage History' })]);
+    lines.push([t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })]);
     lines.push([
       t('billing.columns.service', { defaultValue: 'Service' }),
       t('billing.usageMetrics.history.columns.periodStart', { defaultValue: 'Period start' }),

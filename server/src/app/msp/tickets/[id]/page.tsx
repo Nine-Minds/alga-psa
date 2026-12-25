@@ -26,7 +26,7 @@ import { getTicketAutoCloseState } from '@alga-psa/tickets/actions/close-rules/c
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { listTicketMaterials } from '@alga-psa/tickets/actions/materialCatalogActions';
 import { hasAdminSettingsViewAccess } from '@alga-psa/tickets/components/ticket/commentMetadataDebug';
-import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
 import { getAdjacentTicketIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { parseReturnFilters, DEFAULT_TICKET_LIST_FILTERS } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { listEntityAssets } from '@alga-psa/assets/actions/assetActions';
@@ -85,7 +85,7 @@ export async function generateMetadata({ params }: TicketDetailsPageProps): Prom
   try {
     const { id } = await params;
     if (!TICKET_ID_PATTERN.test(id)) {
-      return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }) };
+      return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }) };
     }
     const ticket = await getCachedTicket(id);
     if (ticket && 'ticket_number' in ticket) {
@@ -100,7 +100,7 @@ export async function generateMetadata({ params }: TicketDetailsPageProps): Prom
   } catch (error) {
     console.error('[generateMetadata] Failed to fetch ticket title:', error);
   }
-  return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket Details' }) };
+  return { title: t('msp.tickets.detail.fallbackTitle', { defaultValue: 'Ticket details' }) };
 }
 
 interface TicketDetailsPageProps {
@@ -218,6 +218,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canCreateTimeEntries: permissions ? hasTimeEntryCreateAccess(permissions) : null,
       canCreateContact,
       canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
       teams: safeTeams,

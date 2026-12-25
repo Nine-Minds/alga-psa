@@ -568,6 +568,20 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
     expect(embedded.content_id).toBe('inline-image-1');
   });
 
+  it('keeps every artifact of an internal note staff-only, even in a client-visible folder', async () => {
+    h.getTable('document_folders').push({
+      tenant: 'tenant-1', folder_id: 'folder-1', folder_path: '/Tickets/Attachments', entity_id: 'ticket-1', entity_type: 'ticket', is_client_visible: true,
+    });
+    const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
+    const input = { tenantId: 'tenant-1', providerId: 'provider-1', ticketId: 'ticket-1', scopeLabel: 'reply' as const, clientVisibleAttachments: true };
+
+    await processInboundEmailArtifactsBestEffort({ ...input, staffOnly: true, emailData: buildEmailData({ attachments: [wavAttachment()] }) });
+
+    const documents = h.getTable('documents');
+    expect(documents.map((doc) => doc.mime_type).sort()).toEqual(['audio/wav', 'message/rfc822']);
+    expect(documents.map((doc) => doc.is_client_visible)).toEqual([false, false]);
+  });
+
   it('never asks who may read an embedded image when the body embeds none', async () => {
     const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
     const whoMayRead = vi.fn(async () => true);

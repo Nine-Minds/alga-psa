@@ -1,10 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -210,15 +208,6 @@ export function ClientAuditReportDetail({
     ];
   }, [audit, t, sectionLabel]);
 
-  const backLink = (
-    <Button id={`${id}-list-button`} asChild variant="ghost" size="sm">
-      <Link prefetch={false} href="/client-portal/reports/audits">
-        <ArrowLeft className="mr-1 h-4 w-4" />
-        {t('reports.audits.backToList', { defaultValue: 'Back to site audits' })}
-      </Link>
-    </Button>
-  );
-
   if (error) {
     return (
       <div id={`${id}-error`} role="alert" className="rounded-md border border-[rgb(var(--color-border-200))] p-6">
@@ -229,18 +218,16 @@ export function ClientAuditReportDetail({
 
   if (missing) {
     return (
-      <div
-        id={`${id}-unavailable`}
-        className="flex flex-col items-center gap-3 rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
-      >
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('reports.audits.unavailable', { defaultValue: 'This site audit is no longer available.' })}
-        </p>
-        <Button id={`${id}-back-button`} asChild variant="outline" size="sm">
-          <Link prefetch={false} href="/client-portal/reports/audits">
-            {t('reports.audits.backToList', { defaultValue: 'Back to site audits' })}
-          </Link>
-        </Button>
+      <div className="flex items-start gap-3">
+        <BackNav id={`${id}-back-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
+        <div
+          id={`${id}-unavailable`}
+          className="min-w-0 flex-1 rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
+        >
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('reports.audits.unavailable', { defaultValue: 'This site audit is no longer available.' })}
+          </p>
+        </div>
       </div>
     );
   }
@@ -271,14 +258,14 @@ export function ClientAuditReportDetail({
 
   return (
     <div id={id} className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+      <div className="flex items-center gap-3">
+        <BackNav id={`${id}-list-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
+        <div className="min-w-0">
           <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{location}</p>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate })}
           </p>
         </div>
-        {backLink}
       </div>
 
       <PortalReportMetrics metrics={metrics} />

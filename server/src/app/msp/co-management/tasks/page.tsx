@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManagement.sharedTasks.title', { defaultValue: 'Shared Tasks' }) };
+  return { title: t('msp.coManagement.sharedTasks.title', { defaultValue: 'Shared tasks' }) };
 }
 
 export default async function CoManagedSharedTasksPage() {

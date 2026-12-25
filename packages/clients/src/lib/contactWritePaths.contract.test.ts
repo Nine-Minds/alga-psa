@@ -13,12 +13,12 @@ const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 
 const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/actions/contact-actions/contactActions.tsx': 'queueContactUpdated',
+  'packages/clients/src/lib/recordsImport/contactRowImporter.ts': 'queueContactUpdated',
   'shared/models/contactCreateCommand.ts': 'queueContactCreated',
   'packages/clients/src/actions/inboundActions.ts': 'queueContactUpdated',
   'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'trackContactUpdates',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'queueContactCreated',
-  'packages/tickets/src/actions/ticketImportActions.ts': 'queueContactCreated',
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
   'server/src/lib/api/services/ContactService.ts': 'CONTACT_UPDATED',
@@ -26,7 +26,9 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'shared/workflow/actions/emailWorkflowActions.ts': 'CONTACT_CREATED',
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': 'CONTACT_UPDATED',
   'shared/workflow/runtime/actions/businessOperations/clients.ts': 'CONTACT_ARCHIVED',
+  'ee/server/src/lib/integrations/entra/sync/contactLifecycleTransitions.ts': 'trackContactUpdates',
   'ee/server/src/lib/integrations/entra/sync/contactReconciler.ts': 'trackContactUpdates',
+  'ee/server/src/lib/integrations/entra/sync/contactTransferCommand.ts': 'trackContactUpdates',
   'ee/server/src/lib/integrations/entra/sync/disableHandler.ts': 'trackContactUpdates',
   'ee/server/src/lib/integrations/hudu/contactSyncCore.ts': 'queueContactCreated',
   'ee/packages/threecx/src/lib/contacts.ts': 'trackContactUpdates',
@@ -93,11 +95,14 @@ function insertersOfContacts(): string[] {
  * scope-projected duplicate check, insert, `contact.created`) and never inserts contacts itself.
  */
 const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
-  'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 3 },
+  'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 2 },
+  // Background CSV import: the actor is the user who started it, loaded again by the worker for every batch.
+  'packages/clients/src/lib/recordsImport/contactRowImporter.ts': { call: 'createContactAs(trx', min: 1 },
   'packages/clients/src/actions/queryActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'packages/integrations/src/actions/clientLookupActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'server/src/lib/api/services/ContactService.ts': { call: 'createContactAs(', min: 1 },
-  'packages/tickets/src/actions/ticketImportActions.ts': { call: 'createContactAs(', min: 1 },
+  // Background CSV import, like the contact importer above.
+  'packages/tickets/src/lib/recordsImport/ticketImportReferences.ts': { call: 'createContactAs(trx', min: 1 },
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': { call: 'createContactAs(', min: 2 },
   // Operator completion of a pending 3CX contact: the admin's `withAuth` user (telephonyActions) is the actor.
   'ee/packages/threecx/src/lib/pendingContact.ts': { call: 'createContactAs(trx', min: 1 },
@@ -123,6 +128,7 @@ const DIRECT_INSERT_ALLOWLIST: Record<string, string> = {
   'packages/clients/src/actions/inboundActions.ts': 'inbound webhook contact upsert. Called only by the dispatcher `dispatchInboundWebhookHandler` (server/src/lib/inboundWebhooks/dispatcher.ts) through the registry populated by server/src/lib/inboundWebhooks/actions/bootstrap.ts; the request is authenticated by `verifyInboundWebhookAuth` (webhook slug and secret) and its ctx is { tenant, webhookSlug, deliveryId, headers, rawBody, idempotencyKey } with no user — an external system, not a user, is the writer',
   'packages/marketing/src/lib/capture.ts': 'public capture-form submission. Called only by the capture route server/src/app/api/marketing/capture/[tenant]/[slug]/route.ts via `submitCaptureInternal`; anonymous visitor, no user actor; find-or-create of the submitter in one transaction',
   'ee/server/src/lib/integrations/entra/sync/contactReconciler.ts': 'Entra sync reconciliation. Called by the sync engine ee/server/src/lib/integrations/entra/sync/syncEngine.ts (background sync job), which never calls `resolveEntraQueueToNewContact`; no user actor. The operator resolve-new path is a separate, routed writer (reconciliationQueueService.ts)',
+  'ee/server/src/lib/integrations/entra/sync/contactTransferCommand.ts': 'Entra cross-client transfer command (F025). Called by the background directory sync transition reconciler (`reconcilePlannedDirectoryTransfersWithDb` / `syncEngine.ts` / `entra-sync-activities.ts`); no user actor. Creates destination client contact inside one atomic transfer transaction and publishes `queueContactCreated` / `trackContactUpdates` itself',
   'ee/packages/threecx/src/lib/contacts.ts': '3CX CRM create-contact. Only remaining inserter is `createContactFromThreecx` via `createContactRecord`, called by `handleThreecxCreateContact` in ee/packages/threecx/src/lib/routes/contactsHandler.ts after `authenticateThreecxRequest` (tenant slug and 3CX credential); the client is matched from the 3CX company name, no user session, so no actor. The operator completion `completeThreecxPendingContact` (a signed-in admin via packages/integrations/src/actions/integrations/telephonyActions.ts) lives in pendingContact.ts and runs createContactAs',
   'ee/temporal-workflows/src/activities/customer-tracking-activities.ts': 'tenant provisioning creates the first contact of a brand-new tenant. Called by `createCustomerContactActivity` from ee/temporal-workflows/src/workflows/shared/tenant-creation-steps.ts (Temporal tenant-creation workflow); no actor, no scope exists yet',
   'ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts': 'co-managed provisioning creates the first contact of a brand-new customer tenant. Called by `bootstrapCoManagedWorkspace` from ee/temporal-workflows/src/activities/co-managed-provisioning-activities.ts (Temporal activity); no actor',
@@ -157,7 +163,8 @@ describe('contacts writer classification', () => {
 
   it('addContact, createClientContact and the CSV import create through the create command, which publishes contact.created after commit', () => {
     const src = read('packages/clients/src/actions/contact-actions/contactActions.tsx');
-    expect(src.match(/createContactAs\(trx/g)).toHaveLength(3);
+    expect(src.match(/createContactAs\(trx/g)).toHaveLength(2);
+    expect(read('packages/clients/src/lib/recordsImport/contactRowImporter.ts')).not.toMatch(/ContactModel\.createContact\(/);
     expect(src).not.toMatch(/ContactModel\.createContact\(/);
     expect(read('shared/models/contactCreateCommand.ts')).toContain('queueContactCreated(trx');
   });

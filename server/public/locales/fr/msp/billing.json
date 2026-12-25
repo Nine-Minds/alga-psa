@@ -17,8 +17,6 @@
     "refresh": "Rafraîchir",
     "remove": "Retirer",
     "reset": "Réinitialiser",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "success": "Succès",
     "update": "Mise à jour",
     "yes": "Oui",
@@ -32,7 +30,6 @@
       "description": "Notre système de facturation remanié est actuellement en version bêta. Vous pouvez rencontrer des problèmes ou des fonctionnalités incomplètes. Nous apprécions votre patience alors que nous continuons à améliorer l’expérience."
     },
     "errorPrefix": "Erreur:",
-    "backToPresets": "Retour à la liste des préréglages de ligne de contrat",
     "quoteTemplatesHeading": "Modèles de devis",
     "tabs": {
       "quotes": "Devis",
@@ -53,7 +50,8 @@
       "serviceCategories": "Catégories de service",
       "serviceCatalog": "Services",
       "products": "Produits",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "marketplaceIssues": "File d’anomalies"
     }
   },
   "overview": {
@@ -373,9 +371,6 @@
       "remove": "Retirer",
       "addSelectedServices": "Ajouter les services sélectionnés",
       "addSelectedServicesWithCount": "Ajouter les services sélectionnés ({{count}})",
-      "saveChanges": "Enregistrer les modifications",
-      "saveChangesDirty": "Enregistrer les modifications *",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser"
     },
     "navigationDialog": {
@@ -471,6 +466,7 @@
     "toast": {
       "created": "Lot d'export comptable créé",
       "executing": "L'exécution par lots a commencé",
+      "copiesOmitted": "Le champ de copie des factures QuickBooks est plein. Adresses non ajoutées : {{emails}}",
       "loadBatchesError": "Échec du chargement des lots d'exportation comptable",
       "loadDetailError": "Échec du chargement des détails du lot",
       "createError": "Échec de la création du lot d'exportation",
@@ -573,8 +569,7 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saveQuantity": "Enregistrer la quantité",
-      "saving": "Enregistrement..."
+      "saveQuantity": "Enregistrer la quantité"
     },
     "errors": {
       "saveFailed": "Échec de la mise à jour de la quantité. Veuillez réessayer."
@@ -924,6 +919,8 @@
       "abandonedBody": "La session d'intégration précédente a été abandonnée avant approbation. Relancez l'intégration dès que vous êtes prêt à vous connecter."
     },
     "pendingRequirements": {
+      "reviewTitle": "Vérification en cours d’examen",
+      "reviewDescription": "AlgaPay examine les informations de vérification transmises. Actualisez le statut pour consulter les dernières informations.",
       "title": "Vérification supplémentaire requise",
       "description": "Complétez les exigences de vérification restantes dans AlgaPay avant le démarrage des encaissements réels."
     },
@@ -1176,7 +1173,7 @@
       "columns": {
         "reference": "Versement",
         "status": "État",
-        "arrival": "Arrivée / Versé",
+        "arrival": "Arrivée / versé",
         "gross": "Brut",
         "fees": "Frais",
         "net": "Net",
@@ -1198,7 +1195,6 @@
       "resolveDialogBody": "Consignez comment ce conflit a été examiné et résolu. L’historique antérieur et les écritures comptables restent immuables.",
       "resolveNoteLabel": "Note de résolution",
       "resolveNotePlaceholder": "ex. Remboursement du paiement dans une mauvaise devise vérifié dans la console marchand",
-      "resolving": "Enregistrement...",
       "confirmResolve": "Marquer comme résolu",
       "filters": {
         "open": "Ouverts",
@@ -1233,5 +1229,34 @@
       "queued": "Demande de remboursement soumise à AlgaPay.",
       "error": "Impossible de soumettre la demande de remboursement."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "Vous n’avez pas l’autorisation de consulter la file d’anomalies de facturation Marketplace.",
+    "actions": {
+      "refresh": "Actualiser"
+    },
+    "description": "Comparez les quantités achetées, attribuées/consommées et facturées au contrat sur des périodes compatibles, corrigez les éléments non mappés et levez les blocages sans perturber les autres clients.",
+    "errors": {
+      "loadFailed": "Impossible de charger la file d’anomalies de facturation marketplace."
+    },
+    "loading": "Chargement de la file d’anomalies de facturation...",
+    "notices": {
+      "acknowledged": "Anomalie acquittée. Tout blocage de facturation actif reste en vigueur jusqu’à la correction des données sous-jacentes.",
+      "mapped": "Mappage mis à jour. {{evaluated}} liaison(s) affectée(s) réévaluée(s) et {{resolved}} anomalie(s) résolue(s) ; les autres clients et brouillons n’ont pas été modifiés.",
+      "resolved": "Anomalie résolue et enregistrée dans l’historique d’audit.",
+      "retryCleared": "Nouvelle tentative terminée : {{count}} anomalie(s) levée(s) après réévaluation.",
+      "retryRefreshed": "Nouvelle tentative terminée : les preuves de l’anomalie ont été réévaluées."
+    },
+    "proFeature": {
+      "description": "La file d’anomalies de facturation Marketplace nécessite Alga PSA Pro.",
+      "title": "Fonctionnalité Enterprise Edition"
+    },
+    "readOnlyNotice": "Vue en lecture seule : vous pouvez consulter les anomalies, les liens de preuve et l’historique d’audit, mais des droits de modification de facturation sont requis pour mapper, relancer, acquitter ou résoudre les exceptions.",
+    "sections": {
+      "actionable": "Exceptions de facturation à traiter",
+      "expectedVariances": "Écarts attendus et capacité inutilisée normale du pool",
+      "mappingReviews": "Éléments non mappés et ambigus"
+    },
+    "title": "File d’anomalies de facturation marketplace"
   }
 }

@@ -100,7 +100,7 @@ describe('HuduClientDocumentsSection', () => {
 
       expect(getHuduCompanyArticlesMock).toHaveBeenCalledWith(CLIENT_ID, { refresh: false });
       expect(document.getElementById('hudu-client-docs-title')?.textContent).toBe(
-        'Hudu Documentation'
+        'Hudu documentation'
       );
       await waitFor(() => {
         expect(document.getElementById('hudu-client-docs-count')?.textContent).toBe('(2)');

@@ -20,6 +20,7 @@
     "./billingClients/quoteConversionDiscounts": "./dist/billingClients/quoteConversionDiscounts.js",
     "./billingClients/quoteToContractLines": "./dist/billingClients/quoteToContractLines.js",
     "./billingClients/serviceTaxTreatment": "./dist/billingClients/serviceTaxTreatment.js",
+    "./billingClients/invoiceDisplayStatus": "./dist/billingClients/invoiceDisplayStatus.js",
     "./billingClients/billingSettingsDefaults": "./dist/billingClients/billingSettingsDefaults.js",
     "./types": "./dist/types/index.js",
     "./core": "./dist/core/index.js",
@@ -78,6 +79,7 @@
     "./lib/rma/warrantyStateMachine": "./dist/lib/rma/warrantyStateMachine.js",
     "./lib/rma/recordRmaEvent": "./dist/lib/rma/recordRmaEvent.js",
     "./lib/quotes/quoteLifecycleEvents": "./dist/lib/quotes/quoteLifecycleEvents.js",
+    "./lib/quotes/quoteLineImages": "./dist/lib/quotes/quoteLineImages.js",
     "./lib/quoteTerms": "./dist/lib/quoteTerms.js",
     "./lib/quoteTerms.js": "./dist/lib/quoteTerms.js",
     "./lib/sla/organizationSlaClock": "./dist/lib/sla/organizationSlaClock.js",
@@ -86,6 +88,7 @@
     "./lib/sla/organizationSlaLock": "./dist/lib/sla/organizationSlaLock.js",
     "./lib/sla/slaPolicyResolver": "./dist/lib/sla/slaPolicyResolver.js",
     "./lib/sla/holidayRows": "./dist/lib/sla/holidayRows.js",
+    "./lib/conversationFileExport": "./dist/lib/conversationFileExport.js",
     "./lib/sla/slaPauseConditions": "./dist/lib/sla/slaPauseConditions.js",
     "./lib/sla/slaDeadlineExplanation": "./dist/lib/sla/slaDeadlineExplanation.js",
     "./lib/sla/itilSlaDefaults": "./dist/lib/sla/itilSlaDefaults.js",
@@ -114,6 +117,7 @@
     "./lib/tickets/standardCategoryFilterOptions": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/tickets/standardCategoryFilterOptions.js": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",
+    "./lib/projects/projectCompletion": "./dist/lib/projects/projectCompletion.js",
     "./lib/ticketStatusClock.js": "./dist/lib/ticketStatusClock.js",
     "./lib/email/normalizeEmailHtml": "./dist/lib/email/normalizeEmailHtml.js",
     "./lib/email/sanitizeEmailHtml": "./dist/lib/email/sanitizeEmailHtml.js",
@@ -135,7 +139,9 @@
     "./lib/algapay/index.js": "./dist/lib/algapay/index.js",
     "./lib/algapay/v1": "./dist/lib/algapay/v1/index.js",
     "./lib/algapay/v1/index.js": "./dist/lib/algapay/v1/index.js",
-    "./*": "./dist/*"
+    "./*": "./dist/*",
+    "./lib/sla/slaMetricsQueries": "./dist/lib/sla/slaMetricsQueries.js",
+    "./lib/surveys/clientPeriodSummary": "./dist/lib/surveys/clientPeriodSummary.js"
   },
   "scripts": {
     "build": "tsup",

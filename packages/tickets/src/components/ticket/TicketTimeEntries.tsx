@@ -5,6 +5,7 @@ import { Clock, ChevronDown, ChevronRight, EyeOff, Pencil, Trash2 } from 'lucide
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
 import { useContentCardVariant } from '@alga-psa/ui/components';
 import { useSchedulingCallbacks } from '@alga-psa/ui/context';
 import { formatMinutesAsHoursAndMinutes, getUserTimeZone, workedMinutes } from '@alga-psa/core';
@@ -30,6 +31,8 @@ interface TicketTimeEntriesProps {
    */
   onEditEntry?: (entry: TicketTimeEntrySummaryEntry) => void;
   onDeleteEntry?: (entry: TicketTimeEntrySummaryEntry) => void;
+  /** Brings the comment an entry was logged with into view. */
+  onOpenSourceComment?: (commentId: string) => void;
   /**
    * Server-started summary promise, SHARED with TimeLoggedSummary (one query,
    * two consumers). Resolved via React use(); skips the mount fetch.
@@ -48,7 +51,7 @@ const APPROVAL_STATUS_FALLBACK: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const APPROVAL_STATUS_BADGE_VARIANT: Record<string, BadgeVariant> = {
@@ -66,6 +69,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
   refreshKey = 0,
   onEditEntry,
   onDeleteEntry,
+  onOpenSourceComment,
   initialSummary,
 }) => {
   const { t } = useTranslation('features/tickets');
@@ -180,7 +184,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
           }
         >
           {!isBento && <Clock className="w-4 h-4 text-[rgb(var(--color-text-700))]" />}
-          {isBento ? t('timeEntries.titleShort', 'Logged') : t('timeEntries.title', 'Logged Time')}
+          {isBento ? t('timeEntries.titleShort', 'Logged') : t('timeEntries.title', 'Logged time')}
         </h3>
         <span
           {...withDataAutomationId({ id: `${id}-time-entries-total` })}
@@ -241,6 +245,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
                   durationLabels={durationLabels}
                   onEdit={onEditEntry}
                   onDelete={onDeleteEntry}
+                  onOpenSourceComment={onOpenSourceComment}
                 />
               ))}
             </ul>
@@ -282,6 +287,7 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
                   timeZone={userTimeZone}
                   showUserName
                   durationLabels={durationLabels}
+                  onOpenSourceComment={onOpenSourceComment}
                 />
               ))}
             </ul>
@@ -320,6 +326,7 @@ interface TimeEntryRowProps {
   durationLabels?: { hr?: string; hrs?: string; min?: string };
   onEdit?: (entry: TicketTimeEntrySummaryEntry) => void;
   onDelete?: (entry: TicketTimeEntrySummaryEntry) => void;
+  onOpenSourceComment?: (commentId: string) => void;
 }
 
 const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
@@ -331,6 +338,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
   durationLabels,
   onEdit,
   onDelete,
+  onOpenSourceComment,
 }) => {
   const { t } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
@@ -428,6 +436,16 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
         <div className="text-xs text-[rgb(var(--color-text-700))] line-clamp-2 whitespace-pre-wrap">
           {entry.notes}
         </div>
+      )}
+      {entry.source_comment_id && onOpenSourceComment && (
+        <Button
+          id={`${id}-comment-link`}
+          variant="link"
+          onClick={() => onOpenSourceComment(entry.source_comment_id!)}
+          className="h-auto p-0 text-xs font-medium text-[rgb(var(--color-primary-600))]"
+        >
+          {t('timeEntries.fromComment', 'From comment')}
+        </Button>
       )}
     </li>
   );

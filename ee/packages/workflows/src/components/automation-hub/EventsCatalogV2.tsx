@@ -369,11 +369,11 @@ const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonS
 
 const SIMULATION_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
   ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select User' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select User' },
-  clientid: { resource: 'client', fixedValueHint: 'Select Client' },
+  actorcontactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  contactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  createdbyuserid: { resource: 'user', fixedValueHint: 'Select user' },
+  actoruserid: { resource: 'user', fixedValueHint: 'Select user' },
+  clientid: { resource: 'client', fixedValueHint: 'Select client' },
 };
 
 const resolveSimulationPickerField = (
@@ -1186,7 +1186,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-2xl font-semibold text-gray-900">{t('automation.eventsCatalog.header.title', { defaultValue: 'Workflow Event Catalog' })}</div>
+          <div className="text-2xl font-semibold text-gray-900">{t('automation.eventsCatalog.header.title', { defaultValue: 'Workflow event catalog' })}</div>
           <div className="text-sm text-gray-500">{t('automation.eventsCatalog.header.subtitle', { defaultValue: 'Explore, manage, and design workflows for system events and triggers.' })}</div>
         </div>
         <div className="flex items-center gap-2">
@@ -1198,7 +1198,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             title={!permissions.canManage ? t('automation.eventsCatalog.header.managePermissionTitle', { defaultValue: 'Requires workflow:manage permission' }) : undefined}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define Custom Event' })}
+            {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define custom event' })}
           </Button>
         </div>
       </div>
@@ -1221,10 +1221,10 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             id="workflow-event-catalog-category"
             value={category}
             onChange={(v) => setCategory(v)}
-            placeholder={t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All Categories' })}
+            placeholder={t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All categories' })}
             dropdownMode="overlay"
             options={[
-              { value: '', label: t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All Categories' }) },
+              { value: '', label: t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All categories' }) },
               ...categories.map((c) => ({ value: c, label: c }))
             ]}
           />

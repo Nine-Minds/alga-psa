@@ -36,7 +36,7 @@ export interface WebhookEventDefinition {
 const def = <const T extends WebhookEventDefinition>(d: T): T => d;
 
 export const WEBHOOK_EVENT_REGISTRY = [
-  // ---- ticket (unchanged) ------------------------------------------------
+  // ---- ticket ------------------------------------------------------------
   def({ name: 'ticket.created', entity: 'ticket', sourceEvents: ['TICKET_CREATED'], entityIdKeys: ['ticket_id'] }),
   def({ name: 'ticket.updated', entity: 'ticket', sourceEvents: ['TICKET_UPDATED'], entityIdKeys: ['ticket_id'] }),
   def({ name: 'ticket.assigned', entity: 'ticket', sourceEvents: ['TICKET_ASSIGNED'], entityIdKeys: ['ticket_id'] }),
@@ -47,6 +47,16 @@ export const WEBHOOK_EVENT_REGISTRY = [
     name: 'ticket.response_state_changed',
     entity: 'ticket',
     sourceEvents: ['TICKET_RESPONSE_STATE_CHANGED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({ name: 'ticket.priority_changed', entity: 'ticket', sourceEvents: ['TICKET_PRIORITY_CHANGED'], entityIdKeys: ['ticket_id'] }),
+  def({ name: 'ticket.unassigned', entity: 'ticket', sourceEvents: ['TICKET_UNASSIGNED'], entityIdKeys: ['ticket_id'] }),
+  def({ name: 'ticket.reopened', entity: 'ticket', sourceEvents: ['TICKET_REOPENED'], entityIdKeys: ['ticket_id'] }),
+  // Published when a ticket is closed after its resolution deadline, never while it is open.
+  def({
+    name: 'ticket.sla_stage_breached',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_SLA_STAGE_BREACHED'],
     entityIdKeys: ['ticket_id'],
   }),
 

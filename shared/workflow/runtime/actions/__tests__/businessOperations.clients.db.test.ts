@@ -661,6 +661,9 @@ describe('client workflow runtime DB-backed action handlers', () => {
 
   it('T006: clients.delete requires confirm=true, deletes a dependency-free client, blocks default client and dependency-backed client', async () => {
     const deletableClientId = await createClient(db, runtimeState.tenantId, 'Delete Me');
+    await tenantTable(db, runtimeState.tenantId, 'client_invoice_copy_recipients').insert({
+      tenant: runtimeState.tenantId, client_id: deletableClientId, email: 'accountant@example.com',
+    });
 
     await expect(
       invokeAction('clients.delete', {
@@ -679,6 +682,8 @@ describe('client workflow runtime DB-backed action handlers', () => {
       .where({ tenant: runtimeState.tenantId, client_id: deletableClientId })
       .first();
     expect(afterDelete).toBeFalsy();
+    expect(await tenantTable(db, runtimeState.tenantId, 'client_invoice_copy_recipients')
+      .where({ client_id: deletableClientId })).toEqual([]);
 
     const defaultClientId = await createClient(db, runtimeState.tenantId, 'Default Client Guard');
     await tenantTable(db, runtimeState.tenantId, 'tenant_companies').insert({

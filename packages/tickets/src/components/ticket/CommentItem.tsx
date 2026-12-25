@@ -5,7 +5,7 @@ import { PartialBlock } from '@blocknote/core';
 import { ServiceAuthorBadge } from '@enterprise/components/service-principals/ServiceAuthorBadge';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
-import { Pencil, Trash, ChevronUp, Lock, CheckCircle, Check, Cog, Copy, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
+import { Pencil, Trash, ChevronUp, Lock, CheckCircle, Check, Cog, Copy, Clock, CornerUpLeft, MessageCircle, SmilePlus } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import SystemAvatar from '@alga-psa/ui/components/SystemAvatar';
@@ -35,6 +35,7 @@ import { CommentAudienceBadge } from './CommentAudienceControl';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
 import { normalizeEmailAddress } from '@shared/lib/email/addressUtils';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipientsCore';
+import { mailboxOwnerReplyRecipients } from '@shared/lib/tickets/mailboxOwnerReply';
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
@@ -42,7 +43,7 @@ import { isTicketOpenerComment, getTicketOpenerAttachmentCount } from '../../lib
 import { OpenerCommentRow } from './OpenerCommentRow';
 import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
-import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
+import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 
@@ -87,6 +88,8 @@ interface CommentItemProps {
    * ticket-level links, so these come from the API/integration path.
    */
   externalLinks?: ITicketExternalLinkView[];
+  /** Opens a time entry logged with this comment. Offered on the viewer's own comments only. */
+  onOpenTimeEntry?: (entryId: string) => void;
 }
 
 function getInboundSenderIdentity(
@@ -191,8 +194,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
   variant = 'default',
   accentBorderClassName,
   externalLinks = [],
+  onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
+  // The client portal's read never carries these; hideInternalTab is the second lock.
+  const timeEntries = hideInternalTab ? [] : conversation.time_entries ?? [];
   const { t } = useTranslation('features/tickets');
   const { t: tCommon } = useTranslation('common');
   const { enabled: coManagedWorkspaceEnabled } = useCapability('co-managed');
@@ -294,10 +300,15 @@ const CommentItem: React.FC<CommentItemProps> = ({
   // One-off Cc/Bcc for this single comment. Bcc is MSP-only: the client-portal
   // loaders and actions strip it before the comment ever reaches this render.
   const emailRecipientLines = useMemo(() => {
-    const recipients = readCommentEmailRecipients(conversation.metadata);
-    if (!recipients) return [] as Array<{ label: string; names: string }>;
-    const describe = (entry: { email: string; name?: string }) => entry.name || entry.email;
     const lines: Array<{ label: string; names: string }> = [];
+    // A reply the mailbox owner sent from their mail client. Stripped for client principals.
+    const sentTo = mailboxOwnerReplyRecipients(conversation.metadata);
+    if (sentTo.length > 0) {
+      lines.push({ label: t('conversation.sentTo', 'Sent to'), names: sentTo.join(', ') });
+    }
+    const recipients = readCommentEmailRecipients(conversation.metadata);
+    if (!recipients) return lines;
+    const describe = (entry: { email: string; name?: string }) => entry.name || entry.email;
     if (recipients.cc.length > 0) {
       lines.push({ label: t('conversation.cc', 'Cc'), names: recipients.cc.map(describe).join(', ') });
     }
@@ -445,7 +456,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsInternalToggle}
               />
               <Label htmlFor={`${commentId}-edit-internal-toggle`}>
-                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as Internal') : t('conversation.markAsInternal', 'Mark as Internal')}
+                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as internal') : t('conversation.markAsInternal', 'Mark as internal')}
               </Label>
             </div>
           )}
@@ -457,7 +468,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsResolutionToggle}
               />
               <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as resolution') : t('conversation.markAsResolution', 'Mark as resolution')}
               </Label>
             </div>
           )}
@@ -474,18 +485,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
         <div className="flex justify-end space-x-2 mt-1 min-w-0 max-w-full">
           <Button
-            id={`${commentId}-save-btn`}
-            onClick={handleSave}
-            disabled={false}
-          >
-            {t('conversation.save', 'Save')}
-          </Button>
-          <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
             onClick={onClose}
           >
             {t('conversation.cancel', 'Cancel')}
+          </Button>
+          <Button
+            id={`${commentId}-save-btn`}
+            onClick={handleSave}
+            disabled={false}
+          >
+            {t('common:actions.save')}
           </Button>
         </div>
       </div>
@@ -719,11 +730,43 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     size={isCompact ? 'icon' : 'sm'}
                     source={commentSource}
                     labels={{
-                      clientPortal: t('responseSource.clientPortal', 'Received via Client Portal'),
-                      inboundEmail: t('responseSource.inboundEmail', 'Received via Inbound Email'),
+                      clientPortal: t('responseSource.clientPortal', 'Received via client portal'),
+                      inboundEmail: t('responseSource.inboundEmail', 'Received via inbound email'),
                     }}
                   />
                 )}
+                {timeEntries.map((entry, index) => {
+                  const chipId = `${commentId}-time-chip${index > 0 ? `-${index + 1}` : ''}`;
+                  const chipProps = {
+                    ...withDataAutomationId({ id: chipId }),
+                    className: 'inline-flex shrink-0 items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]',
+                    title: t('conversation.timeLog.chip', 'Time logged with this comment'),
+                  };
+                  const label = (
+                    <>
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatMinutesAsHoursAndMinutes(entry.minutes, {
+                        hr: t('timeEntries.duration.hr', 'hr'),
+                        hrs: t('timeEntries.duration.hrs', 'hrs'),
+                        min: t('timeEntries.duration.min', 'min'),
+                      })}
+                    </>
+                  );
+                  return onOpenTimeEntry && currentUserId && conversation.user_id === currentUserId ? (
+                    <Button
+                      key={entry.entry_id}
+                      id={chipId}
+                      variant="link"
+                      title={chipProps.title}
+                      className={`${chipProps.className} h-auto`}
+                      onClick={() => onOpenTimeEntry(entry.entry_id)}
+                    >
+                      {label}
+                    </Button>
+                  ) : (
+                    <span key={entry.entry_id} {...chipProps}>{label}</span>
+                  );
+                })}
                 {isOpenerComment && (
                   <Button
                     id={`${commentId}-opener-toggle`}
@@ -801,7 +844,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     })}
                     {conversation.updated_at &&
                     new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime()
-                      ? ` (${t('conversation.edited', 'edited')})`
+                      ? ` (${t('conversation.edited', 'Edited')})`
                       : ''}
                   </span>
                 )}
@@ -824,7 +867,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         {formatDate(new Date(conversation.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
                         {conversation.updated_at &&
                          new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime() &&
-                         ` (${t('conversation.edited', 'edited')})`}
+                         ` (${t('conversation.edited', 'Edited')})`}
                       </span>
                     )}
                   </p>

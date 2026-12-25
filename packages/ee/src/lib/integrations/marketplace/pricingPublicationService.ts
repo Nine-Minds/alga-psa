@@ -9,6 +9,11 @@
  */
 import type { Knex } from 'knex';
 import type {
+  MarketplaceIssueOpenedTransition,
+  MarketplaceIssueOpenedTransitionHook,
+} from './reconciliationIssueContracts';
+import type { MarketplaceReconciliationIssueRow } from './reconciliationIssueService';
+import type {
   MarketplaceCostEntryKind,
   MarketplaceCostSourceKind,
 } from './catalogMappingContracts';
@@ -350,6 +355,8 @@ export interface ApplyContractItemPricingPublicationInput
   expectedPolicyVersionId?: string | null;
   expectedAssignmentId?: string | null;
   expectedDecisionFingerprint?: string | null;
+  occurredAt?: Date | string;
+  onIssueOpenedTransition?: MarketplaceIssueOpenedTransitionHook;
 }
 
 export interface ApplyContractItemPricingPublicationResult {
@@ -374,6 +381,8 @@ export interface ApplyContractItemPricingPublicationResult {
   readonly publication: MarketplacePricingPublicationRow | null;
   readonly revision: unknown | null;
   readonly issues: MarketplacePricingReviewIssueRow[];
+  readonly correctionIssue?: MarketplaceReconciliationIssueRow | null;
+  readonly correctionIssueTransitions?: readonly MarketplaceIssueOpenedTransition[];
 }
 
 export async function previewContractItemPricingPublication(

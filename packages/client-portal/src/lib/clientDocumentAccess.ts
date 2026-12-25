@@ -1,4 +1,5 @@
 import { applyPublicCommentAttachmentFilter } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { joinCallClient, loadMergedClients, type MergedClients } from '@alga-psa/shared/lib/callClients';
 import { deniedTaskDocuments } from '@alga-psa/shared/lib/taskDocumentAuthorization';
 import type { IDocument, IUser } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
@@ -23,12 +24,20 @@ function buildDirectAssociationQuery(scopedDb: TenantDb, clientId: string, docum
   return scopedDb.tenantWhereColumn(query, 'da.tenant', `${documentAlias}.tenant`);
 }
 
-function buildTicketAssociationQuery(scopedDb: TenantDb, clientId: string, documentAlias: string): Knex.QueryBuilder {
+function buildTicketAssociationQuery(scopedDb: TenantDb, clientId: string, documentAlias: string, merged: MergedClients): Knex.QueryBuilder {
   const query = scopedDb.table('document_associations as da').select('da.document_id')
     .whereRaw('?? = ??', ['da.document_id', `${documentAlias}.document_id`])
     .andWhere('da.entity_type', 'ticket').andWhere('t.client_id', clientId);
   scopedDb.tenantWhereColumn(query, 'da.tenant', `${documentAlias}.tenant`);
   scopedDb.tenantJoin(query, 'tickets as t', 't.ticket_id', 'da.entity_id');
+  // A moved ticket must not carry the previous client's call media along.
+  const foreignCall = scopedDb.table('telephony_call_artifacts as media').select('media.artifact_id')
+    .whereRaw('?? = ??', ['media.document_id', `${documentAlias}.document_id`]);
+  scopedDb.tenantWhereColumn(foreignCall, 'media.tenant', `${documentAlias}.tenant`);
+  scopedDb.tenantJoin(foreignCall, 'telephony_call_records as origin', 'origin.call_record_id', 'media.call_record_id');
+  const client = joinCallClient(foreignCall, 'origin', merged, scopedDb.tenant);
+  foreignCall.whereRaw(`${client.sql} IS DISTINCT FROM ?::uuid`, [...client.bindings, clientId]);
+  query.whereNotExists(foreignCall);
   return query;
 }
 
@@ -62,6 +71,7 @@ export function applyClientDocumentVisibilityFilter(
   scopedDb: TenantDb,
   visibility: ContactVisibilityContext,
   documentAlias: string,
+  mergedClients: MergedClients,
   sources: ClientDocumentVisibilitySource[] = CLIENT_DOCUMENT_VISIBILITY_SOURCES
 ): Knex.QueryBuilder {
   const clientId = visibility.clientId;
@@ -71,7 +81,7 @@ export function applyClientDocumentVisibilityFilter(
       const associationQuery = source === 'direct'
         ? buildDirectAssociationQuery(scopedDb, clientId, documentAlias)
         : source === 'ticket'
-          ? buildTicketAssociationQuery(scopedDb, clientId, documentAlias)
+          ? buildTicketAssociationQuery(scopedDb, clientId, documentAlias, mergedClients)
           : source === 'project'
             ? buildProjectAssociationQuery(scopedDb, visibility, documentAlias)
             : buildContractAssociationQuery(scopedDb, clientId, documentAlias);
@@ -120,7 +130,7 @@ export async function resolveClientPortalDocument(
   const visibility = await getAuthenticatedPortalVisibility(trx, user.user_id, tenant);
   const query = scopedDb.table('documents as d').select('d.*')
     .where('d.document_id', documentId).andWhere('d.is_client_visible', true);
-  applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd');
+  applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd', await loadMergedClients(scopedDb));
   applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id);
   await applyClientTaskDocumentReadFilter(query, trx, tenant, permissionUser, visibility);
   const document = await query.first();

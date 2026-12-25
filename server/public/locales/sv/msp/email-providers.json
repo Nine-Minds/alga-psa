@@ -240,7 +240,6 @@
         "arcSealed": "Alga kontrollerar meddelandets ARC-förseglingar själv. En angiven gateway betros endast när förseglingen verifieras, förseglingens signeringsdomän är gatewayens authserv-id eller en överordnad domän till det, och gatewayen rapporterar ett justerat SPF- eller DKIM-godkännande.",
         "mtaArcPass": "Alga kontrollerar inte ARC-förseglingen själv utan förlitar sig på att din mottagande e-postserver rapporterar arc=pass. En angiven gateway betros endast när förseglingens signeringsdomän är dess authserv-id eller en överordnad domän till det, och den rapporterar ett justerat SPF- eller DKIM-godkännande."
       },
-      "save": "Spara",
       "saved": "Inställningarna för betrodd gateway har sparats",
       "saveFailed": "Det gick inte att spara inställningarna för betrodd gateway"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Avbryt",
-        "saving": "Sparar…",
         "updateProvider": "Uppdatera anslutning",
         "addProvider": "Lägg till anslutning",
         "createProvider": "Skapa anslutning",
@@ -410,7 +408,9 @@
         "hostRequired": "IMAP-värd krävs",
         "usernameRequired": "IMAP-användarnamn krävs",
         "oauthInitiateFailed": "Det gick inte att starta IMAP OAuth",
-        "senderDisplayNameInvalid": "Visningsnamnet får inte innehålla citattecken, vinkelparenteser eller radbrytningar"
+        "senderDisplayNameInvalid": "Visningsnamnet får inte innehålla citattecken, vinkelparenteser eller radbrytningar",
+        "trustedAuthservIdsInvalid": "Varje authserv-id måste vara en enskild token utan mellanslag, \";\" eller \"=\"",
+        "trustedAuthservIdsTooMany": "För många authserv-ids"
       },
       "basic": {
         "title": "Grundinställningar",
@@ -454,7 +454,10 @@
         "description": "Välj mappar och hur meddelanden ska behandlas.",
         "folderFilters": "Mappfilter",
         "folderFiltersPlaceholder": "Inbox, Support, Ärenden",
-        "active": "Aktiv"
+        "active": "Aktiv",
+        "trustedAuthservIds": "Betrodda Authentication-Results-servrar",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.net. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
       },
       "messages": {
         "reconnectRequired": "Anslutnings- eller autentiseringsinställningarna har ändrats. Ange nya inloggningsuppgifter eller anslut OAuth igen innan du testar anslutningen."
@@ -585,7 +588,10 @@
       "senderDisplayName": "Avsändarens visningsnamn",
       "senderDisplayNamePlaceholder": "T.ex. Acme Support",
       "senderDisplayNameHelp": "Visningsnamn som visas i From-huvudet i utgående ärendemeddelanden (svar, stängningar). Används endast när den här postlådan matchar organisationens avsändaradress för ärendemeddelanden. Lämna tomt för att använda namnet på ärendets tavla.",
-      "oauthClientSecretHelp": "Klienthemligheten lagras säkert och visas inte. Lämna tomt för att behålla den befintliga hemligheten."
+      "oauthClientSecretHelp": "Klienthemligheten lagras säkert och visas inte. Lämna tomt för att behålla den befintliga hemligheten.",
+      "trustedAuthservIds": "Betrodda Authentication-Results-servrar",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Kommaseparerade authserv-id, till exempel mx.example.net. Om fältet lämnas tomt är Authentication-Results-huvuden för den här brevlådan inte betrodda: endast DKIM-verifierade kontaktsvar krediteras och tillskrivning till interna användare förblir avstängd. Ange bara authserv-id för din egen mottagande MTA, och bara om den MTA:n tar bort eller skriver över inkommande Authentication-Results-huvuden som uppger samma id."
     },
     "authOptions": {
       "password": "Lösenord",
@@ -607,7 +613,6 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "saving": "Sparar…",
       "updateProvider": "Uppdatera anslutning",
       "createProvider": "Skapa anslutning"
     },
@@ -687,7 +692,6 @@
       "addProvider": "Lägg till anslutning",
       "manageDefaults": "Hantera standardinställningar",
       "refreshList": "Uppdatera listan",
-      "cancel": "Avbryt",
       "completeSetupSuffix": "och slutför konfigurationen",
       "settingUp": "Konfigurerar Microsoft 365-integrationen…"
     },
@@ -832,7 +836,6 @@
           "verifyCert": "Verifiera servercertifikat",
           "verifyCertHint": "Stäng endast av detta för ett betrott relä i ditt eget nätverk som använder ett självsignerat certifikat."
         },
-        "savingButton": "Sparar…",
         "saveButton": "Spara SMTP-inställningar",
         "test": {
           "title": "Testa utgående e-post",
@@ -867,7 +870,6 @@
         "warningTitle": "Observera",
         "errorTitle": "Rätta avsändaradressen",
         "clearButton": "Rensa avsändaradress",
-        "savingButton": "Sparar…",
         "saveButton": "Spara avsändaradress"
       },
       "microsoft": {
@@ -1052,7 +1054,6 @@
       "onNoMatch": "Om ingen kund matchar",
       "pattern": "Mönster (fångstgrupp 1 är kundnamnet)",
       "regexPlaceholder": "Reguljärt uttryck",
-      "saving": "Sparar…",
       "startDelimiter": "Startavgränsare",
       "update": "Uppdatera regel",
       "valuePlaceholder": "Värde",

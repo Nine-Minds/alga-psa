@@ -23,6 +23,7 @@ const recycleForks = process.env.VITEST_RECYCLE_FORKS === '1';
 
 const SERVER_UNIT_INCLUDE = [
   '../ee/temporal-workflows/src/__tests__/integration/**/*.test.ts',
+  '../ee/tests/integration/**/*.integration.test.ts',
   'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   'migrations/__tests__/**/*.{test,spec}.?(c|m)[jt]s?(x)',
   '../packages/**/*.{test,spec}.?(c|m)[jt]s?(x)',
@@ -356,8 +357,12 @@ export default defineConfig({
       { find: /^@alga-psa\/ee-microsoft-teams\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/microsoft-teams/src/$1') },
       { find: /^@alga-psa\/ee-threecx$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/index.ts') },
       { find: /^@alga-psa\/ee-threecx\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/$1') },
+      { find: /^@alga-psa\/ee-salesbuildr$/, replacement: path.resolve(__dirname, '../ee/packages/salesbuildr/src/index.ts') },
+      { find: /^@alga-psa\/ee-salesbuildr\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/salesbuildr/src/$1') },
       { find: /^@alga-psa\/ee-yeastar$/, replacement: path.resolve(__dirname, '../ee/packages/yeastar/src/index.ts') },
       { find: /^@alga-psa\/ee-yeastar\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/yeastar/src/$1') },
+      { find: /^@alga-psa\/ee-zoom-phone$/, replacement: path.resolve(__dirname, '../ee/packages/zoom-phone/src/index.ts') },
+      { find: /^@alga-psa\/ee-zoom-phone\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/zoom-phone/src/$1') },
       { find: /^@alga-psa\/ee-stubs$/, replacement: path.resolve(__dirname, '../packages/ee/src/index.ts') },
       { find: /^@alga-psa\/ee-stubs\/(.*)$/, replacement: path.resolve(__dirname, '../packages/ee/src/$1') },
       { find: /^@alga-psa\/workflows$/, replacement: path.resolve(__dirname, '../ee/packages/workflows/src/index.ts') },
@@ -406,9 +411,11 @@ export default defineConfig({
       { find: /^@alga-psa\/emulator-webhook-sink$/, replacement: path.resolve(__dirname, '../packages/emulators/webhook-sink/src/index.ts') },
       { find: /^@alga-psa\/emulator-xero$/, replacement: path.resolve(__dirname, '../packages/emulators/xero/src/index.ts') },
       { find: /^@alga-psa\/emulator-threecx$/, replacement: path.resolve(__dirname, '../packages/emulators/threecx/src/index.ts') },
+      { find: /^@alga-psa\/emulator-zoom-phone$/, replacement: path.resolve(__dirname, '../packages/emulators/zoom-phone/src/index.ts') },
       { find: /^@alga-psa\/emulator-levelio$/, replacement: path.resolve(__dirname, '../packages/emulators/levelio/src/index.ts') },
       { find: /^@alga-psa\/emulator-huntress$/, replacement: path.resolve(__dirname, '../packages/emulators/huntress/src/index.ts') },
       { find: /^@alga-psa\/emulator-action1$/, replacement: path.resolve(__dirname, '../packages/emulators/action1/src/index.ts') },
+      { find: /^@alga-psa\/emulator-salesbuildr$/, replacement: path.resolve(__dirname, '../packages/emulators/salesbuildr/src/index.ts') },
       { find: /^@alga-psa\/emulator-yeastar$/, replacement: path.resolve(__dirname, '../packages/emulators/yeastar/src/index.ts') },
       { find: /^@alga-psa\/emulator-algapay$/, replacement: path.resolve(__dirname, '../packages/emulators/algapay/src/index.ts') },
 

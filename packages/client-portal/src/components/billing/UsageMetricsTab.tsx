@@ -15,6 +15,7 @@ import type { ClientUsageMetricResult } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import BucketUsageHistoryChart from './BucketUsageHistoryChart';
+import { unnamedPoolLabel } from './bucketUsageMeter';
 import {
   csvFilename,
   downloadCsv,
@@ -60,9 +61,17 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   formatDate
 }) => {
   const { t } = useTranslation('client-portal');
+  const { t: billingT } = useTranslation('features/billing');
   // Keep action/permission errors out of screen, CSV and print row consumers.
   const usageMetrics = useMemo(() => Array.isArray(usageMetricsResult) ? usageMetricsResult : [], [usageMetricsResult]);
-  const bucketUsageHistory = useMemo(() => Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : [], [bucketUsageHistoryResult]);
+  // Named once here so the chart, the printed table and the CSV agree.
+  const bucketUsageHistory = useMemo(
+    () => (Array.isArray(bucketUsageHistoryResult) ? bucketUsageHistoryResult : []).map((pool) => ({
+      ...pool,
+      service_name: pool.service_name || unnamedPoolLabel(pool, billingT)
+    })),
+    [bucketUsageHistoryResult, billingT]
+  );
   // State for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
@@ -103,7 +112,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
       dataIndex: 'service_name'
     },
     {
-      title: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+      title: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       dataIndex: 'unit_of_measure',
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
@@ -122,7 +131,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     },
     {
       key: 'unit_of_measure',
-      header: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+      header: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       render: (row) => row.unit_of_measure || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
@@ -186,18 +195,18 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   const dateFilterCard = useMemo(() => (
     <Card id="usage-date-filter-card" className="mb-6">
       <CardHeader>
-        <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date Range' })}</CardTitle>
+        <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date range' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col">
             <label htmlFor="usage-start-date" className="text-sm font-medium text-gray-500 mb-1">
-              {t('billing.filters.startDate', { defaultValue: 'Start Date' })}
+              {t('billing.filters.startDate', { defaultValue: 'Start date' })}
             </label>
             <DatePicker
               id="usage-start-date"
-              label={t('billing.filters.startDate', { defaultValue: 'Start Date' })}
-              placeholder={t('billing.filters.startDate', { defaultValue: 'Start Date' })}
+              label={t('billing.filters.startDate', { defaultValue: 'Start date' })}
+              placeholder={t('billing.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.startDate)}
@@ -211,12 +220,12 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
           </div>
           <div className="flex flex-col">
             <label htmlFor="usage-end-date" className="text-sm font-medium text-gray-500 mb-1">
-              {t('billing.filters.endDate', { defaultValue: 'End Date' })}
+              {t('billing.filters.endDate', { defaultValue: 'End date' })}
             </label>
             <DatePicker
               id="usage-end-date"
-              label={t('billing.filters.endDate', { defaultValue: 'End Date' })}
-              placeholder={t('billing.filters.endDate', { defaultValue: 'End Date' })}
+              label={t('billing.filters.endDate', { defaultValue: 'End date' })}
+              placeholder={t('billing.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.endDate)}
@@ -234,7 +243,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
               variant="outline"
               className="mb-0"
             >
-              {t('billing.filters.apply', { defaultValue: 'Apply Filter' })}
+              {t('billing.filters.apply', { defaultValue: 'Apply filter' })}
             </Button>
             <Button
               id="export-usage-metrics-csv-button"
@@ -276,7 +285,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
         <div>
           <div className="flex items-center mb-4">
             <Clock className="h-5 w-5 text-blue-600 mr-2" />
-            <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket Hours Usage History' })}</h3>
+            <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}</h3>
           </div>
           {isBucketHistoryLoading ? (
             <div className="grid gap-6 md:grid-cols-2">
@@ -302,7 +311,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
       <div>
         <div className="flex items-center mb-4">
           <BarChart className="h-5 w-5 text-blue-600 mr-2" />
-          <h3 className="text-lg font-medium">{t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })}</h3>
+          <h3 className="text-lg font-medium">{t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}</h3>
         </div>
         {dateFilterCard}
 
@@ -344,14 +353,14 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
           printer can actually reproduce. */}
       <div className="app-print-root app-print-only">
         <PrintableDetailHeader
-          title={t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })}
+          title={t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}
           fields={[
             { label: t('billing.export.client', { defaultValue: 'Client' }), value: clientName },
-            { label: t('billing.export.dateRange', { defaultValue: 'Date Range' }), value: rangeLabel }
+            { label: t('billing.export.dateRange', { defaultValue: 'Date range' }), value: rangeLabel }
           ]}
         />
         <PrintableTable
-          title={t('billing.usageMetrics.title', { defaultValue: 'Usage Metrics' })}
+          title={t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}
           rows={usageMetrics}
           columns={usageMetricsPrintColumns}
           getRowKey={(row) => row.service_id}
@@ -359,7 +368,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
         />
         {bucketHistoryPrintRows.length > 0 && (
           <PrintableTable
-            title={t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket Hours Usage History' })}
+            title={t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}
             rows={bucketHistoryPrintRows}
             columns={bucketHistoryPrintColumns}
             getRowKey={(row) => row.key}

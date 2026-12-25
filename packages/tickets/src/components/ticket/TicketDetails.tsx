@@ -24,7 +24,8 @@ import {
     IUserWithRoles,
     ITeam,
     ITicketResource,
-    ITicketCategory
+    ITicketCategory,
+    TicketCommentTimeEntryInput
 } from "@alga-psa/types";
 import { ITag } from "@alga-psa/types";
 import { TagManager } from "@alga-psa/tags/components";
@@ -54,7 +55,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useDrawer } from "@alga-psa/ui";
 import { useCatalogShortcut } from "@alga-psa/ui/keyboard-shortcuts";
-import { useSchedulingCallbacks } from '@alga-psa/ui/context';
+import { useSchedulingCallbacks, useStopwatch } from '@alga-psa/ui/context';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { EMPTY_PARTY_DISPLAY_TAGS, type PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { usePartyDisplayTags } from './usePartyDisplayTags';
@@ -86,6 +87,7 @@ import { PartialBlock, StyledText } from '@blocknote/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { convertBlockNoteToMarkdown } from "@alga-psa/formatting/blocknoteUtils";
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
@@ -123,7 +125,9 @@ import {
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
-import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import type { FocusCommentRequest } from './useFocusComment';
+import { useTicketVisibleTime } from './useTicketVisibleTime';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
@@ -148,6 +152,8 @@ interface PendingResolutionClose {
     audienceId?: NativeComposerAudience | null;
     /** Typed in the conversation composer, whose draft is cleared once the write lands. */
     fromComposer?: boolean;
+    /** Time to log with the resolution; an override re-submit still carries it. */
+    timeEntry?: TicketCommentTimeEntryInput;
 }
 
 /**
@@ -469,10 +475,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [canApplyChecklistTemplates, setCanApplyChecklistTemplates] = useState(
         bootstrap?.canApplyChecklistTemplates ?? false,
     );
+    const [canCreateTimeEntries, setCanCreateTimeEntries] = useState(
+        bootstrap?.canCreateTimeEntries ?? false,
+    );
     const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
     const bootstrapSkips = useRef({
         permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null
-            && bootstrap?.canApplyChecklistTemplates != null,
+            && bootstrap?.canApplyChecklistTemplates != null && bootstrap?.canCreateTimeEntries != null,
         checklist: bootstrap?.checklistItems != null || bootstrap?.autoCloseState != null,
         layout: bootstrap?.layoutPreference != null,
         teams: bootstrap?.teams != null,
@@ -493,6 +502,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const effectiveHideBilling = hideBilling || !capabilities.billing;
     const effectiveHideScheduling = hideScheduling || !capabilities.scheduling;
     const effectiveHideTimeEntry = hideTimeEntry || !capabilities.timeEntry;
+    const { launchTimeEntry, deleteTimeEntry, launchScheduleEntry, renderCommentTimeLog } = useSchedulingCallbacks();
+    const canLogTimeWithComment = canCreateTimeEntries && capabilities.commentTimeEntry && !effectiveHideTimeEntry
+        && Boolean(renderCommentTimeLog);
     const effectiveHideMaterials = hideMaterials || !capabilities.materials;
     const effectiveSurveySummaryCard = capabilities.survey ? surveySummaryCard : undefined;
     const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
@@ -519,6 +531,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setCanViewCommentMetadataDebug(hasAdminSettingsViewAccess(perms));
                 setCanManageWorkflows(hasWorkflowManageAccess(perms));
                 setCanApplyChecklistTemplates(hasChecklistTemplateApplyAccess(perms));
+                setCanCreateTimeEntries(hasTimeEntryCreateAccess(perms));
             }
         });
         return () => {
@@ -531,6 +544,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
+    useRecordCrumb(ticket.ticket_number && `#${ticket.ticket_number}`);
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
     // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
@@ -729,7 +743,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         overrideCloseRulesReason: closeOverrideReason.trim() || null,
                         ...closeSuppressionAfterPosting(pendingResolution.suppression),
                     },
+                    pendingResolution.timeEntry,
                 );
+                refreshAfterCommentTime(pendingResolution.timeEntry, saved);
                 if (!saved) {
                     return;
                 }
@@ -757,7 +773,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
             setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
             setCloseOverrideReason('');
-            toast.success(t('messages.ticketClosed', 'Ticket closed'));
+            toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             onSaved?.();
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
@@ -831,6 +847,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: NativeComposerAudience | null,
         statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
+        timeEntry?: TicketCommentTimeEntryInput,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -854,6 +871,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         emailRecipients,
                         audienceId,
                         statusAfterPosting ?? null,
+                        ...(timeEntry ? [timeEntry] as const : []),
                     );
                     if (isReturnedActionError(result)) {
                         throw result;
@@ -981,13 +999,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         return () => { cancelled = true; };
     }, [ticketOrigin, ticket.ticket_id, getRecurringSourceForTicket]);
     const ticketOriginLabels = useMemo(() => ({
-        internal: t('origin.internal', 'Created Internally'),
-        clientPortal: t('origin.clientPortal', 'Created via Client Portal'),
-        inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
+        internal: t('origin.internal', 'Created internally'),
+        clientPortal: t('origin.clientPortal', 'Created via client portal'),
+        inboundEmail: t('origin.inboundEmail', 'Created via inbound email'),
         api: t('origin.api', 'Created via API'),
-        recurring: t('origin.recurring', 'Created by Recurring Schedule'),
-        imported: t('origin.import', 'Created via Import'),
-        other: t('origin.other', 'Created via Other'),
+        recurring: t('origin.recurring', 'Created by recurring schedule'),
+        imported: t('origin.import', 'Created via import'),
+        other: t('origin.other', 'Created via other'),
     }), [t]);
     const [ticketInfoDirtyFields, setTicketInfoDirtyFields] = useState<string[]>([]);
 
@@ -1192,31 +1210,31 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const getLiveFieldLabel = useCallback((field: string) => {
         switch (normalizeTicketLiveField(field)) {
             case 'title':
-                return t('fields.title', 'title').toLowerCase();
+                return t('fields.title', 'Title').toLowerCase();
             case 'status_id':
-                return t('fields.status', 'status').toLowerCase();
+                return t('fields.status', 'Status').toLowerCase();
             case 'priority_id':
-                return t('fields.priority', 'priority').toLowerCase();
+                return t('fields.priority', 'Priority').toLowerCase();
             case 'assigned_to':
-                return t('fields.assignedTo', 'assigned to').toLowerCase();
+                return t('fields.assignedTo', 'Assigned to').toLowerCase();
             case 'board_id':
-                return t('info.board', 'board').toLowerCase();
+                return t('info.board', 'Board').toLowerCase();
             case 'category_id':
-                return t('fields.category', 'category').toLowerCase();
+                return t('fields.category', 'Category').toLowerCase();
             case 'itil_impact':
-                return t('itil.impact', 'impact').toLowerCase();
+                return t('itil.impact', 'Impact').toLowerCase();
             case 'itil_urgency':
-                return t('itil.urgency', 'urgency').toLowerCase();
+                return t('itil.urgency', 'Urgency').toLowerCase();
             case 'client_id':
-                return t('fields.client', 'client').toLowerCase();
+                return t('fields.client', 'Client').toLowerCase();
             case 'contact_name_id':
-                return t('properties.contact', 'contact').toLowerCase();
+                return t('properties.contact', 'Contact').toLowerCase();
             case 'location_id':
-                return t('properties.location', 'location').toLowerCase();
+                return t('properties.location', 'Location').toLowerCase();
             case 'response_state':
-                return t('fields.responseState', 'response state').toLowerCase();
+                return t('fields.responseState', 'Response state').toLowerCase();
             case 'due_date':
-                return t('fields.dueDate', 'due date').toLowerCase();
+                return t('fields.dueDate', 'Due date').toLowerCase();
             default:
                 return normalizeTicketLiveField(field).replace(/_/g, ' ');
         }
@@ -1622,6 +1640,26 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const [timeDescription, setTimeDescription] = useState('');
     const [timeEntriesRefreshKey, setTimeEntriesRefreshKey] = useState(0);
+    const { refresh: refreshStopwatch, session: stopwatchSession } = useStopwatch();
+    const timeWorkItem = resolveTicketTimeWorkItem(dataSource, ticket);
+    const { getMinutes: getSuggestedMinutes, restart: restartVisibleTime } = useTicketVisibleTime({
+        userId,
+        ticketId: ticket.ticket_id,
+        enabled: canLogTimeWithComment,
+        stopwatchSessionId: stopwatchSession?.work_item_type === timeWorkItem.workItemType
+            && stopwatchSession.work_item_id === timeWorkItem.workItemId ? stopwatchSession.session_id : null,
+    });
+    // A refused submit refreshes the stopwatch too: its session may have been logged elsewhere.
+    const refreshAfterCommentTime = (timeEntry: TicketCommentTimeEntryInput | undefined, saved: boolean) => {
+        if (!timeEntry) return;
+        if (saved) {
+            setTimeEntriesRefreshKey((value) => value + 1);
+            restartVisibleTime();
+        }
+        if (timeEntry.stopwatchSessionId) void refreshStopwatch();
+    };
+    const [focusComment, setFocusComment] = useState<FocusCommentRequest | null>(null);
+    const handleOpenSourceComment = useCallback((commentId: string) => setFocusComment({ commentId }), []);
     const [scheduleRefreshKey, setScheduleRefreshKey] = useState(0);
     const [tags, setTags] = useState<ITag[]>(bootstrap?.tags ?? []);
     const { tags: allTags } = useTags();
@@ -1673,7 +1711,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // NOTE: ITIL categories are now managed through the unified category system
 
     const { openDrawer, closeDrawer, replaceDrawer } = useDrawer();
-    const { launchTimeEntry, deleteTimeEntry, launchScheduleEntry } = useSchedulingCallbacks();
 
     const resetTicketDeleteState = useCallback(() => {
         if (isTicketDeleteProcessing) return;
@@ -1864,7 +1901,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const handleClientClick = async () => {
         if (!client?.client_id) return;
 
-        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading…')}</div>, undefined, undefined, '900px');
+        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading...')}</div>, undefined, undefined, '900px');
         try {
             const fullClient = await getClientById(client.client_id);
             if (!fullClient) {
@@ -1887,7 +1924,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/clients/${fullClient.client_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openClient', 'Open Client')} <ExternalLink className="ml-2 h-4 w-4" />
+                                {t('info.openClient', 'Open client')} <ExternalLink className="ml-2 h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -1907,7 +1944,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             return;
         }
 
-        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading…')}</div>, undefined, undefined, '900px');
+        openDrawer(<div className="p-4 text-sm text-gray-600">{t('info.loading', 'Loading...')}</div>, undefined, undefined, '900px');
         try {
             const contact = await getContactByContactNameId(contactNameId);
             if (!contact) {
@@ -1936,7 +1973,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openContact', 'Open Contact')} <ExternalLink className="ml-2 h-4 w-4" />
+                                {t('info.openContact', 'Open contact')} <ExternalLink className="ml-2 h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -2264,7 +2301,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         schedule?: { publishAt: string; timeZone: string } | null,
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: ComposerAudience | null,
+        requestedTimeEntry?: TicketCommentTimeEntryInput,
     ): Promise<boolean> => {
+        // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
+        // note's text never becomes the entry's notes, so the typed work description goes along.
+        const timeEntry = requestedTimeEntry && !schedule && canLogTimeWithComment
+            ? { ...requestedTimeEntry, ...(timeDescription.trim() ? { workDescription: timeDescription.trim() } : {}) }
+            : undefined;
         // Check if content is empty
         const contentStr = JSON.stringify(newCommentContent);
         const hasContent = contentStr !== JSON.stringify([{
@@ -2363,6 +2406,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 try {
                     const check = await checkTicketClosure(ticket.ticket_id!, closeStatusId!, null, {
                         resolutionComment: isResolution,
+                        ...(timeEntry ? { timeEntry: true } : {}),
                     });
                     if (check.wouldClose && !check.allowed) {
                         setCloseOverrideReason('');
@@ -2381,6 +2425,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 // of its own values.
                                 audienceId: (audienceId ?? null) as NativeComposerAudience | null,
                                 fromComposer: true,
+                                timeEntry,
                             },
                         });
                         // Nothing is written; the draft stays in the composer until the override
@@ -2432,7 +2477,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // A close carries its suppression on `statusAfterPosting`: the comment's own email
                 // is skipped entirely, so nothing is left for the comment flags to govern.
                 openStatusChangeRequested ? options : undefined,
+                ...(timeEntry ? [timeEntry] as const : []),
             );
+            refreshAfterCommentTime(timeEntry, confirmed);
             // An unconfirmed publish (rejected or unknown outcome) has already been
             // reported by the handler; keep the composer and its draft intact.
             if (!confirmed) {
@@ -2823,6 +2870,7 @@ const handleClose = () => {
                 }),
                 onComplete: () => {
                     setTimeEntriesRefreshKey((value) => value + 1);
+                    restartVisibleTime();
                 },
             });
         } catch (error) {
@@ -2855,6 +2903,20 @@ const handleClose = () => {
     const handleScheduleWork = () => openScheduleEntryEditor();
     const handleOpenScheduleEntry = (entryId: string) => openScheduleEntryEditor(entryId);
 
+    // A comment shows the minutes logged with it; re-read them when one of those entries changes.
+    const refreshLinkedComments = async (entryId: string) => {
+        if (!ticket.ticket_id
+            || !conversations.some((comment) => comment.time_entries?.some((entry) => entry.entry_id === entryId))) {
+            return;
+        }
+        try {
+            const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
+            if (!isReturnedActionError(updatedComments)) setConversations(updatedComments);
+        } catch (error) {
+            console.error('Failed to refresh comments after a time entry change:', error);
+        }
+    };
+
     const handleEditTimeEntry = async (entry: { entry_id: string }) => {
         try {
             if (!ticket.ticket_id) {
@@ -2875,12 +2937,15 @@ const handleClose = () => {
                 existingEntryId: entry.entry_id,
                 onComplete: () => {
                     setTimeEntriesRefreshKey((value) => value + 1);
+                    void refreshLinkedComments(entry.entry_id);
                 },
             });
         } catch (error) {
             handleTicketActionError(error, t('messages.prepareTimeEntryFailed'));
         }
     };
+
+    const handleOpenTimeEntry = (entryId: string) => { void handleEditTimeEntry({ entry_id: entryId }); };
 
     const handleRequestDeleteTimeEntry = (entry: { entry_id: string; user_name: string | null }) => {
         setPendingDeleteTimeEntry(entry);
@@ -2899,6 +2964,7 @@ const handleClose = () => {
             }
             toast.success(t('messages.timeEntryDeleted', { defaultValue: 'Time entry deleted' }));
             setTimeEntriesRefreshKey((value) => value + 1);
+            void refreshLinkedComments(pendingDeleteTimeEntry.entry_id);
         } catch (error) {
             handleTicketActionError(error, t('messages.deleteTimeEntryFailed', { defaultValue: 'Failed to delete time entry' }));
         } finally {
@@ -3414,7 +3480,7 @@ const handleClose = () => {
             }));
             setUpdatedByUser(localActor);
             setActivityLogRefreshKey((value) => value + 1);
-            toast.success(t('messages.ticketClosed', 'Ticket closed'));
+            toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             return true;
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
@@ -3936,7 +4002,7 @@ const handleClose = () => {
     }));
 
     const connectionStatusLabel = ticketLive.connectionStatus === 'reconnecting'
-        ? t('liveUpdates.connection.reconnecting', 'Live updates offline — reconnecting…')
+        ? t('liveUpdates.connection.reconnecting', 'Live updates offline - reconnecting...')
         : ticketLive.connectionStatus === 'unavailable'
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
@@ -4003,7 +4069,7 @@ const handleClose = () => {
                                             </div>
                                         </div>
                                         <div className="text-xs text-gray-500 mb-2">
-                                            {t('details.bundle.childrenDescription', 'Children keep their current status when bundled. In Sync Updates mode, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. In Link Only mode, children manage their own status, assignee and priority. Internal notes stay on the master.')}
+                                            {t('details.bundle.childrenDescription', 'Children keep their current status when bundled. In Sync updates mode, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. In Link only mode, children manage their own status, assignee and priority. Internal notes stay on the master.')}
                                         </div>
                                         <div className="flex items-center gap-2 mb-3" ref={searchContainerRef}>
                                             <div className="relative flex-1">
@@ -4304,7 +4370,7 @@ const handleClose = () => {
                 <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] py-2 flex items-start gap-2">
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
-                            <BackNav href={ticketsListHref} variant="ghost" size="sm">← {t('navigation.tickets', 'Tickets')}</BackNav>
+                            <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
@@ -4462,10 +4528,10 @@ const handleClose = () => {
                     onClose={resetCommentDeleteState}
                     onConfirm={() => handleDeleteConfirm(true)}
                     onCancel={deleteDialogHasImages ? () => handleDeleteConfirm(false) : undefined}
-                    title={t('conversation.deleteComment', 'Delete Comment')}
+                    title={t('conversation.deleteComment', 'Delete comment')}
                     message={deleteDialogMessage}
-                    confirmLabel={deleteDialogHasImages ? t('conversation.deleteCommentImages', 'Delete Comment + Images') : t('conversation.delete', 'Delete')}
-                    thirdButtonLabel={deleteDialogHasImages ? t('conversation.deleteCommentOnly', 'Delete Comment Only') : undefined}
+                    confirmLabel={deleteDialogHasImages ? t('conversation.deleteCommentImages', 'Delete comment + Images') : t('conversation.delete', 'Delete')}
+                    thirdButtonLabel={deleteDialogHasImages ? t('conversation.deleteCommentOnly', 'Delete comment only') : undefined}
                     cancelLabel={t('actions.cancel', 'Cancel')}
                     isConfirming={isDeletingComment}
                 />
@@ -4601,7 +4667,7 @@ const handleClose = () => {
                                 disabled={isSubmittingContactChange}
                             >
                                 {isSubmittingContactChange
-                                    ? t('info.saving', 'Saving…')
+                                    ? t('common:actions.saving')
                                     : contactChangePrompt.contactId
                                         ? t('info.changeContact', 'Change contact')
                                         : t('info.removeContact', 'Remove contact')}
@@ -4761,7 +4827,7 @@ const handleClose = () => {
                         </h2>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                             {isModeSwitchPending
-                                ? t('details.bundle.modeSwitchDialogIntro', 'The master is closed. Choose what should happen to the open children when the bundle switches to Sync Updates.')
+                                ? t('details.bundle.modeSwitchDialogIntro', 'The master is closed. Choose what should happen to the open children when the bundle switches to Sync updates.')
                                 : t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
                         </p>
                         {closedMasterContext && (
@@ -4811,7 +4877,7 @@ const handleClose = () => {
                                 }}
                             >
                                 {isModeSwitchPending
-                                    ? t('details.bundle.modeSwitchConfirm', 'Switch to Sync Updates')
+                                    ? t('details.bundle.modeSwitchConfirm', 'Switch to Sync updates')
                                     : t('details.bundle.add', 'Add')}
                             </Button>
                         </DialogFooter>
@@ -4826,9 +4892,9 @@ const handleClose = () => {
                         setIsTimeEntryPeriodDialogOpen(false);
                         router.push('/msp/settings?tab=time-entry&subtab=time-periods');
                     }}
-                    title={t('info.noActiveTimePeriodTitle', 'No Active Time Period')}
+                    title={t('info.noActiveTimePeriodTitle', 'No active time period')}
                     message={t('info.noActiveTimePeriodMessage', 'No active time period found. Time periods need to be set up in the billing dashboard before adding time entries.')}
-                    confirmLabel={t('info.goToTimePeriodsSetup', 'Go to Time Periods Setup')}
+                    confirmLabel={t('info.goToTimePeriodsSetup', 'Go to time periods setup')}
                     cancelLabel={t('actions.cancel', 'Cancel')}
                 />
 
@@ -4925,6 +4991,11 @@ const handleClose = () => {
                     onNewCommentContentChange={setNewCommentContent}
                     onAddNewComment={handleAddNewComment}
                     statusAfterPostingOptions={statusAfterPostingOptions}
+                    canLogTimeWithComment={canLogTimeWithComment}
+                    getSuggestedMinutes={getSuggestedMinutes}
+                    onOpenTimeEntry={handleOpenTimeEntry}
+                    focusComment={focusComment}
+                    onOpenSourceComment={handleOpenSourceComment}
                     onAddReplyComment={handleAddReplyComment}
                     bentoStreams={bootstrap?.streams ?? undefined}
                     currentUser={currentUser ? {
@@ -5092,6 +5163,10 @@ const handleClose = () => {
                                     } : session?.user}
                                     activeTab={activeTab}
                                     statusAfterPostingOptions={statusAfterPostingOptions}
+                                    canLogTimeWithComment={canLogTimeWithComment}
+                                    getSuggestedMinutes={getSuggestedMinutes}
+                                    onOpenTimeEntry={handleOpenTimeEntry}
+                                    focusComment={focusComment}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
                                     editorKey={editorKey}
@@ -5233,6 +5308,7 @@ const handleClose = () => {
                                     timeEntriesRefreshKey={timeEntriesRefreshKey}
                                     onEditTimeEntry={handleEditTimeEntry}
                                     onDeleteTimeEntry={handleRequestDeleteTimeEntry}
+                                    onOpenSourceComment={handleOpenSourceComment}
                                     onLiveDirtyFieldsChange={setTicketPropertiesDirtyFields}
                                     liveHighlightedFields={liveHighlightedFields}
                                     liveFieldConflicts={liveFieldConflicts}
@@ -5376,7 +5452,7 @@ const handleClose = () => {
                     <div className="flex items-center gap-2">
                         <Mail className="h-5 w-5 text-[rgb(var(--color-text-700))]" />
                         <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                            {t('info.emailNotificationLogs', 'Email Notification Logs')}
+                            {t('info.emailNotificationLogs', 'Email notification logs')}
                         </h2>
                     </div>
                     <TicketEmailNotifications
@@ -5404,7 +5480,7 @@ const handleClose = () => {
                     <div className="flex items-center gap-2">
                         <History className="h-5 w-5 text-[rgb(var(--color-text-700))]" />
                         <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                            {t('info.ticketActivity', 'Ticket Activity')}
+                            {t('info.ticketActivity', 'Ticket activity')}
                         </h2>
                     </div>
                     {ticket.ticket_id ? (

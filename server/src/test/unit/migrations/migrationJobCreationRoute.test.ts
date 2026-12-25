@@ -12,6 +12,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
+  heldFor: null as string | null,
+  /** A hold that begins after the first check. */
+  heldWhenSaved: null as string | null,
   /** Rows the upload-session lookup will find, keyed by file id. */
   sessions: new Map<string, { file_id: string; file_name: string; declared_size: number; purpose?: string; status?: string }>(),
   inserted: [] as Record<string, unknown>[],
@@ -25,7 +28,10 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: (...args: unknown[]) => {
     hoisted.tenantDb(...args);
@@ -51,6 +57,12 @@ vi.mock('@alga-psa/db', () => ({
             }),
           };
           return builder;
+        }
+        if (name === 'tenants') {
+          return {
+            where: (criteria: Record<string, unknown>) => ({ first: async () => (hoisted.heldFor === criteria.suspended_reason ? { tenant: 'tenant-1' } : undefined) }),
+            forShare: () => ({ first: async () => ({ suspended_reason: hoisted.heldWhenSaved ?? hoisted.heldFor }) }),
+          };
         }
         let where: Record<string, unknown> = {};
         return {
@@ -201,6 +213,28 @@ describe('migration job creation endpoint', () => {
     expect(await response.json()).toEqual({ error: 'AMP_SOURCE_FILES_UNKNOWN', files: [fileIds[2], fileIds[3]] });
     expect(hoisted.inserted).toHaveLength(0);
     expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing beside a full import that holds the tenant', async () => {
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    hoisted.heldFor = 'amp_tenant_import';
+    try {
+      const response = await POST(post({ sourceType: 'amp', fileIds: [FILE_IDS[0]] }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    } finally { hoisted.heldFor = null; }
+  });
+
+  it('starts nothing when that import takes the tenant while the request is checked', async () => {
+    const fileIds = await connectWiseSet();
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    hoisted.heldWhenSaved = 'amp_tenant_import';
+    try {
+      const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+      expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+      expect(hoisted.inserted).toHaveLength(0);
+      expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    } finally { hoisted.heldWhenSaved = null; }
   });
 
   it('rejects a file id that is not a completed migration-source upload in this tenant', async () => {
@@ -359,6 +393,25 @@ describe('migration job creation endpoint', () => {
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
+  });
+
+  it('creates a HaloPSA job from the files of a pull, and names the missing ones', async () => {
+    const { HALOPSA_REQUIRED_UPLOAD_FILES } = await import('@alga-psa/jobs/lib/migrations/haloPsaUpload');
+    const fileIds = HALOPSA_REQUIRED_UPLOAD_FILES.map((name, index) => {
+      const id = `${index}aaaaaaa-1111-4111-8111-111111111111`;
+      hoisted.sessions.set(id, { file_id: id, file_name: name, declared_size: 2048 });
+      return id;
+    });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'halopsa-rest', sourceAccountKey: 'Primary' }));
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'halopsa-rest', source_file_name: 'HaloPSA', source_account_key: 'Primary', entity_type: null, state: 'uploaded',
+    });
+
+    const incomplete = await POST(post({ fileIds: fileIds.slice(0, -1), sourceType: 'halopsa-rest' }));
+    expect(incomplete.status).toBe(400);
+    expect(await incomplete.json()).toEqual({ error: 'AMP_HALO_FEED_MISSING', files: ['Assets.csv'] });
   });
 
   it('creates a Snipe-IT job from uploaded JSON feeds and refuses missing hardware.json or unknown filenames', async () => {

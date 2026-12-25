@@ -29,6 +29,19 @@
     "invoiceNumber": "Rechnung Nr.",
     "invoiceTitle": "RECHNUNG",
     "issueDate": "Rechnungsdatum",
+    "licenceBreakdown": {
+      "title": "Lizenzaufschlüsselung",
+      "billingPeriod": "Abrechnungszeitraum",
+      "product": "Produkt",
+      "serviceDates": "Leistungszeitraum",
+      "quantity": "Menge",
+      "unitPrice": "Einzelpreis",
+      "amount": "Betrag",
+      "adjustment": "Anpassung innerhalb des Zeitraums",
+      "prorated": "Anteilig",
+      "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage",
+      "subtotal": "Zwischensumme Lizenzaufschlüsselung"
+    },
     "locationSubtotal": "Zwischensumme Standort",
     "unassignedLocation": "Gesamtes Angebot",
     "monthly": "Monatlich",
@@ -208,6 +221,9 @@
       "typeNotAllowed": "Dieser Dateityp ist nicht zulässig.",
       "contentMismatch": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp, daher wurde sie nicht hochgeladen. Prüfen Sie, ob Sie die richtige Datei ausgewählt haben.",
       "sessionRequired": "Zum Hochladen von Dokumenten ist Ihre Sitzung erforderlich. Bitte melden Sie sich erneut an."
+    },
+    "productImage": {
+      "notAnImage": "Als Produktbild eignet sich nur ein JPEG, PNG oder ein anderes lesbares Bild."
     }
   },
   "time": {

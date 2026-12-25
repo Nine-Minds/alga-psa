@@ -40,10 +40,12 @@ import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureContext';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
-import { ArrowLeft, ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
@@ -95,7 +97,7 @@ import { useHuduClientTab } from './useHuduClientTab';
 import { useCredentialsVaultTab } from './useCredentialsVaultTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
 import { useClientAuditsTab } from './useClientAuditsTab';
-
+import { useClientServiceSummaryTab } from './useClientServiceSummaryTab';
 
 // Code-split everything that does not render on the command-center landing:
 // focus-view tabs and dialogs load on first use instead of in the initial chunk.
@@ -308,12 +310,18 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
-  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
+  const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, renderClientServiceSummary, hasClientServiceSummaryAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration, renderClientMarketplaceAllocations } = useClientCrossFeature();
+  const marketplaceSubscriptionsFlag = useFeatureFlag('marketplace-subscriptions', { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading && !marketplaceSubscriptionsFlag?.error && Boolean(marketplaceSubscriptionsFlag?.enabled);
   const { renderDocuments, getDocumentsByEntity } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(() => ({
     ...client,
     client_type: client.client_type || 'company',
   }));
+  useRecordCrumb(editedClient.client_name);
   // `client` is a prop and does not advance after this component saves. Keep
   // the comparison baseline current so a later save is compared to last save.
   const savedClientRef = useRef(client);
@@ -327,9 +335,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
   // Full-page landing renders the command center, which needs none of the legacy
   // tab data. That data loads lazily when the relevant focus view mounts; drawer
-  // and quick view render tabs directly, so they keep loading on mount.
+  // and quick view render tabs directly. Quick view always shows Details.
   const commandCenterMode = !isInDrawer && !quickView;
-  const [detailsRequested, setDetailsRequested] = useState(!commandCenterMode);
+  const [detailsRequested, setDetailsRequested] = useState(quickView);
+  const shouldLoadDetails = quickView || detailsRequested;
   const [documentsRequested, setDocumentsRequested] = useState(!commandCenterMode);
   const [contactsRequested, setContactsRequested] = useState(false);
   const [lazyContacts, setLazyContacts] = useState<IContact[] | null>(null);
@@ -466,6 +475,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const clientEquipmentTab = useClientEquipmentTab(initialHasInventoryRead);
   // Site audits: shown only when the current user has asset:read.
   const clientAuditsTab = useClientAuditsTab(hasClientAuditsAccess, initialHasClientAuditsAccess);
+  // Service summary: internal user with reports:read, on a tier that includes
+  // the report, for a client inside their own client scope.
+  const clientServiceSummaryTab = useClientServiceSummaryTab(client.client_id, hasClientServiceSummaryAccess);
 
   const fetchEntraSyncRunStatus = useCallback(async (runId: string): Promise<string | null> => {
     const response = await fetch(`/api/integrations/entra/sync/runs/${encodeURIComponent(runId)}`, {
@@ -534,6 +546,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
         usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
         bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
+        invoice_copy_recipient: ['clientsPage.dependency.invoiceCopyRecipient', 'invoice copy recipient', 'clientsPage.dependency.invoiceCopyRecipients', 'invoice copy recipients'],
       };
       const keys = dependencyKeys[type];
       if (!keys) return fallback;
@@ -549,7 +562,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
       if (result.code === 'IS_DEFAULT') {
         return t('clientsPage.defaultClientDeleteError', {
-          defaultValue: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+          defaultValue: 'Cannot delete the default client. Please set another client as default in General settings first.',
         });
       }
       if (result.code === 'NOT_FOUND') {
@@ -574,7 +587,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         if (alternative.action === 'deactivate_client_only') {
           return {
             ...alternative,
-            label: t('clientDetails.clientOnly', { defaultValue: 'Client Only' }),
+            label: t('clientDetails.clientOnly', { defaultValue: 'Client only' }),
             description: t('clientDetails.deactivateClientOnlyDescription', {
               defaultValue: 'Deactivate the client but leave its contacts active.',
             }),
@@ -585,8 +598,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           return {
             ...alternative,
             label: hasClientOnlyAlternative
-              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })
-              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as Inactive' }),
+              ? t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })
+              : t('clientsPage.markAsInactive', { defaultValue: 'Mark as inactive' }),
             description: t('clientDetails.deactivateClientDescription', {
               defaultValue: 'Deactivates the record without deleting its data.',
             }),
@@ -938,7 +951,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Fetch MSP users once or when needed
   useEffect(() => {
     const fetchAllUsers = async () => {
-      if (!detailsRequested || internalUsers.length > 0) return;
+      if (!shouldLoadDetails || internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
         const users = await getAllUsersBasicAsync();
@@ -950,7 +963,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchAllUsers();
-  }, [internalUsers.length, detailsRequested]);
+  }, [internalUsers.length, shouldLoadDetails]);
 
   // Ticket form options are loaded lazily by the Tickets tab (see ClientTicketsTabContent),
   // not on mount.
@@ -978,7 +991,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
 
   // Fetch tags when component mounts
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     const fetchTags = async () => {
       try {
         const clientTags = await findTagsByEntityId(client.client_id, 'client');
@@ -993,12 +1006,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchTags();
-  }, [client.client_id, detailsRequested]);
+  }, [client.client_id, shouldLoadDetails]);
 
   // Fetch SLA policies
   useEffect(() => {
     const fetchSlaPolicies = async () => {
-      if (!detailsRequested || slaPolicies.length > 0) return;
+      if (!shouldLoadDetails || slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
         const policies = await getSlaPolicies();
@@ -1010,7 +1023,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchSlaPolicies();
-  }, [slaPolicies.length, detailsRequested]);
+  }, [slaPolicies.length, shouldLoadDetails]);
 
   const handleFieldChange = async (field: string, value: string | boolean | null) => {
     // Check if client is being deactivated (is_inactive changing from false to true)
@@ -1419,7 +1432,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(commandCenterMode);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1438,10 +1451,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id, detailsRequested]);
+  }, [editedClient.client_id, shouldLoadDetails]);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
@@ -1467,7 +1480,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [detailsRequested]);
+  }, [shouldLoadDetails]);
 
   const normalizeInboundDomain = useCallback((raw: string) => {
     const trimmed = (raw ?? '').trim().toLowerCase();
@@ -1540,7 +1553,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isAliasBusy, setIsAliasBusy] = useState(false);
 
   useEffect(() => {
-    if (!detailsRequested) return;
+    if (!shouldLoadDetails) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1559,7 +1572,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id, detailsRequested]);
+  }, [editedClient.client_id, shouldLoadDetails]);
 
   const handleAddClientNameAlias = useCallback(async () => {
     const alias = aliasDraft.replace(/\s+/g, ' ').trim();
@@ -1726,6 +1739,18 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         </div>
       ),
     }] : []),
+    // Service summary focus view: the client-facing report the MSP prints and
+    // hands over. PSA-only, injected by the composition layer (the report lives
+    // in the reporting package), and gated on a per-client server probe.
+    ...((shouldRenderPsaOnlyClientSurfaces && renderClientServiceSummary && clientServiceSummaryTab.visible) ? [{
+      id: 'service-summary',
+      label: t('clientDetails.serviceSummary', { defaultValue: 'Service summary' }),
+      content: (
+        <div className="bg-white p-6 rounded-lg shadow-sm">
+          {renderClientServiceSummary({ clientId: client.client_id, clientName: client.client_name })}
+        </div>
+      ),
+    }] : []),
     // F022/F023: inventory Equipment tab — PSA-only, and only when inventory:read.
     ...((shouldRenderPsaOnlyClientSurfaces && clientEquipmentTab.visible) ? [{
       id: 'equipment',
@@ -1767,7 +1792,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'billing-dashboard',
-      label: t('clientDetails.billingDashboard', { defaultValue: 'Billing Dashboard' }),
+      label: t('clientDetails.billingDashboard', { defaultValue: 'Billing dashboard' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
           <ClientContractLineDashboard clientId={client.client_id} />
@@ -1778,6 +1803,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         </div>
       )
     },
+    ...(marketplaceSubscriptionsEnabled && shouldRenderPsaOnlyClientSurfaces && renderClientMarketplaceAllocations
+      ? [{
+          id: 'marketplace-allocations',
+          label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & allocations' }),
+          content: (
+            <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+              {renderClientMarketplaceAllocations({ clientId: client.client_id })}
+            </div>
+          ),
+        }]
+      : []),
     {
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
@@ -1823,7 +1859,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'tax-settings',
-      label: t('clientDetails.taxSettings', { defaultValue: 'Tax Settings' }),
+      label: t('clientDetails.taxSettings', { defaultValue: 'Tax settings' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
@@ -1834,7 +1870,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     },
     {
       id: 'additional-info',
-      label: t('clientDetails.additionalInfo', { defaultValue: 'Additional Info' }),
+      label: t('clientDetails.additionalInfo', { defaultValue: 'Additional info' }),
       content: (
         <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <div className="grid grid-cols-2 gap-4">
@@ -1868,14 +1904,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               automationId="tax-id-field"
             />
             <TextDetailItem
-              label={t('clientDetails.paymentTerms', { defaultValue: 'Payment Terms' })}
+              label={t('clientDetails.paymentTerms', { defaultValue: 'Payment terms' })}
               value={editedClient.properties?.payment_terms ?? ""}
               onEdit={(value) => handleFieldChange('properties.payment_terms', value)}
               automationId="payment-terms-field"
             />
             <div className="space-y-2" data-automation-id="parent-client-field">
               <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
-                {t('clientDetails.parentClient', { defaultValue: 'Parent Client' })}
+                {t('clientDetails.parentClient', { defaultValue: 'Parent client' })}
               </label>
               <div className="flex items-center gap-2">
                 <ClientPicker
@@ -1951,15 +1987,13 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
               </span>
             )}
-            <Button
-              id="save-additional-info-btn"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('clientDetails.saveChanges', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="client-additional-info"
+              saveId="save-additional-info-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={handleSave}
+            />
           </DrawerFooter>
         </div>
       )
@@ -2083,7 +2117,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     credentialsVaultTab.visible,
     clientEquipmentTab.visible,
     renderClientAudits,
-    clientAuditsTab.visible
+    clientAuditsTab.visible,
+    renderClientServiceSummary,
+    clientServiceSummaryTab.visible
   ]);
 
   const tabContent = useMemo(() => {
@@ -2110,46 +2146,31 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const renderClientBody = (coManagedSlots: ClientCoManagedSlots | null) => {
     const clientTabs = coManagedSlots?.tab ? [...tabContent, coManagedSlots.tab] : tabContent;
     return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
       <div className="mb-4 pt-1 flex flex-col gap-2.5">
-        {(!quickView || isInDrawer) && (
-          <div
-            className={`flex items-center justify-between gap-2 ${isInDrawer ? 'mr-8' : ''}`}
-            data-print-hide
-          >
-            {!quickView ? (
-              <div className="-ml-2 shrink-0">
-                <BackNav href="/msp/clients" variant="ghost" size="sm">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {isInDrawer
-                      ? t('common.actions.back', { defaultValue: 'Back' })
-                      : t('clientDetails.backToClients', { defaultValue: 'Back to Clients' })}
-                  </span>
-                </BackNav>
-              </div>
-            ) : (
-              <div />
-            )}
-
-            {isInDrawer && (
-              <Button
-                id={`${id}-open-in-new-tab-button`}
-                onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
-                variant="soft"
-                size="sm"
-                className="gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
-              </Button>
-            )}
+        {isInDrawer && (
+          <div className="mr-8 flex justify-end" data-print-hide>
+            <Button
+              id={`${id}-open-in-new-tab-button`}
+              onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
+              variant="soft"
+              size="sm"
+              className="gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
+            </Button>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           {/* Logo Display and Edit Container */}
           <div className="flex items-center gap-3 min-w-[min(100%,18rem)] flex-1">
+            {!quickView && (
+              <div className="shrink-0" data-print-hide>
+                <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
+              </div>
+            )}
             <div className="flex items-center shrink-0">
               <EntityImageUpload
                 entityType="client"
@@ -2226,7 +2247,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                     className={`h-4 w-4 shrink-0 ${isSyncingEntra ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra Now' })}
+                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                 </Button>
               )}
               {submitServiceRequestHref && (
@@ -2303,7 +2324,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             ].filter(Boolean).join(' — ')}
             fields={[
               {
-                label: t('clientDetails.fields.accountManager', { defaultValue: 'Account Manager' }),
+                label: t('clientDetails.fields.accountManager', { defaultValue: 'Account manager' }),
                 value: editedClient.account_manager_full_name,
               },
               {
@@ -2402,7 +2423,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey(prev => prev + 1);
           }}
-          title={t('clientDetails.manageLocations', { defaultValue: 'Manage Locations' })}
+          title={t('clientDetails.manageLocations', { defaultValue: 'Manage locations' })}
         >
           <DialogContent className="max-w-4xl">
             <ClientLocations
@@ -2432,7 +2453,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isDeactivateDialogOpen}
           onClose={handleCancelDeactivation}
           onConfirm={() => handleDeactivateClient(true)}
-          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate Client' })}
+          title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -2463,10 +2484,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
             </div>
           }
-          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })}
+          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
           onCancel={() => handleDeactivateClient(false)}
-          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           isConfirming={false}
         />
 
@@ -2476,7 +2497,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isOpen={isReactivateDialogOpen}
           onClose={handleCancelReactivation}
           onConfirm={() => handleReactivateClient(true)}
-          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate Client' })}
+          title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
             <div className="space-y-3">
               <p>
@@ -2502,10 +2523,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               )}
             </div>
           }
-          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & Contacts' })}
+          confirmLabel={t('clientDetails.clientAndContacts', { defaultValue: 'Client & contacts' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
           onCancel={() => handleReactivateClient(false)}
-          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client Only' })}
+          thirdButtonLabel={t('clientDetails.clientOnly', { defaultValue: 'Client only' })}
           isConfirming={false}
         />
       </div>

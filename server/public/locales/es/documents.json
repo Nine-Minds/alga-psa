@@ -29,6 +29,19 @@
     "invoiceNumber": "Factura n.º",
     "invoiceTitle": "FACTURA",
     "issueDate": "Fecha de emisión",
+    "licenceBreakdown": {
+      "title": "Desglose de licencias",
+      "billingPeriod": "Período de facturación",
+      "product": "Producto",
+      "serviceDates": "Fechas de servicio",
+      "quantity": "Cantidad",
+      "unitPrice": "Precio unitario",
+      "amount": "Importe",
+      "adjustment": "Ajuste a mitad de período",
+      "prorated": "Prorrateado",
+      "proratedDays": "Prorrateado · {{coveredDays}}/{{periodDays}} días",
+      "subtotal": "Subtotal del desglose de licencias"
+    },
     "locationSubtotal": "Subtotal por ubicación",
     "unassignedLocation": "Toda la cotización",
     "monthly": "Mensual",
@@ -208,6 +221,9 @@
       "typeNotAllowed": "Este tipo de archivo no está permitido.",
       "contentMismatch": "El contenido de este archivo no coincide con su tipo de archivo, por lo que no se ha subido. Compruebe que ha elegido el archivo correcto.",
       "sessionRequired": "Se requiere su sesión para subir documentos. Inicie sesión de nuevo."
+    },
+    "productImage": {
+      "notAnImage": "Solo una imagen JPEG, PNG u otra imagen legible puede ser la imagen del producto."
     }
   },
   "time": {

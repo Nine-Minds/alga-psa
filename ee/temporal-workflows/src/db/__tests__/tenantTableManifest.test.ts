@@ -18,8 +18,11 @@ describe('Enterprise tenant lifecycle manifest', () => {
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     const enterprisePrefix = [
       'service_principals',
+      'marketplace_invoice_evidence_snapshot_segments',
+      'marketplace_invoice_evidence_snapshots',
       'marketplace_quantity_applications',
       'marketplace_workflow_occurrences',
+      'marketplace_renewal_window_rules',
       'marketplace_reconciliation_issue_history',
       'marketplace_reconciliation_issues',
       'marketplace_contract_item_bindings',
@@ -52,11 +55,16 @@ describe('Enterprise tenant lifecycle manifest', () => {
     }
     expect(enterpriseOrder).toEqual([...enterprisePrefix, ...sharedOrder]);
     expect(enterpriseOrder.indexOf('service_principals')).toBeLessThan(enterpriseOrder.indexOf('users'));
+    expect(enterpriseOrder.indexOf('marketplace_invoice_evidence_snapshot_segments')).toBeLessThan(enterpriseOrder.indexOf('marketplace_invoice_evidence_snapshots'));
+    expect(enterpriseOrder.indexOf('marketplace_invoice_evidence_snapshot_segments')).toBeLessThan(enterpriseOrder.indexOf('invoices'));
+    expect(enterpriseOrder.indexOf('marketplace_invoice_evidence_snapshots')).toBeLessThan(enterpriseOrder.indexOf('invoices'));
+    expect(enterpriseOrder.indexOf('marketplace_invoice_evidence_snapshots')).toBeLessThan(enterpriseOrder.indexOf('clients'));
     expect(enterpriseOrder.indexOf('marketplace_quantity_applications')).toBeLessThan(enterpriseOrder.indexOf('marketplace_contract_item_bindings'));
     expect(enterpriseOrder.indexOf('marketplace_quantity_applications')).toBeLessThan(enterpriseOrder.indexOf('client_contracts'));
     expect(enterpriseOrder.indexOf('marketplace_quantity_applications')).toBeLessThan(enterpriseOrder.indexOf('contract_lines'));
     expect(enterpriseOrder.indexOf('marketplace_quantity_applications')).toBeLessThan(enterpriseOrder.indexOf('contract_line_service_configuration'));
     expect(enterpriseOrder.indexOf('marketplace_quantity_applications')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
+    expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('marketplace_renewal_window_rules'));
     expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('marketplace_reconciliation_issue_history'));
     expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('marketplace_reconciliation_issues'));
     expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('marketplace_contract_item_bindings'));
@@ -68,6 +76,11 @@ describe('Enterprise tenant lifecycle manifest', () => {
     expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('client_contracts'));
     expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('contract_lines'));
     expect(enterpriseOrder.indexOf('marketplace_workflow_occurrences')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
+    expect(enterpriseOrder.indexOf('marketplace_renewal_window_rules')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_renewal_window_rules')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_renewal_window_rules')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_renewal_window_rules')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_renewal_window_rules')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
     expect(enterpriseOrder.indexOf('marketplace_reconciliation_issue_history')).toBeLessThan(enterpriseOrder.indexOf('marketplace_reconciliation_issues'));
     expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_contract_item_bindings'));
     expect(enterpriseOrder.indexOf('marketplace_reconciliation_issues')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
@@ -153,22 +166,44 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 709 unique ordered names, including assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 730 unique ordered names, including tenant exports, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and invoice copy recipients', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(709);
-    expect(new Set(order).size).toBe(709);
+    expect(order).toHaveLength(730);
+    expect(new Set(order).size).toBe(730);
+    expect(order).toContain('entra_legacy_co_managed_seat_reviews');
+    expect(order.indexOf('entra_legacy_co_managed_seat_reviews')).toBeLessThan(order.indexOf('entra_contact_link_transitions'));
+    expect(order).toContain('client_invoice_copy_recipients');
+    for (const parent of ['client_billing_profiles', 'contacts', 'clients']) {
+      expect(order.indexOf('client_invoice_copy_recipients')).toBeLessThan(order.indexOf(parent));
+    }
+    expect(order).toContain('entra_transition_pending_effects');
+    expect(order.indexOf('entra_transition_pending_effects')).toBeLessThan(order.indexOf('entra_contact_link_transitions'));
+    expect(order).toContain('entra_contact_link_transitions');
+    expect(order.indexOf('entra_contact_link_transitions')).toBeLessThan(order.indexOf('entra_contact_links'));
+    expect(order).toContain('marketplace_invoice_evidence_snapshots');
+    expect(order).toContain('marketplace_invoice_evidence_snapshot_segments');
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('marketplace_quantity_applications');
     expect(order).toContain('marketplace_workflow_occurrences');
+    expect(order).toContain('marketplace_renewal_window_rules');
     expect(order).toContain('marketplace_reconciliation_issues');
     expect(order).toContain('marketplace_reconciliation_issue_history');
+    expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('project_task_description_upload_sessions');
+    expect(order.indexOf('comment_time_entries')).toBeLessThan(order.indexOf('time_entries'));
+    expect(order.indexOf('comment_time_entries')).toBeLessThan(order.indexOf('comments'));
     expect(order).toContain('project_template_task_images');
+    expect(order).toContain('report_schedule_runs');
+    expect(order).toContain('report_schedules');
+    expect(order.indexOf('report_schedule_runs')).toBeLessThan(order.indexOf('report_schedules'));
     expect(order).toContain('tenant_payment_terms');
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('telephony_call_ticket_claims');
     expect(order).toContain('catalog_price_book_staged_prices');
+    // An export's download audit rows go before the export they belong to.
+    expect(order).toContain('tenant_export_jobs');
+    expect(order.indexOf('tenant_export_downloads')).toBeLessThan(order.indexOf('tenant_export_jobs'));
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
   });
@@ -267,21 +302,24 @@ describe('tenant table manifest golden order', () => {
     expect(order.filter(table => mappings.includes(table))).toEqual(mappings);
   });
 
-  it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {
+  it('declares the eleven breakCircularDependencies FKs as null-before-delete', () => {
     const declared = SHARED_TENANT_TABLE_MANIFEST.flatMap(e => (e.references ?? []).map(r => `${e.table}.${r.column}->${r.table}`)).sort();
     expect(declared).toEqual([
       'assets.stock_unit_id->stock_units',
       'authorization_bundles.published_revision_id->authorization_bundle_revisions',
       'clients.account_manager_id->users',
       'contacts.client_id->clients',
+      'credit_tracking.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
       'inbound_ticket_defaults.client_id->clients',
+      'invoices.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
       'opportunities.suggestion_id->opportunity_suggestions',
       'statuses.board_id->boards',
       'stock_units.allocated_staging_line_id->project_staging_lines',
+      'transactions.refund_origin_leg_id,billing_profile_id->algapay_refund_credit_origins',
     ]);
   });
 
-  it('keeps the eight declarations in step with the breakCircularDependencies source', () => {
+  it('keeps the eleven declarations in step with the breakCircularDependencies source', () => {
     const src = readFileSync(ACTIVITY, 'utf-8');
     const start = src.indexOf('breakCircularDependencies');
     expect(start).toBeGreaterThan(-1);
@@ -290,6 +328,7 @@ describe('tenant table manifest golden order', () => {
       ['assets', 'stock_unit_id'], ['authorization_bundles', 'published_revision_id'], ['clients', 'account_manager_id'],
       ['contacts', 'client_id'], ['inbound_ticket_defaults', 'client_id'], ['opportunities', 'suggestion_id'],
       ['statuses', 'board_id'], ['stock_units', 'allocated_staging_line_id'],
+      ['invoices', 'refund_origin_leg_id'], ['transactions', 'refund_origin_leg_id'], ['credit_tracking', 'refund_origin_leg_id'],
     ]) {
       expect(body, `${table}.${column}`).toMatch(new RegExp(`${table}[\\s\\S]{0,400}${column}`));
     }

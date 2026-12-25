@@ -12,6 +12,7 @@ import type {
 } from "@alga-psa/types";
 import { pairReplayLines } from "@ee/lib/billing/simulator/replayLineIdentity";
 import { TemplateRenderer } from "@alga-psa/billing/components/billing-dashboard/TemplateRenderer";
+import PaperInvoice from "@alga-psa/billing/components/billing-dashboard/PaperInvoice";
 
 interface SimulatedInvoiceDetailProps {
   period: SimulatedPeriod;
@@ -227,7 +228,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   {delta.service_name}
                   <div className="text-[10px] font-normal text-red-600 dark:text-red-400">
                     {t("contractSimulator.compare.removed", {
-                      defaultValue: "removed vs live",
+                      defaultValue: "Removed from current contract",
                     })}
                   </div>
                 </td>
@@ -289,10 +290,12 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
             })}
           </summary>
           <div className="px-4 pb-4">
-            <TemplateRenderer
-              template={template}
-              invoiceData={period.invoice_view_model}
-            />
+            <PaperInvoice templateAst={template.templateAst ?? null}>
+              <TemplateRenderer
+                template={template}
+                invoiceData={period.invoice_view_model}
+              />
+            </PaperInvoice>
           </div>
         </details>
       )}
@@ -361,10 +364,12 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 })}
               </summary>
               <div className="mt-2">
-                <TemplateRenderer
-                  template={template}
-                  invoiceData={actualInvoice.invoice_view_model}
-                />
+                <PaperInvoice templateAst={template.templateAst ?? null}>
+                  <TemplateRenderer
+                    template={template}
+                    invoiceData={actualInvoice.invoice_view_model}
+                  />
+                </PaperInvoice>
               </div>
             </details>
           )}

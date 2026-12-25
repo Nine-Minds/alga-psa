@@ -240,7 +240,6 @@
         "arcSealed": "Alga verifica da solo i sigilli ARC del messaggio. Un gateway elencato è attendibile solo se il sigillo è valido, il dominio di firma del sigillo è l’authserv-id del gateway o un suo dominio padre, e il gateway segnala un esito SPF o DKIM allineato positivo.",
         "mtaArcPass": "Alga non verifica da solo il sigillo ARC. Si affida al server di posta ricevente, che deve segnalare arc=pass. Un gateway elencato è attendibile solo se il dominio di firma del sigillo è il suo authserv-id o un suo dominio padre, e se segnala un esito SPF o DKIM allineato positivo."
       },
-      "save": "Salva",
       "saved": "Impostazioni del gateway attendibile salvate",
       "saveFailed": "Impossibile salvare le impostazioni del gateway attendibile"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Annulla",
-        "saving": "Salvataggio...",
         "updateProvider": "Aggiorna fornitore",
         "addProvider": "Aggiungi fornitore",
         "createProvider": "Crea fornitore",
@@ -410,7 +408,9 @@
         "hostRequired": "L'host IMAP è obbligatorio",
         "usernameRequired": "Il nome utente IMAP è obbligatorio",
         "oauthInitiateFailed": "Impossibile avviare IMAP OAuth",
-        "senderDisplayNameInvalid": "Il nome visualizzato non può contenere virgolette, parentesi angolari o interruzioni di riga"
+        "senderDisplayNameInvalid": "Il nome visualizzato non può contenere virgolette, parentesi angolari o interruzioni di riga",
+        "trustedAuthservIdsInvalid": "Ogni authserv-id deve essere un singolo token senza spazi, \";\" o \"=\"",
+        "trustedAuthservIdsTooMany": "Troppi authserv-id"
       },
       "basic": {
         "title": "Impostazioni di base",
@@ -434,7 +434,7 @@
         "passwordOption": "Password",
         "oauth2Option": "OAuth2 (XOAUTH2)",
         "username": "Nome utente",
-        "password": "Password/Password dell'app",
+        "password": "Password/password dell'app",
         "passwordHelp": "Le password vengono archiviate in modo sicuro e non verranno visualizzate. Lascia vuoto per mantenere la password esistente.",
         "oauthStatus": "Stato OAuth",
         "connected": "Collegato",
@@ -454,7 +454,10 @@
         "description": "Scegli le cartelle e il comportamento di elaborazione.",
         "folderFilters": "Filtri delle cartelle",
         "folderFiltersPlaceholder": "Posta in arrivo, supporto, ticket",
-        "active": "Attivo"
+        "active": "Attivo",
+        "trustedAuthservIds": "Server Authentication-Results attendibili",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "authserv-id separati da virgole, ad esempio mx.example.net. Se vuoto, le intestazioni Authentication-Results di questa casella non sono attendibili: vengono accreditate solo le risposte dei contatti verificate con DKIM e l'attribuzione agli utenti interni resta disattivata. Indica solo l'authserv-id del tuo MTA di ricezione, e solo se tale MTA rimuove o sovrascrive le intestazioni Authentication-Results in ingresso che dichiarano lo stesso id."
       },
       "messages": {
         "reconnectRequired": "Le impostazioni di connessione o autenticazione sono cambiate. Inserisci nuove credenziali o riconnetti OAuth prima di testare la connessione."
@@ -508,7 +511,7 @@
       },
       "client": {
         "label": "Cliente *",
-        "placeholder": "Seleziona Cliente",
+        "placeholder": "Seleziona cliente",
         "help": "Obbligatorio: utilizzato come catch-all quando non è possibile abbinare alcun client dall'e-mail."
       },
       "category": {
@@ -567,7 +570,7 @@
       "allowStarttls": "Consenti aggiornamento STARTTLS",
       "authenticationType": "Tipo di autenticazione",
       "username": "Nome utente",
-      "passwordLabel": "Password / Password dell'app",
+      "passwordLabel": "Password / password dell'app",
       "authorizeUrl": "Autorizza l'URL",
       "tokenUrl": "URL del token",
       "oauthClientId": "ID cliente OAuth",
@@ -585,7 +588,10 @@
       "senderDisplayName": "Nome visualizzato del mittente",
       "senderDisplayNamePlaceholder": "es. Acme Support",
       "senderDisplayNameHelp": "Nome visualizzato nel campo Da delle email di ticket in uscita (risposte, chiusure). Applicato solo quando questa casella corrisponde all'indirizzo di invio in uscita del tenant. Lascia vuoto per usare il nome della bacheca del ticket.",
-      "oauthClientSecretHelp": "Il segreto client viene archiviato in modo sicuro e non verrà mostrato. Lascia vuoto per mantenere il segreto esistente."
+      "oauthClientSecretHelp": "Il segreto client viene archiviato in modo sicuro e non verrà mostrato. Lascia vuoto per mantenere il segreto esistente.",
+      "trustedAuthservIds": "Server Authentication-Results attendibili",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "authserv-id separati da virgole, ad esempio mx.example.net. Se vuoto, le intestazioni Authentication-Results di questa casella non sono attendibili: vengono accreditate solo le risposte dei contatti verificate con DKIM e l'attribuzione agli utenti interni resta disattivata. Indica solo l'authserv-id del tuo MTA di ricezione, e solo se tale MTA rimuove o sovrascrive le intestazioni Authentication-Results in ingresso che dichiarano lo stesso id."
     },
     "authOptions": {
       "password": "Password",
@@ -607,7 +613,6 @@
     },
     "actions": {
       "cancel": "Annulla",
-      "saving": "Salvataggio...",
       "updateProvider": "Aggiorna fornitore",
       "createProvider": "Crea fornitore"
     },
@@ -687,7 +692,6 @@
       "addProvider": "Aggiungi fornitore",
       "manageDefaults": "Gestisci le impostazioni predefinite",
       "refreshList": "Aggiorna elenco",
-      "cancel": "Annulla",
       "completeSetupSuffix": "& Completa la configurazione",
       "settingUp": "Configurazione dell'integrazione Microsoft 365 in corso..."
     },
@@ -832,7 +836,6 @@
           "verifyCert": "Verifica il certificato del server",
           "verifyCertHint": "Disattiva questa opzione solo per un relay attendibile sulla tua rete che utilizza un certificato autofirmato."
         },
-        "savingButton": "Salvataggio…",
         "saveButton": "Salva impostazioni SMTP",
         "test": {
           "title": "Prova e-mail in uscita",
@@ -867,7 +870,6 @@
         "warningTitle": "Attenzione",
         "errorTitle": "Correggi l'indirizzo mittente",
         "clearButton": "Cancella indirizzo mittente",
-        "savingButton": "Salvataggio…",
         "saveButton": "Salva indirizzo mittente"
       },
       "microsoft": {
@@ -1052,7 +1054,6 @@
       "onNoMatch": "Se nessun cliente corrisponde",
       "pattern": "Pattern (il gruppo di cattura 1 è il nome del cliente)",
       "regexPlaceholder": "Espressione regolare",
-      "saving": "Salvataggio…",
       "startDelimiter": "Delimitatore iniziale",
       "update": "Aggiorna regola",
       "valuePlaceholder": "Valore",

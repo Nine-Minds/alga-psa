@@ -77,7 +77,8 @@
       "usageTracking": "Seguimiento de uso",
       "reports": "Informes",
       "accountingExports": "Exportaciones contables",
-      "payments": "Pagos"
+      "payments": "Pagos",
+      "marketplaceIssues": "Cola de incidencias"
     },
     "schedule": "Calendario",
     "technicianDispatch": "Despacho de técnicos",
@@ -165,7 +166,7 @@
       "timeEntry": "Registro de tiempo",
       "billing": "Facturación",
       "secrets": "Secretos",
-      "importExport": "Importar/Exportar",
+      "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
       "extensions": "Extensiones",
@@ -272,12 +273,13 @@
       "openJobCenter": "Abrir centro de trabajos"
     },
     "breadcrumb": {
-      "label": "Ruta de navegación",
       "dashboard": "Panel de control",
       "home": "Inicio"
     },
-    "tenantBadge": {
-      "ariaLabel": "Tenant activo {{tenant}}"
+    "tenantId": {
+      "label": "ID de inquilino",
+      "copyAriaLabel": "Copiar ID de inquilino",
+      "copied": "Copiado"
     },
     "themeToggle": {
       "ariaLabel": "Cambiar tema",
@@ -290,7 +292,7 @@
     "quickAsk": {
       "ariaLabel": "Preguntar a la IA sobre este flujo de trabajo",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick Ask para obtener ayuda sobre el flujo de trabajo"
+      "shortcutHint": "Abrir Quick ask para obtener ayuda sobre el flujo de trabajo"
     },
     "stopwatch": {
       "untitled": "Sin título",
@@ -493,7 +495,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Cancelar",
-      "save": "Guardar",
       "create": "Crear"
     },
     "actions": {
@@ -837,7 +838,7 @@
     "boundary": {
       "disabledTitle": "Marketing no está habilitado",
       "disabledDescription": "El módulo de marketing no está habilitado para esta cuenta.",
-      "permissionTitle": "Sin acceso a Marketing",
+      "permissionTitle": "Sin acceso a marketing",
       "permissionDescription": "No tiene permiso para ver marketing. Pida a un administrador el permiso de lectura de marketing.",
       "backToDashboard": "Ir al panel"
     }
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Llamada",
+        "Email": "Correo electrónico",
+        "Meeting": "Reunión",
+        "Note": "Nota",
+        "General": "General",
+        "Chat": "Chat",
+        "OnlineMeeting": "Reunión en línea",
+        "MarketingPostPublished": "Publicación de marketing publicada",
+        "MarketingEmailSent": "Correo de marketing enviado",
+        "MarketingEmailOpened": "Correo de marketing abierto",
+        "MarketingEmailClicked": "Clic en correo de marketing",
+        "MarketingFormSubmitted": "Formulario de marketing enviado"
+      },
       "title": "Llamada entrante",
       "unknownCaller": "Llamante desconocido",
       "noNumber": "Sin identificador de llamada",
@@ -952,10 +967,10 @@
       "assignedTo": "Asignado a",
       "timeMinutes": "Tiempo a registrar (minutos)",
       "timeFromCall": "Rellenado a partir de la llamada. Indique 0 para no registrar tiempo.",
-      "save": "Guardar",
       "saveAndClose": "Guardar y cerrar",
       "saveFailed": "No se ha podido guardar la llamada.",
       "ticketExists": "El ticket {{number}} está guardado: pulse Guardar para completar el resto.",
+      "callNotLinked": "El ticket se guardó. La llamada no está vinculada a él porque pertenece a otro cliente.",
       "alreadyTicketed": "Esta llamada ya tiene un ticket. Sus notas y su tiempo se añadirán a ese ticket.",
       "signInRequired": "Inicie sesión para registrar esta llamada.",
       "noTicketPermission": "No tiene permiso para crear tickets.",

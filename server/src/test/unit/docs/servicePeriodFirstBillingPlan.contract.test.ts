@@ -121,7 +121,7 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'server/src/lib/api/openapi/routes/contractLines.ts',
   'server/src/lib/mcp/registry.generated.ts',
   'server/src/test/integration/contractLineBucketsMigration.integration.test.ts',
@@ -161,9 +161,18 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/src/repositories/contractTemplateLineRepository.ts',
   'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
   'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
-  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application & workflow-occurrence DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S14)
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries the
+  // contract-line alignment setting in the AMP schema and its native mapping.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-spec/src/workspace.ts',
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, evidence-snapshot, workflow-occurrence, S16 operations, S17 UI & customer-presentation DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S12/S14/S16/S17/S18)
   // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
+  'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplaceOperationsS16.integration.test.ts',
   'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
@@ -278,7 +287,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // Deferred-revenue reporting reads persisted service-period boundaries to
   // value prepaid bucket liability; it landed after the pass-0 snapshot.
   'packages/reporting/src/actions/report-actions/deferred-revenue/compose.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.test.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/loaders.ts',
@@ -486,6 +495,13 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/components/settings/billing/PriceBookImportDialog.tsx',
   'server/src/components/settings/billing/PriceBooksTab.tsx',
   'server/src/lib/migrations/priceBookImportActions.ts',
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries persisted
+  // service periods in the AMP schema, its native mapping, and their fixtures.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-sdk/tests/fixtures/workspace.json',
+  'packages/migration-spec/src/workspace.ts',
+  'server/src/lib/migrations/ampWorkspace.db.test.ts',
+  'server/src/test/unit/migrations/csvBundle.test.ts',
   'server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts',
   'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
   'server/src/test/integration/billing/priceBookLifecycle.integration.test.ts',
@@ -495,11 +511,18 @@ const servicePeriodPostInventoryRefs = new Set([
   // Recurring invoice service-principal API integration test (PR #4651) seeds
   // persisted service-period boundaries to verify preview/generation end to end.
   'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
-  // Marketplace pricing publication, contract-binding & quantity-application DB suites (plan pl-1c2265e9, S7/S8/S10)
-  // seed persisted service-period / billing-cycle fixtures to verify billed-period and hold behavior.
+  // Marketplace pricing publication, contract-binding, quantity-application, invoice-protection, evidence-snapshot, S17 action/auth & customer-presentation suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11/S12/S17/S18)
+  // seed or reference persisted service-period / billing-cycle fixtures to verify billed-period, hold, and closed-invoice protection behavior.
+  'packages/ee/src/lib/actions/marketplace/marketplaceClientAndContractActions.ts',
+  'packages/ee/src/lib/integrations/marketplace/invoiceProtectionContracts.ts',
   'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
   'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
   'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
+  'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
+  'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

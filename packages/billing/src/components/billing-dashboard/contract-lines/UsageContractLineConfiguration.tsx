@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { AlertCircle, ChevronDown } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -391,7 +392,7 @@ export function UsagePlanConfiguration({
                     // Allow adjacent tiers: upper bound can equal next lower bound
                     if (currentTier.toAmount !== null && currentTier.toAmount > nextTier.fromAmount) {
                          errors.tiers = t('configuration.usage.validation.tierOverlap', {
-                           defaultValue: 'Tier {{tier1}} overlaps with Tier {{tier2}}.',
+                           defaultValue: 'Tier {{tier1}} overlaps with tier {{tier2}}.',
                            tier1: i + 1,
                            tier2: i + 2,
                          });
@@ -401,7 +402,7 @@ export function UsagePlanConfiguration({
                     // Check for gaps (ensure toAmount is not null before adding 1)
                     if (currentTier.toAmount !== null && currentTier.toAmount + 1 < nextTier.fromAmount) {
                          errors.tiers = t('configuration.usage.validation.tierGap', {
-                           defaultValue: 'Gap detected between Tier {{tier1}} and Tier {{tier2}}.',
+                           defaultValue: 'Gap detected between tier {{tier1}} and tier {{tier2}}.',
                            tier1: i + 1,
                            tier2: i + 2,
                          });
@@ -533,7 +534,7 @@ export function UsagePlanConfiguration({
       });
       if (err.issues && Array.isArray(err.issues)) {
           errorMessage = t('configuration.usage.errors.validationErrorDetails', {
-            defaultValue: 'Validation Error: {{details}}',
+            defaultValue: 'Validation error: {{details}}',
             details: err.issues.map((issue: any) => `${issue.path.join('.')} - ${issue.message}`).join(', '),
           });
       } else if (err.message) {
@@ -570,7 +571,7 @@ export function UsagePlanConfiguration({
                   <CardHeader>
                       <CardTitle>
                         {t('configuration.usage.basics.cardTitle', {
-                          defaultValue: 'Edit Contract Line: {{name}} (Usage)',
+                          defaultValue: 'Edit contract line: {{name}} (usage)',
                           name: plan?.contract_line_name || '...',
                         })}
                       </CardTitle>
@@ -597,7 +598,7 @@ export function UsagePlanConfiguration({
                           <div>
                               <h3 className="text-lg font-semibold">
                                 {t('configuration.usage.basics.heading', {
-                                  defaultValue: 'Contract Line Basics',
+                                  defaultValue: 'Contract line basics',
                                 })}
                               </h3>
                               <p className="text-sm text-muted-foreground">
@@ -610,7 +611,7 @@ export function UsagePlanConfiguration({
                               <div>
                                   <Label htmlFor="name">
                                     {t('configuration.usage.basics.nameLabel', {
-                                      defaultValue: 'Contract Line Name *',
+                                      defaultValue: 'Contract line name *',
                                     })}
                                   </Label>
                                   <Input
@@ -621,7 +622,7 @@ export function UsagePlanConfiguration({
                                           markBasicsDirty();
                                       }}
                                       placeholder={t('configuration.usage.basics.namePlaceholder', {
-                                        defaultValue: 'e.g. Usage-Based Services',
+                                        defaultValue: 'e.g. Usage-based services',
                                       })}
                                       required
                                   />
@@ -630,7 +631,7 @@ export function UsagePlanConfiguration({
                                   <div>
                                       <Label htmlFor="frequency">
                                         {t('configuration.usage.basics.billingFrequencyLabel', {
-                                          defaultValue: 'Billing Frequency *',
+                                          defaultValue: 'Billing frequency *',
                                         })}
                                       </Label>
                                       <CustomSelect
@@ -650,25 +651,24 @@ export function UsagePlanConfiguration({
                           </div>
                       </section>
 
-                      <div className="flex justify-end gap-2 pt-4 border-t">
-                          <Button
-                              id="reset-usage-plan-basics"
-                              variant="outline"
-                              onClick={handleResetPlanBasics}
-                              disabled={isSavingBasics || !isBasicsDirty}
-                          >
-                              {t('common.actions.reset', { defaultValue: 'Reset' })}
-                          </Button>
-                          <Button
-                              id="save-usage-plan-basics"
-                              onClick={handleSavePlanBasics}
-                              disabled={isSavingBasics || !isBasicsDirty}
-                          >
-                              {isSavingBasics
-                                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-                          </Button>
-                      </div>
+                      <FormActions
+                        id="usage-plan-basics"
+                        saveId="save-usage-plan-basics"
+                        mode="edit"
+                        isSaving={isSavingBasics}
+                        saveDisabled={!isBasicsDirty}
+                        onSave={handleSavePlanBasics}
+                        className="pt-4 border-t"
+                      >
+                        <Button
+                            id="reset-usage-plan-basics"
+                            variant="outline"
+                            onClick={handleResetPlanBasics}
+                            disabled={isSavingBasics || !isBasicsDirty}
+                        >
+                            {t('common.actions.reset', { defaultValue: 'Reset' })}
+                        </Button>
+                      </FormActions>
                   </CardContent>
               </Card>
 
@@ -676,7 +676,7 @@ export function UsagePlanConfiguration({
                   <CardHeader>
                       <CardTitle>
                         {t('configuration.usage.services.manageCardTitle', {
-                          defaultValue: 'Manage Contract Line Services',
+                          defaultValue: 'Manage contract line services',
                         })}
                       </CardTitle>
                   </CardHeader>
@@ -702,7 +702,7 @@ export function UsagePlanConfiguration({
         <CardHeader>
           <CardTitle>
             {t('configuration.usage.basics.cardTitle', {
-              defaultValue: 'Edit Contract Line: {{name}} (Usage)',
+              defaultValue: 'Edit contract line: {{name}} (usage)',
               name: plan?.contract_line_name || '...',
             })}
           </CardTitle>
@@ -729,7 +729,7 @@ export function UsagePlanConfiguration({
             <div>
               <h3 className="text-lg font-semibold">
                 {t('configuration.usage.basics.heading', {
-                  defaultValue: 'Contract Line Basics',
+                  defaultValue: 'Contract line basics',
                 })}
               </h3>
               <p className="text-sm text-muted-foreground">
@@ -742,7 +742,7 @@ export function UsagePlanConfiguration({
               <div>
                 <Label htmlFor="name">
                   {t('configuration.usage.basics.nameLabel', {
-                    defaultValue: 'Contract Line Name *',
+                    defaultValue: 'Contract line name *',
                   })}
                 </Label>
                 <Input
@@ -753,7 +753,7 @@ export function UsagePlanConfiguration({
                     markBasicsDirty();
                   }}
                   placeholder={t('configuration.usage.basics.namePlaceholder', {
-                    defaultValue: 'e.g. Usage-Based Services',
+                    defaultValue: 'e.g. Usage-based services',
                   })}
                   required
                 />
@@ -761,7 +761,7 @@ export function UsagePlanConfiguration({
               <div>
                 <Label htmlFor="frequency">
                   {t('configuration.usage.basics.billingFrequencyLabel', {
-                    defaultValue: 'Billing Frequency *',
+                    defaultValue: 'Billing frequency *',
                   })}
                 </Label>
                 <CustomSelect
@@ -780,7 +780,15 @@ export function UsagePlanConfiguration({
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <FormActions
+            id="usage-plan-basics"
+            saveId="save-usage-plan-basics"
+            mode="edit"
+            isSaving={isSavingBasics}
+            saveDisabled={!isBasicsDirty}
+            onSave={handleSavePlanBasics}
+            className="pt-4 border-t"
+          >
             <Button
               id="reset-usage-plan-basics"
               variant="outline"
@@ -789,16 +797,7 @@ export function UsagePlanConfiguration({
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-usage-plan-basics"
-              onClick={handleSavePlanBasics}
-              disabled={isSavingBasics || !isBasicsDirty}
-            >
-              {isSavingBasics
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+          </FormActions>
         </CardContent>
       </Card>
 
@@ -807,7 +806,7 @@ export function UsagePlanConfiguration({
         <CardHeader>
           <CardTitle>
             {t('configuration.usage.services.pricingCardTitle', {
-              defaultValue: 'Service Pricing',
+              defaultValue: 'Service pricing',
             })}
           </CardTitle>
         </CardHeader>
@@ -848,13 +847,13 @@ export function UsagePlanConfiguration({
                           }
                           if (config.enable_tiered_pricing) {
                             return t('configuration.usage.services.summary.tieredPricing', {
-                              defaultValue: 'Tiered Pricing ({{count}} tiers)',
+                              defaultValue: 'Tiered pricing ({{count}} tiers)',
                               count: config.tiers?.length || 0,
                             });
                           } else {
                             const rate = config.base_rate !== undefined
                               ? money(Math.round(Number(config.base_rate)))
-                              : t('configuration.usage.services.summary.notSet', { defaultValue: 'Not Set' });
+                              : t('configuration.usage.services.summary.notSet', { defaultValue: 'Not set' });
                             const unit = config.unit_of_measure || t('configuration.usage.services.summary.defaultUnit', { defaultValue: 'Unit' });
                             return t('configuration.usage.services.summary.ratePerUnit', {
                               defaultValue: '{{rate}} / {{unit}}',
@@ -903,10 +902,10 @@ export function UsagePlanConfiguration({
             <Button id="save-all-service-configs-button" onClick={handleSave} disabled={saving || loading}>
               {saving
                 ? <LoadingIndicator spinnerProps={{ size: "sm" }} text={t('configuration.usage.actions.saveAllConfigurations', {
-                    defaultValue: 'Save All Configurations',
+                    defaultValue: 'Save all configurations',
                   })} />
                 : t('configuration.usage.actions.saveAllConfigurations', {
-                    defaultValue: 'Save All Configurations',
+                    defaultValue: 'Save all configurations',
                   })}
             </Button>
           </div>
@@ -918,7 +917,7 @@ export function UsagePlanConfiguration({
            <CardHeader>
             <CardTitle>
               {t('configuration.usage.services.manageCardTitle', {
-                defaultValue: 'Manage Contract Line Services',
+                defaultValue: 'Manage contract line services',
               })}
             </CardTitle>
            </CardHeader>

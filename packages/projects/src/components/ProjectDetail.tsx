@@ -326,9 +326,8 @@ export default function ProjectDetail({
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [showPhaseQuickAdd, setShowPhaseQuickAdd] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
-  // A partial import persists some rows; the refresh is deferred until the user
-  // dismisses the dialog so the per-row error list stays readable.
-  const partialImportNeedsRefresh = useRef(false);
+  // The refresh waits until the user closes the dialog, so the results stay readable.
+  const importNeedsRefresh = useRef(false);
   const [currentPhase, setCurrentPhase] = useState<IProjectPhase | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<IProjectPhase | null>(null);
 
@@ -3539,7 +3538,11 @@ export default function ProjectDetail({
         setTasksSelected(result.failed.map(f => f.taskId), true);
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         toast.error(
@@ -3548,7 +3551,11 @@ export default function ProjectDetail({
       } else {
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         // Keep selection so user can run more bulk actions on the same tasks.
@@ -3609,7 +3616,7 @@ export default function ProjectDetail({
           {/* Top row: Title + Density + Pin + View Switcher */}
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-bold">
-              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task List')}
+              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task list')}
             </h2>
             <div className="flex items-center gap-4">
               {viewMode === 'list' && <ViewDensityControl
@@ -3726,7 +3733,7 @@ export default function ProjectDetail({
                   includeUnassigned={includeUnassignedAgents}
                   onUnassignedChange={setIncludeUnassignedAgents}
                   compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
+                  placeholder={t('projectDetail.allAgents', 'All agents')}
                 />
               </div>
               {selectedAgentFilter.length === 1 && (
@@ -3747,7 +3754,7 @@ export default function ProjectDetail({
               value={selectedPriorityFilter}
               onValueChange={setSelectedPriorityFilter}
               options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
+                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
                 ...priorities.map(p => ({
                   value: p.priority_id,
                   label: p.priority_name,
@@ -3763,7 +3770,7 @@ export default function ProjectDetail({
               value={selectedTaskTypeFilter}
               onValueChange={setSelectedTaskTypeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
+                { value: 'all', label: t('projectDetail.allTypes', 'All types') },
                 ...taskTypes.map(taskType => {
                   const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
                   return {
@@ -3781,7 +3788,7 @@ export default function ProjectDetail({
                 })
               ]}
               className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
+              placeholder={t('projectDetail.taskType', 'Task type')}
             />
 
             {/* Reset filters button */}
@@ -3820,8 +3827,8 @@ export default function ProjectDetail({
           <div>
             <h2 className="text-xl font-bold">
               {selectedPhase
-                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban Board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
-                : t('projectDetail.kanbanBoard', 'Kanban Board')}
+                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
+                : t('projectDetail.kanbanBoard', 'Kanban board')}
             </h2>
             {selectedPhase && (
               <div className="mt-1">
@@ -4034,7 +4041,7 @@ export default function ProjectDetail({
                   includeUnassigned={includeUnassignedAgents}
                   onUnassignedChange={setIncludeUnassignedAgents}
                   compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
+                  placeholder={t('projectDetail.allAgents', 'All agents')}
                 />
               </div>
               {selectedAgentFilter.length === 1 && (
@@ -4055,7 +4062,7 @@ export default function ProjectDetail({
               value={selectedPriorityFilter}
               onValueChange={setSelectedPriorityFilter}
               options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
+                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
                 ...priorities.map(p => ({
                   value: p.priority_id,
                   label: p.priority_name,
@@ -4071,7 +4078,7 @@ export default function ProjectDetail({
               value={selectedTaskTypeFilter}
               onValueChange={setSelectedTaskTypeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
+                { value: 'all', label: t('projectDetail.allTypes', 'All types') },
                 ...taskTypes.map(taskType => {
                   const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
                   return {
@@ -4089,7 +4096,7 @@ export default function ProjectDetail({
                 })
               ]}
               className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
+              placeholder={t('projectDetail.taskType', 'Task type')}
             />
 
             {/* Reset filters button */}
@@ -4129,7 +4136,7 @@ export default function ProjectDetail({
                 )}
               />
               <span className="text-sm font-medium text-gray-600">
-                {t('projectDetail.completionSummary', '{{completed}} / {{total}} Done', {
+                {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
                   completed: completedTasksCount,
                   total: filteredTasks.length,
                 })}
@@ -4611,8 +4618,8 @@ export default function ProjectDetail({
           onConfirm={handleMoveConfirm}
           title={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
-              ? t('projectDetail.moveTasksTitle', 'Move Tasks')
-              : t('dialogs.moveTask.title', 'Move Task')
+              ? t('projectDetail.moveTasksTitle', 'Move tasks')
+              : t('dialogs.moveTask.title', 'Move task')
           }
           message={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
@@ -4644,7 +4651,7 @@ export default function ProjectDetail({
           isOpen={true}
           onClose={() => setDeletePhaseConfirmation(null)}
           onConfirm={handleDeletePhase}
-          title={t('projectDetail.deletePhaseTitle', 'Delete Phase')}
+          title={t('projectDetail.deletePhaseTitle', 'Delete phase')}
           message={t(
             'projectDetail.deletePhaseMessage',
             'Are you sure you want to delete phase "{{phaseName}}"? This will also delete all tasks and their checklists in this phase.',
@@ -4772,7 +4779,7 @@ export default function ProjectDetail({
           isOpen={isBulkDeleteOpen}
           onClose={() => setIsBulkDeleteOpen(false)}
           onConfirm={handleBulkDeleteConfirm}
-          title={t('projectDetail.bulkDeleteTitle', 'Delete Tasks')}
+          title={t('projectDetail.bulkDeleteTitle', 'Delete tasks')}
           message={t(
             'projectDetail.bulkDeleteMessage',
             'Are you sure you want to delete {{count}} selected task(s)? This action cannot be undone.',
@@ -4815,7 +4822,7 @@ export default function ProjectDetail({
               setTaskToDelete(null);
             }
           }}
-          title={t('projectDetail.deleteTaskTitle', 'Delete Task')}
+          title={t('projectDetail.deleteTaskTitle', 'Delete task')}
           message={t(
             'projectDetail.deleteTaskMessage',
             'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.',
@@ -4832,35 +4839,13 @@ export default function ProjectDetail({
         isOpen={showImportDialog}
         onClose={() => {
           setShowImportDialog(false);
-          if (partialImportNeedsRefresh.current) {
-            partialImportNeedsRefresh.current = false;
+          if (importNeedsRefresh.current) {
+            importNeedsRefresh.current = false;
             window.location.reload();
           }
         }}
         projectId={project.project_id}
-        onImportComplete={(result) => {
-          if (result.errors.length > 0) {
-            // Keep the dialog open on its own completion step: it lists the failed
-            // rows with their CSV row numbers. Reloading here would throw them away.
-            partialImportNeedsRefresh.current = result.phasesCreated > 0 || result.tasksCreated > 0;
-            toast.error(
-              t('projectDetail.importFailed', 'Import failed: {{error}}', {
-                error: result.errors[0],
-              }),
-            );
-            return;
-          }
-
-          setShowImportDialog(false);
-          toast.success(
-            t('projectDetail.importSuccess', 'Imported {{phases}} phases and {{tasks}} tasks', {
-              phases: result.phasesCreated,
-              tasks: result.tasksCreated,
-            }),
-          );
-          // Refresh the page to show imported data
-          window.location.reload();
-        }}
+        onImportFinished={() => { importNeedsRefresh.current = true; }}
       />
       )}
 

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga
 import { Switch } from "@alga-psa/ui/components/Switch";
 import { Label } from "@alga-psa/ui/components/Label";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from '../../FormActions';
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import type { TenantTelemetrySettings, AnonymizationLevel } from "@alga-psa/types";
@@ -88,7 +89,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('telemetry.loading.title', { defaultValue: 'Organization Telemetry Settings' })}</CardTitle>
+          <CardTitle>{t('telemetry.loading.title', { defaultValue: 'Organization telemetry settings' })}</CardTitle>
           <CardDescription>{t('telemetry.loading.description', { defaultValue: 'Loading...' })}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -106,7 +107,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('telemetry.empty.title', { defaultValue: 'Organization Telemetry Settings' })}</CardTitle>
+          <CardTitle>{t('telemetry.empty.title', { defaultValue: 'Organization telemetry settings' })}</CardTitle>
           <CardDescription>{t('telemetry.empty.description', { defaultValue: 'Error loading settings' })}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -119,7 +120,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('telemetry.page.title', { defaultValue: 'Organization Telemetry & Analytics' })}</CardTitle>
+        <CardTitle>{t('telemetry.page.title', { defaultValue: 'Organization telemetry & analytics' })}</CardTitle>
         <CardDescription>
           {t('telemetry.page.description', {
             defaultValue: 'Configure telemetry settings for your entire organization. Telemetry is enabled by default to improve the platform, but users can opt-out individually unless you disable this option.'
@@ -133,7 +134,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
           <div className="flex items-center justify-between">
             <div>
               <Label className="text-base font-medium">
-                {t('telemetry.toggles.enableTelemetry.title', { defaultValue: 'Enable Telemetry' })}
+                {t('telemetry.toggles.enableTelemetry.title', { defaultValue: 'Enable telemetry' })}
               </Label>
               <p className="text-sm text-gray-600 mt-1">
                 {t('telemetry.toggles.enableTelemetry.description', {
@@ -163,7 +164,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
           <div className="flex items-center justify-between">
             <div>
               <Label className="text-base font-medium">
-                {t('telemetry.toggles.allowUserOptOut.title', { defaultValue: 'Allow User Opt-Out' })}
+                {t('telemetry.toggles.allowUserOptOut.title', { defaultValue: 'Allow user opt-out' })}
               </Label>
               <p className="text-sm text-gray-600 mt-1">
                 {t('telemetry.toggles.allowUserOptOut.description', {
@@ -193,7 +194,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
         <div className="space-y-3">
           <div>
             <Label className="text-base font-medium">
-              {t('telemetry.anonymization.title', { defaultValue: 'Data Anonymization Level' })}
+              {t('telemetry.anonymization.title', { defaultValue: 'Data anonymization level' })}
             </Label>
             <p className="text-sm text-gray-600 mt-1">
               {t('telemetry.anonymization.description', {
@@ -214,7 +215,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
                 label: (
                   <div>
                     <div className="font-medium">
-                      {t('telemetry.anonymization.options.none.title', { defaultValue: 'No Anonymization' })}
+                      {t('telemetry.anonymization.options.none.title', { defaultValue: 'No anonymization' })}
                     </div>
                     <div className="text-sm text-gray-600">
                       {t('telemetry.anonymization.options.none.description', {
@@ -229,7 +230,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
                 label: (
                   <div>
                     <div className="font-medium">
-                      {t('telemetry.anonymization.options.partial.title', { defaultValue: 'Partial Anonymization' })}
+                      {t('telemetry.anonymization.options.partial.title', { defaultValue: 'Partial anonymization' })}
                     </div>
                     <div className="text-sm text-gray-600">
                       {t('telemetry.anonymization.options.partial.description', {
@@ -244,7 +245,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
                 label: (
                   <div>
                     <div className="font-medium">
-                      {t('telemetry.anonymization.options.full.title', { defaultValue: 'Full Anonymization' })}
+                      {t('telemetry.anonymization.options.full.title', { defaultValue: 'Full anonymization' })}
                     </div>
                     <div className="text-sm text-gray-600">
                       {t('telemetry.anonymization.options.full.description', {
@@ -262,7 +263,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
         {settings.complianceNotes && (
           <div className="p-4 bg-gray-50 border border-gray-200 rounded-md">
             <h4 className="text-sm font-medium text-gray-900 mb-2">
-              {t('telemetry.compliance.title', { defaultValue: 'Compliance Notes' })}
+              {t('telemetry.compliance.title', { defaultValue: 'Compliance notes' })}
             </h4>
             <p className="text-sm text-gray-600">{settings.complianceNotes}</p>
           </div>
@@ -272,7 +273,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
         <Alert variant="success">
           <AlertDescription>
             <h4 className="text-sm font-medium mb-2">
-              {t('telemetry.privacy.collectTitle', { defaultValue: 'What We Collect' })}
+              {t('telemetry.privacy.collectTitle', { defaultValue: 'What we collect' })}
             </h4>
             <ul className="text-sm space-y-1">
               <li>{t('telemetry.privacy.collectItems.errors', { defaultValue: '• Error information (no sensitive data)' })}</li>
@@ -282,7 +283,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
             </ul>
 
             <h4 className="text-sm font-medium mt-4 mb-2">
-              {t('telemetry.privacy.excludeTitle', { defaultValue: "What We DON'T Collect" })}
+              {t('telemetry.privacy.excludeTitle', { defaultValue: "What we DON'T collect" })}
             </h4>
             <ul className="text-sm space-y-1">
               <li>{t('telemetry.privacy.excludeItems.personalInfo', { defaultValue: '• Personal information (names, emails, addresses)' })}</li>
@@ -315,7 +316,13 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
             {settings.updatedBy && t('telemetry.footer.updatedBy', { defaultValue: ' by {{user}}', user: settings.updatedBy })}
           </div>
           
-          <div className="flex space-x-3">
+          <FormActions
+            id="telemetry-settings"
+            saveId="save-telemetry-settings"
+            mode="edit"
+            isSaving={saving}
+            onSave={handleSave}
+          >
             <Button
               id="reset-telemetry-settings"
               variant="outline"
@@ -324,16 +331,7 @@ export function TenantTelemetrySettings({ onSettingsUpdate }: TenantTelemetrySet
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-telemetry-settings"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.save', { defaultValue: 'Save Settings' })}
-            </Button>
-          </div>
+          </FormActions>
         </div>
       </CardContent>
     </Card>

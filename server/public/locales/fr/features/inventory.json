@@ -24,9 +24,7 @@
     "run": "Exécuter",
     "runReport": "Exécuter le rapport",
     "running": "Exécution…",
-    "save": "Enregistrer",
     "saveFailed": "Échec de l'enregistrement",
-    "saving": "Enregistrement…",
     "search": "Rechercher",
     "status": "Statut",
     "to": "À",
@@ -526,10 +524,6 @@
       "returnLocationRequired": "Choisissez un emplacement de retour.",
       "sharedMailboxContact": "Les boîtes aux lettres partagées ne peuvent pas détenir un prêt. Choisissez une personne ou laissez Contact vide."
     },
-    "openingBalance": {
-      "conflict": "L'import est en conflit avec des enregistrements de stock existants. Validez à nouveau le fichier et réessayez.",
-      "recordInvalid": "L'un des enregistrements de stock initial sélectionnés n'est plus valide. Validez à nouveau le fichier et réessayez."
-    },
     "permissions": {
       "inventoryRead": "Autorisation refusée : autorisation de lecture sur les stocks requise",
       "inventoryUpdate": "Autorisation refusée : autorisation de mise à jour sur les stocks requise",
@@ -819,39 +813,70 @@
     "actions": {
       "import": "Importer",
       "importRows": "Importer {{count}} lignes",
-      "importing": "Importation…",
       "validate": "Valider",
       "validating": "Validation…"
     },
     "andMore": "…et {{count}} de plus",
     "andMoreValidRows": "…et {{count}} autres lignes valides",
-    "apply": {
-      "receipt": "{{count}} réception",
-      "receipts": "{{count}} réceptions",
-      "success": "Importé {{receipts}} ({{units}}, {{value}}) sous « {{label}} ».",
-      "unit": "{{count}} unité",
-      "units": "{{count}} unités"
-    },
     "chooseFileFirst": "Choisissez d'abord un fichier CSV.",
     "dialogTitle": "Importer les soldes d'ouverture",
     "errors": {
-      "headingPlural": "{{count}} erreurs — rien ne sera importé tant que chaque ligne n'est pas correcte :",
-      "headingSingular": "{{count}} erreur — rien ne sera importé tant que chaque ligne n'est pas correcte :"
+      "heading": "Lignes qui ne peuvent pas être importées : {{count}}"
     },
     "fields": {
       "batchLabel": "Étiquette de lot",
       "csvFile": "Fichier CSV",
       "enableTracking": "Activer le suivi de stock pour les produits pas encore suivis"
     },
-    "importFailed": "Échec de l'importation — rien n'a été écrit.",
     "intro": {
       "downloadTemplate": "Télécharger le modèle",
       "forColumns": "pour connaître les colonnes attendues.",
-      "text": "Constituez le stock initial à partir d'un CSV. Chaque ligne devient une réception réelle dans le registre, marquée de l'étiquette de lot — les lignes comportant un numéro de série deviennent des unités individuelles, celles sans numéro deviennent des quantités en vrac."
+      "text": "Constituez le stock initial à partir d'un CSV. Chaque ligne devient une réception réelle dans le registre, marquée de l'étiquette de lot — les lignes comportant un numéro de série deviennent des unités individuelles, celles sans numéro deviennent des quantités en vrac.",
+      "repeat": "Un produit est ajouté à un emplacement une seule fois par étiquette de lot, et un numéro de série une seule fois. Vous pouvez donc importer de nouveau le même fichier sans risque."
     },
     "openButton": "Importer les soldes d'ouverture",
     "readFileFailed": "Impossible de lire le fichier.",
     "rowPrefix": "Ligne {{row}} : ",
+    "rows": {
+      "headerRowMissing": "Le fichier doit comporter une ligne d’en-tête",
+      "tooManyRows": "Un fichier peut contenir au maximum {{max}} lignes",
+      "columnMissing": "Colonne manquante : {{column}}",
+      "rowTooLong": "Cette ligne est trop longue pour être importée",
+      "productMissing": "Le SKU ou le produit est requis",
+      "locationMissing": "L’emplacement est requis",
+      "quantityInvalid": "La quantité doit être un nombre entier positif",
+      "serialQuantity": "Une ligne avec un numéro de série doit avoir une quantité de 1 ou aucune",
+      "quantityMissing": "La quantité est requise pour une ligne sans numéro de série",
+      "costInvalid": "Le coût unitaire doit être nul ou un montant positif",
+      "locationNotFound": "Emplacement de stock introuvable, ou vous ne pouvez pas y ajouter de stock",
+      "productNotFound": "Produit introuvable",
+      "alreadyImported": "Ce produit a déjà un solde d’ouverture à cet emplacement sous cette étiquette de lot",
+      "alreadyImportedOther": "Cette étiquette de lot a déjà ajouté {{imported}} à cet emplacement, et la ligne indique {{quantity}}. Le stock reste inchangé. Importez une quantité manquante avec une autre étiquette de lot",
+      "serialExists": "Une unité avec ce numéro de série existe déjà",
+      "macExists": "Une unité avec cette adresse MAC existe déjà",
+      "trackingMissing": "Le suivi de stock n’est pas configuré pour ce produit",
+      "trackingOff": "Le suivi de stock est désactivé pour ce produit",
+      "serialNeeded": "Ce produit est suivi par numéro de série, et la ligne n’en a pas",
+      "serialNotAllowed": "Ce produit n’est pas suivi par numéro de série",
+      "mixedKinds": "Certaines lignes de ce produit ont un numéro de série et d’autres non. Utilisez un seul type pour tout le produit",
+      "duplicatePair": "Même produit et même emplacement que la ligne {{row}}. Aucune de ces lignes n’est importée : indiquez le total sur une seule ligne",
+      "duplicateSerial": "Même produit et même numéro de série que la ligne {{row}}",
+      "duplicateMac": "Même adresse MAC que la ligne {{row}}",
+      "willAdd": "L’emplacement contient déjà {{quantity}} en stock. L’importation s’y ajoutera",
+      "conflict": "La ligne est en conflit avec une unité existante. Importez-la de nouveau.",
+      "referenceMissing": "Le produit ou l’emplacement de cette ligne n’existe plus. Importez de nouveau le fichier.",
+      "invalidValue": "Une des valeurs de cette ligne est invalide.",
+      "created": "Stock ajouté"
+    },
+    "skipInvalid": {
+      "label": "Ignorer les lignes invalides",
+      "off": "Activez cette option pour importer uniquement les lignes valides, ou corrigez le fichier et choisissez-le de nouveau.",
+      "on": "Les lignes ci-dessus sont laissées de côté. Corrigez-les et importez de nouveau le fichier : les lignes déjà importées ne sont pas ajoutées deux fois."
+    },
+    "skipped": {
+      "heading": "Lignes déjà importées qui seront ignorées : {{count}}"
+    },
+    "skippedHelp": "Le stock déjà importé n’a pas été ajouté de nouveau. Pour ajouter un autre lot des mêmes produits, importez-le avec une autre étiquette de lot.",
     "summary": {
       "bulkQuantity": "Quantité en vrac :",
       "locations": "Emplacements :",
@@ -1668,6 +1693,7 @@
       "selectedMany": "{{count}} unités sélectionnées",
       "selectedOne": "{{count}} unité sélectionnée",
       "shortStockNote": "Un stock insuffisant génère un avertissement mais ne bloque jamais — cohérent avec la facturation automatique des matériels.",
+      "nonStockNote": "Cet article ne suit pas les stocks ; aucun stock n'est consommé.",
       "softAllocatedOther": "Alloué de façon souple à une autre commande",
       "sourceLocation": "Emplacement source",
       "title": "Livrer — {{name}}"

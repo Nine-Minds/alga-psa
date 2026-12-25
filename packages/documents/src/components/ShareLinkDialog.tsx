@@ -47,8 +47,8 @@ interface ShareLinkDialogProps {
 
 const SHARE_TYPE_OPTIONS = [
   { value: 'public', label: 'Public' },
-  { value: 'password', label: 'Password Protected' },
-  { value: 'portal_authenticated', label: 'Portal Users' },
+  { value: 'password', label: 'Password protected' },
+  { value: 'portal_authenticated', label: 'Portal users' },
 ];
 
 export default function ShareLinkDialog({
@@ -187,7 +187,7 @@ export default function ShareLinkDialog({
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title="Share Link">
+    <Dialog isOpen={isOpen} onClose={onClose} title="Share link">
       <DialogContent className="max-w-lg">
         <DialogDescription>
           Create and manage share links for &ldquo;{documentName}&rdquo;
@@ -203,7 +203,7 @@ export default function ShareLinkDialog({
             <>
               {existingLinks.length > 0 && (
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Active Links</Label>
+                  <Label className="text-sm font-medium">Active links</Label>
                   <div className="space-y-2 max-h-48 overflow-auto">
                     {existingLinks.map((link) => (
                       <div
@@ -272,7 +272,7 @@ export default function ShareLinkDialog({
               {showCreateForm ? (
                 <div className="space-y-4 border rounded-lg p-4">
                   <CustomSelect
-                    label="Share Type"
+                    label="Share type"
                     options={SHARE_TYPE_OPTIONS}
                     value={shareType}
                     onValueChange={(v) => setShareType(v as ShareType)}
@@ -292,7 +292,7 @@ export default function ShareLinkDialog({
                   )}
 
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="hasExpiry">Set Expiration Date</Label>
+                    <Label htmlFor="hasExpiry">Set expiration date</Label>
                     <Switch
                       id="hasExpiry"
                       checked={hasExpiry}
@@ -312,7 +312,7 @@ export default function ShareLinkDialog({
                   )}
 
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="hasMaxDownloads">Limit Downloads</Label>
+                    <Label htmlFor="hasMaxDownloads">Limit downloads</Label>
                     <Switch
                       id="hasMaxDownloads"
                       checked={hasMaxDownloads}
@@ -346,7 +346,7 @@ export default function ShareLinkDialog({
                       onClick={handleCreate}
                       disabled={isCreating || (shareType === 'password' && !password)}
                     >
-                      {isCreating ? 'Creating...' : 'Create Link'}
+                      {isCreating ? 'Creating...' : 'Create link'}
                     </Button>
                   </div>
                 </div>
@@ -358,7 +358,7 @@ export default function ShareLinkDialog({
                   onClick={() => setShowCreateForm(true)}
                 >
                   <Plus className="w-4 h-4 mr-2" />
-                  Create New Share Link
+                  Create new share link
                 </Button>
               )}
             </>

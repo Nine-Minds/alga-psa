@@ -3,6 +3,24 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+
+const ProductMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ProductMarketplacePanel: React.ComponentType<{
+              serviceId: string;
+              onCatalogPriceApplied?: () => void;
+            }>;
+          }
+        ).ProductMarketplacePanel
+    ),
+  { ssr: false }
+);
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -28,6 +46,7 @@ import {
   toTaxRateCreateField,
   toTaxRateSelectionValue,
 } from './catalogTaxSelection';
+import { ProductDocumentsSection } from './ProductDocumentsSection';
 import {
   getProductInventorySettings,
   enableInventory,
@@ -86,6 +105,11 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const marketplaceSubscriptionsFlagState = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    !marketplaceSubscriptionsFlagState.loading &&
+    !marketplaceSubscriptionsFlagState.error &&
+    Boolean(marketplaceSubscriptionsFlagState.enabled);
   const defaultAssetTypeOptions = useBuiltinAssetTypeOptions();
   const { money } = useCurrencyFormat();
   const isEditMode = !!product;
@@ -654,7 +678,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             }}
             disabled={prices.length >= CURRENCY_OPTIONS.length}
           >
-            {t('quickAddProduct.actions.addCurrency', { defaultValue: '+ Add Currency' })}
+            {t('quickAddProduct.actions.addCurrency', { defaultValue: '+ Add currency' })}
           </Button>
         </div>
         <div className="space-y-3">
@@ -766,8 +790,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
       onClose={handleClose}
       title={
         isEditMode
-          ? t('quickAddProduct.dialog.editTitle', { defaultValue: 'Edit Product' })
-          : t('quickAddProduct.dialog.addTitle', { defaultValue: 'Add Product' })
+          ? t('quickAddProduct.dialog.editTitle', { defaultValue: 'Edit product' })
+          : t('quickAddProduct.dialog.addTitle', { defaultValue: 'Add product' })
       }
       footer={(
         <div className="flex justify-end space-x-2">
@@ -776,7 +800,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           </Button>
           <Button id="quick-add-product-submit-button" onClick={handleSubmit}>
             {isEditMode
-              ? t('quickAddProduct.actions.save', { defaultValue: 'Save' })
+              ? t('common:actions.saveChanges')
               : t('quickAddProduct.actions.create', { defaultValue: 'Create' })}
           </Button>
         </div>
@@ -787,7 +811,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('quickAddProduct.fields.productName.label', { defaultValue: 'Product Name *' })}
+              {t('quickAddProduct.fields.productName.label', { defaultValue: 'Product name *' })}
             </label>
             <Input
               id="quick-add-product-name"
@@ -873,7 +897,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('quickAddProduct.fields.label.label', { defaultValue: 'Category Label' })}
+              {t('quickAddProduct.fields.label.label', { defaultValue: 'Category label' })}
             </label>
             <Input
               id="quick-add-product-label"
@@ -966,7 +990,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
             <div>
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing Method' })}
+                {t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing method' })}
               </label>
               <CustomSelect
                 options={billingMethodOptions}
@@ -980,14 +1004,14 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax Rate' })}
+              {t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax rate' })}
             </label>
             <CustomSelect
               value={toTaxRateSelectionValue(formProduct.tax_rate_id)}
               placeholder={
                 isLoadingTaxRates
                   ? t('quickAddProduct.fields.taxRate.loading', { defaultValue: 'Loading...' })
-                  : t('quickAddProduct.fields.taxRate.placeholder', { defaultValue: 'Non-Taxable' })
+                  : t('quickAddProduct.fields.taxRate.placeholder', { defaultValue: 'Non-taxable' })
               }
               onValueChange={(v) => setFormProduct({
                 ...formProduct,
@@ -1037,7 +1061,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             <div>
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                 {t('quickAddProduct.fields.unitOfMeasure.label', {
-                  defaultValue: 'Unit of Measure'
+                  defaultValue: 'Unit of measure'
                 })}
               </label>
               <UnitOfMeasureInput
@@ -1072,7 +1096,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
             <div>
               <CustomSelect
-                label={t('quickAddProduct.fields.licenseTerm.label', { defaultValue: 'License Term' })}
+                label={t('quickAddProduct.fields.licenseTerm.label', { defaultValue: 'License term' })}
                 options={licenseTermOptions}
                 value={(formProduct.license_term as string) || 'monthly'}
                 onValueChange={(v) => setFormProduct({ ...formProduct, license_term: v })}
@@ -1302,7 +1326,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                            {t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder Point' })}
+                            {t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder point' })}
                           </label>
                           <Input
                             id="quick-add-product-reorder-point"
@@ -1317,7 +1341,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                            {t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder Quantity' })}
+                            {t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder quantity' })}
                           </label>
                           <Input
                             id="quick-add-product-reorder-quantity"
@@ -1368,7 +1392,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                             {t('quickAddProduct.fields.inventory.kitPricingMode', {
-                              defaultValue: 'Kit Pricing Mode',
+                              defaultValue: 'Kit pricing mode',
                             })}
                           </label>
                           <select
@@ -1395,6 +1419,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           )}
 
+          {marketplaceSubscriptionsEnabled &&
+            isEditMode &&
+            product?.service_id &&
+            (product.item_kind ?? 'product') === 'product' && (
+              <ProductMarketplacePanel
+                serviceId={product.service_id}
+                onCatalogPriceApplied={onProductAdded}
+              />
+            )}
+
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
               {t('quickAddProduct.fields.description.label', { defaultValue: 'Description' })}
@@ -1405,6 +1439,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               onChange={(e) => setFormProduct({ ...formProduct, description: e.target.value })}
             />
           </div>
+
+          {product ? (
+            <ProductDocumentsSection productId={product.service_id} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('quickAddProduct.fields.documents.saveFirst', {
+                defaultValue: 'To add images and files, create the product first, then edit it.',
+              })}
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>

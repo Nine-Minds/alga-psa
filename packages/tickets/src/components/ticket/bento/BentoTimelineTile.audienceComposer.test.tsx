@@ -346,7 +346,7 @@ describe('BentoTimelineTile audience composer', () => {
     const view = render(
       <BentoTimelineTile {...defaultProps} conversations={[conversation]} userMap={{}} />,
     );
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
 
     view.rerender(
       <BentoTimelineTile {...defaultProps} conversations={[conversation]} userMap={{
@@ -355,6 +355,6 @@ describe('BentoTimelineTile audience composer', () => {
     );
 
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
 });

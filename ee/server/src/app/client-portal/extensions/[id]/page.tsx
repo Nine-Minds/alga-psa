@@ -1,9 +1,9 @@
 import React from 'react';
-import Link from 'next/link';
 import ExtensionIframe from '@product/extensions/ee/ExtensionIframe';
 import DockerExtensionIframe from '@product/extensions/ee/DockerExtensionIframe';
 import { getInstallInfo } from '@ee/lib/actions/extensionDomainActions';
 import { buildExtUiSrc } from 'server/src/lib/extensions/assets/url.shared';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import type { Metadata } from 'next';
 
@@ -41,9 +41,9 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
 
   if (!info) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="flex items-center gap-3 p-6">
+        <BackNav href="/client-portal/dashboard" backTo="dashboard" />
         <div className="text-gray-800 font-medium">{t('clientPortal.notFoundTitle')}</div>
-        <Link href="/client-portal/dashboard" className="text-primary-600 hover:underline text-sm">{t('clientPortal.backToDashboard')}</Link>
       </div>
     );
   }

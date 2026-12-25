@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Händelsenamn",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Händelsenamn…",
       "correlationKeyLabel": "Korrelationsnyckel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelationsnyckel…",
       "statusLabel": "Status",
       "fromLabel": "Från",
       "toLabel": "Till",
@@ -570,8 +570,7 @@
       "exportCsv": "Exportera CSV",
       "exportJson": "Exportera JSON",
       "close": "Stäng",
-      "viewRunDetails": "Visa körningsdetaljer",
-      "backToEvents": "Tillbaka till händelser"
+      "viewRunDetails": "Visa körningsdetaljer"
     },
     "table": {
       "schemaConflict": "katalog ≠ inskickat",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "loadMore": "Läs in fler",
-      "backToList": "Tillbaka till dead letter"
+      "loadMore": "Läs in fler"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Tillbaka till arbetsflöden",
       "newWorkflow": "Nytt arbetsflöde",
       "saveDraft": "Spara utkast",
-      "saving": "Sparar…",
       "publish": "Publicera",
       "publishing": "Publicerar…",
       "run": "Kör",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Upprepa var (dagar)",
       "statusAgeNoActivity": "Endast om det inte har förekommit någon aktivitet (kommentarer eller ändringar av personer) under den tiden",
       "statusAgeSummary": "Körs dagligen kl. {{time}} ({{timezone}}) för varje ärende som har varit i den valda statusen under det angivna antalet dagar",
-      "saving": "Sparar…",
       "saveSettings": "Spara inställningar"
     },
     "stepPanel": {
@@ -1124,7 +1119,7 @@
           "description": "Iterera över poster"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Hantera fel"
         },
         "control.callWorkflow": {
@@ -1720,7 +1715,6 @@
   },
   "taskInbox": {
     "title": "Uppgiftsinkorg",
-    "backToList": "← Tillbaka till uppgiftslistan",
     "tabs": {
       "pending": "Väntande",
       "claimed": "Påtagna",
@@ -1815,8 +1809,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mina uppgifter",
-    "viewAll": "Visa alla",
-    "backToTasks": "← Tillbaka till uppgifter"
+    "viewAll": "Visa alla"
   },
   "actionButton": {
     "processing": "Bearbetar…",
@@ -2247,7 +2240,6 @@
     },
     "actions": {
       "replay": "Kör om",
-      "cancel": "Avbryt",
       "refresh": "Uppdatera"
     },
     "status": {
@@ -2374,7 +2366,7 @@
       "action": "Åtgärd: {{actionId}}",
       "ifCondition": "Om-villkor",
       "forEach": "För varje",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Vänta på händelse",
       "waitForTime": "Vänta på tid",
       "humanTask": "Manuell uppgift",
@@ -2414,12 +2406,8 @@
     "lastRefreshed": "Senast uppdaterad {{time}}",
     "navigation": {
       "backToRuns": "← Tillbaka till arbetsflödeskörningar",
-      "breadcrumbLabel": "Körningens plats",
-      "workflows": "Arbetsflöden",
-      "runs": "Körningar",
       "currentRunOf": "Körning av {{workflow}}",
-      "currentRun": "Körning {{id}}",
-      "backToWorkflow": "Tillbaka till arbetsflödet"
+      "currentRun": "Körning {{id}}"
     },
     "title": "Studio för arbetsflödeskörningar",
     "communityEdition": {
@@ -2445,8 +2433,6 @@
       "resume": "Återuppta",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "saving": "Sparar…",
-      "saveChanges": "Spara ändringar",
       "create": "Skapa schema",
       "rowMenu": "Schemaåtgärder för {{name}}"
     },

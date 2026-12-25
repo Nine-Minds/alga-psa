@@ -191,7 +191,7 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
             </Button>
           ) : null}
           <Button id="license-banner-manage-button" variant="link" size="xs" onClick={() => router.push('/msp/licenses')}>
-            {t('licenseBanner.manageLicense', { defaultValue: 'Manage License' })}
+            {t('licenseBanner.manageLicense', { defaultValue: 'Manage license' })}
           </Button>
           <Button
             id="license-banner-dismiss-button"

@@ -11,10 +11,6 @@
       "refresh": "Uppdatera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saveChanges": "Spara ändringar",
-      "saveChangesDirty": "Spara ändringar *",
-      "saving": "Sparar…",
       "view": "Visa",
       "openMenu": "Öppna meny"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Det gick inte att läsa in avtalet",
     "invoicesLoadFailed": "Det gick inte att läsa in fakturorna för den här avtalstilldelningen.",
     "deleteFailed": "Det gick inte att radera avtalet",
-    "backToContracts": "Tillbaka till avtal",
     "viewSourceQuote": "Visa ursprunglig offert",
     "clientDrawer": {
       "loading": "Läser in…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Avbryt",
         "confirm": "Radera avtal",
         "deleting": "Raderar…",
         "description": "Vill du radera det här avtalet? Åtgärden kan inte ångras.",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Spara ändringar",
-      "saving": "Sparar…"
-    },
     "errors": {
       "failedToUpdateContract": "Det gick inte att uppdatera avtalet"
     },
@@ -808,14 +798,12 @@
     "invoiceText": {
       "subtitleLabel": "Fakturarubrik (undertitel)"
     },
-    "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period"
+    "frequencyMismatch": "Angiven som {{frequency}} – faktureras varje {{cycle}} period",
+    "marketplaceBinding": {
+      "openPanel": "Marknadsplatskoppling, prisregler och konsekvensförhandsgranskning"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar",
-      "saving": "Sparar…"
-    },
     "errors": {
       "failedToSaveChanges": "Det gick inte att spara ändringarna"
     },
@@ -1083,7 +1071,6 @@
       "actions": {
         "addSchedule": "Lägg till schema",
         "cancel": "Avbryt",
-        "saving": "Sparar…",
         "updateSchedule": "Uppdatera schema"
       },
       "durationUnits": {
@@ -1405,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Tillbaka till mallar",
-    "backToTemplatesArrow": "← Tillbaka till mallar",
     "composition": {
       "addContractLinesBeforeManaging": "Lägg till avtalsrader i mallen innan du hanterar tjänster.",
       "additionalPlans": "Ytterligare avtalsrader",
@@ -1714,7 +1699,6 @@
       "skip": "Hoppa över",
       "finish": "Slutför konfiguration",
       "saveDraft": "Spara som utkast",
-      "saving": "Sparar…",
       "completing": "Slutför…"
     },
     "simulation": {
@@ -3072,9 +3056,7 @@
       "detach": "Koppla bort från det här avtalet",
       "toggleActive": "Ändra rabattstatus",
       "pickShared": "Koppla befintlig rabatt",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "columns": {
       "name": "Namn",
@@ -3155,8 +3137,6 @@
     "actions": {
       "edit": "Redigera",
       "remove": "Ta bort blockkonfiguration",
-      "cancel": "Avbryt",
-      "save": "Spara",
       "issueNext": "Utfärda nästa block"
     },
     "warnings": {
@@ -3310,5 +3290,54 @@
     "clientPeriodWithRate": "Fakturera paketet på {{rate}} varje {{cycle}} (kundens schema)",
     "clientPeriod": "Fakturera varje {{cycle}} period (kundens schema)",
     "bundleRateScope": "Paketpriser inkluderar inte tjänster med styckpris. Dessa tjänster debiteras separat enligt det valda schemat."
+  },
+  "marketplaceBinding": {
+    "title": "Marknadsplatsens kvantitetskoppling och prisregler",
+    "subtitle": "Strikt begränsat till denna kundavtalstilldelning ({{currency}}). Kvantitetsauktoritet och prispolicy konfigureras oberoende av varandra.",
+    "loading": "Läser in marknadsplatskoppling och priskontroller...",
+    "errors": {
+      "subjectRequired": "Välj en kopplad pool- eller prenumerationsmappning för anskaffad/tilldelad kvantitetsauktoritet.",
+      "policyRequired": "Välj en återanvändbar prispolicy för åsidosättning på avtalsposten.",
+      "fixedPriceRequired": "Ange ett icke-negativt fast enhetspris.",
+      "applyBlocked": "Publicering av avtalspris blockerades av en granskningskonflikt."
+    },
+    "toast": {
+      "bindingSaved": "Kvantitetsauktoritetskoppling sparad för denna kundavtalspost.",
+      "pricingSaved": "Prisregel för avtalspost uppdaterad.",
+      "alreadyApplied": "Avtalsprisändringen hade redan tillämpats (idempotent utan åtgärd).",
+      "applied": "Avtalsprisändring schemalagd för den berättigade tjänsteperioden."
+    },
+    "quantitySection": {
+      "title": "1. Koppling av kvantitetsauktoritet",
+      "unbound": "Inte kopplad",
+      "authority": "Kvantitetsauktoritet",
+      "subject": "Kopplad pool / prenumeration",
+      "offer": "Kostnadsbas för leverantörserbjudande",
+      "measure": "Mått",
+      "unit": "Måttenhet",
+      "staleHours": "Tröskel för inaktuella data (timmar)",
+      "effectiveStart": "Giltig från",
+      "effectiveEnd": "Giltig till (valfritt)",
+      "save": "Spara koppling"
+    },
+    "pricingSection": {
+      "title": "2. Prispolicystyrning (oberoende av kvantitet)",
+      "mode": "Priskälla",
+      "policy": "Prispolicy",
+      "timing": "Åsidosättning av omprissättningstid",
+      "offer": "Kostnadsbas för leverantörserbjudande",
+      "costAuthority": "Åsidosättning av kostnadsauktoritet",
+      "fixedRate": "Avtalat fast enhetspris",
+      "currency": "Avtalsvaluta",
+      "save": "Spara prisregel"
+    },
+    "previewSection": {
+      "periodStart": "Start för första berättigade period",
+      "periodEnd": "Periodslut",
+      "runPreview": "Förhandsgranska konsekvens för första berättigade period",
+      "quantityHeading": "Kvantitetsavstämning",
+      "pricingHeading": "Påverkan på enhetspris",
+      "apply": "Aktivera och tillämpa på berättigad period"
+    }
   }
 }

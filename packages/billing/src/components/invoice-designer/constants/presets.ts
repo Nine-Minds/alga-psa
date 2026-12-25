@@ -69,7 +69,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
     // invoice-details card, with bindings and translated labels already set.
     id: 'header-logo-address',
     documentKind: 'invoice',
-    label: 'Header: Logo + Invoice Details',
+    label: 'Header: Logo + Invoice details',
     description: 'Company logo, name and address beside a card with the invoice number and dates.',
     category: 'Header',
     nodes: [
@@ -159,7 +159,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'line-items-table',
-    label: 'Line Items Table',
+    label: 'Line items table',
     description: 'Full-width items table with repeating rows.',
     category: 'Body',
     nodes: [
@@ -214,7 +214,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'totals-stack',
-    label: 'Totals Stack',
+    label: 'Totals stack',
     description: 'Totals summary with note block.',
     category: 'Footer',
     nodes: [
@@ -285,7 +285,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'two-column-summary',
-    label: 'Two-Column Summary',
+    label: 'Two-column summary',
     description: 'Equal columns for summary and contact info.',
     category: 'Body',
     nodes: [
@@ -356,7 +356,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'notes-totals-row',
-    label: 'Notes + Totals Row',
+    label: 'Notes + Totals row',
     description: 'Wide notes column beside a narrow totals column using CSS grid.',
     category: 'Body',
     nodes: [
@@ -426,7 +426,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'two-equal-columns-grid',
-    label: 'Two Equal Columns',
+    label: 'Two equal columns',
     description: 'Balanced two-column body section using CSS grid.',
     category: 'Body',
     nodes: [
@@ -496,7 +496,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'three-info-columns',
-    label: 'Three Info Columns',
+    label: 'Three info columns',
     description: 'Three-column info-card row using CSS grid.',
     category: 'Body',
     nodes: [
@@ -590,7 +590,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'recurring-onetime-tables',
-    label: 'Recurring + One-time Tables',
+    label: 'Recurring + One-time tables',
     description: 'Quote-ready stacked dynamic tables for recurring and one-time items.',
     category: 'Body',
     nodes: [
@@ -656,7 +656,7 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'header-with-qr',
-    label: 'Split Header with QR',
+    label: 'Split header with QR',
     description: 'Logo + address stack with QR code payment block.',
     category: 'Header',
     nodes: [
@@ -737,8 +737,8 @@ export const LAYOUT_PRESETS: LayoutPresetDefinition[] = [
   },
   {
     id: 'modern-invoice-complete',
-    label: 'Modern Invoice Template',
-    description: 'Complete layout with Header, Billing Info, Items Table, and Footer.',
+    label: 'Modern invoice template',
+    description: 'Complete layout with Header, Billing info, Items table, and Footer.',
     category: 'Body',
     nodes: [
       // --- Header Section ---

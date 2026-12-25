@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Renommer le chat",
       "inputLabel": "Titre du chat",
-      "inputPlaceholder": "Saisissez un titre de chat",
-      "cancel": "Annuler",
-      "save": "Enregistrer"
+      "inputPlaceholder": "Saisissez un titre de chat"
     }
   },
   "chat": {

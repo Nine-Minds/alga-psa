@@ -584,27 +584,27 @@ export function validateStateProvinceField(state: string): FieldValidation {
 
   // Enterprise rule: Max length 100 characters
   if (trimmedState.length > 100) {
-    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.tooLong`, 'State/Province must be 100 characters or less'));
+    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.tooLong`, 'State/province must be 100 characters or less'));
   }
 
   // No emojis
   if (EMOJI_REGEX.test(trimmedState)) {
-    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.emoji`, 'State/Province cannot contain emojis'));
+    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.emoji`, 'State/province cannot contain emojis'));
   }
 
   // Minimum 1 character (international support)
   if (trimmedState.length < 1) {
-    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.empty`, 'State/Province cannot be empty'));
+    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.empty`, 'State/province cannot be empty'));
   }
 
   // Must contain at least one letter or Unicode character
   if (!/[\p{L}]/u.test(trimmedState)) {
-    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.noLetters`, 'State/Province must contain letters'));
+    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.noLetters`, 'State/province must contain letters'));
   }
 
   // Allow Unicode letters, spaces, hyphens, periods
   if (!/^[\p{L}\s\-\.]+$/u.test(trimmedState)) {
-    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.invalidCharacters`, 'State/Province contains invalid characters'));
+    return buildFieldValidation(trimmedState, message(`${K}.stateProvince.invalidCharacters`, 'State/province contains invalid characters'));
   }
 
   return buildFieldValidation(trimmedState, null);

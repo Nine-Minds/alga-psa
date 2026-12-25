@@ -208,7 +208,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
-        title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' }),
+        title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' }),
         dataIndex: 'install_date',
         sortable: false,
         // A DATE column has no time of day: format the calendar day itself, so
@@ -254,7 +254,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software Inventory' })}</CardTitle>
+        <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software inventory' })}</CardTitle>
         {canUpdate && (
           <Button
             id="asset-software-add"
@@ -327,7 +327,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
 
         <div className="mt-4 text-xs text-gray-400 text-right">
           {t('softwareInventoryTab.totalItems', {
-            defaultValue: 'Total Items: {{count}}',
+            defaultValue: 'Total items: {{count}}',
             count: total
           })}
         </div>

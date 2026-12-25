@@ -197,7 +197,6 @@
       }
     },
     "detail": {
-      "back": "← Zurück zur Liste",
       "title": "Details anfordern",
       "section": {
         "requestInformation": "Informationen anfordern"
@@ -412,8 +411,7 @@
       },
       "actions": {
         "save": "Benutzerstunden speichern",
-        "retry": "Erneut versuchen",
-        "saving": "Wird gespeichert..."
+        "retry": "Erneut versuchen"
       },
       "feedback": {
         "selectUserError": "Bitte wählen Sie einen Benutzer aus",
@@ -573,8 +571,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Speichern",
-        "saving": "Wird gespeichert...",
         "verify": "Verifizieren",
         "verifying": "Wird verifiziert...",
         "openRunbook": "Setup-Runbook öffnen"
@@ -640,7 +636,6 @@
     "actions": {
       "cancel": "Abbrechen",
       "close": "Schließen",
-      "save": "Speichern",
       "delete": "Eintrag löschen"
     },
     "workItem": {
@@ -841,9 +836,7 @@
       "description": "Frei/gebucht zeigt nur, wann Sie beschäftigt sind. Details anzeigen zeigt Ihre Termine außer privaten. Bearbeiten erlaubt zusätzlich, Termine für Sie anzulegen und zu ändern."
     },
     "actions": {
-      "cancel": "Abbrechen",
-      "saving": "Wird gespeichert...",
-      "save": "Speichern"
+      "cancel": "Abbrechen"
     },
     "settings": {
       "title": "Kalenderfreigabe",

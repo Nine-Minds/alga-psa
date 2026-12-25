@@ -30,6 +30,8 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
+import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -64,6 +66,7 @@ import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
@@ -81,35 +84,14 @@ const ContactQuickView = lazy(() => import('./bento/ContactQuickView'));
 const ClientQuickView = lazy(() => import('../clients/ClientQuickView'));
 
 /**
- * Folds contacts returned by a CSV import into the list: a contact the import
- * updated is merged over its existing row in place, and only contacts with new
- * ids are appended.
- *
- * The import returns bare contact rows, without the list-only fields
- * `getAllContacts` adds (`avatarUrl`, `client_name`). Merging rather than
- * replacing keeps the existing avatar. The import dialog adds resolved client
- * names so re-assigned and new contacts stay searchable by client.
+ * The clients saved views may name when the list opens. Only the opening view's clients were checked
+ * on the server; the rest count as known until the list has looked them up.
  */
-function mergeContactsById(
-  current: IContact[],
-  imported: IContact[],
-): IContact[] {
-  const importedById = new Map(imported.map((contact) => [contact.contact_name_id, contact]));
-  const merged = current.map((contact) => {
-    const replacement = importedById.get(contact.contact_name_id);
-    if (!replacement) return contact;
-    importedById.delete(contact.contact_name_id);
-    const sameClient = contact.client_id === replacement.client_id;
-    return {
-      ...contact,
-      ...replacement,
-      client_name: replacement.client_id
-        ? replacement.client_name ?? (sameClient ? contact.client_name : null)
-        : null,
-      client_logo_url: sameClient ? contact.client_logo_url : null,
-    };
-  });
-  return [...merged, ...importedById.values()];
+function initialKnownClientIds({ listViews, verifiedClientIds }: ContactsPageData): Set<string> {
+  const known = new Set(listViews.collection.views.flatMap((view) => view.settings.filters?.clientIds ?? []));
+  (listViews.view?.settings.filters?.clientIds ?? []).forEach((id) => known.delete(id));
+  verifiedClientIds.forEach((id) => known.add(id));
+  return known;
 }
 
 const isReturnedActionError = (value: unknown) =>
@@ -153,8 +135,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>(initialPage?.live.filters.tags ?? []);
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>(initialPage?.live.filters.clientIds ?? []);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isFiltered, setIsFiltered] = useState(filterStatus !== 'active' || selectedTags.length > 0);
+  const isFiltered = searchTerm !== '' || selectedTags.length > 0 || selectedClientIds.length > 0 || filterStatus !== 'active';
   const [sortBy, setSortBy] = useState<string>(initialPage?.live.sort.by ?? 'full_name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(initialPage?.live.sort.direction ?? 'asc');
   const openQuickAddContact = useCallback(() => setIsQuickAddOpen(true), []);
@@ -179,6 +162,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     sortDirection,
     search: searchTerm.trim(),
     tags: selectedTags,
+    clientIds: selectedClientIds,
   };
   const { result, current: pageResultCurrent, loading: pageLoading, loadError } = useContactsListPage(
     paginated ? initialPage : undefined,
@@ -284,7 +268,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const getContactClientName = useCallback((contact: IContact) => (
     typeof contact.client_name === 'string' && contact.client_name
       ? contact.client_name
-      : t('contactsPage.unknownClient', { defaultValue: 'Unknown Client' })
+      : t('contactsPage.unknownClient', { defaultValue: 'Unknown client' })
   ), [t]);
 
   const handleContactAdded = (newContact: IContact) => {
@@ -493,10 +477,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     }
   };
 
-  const handleImportComplete = (importedContacts: IContact[]) => {
-    if (paginated) setRefreshKey((previous) => previous + 1);
-    else setContacts(prev => mergeContactsById(prev, importedContacts));
-    setIsImportDialogOpen(false);
+  const handleImportComplete = () => {
+    setRefreshKey((previous) => previous + 1);
     tagChoices.invalidate();
   };
 
@@ -513,17 +495,25 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
-    filters: { status: filterStatus, tags: selectedTags },
+    filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-  }), [filterStatus, selectedTags, sortBy, sortDirection, pageSize, columnSizing]);
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing]);
+
+  const { searchClients } = useClientPickerSearch();
+  /** Undefined until checked: nothing is dropped. */
+  const [knownClientIds, setKnownClientIds] = useState<ReadonlySet<string> | undefined>(
+    () => initialPage && initialKnownClientIds(initialPage),
+  );
+  const checkedClientIdsRef = useRef(new Set(initialPage?.listViews.view?.settings.filters?.clientIds));
 
   const contactListViewAdapter = useMemo(() => createContactListViewAdapter({
     defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE,
     // Tags load after the contacts; until then nothing is dropped.
     knownTags: tagChoices.tags && tagChoices.tags.length > 0 ? new Set(tagChoices.tags.map((tag) => tag.tag_text)) : undefined,
-  }), [tagChoices.tags]);
+    knownClientIds,
+  }), [tagChoices.tags, knownClientIds]);
 
   const handleListViewApply = useCallback((next: ContactListLiveState) => {
     const status = next.filters.status ?? 'active';
@@ -532,7 +522,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     setSearchTerm('');
     setFilterStatus(status);
     setSelectedTags(tags);
-    setIsFiltered(tags.length > 0 || status !== 'active');
+    setSelectedClientIds(next.filters.clientIds ?? []);
     setSortBy(next.sort.by);
     setSortDirection(next.sort.direction);
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
@@ -543,9 +533,49 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const listViews = useListViews({
     adapter: contactListViewAdapter,
     live: listViewLive,
+    searchText: searchTerm,
     onApply: handleListViewApply,
     initial: initialPage?.listViews,
   });
+
+  // Saved views name clients by id. Look up only those ids, so a view that points at a deleted or
+  // unreadable client drops it when applied.
+  useEffect(() => {
+    if (listViews.isLoading) return;
+    const referenced = new Set(listViews.views.flatMap((view) => view.settings.filters?.clientIds ?? []));
+    const unchecked = Array.from(referenced).filter((id) => !checkedClientIdsRef.current.has(id));
+    if (unchecked.length === 0) return;
+    // Until the answer is in (or when it cannot be had) a reference is kept, never dropped.
+    setKnownClientIds((previous) => new Set([...(previous ?? []), ...unchecked]));
+    if (!searchClients) return;
+    let cancelled = false;
+    void (async () => {
+      const existing = new Set<string>();
+      try {
+        // The picker's `ids` lookup takes at most 100 per call.
+        for (let i = 0; i < unchecked.length; i += 100) {
+          const { clients } = await searchClients({ ids: unchecked.slice(i, i + 100) });
+          clients.forEach((client) => existing.add(client.client_id));
+        }
+      } catch (error) {
+        console.error('Error checking the clients named by saved views:', error);
+        return;
+      }
+      if (cancelled) return;
+      unchecked.forEach((id) => checkedClientIdsRef.current.add(id));
+      const missing = new Set(unchecked.filter((id) => !existing.has(id)));
+      if (missing.size > 0) {
+        setKnownClientIds((previous) => new Set([...(previous ?? [])].filter((id) => !missing.has(id))));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [listViews.isLoading, listViews.views, searchClients]);
+
+  const handleClientFilterChange = (clientIds: string[]) => {
+    setSelectedClientIds(clientIds);
+    setCurrentPage(1);
+    setKnownClientIds((previous) => previous && new Set([...previous, ...clientIds]));
+  };
 
 
   const columns: ColumnDefinition<IContact>[] = [
@@ -598,7 +628,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
-      title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
+      title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
       sortable: false,
       width: '15%',
@@ -738,7 +768,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-2" />
-              {t('contactsPage.quickView', { defaultValue: 'Quick View' })}
+              {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
@@ -822,9 +852,12 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
         )
       );
 
-      return matchesSearch && matchesStatus && matchesTags;
+      const matchesClient = selectedClientIds.length === 0 ||
+        (!!contact.client_id && selectedClientIds.includes(contact.client_id));
+
+      return matchesSearch && matchesStatus && matchesTags && matchesClient;
     });
-  }, [contacts, paginated, searchTerm, filterStatus, selectedTags, indexedSearchContactIds, contactTags]);
+  }, [contacts, paginated, searchTerm, filterStatus, selectedTags, selectedClientIds, indexedSearchContactIds, contactTags]);
 
   // Memoize the data transformation for DataTable
   const tableData = useMemo(() => filteredContacts.map((contact) => ({
@@ -855,8 +888,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     },
     {
       key: 'default_phone_number',
-      label: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
-      header: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone Number' }),
+      label: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
+      header: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       render: (contact) => {
         const phone = contact.phone_numbers?.find((phoneNumber) => phoneNumber.is_default)
           || contact.phone_numbers?.[0];
@@ -874,7 +907,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
       header: t('contactsPage.table.client', { defaultValue: 'Client' }),
       render: (contact) => contact.client_id
         ? getContactClientName(contact)
-        : t('contactsPage.noClient', { defaultValue: 'No Client' }),
+        : t('contactsPage.noClient', { defaultValue: 'No client' }),
     },
     {
       key: 'tags',
@@ -922,66 +955,67 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
 
   return (
     <div className="p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">
-            {t('contactsPage.heading', { defaultValue: 'Contacts' })}
-          </h1>
-          <div className="flex items-center gap-2">
-            <Button
-              id="new-contact-dialog-button"
-              onClick={openQuickAddContact}
-            >
-              {t('contactsPage.addContact', { defaultValue: '+ Add Contact' })}
-            </Button>
-            <DropdownMenu.Root>
-              <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                <DropdownMenu.Trigger asChild>
-                  <Button
-                    id="contacts-actions-button"
-                    variant="outline"
-                    size="default"
-                    className="w-10 px-0"
-                    aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+        <PageHeader
+          className="mb-4"
+          title={t('contactsPage.heading', { defaultValue: 'Contacts' })}
+          actions={
+            <>
+              <DropdownMenu.Root>
+                <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
+                  <DropdownMenu.Trigger asChild>
+                    <Button
+                      id="contacts-actions-button"
+                      variant="outline"
+                      size="default"
+                      className="w-10 px-0"
+                      aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+                    >
+                      <Share2 className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenu.Trigger>
+                </Tooltip>
+                <StyledDropdownMenuContent align="end" className="w-56">
+                  <StyledDropdownMenuItem
+                    onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
+                    disabled={isPreparingContactPrint}
+                    className="gap-2"
                   >
-                    <Share2 className="h-4 w-4" />
-                  </Button>
-                </DropdownMenu.Trigger>
-              </Tooltip>
-              <StyledDropdownMenuContent align="end" className="w-56">
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
-                  disabled={isPreparingContactPrint}
-                  className="gap-2"
-                >
-                  <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                  className="gap-2"
-                >
-                  <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuSeparator />
-                <StyledDropdownMenuItem
-                  onSelect={() => setIsImportDialogOpen(true)}
-                  className="gap-2"
-                >
-                  <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={() => void handleExportToCSV()}
-                  className="gap-2"
-                >
-                  <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                </StyledDropdownMenuItem>
-              </StyledDropdownMenuContent>
-            </DropdownMenu.Root>
-          </div>
-        </div>
+                    <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
+                  </StyledDropdownMenuItem>
+                  <StyledDropdownMenuItem
+                    onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
+                    className="gap-2"
+                  >
+                    <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
+                  </StyledDropdownMenuItem>
+                  <StyledDropdownMenuSeparator />
+                  <StyledDropdownMenuItem
+                    onSelect={() => setIsImportDialogOpen(true)}
+                    className="gap-2"
+                  >
+                    <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
+                  </StyledDropdownMenuItem>
+                  <StyledDropdownMenuItem
+                    onSelect={() => void handleExportToCSV()}
+                    className="gap-2"
+                  >
+                    <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
+                    <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
+                  </StyledDropdownMenuItem>
+                </StyledDropdownMenuContent>
+              </DropdownMenu.Root>
+              <Button
+                id="new-contact-dialog-button"
+                onClick={openQuickAddContact}
+              >
+                {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
+              </Button>
+            </>
+          }
+        />
         <div className="bg-white shadow rounded-lg p-4">
           <ReflectionContainer id='filters'>
             <div className="flex items-center mb-4 gap-4">
@@ -992,14 +1026,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   })}
                   className="w-64"
                   value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setIsFiltered(e.target.value !== '' || selectedTags.length > 0 || filterStatus !== 'active');
-                  }}
-                  onClear={() => {
-                    setSearchTerm('');
-                    setIsFiltered(selectedTags.length > 0 || filterStatus !== 'active');
-                  }}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onClear={() => setSearchTerm('')}
                 />
 
                 <TagFilter
@@ -1008,25 +1036,28 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   selectedTags={selectedTags}
                   onToggleTag={(tag: string) => {
                     setCurrentPage(1);
-                    setSelectedTags(prev => {
-                      const newTags = prev.includes(tag)
-                        ? prev.filter(t => t !== tag)
-                        : [...prev, tag];
-                      setIsFiltered(searchTerm !== '' || newTags.length > 0 || filterStatus !== 'active');
-                      return newTags;
-                    });
+                    setSelectedTags(prev => prev.includes(tag)
+                      ? prev.filter(t => t !== tag)
+                      : [...prev, tag]);
                   }}
                   onClearTags={() => { setSelectedTags([]); setCurrentPage(1); }}
+                />
+
+                <AsyncClientPicker
+                  id="contacts-client-filter"
+                  selectedClientIds={selectedClientIds}
+                  onSelectedClientIdsChange={handleClientFilterChange}
+                  placeholder={t('contactsPage.clientFilter.placeholder', { defaultValue: 'All clients' })}
+                  fitContent
+                  triggerButtonClassName="max-w-[16rem]"
                 />
 
                 <CustomSelect
                   id='filter-status'
                   value={filterStatus}
                   onValueChange={(value) => {
-                    const newStatus = value as 'all' | 'active' | 'inactive';
                     setCurrentPage(1);
-                    setFilterStatus(newStatus);
-                    setIsFiltered(searchTerm !== '' || selectedTags.length > 0 || newStatus !== 'active');
+                    setFilterStatus(value as 'all' | 'active' | 'inactive');
                   }}
                   options={statusOptions}
                   className="min-w-[180px]"
@@ -1039,9 +1070,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   onClick={() => {
                     setSearchTerm('');
                     setSelectedTags([]);
+                    setSelectedClientIds([]);
                     setCurrentPage(1);
                     setFilterStatus('active');
-                    setIsFiltered(false);
                   }}
                   disabled={!isFiltered}
                 >
@@ -1153,7 +1184,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           onConfirm={handleConfirmDeletePhoneTypes}
           onCancel={handleKeepPhoneTypes}
           title={t('contactsPage.lastPhoneTypeUsage.title', {
-            defaultValue: 'Last Phone Type Usage'
+            defaultValue: 'Last phone type usage'
           })}
           message={t('contactsPage.lastPhoneTypeUsage.message', {
             defaultValue:
@@ -1162,10 +1193,10 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
             labels: lastUsagePhoneTypes.map(type => `"${type.label}"`).join(', ')
           })}
           confirmLabel={t('contactsPage.lastPhoneTypeUsage.deleteType', {
-            defaultValue: 'Delete Type'
+            defaultValue: 'Delete type'
           })}
           thirdButtonLabel={t('contactsPage.lastPhoneTypeUsage.keepType', {
-            defaultValue: 'Keep Type'
+            defaultValue: 'Keep type'
           })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />

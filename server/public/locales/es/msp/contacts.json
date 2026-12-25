@@ -13,8 +13,6 @@
       "reactivate": "Reactivar",
       "remove": "Quitar",
       "retry": "Reintentar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "search": "Buscar",
       "select": "Seleccionar",
       "update": "Actualizar",
@@ -39,6 +37,9 @@
     "addContact": "+ Añadir contacto",
     "actions": "Acciones",
     "searchPlaceholder": "Buscar contactos, notas e interacciones",
+    "clientFilter": {
+      "placeholder": "Todos los clientes"
+    },
     "resetFilters": "Restablecer",
     "loadFailed": "No se pudieron cargar los contactos.",
     "unknownClient": "Cliente desconocido",
@@ -97,11 +98,9 @@
   "contactDetails": {
     "title": "Detalles del contacto",
     "description": "Vista detallada del contacto con pestañas, edición en línea, acceso al portal, etiquetas y notas",
-    "backToContacts": "Volver a contactos",
     "inactiveBadge": "inactivo",
     "actions": {
-      "goToContact": "Ir al contacto",
-      "saveChanges": "Guardar cambios"
+      "goToContact": "Ir al contacto"
     },
     "tabs": {
       "details": "Detalles",
@@ -198,8 +197,7 @@
       "nameRequired": "El nombre es obligatorio",
       "emailRequired": "El correo electrónico es obligatorio",
       "invalidEmail": "Formato de correo electrónico no válido",
-      "processingCsv": "Error al procesar los datos CSV",
-      "importFailed": "La importación ha fallado"
+      "processingCsv": "Error al procesar los datos CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +210,16 @@
       }
     },
     "results": {
-      "title": "Resultados de la importación",
       "downloadFailedRecords": "Descargar registros fallidos"
     },
     "table": {
       "status": "Estado",
       "name": "Nombre",
       "email": "Correo electrónico",
-      "message": "Mensaje",
       "exists": "Existe",
       "issues": "Problemas"
     },
     "tooltips": {
-      "importSuccessful": "Importación correcta",
-      "importFailed": "Importación fallida",
       "validReady": "Válido - listo para importar",
       "invalidHasErrors": "No válido - tiene errores"
     },
@@ -259,15 +253,6 @@
       "totalRecords": "Registros totales:",
       "valid": "Válidos:",
       "invalid": "No válidos:"
-    },
-    "importing": {
-      "title": "Importando contactos",
-      "processing": "Procesando: {{current}} de {{total}}",
-      "currentItem": "Procesando actualmente: {{item}}"
-    },
-    "complete": {
-      "title": "Importación completa",
-      "successMessage": "Se importaron correctamente {{count}} contactos"
     },
     "confirmUpdate": {
       "title": "Actualizar contactos existentes",
@@ -318,7 +303,7 @@
   },
   "contactPhoneNumbersEditor": {
     "title": "Números de teléfono",
-    "description": "Editor de números de teléfono con gestión de tipos, validación, valores predeterminados y compatibilidad con extensiones",
+    "description": "Añada uno o más números de teléfono y elija exactamente uno predeterminado.",
     "actions": {
       "addPhone": "Añadir teléfono"
     },
@@ -369,7 +354,7 @@
     "boardCount_one": "{{count}} tablero",
     "boardCount_other": "{{count}} tableros",
     "title": "Acceso al portal",
-    "description": "Gestión del acceso al portal del cliente para un contacto, incluidas invitaciones y actualizaciones de roles",
+    "description": "Gestione el acceso al portal del cliente y los permisos de este contacto",
     "loadingDescription": "Cargando información del portal...",
     "information": "Los correos de invitación se enviarán desde el sistema de correo electrónico de su organización. Las respuestas se enviarán a la dirección de correo electrónico predeterminada de la ubicación del cliente.",
     "activeAccess": "Acceso al portal activo",
@@ -468,7 +453,7 @@
         "contactInactive": "Este contacto está inactivo. Reactive el contacto antes de invitarlo al portal de clientes.",
         "userExistsForContact": "Ya existe una cuenta de usuario para este contacto. Use el restablecimiento de contraseña en lugar de enviar una invitación.",
         "portalUserAlreadyExists": "Esta dirección de correo electrónico ya pertenece a otra cuenta de usuario de esta organización.",
-        "noDefaultClient": "No hay un cliente predeterminado configurado para este tenant. Configure un cliente predeterminado en Configuración General.",
+        "noDefaultClient": "No hay un cliente predeterminado configurado para este tenant. Configure un cliente predeterminado en Configuración general.",
         "noDefaultLocation": "El cliente predeterminado debe tener una ubicación predeterminada configurada para enviar invitaciones al portal.",
         "noLocationEmail": "La ubicación del cliente predeterminado debe tener un correo electrónico de contacto configurado.",
         "noBaseUrl": "La URL base no está configurada para las invitaciones al portal.",
@@ -992,6 +977,7 @@
       "groupInUse": "No se puede eliminar el grupo de visibilidad mientras esté asignado a contactos",
       "importEmailInvalid": "Formato de correo electrónico inválido para el contacto: {{name}}",
       "importClientMissing": "No se encontró el cliente del contacto: {{name}}",
+      "importClientAmbiguous": "Varios clientes se llaman {{name}} con distintas mayúsculas y minúsculas",
       "invalidEmailValue": "Formato de correo electrónico inválido: {{email}}",
       "invalidData": "Datos de contacto inválidos",
       "phoneExtensionInvalid": "Teléfono {{index}}: Ingrese una extensión válida",
@@ -1026,6 +1012,8 @@
       "locationClientMismatch": "Esa ubicación pertenece a otro cliente.",
       "importLocationUnknown": "No se puede importar {{name}}: la ubicación «{{location}}» no existe para ese cliente",
       "importLocationNoClient": "No se puede importar {{name}}: las ubicaciones necesitan un cliente en la misma fila",
+      "importWorkArrangementInvalid": "La modalidad de trabajo debe ser «on_site», «hybrid» o «remote»",
+      "importEmailLabelRepeated": "El tipo de correo «{{label}}» aparece más de una vez en esta fila",
       "emailInUse": "Esta dirección de correo electrónico ya está en uso."
     }
   },

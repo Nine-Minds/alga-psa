@@ -310,11 +310,11 @@ describe('Documents drawer', () => {
       entityId="ticket-1" entityType="ticket" drawerOnly documentToOpen={document}
       onDocumentClosed={onDocumentClosed} />);
     await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
-    expect(screen.getByText('Edit Document')).toBeInTheDocument();
+    expect(screen.getByText('Edit document')).toBeInTheDocument();
     expect(screen.getByText('PDF')).toBeInTheDocument();
     expect(screen.getByText('Markdown')).toBeInTheDocument();
     expect(screen.getByText('Print')).toBeInTheDocument();
-    expect(screen.getByText('Save')).toBeInTheDocument();
+    expect(screen.getByText('Save changes')).toBeInTheDocument();
     expect(screen.queryByTestId('doc-card')).not.toBeInTheDocument();
     expect(onDocumentClosed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Cancel'));
@@ -383,7 +383,7 @@ describe('Documents drawer', () => {
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(syncCollabSnapshot).toHaveBeenCalledWith('doc-1');
@@ -516,7 +516,7 @@ describe('Documents drawer', () => {
     });
 
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await act(async () => {
       await Promise.resolve();
@@ -555,7 +555,7 @@ describe('Documents drawer', () => {
     fireEvent.click(screen.getByTestId('doc-card'));
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await act(async () => { await Promise.resolve(); });
 
     expect(screen.getByText('Permission denied: Cannot update redacted document content')).toBeInTheDocument();
@@ -751,7 +751,7 @@ describe('Documents drawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved Changes');
+    expect(screen.getByTestId('confirmation-dialog')).toHaveTextContent('Unsaved changes');
 
     vi.useRealTimers();
   });

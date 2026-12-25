@@ -73,6 +73,7 @@ export interface CreateIncomingCallLookupsParams {
    */
   readableClientIds?: readonly string[] | null;
   /** Boards whose tickets this agent may read, or null when unrestricted. */
+  narrowHistory?: (query: any, resourceType: 'ticket' | 'interaction') => void;
   readableBoardIds?: readonly string[] | null;
 }
 
@@ -123,6 +124,7 @@ export function createIncomingCallLookups(params: CreateIncomingCallLookupsParam
 
     loadOpenTickets: async (scope) => {
       const query = db.table('tickets as t');
+      params.narrowHistory?.(query, 'ticket');
       db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
       query
         .where('contactId' in scope ? { 't.contact_name_id': scope.contactId } : { 't.client_id': scope.clientId })
@@ -150,25 +152,28 @@ export function createIncomingCallLookups(params: CreateIncomingCallLookupsParam
 
     loadRecentInteractions: async (contactId) => {
       const query = db.table('interactions as i');
+      params.narrowHistory?.(query, 'interaction');
       db.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       db.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
       query.where('i.contact_name_id', contactId);
       if (readableClientIds !== null) {
         query.whereIn('i.client_id', [...readableClientIds]);
       }
-      const rows: Array<{ interaction_id: string; title: string | null; interaction_date: string | Date; type_name: string | null }> =
+      const rows: Array<{ interaction_id: string; title: string | null; interaction_date: string | Date; system_type_id?: string; type_name: string | null }> =
         await query
           .orderBy('i.interaction_date', 'desc')
           .limit(RECENT_INTERACTION_LIMIT)
           .select(
             'i.interaction_id',
             'i.title',
+            'sit.type_id as system_type_id',
             'i.interaction_date',
             knex.raw('COALESCE(it.type_name, sit.type_name) as type_name'),
           );
       return rows.map((row) => ({
         id: row.interaction_id,
         type: row.type_name ?? null,
+        ...(row.system_type_id && { isSystemType: true }),
         title: row.title ?? '',
         date: row.interaction_date instanceof Date ? row.interaction_date.toISOString() : String(row.interaction_date),
       }));

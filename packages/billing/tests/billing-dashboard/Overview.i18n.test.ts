@@ -28,20 +28,20 @@ describe('Overview i18n wiring contract', () => {
     const source = read('../../src/components/billing-dashboard/Overview.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('overview.metrics.activeContractLines.title', { defaultValue: 'Active Contract Lines' })");
-    expect(source).toContain("t('overview.metrics.billingClients.title', { defaultValue: 'Billing Clients' })");
-    expect(source).toContain("t('overview.metrics.monthlyRevenue.title', { defaultValue: 'Monthly Revenue' })");
-    expect(source).toContain("t('overview.metrics.activeServices.title', { defaultValue: 'Active Services' })");
-    expect(source).toContain("t('overview.metrics.outstandingAmount.title', { defaultValue: 'Outstanding Amount' })");
-    expect(source).toContain("t('overview.metrics.creditBalance.title', { defaultValue: 'Credit Balance' })");
-    expect(source).toContain("t('overview.metrics.pendingApprovals.title', { defaultValue: 'Pending Approvals' })");
-    expect(source).toContain("t('overview.metrics.billingClients.subtitle', { defaultValue: 'Total Clients' })");
-    expect(source).toContain("t('overview.metrics.monthlyRevenue.subtitle', { defaultValue: 'Current Month' })");
-    expect(source).toContain("t('overview.metrics.activeServices.subtitle', { defaultValue: 'In Catalog' })");
-    expect(source).toContain("t('overview.metrics.outstandingAmount.subtitle', { defaultValue: 'Unpaid Invoices' })");
-    expect(source).toContain("t('overview.metrics.creditBalance.subtitle', { defaultValue: 'Total Credits' })");
-    expect(source).toContain("t('overview.metrics.pendingApprovals.subtitle', { defaultValue: 'Time Entries' })");
-    expect(source).toContain("t('overview.sections.monthlyActivity.title', { defaultValue: 'Monthly Activity' })");
+    expect(source).toContain("t('overview.metrics.activeContractLines.title', { defaultValue: 'Active contract lines' })");
+    expect(source).toContain("t('overview.metrics.billingClients.title', { defaultValue: 'Billing clients' })");
+    expect(source).toContain("t('overview.metrics.monthlyRevenue.title', { defaultValue: 'Monthly revenue' })");
+    expect(source).toContain("t('overview.metrics.activeServices.title', { defaultValue: 'Active services' })");
+    expect(source).toContain("t('overview.metrics.outstandingAmount.title', { defaultValue: 'Outstanding amount' })");
+    expect(source).toContain("t('overview.metrics.creditBalance.title', { defaultValue: 'Credit balance' })");
+    expect(source).toContain("t('overview.metrics.pendingApprovals.title', { defaultValue: 'Pending approvals' })");
+    expect(source).toContain("t('overview.metrics.billingClients.subtitle', { defaultValue: 'Total clients' })");
+    expect(source).toContain("t('overview.metrics.monthlyRevenue.subtitle', { defaultValue: 'Current month' })");
+    expect(source).toContain("t('overview.metrics.activeServices.subtitle', { defaultValue: 'In catalog' })");
+    expect(source).toContain("t('overview.metrics.outstandingAmount.subtitle', { defaultValue: 'Unpaid invoices' })");
+    expect(source).toContain("t('overview.metrics.creditBalance.subtitle', { defaultValue: 'Total credits' })");
+    expect(source).toContain("t('overview.metrics.pendingApprovals.subtitle', { defaultValue: 'Time entries' })");
+    expect(source).toContain("t('overview.sections.monthlyActivity.title', { defaultValue: 'Monthly activity' })");
     expect(source).toContain("t('overview.sections.monthlyActivity.subtitle', { defaultValue: 'Billable hours this month' })");
   });
 
@@ -51,14 +51,14 @@ describe('Overview i18n wiring contract', () => {
       '../../../../server/public/locales/xx/msp/billing.json'
     );
 
-    expect(source).toContain("t('overview.features.paymentProcessing.title', { defaultValue: 'Payment Processing' })");
-    expect(source).toContain("t('overview.features.billingCycles.title', { defaultValue: 'Billing Cycles' })");
-    expect(source).toContain("t('overview.features.servicePeriods.title', { defaultValue: 'Service Periods' })");
-    expect(source).toContain("t('overview.features.invoiceManagement.title', { defaultValue: 'Invoice Management' })");
-    expect(source).toContain("t('overview.features.overduePayments.title', { defaultValue: 'Overdue Payments' })");
-    expect(source).toContain("t('overview.features.serviceCatalog.title', { defaultValue: 'Service Catalog' })");
-    expect(source).toContain("t('overview.sections.serviceCatalog.title', { defaultValue: 'Service Catalog Management' })");
-    expect(source).toContain("t('overview.sections.serviceCatalog.button', { defaultValue: 'Manage Service Catalog' })");
+    expect(source).toContain("t('overview.features.paymentProcessing.title', { defaultValue: 'Payment processing' })");
+    expect(source).toContain("t('overview.features.billingCycles.title', { defaultValue: 'Billing cycles' })");
+    expect(source).toContain("t('overview.features.servicePeriods.title', { defaultValue: 'Service periods' })");
+    expect(source).toContain("t('overview.features.invoiceManagement.title', { defaultValue: 'Invoice management' })");
+    expect(source).toContain("t('overview.features.overduePayments.title', { defaultValue: 'Overdue payments' })");
+    expect(source).toContain("t('overview.features.serviceCatalog.title', { defaultValue: 'Service catalog' })");
+    expect(source).toContain("t('overview.sections.serviceCatalog.title', { defaultValue: 'Service catalog management' })");
+    expect(source).toContain("t('overview.sections.serviceCatalog.button', { defaultValue: 'Manage service catalog' })");
     expect(source).toContain("t('overview.errors.loadData', { defaultValue: 'Failed to load billing data' })");
     expect(source).toContain("t('overview.errors.loadTitle', { defaultValue: 'Unable to load billing data' })");
     expect(source).toContain("t('overview.states.ellipsis', { defaultValue: '...' })");

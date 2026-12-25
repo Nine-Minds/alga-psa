@@ -77,7 +77,8 @@
       "usageTracking": "Suivi de l'utilisation",
       "reports": "Rapports",
       "accountingExports": "Exportations comptables",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "marketplaceIssues": "File d’anomalies"
     },
     "schedule": "Planning",
     "technicianDispatch": "Répartition des techniciens",
@@ -165,7 +166,7 @@
       "timeEntry": "Saisie du temps",
       "billing": "Facturation",
       "secrets": "Secrets d'accès",
-      "importExport": "Importation/Exportation",
+      "importExport": "Importation/exportation",
       "email": "E-mail",
       "integrations": "Intégrations",
       "extensions": "Extensions",
@@ -272,12 +273,13 @@
       "openJobCenter": "Ouvrir le centre des tâches"
     },
     "breadcrumb": {
-      "label": "Fil d'Ariane",
       "dashboard": "Tableau de bord",
       "home": "Accueil"
     },
-    "tenantBadge": {
-      "ariaLabel": "Locataire actif {{tenant}}"
+    "tenantId": {
+      "label": "ID du locataire",
+      "copyAriaLabel": "Copier l'ID du locataire",
+      "copied": "Copié"
     },
     "themeToggle": {
       "ariaLabel": "Changer le theme",
@@ -290,7 +292,7 @@
     "quickAsk": {
       "ariaLabel": "Demander à l’IA au sujet de ce workflow",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick Ask pour l’aide sur le workflow"
+      "shortcutHint": "Ouvrir Quick ask pour l’aide sur le workflow"
     },
     "stopwatch": {
       "untitled": "Sans titre",
@@ -493,7 +495,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Annuler",
-      "save": "Enregistrer",
       "create": "Créer"
     },
     "actions": {
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Appel",
+        "Email": "E-mail",
+        "Meeting": "Réunion",
+        "Note": "Note",
+        "General": "Général",
+        "Chat": "Discussion",
+        "OnlineMeeting": "Réunion en ligne",
+        "MarketingPostPublished": "Publication marketing diffusée",
+        "MarketingEmailSent": "E-mail marketing envoyé",
+        "MarketingEmailOpened": "E-mail marketing ouvert",
+        "MarketingEmailClicked": "Clic dans un e-mail marketing",
+        "MarketingFormSubmitted": "Formulaire marketing envoyé"
+      },
       "title": "Appel entrant",
       "unknownCaller": "Appelant inconnu",
       "noNumber": "Pas d'identifiant d'appelant",
@@ -952,10 +967,10 @@
       "assignedTo": "Attribué à",
       "timeMinutes": "Temps à saisir (minutes)",
       "timeFromCall": "Prérempli d'après l'appel. Indiquez 0 pour ne rien saisir.",
-      "save": "Enregistrer",
       "saveAndClose": "Enregistrer et clore",
       "saveFailed": "L'appel n'a pas pu être enregistré.",
       "ticketExists": "Le ticket {{number}} est enregistré — appuyez sur Enregistrer pour terminer le reste.",
+      "callNotLinked": "Le ticket a été enregistré. L'appel n'y est pas lié, car il appartient à un autre client.",
       "alreadyTicketed": "Cet appel a déjà un ticket. Vos notes et votre temps y seront ajoutés.",
       "signInRequired": "Connectez-vous pour consigner cet appel.",
       "noTicketPermission": "Vous n'avez pas l'autorisation de créer des tickets.",

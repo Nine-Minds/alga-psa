@@ -29,6 +29,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { PoLandedCostDialog } from './PoLandedCostDialog';
 import type {
   ColumnDefinition,
@@ -512,7 +513,7 @@ export function PurchaseOrdersManager({
     {
       // The row's identity — the string operators say out loud and search for. Give it
       // weight so it out-ranks the data around it.
-      title: t('purchaseOrders.columns.poNumber', 'PO Number'),
+      title: t('purchaseOrders.columns.poNumber', 'PO number'),
       dataIndex: 'po_number',
       render: (v: any) => <span className="font-medium text-gray-900">{v}</span>,
     },
@@ -636,29 +637,29 @@ export function PurchaseOrdersManager({
 
   return (
     <div className="p-6 space-y-4" id="purchase-orders-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('purchaseOrders.title', 'Purchase Orders')}</h1>
-          {!loadFailed && (
-            <p className="text-sm text-gray-500 mt-0.5">
-              {pos.length === 1
-                ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
-                : t('purchaseOrders.countPlural', '{{count}} purchase orders', { count: pos.length })}
-              {outstanding.length > 0 && (
-                <span className="font-medium text-gray-700">
-                  {' '}
-                  · {canShowOpenTotal
-                    ? t('purchaseOrders.amountOnOrder', '{{amount}} on order', { amount: money(openTotal, openCurrency) })
-                    : t('purchaseOrders.mixedCurrencyOnOrder', '{{count}} purchase orders on order across multiple currencies', { count: outstanding.length })}
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        <Button id="purchase-orders-add-button" onClick={openCreate}>
-          {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('purchaseOrders.title', 'Purchase orders')}
+        subtitle={!loadFailed && (
+          <>
+            {pos.length === 1
+              ? t('purchaseOrders.count', '{{count}} purchase order', { count: pos.length })
+              : t('purchaseOrders.countPlural', '{{count}} purchase orders', { count: pos.length })}
+            {outstanding.length > 0 && (
+              <span className="font-medium text-gray-700">
+                {' '}
+                · {canShowOpenTotal
+                  ? t('purchaseOrders.amountOnOrder', '{{amount}} on order', { amount: money(openTotal, openCurrency) })
+                  : t('purchaseOrders.mixedCurrencyOnOrder', '{{count}} purchase orders on order across multiple currencies', { count: outstanding.length })}
+              </span>
+            )}
+          </>
+        )}
+        actions={
+          <Button id="purchase-orders-add-button" onClick={openCreate}>
+            {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
+          </Button>
+        }
+      />
 
       {!loadFailed && pos.length > 0 && (
         <div className="flex items-center gap-3">
@@ -713,7 +714,7 @@ export function PurchaseOrdersManager({
           description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
           action={
             <Button id="purchase-orders-empty-add" onClick={openCreate}>
-              {t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+              {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
             </Button>
           }
         />
@@ -733,7 +734,7 @@ export function PurchaseOrdersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('purchaseOrders.addPurchaseOrder', 'Add Purchase Order')}
+        title={t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
         id="purchase-order-dialog"
       >
         <div className="space-y-4 p-1">
@@ -835,7 +836,7 @@ export function PurchaseOrdersManager({
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="purchase-order-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('purchaseOrders.actions.create', 'Create')}
+              {saving ? t('common:actions.saving') : t('purchaseOrders.actions.create', 'Create')}
             </Button>
           </div>
         </div>
@@ -844,7 +845,7 @@ export function PurchaseOrdersManager({
       <Dialog
         isOpen={receiveOpen}
         onClose={() => setReceiveOpen(false)}
-        title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive Purchase Order')}
+        title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive purchase order')}
         id="receive-po-dialog"
       >
         <div className="space-y-4 p-1">

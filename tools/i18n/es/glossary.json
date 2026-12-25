@@ -2251,6 +2251,7 @@
       "Actor",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "API",
@@ -2286,6 +2287,7 @@
       "Datto",
       "Huntress",
       "Teams",
+      "Zoom Phone",
       "Outlook",
       "Gmail",
       "IMAP",
@@ -2447,7 +2449,10 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Action1",
-      "{{kilobytes}} KB"
+      "Salesbuildr",
+      "{{kilobytes}} KB",
+      "SHA-256",
+      "{{value}} h"
     ],
     "caseInsensitive": [
       "api",

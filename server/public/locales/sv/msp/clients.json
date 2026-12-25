@@ -14,8 +14,6 @@
       "import": "Importera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -153,7 +151,9 @@
       "serviceUsageRecord": "post för tjänsteförbrukning",
       "serviceUsageRecords": "poster för tjänsteförbrukning",
       "bucketUsageRecord": "post för timpottförbrukning",
-      "bucketUsageRecords": "poster för timpottförbrukning"
+      "bucketUsageRecords": "poster för timpottförbrukning",
+      "invoiceCopyRecipient": "mottagare av fakturakopior",
+      "invoiceCopyRecipients": "mottagare av fakturakopior"
     },
     "deleteSelectedPrompt_one": "Vill du verkligen radera {{count}} markerad kund? Åtgärden kan inte ångras.",
     "deleteSelectedPrompt_other": "Vill du verkligen radera {{count}} markerade kunder? Åtgärden kan inte ångras.",
@@ -203,7 +203,6 @@
     "clientSinceHelper": "När kundrelationen inleddes. Lämna fältet tomt för att använda datumet då kunden lades till här.",
     "clientSincePlaceholder": "Datum då kunden lades till",
     "title": "Kunduppgifter",
-    "backToClients": "Tillbaka till kunder",
     "openInNewTab": "Öppna i ny flik",
     "addTicket": "Lägg till ärende",
     "details": "Detaljer",
@@ -275,7 +274,6 @@
     "taxSettings": "Skatteinställningar",
     "additionalInfo": "Ytterligare information",
     "tickets": "Ärenden",
-    "saveChanges": "Spara",
     "requiredFields": "Fyll i alla obligatoriska fält",
     "syncEntraNow": "Synkronisera Entra nu",
     "deactivateClient": "Inaktivera kund",
@@ -332,7 +330,9 @@
     },
     "audits": "Inventeringar",
     "submitServiceRequest": "Skicka in servicebegäran",
-    "editDetails": "Redigera detaljer"
+    "editDetails": "Redigera detaljer",
+    "serviceSummary": "Serviceöversikt",
+    "marketplaceAllocations": "Prenumerationer & tilldelningar"
   },
   "clientCommandCenter": {
     "cards": {
@@ -463,7 +463,8 @@
       "open": "öppna ärenden",
       "overdue": "försenade",
       "overdueTag": "försenat",
-      "unassigned": "Ej tilldelat"
+      "unassigned": "Ej tilldelat",
+      "summaryLink": "Serviceöversikt"
     },
     "sla": {
       "atRisk": "Risk för SLA-brott",
@@ -964,7 +965,6 @@
     "clientSpecificEnabled": "Kundspecifika inställningar för tillgodohavandens giltighet har aktiverats.",
     "notificationsUpdatedSuccess": "Aviseringsdagarna har uppdaterats.",
     "periodUpdatedSuccess": "Tillgodohavandenas giltighetstid har uppdaterats.",
-    "save": "Spara",
     "updatedSuccess": "Inställningarna för tillgodohavandens giltighet har uppdaterats.",
     "updateError": "Det gick inte att uppdatera inställningarna",
     "useDefaultSuccess": "Kunden använder nu standardinställningarna för tillgodohavandens giltighet."
@@ -1009,7 +1009,6 @@
     "enableHelp": "För kunder vars tillgodohavande finns i QuickBooks (t.ex. förskottsbetalning med check). Visar ett meddelande på portalens faktureringssida så att öppna fakturor inte förväxlas med försenade betalningar.",
     "note": "Anteckning som visas för kunden",
     "notePlaceholder": "T.ex. Betalt till och med december 2026",
-    "save": "Spara",
     "loadError": "Det gick inte att läsa in inställningarna",
     "saveError": "Det gick inte att spara inställningarna",
     "updatedSuccess": "Inställningen för externt tillgodohavande har uppdaterats.",
@@ -1105,7 +1104,6 @@
     "na": "Ej tillämpligt",
     "noDefaultAssigned": "Ingen standardskattesats har tilldelats.",
     "noDescription": "Ingen beskrivning",
-    "saving": "Sparar…",
     "selectNewDefaultRate": "Välj ny standardskattesats",
     "selectRateToAssign": "Välj skattesats att tilldela",
     "taxRateCreatedSuccess": "Skattesatsen har skapats.",
@@ -1143,7 +1141,6 @@
     "mapFieldsTitle": "Mappa kundfält till CSV-kolumner",
     "mapFieldsDescription": "Välj vilken CSV-kolumn som innehåller data för varje kundfält. Fält markerade med * är obligatoriska.",
     "previewTitle": "Förhandsgranska import",
-    "importComplete": "Importen är klar",
     "downloadTemplate": "Ladda ner CSV-mall",
     "replaceExisting": "Ersätt data för befintliga kunder",
     "skipInvalidRecords": "Hoppa över ogiltiga poster",
@@ -1174,16 +1171,27 @@
     "exists": "Finns redan",
     "email": "E-post",
     "clientName": "Kundnamn",
-    "importCompleteMessage": "Antal importerade kunder: {{count}}",
-    "importCompleteWithErrors": "Importen slutfördes med fel",
-    "importResultSummary": "{{created}} skapade, {{updated}} uppdaterade, {{skipped}} överhoppade, {{failed}} misslyckade",
-    "skippedExistingMessage": "Kunder som hoppades över eftersom de redan finns: {{count}}. Aktivera ”Uppdatera befintliga kunder” för att skriva över dem.",
-    "error": "Fel",
     "updateExistingTitle": "Uppdatera befintliga kunder",
     "updateExistingMessage": "Kunder som redan finns: {{count}}. Vill du uppdatera dem med nya data?",
     "invalidRowsBlocked": "Rätta {{count}} ogiltiga rader eller aktivera ”Hoppa över ogiltiga poster” innan du importerar.",
     "noValidRows": "Det finns inga giltiga kundrader att importera.",
-    "serverFailures": "Det gick inte att importera {{failed}} av {{total}} kunder. Granska radproblemen nedan."
+    "rows": {
+      "nameRequired": "Kundnamn krävs",
+      "nameAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
+      "alreadyExists": "Det finns redan en kund med namnet {{name}}",
+      "created": "Kunden har skapats",
+      "updated": "Kunden har uppdaterats",
+      "phoneInvalid": "Ange ett giltigt telefonnummer",
+      "extensionInvalid": "Ange ett giltigt anknytningsnummer",
+      "unknownCountry": "Okänt land: {{value}}",
+      "clientSinceInvalid": "”Kund sedan” måste vara ett datum i formatet ÅÅÅÅ-MM-DD",
+      "clientTypeInvalid": "Kundtypen måste vara ”company” eller ”individual”",
+      "nameTaken": "Kundnamnet används redan",
+      "nameTooLong": "Kundnamnet får innehålla högst {{max}} tecken",
+      "emailTooLong": "E-postadressen får innehålla högst {{max}} tecken",
+      "websiteTooLong": "Webbplatsens URL får innehålla högst {{max}} tecken",
+      "invalidData": "Raden innehåller ett värde som inte kan sparas"
+    }
   },
   "clientsList": {
     "name": "Namn",
@@ -1217,7 +1225,6 @@
     "startDate": "Startdatum",
     "endDate": "Slutdatum",
     "ongoing": "Pågående",
-    "cancel": "Avbryt",
     "title": "Välj en avtalsrad"
   },
   "contractLines": {
@@ -1305,7 +1312,6 @@
     "reverseChargeApplicable": "Tillämpa omvänd skattskyldighet",
     "reverseChargeHelp": "Omvänd skattskyldighet innebär att skattskyldigheten övergår till köparen (vanligt vid gränsöverskridande transaktioner mellan företag).",
     "noSettings": "Inga skatteinställningar hittades för kunden.",
-    "save": "Spara",
     "saveSuccess": "Skatteinställningarna har uppdaterats",
     "defaultCreatedSuccess": "Standardskatteinställningarna har skapats",
     "taxExemptSuccess": "Skattebefrielsestatusen har uppdaterats",
@@ -1320,8 +1326,6 @@
     "fetchError": "Ett fel uppstod när skatteinställningarna skulle hämtas",
     "reverseCharge": "Tillämpa omvänd skattskyldighet",
     "reverseChargeTooltip": "Omvänd skattskyldighet innebär att skattskyldigheten övergår till köparen (vanligt vid gränsöverskridande transaktioner mellan företag).",
-    "saveTaxSettings": "Spara",
-    "saving": "Sparar…",
     "taxCalculationDescription": "Ange hur skatt ska beräknas för kunden.",
     "taxCalculationSettings": "Skatteberäkning",
     "taxExemptDescription": "Markera kunden som skattebefriad och spara eventuellt ett intygsnummer.",
@@ -1336,7 +1340,6 @@
     "title": "Anteckningar",
     "initialNote": "Inledande anteckning",
     "lastUpdated": "Senast uppdaterad: {{value}}",
-    "save": "Spara",
     "retry": "Försök igen",
     "loadError": "Det gick inte att läsa in anteckningarna",
     "unknownError": "Okänt fel",
@@ -1479,7 +1482,6 @@
   },
   "status": {
     "error": "Fel",
-    "saving": "Sparar…",
     "success": "Lyckades"
   },
   "notes": {
@@ -1695,13 +1697,26 @@
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
+    "callJournal": {
+      "unknownNumber": "Okänt nummer",
+      "inbound": "Inkommande samtal från {{number}}",
+      "outbound": "Utgående samtal till {{number}}",
+      "missed": "Missat samtal från {{number}}",
+      "voicemailTitle": "Röstmeddelande från {{number}}",
+      "from": "Från",
+      "to": "Till",
+      "duration": "Längd"
+    },
     "callArtifacts": {
-      "sectionTitle": "Samtalsinspelning och transkription",
+      "sectionTitle": "Samtalsljud och transkriptioner",
       "viewTranscript": "Visa transkription",
       "downloadRecording": "Ladda ner inspelning",
       "transcriptTitle": "Samtalstranskription",
       "loading": "Läser in transkription…",
-      "loadFailed": "Det gick inte att läsa in transkriptionen."
+      "loadFailed": "Det gick inte att läsa in transkriptionen.",
+      "voicemail": "Röstmeddelande",
+      "downloadVoicemail": "Ladda ner röstmeddelande",
+      "withheld": "Samtalet har inspelningar eller transkriptioner, men det var med en annan kund än den här interaktionen. Ställ tillbaka interaktionen till den ursprungliga kunden för att se dem."
     },
     "details": {
       "title": "Interaktionsdetaljer",
@@ -1733,10 +1748,6 @@
         "delete": {
           "label": "Radera interaktion",
           "helper": "Radera interaktionen permanent"
-        },
-        "back": {
-          "label": "Tillbaka",
-          "helper": "Gå tillbaka till föregående vy"
         },
         "addTicket": {
           "label": "Lägg till ärende",
@@ -1956,7 +1967,35 @@
     "cardExpiry": ", giltigt t.o.m. {{month}}/{{year}}",
     "legacyPaymentTerms": "”{{value}}” är inte ett känt betalningsvillkor och har aldrig tillämpats. Det rensas när du sparar.",
     "cardOnFile": "{{type}} som slutar på {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Hyresgästens standard: {{value}}"
+    "tenantDefaultValue": "Hyresgästens standard: {{value}}",
+    "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
+    "noInvoiceCopies": "Skicka inga kopior för den här profilen",
+    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Skicka även fakturor till",
+    "help": "De här personerna får en kopia av varje fakturamejl och betalningskvitto. Fakturan är fortfarande ställd till faktureringskontakten.",
+    "remove": "Ta bort {{name}}",
+    "contact": "Kontakt",
+    "selectContact": "Välj en kontakt",
+    "primaryEmail": "Primär e-postadress: {{email}}",
+    "noPrimaryEmail": "Primär e-postadress (ingen än)",
+    "name": "Namn (valfritt)",
+    "email": "E-post",
+    "add": "Lägg till i listan",
+    "addContact": "Lägg till kontakt",
+    "addAddress": "Lägg till adress",
+    "full": "Listan är full: den rymmer {{limit}} personer.",
+    "duplicate": "{{email}} finns redan i listan.",
+    "invalidEmail": "Ange en giltig e-postadress.",
+    "chooseContact": "Välj en kontakt.",
+    "skipped": {
+      "inactiveContact": "Skickas inte: kontakten är inaktiv",
+      "addressRemoved": "Skickas inte: kontakten har inte längre den här adressen",
+      "contactNotOnClient": "Skickas inte: kontakten tillhör inte längre kunden",
+      "duplicate": "Skickas inte två gånger: adressen finns redan i listan",
+      "invalidEmail": "Skickas inte: ingen giltig e-postadress"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Aviseringar om förbetalt saldo",
@@ -1987,7 +2026,6 @@
     "replenishmentMinutesError": "Ange antal minuter som ett positivt heltal",
     "replenishmentHorizon": "Hoppa över påfyllning inom så här många dagar före avtalets slut",
     "replenishmentHorizonError": "Ange ett antal dagar från 0 till 3 650",
-    "save": "Spara",
     "saveSuccess": "Inställningarna för aviseringar om förbetalt saldo har sparats",
     "saveError": "Det gick inte att spara inställningarna för aviseringar om förbetalt saldo",
     "loadError": "Det gick inte att läsa in inställningarna för aviseringar om förbetalt saldo",
@@ -2132,6 +2170,15 @@
     "profileContacts": {
       "duplicateManager": "En faktureringsprofil kan bara ha en ansvarig.",
       "notThisClient": "En av de valda kontakterna tillhör inte den kund som faktureringsprofilen hör till."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "En lista kan innehålla högst {{limit}} personer.",
+      "invalidRecipient": "Varje mottagare behöver en kontakt eller en e-postadress.",
+      "invalidEmail": "”{{email}}” är inte en giltig e-postadress.",
+      "contactNotOnClient": "En av de valda kontakterna tillhör inte kunden. Uppdatera sidan och försök igen.",
+      "addressNotOnContact": "”{{email}}” är inte längre en av e-postadresserna för {{name}}. Uppdatera sidan och försök igen.",
+      "duplicate": "”{{email}}” finns redan i listan.",
+      "noCopiesWithRecipients": "Kopior kan inte stängas av så länge det finns personer i listan."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {
@@ -2171,6 +2218,7 @@
     "pinGrantsHelp": "En portalanvändare utan begränsning till faktureringssegment ser i dag alla profiler hos sin kund. Efter sammanslagningen skulle det bli alla profiler hos målkunden. Om du lämnar detta påslaget registreras de segment användaren har i dag.",
     "pinGrantsCount": "{{count}} portalanvändare berörs",
     "groupRenames": "Synlighetsgrupper har bytt namn för att undvika namnkrock",
+    "callRecords": "Samtalsloggar",
     "previewHeading": "Detta flyttas",
     "profilesHeading": "Faktureringsprofiler efter sammanslagningen",
     "confirmLabel": "Skriv ”{{name}}” för att bekräfta",
@@ -2281,5 +2329,29 @@
       "finalization": "Vid fastställande",
       "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
     }
+  },
+  "marketplaceAllocations": {
+    "title": "Prenumerationer och tilldelningar från delade pooler",
+    "description": "Kundspecifika licenstilldelningar och direkta prenumerationer. Otilldelade poolrester stannar på poolnivå och tillskrivs aldrig en kund.",
+    "loading": "Läser in kundens prenumerationer och tilldelningar...",
+    "sharedPoolsHeading": "Tilldelningar från delade pooler",
+    "subscriptionsHeading": "Tillskrivna prenumerationer",
+    "noPoolAllocations": "Inga delade pooltilldelningar är tillskrivna den här kunden.",
+    "noSubscriptions": "Inga direkta leverantörsprenumerationer är mappade till den här kunden.",
+    "attributed": "Tillskriven",
+    "ongoing": "Löpande",
+    "columns": {
+      "product": "Produkt",
+      "pool": "Delad pool",
+      "quantity": "Tilldelad kvantitet",
+      "window": "Giltighetsfönster",
+      "source": "Tillskrivningskälla",
+      "status": "Status",
+      "subscription": "Prenumeration",
+      "provider": "Leverantör",
+      "term": "Period"
+    },
+    "heldConflictsBadge": "{{count}} spärrad(e) konflikt(er) ({{qty}} {{unit}})",
+    "heldConflictsNotice": "{{count}} tilldelningskonflikt(er) som berör denna kund hålls kvar i väntan på identitetsutredning och undantas från automatisk tillskrivning."
   }
 }

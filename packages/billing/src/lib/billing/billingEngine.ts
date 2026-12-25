@@ -191,7 +191,15 @@ import {
 } from "./reconcileContractChangeAdjustments";
 import { describeContractChange } from "./contractChangeDescription";
 import { reconcileAutomaticInvoiceAdjustments } from "./reconcileAutomaticInvoiceDiscounts";
-import { evaluateClientMarketplaceBillingHolds } from "../../services/enterpriseMarketplaceBridge";
+import { lockTenantBilling } from "./billingMutationLock";
+import {
+  findInvoiceAccountingMapping,
+  findInvoiceExportInProgress,
+} from "../../services/accountingSync/invoiceExportGuards";
+import {
+  captureDraftInvoiceMarketplaceEvidenceSnapshotBridge,
+  evaluateClientMarketplaceBillingHolds,
+} from "../../services/enterpriseMarketplaceBridge";
 // Workflow imports removed as event emission is moved back to the calling action
 
 type ResolvedRecurringChargeTiming = {
@@ -8427,6 +8435,13 @@ export class BillingEngine {
 
       console.log(`Recalculating invoice ${invoiceId}`);
 
+      // Consistent lock order across billing mutations: acquire tenant billing
+      // lock before taking row locks on `invoices` or adjustment ledgers.
+      const hasRealSqlTrx = typeof trx.raw === "function";
+      if (hasRealSqlTrx) {
+        await lockTenantBilling(trx, tenant);
+      }
+
       const invoice = await db
         .table("invoices")
         .where({
@@ -8438,6 +8453,25 @@ export class BillingEngine {
 
       if (!invoice) {
         throw new Error(`Invoice ${invoiceId} not found in tenant ${tenant}`);
+      }
+
+      // Protected-snapshot immutability: finalized, paid, cancelled, exporting,
+      // or exported invoices must never be recalculated or mutated under races.
+      const normalizedStatus =
+        typeof invoice.status === "string" ? invoice.status.trim().toLowerCase() : "";
+      if (
+        invoice.finalized_at != null ||
+        (normalizedStatus.length > 0 && normalizedStatus !== "draft")
+      ) {
+        return;
+      }
+      if (hasRealSqlTrx) {
+        if (
+          (await findInvoiceExportInProgress(trx as unknown as Knex, tenant, invoiceId)) ||
+          (await findInvoiceAccountingMapping(trx as unknown as Knex, tenant, invoiceId))
+        ) {
+          return;
+        }
       }
 
       const client = await db
@@ -8471,7 +8505,12 @@ export class BillingEngine {
       // true-up onto this editable draft, then re-derive automatic discounts
       // from the reconciled rows through the shared evaluator, before tax.
       await releaseOrphanedContractAdjustments({ trx, tenant });
-      await reconcileContractChangeAdjustmentsForInvoice({ trx, tenant, invoiceId });
+      await reconcileContractChangeAdjustmentsForInvoice({
+        trx,
+        tenant,
+        invoiceId,
+        billingLockHeld: hasRealSqlTrx,
+      });
       await reconcileAutomaticInvoiceAdjustments({ trx, tenant, invoiceId });
       // Step 1: Recalculate and distribute tax across all items using the service function
       console.log(
@@ -8513,6 +8552,19 @@ export class BillingEngine {
         });
 
       await reconcileInvoiceAdjustmentTransaction(trx, tenant, invoice, Math.round(subtotal + tax));
+
+      // Refresh draft marketplace licence evidence snapshot while this invoice
+      // remains an editable draft (zero queries/locks on CE or unbound invoices;
+      // finalized/protected snapshots are never mutated).
+      await captureDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+        invoiceId,
+        invoice: {
+          ...invoice,
+          subtotal: Math.round(subtotal),
+          tax: Math.round(tax),
+          total_amount: Math.round(subtotal + tax),
+        },
+      });
     };
 
     if (existingTransaction) {

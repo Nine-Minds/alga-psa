@@ -5,6 +5,7 @@ export default defineConfig({
     index: 'src/index.ts',
     StorageService: 'src/StorageService.ts',
     fileUploadTransaction: 'src/fileUploadTransaction.ts',
+    productArtifacts: 'src/productArtifacts.ts',
     StorageProviderFactory: 'src/StorageProviderFactory.ts',
     'models/storage': 'src/models/storage.ts',
     'types/storage': 'src/types/storage.ts',

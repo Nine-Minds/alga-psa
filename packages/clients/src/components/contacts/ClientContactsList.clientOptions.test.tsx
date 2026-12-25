@@ -146,11 +146,11 @@ describe('ClientContactsList client options', () => {
     expect(element.props.initialContact).toBe(brian);
   });
 
-  it('Quick View loads no client list for the quick-view element', async () => {
+  it('Quick view loads no client list for the quick-view element', async () => {
     renderList();
     await screen.findByTestId('row-contact-1');
 
-    fireEvent.click(screen.getByText('Quick View'));
+    fireEvent.click(screen.getByText('Quick view'));
 
     await waitFor(() => expect(hoisted.replaceDrawer).toHaveBeenCalledTimes(1));
     expect(hoisted.getAllClients).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe('ClientContactsList client options', () => {
   it('re-queries the client contacts after the quick view reports saved changes', async () => {
     renderList();
     await screen.findByTestId('row-contact-1');
-    fireEvent.click(screen.getByText('Quick View'));
+    fireEvent.click(screen.getByText('Quick view'));
     await waitFor(() => expect(hoisted.replaceDrawer).toHaveBeenCalledTimes(1));
 
     lastReplacedElement()!.props.onChangesSaved();

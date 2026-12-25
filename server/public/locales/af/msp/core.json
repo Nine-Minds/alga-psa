@@ -90,7 +90,8 @@
       "usageTracking": "Verbruiksmonitering",
       "reports": "Verslae",
       "accountingExports": "Uitvoer van rekeningkundige data",
-      "payments": "Betalings"
+      "payments": "Betalings",
+      "marketplaceIssues": "Kwessiewaglys"
     },
     "schedule": "Skedule",
     "technicianDispatch": "Tegnikusbeplanning",
@@ -127,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Kanselleer",
-      "save": "Stoor",
       "create": "Skep"
     },
     "actions": {
@@ -629,12 +629,13 @@
       "openJobCenter": "Maak die sentrum vir agtergrondtake oop"
     },
     "breadcrumb": {
-      "label": "Navigasiepad",
       "dashboard": "Kontrolepaneel",
       "home": "Tuis"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiewe huurder {{tenant}}"
+    "tenantId": {
+      "label": "Huurder-ID",
+      "copyAriaLabel": "Kopieer huurder-ID",
+      "copied": "Gekopieer"
     },
     "themeToggle": {
       "ariaLabel": "Wissel tema",
@@ -885,6 +886,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Oproep",
+        "Email": "E-pos",
+        "Meeting": "Vergadering",
+        "Note": "Nota",
+        "General": "Algemeen",
+        "Chat": "Klets",
+        "OnlineMeeting": "Aanlyn vergadering",
+        "MarketingPostPublished": "Bemarkingsplasing gepubliseer",
+        "MarketingEmailSent": "Bemarkings-e-pos gestuur",
+        "MarketingEmailOpened": "Bemarkings-e-pos oopgemaak",
+        "MarketingEmailClicked": "Op bemarkings-e-pos geklik",
+        "MarketingFormSubmitted": "Bemarkingsvorm ingedien"
+      },
       "title": "Inkomende oproep",
       "unknownCaller": "Onbekende oproeper",
       "noNumber": "Geen oproeper-ID nie",
@@ -952,10 +967,10 @@
       "assignedTo": "Toegewys aan",
       "timeMinutes": "Tyd om aan te teken (minute)",
       "timeFromCall": "Voorafingevul vanaf die oproep. Stel op 0 om niks aan te teken nie.",
-      "save": "Stoor",
       "saveAndClose": "Stoor en maak toe",
       "saveFailed": "Die oproep kon nie gestoor word nie.",
       "ticketExists": "Ondersteuningskaartjie {{number}} is gestoor — druk Stoor om die res te voltooi.",
+      "callNotLinked": "Die ondersteuningskaartjie is gestoor. Die oproep is nie daaraan gekoppel nie, omdat dit aan 'n ander kliënt behoort.",
       "alreadyTicketed": "Hierdie oproep het reeds ’n ondersteuningskaartjie. U notas en tyd sal daarby gevoeg word.",
       "signInRequired": "Meld aan om hierdie oproep aan te teken.",
       "noTicketPermission": "U het nie toestemming om ondersteuningskaartjies te skep nie.",

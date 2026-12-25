@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Editor } from '@monaco-editor/react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -558,14 +559,12 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
     >
       <CardHeader className="pb-3 shrink-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button id="quote-template-editor-back" variant="soft" onClick={() => handleBack()}>
-            {t('templateEditor.actions.back', { defaultValue: 'Back to Quote Layouts' })}
-          </Button>
+          <BackNav id="quote-template-editor-back" onBack={() => handleBack()} backTo="quoteLayouts" />
           <h2 className="min-w-0 max-w-[20rem] truncate text-lg font-semibold">
             {isNewTemplate
-              ? t('templateEditor.headings.newLayout', { defaultValue: 'New Quote Layout' })
+              ? t('templateEditor.headings.newLayout', { defaultValue: 'New quote layout' })
               : t('templateEditor.titles.edit', {
-                defaultValue: 'Edit Layout: {{name}}',
+                defaultValue: 'Edit layout: {{name}}',
                 name: template?.name || templateId,
               })}
           </h2>
@@ -574,13 +573,13 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
               htmlFor="quote-template-name-input"
               className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]"
             >
-              {t('templateEditor.fields.templateName', { defaultValue: 'Template Name' })}
+              {t('templateEditor.fields.templateName', { defaultValue: 'Template name' })}
             </label>
             <Input
               id="quote-template-name-input"
               value={template?.name || ''}
               onChange={(event) => setTemplate((current) => ({ ...(current ?? {}), name: event.target.value }))}
-              placeholder={t('templateEditor.placeholders.templateName', { defaultValue: 'Quote Template' })}
+              placeholder={t('templateEditor.placeholders.templateName', { defaultValue: 'Quote template' })}
               disabled={isLoading}
               containerClassName="flex-1"
             />
@@ -633,8 +632,8 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
             </Button>
             <Button id="quote-template-editor-save" onClick={() => void handleSave()} disabled={isSaving || isLoading}>
               {isSaving
-                ? t('common.states.saving', { defaultValue: 'Saving...' })
-                : t('templateEditor.actions.saveLayout', { defaultValue: 'Save Layout' })}
+                ? t('common:actions.saving')
+                : t('templateEditor.actions.saveLayout', { defaultValue: 'Save layout' })}
             </Button>
           </div>
         </div>
@@ -710,7 +709,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   {previewState.sourceKind === 'sample' ? (
                     <div className="space-y-1">
                       <label htmlFor="quote-preview-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {t('templateEditor.preview.sampleScenario', { defaultValue: 'Sample Scenario' })}
+                        {t('templateEditor.preview.sampleScenario', { defaultValue: 'Sample scenario' })}
                       </label>
                       <div className="w-fit">
                         <CustomSelect
@@ -747,7 +746,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                         searchPlaceholder={t('templateEditor.preview.searchQuotesHint', { defaultValue: 'Search by number or client...' })}
                         emptyMessage={t('templateEditor.preview.noQuotesFound', { defaultValue: 'No quotes found.' })}
                         dropdownMode="overlay"
-                        label={t('templateEditor.preview.selectQuote', { defaultValue: 'Select Quote' })}
+                        label={t('templateEditor.preview.selectQuote', { defaultValue: 'Select quote' })}
                       />
                     </div>
                   )}

@@ -1,3 +1,4 @@
+import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
@@ -41,6 +42,7 @@ import {
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
+import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -129,7 +131,6 @@ import {
   CommentEmailRecipientsError,
   prepareCommentEmailRecipients,
   readCommentEmailRecipients,
-  stripCommentBccFromMetadata,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -1098,6 +1099,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const documentQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(documentQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(documentQuery, scopedDb, ticketId);
     scopedDb.tenantJoin(documentQuery, 'users as u', 'd.created_by', 'u.user_id', { type: 'left' });
     scopedDb.tenantJoin(documentQuery, 'document_types as dt', 'd.type_id', 'dt.type_id', { type: 'left' });
 
@@ -1643,6 +1645,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1688,6 +1691,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1721,6 +1725,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
     const doc = await docQuery
       .where({
         'da.entity_id': ticketId,
@@ -2219,7 +2224,7 @@ export class TicketService extends BaseService<ITicket> {
 
         // A ticket imported already closed never passes through the close-rule
         // gates; record the bypass on boards that have gates enabled.
-        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketImportActions.ts)
+        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketRowImporter.ts)
         if (isHistorical && fullTicket.is_closed) {
           await auditCloseRulesBypassIfGated(
             trx,
@@ -2716,6 +2721,7 @@ export class TicketService extends BaseService<ITicket> {
             ticketId: ticket.ticket_id,
             closedByUserId: (ticket.closed_by as string | null | undefined) ?? context.userId,
             closedAt: (closedAt ?? new Date()).toISOString(),
+            changes: { status_id: { old: currentTicket.status_id, new: ticket.status_id } },
             suppressContactNotifications,
             suppressInternalNotifications,
           }));
@@ -2986,7 +2992,7 @@ export class TicketService extends BaseService<ITicket> {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
 
-    const comments = await commentsQuery
+    const visibleComments = await commentsQuery
       .select(
         'tc.*',
         // pg's Date parser truncates the precision needed to reorder history;
@@ -3010,6 +3016,7 @@ export class TicketService extends BaseService<ITicket> {
         if (options?.limit !== undefined) query.limit(options.limit);
       });
 
+    const comments = await resolveVoicemailComments(knex, context.tenant, visibleComments);
     // Batch-fetch avatar URLs for all unique user IDs
     const userIds = [...new Set(comments.map(c => c.user_id).filter(Boolean))] as string[];
     const avatarMap: Record<string, string | null> = {};
@@ -3082,12 +3089,12 @@ export class TicketService extends BaseService<ITicket> {
         };
       }
 
-      // Bcc is MSP-only. The raw row is spread below, so a client-visible
-      // caller gets the metadata with the bcc list emptied before anything
-      // reads it — the mask lives here rather than at the route so no future
+      // Bcc and inbound-email provenance (senders, recipients) are MSP-only.
+      // The raw row is spread below, so a client-visible caller gets the
+      // metadata redacted before anything reads it — the mask lives here rather than at the route so no future
       // client-facing caller of this service can leak it.
       const metadata = clientVisibility
-        ? stripCommentBccFromMetadata(comment.metadata)
+        ? redactCommentMetadataForClient(comment.metadata)
         : comment.metadata;
 
       // Full branch: select('tc.*') above means ...comment already carries

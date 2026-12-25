@@ -2374,6 +2374,7 @@
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       " (Standard)",
@@ -2653,6 +2654,7 @@
       "Xero CSV",
       "XML",
       "Zoom",
+      "Zoom Phone",
       "{{destination}} in AlgaPSA",
       "| null",
       "×",
@@ -2685,8 +2687,10 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
+      "Salesbuildr",
       "Region: {{region}}",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "SHA-256"
     ],
     "caseInsensitive": [
       "api",

@@ -8,6 +8,8 @@ import type { Knex } from 'knex';
 import type {
   MarketplaceIssueOpenedEventPayload,
   MarketplaceIssueRecordReference,
+  MarketplaceRenewalRecordReference,
+  MarketplaceRenewalWindowDueEventPayload,
 } from '@alga-psa/event-schemas';
 import type { MarketplaceIssueOpenedTransition } from './reconciliationIssueContracts';
 import {
@@ -51,13 +53,22 @@ export interface MarketplaceWorkflowOccurrenceRow {
   service_id: string | null;
   subject_mapping_id: string | null;
   supplier_offer_id: string | null;
+  external_identity_id?: string | null;
+  renewal_window_rule_id?: string | null;
+  term_fingerprint?: string | null;
   scheduled_for: Date | string | null;
   invalidated_at: Date | string | null;
   invalidation_reason: string | null;
   occurred_at: Date | string;
   payload_schema_ref: string;
-  payload_snapshot: MarketplaceIssueOpenedEventPayload | Record<string, unknown>;
-  record_reference: MarketplaceIssueRecordReference | Record<string, unknown>;
+  payload_snapshot:
+    | MarketplaceIssueOpenedEventPayload
+    | MarketplaceRenewalWindowDueEventPayload
+    | Record<string, unknown>;
+  record_reference:
+    | MarketplaceIssueRecordReference
+    | MarketplaceRenewalRecordReference
+    | Record<string, unknown>;
   delivery_status: MarketplaceWorkflowDeliveryStatus;
   delivery_attempts: number;
   last_attempt_at: Date | string | null;
@@ -95,10 +106,11 @@ export async function recordIssueOpenedOccurrenceInTransaction(
 
 export interface DeliverMarketplaceWorkflowOccurrenceOptions {
   readonly forceRedeliver?: boolean;
+  readonly now?: Date | string;
 }
 
 export interface DeliverMarketplaceWorkflowOccurrenceResult {
-  readonly status: 'delivered' | 'already_delivered' | 'invalidated';
+  readonly status: 'delivered' | 'already_delivered' | 'invalidated' | 'not_yet_due';
   readonly occurrence: MarketplaceWorkflowOccurrenceRow;
   readonly published: boolean;
 }
@@ -117,11 +129,14 @@ export interface DeliverPendingMarketplaceWorkflowOccurrencesInput {
   readonly occurrenceKind?: MarketplaceWorkflowOccurrenceKind;
   readonly limit?: number;
   readonly forceRedeliver?: boolean;
+  readonly now?: Date | string;
 }
 
 export interface DeliverPendingMarketplaceWorkflowOccurrencesResult {
   readonly delivered: readonly MarketplaceWorkflowOccurrenceRow[];
   readonly alreadyDelivered: readonly MarketplaceWorkflowOccurrenceRow[];
+  readonly invalidated: readonly MarketplaceWorkflowOccurrenceRow[];
+  readonly notYetDue: readonly MarketplaceWorkflowOccurrenceRow[];
   readonly failed: readonly {
     readonly occurrenceId: string;
     readonly error: string;
@@ -150,6 +165,8 @@ export interface ListMarketplaceWorkflowOccurrencesFilter {
   readonly issueId?: string;
   readonly bindingId?: string;
   readonly clientId?: string;
+  readonly externalIdentityId?: string;
+  readonly renewalWindowRuleId?: string;
   readonly limit?: number;
 }
 

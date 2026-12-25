@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Het u uitbreidingslogboeke nodig?",
-      "debugConsole": "Maak die ontfoutingskonsole van Service Proxy Demo oop"
+      "debugConsole": "Maak die ontfoutingskonsole van Service proxy demo oop"
     },
     "loading": {
       "extensions": "Uitbreidings word gelaai...",
@@ -39,10 +39,8 @@
     "heading": "Uitbreidingsinstellings",
     "notFound": "Uitbreiding nie gevind nie",
     "notFoundDescription": "Die uitbreiding wat u soek, bestaan nie, of u het nie toegang daartoe nie.",
-    "backToExtensions": "Terug na uitbreidings",
     "nameSuffix": "Instellings vir {{name}}",
     "resetToDefaults": "Stel terug na verstekwaardes",
-    "saveChanges": "Stoor wysigings",
     "confirmReset": "Is u seker u wil alle instellings na hul verstekwaardes terugstel?",
     "cardTitle": "Uitbreidingsinstellings",
     "cardDescription": "Stel hierdie uitbreiding op. Die instellings bepaal hoe die uitbreiding werk.",
@@ -73,7 +71,6 @@
       "refresh": "Verfris",
       "empty": "Geen skedules opgestel nie.",
       "lastStatus": " • laaste status: {{status}}",
-      "save": "Stoor",
       "cancel": "Kanselleer",
       "edit": "Wysig",
       "runNow": "Voer nou uit",
@@ -340,7 +337,6 @@
   "clientPortal": {
     "loadError": "Inligting oor die uitbreiding se uitvoeromgewing kon nie gelaai word nie.",
     "notFoundTitle": "Uitbreiding nie gevind nie.",
-    "backToDashboard": "Terug na die kontrolepaneel",
     "bundleUnavailableTitle": "Uitbreidingsbundel nie beskikbaar nie.",
     "bundleUnavailableDescription": "Die uitbreidingsbundel ontbreek of is nog nie opgelaai nie.",
     "runtimeDomainUnavailableTitle": "Die domein vir die uitbreiding se uitvoeromgewing is nie beskikbaar nie.",

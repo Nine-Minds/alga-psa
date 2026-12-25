@@ -29,6 +29,19 @@
     "invoiceNumber": "Faktuurnommer",
     "invoiceTitle": "FAKTUUR",
     "issueDate": "Uitreikingsdatum",
+    "licenceBreakdown": {
+      "title": "Lisensie-uiteensetting",
+      "billingPeriod": "Faktureringstydperk",
+      "product": "Produk",
+      "serviceDates": "Diensdatums",
+      "quantity": "Hoeveelheid",
+      "unitPrice": "Eenheidsprys",
+      "amount": "Bedrag",
+      "adjustment": "Aanpassing binne die tydperk",
+      "prorated": "Proporsioneel",
+      "proratedDays": "Proporsioneel · {{coveredDays}}/{{periodDays}} dae",
+      "subtotal": "Subtotaal vir lisensie-uiteensetting"
+    },
     "locationSubtotal": "Subtotaal vir hierdie ligging",
     "unassignedLocation": "Geld vir die hele kwotasie",
     "monthly": "Maandeliks",
@@ -208,6 +221,9 @@
       "typeNotAllowed": "Hierdie lêertipe word nie toegelaat nie.",
       "contentMismatch": "Die lêer is nie opgelaai nie omdat die inhoud nie met die lêertipe ooreenstem nie. Maak seker dat u die regte lêer gekies het.",
       "sessionRequired": "U moet aangemeld wees om dokumente op te laai. Meld asseblief weer aan."
+    },
+    "productImage": {
+      "notAnImage": "Slegs 'n JPEG, PNG of 'n ander leesbare beeld kan die produkbeeld wees."
     }
   },
   "time": {

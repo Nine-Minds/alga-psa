@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Correlatiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Correlatiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Van",
       "toLabel": "Tot",
@@ -570,8 +570,7 @@
       "exportCsv": "CSV exporteren",
       "exportJson": "JSON exporteren",
       "close": "Sluiten",
-      "viewRunDetails": "Uitvoeringsdetails bekijken",
-      "backToEvents": "Terug naar gebeurtenissen"
+      "viewRunDetails": "Uitvoeringsdetails bekijken"
     },
     "table": {
       "schemaConflict": "catalogus ≠ indiening",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "loadMore": "Meer laden",
-      "backToList": "Terug naar dead-letter"
+      "loadMore": "Meer laden"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Terug naar workflows",
       "newWorkflow": "Nieuwe workflow",
       "saveDraft": "Concept opslaan",
-      "saving": "Opslaan...",
       "publish": "Publiceren",
       "publishing": "Publiceren...",
       "run": "Uitvoeren",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Herhaal elke (dagen)",
       "statusAgeNoActivity": "Alleen als er in die tijd geen activiteit is geweest (reacties of wijzigingen door personen)",
       "statusAgeSummary": "Wordt dagelijks om {{time}} ({{timezone}}) uitgevoerd voor elk ticket dat het ingestelde aantal dagen in de gekozen status staat",
-      "saving": "Opslaan...",
       "saveSettings": "Instellingen opslaan"
     },
     "stepPanel": {
@@ -1178,7 +1173,7 @@
           "description": "Itereren over items"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Fouten afhandelen"
         },
         "control.callWorkflow": {
@@ -1199,7 +1194,7 @@
             "description": "Itereren over items"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Fouten afhandelen"
           },
           "callWorkflow": {
@@ -1842,7 +1837,6 @@
   },
   "taskInbox": {
     "title": "Taken-inbox",
-    "backToList": "← Terug naar takenlijst",
     "tabs": {
       "pending": "In behandeling",
       "claimed": "Geclaimd",
@@ -1937,8 +1931,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Mijn taken",
-    "viewAll": "Alles bekijken",
-    "backToTasks": "← Terug naar taken"
+    "viewAll": "Alles bekijken"
   },
   "actionButton": {
     "processing": "Verwerken...",
@@ -2151,7 +2144,7 @@
     "askAi": {
       "ariaLabel": "Vraag AI om hulp bij transformaties",
       "title": "Vraag AI",
-      "shortcutHint": "Open Quick Ask voor transformatiehulp"
+      "shortcutHint": "Open Quick ask voor transformatiehulp"
     },
     "applySuggestions": "Suggesties toepassen ({{count}})",
     "applySuggestionTitle": "Suggestie toepassen: {{sourcePath}}",
@@ -2369,7 +2362,6 @@
     },
     "actions": {
       "replay": "Opnieuw afspelen",
-      "cancel": "Annuleren",
       "refresh": "Vernieuwen"
     },
     "status": {
@@ -2496,7 +2488,7 @@
       "action": "Actie: {{actionId}}",
       "ifCondition": "Als-voorwaarde",
       "forEach": "Voor elk",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Wachten op gebeurtenis",
       "waitForTime": "Wachten op tijd",
       "humanTask": "Handmatige taak",
@@ -2536,12 +2528,8 @@
     "lastRefreshed": "Laatst vernieuwd {{time}}",
     "navigation": {
       "backToRuns": "← Terug naar workflow-uitvoeringen",
-      "breadcrumbLabel": "Locatie van de uitvoering",
-      "workflows": "Workflows",
-      "runs": "Uitvoeringen",
       "currentRunOf": "Uitvoering van {{workflow}}",
-      "currentRun": "Uitvoering {{id}}",
-      "backToWorkflow": "Terug naar workflow"
+      "currentRun": "Uitvoering {{id}}"
     },
     "title": "Workflow-uitvoeringsstudio",
     "communityEdition": {
@@ -2567,8 +2555,6 @@
       "resume": "Hervatten",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
-      "saving": "Bezig met opslaan…",
-      "saveChanges": "Wijzigingen opslaan",
       "create": "Planning maken",
       "rowMenu": "Planningsacties voor {{name}}"
     },

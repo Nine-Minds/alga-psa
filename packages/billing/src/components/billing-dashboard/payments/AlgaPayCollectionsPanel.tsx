@@ -295,9 +295,9 @@ export function AlgaPayCollectionsPanel({
               <Table id="algapay-collections-table">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('payments.collections.columns.invoice', { defaultValue: 'Invoice & Client' })}</TableHead>
+                    <TableHead>{t('payments.collections.columns.invoice', { defaultValue: 'Invoice & client' })}</TableHead>
                     <TableHead>{t('payments.collections.columns.status', { defaultValue: 'Status' })}</TableHead>
-                    <TableHead>{t('payments.collections.columns.method', { defaultValue: 'Method & Ref' })}</TableHead>
+                    <TableHead>{t('payments.collections.columns.method', { defaultValue: 'Method & ref' })}</TableHead>
                     <TableHead>{t('payments.collections.columns.amount', { defaultValue: 'Amount' })}</TableHead>
                     <TableHead>{t('payments.collections.columns.fees', { defaultValue: 'Fees' })}</TableHead>
                     <TableHead>{t('payments.collections.columns.updated', { defaultValue: 'Timestamp' })}</TableHead>

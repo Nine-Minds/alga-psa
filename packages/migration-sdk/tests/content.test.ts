@@ -29,4 +29,14 @@ describe('semantic AMP content references', () => {
     const doc = { type: 'doc', content: [{ type: 'image', attrs: { src: uri } }, { type: 'text', text: 'guide', marks: [{ type: 'link', attrs: { href: uri } }] }] };
     expect(rewriteAmpContent(doc, () => '/target/file')).toMatchObject({ content: [{ attrs: { src: '/target/file' } }, { marks: [{ attrs: { href: '/target/file' } }] }] });
   });
+  it('rewrites the pictures of a document layout and nothing else in it', () => {
+    const image = { id: 'logo', type: 'image', src: { type: 'literal', value: uri }, alt: { type: 'literal', value: uri } };
+    const input = { kind: 'invoice-template-ast', version: 1, metadata: { description: uri }, layout: { id: 'root', type: 'document', children: [
+      { id: 'top', type: 'section', children: [image, { id: 'bound', type: 'image', src: { type: 'binding', bindingId: uri } }, { id: 'text', type: 'text', content: { type: 'literal', value: uri } }] }] } };
+    const output = JSON.parse(rewriteAmpContent(JSON.stringify(input), url => url === uri ? '/target/file' : url) as string);
+    expect(output.layout.children[0].children[0]).toEqual({ ...image, src: { type: 'literal', value: '/target/file' } });
+    expect(output.layout.children[0].children.slice(1)).toEqual(input.layout.children[0].children.slice(1));
+    expect(output.metadata.description).toBe(uri);
+    expect(rewriteAmpContent(input, url => url)).toBe(input);
+  });
 });

@@ -24,6 +24,6 @@ describe('AlgaDesk email channel mapping and health contract', () => {
     expect(providerCard).toContain('provider.status');
     expect(providerCard).toContain('provider.errorMessage');
     expect(providerCard).toContain('webhook_expires_at');
-    expect(providerCard).toContain('Last Sync');
+    expect(providerCard).toContain('Last sync');
   });
 });

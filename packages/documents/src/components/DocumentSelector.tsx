@@ -32,7 +32,7 @@ const isDocumentActionError = (value: unknown): value is ActionMessageError | Ac
 interface DocumentSelectorProps {
     id: string;
     entityId?: string;  // Optional - when not provided, documents are returned without creating associations
-    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
     onDocumentSelected?: (document: IDocument) => Promise<void>;
     onDocumentsSelected?: (documents?: IDocument[]) => Promise<void>;  // Now optionally receives selected documents
     singleSelect?: boolean;
@@ -73,7 +73,7 @@ export default function DocumentSelector({
     const [pageSize, setPageSize] = useState(12);
     const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
     const { t } = useTranslation('common');
-    const resolvedTitle = title ?? t('documents.selector.title', 'Select Documents');
+    const resolvedTitle = title ?? t('documents.selector.title', 'Select documents');
     const resolvedDescription = description;
 
     useEffect(() => {
@@ -241,7 +241,7 @@ export default function DocumentSelector({
               isOpen={isOpen}
               onClose={onClose}
               data-testid="document-selector-dialog"
-              title={t('documents.selector.configErrorTitle', 'Configuration Error')}
+              title={t('documents.selector.configErrorTitle', 'Configuration error')}
             >
                 <DialogContent>
                     <div className="p-4 text-red-500">
@@ -257,7 +257,7 @@ export default function DocumentSelector({
             {isSaving && (
                 <div className="flex justify-center mb-3">
                     <LoadingIndicator
-                        text={t('documents.selector.saving', 'Saving...')}
+                        text={t('actions.saving')}
                         spinnerProps={{ size: 'sm' }}
                     />
                 </div>
@@ -277,8 +277,8 @@ export default function DocumentSelector({
                     disabled={selectedDocuments.size === 0 || isSaving}
                 >
                     {singleSelect
-                        ? t('documents.selector.selectDocument', 'Select Document')
-                        : t('documents.selector.associateSelected', 'Associate Selected')}
+                        ? t('documents.selector.selectDocument', 'Select document')
+                        : t('documents.selector.associateSelected', 'Associate selected')}
                 </Button>
             </div>
         </>
@@ -294,7 +294,7 @@ export default function DocumentSelector({
             <DialogContent>
                 <ReflectionContainer
                     id={id}
-                    label={t('documents.selector.reflectionLabel', 'Document Selector')}
+                    label={t('documents.selector.reflectionLabel', 'Document selector')}
                 >
                     <div className="space-y-4">
                         {/* Description */}

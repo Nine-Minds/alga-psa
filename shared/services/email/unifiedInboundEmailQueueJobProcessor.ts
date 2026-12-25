@@ -1,4 +1,10 @@
+import { buildSenderAuthEvidenceFromParsedMime } from '../../lib/email/senderAuthVerification';
+import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { buildImapMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
+import type { DKIMVerifyOptions } from 'mailauth';
+import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
+import { nextTicketWaitMs } from './ownerReplyTicketWait';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
@@ -48,11 +54,13 @@ export class SourceMessageUnavailableError extends Error {
 }
 
 export interface UnifiedInboundEmailQueueProcessResult {
-  outcome: 'processed' | 'skipped';
+  /** `deferred`: nothing failed; run the same job again after `retryAfterMs`. */
+  outcome: 'processed' | 'skipped' | 'deferred';
   processedCount: number;
   dedupedCount: number;
   skippedCount: number;
   reason?: string;
+  retryAfterMs?: number;
 }
 
 const DEFAULT_IMAP_CONNECTION_TIMEOUT_MS = 10_000;
@@ -309,13 +317,17 @@ export async function fetchGoogleProviderConfig(job: UnifiedInboundEmailQueueJob
   return { provider, googleConfig, config };
 }
 
-function mapParsedMimeToEmailMessageDetails(params: {
+export function mapParsedMimeToEmailMessageDetails(params: {
   provider: 'microsoft' | 'imap';
   providerId: string;
   tenant: string;
   rawMimeBuffer: Buffer;
   parsed: any;
   fallbackMessageId: string;
+  /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
+  imapTrustedAuthservIds?: ReadonlyArray<string>;
+  /** IMAP only: X-GM-LABELS as fetched; absent on servers without the Gmail extension. */
+  gmailLabels?: Iterable<string> | null;
 }): EmailMessageDetails {
   const to = params.parsed.to?.value || [];
   const cc = params.parsed.cc?.value || [];
@@ -331,6 +343,14 @@ function mapParsedMimeToEmailMessageDetails(params: {
   });
 
   const resolved = resolveInboundHeaders(params.parsed);
+  // The only sender-auth input downstream is this ingestion-stamped evidence; the raw
+  // headers in `resolved.headers` are diagnostics and are never parsed for trust.
+  const senderAuth = buildSenderAuthEvidenceFromParsedMime({
+    provider: params.provider,
+    parsed: params.parsed,
+    fromEmail: resolved.from.email,
+    imapTrustedAuthservIds: params.imapTrustedAuthservIds,
+  });
   if (resolved.listRewrite) {
     console.info('[UnifiedInboundEmailQueueJobProcessor] Recovered original sender from list rewrite', {
       tenant: params.tenant,
@@ -383,6 +403,11 @@ function mapParsedMimeToEmailMessageDetails(params: {
       : [],
     ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
+    senderAuth,
+    mailboxOrigin: params.provider === 'imap'
+      ? buildImapMailboxOriginEvidence({ parsed: params.parsed, gmailLabels: params.gmailLabels })
+      : undefined,
+    // Diagnostics only: trust decisions use `senderAuth`, never these raw values.
     headers: resolved.headers,
   };
 }
@@ -394,6 +419,32 @@ function mapParsedMimeToEmailMessageDetails(params: {
  * auth-pause paths.
  */
 const CONSUMER_CONNECT_ERROR_PREFIX = 'Inbound message fetch failed: ';
+
+/**
+ * IMAP ingestion: map the parsed MIME, then add independent DKIM evidence over the raw bytes.
+ *
+ * Coverage decision: IMAP ONLY. IMAP is the one provider whose Authentication-Results is
+ * untrusted until an admin configures `trusted_authserv_ids`, so without this fallback every
+ * existing mailbox silently stops crediting routine contact replies. Gmail and Microsoft
+ * already have vetted provider-written results, so running DKIM there would add a DNS-bound
+ * cost to every message for no behavioural gain (and would change their behaviour, which is
+ * out of scope). The result is contact-only evidence (`senderAuth.contactDkim`); it never
+ * feeds internal-user attribution.
+ *
+ * DKIM runs only when the provider's own results do not already credit the contact, so a
+ * mailbox with trusted ids configured pays nothing. Any DNS failure or timeout means "not
+ * verified" and the message is processed normally.
+ */
+export async function mapImapMessageWithContactDkim(
+  params: Parameters<typeof mapParsedMimeToEmailMessageDetails>[0] & {
+    dkimResolver?: DKIMVerifyOptions['resolver'];
+    dkimTimeoutMs?: number;
+  }
+): Promise<EmailMessageDetails> {
+  const { dkimResolver, dkimTimeoutMs, ...mapParams } = params;
+  const details = mapParsedMimeToEmailMessageDetails(mapParams);
+  return withContactDkimEvidence(details, params.rawMimeBuffer, { resolver: dkimResolver, timeoutMs: dkimTimeoutMs });
+}
 
 function isTransientGraphConnectFailure(failure: { status?: number; code?: string; message?: string }): boolean {
   const status = Number(failure.status);
@@ -571,6 +622,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       'ep.tenant',
       'ep.mailbox',
       'ic.folder_filters',
+      'ic.trusted_authserv_ids',
       'ic.host',
       'ic.port',
       'ic.secure',
@@ -694,7 +746,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
             let matched: any | null = null;
             for await (const msg of client.fetch(
               `${pointerUid}:${pointerUid}`,
-              { uid: true, source: true },
+              { uid: true, source: true, labels: true },
               { uid: true }
             )) {
               if (Number(msg?.uid) === pointerUid && msg?.source) {
@@ -720,13 +772,15 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
           parseTimeoutMs,
           'imap_mime_parse'
         );
-        return mapParsedMimeToEmailMessageDetails({
+        return await mapImapMessageWithContactDkim({
           provider: 'imap',
           providerId: provider.id,
           tenant: provider.tenant,
           rawMimeBuffer,
           parsed,
           fallbackMessageId: `imap-uid-${pointerUid}`,
+          imapTrustedAuthservIds: normalizeTrustedAuthservIds(provider.trusted_authserv_ids),
+          gmailLabels: fetched.labels,
         });
       } finally {
         lock.release();
@@ -873,6 +927,25 @@ async function insertProcessingRecord(params: {
   }
 }
 
+/**
+ * A message put aside for its ticket keeps its record as the skip it ends as if no ticket comes, so
+ * losing the job loses nothing. True when that record is this job's own: look at the message again.
+ */
+async function hasOwnWaitingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<boolean> {
+  if (!params.job.ticketWaits) return false;
+  const db = await getAdminConnection();
+  const row = await tenantDb(db, params.job.tenantId).table('email_processed_messages')
+    .where({
+      message_id: params.externalIdentity,
+      provider_id: params.job.providerId,
+      processing_status: 'partial',
+      error_message: 'skipped:self_notification',
+    })
+    .whereRaw("metadata->>'queueJobId' = ?", [params.job.jobId])
+    .first('message_id');
+  return Boolean(row);
+}
+
 async function releaseProcessingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<void> {
   const db = await getAdminConnection();
   await tenantDb(db, params.job.tenantId).table('email_processed_messages')
@@ -934,6 +1007,7 @@ function buildProcessingMetadata(params: {
             subject: params.emailData.subject ?? null,
             relevantHeaders: extractRelevantInboundHeaders(params.emailData),
           },
+          ...(params.emailData.mailboxOrigin ? { mailboxOrigin: params.emailData.mailboxOrigin } : {}),
         }
       : {}),
     ...(params.diagnostics ?? {}),
@@ -1111,6 +1185,7 @@ export async function processUnifiedInboundEmailQueueJob(
 
   let processedCount = 0;
   let dedupedCount = 0;
+  let retryAfterMs: number | null = null;
   for (const emailData of payloads) {
     // The provider identity + MIME digest are the database idempotency key.
     // RFC Message-ID is retained solely as a legacy fallback when a provider
@@ -1119,12 +1194,12 @@ export async function processUnifiedInboundEmailQueueJob(
       provider: job.provider,
       messageId: asNonEmptyString(emailData.id) || `${job.jobId}:${processedCount}`,
     });
-    const inserted = await insertProcessingRecord({
+    const inserted = (await hasOwnWaitingRecord({ job, externalIdentity })) || (await insertProcessingRecord({
       job,
       externalIdentity,
       emailData,
       metadata: buildProcessingMetadata({ job, emailData }),
-    });
+    }));
     if (!inserted) {
       dedupedCount += 1;
       recordMessageOutcome({
@@ -1171,6 +1246,13 @@ export async function processUnifiedInboundEmailQueueJob(
         }),
       });
       processedCount += 1;
+      const ticketWaitMs = result.outcome === 'skipped' && result.ticketMayFollow
+        ? nextTicketWaitMs(job.ticketWaits ?? 0)
+        : null;
+      if (ticketWaitMs !== null) {
+        retryAfterMs = ticketWaitMs;
+        continue; // counted once, when the outcome is final
+      }
       // LEVERAGE: pattern inbound-message-outcome-metric — same shape in inboundEmailCoreProcessor.ts
       recordMessageOutcome({
         providerType: job.provider,
@@ -1209,6 +1291,10 @@ export async function processUnifiedInboundEmailQueueJob(
   if (payloads.length > 0) {
     await persistGoogleHistoryCursor(job);
     await recordSuccessfulProviderSync(job);
+  }
+
+  if (retryAfterMs !== null) {
+    return { outcome: 'deferred', retryAfterMs, processedCount, dedupedCount, skippedCount: 0, reason: 'waiting_for_ticket' };
   }
 
   return {

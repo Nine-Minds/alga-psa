@@ -31,28 +31,28 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
 }
 
 const EXPORT_FIELDS = [
-  { key: 'ticket_number', labelKey: 'fields.ticketNumber', fallback: 'Ticket Number' },
+  { key: 'ticket_number', labelKey: 'fields.ticketNumber', fallback: 'Ticket number' },
   { key: 'title', labelKey: 'fields.title', fallback: 'Title' },
   { key: 'status', labelKey: 'fields.status', fallback: 'Status' },
-  { key: 'is_closed', labelKey: 'fields.isClosed', fallback: 'Is Closed' },
+  { key: 'is_closed', labelKey: 'fields.isClosed', fallback: 'Is closed' },
   { key: 'priority', labelKey: 'fields.priority', fallback: 'Priority' },
   { key: 'board', labelKey: 'fields.board', fallback: 'Board' },
   { key: 'category', labelKey: 'fields.category', fallback: 'Category' },
   { key: 'subcategory', labelKey: 'fields.subcategory', fallback: 'Subcategory' },
   { key: 'client', labelKey: 'fields.client', fallback: 'Client' },
   { key: 'contact', labelKey: 'properties.contact', fallback: 'Contact' },
-  { key: 'assigned_to', labelKey: 'fields.assignedTo', fallback: 'Assigned To' },
-  { key: 'assigned_team', labelKey: 'fields.assignedTeam', fallback: 'Assigned Team' },
-  { key: 'entered_by', labelKey: 'fields.enteredBy', fallback: 'Entered By' },
-  { key: 'updated_by', labelKey: 'fields.updatedBy', fallback: 'Updated By' },
-  { key: 'closed_by', labelKey: 'fields.closedBy', fallback: 'Closed By' },
-  { key: 'entered_at', labelKey: 'fields.enteredAt', fallback: 'Entered At' },
-  { key: 'updated_at', labelKey: 'fields.updatedAt', fallback: 'Updated At' },
-  { key: 'latest_activity_at', labelKey: 'fields.lastActivity', fallback: 'Last Activity' },
-  { key: 'closed_at', labelKey: 'fields.closedAt', fallback: 'Closed At' },
-  { key: 'due_date', labelKey: 'fields.dueDate', fallback: 'Due Date' },
-  { key: 'response_state', labelKey: 'fields.responseState', fallback: 'Response State' },
-  { key: 'ticket_origin', labelKey: 'fields.ticketOrigin', fallback: 'Ticket Origin' },
+  { key: 'assigned_to', labelKey: 'fields.assignedTo', fallback: 'Assigned to' },
+  { key: 'assigned_team', labelKey: 'fields.assignedTeam', fallback: 'Assigned team' },
+  { key: 'entered_by', labelKey: 'fields.enteredBy', fallback: 'Entered by' },
+  { key: 'updated_by', labelKey: 'fields.updatedBy', fallback: 'Updated by' },
+  { key: 'closed_by', labelKey: 'fields.closedBy', fallback: 'Closed by' },
+  { key: 'entered_at', labelKey: 'fields.enteredAt', fallback: 'Entered at' },
+  { key: 'updated_at', labelKey: 'fields.updatedAt', fallback: 'Updated at' },
+  { key: 'latest_activity_at', labelKey: 'fields.lastActivity', fallback: 'Last activity' },
+  { key: 'closed_at', labelKey: 'fields.closedAt', fallback: 'Closed at' },
+  { key: 'due_date', labelKey: 'fields.dueDate', fallback: 'Due date' },
+  { key: 'response_state', labelKey: 'fields.responseState', fallback: 'Response state' },
+  { key: 'ticket_origin', labelKey: 'fields.ticketOrigin', fallback: 'Ticket origin' },
   { key: 'tags', labelKey: 'settings.display.columns.tags', fallback: 'Tags' },
 ];
 
@@ -164,7 +164,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             className="flex items-center gap-2"
           >
             <Download className="h-4 w-4" />
-            {t('export.confirm', 'Export {{count}} Ticket', { count: exportCount })}
+            {t('export.confirm', 'Export {{count}} ticket', { count: exportCount })}
           </Button>
         </div>
       );
@@ -188,7 +188,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('export.title', 'Export Tickets')}
+      title={t('export.title', 'Export tickets')}
       className="max-w-lg"
       footer={footer}
     >
@@ -280,7 +280,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
               <Check className="h-6 w-6 text-green-600" />
             </div>
-            <h3 className="text-lg font-medium mb-2">{t('export.completeTitle', 'Export Complete')}</h3>
+            <h3 className="text-lg font-medium mb-2">{t('export.completeTitle', 'Export complete')}</h3>
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {t('export.completeMessage', 'Successfully exported {{count}} ticket to CSV.', {
                 count: exportedCount,

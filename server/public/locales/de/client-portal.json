@@ -197,8 +197,7 @@
       "commentPlaceholder": "Teilen Sie Ihrem Anbieter mit, warum Sie ablehnen (optional)",
       "confirmAccept": "Ausrüstung annehmen",
       "confirmDecline": "Ausrüstung ablehnen",
-      "cancel": "Abbrechen",
-      "saving": "Wird gespeichert…"
+      "cancel": "Abbrechen"
     },
     "toast": {
       "accepted": "Danke, Sie haben diese Ausrüstung angenommen.",
@@ -837,8 +836,6 @@
       "internalPreferences": "Intern"
     },
     "actions": {
-      "save": "Änderungen speichern",
-      "cancel": "Abbrechen",
       "edit": "Profil bearbeiten",
       "uploadPhoto": "Foto hochladen",
       "removePhoto": "Foto entfernen"
@@ -1015,7 +1012,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Änderungen speichern",
       "failedToLoad": "Kontoinformationen konnten nicht geladen werden",
       "updateSuccess": "Unternehmenseinstellungen erfolgreich aktualisiert",
       "userAdded": "Benutzer erfolgreich hinzugefügt",
@@ -1216,7 +1212,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Angebotsentwurf {{count}}",
+      "draftQuote": "Angebotsentwurf {{quoteId}}",
       "empty": "Keine Angebote gefunden",
       "errors": {
         "loadFailed": "Angebote konnten nicht geladen werden"
@@ -1365,7 +1361,9 @@
       "settingsUpdate": "Sie haben keine Berechtigung, diese Einstellungen zu ändern.",
       "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment",
       "warrantyReport": "Zugriff verweigert: Der Bericht zum Garantieablauf ist für Ihr Konto nicht aktiviert",
-      "auditReport": "Zugriff verweigert: Der Bericht zu Standortinventuren ist für Ihr Konto nicht aktiviert"
+      "auditReport": "Zugriff verweigert: Der Bericht zu Standortinventuren ist für Ihr Konto nicht aktiviert",
+      "reports": "Keine Berechtigung zum Anzeigen von Kundenportal-Berichten",
+      "reportDisabled": "Dieser Bericht ist in Ihrem Portal nicht verfügbar"
     },
     "billing": {
       "quoteNotFound": "Angebot nicht gefunden oder Zugriff verweigert",
@@ -1452,7 +1450,6 @@
       "truncated": "Es werden {{count}} Geräte angezeigt, fehlende und unerwartete zuerst; die Zahlen oben umfassen die gesamte Inventur.",
       "noLocation": "Alle Standorte",
       "auditedOn": "Geprüft am {{date}}",
-      "backToList": "Zurück zu den Standortinventuren",
       "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
       "sectionEmpty": "Diese Liste ist leer.",
       "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",
@@ -1468,6 +1465,69 @@
         "result": "Ergebnis",
         "audited": "Geprüft am"
       }
+    },
+    "units": {
+      "hours": "{{value}} Std.",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} Min.",
+      "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "durationHours": "{{hours}} Std."
+    },
+    "range": {
+      "lastDays": "Letzte {{count}} Tage",
+      "from": "Von Datum",
+      "to": "Bis Datum",
+      "errors": {
+        "malformed": "Der benutzerdefinierte Zeitraum konnte nicht gelesen werden. Wählen Sie beide Daten erneut aus.",
+        "backwards": "Das Enddatum liegt vor dem Startdatum.",
+        "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
+        "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
+      }
+    },
+    "serviceSummary": {
+      "title": "Leistungsübersicht",
+      "period": "{{start}} bis {{end}}",
+      "sections": {
+        "tickets": "Supportanfragen",
+        "sla": "Service-Level",
+        "hours": "Stunden nach Leistung",
+        "buckets": "Vorausbezahlte Stunden",
+        "projects": "Projekte",
+        "csat": "Ihr Feedback"
+      },
+      "metrics": {
+        "opened": "Eröffnet",
+        "closed": "Geschlossen",
+        "openAtEnd": "Noch offen",
+        "responseRate": "Reaktion fristgerecht",
+        "resolutionRate": "Lösung fristgerecht",
+        "avgResponse": "Ø Reaktionszeit",
+        "avgResolution": "Ø Lösungszeit",
+        "totalHours": "Gesamtstunden",
+        "billableHours": "Abrechenbare Stunden",
+        "projectsOpen": "Offene Projekte",
+        "projectsCompleted": "Im Zeitraum abgeschlossene Projekte",
+        "csatPeriod": "Ø Bewertung",
+        "csatResponses": "Antworten",
+        "csatAllTime": "Durchschnitt insgesamt"
+      },
+      "bucketLine": "{{used}} von {{purchased}} verbraucht – {{remaining}} verbleibend",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "In diesem Zeitraum wurden keine Stunden erfasst.",
+        "noBuckets": "Sie haben keine vorausbezahlten Stundenkontingente.",
+        "noProjects": "Keine Projekte in diesem Zeitraum."
+      },
+      "omitted": "{{section}} ist in diesem Bericht nicht enthalten.",
+      "hours": {
+        "noService": "Sonstige Arbeiten"
+      },
+      "description": "Support, Service-Level, Stunden und Projekte für Ihr Konto.",
+      "noStatus": "Kein Status",
+      "rollover": "Übertragen: {{hours}}",
+      "completedInPeriod": "Im Zeitraum abgeschlossen",
+      "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
+      "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }
   }
 }

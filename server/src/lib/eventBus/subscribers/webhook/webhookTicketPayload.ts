@@ -4,8 +4,6 @@ import type { TaggedEntityType } from '@alga-psa/types';
 import TagMapping from '@alga-psa/tags/models/tagMapping';
 import type { TicketWebhookInternalEvent as TicketWebhookInternalEventType } from './webhookEventMap';
 
-const TICKET_WEBHOOK_CACHE_TTL_MS = 60_000;
-const TICKET_WEBHOOK_CACHE_MAX_ENTRIES = 256;
 const TICKET_TAGGED_ENTITY_TYPE: TaggedEntityType = 'ticket';
 
 type NormalizedWebhookChange = {
@@ -102,11 +100,27 @@ export type TicketWebhookPayload = {
   url: string;
   suppress_contact_notifications: boolean;
   suppress_internal_notifications: boolean;
+  /** Only on ticket.status_changed and ticket.reopened. */
   previous_status_id?: string | null;
   previous_status_name?: string | null;
   /** Only on ticket.response_state_changed. */
   previous_response_state?: string | null;
   new_response_state?: string | null;
+  /** Only on ticket.priority_changed. */
+  previous_priority_id?: string | null;
+  previous_priority_name?: string | null;
+  new_priority_id?: string | null;
+  new_priority_name?: string | null;
+  /** Only on ticket.unassigned. */
+  previous_assigned_to?: string | null;
+  previous_assigned_to_name?: string | null;
+  /** Only on ticket.sla_stage_breached. */
+  sla_policy_id?: string | null;
+  sla_policy_name?: string | null;
+  sla_stage?: string | null;
+  sla_target_at?: string | null;
+  sla_breached_at?: string | null;
+  sla_overdue_seconds?: number | null;
   changes?: Record<string, NormalizedWebhookChange>;
   comment?: TicketWebhookCommentPayload;
   /**
@@ -116,15 +130,9 @@ export type TicketWebhookPayload = {
   comments?: TicketWebhookCommentsEntry[];
 };
 
-type CachedTicketWebhookPayload = Omit<
+type TicketSnapshot = Omit<
   TicketWebhookPayload,
-  | 'changes'
-  | 'comment'
-  | 'suppress_contact_notifications'
-  | 'suppress_internal_notifications'
-  // response_state is mutated by comments/status changes in the same transaction
-  // as the event, so it is never cached; it is read fresh on every build.
-  | 'response_state'
+  'changes' | 'comment' | 'suppress_contact_notifications' | 'suppress_internal_notifications'
 >;
 
 type TicketWebhookRow = {
@@ -154,12 +162,8 @@ type TicketWebhookRow = {
   due_date: string | null;
   ticket_origin: string | null;
   source: string | null;
+  response_state: string | null;
 };
-
-const ticketWebhookCache = new Map<
-  string,
-  { value: CachedTicketWebhookPayload; expiresAt: number }
->();
 
 export type TicketWebhookSourceEvent = {
   eventType: TicketWebhookInternalEventType;
@@ -185,20 +189,17 @@ export async function buildTicketWebhookPayload(
     throw new Error('Ticket webhook payload requires payload.tenantId and payload.ticketId');
   }
 
-  const basePayload = await getCachedTicketWebhookPayload(knex, tenantId, ticketId);
   const payload: TicketWebhookPayload = {
-    ...basePayload,
-    response_state: await fetchCurrentResponseState(knex, tenantId, ticketId),
-    tags: [...basePayload.tags],
+    ...await readTicketAfterEvent(knex, internalEvent),
     suppress_contact_notifications: internalEvent.payload.suppressContactNotifications === true,
     suppress_internal_notifications: internalEvent.payload.suppressInternalNotifications === true,
   };
 
-  if (internalEvent.eventType === 'TICKET_STATUS_CHANGED') {
+  if (internalEvent.eventType === 'TICKET_STATUS_CHANGED' || internalEvent.eventType === 'TICKET_REOPENED') {
     const previousStatusId = resolvePreviousStatusId(internalEvent);
     if (previousStatusId) {
       payload.previous_status_id = previousStatusId;
-      payload.previous_status_name = await fetchStatusName(knex, tenantId, previousStatusId);
+      payload.previous_status_name = (await fetchStatus(knex, tenantId, previousStatusId))?.name ?? null;
     }
   }
 
@@ -214,12 +215,14 @@ export async function buildTicketWebhookPayload(
       newState?: unknown;
       newResponseState?: unknown;
     };
-    payload.previous_response_state = asResponseState(eventPayload.previousState ?? eventPayload.previousResponseState);
-    payload.new_response_state = asResponseState(eventPayload.newState ?? eventPayload.newResponseState);
+    payload.previous_response_state = asNonEmptyString(eventPayload.previousState ?? eventPayload.previousResponseState);
+    payload.new_response_state = asNonEmptyString(eventPayload.newState ?? eventPayload.newResponseState);
     // The event is authoritative for its own transition, even if a later
     // change has already moved the row on.
     payload.response_state = payload.new_response_state;
   }
+
+  Object.assign(payload, await buildTransitionFields(knex, tenantId, internalEvent));
 
   const comment = normalizeCommentPayload(internalEvent);
   if (comment) {
@@ -235,21 +238,54 @@ export async function buildTicketWebhookPayload(
   return payload;
 }
 
-function asResponseState(value: unknown): string | null {
+function asNonEmptyString(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
-async function fetchCurrentResponseState(
+/** What changed, for the events that name one specific transition. */
+async function buildTransitionFields(
   knex: Knex,
   tenantId: string,
-  ticketId: string
-): Promise<string | null> {
-  const row = await tenantDb(knex, tenantId)
-    .table('tickets')
-    .select('response_state')
-    .where({ ticket_id: ticketId })
-    .first();
-  return asResponseState(row?.response_state);
+  { eventType, payload }: TicketWebhookSourceEvent
+): Promise<Partial<TicketWebhookPayload>> {
+  switch (eventType) {
+    case 'TICKET_PRIORITY_CHANGED': {
+      const previousId = asNonEmptyString(payload.previousPriorityId);
+      const newId = asNonEmptyString(payload.newPriorityId);
+      const [previousName, newName] = await Promise.all([
+        fetchPriorityName(knex, tenantId, previousId),
+        fetchPriorityName(knex, tenantId, newId),
+      ]);
+      return {
+        previous_priority_id: previousId,
+        previous_priority_name: previousName,
+        new_priority_id: newId,
+        new_priority_name: newName,
+      };
+    }
+    case 'TICKET_UNASSIGNED': {
+      const previousAssignee = payload.previousAssigneeType === 'user'
+        ? asNonEmptyString(payload.previousAssigneeId)
+        : null;
+      return {
+        previous_assigned_to: previousAssignee,
+        previous_assigned_to_name: await fetchUserName(knex, tenantId, previousAssignee),
+      };
+    }
+    case 'TICKET_SLA_STAGE_BREACHED': {
+      const policyId = asNonEmptyString(payload.slaPolicyId);
+      return {
+        sla_policy_id: policyId,
+        sla_policy_name: await fetchSlaPolicyName(knex, tenantId, policyId),
+        sla_stage: asNonEmptyString(payload.stage),
+        sla_target_at: asNonEmptyString(payload.targetAt),
+        sla_breached_at: asNonEmptyString(payload.breachedAt),
+        sla_overdue_seconds: typeof payload.overdueBySeconds === 'number' ? payload.overdueBySeconds : null,
+      };
+    }
+    default:
+      return {};
+  }
 }
 
 async function fetchCommentAuthorFields(
@@ -272,45 +308,99 @@ async function fetchCommentAuthorFields(
   return row ? toCommentAuthorFields(row) : {};
 }
 
-export function clearTicketWebhookPayloadCache(): void {
-  ticketWebhookCache.clear();
+/** The ticket values an event itself states. */
+function statedTicketValues(
+  { eventType, payload }: TicketWebhookSourceEvent
+): Partial<TicketSnapshot> {
+  switch (eventType) {
+    case 'TICKET_PRIORITY_CHANGED': {
+      const priorityId = asNonEmptyString(payload.newPriorityId);
+      return priorityId ? { priority_id: priorityId } : {};
+    }
+    case 'TICKET_ASSIGNED': {
+      // The bus schema strips newAssigneeId when `userId`, the assignee on this event, is present.
+      const assigneeId = (payload.newAssigneeType === 'team' ? null : asNonEmptyString(payload.newAssigneeId))
+        ?? asNonEmptyString(payload.userId);
+      return assigneeId ? { assigned_to: assigneeId } : {};
+    }
+    case 'TICKET_UNASSIGNED':
+      return payload.newAssigneeId ? {} : { assigned_to: null };
+    case 'TICKET_STATUS_CHANGED': {
+      const statusId = asNonEmptyString(payload.newStatusId);
+      return statusId ? { status_id: statusId } : {};
+    }
+    case 'TICKET_CLOSED': {
+      const statusId = asNonEmptyString(normalizeChanges(payload.changes)?.status_id?.new);
+      return { is_closed: true, ...(statusId ? { status_id: statusId } : {}) };
+    }
+    case 'TICKET_REOPENED': {
+      const statusId = asNonEmptyString(payload.newStatusId);
+      return statusId ? { status_id: statusId, is_closed: false } : {};
+    }
+    default:
+      return {};
+  }
 }
 
-async function getCachedTicketWebhookPayload(
+/**
+ * Reads the row on every event. It can still disagree with the event: some
+ * paths publish TICKET_CLOSED and TICKET_REOPENED before their transaction
+ * commits, and a later change may already be in. The event then wins.
+ */
+async function readTicketAfterEvent(
   knex: Knex,
-  tenantId: string,
-  ticketId: string
-): Promise<CachedTicketWebhookPayload> {
-  const cacheKey = `${tenantId}:${ticketId}`;
-  const now = Date.now();
-  const cached = ticketWebhookCache.get(cacheKey);
+  event: TicketWebhookSourceEvent
+): Promise<TicketSnapshot> {
+  const { tenantId, ticketId } = event.payload;
+  const row = await fetchTicketSnapshot(knex, tenantId, ticketId);
+  const stated = statedTicketValues(event);
+  const agrees = (Object.keys(stated) as Array<keyof TicketSnapshot>)
+    .every((field) => row[field] === stated[field]);
+  if (agrees) return row;
 
-  if (cached && cached.expiresAt > now) {
-    return cached.value;
+  const value = { ...row, ...stated };
+  if (stated.priority_id) {
+    value.priority_name = await fetchPriorityName(knex, tenantId, stated.priority_id);
+  }
+  if (stated.assigned_to !== undefined) {
+    value.assigned_to_name = await fetchUserName(knex, tenantId, stated.assigned_to);
+  }
+  const status = stated.status_id ? await fetchStatus(knex, tenantId, stated.status_id) : undefined;
+  if (stated.status_id) {
+    value.status_name = status?.name ?? null;
   }
 
-  const value = await fetchTicketWebhookPayload(knex, tenantId, ticketId);
-  ticketWebhookCache.set(cacheKey, {
-    value,
-    expiresAt: now + TICKET_WEBHOOK_CACHE_TTL_MS,
-  });
-
-  if (ticketWebhookCache.size > TICKET_WEBHOOK_CACHE_MAX_ENTRIES) {
-    for (const [key, entry] of ticketWebhookCache) {
-      if (entry.expiresAt <= now) {
-        ticketWebhookCache.delete(key);
+  switch (event.eventType) {
+    case 'TICKET_CLOSED':
+      if (!row.is_closed) {
+        value.closed_at = asNonEmptyString(event.payload.closedAt) ?? resolveOccurredAt(event);
+        value.updated_at = laterOf(row.updated_at, value.closed_at);
       }
-    }
+      break;
+    case 'TICKET_REOPENED':
+      value.closed_at = null;
+      value.updated_at = laterOf(row.updated_at, asNonEmptyString(event.payload.reopenedAt));
+      break;
+    case 'TICKET_STATUS_CHANGED':
+      value.is_closed = status?.is_closed ?? row.is_closed;
+      value.closed_at = value.is_closed
+        ? row.closed_at ?? asNonEmptyString(event.payload.changedAt) ?? resolveOccurredAt(event)
+        : null;
+      break;
   }
-
   return value;
 }
 
-async function fetchTicketWebhookPayload(
+function laterOf(current: string | null, candidate: string | null): string | null {
+  if (!candidate) return current;
+  return !current || new Date(current) < new Date(candidate) ? candidate : current;
+}
+
+async function fetchTicketSnapshot(
   knex: Knex,
   tenantId: string,
   ticketId: string
-): Promise<CachedTicketWebhookPayload> {
+): Promise<TicketSnapshot> {
   const [ticket, tags] = await Promise.all([
     fetchTicketWebhookRow(knex, tenantId, ticketId),
     fetchTicketTags(knex, tenantId, ticketId),
@@ -349,6 +439,7 @@ async function fetchTicketWebhookPayload(
     source: ticket.source ?? null,
     tags,
     url: buildTicketUrl(ticket.ticket_id),
+    response_state: asNonEmptyString(ticket.response_state),
   };
 }
 
@@ -395,7 +486,8 @@ async function fetchTicketWebhookRow(
       't.closed_at',
       't.due_date',
       't.ticket_origin',
-      't.source'
+      't.source',
+      't.response_state'
     )
     .where({
       't.ticket_id': ticketId,
@@ -412,28 +504,64 @@ async function fetchTicketTags(
   return tags.map((tag) => tag.tag_text).filter(Boolean);
 }
 
-async function fetchStatusName(
+async function fetchStatus(
   knex: Knex,
   tenantId: string,
   statusId: string
-): Promise<string | null> {
-  const row = await tenantDb(knex, tenantId).table('statuses')
-    .select('name')
+): Promise<{ name: string | null; is_closed: boolean | null } | undefined> {
+  return tenantDb(knex, tenantId).table('statuses')
+    .select('name', 'is_closed')
     .where({
       status_id: statusId,
     })
-    .first<{ name: string | null }>();
+    .first<{ name: string | null; is_closed: boolean | null }>();
+}
 
-  return row?.name ?? null;
+async function fetchPriorityName(
+  knex: Knex,
+  tenantId: string,
+  priorityId: string | null
+): Promise<string | null> {
+  if (!priorityId) return null;
+  const row = await tenantDb(knex, tenantId).table('priorities')
+    .select('priority_name')
+    .where({ priority_id: priorityId })
+    .first<{ priority_name: string | null }>();
+
+  return row?.priority_name ?? null;
+}
+
+async function fetchUserName(
+  knex: Knex,
+  tenantId: string,
+  userId: string | null
+): Promise<string | null> {
+  if (!userId) return null;
+  const row = await tenantDb(knex, tenantId).table('users')
+    .select('first_name', 'last_name')
+    .where({ user_id: userId })
+    .first<{ first_name: string | null; last_name: string | null }>();
+
+  return `${row?.first_name ?? ''} ${row?.last_name ?? ''}`.trim() || null;
+}
+
+async function fetchSlaPolicyName(
+  knex: Knex,
+  tenantId: string,
+  slaPolicyId: string | null
+): Promise<string | null> {
+  if (!slaPolicyId) return null;
+  const row = await tenantDb(knex, tenantId).table('sla_policies')
+    .select('policy_name')
+    .where({ sla_policy_id: slaPolicyId })
+    .first<{ policy_name: string | null }>();
+
+  return row?.policy_name ?? null;
 }
 
 /**
  * Fetch the full comment thread for a ticket. Used by the webhook subscriber
  * when at least one matching webhook has the `comments` field selected.
- *
- * Lives outside the per-ticket payload cache because comments change on
- * every TICKET_COMMENT_ADDED — caching them inside the 60s base payload
- * would let stale threads slip out for a full minute after each new entry.
  */
 export async function fetchTicketCommentsForWebhook(
   knex: Knex,

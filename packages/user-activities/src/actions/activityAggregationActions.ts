@@ -929,7 +929,7 @@ export async function fetchProjectActivities(
         actualHours: task.actual_hours || undefined,
         wbsCode: task.wbs_code,
         actions: [
-          { id: 'view', label: 'View Details' },
+          { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
         ],
         tenant: task.tenant,
@@ -1133,7 +1133,7 @@ export async function fetchTicketActivities(
         estimatedHours: ticket.estimated_hours,
         isClosed: ticket.is_closed,
         actions: [
-          { id: 'view', label: 'View Details' },
+          { id: 'view', label: 'View details' },
           { id: 'edit', label: 'Edit' }
         ],
         tenant: ticket.tenant,
@@ -1503,8 +1503,8 @@ function mapNotificationActivity(notification: any): NotificationActivity {
     metadata: notification.metadata,
     category: notification.category,
     actions: [
-      { id: 'view', label: 'View Details' },
-      { id: 'mark-read', label: notification.is_read ? 'Mark Unread' : 'Mark Read' }
+      { id: 'view', label: 'View details' },
+      { id: 'mark-read', label: notification.is_read ? 'Mark unread' : 'Mark read' }
     ],
     tenant: notification.tenant,
     createdAt: toIsoString(notification.created_at),
@@ -1690,7 +1690,7 @@ export async function fetchOpportunityActivities(
         workItemId: row.step_id,
         workItemType: 'opportunity_step',
         link,
-        actions: [{ id: 'view', label: 'Open Opportunity' }],
+        actions: [{ id: 'view', label: 'Open opportunity' }],
         isClosed: false,
         tenant,
         createdAt: new Date(row.created_at).toISOString(),

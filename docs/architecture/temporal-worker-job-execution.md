@@ -239,8 +239,8 @@ publication/recovery and quote finalization/notifications.
 
 The activity heartbeats every 30 seconds, has a two-minute heartbeat timeout,
 four hours per attempt and three attempts. Its Temporal-only
-`workflowExecutionTimeoutMs` budget is 13 hours; the shared `timeoutMs` stays
-at one hour so Community pg-boss expiry is unchanged.
+`workflowExecutionTimeoutMs` budget is 13 hours; the shared `timeoutMs`, which
+is the Community pg-boss expiry, is four hours.
 Activity cancellation or a lost database session interrupts the dedicated lock
 session, leaving the migration applying for retry. Each committed target write
 and identity ledger entry shares a transaction; redelivery skips those records.

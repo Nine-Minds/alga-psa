@@ -206,7 +206,6 @@
   },
   "status": {
     "loading": "Läser in…",
-    "saving": "Sparar…",
     "processing": "Bearbetar…",
     "success": "Lyckades",
     "error": "Fel",
@@ -915,7 +914,6 @@
       "searchPlaceholder": "Sök dokument…",
       "foldersLabel": "Mappar",
       "folderHint": "i mappen ”{{folder}}”",
-      "saving": "Sparar…",
       "selectDocument": "Välj dokument",
       "associateSelected": "Koppla markerade",
       "errors": {
@@ -1043,9 +1041,7 @@
       "edit": "Redigera",
       "upload": "Ladda upp",
       "closePreview": "Stäng förhandsgranskning",
-      "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…"
+      "cancel": "Avbryt"
     },
     "viewMode": {
       "grid": "Rutnät",
@@ -1056,6 +1052,12 @@
       "message": "Vill du avbryta? Alla osparade ändringar går förlorade.",
       "confirm": "Kasta ändringar",
       "cancel": "Fortsätt redigera"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "deleteMessage": "Vill du ta bort ”{{name}}”? Åtgärden går inte att ångra. Offerter som redan använder bilden fortsätter att visa den.",
+      "use": "Använd som produktbild",
+      "setFailed": "Det gick inte att ange produktbilden"
     }
   },
   "surveys": {
@@ -1128,7 +1130,6 @@
         },
         "actions": {
           "create": "Skapa mall",
-          "save": "Spara ändringar",
           "delete": "Radera mall"
         }
       },
@@ -1190,7 +1191,6 @@
         },
         "actions": {
           "create": "Skapa utlösare",
-          "save": "Spara ändringar",
           "delete": "Radera utlösare"
         },
         "triggerTypes": {
@@ -1361,7 +1361,6 @@
     "loading": "Läser in…",
     "uploading": "Laddar upp…",
     "error": "Ett fel uppstod",
-    "save": "Spara",
     "cancel": "Avbryt",
     "delete": "Radera",
     "edit": "Redigera",
@@ -1399,8 +1398,7 @@
     "deleteCommentConfirmation": "Vill du radera den här kommentaren? Åtgärden går inte att ångra.",
     "update": "Uppdatera",
     "create": "Skapa",
-    "replyComment": "Svara på kommentar",
-    "saving": "Sparar…"
+    "replyComment": "Svara på kommentar"
   },
   "sessionManagement": {
     "title": "Aktiva sessioner",
@@ -1955,13 +1953,16 @@
   },
   "callLink": {
     "teamsCall": "Ring i Microsoft Teams",
+    "zoomPhoneCall": "Ring via Zoom Phone",
     "threecxCall": "Ring via 3CX",
     "threecxDialing": "Ringer från din 3CX-anknytning",
     "threecxFailed": "Det gick inte att ringa samtalet via telefonväxeln",
     "yeastarCall": "Ring via Yeastar",
     "yeastarDialing": "Ringer från din Yeastar-anknytning",
     "yeastarFailed": "Det gick inte att ringa samtalet via telefonväxeln",
-    "callMenu": "Ring det här numret"
+    "callMenu": "Ring det här numret",
+    "notFiled": "Samtalet läggs inte till i ärendet",
+    "notFiledOtherClient": "Numret tillhör en annan kund."
   },
   "unsavedChangesGuard": {
     "title": "Förkasta osparade ändringar?",
@@ -2006,7 +2007,6 @@
       "setDefault": "Ange som min standardvy",
       "clearDefault": "Rensa min standardvy",
       "copyLink": "Kopiera länk",
-      "saveChanges": "Spara ändringar",
       "saveChangesTo": "Spara ändringar i ”{{name}}”",
       "saveAsNew": "Spara som ny vy…",
       "discardChanges": "Kasta ändringar"
@@ -2019,7 +2019,17 @@
       "visibilityLabel": "Vem kan se vyn",
       "privateHint": "Bara du kan se den här vyn.",
       "sharedHint": "Alla som kan öppna den här listan kan se och använda vyn.",
-      "sharedDisabledHint": "Du har inte behörighet att dela vyer."
+      "sharedDisabledHint": "Du har inte behörighet att dela vyer.",
+      "keepsTitle": "Den här vyn behåller",
+      "keeps": {
+        "filters": "Filter",
+        "sort": "Sorteringsordning",
+        "pageSize": "Sidstorlek",
+        "columnWidths": "Kolumnbredder",
+        "columns": "Kolumner som visas och deras ordning",
+        "density": "Radtäthet"
+      },
+      "searchNotSaved": "Din sökning ”{{search}}” sparas inte. Vyer behåller aldrig söktext; använd ett filter för att behålla urvalet."
     },
     "deleteDialog": {
       "title": "Radera vy",
@@ -2049,7 +2059,8 @@
       "deleteFailed": "Det gick inte att radera vyn.",
       "defaultFailed": "Det gick inte att ändra din standardvy.",
       "copyFailed": "Det gick inte att kopiera länken."
-    }
+    },
+    "searchNotSavedNote": "Vyer behåller inte din söktext."
   },
   "emailPreferences": {
     "loading": "Läser in e-postinställningar…",
@@ -2359,5 +2370,124 @@
       "enter": "Fokusläge",
       "exit": "Avsluta fokusläge"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "Det gick inte att importera raden på grund av ett oväntat fel.",
+    "rowNotPermitted": "Du har inte behörighet att importera den här raden.",
+    "rowNotProcessed": "Inte importerad: importen avslutades före den här raden.",
+    "tagsNotPermitted": "Du har inte behörighet att ändra de här taggarna. Raden importerades inte.",
+    "tagsNotSaved": "Det gick inte att spara taggarna.",
+    "startFailed": "Det gick inte att starta importen. Försök igen.",
+    "stopFailed": "Importen kunde inte stoppas. Försök igen.",
+    "statusUnavailable": "Det gick inte att läsa in förloppet. Själva importen påverkas inte.",
+    "resultsUnavailable": "Det gick inte att läsa in resultaten. Försök igen.",
+    "uploading": "Laddar upp filen...",
+    "uploadingHint": "Håll den här sidan öppen tills filen har laddats upp.",
+    "preparing": "Läser filen...",
+    "queued": "Väntar på att starta: {{total}} rader",
+    "running": "Importerar: {{done}} av {{total}} rader",
+    "stopping": "Stoppar...",
+    "backgroundHint": "Du kan stänga fönstret eller lämna sidan. Importen fortsätter, och när du öppnar fönstret igen visas förloppet.",
+    "stop": "Stoppa importen",
+    "completed": "Importen är klar",
+    "completedWithErrors": "Importen slutfördes med fel",
+    "cancelled": "Importen stoppades",
+    "failed": "Importen kunde inte slutföras",
+    "summary": "{{created}} skapade, {{updated}} uppdaterade, {{skipped}} fanns redan, {{failed}} misslyckades",
+    "notProcessed": "Rader som inte bearbetades: {{rows}}",
+    "skippedHint": "Poster som redan finns ändrades inte. Om du vill ändra dem importerar du filen igen med uppdatering av befintliga poster aktiverad.",
+    "resultsExpired": "Radinformationen för den här importen sparas inte längre.",
+    "another": "Importera en annan fil",
+    "showPrevious": "Visa resultatet av den senaste importen",
+    "onlyProblems": "Visa endast rader som behöver åtgärdas",
+    "noRows": "Inga rader att visa.",
+    "failure": {
+      "requester_unavailable": "Användaren som startade importen är inte längre aktiv.",
+      "permission_denied": "Användaren som startade importen har inte längre behörighet att importera de här posterna.",
+      "interrupted": "Importen avbröts för många gånger. Importera de återstående raderna igen.",
+      "unsupported": "Den här typen av import stöds inte.",
+      "file_unreadable": "Filen kunde inte läsas.",
+      "too_many_rows": "En fil får innehålla högst 100 000 rader.",
+      "row_too_large": "En rad i filen är för stor för att importeras."
+    },
+    "errors": {
+      "permission": "Du har inte behörighet att importera de här posterna.",
+      "not_found": "Den här importen finns inte längre.",
+      "already_running": "En annan import av samma typ pågår fortfarande. Vänta tills den är klar.",
+      "file_too_large": "Den här filen är för stor för att importeras. Dela upp den i mindre filer."
+    },
+    "table": {
+      "row": "Rad",
+      "status": "Status",
+      "imported": "Importerad",
+      "notImported": "Inte importerad",
+      "message": "Meddelande"
+    }
+  },
+  "backTo": {
+    "previous": "Tillbaka",
+    "tickets": "Tillbaka till ärenden",
+    "cannedResponses": "Tillbaka till färdiga svar",
+    "ticketTemplates": "Tillbaka till ärendemallar",
+    "recurringTickets": "Tillbaka till återkommande ärenden",
+    "customerTickets": "Tillbaka till kundärenden",
+    "boards": "Tillbaka till tavlor",
+    "clients": "Tillbaka till kunder",
+    "contacts": "Tillbaka till kontakter",
+    "assets": "Tillbaka till tillgångar",
+    "siteAudits": "Tillbaka till inventeringar på plats",
+    "licenses": "Tillbaka till licenser",
+    "projects": "Tillbaka till projekt",
+    "project": "Tillbaka till projektet",
+    "sharedTasks": "Tillbaka till delade uppgifter",
+    "projectTemplates": "Tillbaka till projektmallar",
+    "contracts": "Tillbaka till avtal",
+    "contractTemplates": "Tillbaka till avtalsmallar",
+    "contractLinePresets": "Tillbaka till förinställningar för avtalsrader",
+    "invoiceLayouts": "Tillbaka till fakturalayouter",
+    "quoteLayouts": "Tillbaka till offertlayouter",
+    "salesOrderLayouts": "Tillbaka till försäljningsorderlayouter",
+    "packingSlipLayouts": "Tillbaka till följesedelslayouter",
+    "pickListLayouts": "Tillbaka till plocklistelayouter",
+    "workTagLayouts": "Tillbaka till arbetsetikettlayouter",
+    "rmaReturnSlipLayouts": "Tillbaka till RMA-returföljelayouter",
+    "packingManifestLayouts": "Tillbaka till packlistelayouter",
+    "documentLayouts": "Tillbaka till dokumentlayouter",
+    "quotes": "Tillbaka till offerter",
+    "portalQuotes": "Tillbaka till offerter",
+    "quoteTemplates": "Tillbaka till offertmallar",
+    "quoteApprovals": "Tillbaka till offertgodkännanden",
+    "taxRates": "Tillbaka till skattesatser",
+    "quickBooksSettings": "Tillbaka till QuickBooks-inställningar",
+    "serviceRequests": "Tillbaka till tjänsteförfrågningar",
+    "myRequests": "Tillbaka till mina förfrågningar",
+    "knowledgeBase": "Tillbaka till kunskapsbasen",
+    "articles": "Tillbaka till artiklar",
+    "appointments": "Tillbaka till bokningar",
+    "appointmentRequests": "Tillbaka till bokningsförfrågningar",
+    "timeEntry": "Tillbaka till tidregistrering",
+    "opportunities": "Tillbaka till affärsmöjligheter",
+    "opportunity": "Tillbaka till affärsmöjligheten",
+    "notification": "Tillbaka till aviseringen",
+    "dashboard": "Tillbaka till översikten",
+    "integrations": "Tillbaka till integrationer",
+    "rmmIntegrations": "Tillbaka till RMM-integrationer",
+    "emailSettings": "Tillbaka till e-postinställningar",
+    "extensions": "Tillbaka till tillägg",
+    "extension": "Tillbaka till tillägget",
+    "credentials": "Tillbaka till lösenord",
+    "authorizationBundles": "Tillbaka till behörighetspaket",
+    "slaPolicies": "Tillbaka till SLA-policyer",
+    "webhooks": "Tillbaka till webhookar",
+    "inboundWebhooks": "Tillbaka till inkommande webhookar",
+    "migrations": "Tillbaka till migreringar",
+    "exports": "Tillbaka till exporter",
+    "coManaged": "Tillbaka till samförvaltad IT",
+    "archives": "Tillbaka till arkiv",
+    "workflows": "Tillbaka till arbetsflöden",
+    "workflow": "Tillbaka till arbetsflödet",
+    "workflowEvents": "Tillbaka till händelser",
+    "deadLetter": "Tillbaka till dead letters",
+    "tasks": "Tillbaka till uppgifter"
   }
 }

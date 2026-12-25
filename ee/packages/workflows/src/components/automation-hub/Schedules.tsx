@@ -330,7 +330,7 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger Type' }),
+      title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger type' }),
       dataIndex: 'trigger_type',
       render: (_value, record) => (
         <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
@@ -348,7 +348,7 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.nextFire', { defaultValue: 'Next Fire / Run At' }),
+      title: t('schedules.table.columns.nextFire', { defaultValue: 'Next fire / run at' }),
       dataIndex: 'next_fire_at',
       render: (_value, record) => (
         <div className="flex flex-col gap-1 text-sm text-[rgb(var(--color-text-700))]">
@@ -367,7 +367,7 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.lastFire', { defaultValue: 'Last Fire' }),
+      title: t('schedules.table.columns.lastFire', { defaultValue: 'Last fire' }),
       dataIndex: 'last_fire_at',
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -383,7 +383,7 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.lastError', { defaultValue: 'Last Error' }),
+      title: t('schedules.table.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'last_error',
       render: (_value, record) => (
         <div className="max-w-[280px] text-sm text-[rgb(var(--color-text-600))]">
@@ -509,7 +509,7 @@ export default function Schedules({
     return (
       <ReflectionContainer
         id="workflow-schedules-loading"
-        label={t('schedules.states.loadingReflection', { defaultValue: 'Workflow Schedules Loading' })}
+        label={t('schedules.states.loadingReflection', { defaultValue: 'Workflow schedules loading' })}
       >
         <div className="py-8 text-sm text-[rgb(var(--color-text-500))]">
           {t('schedules.states.loading', { defaultValue: 'Loading schedules…' })}
@@ -521,7 +521,7 @@ export default function Schedules({
   return (
     <ReflectionContainer
       id="workflow-schedules"
-      label={t('schedules.heading.reflectionLabel', { defaultValue: 'Workflow Schedules' })}
+      label={t('schedules.heading.reflectionLabel', { defaultValue: 'Workflow schedules' })}
       className="h-full min-h-0"
     >
       <div className="flex h-full min-h-0 flex-col">
@@ -538,7 +538,7 @@ export default function Schedules({
           </div>
           <Button id="create-schedule-btn" onClick={openCreateDialog}>
             <Plus className="mr-2 h-4 w-4" />
-            {t('schedules.actions.new', { defaultValue: 'New Schedule' })}
+            {t('schedules.actions.new', { defaultValue: 'New schedule' })}
           </Button>
         </div>
 

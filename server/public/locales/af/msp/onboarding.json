@@ -9,8 +9,6 @@
       "invite": "Nooi uit",
       "next": "Volgende",
       "retry": "Probeer weer",
-      "save": "Stoor",
-      "saving": "Stoor tans...",
       "skip": "Slaan oor",
       "submit": "Dien in"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Voltooi opstelling",
-      "saving": "Stoor tans...",
       "completing": "Voltooi tans..."
     },
     "shell": {
@@ -442,8 +439,6 @@
       "createdBadge": "Geskep",
       "invitedBadge": "Uitgenooi",
       "actions": {
-        "saving": "Stoor tans...",
-        "save": "Stoor",
         "sending": "Stuur tans...",
         "sendInvite": "Stuur uitnodiging"
       }

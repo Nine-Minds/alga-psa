@@ -14,6 +14,7 @@ import type {
   EmailIngressSkipReason,
 } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { stageReadyInboundSource } from '@alga-psa/shared/services/email/inboundEmailProducer';
+import { buildImapMailboxOriginEvidence } from '@alga-psa/shared/lib/email/mailboxOrigin';
 import {
   recordInboundSourceAccessSuccess,
   recordInboundSourceAuthFailure,
@@ -873,7 +874,7 @@ class ImapFolderListener {
         // fallback to fetch range
       }
 
-      for await (const message of client.fetch(uids, { uid: true, source: true }, { uid: true })) {
+      for await (const message of client.fetch(uids, { uid: true, source: true, labels: true }, { uid: true })) {
         if (!message?.source) continue;
         if (message.uid && message.uid < startUid) continue;
         if (message.uid && message.uid > maxUid) {
@@ -907,6 +908,7 @@ class ImapFolderListener {
             uidValidity,
             uid: message.uid,
             providerMessageId: emailData.id,
+            extra: { mailboxOrigin: buildImapMailboxOriginEvidence({ parsed, gmailLabels: message.labels }) },
           },
           rawMime: rawMimeBuffer,
         });

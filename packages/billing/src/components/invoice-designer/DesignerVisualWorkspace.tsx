@@ -380,7 +380,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           {previewState.sourceKind === 'sample' ? (
             <div className="space-y-1">
               <label htmlFor="preview-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample Scenario' })}
+                {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample scenario' })}
               </label>
               <div className="w-fit">
                 <CustomSelect
@@ -418,7 +418,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                 searchPlaceholder={t('designer.workspace.preview.searchInvoicesHint', { defaultValue: 'Search by number or client...' })}
                 emptyMessage={t('designer.workspace.preview.noInvoicesFound', { defaultValue: 'No invoices found.' })}
                 dropdownMode="overlay"
-                label={t('designer.workspace.preview.selectInvoice', { defaultValue: 'Select Invoice' })}
+                label={t('designer.workspace.preview.selectInvoice', { defaultValue: 'Select invoice' })}
               />
             </div>
           )}

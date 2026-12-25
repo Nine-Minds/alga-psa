@@ -1061,7 +1061,7 @@ export function BentoHero({
         {hasUnsavedChanges ? (
           <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-3">
             <AlertDescription>
-              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -1353,8 +1353,8 @@ export function BentoHero({
             >
               <span className="font-bold">
                 {isSaving
-                  ? t('info.saving', 'Saving...')
-                  : `${t('info.saveChanges', 'Save Changes')} *`}
+                  ? t('common:actions.saving')
+                  : `${t('common:actions.saveChanges')} *`}
               </span>
               {!isSaving ? <Save className="ml-2 h-4 w-4" /> : null}
             </Button>
@@ -1371,9 +1371,9 @@ export function BentoHero({
         isOpen={showCancelConfirm}
         onClose={() => setShowCancelConfirm(false)}
         onConfirm={resetPendingChanges}
-        title={t('info.discardChangesTitle', 'Discard Changes')}
-        message={t('info.discardChangesMessage', 'Are you sure you want to discard your unsaved changes?')}
-        confirmLabel={t('info.discardChanges', 'Discard Changes')}
+        title={t('info.discardChangesTitle', 'Discard changes')}
+        message={t('info.discardChangesMessage', 'You have unsaved changes. Are you sure you want to discard them?')}
+        confirmLabel={t('info.discardChanges', 'Discard changes')}
         cancelLabel={t('actions.cancel', 'Cancel')}
       />
       <ConfirmationDialog
@@ -1382,11 +1382,11 @@ export function BentoHero({
         onClose={() => descriptionUploadSession.setShowDraftCancelDialog(false)}
         onConfirm={descriptionUploadSession.deleteTrackedDraftClipboardImages}
         onCancel={descriptionUploadSession.keepDraftClipboardImages}
-        title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+        title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
         message={t('info.clipboardDraftMessage', 'This description includes pasted images that were already uploaded as ticket documents. Keep them, or delete them permanently?')}
-        confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-        thirdButtonLabel={t('conversation.keepUploadedImages', 'Keep Images')}
-        cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+        confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+        thirdButtonLabel={t('conversation.keepUploadedImages', 'Keep images')}
+        cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
         isConfirming={descriptionUploadSession.isDeletingDraftImages}
       />
     </BentoTile>

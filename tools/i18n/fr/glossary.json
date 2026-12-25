@@ -2081,6 +2081,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "{{name}} (standard)",
       "true",
       "A4",
       "minutes",
@@ -2099,6 +2101,7 @@
       "1 contact",
       "Conversation",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "Datto RMM",
@@ -2264,6 +2267,7 @@
       "Xero CSV",
       "XML",
       "ZIP",
+      "Zoom Phone",
       "| null",
       "×",
       "—",
@@ -2304,7 +2308,12 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "Segment",
-      "Action1"
+      "Action1",
+      "Salesbuildr",
+      "SHA-256",
+      "Formats",
+      "{{value}} h",
+      "Satisfaction"
     ],
     "caseInsensitive": [
       "api",
@@ -2511,7 +2520,7 @@
       "^\\(Client\\)$",
       "^\\(?Standard\\)?$",
       "^1 service$",
-      "^Phase / Section$",
+      "^Phase / section$",
       "^Client \\*$",
       "^• (?:VPN|Wi-Fi)$"
     ],

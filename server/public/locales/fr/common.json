@@ -117,7 +117,7 @@
     "duplicate": "Dupliquer",
     "openMenu": "Ouvrir le menu",
     "confirmDeletion": "Confirmer la suppression",
-    "saving": "Enregistrement...",
+    "saving": "Enregistrement…",
     "print": "Imprimer",
     "printSelected_one": "Imprimer la sélection ({{count}})",
     "printSelected_other": "Imprimer la sélection ({{count}})",
@@ -148,7 +148,6 @@
   },
   "status": {
     "loading": "Chargement...",
-    "saving": "Enregistrement...",
     "success": "Succès",
     "error": "Erreur",
     "warning": "Avertissement",
@@ -273,7 +272,7 @@
       "cleared": "Préférence de langue réinitialisée. Langue par défaut utilisée...",
       "updating": "Mise à jour de la préférence de langue...",
       "notSet": "Non défini",
-      "notSetWithSource": "Non défini (Paramètre par défaut du {{source}} : {{languageName}} - {{locale}})",
+      "notSetWithSource": "Non défini (paramètre par défaut du {{source}} : {{languageName}} - {{locale}})",
       "source": {
         "client": "paramètre par défaut de l'entreprise",
         "tenant": "paramètre par défaut du locataire",
@@ -359,7 +358,7 @@
         "addressLine3": "Adresse (ligne 3)",
         "city": "Ville",
         "cityHelper": "Nom de la ville (obligatoire)",
-        "stateProvince": "État/Province",
+        "stateProvince": "État/province",
         "stateProvinceHelper": "Nom de l'état ou de la province",
         "postalCode": "Code postal",
         "postalCodeHelper": "Code postal ou ZIP",
@@ -738,7 +737,6 @@
       "searchPlaceholder": "Rechercher des documents...",
       "foldersLabel": "Dossiers",
       "folderHint": "dans le dossier \"{{folder}}\"",
-      "saving": "Enregistrement...",
       "selectDocument": "Sélectionner un document",
       "associateSelected": "Associer la sélection",
       "errors": {
@@ -866,9 +864,7 @@
       "edit": "Modifier",
       "upload": "Téléverser",
       "closePreview": "Fermer l’aperçu",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement..."
+      "cancel": "Annuler"
     },
     "viewMode": {
       "grid": "Grille",
@@ -879,6 +875,12 @@
       "message": "Voulez-vous vraiment annuler ? Les modifications non enregistrées seront perdues.",
       "confirm": "Abandonner les modifications",
       "cancel": "Continuer la modification"
+    },
+    "productImage": {
+      "current": "Image du produit",
+      "deleteMessage": "Voulez-vous vraiment supprimer \"{{name}}\" ? Cette action est irréversible. Les devis qui utilisent déjà cette image continueront de l’afficher.",
+      "use": "Utiliser comme image du produit",
+      "setFailed": "Impossible de définir l’image du produit"
     }
   },
   "fields": {
@@ -988,7 +990,7 @@
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Reçu via le Portail Client",
+      "clientPortal": "Reçu via le portail client",
       "inboundEmail": "Reçu via e-mail"
     },
     "origin": {
@@ -1070,7 +1072,6 @@
         },
         "actions": {
           "create": "Créer le modèle",
-          "save": "Enregistrer",
           "delete": "Supprimer le modèle"
         }
       },
@@ -1132,7 +1133,6 @@
         },
         "actions": {
           "create": "Créer le déclencheur",
-          "save": "Enregistrer",
           "delete": "Supprimer le déclencheur"
         },
         "triggerTypes": {
@@ -1380,7 +1380,6 @@
     "inactive": "Inactif",
     "loading": "Chargement...",
     "error": "Une erreur est survenue",
-    "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",
     "edit": "Modifier",
@@ -1419,8 +1418,7 @@
     "deleteCommentConfirmation": "Êtes-vous sûr de vouloir supprimer ce commentaire ? Cette action est irréversible.",
     "update": "Mettre à jour",
     "create": "Créer",
-    "replyComment": "Répondre au commentaire",
-    "saving": "Enregistrement..."
+    "replyComment": "Répondre au commentaire"
   },
   "enums": {
     "locale": {
@@ -1955,13 +1953,16 @@
   },
   "callLink": {
     "teamsCall": "Appeler dans Microsoft Teams",
+    "zoomPhoneCall": "Appeler via Zoom Phone",
     "threecxCall": "Appeler via 3CX",
     "threecxDialing": "Numérotation depuis votre extension 3CX",
     "threecxFailed": "Le PBX n'a pas pu passer l'appel",
     "yeastarCall": "Appeler via Yeastar",
     "yeastarDialing": "Numérotation depuis votre extension Yeastar",
     "yeastarFailed": "Le PBX n'a pas pu passer l'appel",
-    "callMenu": "Appeler ce numéro"
+    "callMenu": "Appeler ce numéro",
+    "notFiled": "Cet appel ne sera pas ajouté au ticket",
+    "notFiledOtherClient": "Le numéro appartient à un autre client."
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",
@@ -2017,7 +2018,6 @@
       "setDefault": "Définir comme ma vue par défaut",
       "clearDefault": "Retirer ma vue par défaut",
       "copyLink": "Copier le lien",
-      "saveChanges": "Enregistrer les modifications",
       "saveChangesTo": "Enregistrer les modifications dans « {{name}} »",
       "saveAsNew": "Enregistrer comme nouvelle vue…",
       "discardChanges": "Annuler les modifications"
@@ -2030,7 +2030,17 @@
       "visibilityLabel": "Qui peut la voir",
       "privateHint": "Vous seul pouvez voir cette vue.",
       "sharedHint": "Toutes les personnes qui peuvent ouvrir cette liste peuvent la voir et l’appliquer.",
-      "sharedDisabledHint": "Vous n’avez pas l’autorisation de partager des vues."
+      "sharedDisabledHint": "Vous n’avez pas l’autorisation de partager des vues.",
+      "keepsTitle": "Cette vue conserve",
+      "keeps": {
+        "filters": "Filtres",
+        "sort": "Ordre de tri",
+        "pageSize": "Taille de page",
+        "columnWidths": "Largeurs de colonnes",
+        "columns": "Colonnes affichées et leur ordre",
+        "density": "Densité des lignes"
+      },
+      "searchNotSaved": "Votre recherche « {{search}} » n’est pas enregistrée. Les vues ne conservent jamais le texte de recherche ; utilisez un filtre pour garder cette sélection."
     },
     "deleteDialog": {
       "title": "Supprimer la vue",
@@ -2060,7 +2070,8 @@
       "deleteFailed": "La vue n’a pas pu être supprimée.",
       "defaultFailed": "Votre vue par défaut n’a pas pu être modifiée.",
       "copyFailed": "Le lien n’a pas pu être copié."
-    }
+    },
+    "searchNotSavedNote": "Les vues ne conservent pas votre texte de recherche."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2359,5 +2370,124 @@
       "enter": "Mode focus",
       "exit": "Quitter le mode focus"
     }
+  },
+  "recordsImport": {
+    "rowFailed": "Cette ligne n’a pas pu être importée en raison d’une erreur inattendue.",
+    "rowNotPermitted": "Vous n’avez pas l’autorisation d’importer cette ligne.",
+    "rowNotProcessed": "Non importée : l’importation s’est terminée avant cette ligne.",
+    "tagsNotPermitted": "Vous n’avez pas l’autorisation de modifier ces étiquettes. La ligne n’a pas été importée.",
+    "tagsNotSaved": "Les étiquettes n’ont pas pu être enregistrées.",
+    "startFailed": "L’importation n’a pas pu démarrer. Veuillez réessayer.",
+    "stopFailed": "L'importation n'a pas pu être arrêtée. Veuillez réessayer.",
+    "statusUnavailable": "La progression n’a pas pu être chargée. L’importation elle-même n’est pas affectée.",
+    "resultsUnavailable": "Les résultats n’ont pas pu être chargés. Veuillez réessayer.",
+    "uploading": "Téléversement du fichier...",
+    "uploadingHint": "Gardez cette page ouverte jusqu'à la fin du téléversement du fichier.",
+    "preparing": "Lecture du fichier...",
+    "queued": "En attente de démarrage : {{total}} lignes",
+    "running": "Importation en cours : {{done}} lignes sur {{total}}",
+    "stopping": "Arrêt en cours...",
+    "backgroundHint": "Vous pouvez fermer cette fenêtre ou quitter la page. L’importation se poursuit et sa progression s’affichera lorsque vous rouvrirez cette fenêtre.",
+    "stop": "Arrêter l’importation",
+    "completed": "Importation terminée",
+    "completedWithErrors": "Importation terminée avec des erreurs",
+    "cancelled": "Importation arrêtée",
+    "failed": "L’importation n’a pas pu se terminer",
+    "summary": "{{created}} créés, {{updated}} mis à jour, {{skipped}} existaient déjà, {{failed}} en échec",
+    "notProcessed": "Lignes non traitées : {{rows}}",
+    "skippedHint": "Les enregistrements déjà existants n’ont pas été modifiés. Pour les modifier, importez à nouveau le fichier en activant la mise à jour des enregistrements existants.",
+    "resultsExpired": "Le détail des lignes de cette importation n’est plus conservé.",
+    "another": "Importer un autre fichier",
+    "showPrevious": "Afficher les résultats de la dernière importation",
+    "onlyProblems": "Afficher uniquement les lignes à vérifier",
+    "noRows": "Aucune ligne à afficher.",
+    "failure": {
+      "requester_unavailable": "L’utilisateur qui l’a lancée n’est plus actif.",
+      "permission_denied": "L’utilisateur qui l’a lancée n’a plus l’autorisation d’importer ces enregistrements.",
+      "interrupted": "Elle a été interrompue trop de fois. Importez à nouveau les lignes restantes.",
+      "unsupported": "Ce type d’importation n’est pas pris en charge.",
+      "file_unreadable": "Le fichier n'a pas pu être lu.",
+      "too_many_rows": "Un fichier peut contenir au maximum 100 000 lignes.",
+      "row_too_large": "Une ligne de ce fichier est trop volumineuse pour être importée."
+    },
+    "errors": {
+      "permission": "Vous n’avez pas l’autorisation d’importer ces enregistrements.",
+      "not_found": "Cette importation n’existe plus.",
+      "already_running": "Une autre importation de ce type est encore en cours. Veuillez attendre qu’elle soit terminée.",
+      "file_too_large": "Ce fichier est trop volumineux pour être importé. Divisez-le en fichiers plus petits."
+    },
+    "table": {
+      "row": "Ligne",
+      "status": "Statut",
+      "imported": "Importée",
+      "notImported": "Non importée",
+      "message": "Message"
+    }
+  },
+  "backTo": {
+    "previous": "Retour",
+    "tickets": "Retour aux tickets",
+    "cannedResponses": "Retour aux réponses prédéfinies",
+    "ticketTemplates": "Retour aux modèles de tickets",
+    "recurringTickets": "Retour aux tickets récurrents",
+    "customerTickets": "Retour aux tickets clients",
+    "boards": "Retour aux tableaux",
+    "clients": "Retour aux clients",
+    "contacts": "Retour aux contacts",
+    "assets": "Retour aux actifs",
+    "siteAudits": "Retour aux audits sur site",
+    "licenses": "Retour aux licences",
+    "projects": "Retour aux projets",
+    "project": "Retour au projet",
+    "sharedTasks": "Retour aux tâches partagées",
+    "projectTemplates": "Retour aux modèles de projet",
+    "contracts": "Retour aux contrats",
+    "contractTemplates": "Retour aux modèles de contrat",
+    "contractLinePresets": "Retour aux préréglages de ligne de contrat",
+    "invoiceLayouts": "Retour aux présentations de facture",
+    "quoteLayouts": "Retour aux présentations de devis",
+    "salesOrderLayouts": "Retour aux présentations de commande client",
+    "packingSlipLayouts": "Retour aux présentations de bon de livraison",
+    "pickListLayouts": "Retour aux présentations de liste de prélèvement",
+    "workTagLayouts": "Retour aux présentations d'étiquette de travail",
+    "rmaReturnSlipLayouts": "Retour aux présentations de bordereau de retour RMA",
+    "packingManifestLayouts": "Retour aux présentations de manifeste de colisage",
+    "documentLayouts": "Retour aux présentations de document",
+    "quotes": "Retour aux devis",
+    "portalQuotes": "Retour aux devis",
+    "quoteTemplates": "Retour aux modèles de devis",
+    "quoteApprovals": "Retour aux approbations de devis",
+    "taxRates": "Retour aux taux d'imposition",
+    "quickBooksSettings": "Retour aux paramètres QuickBooks",
+    "serviceRequests": "Retour aux demandes de service",
+    "myRequests": "Retour à mes demandes",
+    "knowledgeBase": "Retour à la base de connaissances",
+    "articles": "Retour aux articles",
+    "appointments": "Retour aux rendez-vous",
+    "appointmentRequests": "Retour aux demandes de rendez-vous",
+    "timeEntry": "Retour à la saisie du temps",
+    "opportunities": "Retour aux opportunités",
+    "opportunity": "Retour à l'opportunité",
+    "notification": "Retour à la notification",
+    "dashboard": "Retour au tableau de bord",
+    "integrations": "Retour aux intégrations",
+    "rmmIntegrations": "Retour aux intégrations RMM",
+    "emailSettings": "Retour aux paramètres e-mail",
+    "extensions": "Retour aux extensions",
+    "extension": "Retour à l'extension",
+    "credentials": "Retour aux mots de passe",
+    "authorizationBundles": "Retour aux bundles d'autorisation",
+    "slaPolicies": "Retour aux politiques SLA",
+    "webhooks": "Retour aux webhooks",
+    "inboundWebhooks": "Retour aux webhooks entrants",
+    "migrations": "Retour aux migrations",
+    "exports": "Retour aux exportations",
+    "coManaged": "Retour à l'IT cogérée",
+    "archives": "Retour aux archives",
+    "workflows": "Retour aux workflows",
+    "workflow": "Retour au workflow",
+    "workflowEvents": "Retour aux événements",
+    "deadLetter": "Retour aux messages en échec",
+    "tasks": "Retour aux tâches"
   }
 }

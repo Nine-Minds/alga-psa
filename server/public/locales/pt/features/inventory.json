@@ -24,9 +24,7 @@
     "run": "Executar",
     "runReport": "Executar relatório",
     "running": "Executando…",
-    "save": "Salvar",
     "saveFailed": "Falha ao salvar",
-    "saving": "Salvando…",
     "search": "Buscar",
     "status": "Status",
     "to": "Para",
@@ -91,7 +89,7 @@
     "submitted": "Enviada para revisão.",
     "submitting": "Enviando…",
     "subtitle": "Contagens de estoque cegas por localização — as variações são aplicadas pelo razão de movimentação na aprovação.",
-    "title": "Contagens Cíclicas",
+    "title": "Contagens cíclicas",
     "uncountedLines": "{{count}} linha(s) nunca foram contadas e foram deixadas intactas.",
     "unexpectedPrompt": "Número(s) de série inesperado(s) — escolha o que fazer antes de aprovar:",
     "unitsAdded": "{{count}} unidade(s) adicionada(s)",
@@ -526,10 +524,6 @@
       "returnLocationRequired": "Escolha uma localização de devolução.",
       "sharedMailboxContact": "Caixas de correio compartilhadas não podem receber empréstimos. Escolha uma pessoa ou deixe Contato em branco."
     },
-    "openingBalance": {
-      "conflict": "A importação está em conflito com registros de estoque existentes. Valide o arquivo novamente e tente de novo.",
-      "recordInvalid": "Um dos registros de saldo inicial selecionados não é mais válido. Valide o arquivo novamente e tente de novo."
-    },
     "permissions": {
       "inventoryRead": "Permissão negada: é necessária permissão de leitura de estoque",
       "inventoryUpdate": "Permissão negada: é necessária permissão de atualização de estoque",
@@ -806,7 +800,7 @@
     "noCandidates": "Nenhum candidato fantasma — nada parece consumido.",
     "runFailed": "Não foi possível executar o relatório de uso fantasma.",
     "subtitle": "Chamados de hardware fechados sem peças registradas — trabalho que a oficina pode ter consumido.",
-    "title": "Uso Fantasma",
+    "title": "Uso fantasma",
     "updateFailed": "Não foi possível atualizar este chamado.",
     "verdict": {
       "hardwareMissing": "Hardware ausente",
@@ -819,39 +813,70 @@
     "actions": {
       "import": "Importar",
       "importRows": "Importar {{count}} linhas",
-      "importing": "Importando…",
       "validate": "Validar",
       "validating": "Validando…"
     },
     "andMore": "…e mais {{count}}",
     "andMoreValidRows": "…e mais {{count}} linhas válidas",
-    "apply": {
-      "receipt": "{{count}} recebimento",
-      "receipts": "{{count}} recebimentos",
-      "success": "Importados {{receipts}} ({{units}}, {{value}}) como \"{{label}}\".",
-      "unit": "{{count}} unidade",
-      "units": "{{count}} unidades"
-    },
     "chooseFileFirst": "Escolha primeiro um arquivo CSV.",
     "dialogTitle": "Importar saldos iniciais",
     "errors": {
-      "headingPlural": "{{count}} erros — nada será importado até que todas as linhas estejam corretas:",
-      "headingSingular": "{{count}} erro — nada será importado até que todas as linhas estejam corretas:"
+      "heading": "Linhas que não podem ser importadas: {{count}}"
     },
     "fields": {
       "batchLabel": "Rótulo do lote",
       "csvFile": "Arquivo CSV",
       "enableTracking": "Ativar rastreamento de estoque para produtos ainda não rastreados"
     },
-    "importFailed": "Falha na importação — nada foi gravado.",
     "intro": {
       "downloadTemplate": "Baixe o modelo",
       "forColumns": "para ver as colunas esperadas.",
-      "text": "Configure o estoque do primeiro dia a partir de um CSV. Cada linha entra como um recebimento real no razão, marcado com o rótulo do lote — linhas com número de série tornam-se unidades individuais, linhas sem número de série tornam-se quantidades a granel."
+      "text": "Configure o estoque do primeiro dia a partir de um CSV. Cada linha entra como um recebimento real no razão, marcado com o rótulo do lote — linhas com número de série tornam-se unidades individuais, linhas sem número de série tornam-se quantidades a granel.",
+      "repeat": "Um produto é adicionado a uma localização uma vez por rótulo do lote, e um número de série uma única vez. Assim, você pode importar o mesmo arquivo novamente com segurança."
     },
     "openButton": "Importar saldos iniciais",
     "readFileFailed": "Não foi possível ler o arquivo.",
     "rowPrefix": "Linha {{row}}: ",
+    "rows": {
+      "headerRowMissing": "O arquivo precisa de uma linha de cabeçalho",
+      "tooManyRows": "Um arquivo pode conter no máximo {{max}} linhas",
+      "columnMissing": "Coluna ausente: {{column}}",
+      "rowTooLong": "Esta linha é longa demais para ser importada",
+      "productMissing": "SKU ou produto é obrigatório",
+      "locationMissing": "A localização é obrigatória",
+      "quantityInvalid": "A quantidade deve ser um número inteiro positivo",
+      "serialQuantity": "Uma linha com número de série deve ter quantidade 1 ou nenhuma",
+      "quantityMissing": "A quantidade é obrigatória em uma linha sem número de série",
+      "costInvalid": "O custo unitário deve ser zero ou um valor positivo",
+      "locationNotFound": "Localização de estoque não encontrada, ou você não pode adicionar estoque a ela",
+      "productNotFound": "Produto não encontrado",
+      "alreadyImported": "Este produto já tem um saldo inicial nesta localização com este rótulo do lote",
+      "alreadyImportedOther": "Este rótulo do lote já adicionou {{imported}} nesta localização, e a linha indica {{quantity}}. O estoque permanece como está. Importe uma quantidade que falte com outro rótulo do lote",
+      "serialExists": "Já existe uma unidade com este número de série",
+      "macExists": "Já existe uma unidade com este endereço MAC",
+      "trackingMissing": "O rastreamento de estoque não está configurado para este produto",
+      "trackingOff": "O rastreamento de estoque está desativado para este produto",
+      "serialNeeded": "Este produto é rastreado por número de série, e a linha não tem nenhum",
+      "serialNotAllowed": "Este produto não é rastreado por número de série",
+      "mixedKinds": "Algumas linhas deste produto têm número de série e outras não. Use um só tipo para todo o produto",
+      "duplicatePair": "Mesmo produto e localização da linha {{row}}. Nenhuma dessas linhas é importada: coloque o total em uma única linha",
+      "duplicateSerial": "Mesmo produto e número de série da linha {{row}}",
+      "duplicateMac": "Mesmo endereço MAC da linha {{row}}",
+      "willAdd": "A localização já tem {{quantity}} em estoque. A importação será somada",
+      "conflict": "A linha entra em conflito com uma unidade existente. Importe-a novamente.",
+      "referenceMissing": "O produto ou a localização desta linha não existe mais. Importe o arquivo novamente.",
+      "invalidValue": "Um dos valores desta linha é inválido.",
+      "created": "Estoque adicionado"
+    },
+    "skipInvalid": {
+      "label": "Ignorar linhas inválidas",
+      "off": "Ative esta opção para importar apenas as linhas válidas, ou corrija o arquivo e escolha-o novamente.",
+      "on": "As linhas listadas acima ficam de fora. Corrija-as e importe o arquivo novamente: as linhas já importadas não são adicionadas duas vezes."
+    },
+    "skipped": {
+      "heading": "Linhas já importadas que serão ignoradas: {{count}}"
+    },
+    "skippedHelp": "O estoque que já havia sido importado não foi adicionado novamente. Para adicionar outro lote dos mesmos produtos, importe-o com outro rótulo do lote.",
     "summary": {
       "bulkQuantity": "Quantidade a granel:",
       "locations": "Localizações:",
@@ -872,7 +897,7 @@
     "validationFailed": "Falha na validação."
   },
   "kits": {
-    "addComponent": "Adicionar Componente",
+    "addComponent": "Adicionar componente",
     "addFailed": "Falha ao adicionar",
     "columns": {
       "component": "Componente",
@@ -1019,7 +1044,7 @@
     "componentUpdated": "Quantidade do componente atualizada."
   },
   "loaners": {
-    "title": "Unidades de Empréstimo",
+    "title": "Unidades de empréstimo",
     "loanOut": "Emprestar",
     "return": "Devolver",
     "extend": "Prorrogar",
@@ -1095,7 +1120,7 @@
     "loadContactsFailed": "Não foi possível carregar os contatos deste cliente."
   },
   "locations": {
-    "addLocation": "Adicionar Localização",
+    "addLocation": "Adicionar localização",
     "addressLabel": "Endereço (opcional)",
     "assignedPlaceholder": "De quem é esta localização?",
     "cityPlaceholder": "Cidade",
@@ -1119,7 +1144,7 @@
     "deactivateTitle": "Desativar localização",
     "deactivated": "Localização desativada.",
     "default": "Padrão",
-    "editLocation": "Editar Localização",
+    "editLocation": "Editar localização",
     "emptyDescription": "Adicione um armazém, van ou escritório para rastrear onde o estoque fica.",
     "emptyTitle": "Ainda não há localizações de estoque",
     "filteredCount": "{{shown}} de {{total}}",
@@ -1156,7 +1181,7 @@
     "stockTitle": "Estoque",
     "streetPlaceholder": "Endereço",
     "suitePlaceholder": "Sala, unidade, andar (opcional)",
-    "title": "Localizações de Estoque",
+    "title": "Localizações de estoque",
     "type": {
       "clientSite": "Local do cliente",
       "office": "Escritório",
@@ -1187,7 +1212,7 @@
     },
     "runFailed": "Não foi possível executar o relatório de margem.",
     "subtitle": "Receita, custo das mercadorias vendidas e margem por produto a partir de pedidos de venda atendidos.",
-    "title": "Relatório de Margem"
+    "title": "Relatório de margem"
   },
   "poLandedCost": {
     "actions": {
@@ -1244,7 +1269,7 @@
       "receiving": "Recebendo…",
       "submit": "Enviar"
     },
-    "addPurchaseOrder": "Adicionar Pedido de Compra",
+    "addPurchaseOrder": "Adicionar pedido de compra",
     "allVendors": "Todos os fornecedores",
     "amountOnOrder": "{{amount}} em pedido",
     "mixedCurrencyOnOrder": "{{count}} pedidos de compra em aberto em várias moedas",
@@ -1305,7 +1330,7 @@
     "qtyRequired": "A quantidade deve ser maior que 0",
     "receiveFailed": "Não foi possível receber esta linha.",
     "receiveTitle": "Receber {{poNumber}}",
-    "receiveTitleDefault": "Receber Pedido de Compra",
+    "receiveTitleDefault": "Receber pedido de compra",
     "receivedOf": "{{received}} de {{ordered}} recebidos",
     "receivedStatus": "Recebidos {{quantity}}. O pedido de compra agora está {{status}}.",
     "searchPlaceholder": "Buscar número do PO ou fornecedor",
@@ -1319,7 +1344,7 @@
     },
     "submitFailed": "Não foi possível enviar o pedido de compra.",
     "submitted": "Pedido de compra enviado.",
-    "title": "Pedidos de Compra",
+    "title": "Pedidos de compra",
     "unnamedProduct": "Produto sem nome",
     "vendorRequired": "O fornecedor é obrigatório",
     "vendorsLoadError": "Não foi possível carregar os fornecedores.",
@@ -1530,7 +1555,7 @@
   },
   "salesOrders": {
     "actions": {
-      "addLine": "Adicionar Linha",
+      "addLine": "Adicionar linha",
       "confirmShipment": "Confirmar envio",
       "confirming": "Confirmando…",
       "createBackorderPo": "Criar PO em rascunho para pendência",
@@ -1551,7 +1576,7 @@
       "orderPdfs": "PDFs do pedido",
       "printLabel": "Imprimir etiqueta"
     },
-    "addSalesOrder": "Adicionar Pedido de Venda",
+    "addSalesOrder": "Adicionar pedido de venda",
     "allocationMode": {
       "hard": "Rígida",
       "soft": "Flexível"
@@ -1573,7 +1598,7 @@
     "columns": {
       "client": "Cliente",
       "currency": "Moeda",
-      "invoiceMode": "Modo de Faturamento",
+      "invoiceMode": "Modo de faturamento",
       "soNumber": "Número do SO",
       "amount": "Valor",
       "fulfillment": "Atendimento",
@@ -1593,13 +1618,13 @@
     "created": "Pedido de venda criado",
     "currencyFromClient": "Definida a partir do cliente",
     "currencyRequired": "O código da moeda é obrigatório",
-    "detailTitle": "Pedido de Venda {{number}}",
-    "detailTitleFallback": "Pedido de Venda",
+    "detailTitle": "Pedido de venda {{number}}",
+    "detailTitleFallback": "Pedido de venda",
     "documentFailed": "Não foi possível gerar o documento.",
     "documents": {
-      "packingSlip": "Romaneio de Embalagem",
-      "pickList": "Lista de Separação",
-      "salesOrder": "Confirmação de Pedido"
+      "packingSlip": "Romaneio de embalagem",
+      "pickList": "Lista de separação",
+      "salesOrder": "Confirmação de pedido"
     },
     "draftPoCreated": "PO em rascunho criado: {{numbers}}",
     "draftPosCreated": "POs em rascunho criados: {{numbers}}",
@@ -1615,7 +1640,7 @@
     "dropShipPoCreated": "PO de entrega direta {{number}} criado — confirme o envio assim que o fornecedor despachar.",
     "emailDialog": {
       "confirm": "Enviar e-mail",
-      "message": "Enviar a Confirmação de Pedido de {{number}} por e-mail ao contato de faturamento do cliente?",
+      "message": "Enviar a Confirmação de pedido de {{number}} por e-mail ao contato de faturamento do cliente?",
       "title": "Enviar confirmação de pedido por e-mail"
     },
     "emailFailed": "Não foi possível enviar a confirmação por e-mail.",
@@ -1646,7 +1671,7 @@
       "selectService": "Selecione um serviço…",
       "service": "Serviço",
       "serviceId": "ID do serviço",
-      "unitPrice": "Preço Unitário",
+      "unitPrice": "Preço unitário",
       "unitPriceIn": "Preço unitário ({{currency}})"
     },
     "filters": {
@@ -1668,6 +1693,7 @@
       "selectedMany": "{{count}} unidades selecionadas",
       "selectedOne": "{{count}} unidade selecionada",
       "shortStockNote": "Estoque insuficiente avisa, mas nunca bloqueia — consistente com o faturamento automático de materiais.",
+      "nonStockNote": "Este item não controla estoque, portanto nenhum estoque é consumido.",
       "softAllocatedOther": "Alocado de forma flexível a outro pedido",
       "sourceLocation": "Localização de origem",
       "title": "Atender — {{name}}"
@@ -1735,7 +1761,7 @@
       "invoiced": "Faturado",
       "partiallyFulfilled": "Parcialmente atendido"
     },
-    "title": "Pedidos de Venda",
+    "title": "Pedidos de venda",
     "total": "Total",
     "unassignedBackorder": "{{count}} linha(s) em pendência não têm fornecedor preferencial — crie esses POs manualmente.",
     "unnamedService": "Sem nome",
@@ -1839,8 +1865,8 @@
       "client": "Cliente",
       "location": "Localização",
       "macAddress": "Endereço MAC",
-      "serialNumber": "Número de Série",
-      "warrantyExpires": "Garantia Expira",
+      "serialNumber": "Número de série",
+      "warrantyExpires": "Garantia expira",
       "product": "Produto",
       "unitCost": "Custo unitário"
     },
@@ -1871,7 +1897,7 @@
       "serial": "Número de série…"
     },
     "searchTerm": "Termo de busca",
-    "title": "Unidades de Estoque",
+    "title": "Unidades de estoque",
     "unitHistoryTitle": "Histórico da unidade",
     "unitTitle": "Unidade {{id}}",
     "status": {
@@ -1948,7 +1974,7 @@
     "printFailed": "Não foi possível imprimir esta etiqueta."
   },
   "transfers": {
-    "addLine": "Adicionar Linha",
+    "addLine": "Adicionar linha",
     "cancelConfirm": "Tem certeza de que deseja cancelar esta transferência? Isso não pode ser desfeito.",
     "cancelFailed": "Falha no cancelamento",
     "cancelTitle": "Cancelar transferência",
@@ -1971,7 +1997,7 @@
     "dispatch": "Despachar",
     "dispatchFailed": "Falha no despacho",
     "dispatchLoad": "Despachar carga",
-    "dispatchTransfer": "Despachar Transferência",
+    "dispatchTransfer": "Despachar transferência",
     "dispatched": "Transferência despachada",
     "dispatching": "Despachando…",
     "dispatchingLoad": "Despachando...",
@@ -2082,7 +2108,7 @@
       "void": "Anulada"
     },
     "subtitle": "AP leve: acompanhe o que os fornecedores faturaram em relação ao que você recebeu. Sem contabilidade — marque como paga manualmente.",
-    "title": "Faturas de Fornecedores",
+    "title": "Faturas de fornecedores",
     "updateError": "Não foi possível atualizar a fatura."
   },
   "vendorPriceList": {
@@ -2117,11 +2143,11 @@
     "unnamedProduct": "Produto sem nome"
   },
   "vendors": {
-    "addVendor": "Adicionar Fornecedor",
+    "addVendor": "Adicionar fornecedor",
     "columns": {
       "contact": "Contato",
       "email": "E-mail",
-      "paymentTerms": "Condições de Pagamento",
+      "paymentTerms": "Condições de pagamento",
       "vendor": "Fornecedor"
     },
     "created": "Fornecedor criado",
@@ -2129,7 +2155,7 @@
     "deactivateFailed": "Falha na desativação",
     "deactivateTitle": "Desativar fornecedor",
     "deactivated": "Fornecedor desativado",
-    "editVendor": "Editar Fornecedor",
+    "editVendor": "Editar fornecedor",
     "fields": {
       "accountNumber": "Número da conta",
       "contactName": "Nome do contato",

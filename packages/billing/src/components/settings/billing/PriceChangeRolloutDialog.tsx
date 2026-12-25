@@ -232,7 +232,7 @@ export default function PriceChangeRolloutDialog({
         disabled={isSaving || isLoading}
       >
         {isSaving
-          ? t('priceChangeRollout.applying', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('priceChangeRollout.apply', { defaultValue: 'Apply to inherited lines' })}
       </Button>
     </div>

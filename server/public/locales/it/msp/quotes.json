@@ -19,7 +19,6 @@
       "requestChanges": "Richiedi modifiche",
       "resend": "Invia nuovamente",
       "revise": "Rivedere",
-      "save": "Salva",
       "saveQuote": "Salva preventivo",
       "saveTemplate": "Salva modello",
       "send": "Inviare",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generazione...",
       "loading": "Caricamento...",
-      "saving": "Salvataggio...",
       "sending": "Invio..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Coda di approvazione",
       "closed": "Chiuso ({{count}})",
       "sent": "Inviato ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Attivo",
+      "sent": "Inviato",
+      "closed": "Chiuso"
     },
     "filters": {
       "allClients": "Tutti i clienti",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Converti in fattura",
       "createNewRevision": "Crea nuova revisione",
       "sendQuote": "Invia preventivo",
-      "saving": "Salvataggio…",
       "saveTemplate": "Salva modello",
       "saveQuote": "Salva preventivo",
       "requestApproval": "Richiedi approvazione",
@@ -156,8 +158,6 @@
       "moreActions": "Altre azioni",
       "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
-      "backToQuotes": "Torna ai preventivi",
-      "backToTemplates": "Torna ai modelli di preventivo",
       "convertToSalesOrder": "Converti in ordine di vendita",
       "convert": "Converti in…",
       "markAccepted": "Segna come accettato"
@@ -262,7 +262,8 @@
       "resent": "Preventivo inviato di nuovo.",
       "sent": "Preventivo inviato al cliente.",
       "submittedForApproval": "Preventivo inviato per l'approvazione interna.",
-      "markedAccepted": "Preventivo segnato come accettato."
+      "markedAccepted": "Preventivo segnato come accettato.",
+      "imagesLeftOut": "Il preventivo è stato inviato senza immagine per: {{lines}}"
     },
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
@@ -279,10 +280,8 @@
       "quoteTotalLabel": "Totale preventivo"
     },
     "breadcrumb": {
-      "billing": "Fatturazione",
-      "quoteTemplates": "Modelli di preventivo",
-      "quotes": "Preventivi",
-      "newQuote": "Nuovo preventivo"
+      "newQuote": "Nuovo preventivo",
+      "newQuoteTemplate": "Nuovo modello di preventivo"
     },
     "subtitle": {
       "template": "Modello · {{description}}",
@@ -304,7 +303,7 @@
       "title": "Essenziali",
       "subtitle": "Mostrato al cliente nel documento del preventivo.",
       "titleField": "Titolo",
-      "descriptionField": "Descrizione / Ambito",
+      "descriptionField": "Descrizione / ambito",
       "descriptionHelp": "Un breve paragrafo che appare proprio sotto il titolo nel PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleziona cliente",
@@ -363,7 +362,6 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "saving": "Salvataggio…",
       "unsaved": "Modifiche non salvate"
     },
     "sidebar": {
@@ -407,7 +405,6 @@
       "openConvertedInvoice": "Apri fattura convertita",
       "preview": "Anteprima",
       "saveAsTemplate": "Salva come modello",
-      "back": "Indietro",
       "openConvertedSalesOrder": "Convertito in {{number}}"
     },
     "sections": {
@@ -550,7 +547,7 @@
       "itemCountOther": "{{count}} elementi",
       "noPriceInCurrency": "Nessun prezzo in {{currencyCode}}",
       "optional": "Opzionale",
-      "phaseSection": "Fase/Sezione",
+      "phaseSection": "Fase/sezione",
       "preselected": "Preselezionato",
       "recurring": "Ricorrente",
       "service": "servizio",
@@ -607,6 +604,11 @@
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
       "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
+    },
+    "image": {
+      "afterSave": "L'immagine attuale del prodotto verrà usata dopo il salvataggio.",
+      "none": "Nessuna immagine",
+      "useProduct": "Usa l'immagine attuale del prodotto"
     }
   },
   "quoteRecipients": {
@@ -655,7 +657,7 @@
       "carriedDiscounts": "Sconti riportati sulle linee contrattuali",
       "contractItems": "Articoli contrattuali",
       "conversionMode": "Modalità di conversione",
-      "excludedFromConversion": "Escluso dalla Conversione",
+      "excludedFromConversion": "Escluso dalla conversione",
       "excludedItems": "Articoli esclusi",
       "invoiceItems": "Elementi della fattura",
       "itemMappingPreview": "Anteprima della mappatura degli articoli",
@@ -714,9 +716,6 @@
   "quoteApproval": {
     "title": "Approvazioni preventivi",
     "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
-    "actions": {
-      "backToQuotes": "Torna ai preventivi"
-    },
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -797,7 +796,6 @@
   },
   "templateEditor": {
     "actions": {
-      "back": "Torna ai layout di preventivo",
       "rerun": "Rieseguire",
       "saveLayout": "Salva layout"
     },

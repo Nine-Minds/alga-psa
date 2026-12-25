@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { IContact } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { QuickAddInteraction } from '../interactions/QuickAddInteraction';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { Pen, Plus, ArrowLeft, ExternalLink } from 'lucide-react';
+import { Pen, Pencil, Plus, ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useDrawer, useClientDrawer } from '@alga-psa/ui';
 import ContactDetailsEdit from './ContactDetailsEdit';
+import { useContactUpdatePermission } from './useContactUpdatePermission';
 import { ITag } from '@alga-psa/types';
 import type { IClient } from '@alga-psa/types';
 import ClientQuickView from '../clients/ClientQuickView';
@@ -53,6 +55,7 @@ interface ContactDetailsViewProps {
   showDocuments?: boolean;
   showInteractions?: boolean;
   clientReadOnly?: boolean; // When true, prevents editing the client (e.g., when opened from a ticket)
+  canUpdateContact?: boolean;
 }
 
 interface TableRowProps {
@@ -89,9 +92,11 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   quickView = false,
   showDocuments = !quickView,
   showInteractions = !quickView,
-  clientReadOnly = false
+  clientReadOnly = false,
+  canUpdateContact: canUpdateContactProp,
 }) => {
   const { t } = useTranslation('msp/contacts');
+  const { canUpdate: canUpdateContact } = useContactUpdatePermission(canUpdateContactProp);
   const [contact, setContact] = useState<IContact>(initialContact);
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
   const [documents, setDocuments] = useState<IDocument[]>(initialDocuments);
@@ -223,6 +228,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   };
 
   const handleEditContact = () => {
+    if (!canUpdateContact) return;
     openDrawer(
       <ContactDetailsEdit
         id={`${id}-edit`}
@@ -238,6 +244,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               userId={userId}
               documents={documents}
               onDocumentCreated={onDocumentCreated}
+              canUpdateContact={canUpdateContactProp}
             />
           );
         }}
@@ -249,6 +256,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             userId={userId}
             documents={documents}
             onDocumentCreated={onDocumentCreated}
+            canUpdateContact={canUpdateContactProp}
           />
         )}
       />
@@ -279,7 +287,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   const getClientName = (clientId: string) =>
     contactClient?.clientId === clientId && contactClient.name
       ? contactClient.name
-      : t('contactDetailsView.empty.unknownClient', { defaultValue: 'Unknown Client' });
+      : t('contactDetailsView.empty.unknownClient', { defaultValue: 'Unknown client' });
 
   const handleClientClick = async () => {
     if (contact.client_id) {
@@ -339,6 +347,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   };
 
   const handleClientChange = async (clientId: string | null) => {
+    if (!canUpdateContact) return;
     try {
       setError(null);
       setSelectedClientId(clientId);
@@ -369,7 +378,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsView.title', {
-        defaultValue: 'Contact Details - {{name}}',
+        defaultValue: 'Contact details - {{name}}',
         name: contact.full_name
       })}
     >
@@ -382,6 +391,9 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center">
+              {(!quickView || isInDrawer) && (
+                <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" className="mr-3" />
+              )}
               {/* Contact Avatar */}
               {userId && (
                 <div className="mr-4">
@@ -397,39 +409,27 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               {contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
             </div>
             <div className="flex items-center space-x-2">
-              {(!quickView || isInDrawer) && (
-                <Button
-                  id={`${id}-back-button`}
-                  onClick={goBack}
-                  variant="ghost"
-                  size="sm"
-                  className="flex items-center"
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  {t('common.actions.back', { defaultValue: 'Back' })}
-                </Button>
-              )}
               {isInDrawer && (
                 <Button
                   id={`${id}-go-to-contact-button`}
                   onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank')}
                   variant="soft"
                   size="sm"
-                  className="flex items-center"
+                  className="gap-1.5 whitespace-nowrap"
                 >
-                  <ExternalLink className="h-4 w-4 mr-2" />
+                  <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('contactDetailsView.actions.goToContact', { defaultValue: 'Go to contact' })}
                 </Button>
               )}
-              {!isInDrawer && (
+              {!isInDrawer && canUpdateContact && (
                 <Button
                   id={`${id}-edit-button`}
-                  variant="soft"
+                  variant="default"
                   size="sm"
                   onClick={handleEditContact}
-                  className="flex items-center"
+                  className="gap-1.5 whitespace-nowrap"
                 >
-                  <Pen className="h-4 w-4 mr-2" />
+                  <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('common.actions.edit', { defaultValue: 'Edit' })}
                 </Button>
               )}
@@ -438,7 +438,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         </div>
         <table className="min-w-full">
           <tbody>
-            <TableRow label={t('contactDetailsView.fields.fullName', { defaultValue: 'Full Name' })} value={contact.full_name} />
+            <TableRow label={t('contactDetailsView.fields.fullName', { defaultValue: 'Full name' })} value={contact.full_name} />
             <tr>
               <td className="py-2 font-semibold align-top">
                 {t('contactDetailsView.fields.emailAddresses', { defaultValue: 'Email addresses:' })}
@@ -496,7 +496,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             <tr>
               <td className="py-2 font-semibold">{t('contactDetailsView.fields.client', { defaultValue: 'Client:' })}</td>
               <td className="py-2">
-                {isEditingClient ? (
+                {isEditingClient && canUpdateContact ? (
                   <div className="flex-1">
                     <ClientPicker
                       id="contact-client-picker"
@@ -521,7 +521,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                     ) : (
                       <span className="text-[rgb(var(--color-text-500))] italic">{t('contactDetailsView.fields.noClientAssigned', { defaultValue: 'No client assigned' })}</span>
                     )}
-                    {!clientReadOnly && (
+                    {!clientReadOnly && canUpdateContact && (
                       <Button
                         id="edit-client-btn"
                         variant="ghost"
@@ -561,8 +561,8 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             </tr>
             <TableRow label={t('contactDetailsView.fields.role', { defaultValue: 'Role' })} value={contact.role || t('contactDetailsView.empty.notSet', { defaultValue: 'Not set' })} />
             <TableRow label={t('contactDetailsView.fields.status', { defaultValue: 'Status' })} value={contact.is_inactive ? t('contactDetailsView.status.inactive', { defaultValue: 'Inactive' }) : t('contactDetailsView.status.active', { defaultValue: 'Active' })} />
-            <TableRow label={t('contactDetailsView.fields.createdAt', { defaultValue: 'Created At' })} value={new Date(contact.created_at).toLocaleString()} />
-            <TableRow label={t('contactDetailsView.fields.updatedAt', { defaultValue: 'Updated At' })} value={new Date(contact.updated_at).toLocaleString()} />
+            <TableRow label={t('contactDetailsView.fields.createdAt', { defaultValue: 'Created at' })} value={new Date(contact.created_at).toLocaleString()} />
+            <TableRow label={t('contactDetailsView.fields.updatedAt', { defaultValue: 'Updated at' })} value={new Date(contact.updated_at).toLocaleString()} />
             {contact.notes && (
               <tr>
                 <td className="py-2 font-semibold align-top">{t('contactDetailsView.fields.notes', { defaultValue: 'Notes:' })}</td>

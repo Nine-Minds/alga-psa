@@ -24,9 +24,7 @@
     "run": "Kör",
     "runReport": "Kör rapport",
     "running": "Körs…",
-    "save": "Spara",
     "saveFailed": "Det gick inte att spara",
-    "saving": "Sparar…",
     "search": "Sök",
     "status": "Status",
     "to": "Till",
@@ -526,10 +524,6 @@
       "returnLocationRequired": "Välj en returplats.",
       "sharedMailboxContact": "Delade postlådor kan inte hålla ett lån. Välj en personkontakt eller lämna Kontakt tomt."
     },
-    "openingBalance": {
-      "conflict": "Importen står i konflikt med befintliga lagerposter. Validera filen igen och försök på nytt.",
-      "recordInvalid": "En av de valda posterna för ingående saldo är inte längre giltig. Validera filen igen och försök på nytt."
-    },
     "permissions": {
       "inventoryRead": "Åtkomst nekad: behörighet att läsa lageruppgifter krävs",
       "inventoryUpdate": "Åtkomst nekad: behörighet att uppdatera lageruppgifter krävs",
@@ -819,39 +813,70 @@
     "actions": {
       "import": "Importera",
       "importRows": "Importera rader ({{count}})",
-      "importing": "Importerar…",
       "validate": "Validera",
       "validating": "Validerar…"
     },
     "andMore": "…och {{count}} till",
     "andMoreValidRows": "…och {{count}} giltiga rader till",
-    "apply": {
-      "receipt": "{{count}} inleverans",
-      "receipts": "{{count}} inleveranser",
-      "success": "Importerade {{receipts}} ({{units}}, {{value}}) som ”{{label}}”.",
-      "unit": "{{count}} enhet",
-      "units": "{{count}} st."
-    },
     "chooseFileFirst": "Välj en CSV-fil först.",
     "dialogTitle": "Importera ingående saldon",
     "errors": {
-      "headingPlural": "{{count}} fel – inget importeras förrän alla rader är felfria:",
-      "headingSingular": "{{count}} fel – inget importeras förrän alla rader är felfria:"
+      "heading": "Rader som inte kan importeras: {{count}}"
     },
     "fields": {
       "batchLabel": "Importetikett",
       "csvFile": "CSV-fil",
       "enableTracking": "Aktivera lagerspårning för produkter som ännu inte spåras"
     },
-    "importFailed": "Importen misslyckades – inget sparades.",
     "intro": {
       "downloadTemplate": "Ladda ner mallen",
       "forColumns": "för att se de förväntade kolumnerna.",
-      "text": "Skapa ett ingående lagerbestånd från en CSV-fil. Varje rad registreras som en faktisk inleverans i lagerjournalen med importetiketten – rader med serienummer blir enskilda enheter och rader utan serienummer blir samlade antal."
+      "text": "Skapa ett ingående lagerbestånd från en CSV-fil. Varje rad registreras som en faktisk inleverans i lagerjournalen med importetiketten – rader med serienummer blir enskilda enheter och rader utan serienummer blir samlade antal.",
+      "repeat": "En produkt läggs till på en plats en gång per importetikett och ett serienummer en enda gång, så samma fil kan importeras igen utan risk."
     },
     "openButton": "Importera ingående saldon",
     "readFileFailed": "Det gick inte att läsa filen.",
     "rowPrefix": "Rad {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Filen måste ha en rubrikrad",
+      "tooManyRows": "En fil kan innehålla högst {{max}} rader",
+      "columnMissing": "Kolumn saknas: {{column}}",
+      "rowTooLong": "Den här raden är för lång för att importeras",
+      "productMissing": "SKU eller produkt krävs",
+      "locationMissing": "Plats krävs",
+      "quantityInvalid": "Antalet måste vara ett positivt heltal",
+      "serialQuantity": "En rad med serienummer måste ha antalet 1 eller inget antal",
+      "quantityMissing": "Antal krävs för en rad utan serienummer",
+      "costInvalid": "Enhetskostnaden måste vara noll eller ett positivt belopp",
+      "locationNotFound": "Lagerplatsen hittades inte, eller så kan du inte lägga till lager på den",
+      "productNotFound": "Produkten hittades inte",
+      "alreadyImported": "Produkten har redan ett ingående saldo på den här platsen med den här importetiketten",
+      "alreadyImportedOther": "Den här importetiketten har redan lagt till {{imported}} på den här platsen, och raden anger {{quantity}}. Lagret ändras inte. Importera ett antal som saknas med en annan importetikett",
+      "serialExists": "Det finns redan en enhet med det här serienumret",
+      "macExists": "Det finns redan en enhet med den här MAC-adressen",
+      "trackingMissing": "Lagerspårning har inte konfigurerats för den här produkten",
+      "trackingOff": "Lagerspårning är avstängd för den här produkten",
+      "serialNeeded": "Produkten spåras med serienummer, men raden saknar ett",
+      "serialNotAllowed": "Produkten spåras inte med serienummer",
+      "mixedKinds": "Vissa rader för den här produkten har serienummer och andra inte. Använd samma sort för hela produkten",
+      "duplicatePair": "Samma produkt och plats som rad {{row}}. Ingen av dessa rader importeras: ange det totala antalet på en rad",
+      "duplicateSerial": "Samma produkt och serienummer som rad {{row}}",
+      "duplicateMac": "Samma MAC-adress som rad {{row}}",
+      "willAdd": "Platsen har redan {{quantity}} i lager. Importen läggs till detta",
+      "conflict": "Raden står i konflikt med en befintlig enhet. Importera den igen.",
+      "referenceMissing": "Radens produkt eller plats finns inte längre. Importera filen igen.",
+      "invalidValue": "Ett av värdena på raden är ogiltigt.",
+      "created": "Lager tillagt"
+    },
+    "skipInvalid": {
+      "label": "Hoppa över ogiltiga rader",
+      "off": "Aktivera detta för att importera endast de giltiga raderna, eller rätta filen och välj den igen.",
+      "on": "Raderna ovan utelämnas. Rätta dem och importera filen igen: rader som redan har importerats läggs inte till två gånger."
+    },
+    "skipped": {
+      "heading": "Rader som redan har importerats och hoppas över: {{count}}"
+    },
+    "skippedHelp": "Lager som redan hade importerats lades inte till igen. Om du vill lägga till en ny omgång av samma produkter importerar du den med en annan importetikett.",
     "summary": {
       "bulkQuantity": "Antal utan serienummerspårning:",
       "locations": "Platser:",
@@ -1668,6 +1693,7 @@
       "selectedMany": "{{count}} enheter markerade",
       "selectedOne": "{{count}} enhet markerad",
       "shortStockNote": "Lagerbrist ger en varning men blockerar aldrig – precis som vid automatisk materialfakturering.",
+      "nonStockNote": "Den här artikeln lagerförs inte, så inget lager förbrukas.",
       "softAllocatedOther": "Preliminärt reserverad för en annan order",
       "sourceLocation": "Från plats",
       "title": "Leverera – {{name}}"

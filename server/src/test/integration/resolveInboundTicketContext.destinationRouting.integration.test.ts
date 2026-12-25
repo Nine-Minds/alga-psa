@@ -5,6 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(),
@@ -428,7 +429,7 @@ describeDb('resolve_inbound_ticket_context destination routing (integration)', (
     const inAppResult = await processInboundEmailInApp({
       tenantId,
       providerId,
-      emailData: {
+      emailData: stampSenderAuth({
         id: `new-email-${uuidv4()}`,
         provider: 'google',
         providerId,
@@ -446,7 +447,7 @@ describeDb('resolve_inbound_ticket_context destination routing (integration)', (
         headers: {
           'Authentication-Results': `mx.google.com; dkim=pass header.d=${senderEmail.split('@')[1]}; spf=pass smtp.mailfrom=${senderEmail}`,
         },
-      } as any,
+      } as any),
     });
 
     expect(inAppResult.outcome).toBe('created');

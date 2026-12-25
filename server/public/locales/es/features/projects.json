@@ -9,7 +9,7 @@
   "onHold": "En espera",
   "timeline": "Cronograma",
   "milestones": "Hitos",
-  "phasesAndTasks": "Fases y Tareas",
+  "phasesAndTasks": "Fases y tareas",
   "kanbanView": "Kanban",
   "listView": "Lista",
   "ganttView": "Cronograma",
@@ -62,11 +62,9 @@
     "endDate": "Fecha de fin",
     "endDatePlaceholder": "Fecha de fin",
     "cancelEditing": "Cancelar edición",
-    "saveChanges": "Guardar cambios",
     "editPhase": "Editar fase",
     "deletePhase": "Eliminar fase",
     "cancel": "Cancelar",
-    "save": "Guardar",
     "taskCount_other": "{{count}} tareas",
     "startLabel": "Inicio",
     "dueLabel": "Vencimiento",
@@ -187,12 +185,10 @@
     "updateError": "Error al actualizar el proyecto",
     "unsavedTitle": "Cambios sin guardar",
     "unsavedMessage": "Tiene cambios sin guardar. ¿Seguro que quiere cancelar?",
-    "saveTitle": "Guardar cambios",
     "saveMessage": "¿Seguro que quiere guardar los cambios y cerrar el panel?",
     "continueEditing": "Seguir editando",
     "discardChanges": "Descartar cambios",
     "saveAndClose": "Guardar y cerrar",
-    "saving": "Guardando...",
     "serviceLabel": "Servicio predeterminado (para partes de tiempo)",
     "noService": "Sin servicio",
     "servicePlaceholder": "Seleccionar servicio predeterminado",
@@ -261,8 +257,6 @@
     "moveTaskFailed": "Error al mover la tarea. Inténtelo de nuevo.",
     "loading": "Cargando...",
     "loadingListView": "Cargando vista de lista...",
-    "importSuccess": "Se importaron {{phases}} fases y {{tasks}} tareas",
-    "importFailed": "Error de importación: {{error}}",
     "completionSummary": "{{completed}} / {{total}} completadas",
     "selectedPhaseCompletionHelp": "Muestra el porcentaje de tareas completadas solo de la fase seleccionada «{{phaseName}}»",
     "showStickyStatusNames": "Mostrar nombres de estado fijos",
@@ -426,10 +420,6 @@
     "deleteTicketsLabel": "Eliminar tickets",
     "keepTicketsLabel": "Conservar tickets",
     "deleting": "Eliminando…",
-    "save": "Guardar",
-    "update": "Actualizar",
-    "adding": "Agregando...",
-    "updating": "Actualizando...",
     "deletedSuccess": "Tarea eliminada correctamente",
     "movedSuccess": "Tarea movida correctamente",
     "duplicatedSuccess": "¡La tarea \"{{taskName}}\" se duplicó correctamente!",
@@ -505,8 +495,6 @@
     "editDocumentTitle": "Editar documento",
     "viewDocumentTitle": "Ver documento",
     "pdfLabel": "PDF",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "downloadFile": "Descargar archivo",
     "selectFolderTitle": "Seleccionar carpeta para el nuevo documento",
     "selectFolderDescription": "Elija dónde guardar este nuevo documento"
@@ -743,18 +731,10 @@
     "largeImportConfirm": "Confirmar importación grande ({{tasks}} tareas)",
     "largeImportHelp": "Estás importando {{tasks}} tareas. El procesamiento puede tardar un momento.",
     "primaryAgent": "Agente principal",
-    "processing": "Importando fases y tareas...",
-    "importingButton": "Importando…",
-    "completeTitle": "Importación completa",
-    "completeWithIssuesTitle": "Importación completada con incidencias",
-    "createdSummary": "Se crearon {{phases}} fases y {{tasks}} tareas",
-    "successSummary": "Se crearon {{phases}} fases y {{tasks}} tareas correctamente",
-    "errorsLabel": "Errores:",
     "emptyCsvError": "El archivo CSV está vacío o no tiene filas de datos",
     "readCsvError": "Error al leer el archivo CSV",
     "requiredFieldNotMapped": "El campo obligatorio «{{fieldLabel}}» no está asignado",
     "processCsvError": "Error al procesar los datos CSV",
-    "importDataError": "Error al importar datos",
     "table": {
       "status": "Estado",
       "row": "Fila",
@@ -796,7 +776,37 @@
     "statusFallbackTooltip": "Usando el estado predeterminado de respaldo para esta fase.",
     "inPhaseBadge": "en {{phase}}",
     "taskCountLabel_few": "({{count}} tareas)",
-    "taskCountLabel_many": "({{count}} tareas)"
+    "taskCountLabel_many": "({{count}} tareas)",
+    "rowTooLarge": "Esta fila es demasiado larga para importarla. Acorte su descripción.",
+    "tooManyNewPhases": "Este archivo crearía {{phases}} fases nuevas. Una importación puede crear como máximo {{max}}. Revise la asignación de columnas o divida el archivo.",
+    "tooManyNewStatuses": "Este archivo crearía {{statuses}} estados nuevos. Una importación puede crear como máximo {{max}}. Asigne algunos a estados existentes.",
+    "otherProjectRunning": "Esta importación añade tareas a otro proyecto. Podrá iniciar una aquí cuando haya terminado.",
+    "otherProjectEnded": "Esta importación añadió tareas a otro proyecto.",
+    "openOtherProject": "Abrir ese proyecto",
+    "assigneesNotified": "Se notifica a los responsables a medida que se crean sus tareas",
+    "assigneesNotNotified": "No se notificó a los responsables",
+    "notifyAssignees": "Notificar a los responsables sobre sus nuevas tareas",
+    "notifyAssigneesOnHelp": "Personas que recibirán un correo electrónico y una notificación por cada una de sus tareas: {{people}}. Tareas: {{tasks}}.",
+    "notifyAssigneesOffHelp": "No se envían correos electrónicos ni notificaciones. Las automatizaciones y los webhooks de asignación de tareas no se ejecutan.",
+    "repeatedFile": {
+      "title": "Este parece ser el último archivo que importó",
+      "help": "Tiene el mismo nombre y el mismo número de tareas. Entiendo que todas las tareas se crearán de nuevo."
+    },
+    "rows": {
+      "nameMissing": "El nombre de la tarea es obligatorio",
+      "noStatuses": "El proyecto no tiene estados de tarea. Añada primero uno al proyecto.",
+      "statusNotInPhase": "El estado seleccionado no pertenece a la fase {{phase}}.",
+      "agentsNotAdded": "Agentes adicionales que no se pudieron añadir a la tarea: {{agents}}",
+      "imageNotPermitted": "No puede usar una imagen de esta descripción. La fila no se importó.",
+      "imageUnavailable": "Una imagen de esta descripción ya no está disponible. La fila no se importó.",
+      "assigneeInvalid": "No se puede asignar esta tarea a la persona seleccionada. Elija un usuario interno activo.",
+      "conflict": "La fila entra en conflicto con una tarea, una fase o un estado existente. Impórtela de nuevo.",
+      "referenceMissing": "Una fase, un estado, una prioridad, un servicio o un usuario de esta fila ya no existe. Importe el archivo de nuevo.",
+      "missingValueNamed": "Falta un valor obligatorio: {{field}}.",
+      "invalidValue": "Uno de los valores de esta fila no es válido.",
+      "created": "Tarea creada",
+      "nameNotConfirmed": "«{{name}}» no existe y no se confirmó su creación"
+    }
   },
   "dialogs": {
     "moveTask": {
@@ -867,12 +877,12 @@
       "openFailed": "Error al abrir la tarea",
       "task": "Tarea",
       "tasks": "Tareas",
-      "badgeCount_other": "{{count}} Tareas",
-      "badgeCount_one": "{{count}} Tarea",
+      "badgeCount_other": "{{count}} tareas",
+      "badgeCount_one": "{{count}} tarea",
       "billsToProject": "El tiempo se factura como tiempo del proyecto",
       "billsToClient": "El tiempo se factura a nivel de cliente",
-      "badgeCount_few": "{{count}} Tareas",
-      "badgeCount_many": "{{count}} Tareas"
+      "badgeCount_few": "{{count}} tareas",
+      "badgeCount_many": "{{count}} tareas"
     },
     "bulkMoveTask": {
       "title": "Mover tareas",
@@ -1257,7 +1267,6 @@
       "editTitle": "Editar tarea",
       "addAction": "Añadir tarea",
       "updateAction": "Actualizar tarea",
-      "saving": "Guardando…",
       "saveFailed": "Error al guardar la tarea",
       "taskNameRequired": "Se requiere el nombre de la tarea",
       "taskNamePlaceholder": "Ingresar nombre de la tarea",
@@ -1474,7 +1483,6 @@
     "errorWithMessage": "Error: {{message}}",
     "notFoundOrNoAccess": "No se encontró el proyecto o usted no tiene acceso a este proyecto."
   },
-  "backToProjects": "Volver a Proyectos",
   "invalidProjectData": "Datos del proyecto inválidos",
   "viewDetails": "Ver detalles →",
   "details": "Detalles",
@@ -1673,8 +1681,7 @@
     "cancel": "Cancelar",
     "delete": "Eliminar",
     "done": "Listo",
-    "edit": "Editar",
-    "save": "Guardar"
+    "edit": "Editar"
   },
   "loadError": "No se pudieron cargar los proyectos",
   "billingView": "Facturación",
@@ -1831,7 +1838,6 @@
       "date": "Fecha de activación",
       "datePlaceholder": "Seleccione una fecha",
       "add": "Añadir entrada",
-      "saving": "Guardando...",
       "created": "Entrada del calendario añadida",
       "updated": "Entrada del calendario actualizada",
       "errorDescription": "Se requiere una descripción",
@@ -1855,7 +1861,6 @@
       "thresholdsHint": "Porcentajes del límite separados por comas.",
       "noCap": "Sin límite",
       "saved": "Límite presupuestario actualizado",
-      "saving": "Guardando...",
       "errorAmount": "Introduzca un límite mayor que cero"
     },
     "generateProjectInvoice": "Generar factura del proyecto",
@@ -1878,7 +1883,6 @@
       "noRemap": "Sin reasignación",
       "saved": "Excepción de tarifa guardada",
       "deleted": "Excepción de tarifa eliminada",
-      "saving": "Guardando...",
       "errorPhase": "Seleccione una fase",
       "errorRate": "Introduzca una tarifa válida",
       "errorRequirement": "Defina una tarifa o un servicio sustituto"
@@ -1974,7 +1978,7 @@
   },
   "gantt": {
     "title": "Cronograma",
-    "taskColumn": "Fase / Tarea",
+    "taskColumn": "Fase / tarea",
     "zoomLabel": "Escala del cronograma",
     "zoomDay": "Día",
     "zoomWeek": "Semana",
@@ -2113,7 +2117,6 @@
     "actionFailed": "Eso no funcionó. Vuelva a intentarlo.",
     "installed": "{{count}} artículo(s) instalado(s). Ahora son materiales del proyecto.",
     "installFailed": "No se pudo instalar.",
-    "backToProject": "← Volver al proyecto",
     "title": "Preparación",
     "heading": "Preparación",
     "intro": "Reserve y prepare el equipo antes de la instalación, empaquételo en cajas etiquetadas y luego instálelo. El stock se usa, y se factura, solo cuando se instala un artículo.",
@@ -2276,6 +2279,5 @@
         "inventoryStock": "Necesita acceso al inventario para ver los niveles de stock."
       }
     }
-  },
-  "backToSharedTasks": "← Volver a tareas compartidas"
+  }
 }

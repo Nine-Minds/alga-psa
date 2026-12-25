@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -74,7 +74,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
         <h2 className="text-xl font-semibold mb-4">
-          {t('expirationDialog.title', { defaultValue: 'Edit Expiration Date' })}
+          {t('expirationDialog.title', { defaultValue: 'Edit expiration date' })}
         </h2>
 
         {credit && (
@@ -89,7 +89,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
               </span>
               <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}</span>
               <span className="text-[rgb(var(--color-text-500))]">
-                {t('expirationDialog.currentExpiration', { defaultValue: 'Current Expiration' })}
+                {t('expirationDialog.currentExpiration', { defaultValue: 'Current expiration' })}
               </span>
               <span className="font-medium text-right">
                 {credit.expiration_date
@@ -102,7 +102,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
               <div className="mt-1">
                 <DatePicker
                   id="edit-credit-expiration-date"
-                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New Expiration Date' })}
+                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
                   placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
                   clearable
                   value={expirationDate}
@@ -124,14 +124,15 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
         )}
 
         <DialogFooter>
-          <Button id="cancel-edit-credit-button" variant="outline" onClick={onClose}>
-            {t('actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="save-edit-credit-button" onClick={handleSave} disabled={isSaving}>
-            {isSaving
-              ? t('actions.saving', { defaultValue: 'Saving...' })
-              : t('actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
+          <FormActions
+            id="edit-credit"
+            cancelId="cancel-edit-credit-button"
+            saveId="save-edit-credit-button"
+            mode="edit"
+            isSaving={isSaving}
+            onCancel={onClose}
+            onSave={handleSave}
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -234,7 +234,7 @@ describe('T019: TeamsIntegrationSettings channel capabilities, diagnostics readi
     expect(changeStatusCheckbox).toBeChecked();
     expect(document.querySelector('#notification-channel-select-new-ticket')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Save changes/i }));
+    await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => {
       expect(saveTeamsIntegrationSettingsMock).toHaveBeenCalledWith(

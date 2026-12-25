@@ -197,8 +197,7 @@
       "commentPlaceholder": "Napisz dostawcy, dlaczego odrzucasz (opcjonalnie)",
       "confirmAccept": "Akceptuj sprzęt",
       "confirmDecline": "Odrzuć sprzęt",
-      "cancel": "Anuluj",
-      "saving": "Zapisywanie…"
+      "cancel": "Anuluj"
     },
     "toast": {
       "accepted": "Dziękujemy, zaakceptowano ten sprzęt.",
@@ -843,8 +842,6 @@
       "unreadCount_many": "{{count}} nieprzeczytanych powiadomień"
     },
     "actions": {
-      "save": "Zapisz zmiany",
-      "cancel": "Anuluj",
       "edit": "Edytuj profil",
       "uploadPhoto": "Prześlij zdjęcie",
       "removePhoto": "Usuń zdjęcie"
@@ -1021,7 +1018,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Zapisz zmiany",
       "failedToLoad": "Nie udało się wczytać informacji o koncie",
       "updateSuccess": "Ustawienia klienta zaktualizowane pomyślnie",
       "userAdded": "Użytkownik dodany pomyślnie",
@@ -1224,7 +1220,7 @@
         "status": "Status",
         "date": "Data"
       },
-      "draftQuote": "Wersja robocza oferty {{count}}",
+      "draftQuote": "Wersja robocza oferty {{quoteId}}",
       "empty": "Nie znaleziono ofert",
       "errors": {
         "loadFailed": "Nie udało się wczytać ofert"
@@ -1373,7 +1369,9 @@
       "settingsUpdate": "Nie masz uprawnień do zmiany tych ustawień.",
       "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego",
       "warrantyReport": "Brak uprawnień: raport wygaśnięcia gwarancji nie jest włączony dla tego konta",
-      "auditReport": "Brak uprawnień: raport audytów lokalizacji nie jest włączony dla tego konta"
+      "auditReport": "Brak uprawnień: raport audytów lokalizacji nie jest włączony dla tego konta",
+      "reports": "Brak uprawnień do przeglądania raportów portalu klienta",
+      "reportDisabled": "Ten raport nie jest dostępny w Twoim portalu"
     },
     "billing": {
       "quoteNotFound": "Nie znaleziono oferty lub odmowa dostępu",
@@ -1460,7 +1458,6 @@
       "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",
       "noLocation": "Wszystkie lokalizacje",
       "auditedOn": "Audyt z {{date}}",
-      "backToList": "Powrót do audytów lokalizacji",
       "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
       "sectionEmpty": "Ta lista jest pusta.",
       "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",
@@ -1476,6 +1473,69 @@
         "result": "Wynik",
         "audited": "Data audytu"
       }
+    },
+    "units": {
+      "hours": "{{value}} godz.",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} godz. {{minutes}} min",
+      "durationHours": "{{hours}} godz."
+    },
+    "range": {
+      "lastDays": "Ostatnie {{count}} dni",
+      "from": "Data od",
+      "to": "Data do",
+      "errors": {
+        "malformed": "Nie udało się odczytać niestandardowego zakresu dat. Wybierz ponownie obie daty.",
+        "backwards": "Data końcowa jest wcześniejsza niż data początkowa.",
+        "tooLong": "Niestandardowy zakres dat może obejmować maksymalnie {{maxDays}} dni.",
+        "startsInFuture": "Niestandardowy zakres dat zaczyna się po dzisiejszym dniu, więc nie ma jeszcze danych do raportu."
+      }
+    },
+    "serviceSummary": {
+      "title": "Podsumowanie usług",
+      "period": "Od {{start}} do {{end}}",
+      "sections": {
+        "tickets": "Zgłoszenia serwisowe",
+        "sla": "Poziomy usług",
+        "hours": "Godziny według usługi",
+        "buckets": "Godziny przedpłacone",
+        "projects": "Projekty",
+        "csat": "Twoja opinia"
+      },
+      "metrics": {
+        "opened": "Otwarte",
+        "closed": "Zamknięte",
+        "openAtEnd": "Nadal otwarte",
+        "responseRate": "Reakcja w terminie",
+        "resolutionRate": "Rozwiązane w terminie",
+        "avgResponse": "Średni czas reakcji",
+        "avgResolution": "Średni czas rozwiązania",
+        "totalHours": "Łączna liczba godzin",
+        "billableHours": "Godziny rozliczalne",
+        "projectsOpen": "Otwarte projekty",
+        "projectsCompleted": "Projekty ukończone w okresie",
+        "csatPeriod": "Średnia ocena",
+        "csatResponses": "Odpowiedzi",
+        "csatAllTime": "Średnia ogółem"
+      },
+      "bucketLine": "Wykorzystano {{used}} z {{purchased}} — pozostało {{remaining}}",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "W tym okresie nie zarejestrowano godzin.",
+        "noBuckets": "Nie masz przedpłaconych pakietów godzin.",
+        "noProjects": "Brak projektów w tym okresie."
+      },
+      "omitted": "{{section}} nie jest ujęte w tym raporcie.",
+      "hours": {
+        "noService": "Inne prace"
+      },
+      "description": "Wsparcie, poziomy usług, godziny i projekty na Twoim koncie.",
+      "noStatus": "Brak statusu",
+      "rollover": "Przeniesione: {{hours}}",
+      "completedInPeriod": "Ukończono w okresie",
+      "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
+      "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
     }
   }
 }

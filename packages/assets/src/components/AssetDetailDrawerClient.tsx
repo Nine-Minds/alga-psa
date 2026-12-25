@@ -46,6 +46,9 @@ import { AssetTimeline } from './AssetTimeline';
 import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
+import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
+import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { getAssetCheckouts } from '../actions/assetCheckoutActions';
@@ -72,10 +75,6 @@ interface AssetDetailDrawerClientProps {
 }
 
 type TranslationFn = (key: string, options?: Record<string, unknown>) => string;
-
-function formatTitleCase(value: string) {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, match => match.toUpperCase());
-}
 
 const TAB_ORDER: AssetDrawerTab[] = [
   ASSET_DRAWER_TABS.OVERVIEW,
@@ -122,10 +121,13 @@ export function AssetDetailDrawerClient({
     [ASSET_DRAWER_TABS.DOCUMENTS]: t('assetDetailDrawer.tabs.documents', { defaultValue: 'Documents' }),
   } satisfies Record<AssetDrawerTab, string>), [t]);
 
+  const hasCustomType = !!asset?.asset_type && !isBuiltinAssetTypeSlug(asset.asset_type);
+  const typeEntries = useAssetTypeRegistry(hasCustomType);
+
   // F021: a custom status reads as its registry label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const translateStatus = useCallback(
-    (status: string) => assetStatusLabel(t, status, assetStatuses) || formatTitleCase(status),
+    (status: string) => assetStatusLabel(t, status, assetStatuses),
     [assetStatuses, t]
   );
 
@@ -144,7 +146,7 @@ export function AssetDetailDrawerClient({
   const registerDrawer = useRegisterUIComponent<ContainerComponent>({
     id: 'asset-detail-drawer',
     type: 'container',
-    label: t('assetDetailDrawer.label', { defaultValue: 'Asset Detail Drawer' }),
+    label: t('assetDetailDrawer.label', { defaultValue: 'Asset detail drawer' }),
   });
 
   useEffect(() => {
@@ -203,6 +205,7 @@ export function AssetDetailDrawerClient({
       case ASSET_DRAWER_TABS.OVERVIEW:
         return renderOverviewTab({
           asset,
+          typeLabel: resolveAssetTypeLabel(hasCustomType ? typeEntries : null, asset.asset_type),
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
@@ -240,6 +243,7 @@ export function AssetDetailDrawerClient({
     defaultBoardId,
     desiredTab,
     documents,
+    hasCustomType,
     onClose,
     history,
     maintenanceHistory,
@@ -250,6 +254,7 @@ export function AssetDetailDrawerClient({
     tickets,
     t,
     translateStatus,
+    typeEntries,
     visibleAssetId,
   ]);
 
@@ -300,6 +305,7 @@ export function AssetDetailDrawerClient({
 
 type OverviewTabProps = {
   asset: Asset;
+  typeLabel: string;
   maintenanceReport: AssetMaintenanceReport | null;
   history: AssetHistory[];
   router: ReturnType<typeof useRouter>;
@@ -312,7 +318,7 @@ type OverviewTabProps = {
   hasTemplateLinks: boolean;
 };
 
-function renderOverviewTab({ asset, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
+function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -325,7 +331,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             {t('assetDetailDrawer.overview.assetTag', {
               defaultValue: 'Asset tag {{tag}} • {{type}}',
               tag: asset.asset_tag,
-              type: formatTitleCase(asset.asset_type)
+              type: typeLabel
             })}
           </p>
           {asset.client?.client_name && (
@@ -366,11 +372,11 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
 
       {maintenanceReport ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" {...withDataAutomationId({ id: 'asset-drawer-overview-metrics' })}>
-          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active Schedules' })} value={maintenanceReport.active_schedules} />
+          <MetricCard id="metric-maintenance-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.overview.activeSchedules', { defaultValue: 'Active schedules' })} value={maintenanceReport.active_schedules} />
           <MetricCard
             id="metric-maintenance-upcoming"
             icon={<Clock3 className="h-4 w-4 text-amber-500" />}
-            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming Maintenance' })}
+            label={t('assetDetailDrawer.overview.upcomingMaintenance', { defaultValue: 'Upcoming maintenance' })}
             value={maintenanceReport.upcoming_maintenances}
             helper={maintenanceReport.next_maintenance
               ? t('assetDetailDrawer.overview.nextOn', {
@@ -383,7 +389,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
             id="metric-maintenance-completed"
             icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />}
             label={t('assetDetailDrawer.overview.completedMaintenance', {
-              defaultValue: 'Completed Maintenance'
+              defaultValue: 'Completed maintenance'
             })}
             value={maintenanceReport.completed_maintenances}
             helper={t('assetDetailDrawer.overview.compliance', {
@@ -394,7 +400,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
           <MetricCard
             id="metric-maintenance-last"
             icon={<Layers className="h-4 w-4 text-violet-500" />}
-            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last Maintenance' })}
+            label={t('assetDetailDrawer.overview.lastMaintenance', { defaultValue: 'Last maintenance' })}
             value={maintenanceReport.last_maintenance
               ? formatRelative(maintenanceReport.last_maintenance, t)
               : t('assetDetailDrawer.overview.noHistory', { defaultValue: 'No history' })}
@@ -454,9 +460,9 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total Schedules' })} value={maintenanceReport.total_schedules} />
+        <MetricCard id="metric-schedules-total" icon={<ListChecks className="h-4 w-4 text-blue-500" />} label={t('assetDetailDrawer.maintenance.totalSchedules', { defaultValue: 'Total schedules' })} value={maintenanceReport.total_schedules} />
         <MetricCard id="metric-schedules-active" icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />} label={t('assetDetailDrawer.maintenance.active', { defaultValue: 'Active' })} value={maintenanceReport.active_schedules} />
-        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance Rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
+        <MetricCard id="metric-schedules-compliance" icon={<Layers className="h-4 w-4 text-violet-500" />} label={t('assetDetailDrawer.maintenance.complianceRate', { defaultValue: 'Compliance rate' })} value={`${Math.round(maintenanceReport.compliance_rate)}%`} />
       </div>
 
       {maintenanceHistory && maintenanceHistory.length > 0 ? (

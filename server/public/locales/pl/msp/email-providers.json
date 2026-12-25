@@ -240,7 +240,6 @@
         "arcSealed": "Alga samodzielnie sprawdza pieczęcie ARC wiadomości. Wymieniona bramka jest zaufana tylko wtedy, gdy pieczęć zostanie zweryfikowana, domena podpisu pieczęci jest identyfikatorem authserv-id bramki lub jego domeną nadrzędną, a bramka zgłasza zgodny wynik SPF lub DKIM pass.",
         "mtaArcPass": "Alga nie sprawdza samodzielnie pieczęci ARC. Polega na tym, że odbierający serwer poczty zgłasza arc=pass. Wymieniona bramka jest zaufana tylko wtedy, gdy domena podpisu pieczęci jest jej authserv-id lub jego domeną nadrzędną, a bramka zgłasza zgodny wynik SPF lub DKIM pass."
       },
-      "save": "Zapisz",
       "saved": "Zapisano ustawienia zaufanej bramki",
       "saveFailed": "Nie udało się zapisać ustawień zaufanej bramki"
     }
@@ -249,7 +248,6 @@
     "common": {
       "actions": {
         "cancel": "Anuluj",
-        "saving": "Zapisywanie...",
         "updateProvider": "Aktualizuj dostawcę",
         "addProvider": "Dodaj dostawcę",
         "createProvider": "Utwórz dostawcę",
@@ -410,7 +408,9 @@
         "hostRequired": "Wymagany jest host IMAP",
         "usernameRequired": "Wymagana jest nazwa użytkownika IMAP",
         "oauthInitiateFailed": "Nie udało się zainicjować IMAP OAuth",
-        "senderDisplayNameInvalid": "Nazwa wyświetlana nie może zawierać cudzysłowów, nawiasów ostrych ani znaków nowego wiersza"
+        "senderDisplayNameInvalid": "Nazwa wyświetlana nie może zawierać cudzysłowów, nawiasów ostrych ani znaków nowego wiersza",
+        "trustedAuthservIdsInvalid": "Każdy authserv-id musi być pojedynczym tokenem bez spacji, „;” ani „=”",
+        "trustedAuthservIdsTooMany": "Zbyt wiele authserv-id"
       },
       "basic": {
         "title": "Ustawienia podstawowe",
@@ -454,7 +454,10 @@
         "description": "Wybierz foldery i zachowanie przetwarzania.",
         "folderFilters": "Filtry folderów",
         "folderFiltersPlaceholder": "Skrzynka odbiorcza, wsparcie, zgłoszenia",
-        "active": "Aktywny"
+        "active": "Aktywny",
+        "trustedAuthservIds": "Zaufane serwery Authentication-Results",
+        "trustedAuthservIdsPlaceholder": "mx.example.net",
+        "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.net. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
       },
       "messages": {
         "reconnectRequired": "Ustawienia połączenia lub uwierzytelniania uległy zmianie. Wprowadź nowe dane logowania lub połącz ponownie OAuth przed przetestowaniem połączenia."
@@ -503,7 +506,10 @@
       "senderDisplayName": "Wyświetlana nazwa nadawcy",
       "senderDisplayNamePlaceholder": "np. Acme Support",
       "senderDisplayNameHelp": "Wyświetlana nazwa w nagłówku Od w wychodzących wiadomościach zgłoszenia (odpowiedzi, zamknięcia). Stosowana tylko, gdy ta skrzynka odpowiada wychodzącemu adresowi zgłoszeń organizacji. Zostaw puste, aby użyć nazwy tablicy zgłoszenia.",
-      "oauthClientSecretHelp": "Klucz tajny klienta jest bezpiecznie przechowywany i nie będzie wyświetlany. Pozostaw puste, aby zachować istniejący klucz."
+      "oauthClientSecretHelp": "Klucz tajny klienta jest bezpiecznie przechowywany i nie będzie wyświetlany. Pozostaw puste, aby zachować istniejący klucz.",
+      "trustedAuthservIds": "Zaufane serwery Authentication-Results",
+      "trustedAuthservIdsPlaceholder": "mx.example.net",
+      "trustedAuthservIdsHelp": "Identyfikatory authserv-id oddzielone przecinkami, np. mx.example.net. Jeśli pole jest puste, nagłówki Authentication-Results tej skrzynki nie są zaufane: uwzględniane są tylko odpowiedzi kontaktów zweryfikowane przez DKIM, a przypisanie do użytkowników wewnętrznych pozostaje wyłączone. Podaj wyłącznie authserv-id własnego przyjmującego MTA, i tylko jeśli ten MTA usuwa lub nadpisuje przychodzące nagłówki Authentication-Results z tym samym id."
     },
     "authOptions": {
       "password": "Hasło",
@@ -525,7 +531,6 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
       "updateProvider": "Aktualizuj dostawcę",
       "createProvider": "Utwórz dostawcę"
     },
@@ -605,7 +610,6 @@
       "addProvider": "Dodaj dostawcę",
       "manageDefaults": "Zarządzaj ustawieniami domyślnymi",
       "refreshList": "Odśwież listę",
-      "cancel": "Anuluj",
       "completeSetupSuffix": "& Ukończ konfigurację",
       "settingUp": "Konfigurowanie integracji Microsoft 365..."
     },
@@ -832,7 +836,6 @@
           "verifyCert": "Weryfikuj certyfikat serwera",
           "verifyCertHint": "Wyłącz tę opcję tylko dla zaufanego przekaźnika we własnej sieci używającego certyfikatu z podpisem własnym."
         },
-        "savingButton": "Zapisywanie…",
         "saveButton": "Zapisz ustawienia SMTP",
         "test": {
           "title": "Przetestuj pocztę wychodzącą",
@@ -867,7 +870,6 @@
         "warningTitle": "Uwaga",
         "errorTitle": "Popraw adres nadawcy",
         "clearButton": "Wyczyść adres nadawcy",
-        "savingButton": "Zapisywanie…",
         "saveButton": "Zapisz adres nadawcy"
       },
       "microsoft": {
@@ -1052,7 +1054,6 @@
       "onNoMatch": "Jeśli żaden klient nie pasuje",
       "pattern": "Wzorzec (grupa przechwytująca 1 to nazwa klienta)",
       "regexPlaceholder": "Wyrażenie regularne",
-      "saving": "Zapisywanie…",
       "startDelimiter": "Ogranicznik początkowy",
       "update": "Zaktualizuj regułę",
       "valuePlaceholder": "Wartość",

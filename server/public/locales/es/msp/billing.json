@@ -17,8 +17,6 @@
     "refresh": "Refrescar",
     "remove": "Eliminar",
     "reset": "Reiniciar",
-    "save": "Guardar",
-    "saving": "Guardando...",
     "success": "Éxito",
     "update": "Actualizar",
     "yes": "Sí",
@@ -32,14 +30,13 @@
       "description": "Nuestro sistema de facturación renovado se encuentra actualmente en versión beta. Es posible que encuentre problemas o funciones incompletas. Agradecemos su paciencia mientras continuamos mejorando la experiencia."
     },
     "errorPrefix": "Error:",
-    "backToPresets": "Volver a la lista de ajustes preestablecidos de líneas de contrato",
     "quoteTemplatesHeading": "Plantillas de cotización",
     "tabs": {
       "quotes": "Cotizaciones",
       "quoteLayouts": "Diseños de cotización",
       "quoteTemplates": "Plantillas de cotización",
       "clientContracts": "Contratos de clientes",
-      "accountingExports": "Exportaciones Contables",
+      "accountingExports": "Exportaciones contables",
       "contractTemplates": "Plantillas de contrato",
       "invoicing": "Facturación",
       "invoiceLayouts": "Diseños de factura",
@@ -53,7 +50,8 @@
       "serviceCategories": "Categorías de servicio",
       "serviceCatalog": "Servicios",
       "products": "Productos",
-      "payments": "Pagos"
+      "payments": "Pagos",
+      "marketplaceIssues": "Cola de incidencias"
     }
   },
   "overview": {
@@ -99,7 +97,7 @@
     },
     "sections": {
       "monthlyActivity": {
-        "title": "Actividad Mensual",
+        "title": "Actividad mensual",
         "subtitle": "Horas facturables este mes"
       },
       "serviceCatalog": {
@@ -228,7 +226,7 @@
       "itemDiscount": "Descuento del artículo",
       "invoiceDiscount": "Descuento en factura",
       "appliedTo": "Aplicado a: {{description}}",
-      "selectService": "Seleccionar Servicio",
+      "selectService": "Seleccionar servicio",
       "taxable": "(Imponible)",
       "nonTaxable": "(No imponible)",
       "calculatedOnSave": "(calculado al guardar)",
@@ -284,7 +282,7 @@
     },
     "options": {
       "percentage": "Porcentaje",
-      "fixedAmount": "Monto Fijo"
+      "fixedAmount": "Monto fijo"
     },
     "errors": {
       "serviceRequired": "Asigne un servicio a este cargo antes de guardar.",
@@ -373,9 +371,6 @@
       "remove": "Eliminar",
       "addSelectedServices": "Agregar servicios seleccionados",
       "addSelectedServicesWithCount": "Agregar servicios seleccionados ({{count}})",
-      "saveChanges": "Guardar cambios",
-      "saveChangesDirty": "Guardar cambios *",
-      "saving": "Guardando...",
       "reset": "Reiniciar"
     },
     "navigationDialog": {
@@ -401,7 +396,7 @@
     }
   },
   "accountingExports": {
-    "title": "Exportaciones Contables",
+    "title": "Exportaciones contables",
     "description": "Cree lotes de exportación, valide asignaciones y entregue archivos para importarlos manualmente a su sistema de contabilidad.",
     "table": {
       "batch": "Lote",
@@ -471,6 +466,7 @@
     "toast": {
       "created": "Lote de exportación contable creado",
       "executing": "Se inició la ejecución por lotes",
+      "copiesOmitted": "El campo de copia de las facturas de QuickBooks está lleno. Direcciones no agregadas: {{emails}}",
       "loadBatchesError": "No se pudieron cargar los lotes de exportación contable",
       "loadDetailError": "No se pudieron cargar los detalles del lote",
       "createError": "No se pudo crear el lote de exportación",
@@ -573,8 +569,7 @@
     },
     "actions": {
       "cancel": "Cancelar",
-      "saveQuantity": "Guardar cantidad",
-      "saving": "Guardando..."
+      "saveQuantity": "Guardar cantidad"
     },
     "errors": {
       "saveFailed": "No se pudo actualizar la cantidad. Por favor inténtelo de nuevo."
@@ -924,6 +919,8 @@
       "abandonedBody": "La sesión de incorporación anterior se abandonó antes de la aprobación. Reinicie la incorporación cuando esté listo para conectar."
     },
     "pendingRequirements": {
+      "reviewTitle": "Verificación en revisión",
+      "reviewDescription": "AlgaPay está revisando la información de verificación enviada. Actualiza el estado para comprobar si hay novedades.",
       "title": "Se requiere verificación adicional",
       "description": "Complete los requisitos de verificación pendientes en AlgaPay antes de iniciar el cobro en producción."
     },
@@ -1176,7 +1173,7 @@
       "columns": {
         "reference": "Liquidación",
         "status": "Estado",
-        "arrival": "Llegada / Pago",
+        "arrival": "Llegada / pago",
         "gross": "Bruto",
         "fees": "Comisiones",
         "net": "Neto",
@@ -1198,7 +1195,6 @@
       "resolveDialogBody": "Registre cómo se revisó y resolvió este conflicto. El historial previo y los registros contables permanecen inmutables.",
       "resolveNoteLabel": "Nota de resolución",
       "resolveNotePlaceholder": "p. ej., Se verificó el reembolso del pago en moneda incorrecta en la consola del comercio",
-      "resolving": "Guardando...",
       "confirmResolve": "Marcar como resuelto",
       "filters": {
         "open": "Abiertos",
@@ -1233,5 +1229,34 @@
       "queued": "Solicitud de reembolso enviada a AlgaPay.",
       "error": "No se pudo enviar la solicitud de reembolso."
     }
+  },
+  "marketplaceIssues": {
+    "accessDeniedDescription": "No tiene permiso para ver la cola de incidencias de facturación del Marketplace.",
+    "actions": {
+      "refresh": "Actualizar"
+    },
+    "description": "Compara cantidades de adquisición, asignación/uso y facturación contractual en períodos compatibles, corrige elementos sin asignar y resuelve retenciones sin afectar a otros clientes.",
+    "errors": {
+      "loadFailed": "No se pudo cargar la cola de incidencias de facturación del marketplace."
+    },
+    "loading": "Cargando cola de incidencias de facturación...",
+    "notices": {
+      "acknowledged": "Incidencia reconocida. Cualquier retención de facturación activa seguirá vigente hasta corregir la evidencia subyacente.",
+      "mapped": "Asignación actualizada. Se reevaluaron {{evaluated}} vínculo(s) afectado(s) y se resolvieron {{resolved}} incidencia(s); no se modificaron otros clientes ni borradores.",
+      "resolved": "Incidencia resuelta y registrada en el historial de auditoría.",
+      "retryCleared": "Reintento completado: {{count}} incidencia(s) resuelta(s) tras la reevaluación.",
+      "retryRefreshed": "Reintento completado: se reevaluó la evidencia de la incidencia."
+    },
+    "proFeature": {
+      "description": "La cola de incidencias de facturación del Marketplace requiere Alga PSA Pro.",
+      "title": "Función de Enterprise Edition"
+    },
+    "readOnlyNotice": "Vista de solo lectura: puede inspeccionar incidencias, enlaces a evidencias e historial de auditoría, pero se requieren permisos de actualización de facturación para asignar, reintentar, reconocer o resolver excepciones.",
+    "sections": {
+      "actionable": "Excepciones de facturación accionables",
+      "expectedVariances": "Variaciones esperadas y capacidad normal no utilizada del grupo",
+      "mappingReviews": "Elementos sin asignar y ambiguos"
+    },
+    "title": "Cola de incidencias de facturación del marketplace"
   }
 }

@@ -12,6 +12,7 @@ import {
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Edit2, Info } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -280,23 +281,16 @@ const TicketNumberingSettings = () => {
 
         {/* Action Buttons */}
         {isEditing && (
-          <div className="flex space-x-3 pt-4">
-            <Button
-              id="save-ticket-settings-button"
-              variant="default"
-              onClick={() => setShowConfirmation(true)}
-              disabled={!isAdmin}
-            >
-              {t('ticketing.numbering.actions.saveChanges')}
-            </Button>
-            <Button
-              id="cancel-ticket-settings-button"
-              variant="outline"
-              onClick={handleCancel}
-            >
-              {t('ticketing.numbering.actions.cancel')}
-            </Button>
-          </div>
+          <FormActions
+            id="ticket-settings"
+            cancelId="cancel-ticket-settings-button"
+            saveId="save-ticket-settings-button"
+            mode="edit"
+            saveDisabled={!isAdmin}
+            onCancel={handleCancel}
+            onSave={() => setShowConfirmation(true)}
+            className="justify-start pt-4"
+          />
         )}
       </div>
 

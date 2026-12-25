@@ -34,10 +34,10 @@ export function fixedLineDisplayName(
     line.contract_line_name?.trim() ||
     (lineCount > 1
       ? t('wizardReview.sections.fixedFeeServicesNumbered', {
-          defaultValue: 'Fixed Fee Services ({{number}})',
+          defaultValue: 'Fixed fee services ({{number}})',
           number: index + 1,
         })
-      : t('wizardReview.sections.fixedFeeServices', { defaultValue: 'Fixed Fee Services' }))
+      : t('wizardReview.sections.fixedFeeServices', { defaultValue: 'Fixed fee services' }))
   );
 }
 

@@ -42,7 +42,7 @@ interface RecordPaymentDialogProps {
 const METHOD_LABEL_DEFAULTS: Record<ManualPaymentMethod, string> = {
   manual: 'Manual',
   check: 'Check',
-  bank_transfer: 'Bank Transfer',
+  bank_transfer: 'Bank transfer',
   cash: 'Cash',
   other: 'Other',
 };
@@ -190,10 +190,10 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
       onClose={onClose}
       title={invoiceNumber
         ? t('recordPayment.titleForInvoice', {
-          defaultValue: 'Record Payment — {{invoiceNumber}}',
+          defaultValue: 'Record payment — {{invoiceNumber}}',
           invoiceNumber,
         })
-        : t('recordPayment.title', { defaultValue: 'Record Payment' })}
+        : t('recordPayment.title', { defaultValue: 'Record payment' })}
       id="record-payment-dialog"
       className="max-w-lg"
       footer={(
@@ -212,7 +212,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
             disabled={!canSubmit}
           >
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {t('recordPayment.actions.record', { defaultValue: 'Record Payment' })}
+            {t('recordPayment.actions.record', { defaultValue: 'Record payment' })}
           </Button>
         </div>
       )}

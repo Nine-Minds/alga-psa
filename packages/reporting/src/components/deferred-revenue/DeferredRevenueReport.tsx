@@ -13,6 +13,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { csvFilename, downloadCsv, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import {
@@ -29,8 +30,14 @@ import { defaultReportMonth } from '@alga-psa/reporting/actions/report-actions/d
 const isReportActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-function formatCents(cents: number, currency: string, formatCurrency: (value: number, currency: string) => string): string {
-  return formatCurrency(cents / 100, currency);
+/**
+ * The report stores every amount in the currency's minor units, so the scale is
+ * the currency's own exponent — not a blanket ÷100, which printed JPY 10,000 as
+ * ¥100 on screen while the emailed attachment showed ¥10,000. Both now go
+ * through the same minor-unit seam.
+ */
+function formatCents(cents: number, currency: string, money: (minorUnits: number, currency?: string) => string): string {
+  return money(cents, currency);
 }
 
 /** Translated labels for hour-block statuses (HourBlockStatus values). */
@@ -127,13 +134,13 @@ function MovementCells({
   movement,
   currency,
   showAdjustments,
-  formatCurrency,
+  money,
   className,
 }: {
   movement: MovementColumns;
   currency: string;
   showAdjustments: boolean;
-  formatCurrency: (value: number, currency: string) => string;
+  money: (minorUnits: number, currency?: string) => string;
   className?: string;
 }) {
   const cells = [
@@ -152,14 +159,14 @@ function MovementCells({
           key={index}
           className={`whitespace-nowrap px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))] ${className ?? ''}`}
         >
-          {formatCents(value, currency, formatCurrency)}
+          {formatCents(value, currency, money)}
         </td>
       ))}
     </>
   );
 }
 
-function CreditDetailList({ details, currency, formatCurrency }: { details: CreditDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
+function CreditDetailList({ details, currency, money }: { details: CreditDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
     <div className="px-4 py-3">
@@ -193,7 +200,7 @@ function CreditDetailList({ details, currency, formatCurrency }: { details: Cred
                     {detail.invoiceNumber ? <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.invoiceNumber}</span> : null}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                    {formatCents(detail.remainingAmount, currency, formatCurrency)}
+                    {formatCents(detail.remainingAmount, currency, money)}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.expirationDate ? new Date(detail.expirationDate).toLocaleDateString() : '—'}
@@ -217,7 +224,7 @@ function CreditDetailList({ details, currency, formatCurrency }: { details: Cred
   );
 }
 
-function BucketDetailList({ details, currency, formatCurrency }: { details: BucketDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
+function BucketDetailList({ details, currency, money }: { details: BucketDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
     <div className="px-4 py-3">
@@ -259,7 +266,7 @@ function BucketDetailList({ details, currency, formatCurrency }: { details: Buck
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.minutesUsed}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.remainingMinutes}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                    {formatCents(detail.valueRemaining, currency, formatCurrency)}
+                    {formatCents(detail.valueRemaining, currency, money)}
                   </td>
                   <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
                     {detail.notYetBilled ? (
@@ -278,7 +285,7 @@ function BucketDetailList({ details, currency, formatCurrency }: { details: Buck
   );
 }
 
-function HourBlockDetailList({ details, currency, formatCurrency }: { details: HourBlockDetailRow[]; currency: string; formatCurrency: (value: number, currency: string) => string }) {
+function HourBlockDetailList({ details, currency, money }: { details: HourBlockDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   const { formatDate, formatNumber } = useFormatters();
   const formatHours = (minutes: number) => formatNumber(Math.max(0, minutes) / 60, {
@@ -326,7 +333,7 @@ function HourBlockDetailList({ details, currency, formatCurrency }: { details: H
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.minutesBurned)}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.remainingMinutes)}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
-                    {formatCents(detail.valueRemaining, currency, formatCurrency)}
+                    {formatCents(detail.valueRemaining, currency, money)}
                   </td>
                   <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">{hourBlockStatusLabel(detail.status, t)}</td>
                 </tr>
@@ -339,7 +346,7 @@ function HourBlockDetailList({ details, currency, formatCurrency }: { details: H
   );
 }
 
-function SummaryCards({ sections, formatCurrency }: { sections: CurrencySection[]; formatCurrency: (value: number, currency: string) => string }) {
+function SummaryCards({ sections, money }: { sections: CurrencySection[]; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -351,21 +358,21 @@ function SummaryCards({ sections, formatCurrency }: { sections: CurrencySection[
               {t('deferredRevenue.summary.totalLiability', { defaultValue: 'Total prepaid liability' })} · {section.currencyCode}
             </p>
             <p className="mt-2 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-              {formatCents(section.totals.total.closing, section.currencyCode, formatCurrency)}
+              {formatCents(section.totals.total.closing, section.currencyCode, money)}
             </p>
             <div className="mt-3 space-y-1 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.summary.credits', { defaultValue: 'Credits' })}</span>
-                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.credits.closing, section.currencyCode, formatCurrency)}</span>
+                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.credits.closing, section.currencyCode, money)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.summary.hours', { defaultValue: 'Prepaid hours' })}</span>
-                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.hours.closing, section.currencyCode, formatCurrency)}</span>
+                <span className="tabular-nums text-[rgb(var(--color-text-700))]">{formatCents(section.totals.hours.closing, section.currencyCode, money)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.summary.delta', { defaultValue: 'Change vs prior month' })}</span>
                 <span className={`tabular-nums ${delta >= 0 ? 'text-[rgb(var(--color-text-700))]' : 'text-[rgb(var(--color-destructive))]'}`}>
-                  {formatCents(delta, section.currencyCode, formatCurrency)}
+                  {formatCents(delta, section.currencyCode, money)}
                 </span>
               </div>
             </div>
@@ -380,12 +387,12 @@ function DeferredRevenueTable({
   section,
   expandedClients,
   toggleClient,
-  formatCurrency,
+  money,
 }: {
   section: CurrencySection;
   expandedClients: Set<string>;
   toggleClient: (clientId: string) => void;
-  formatCurrency: (value: number, currency: string) => string;
+  money: (minorUnits: number, currency?: string) => string;
 }) {
   const { t } = useTranslation('msp/reports');
   const currency = section.currencyCode;
@@ -440,7 +447,7 @@ function DeferredRevenueTable({
                   currency={currency}
                   expanded={expanded}
                   onToggle={() => toggleClient(key)}
-                  formatCurrency={formatCurrency}
+                  money={money}
                 />
               );
             })
@@ -449,10 +456,10 @@ function DeferredRevenueTable({
             <td className="px-4 py-3 font-semibold text-[rgb(var(--color-text-900))]">
               {t('deferredRevenue.table.tenantTotal', { defaultValue: 'Tenant total' })}
             </td>
-            <MovementCells movement={section.totals.credits} currency={currency} showAdjustments formatCurrency={formatCurrency} className="font-medium text-[rgb(var(--color-text-900))]" />
-            <MovementCells movement={section.totals.hours} currency={currency} showAdjustments={false} formatCurrency={formatCurrency} className="font-medium text-[rgb(var(--color-text-900))]" />
+            <MovementCells movement={section.totals.credits} currency={currency} showAdjustments money={money} className="font-medium text-[rgb(var(--color-text-900))]" />
+            <MovementCells movement={section.totals.hours} currency={currency} showAdjustments={false} money={money} className="font-medium text-[rgb(var(--color-text-900))]" />
             <td className="px-3 py-3 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-              {formatCents(section.totals.total.closing, currency, formatCurrency)}
+              {formatCents(section.totals.total.closing, currency, money)}
             </td>
           </tr>
         </tbody>
@@ -466,13 +473,13 @@ function ClientRow({
   currency,
   expanded,
   onToggle,
-  formatCurrency,
+  money,
 }: {
   client: CurrencySection['clients'][number];
   currency: string;
   expanded: boolean;
   onToggle: () => void;
-  formatCurrency: (value: number, currency: string) => string;
+  money: (minorUnits: number, currency?: string) => string;
 }) {
   return (
     <>
@@ -487,20 +494,20 @@ function ClientRow({
             <span className="font-medium text-[rgb(var(--color-text-900))]">{client.clientName}</span>
           </div>
         </td>
-        <MovementCells movement={client.credits} currency={currency} showAdjustments formatCurrency={formatCurrency} />
-        <MovementCells movement={client.hours} currency={currency} showAdjustments={false} formatCurrency={formatCurrency} />
+        <MovementCells movement={client.credits} currency={currency} showAdjustments money={money} />
+        <MovementCells movement={client.hours} currency={currency} showAdjustments={false} money={money} />
         <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
-          {formatCents(client.total.closing, currency, formatCurrency)}
+          {formatCents(client.total.closing, currency, money)}
         </td>
       </tr>
       {expanded ? (
         <tr>
           <td colSpan={13} className="border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-0">
             <div className="divide-y divide-[rgb(var(--color-border-200))]">
-              <CreditDetailList details={client.creditDetails} currency={currency} formatCurrency={formatCurrency} />
-              <BucketDetailList details={client.bucketDetails} currency={currency} formatCurrency={formatCurrency} />
+              <CreditDetailList details={client.creditDetails} currency={currency} money={money} />
+              <BucketDetailList details={client.bucketDetails} currency={currency} money={money} />
               {client.hourBlockDetails.length > 0 ? (
-                <HourBlockDetailList details={client.hourBlockDetails} currency={currency} formatCurrency={formatCurrency} />
+                <HourBlockDetailList details={client.hourBlockDetails} currency={currency} money={money} />
               ) : null}
             </div>
           </td>
@@ -512,7 +519,7 @@ function ClientRow({
 
 export default function DeferredRevenueReport({ month: hostedMonth }: { month?: string | null } = {}) {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency } = useFormatters();
+  const { money } = useCurrencyFormat();
   // The hub owns the month when it hosts this report (it is in the URL); standalone, the control below
   // does. Being hosted is the prop being passed at all, not it having a value: a blank month must not
   // bring back a second picker next to the hub's.
@@ -570,7 +577,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
         [label('applied', 'Applied'), movement.applied],
         [label('expired', 'Expired'), movement.expired],
       ];
-      if (showAdjustments) defs.push([label('adjustments', 'Adjustments'), movement.adjustments]);
+      if (showAdjustments) defs.push([label('adjustments', 'Adj.'), movement.adjustments]);
       defs.push([label('closing', 'Closing'), movement.closing]);
       return defs;
     };
@@ -585,7 +592,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
         render: (row) => {
           const movement = row.credits;
           const value = index === 0 ? movement.opening : index === 1 ? movement.issued : index === 2 ? movement.applied : index === 3 ? movement.expired : index === 4 ? movement.adjustments : movement.closing;
-          return formatCents(value, row.currencyCode, formatCurrency);
+          return formatCents(value, row.currencyCode, money);
         },
       })),
       ...hourCells.map((header, index): PrintableTableColumn<ClientCsvRow> => ({
@@ -594,12 +601,12 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
         render: (row) => {
           const movement = row.hours;
           const value = index === 0 ? movement.opening : index === 1 ? movement.issued : index === 2 ? movement.applied : index === 3 ? movement.expired : movement.closing;
-          return formatCents(value, row.currencyCode, formatCurrency);
+          return formatCents(value, row.currencyCode, money);
         },
       })),
-      { key: 'total', header: label('total', 'Total closing'), render: (row) => formatCents(row.total.closing, row.currencyCode, formatCurrency) },
+      { key: 'total', header: label('total', 'Total closing'), render: (row) => formatCents(row.total.closing, row.currencyCode, money) },
     ];
-  }, [formatCurrency, t]);
+  }, [money, t]);
 
   const buildCsv = useMemo<(() => CsvDocument) | null>(() => {
     if (!report || csvRows.length === 0) return null;
@@ -673,7 +680,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
             </p>
           ) : (
             <>
-              <SummaryCards sections={report.sections} formatCurrency={formatCurrency} />
+              <SummaryCards sections={report.sections} money={money} />
               {report.sections.map((section) => (
                 <section key={section.currencyCode} aria-label={`${section.currencyCode} rollforward`}>
                   <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
@@ -683,7 +690,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
                     section={section}
                     expandedClients={expandedClients}
                     toggleClient={toggleClient}
-                    formatCurrency={formatCurrency}
+                    money={money}
                   />
                 </section>
               ))}
@@ -711,7 +718,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
                           {t('deferredRevenue.summary.totalLiability', { defaultValue: 'Total prepaid liability' })} · {section.currencyCode}
                         </div>
                         <div style={{ fontSize: '15pt', fontWeight: 700, marginTop: '2pt' }}>
-                          {formatCents(section.totals.total.closing, section.currencyCode, formatCurrency)}
+                          {formatCents(section.totals.total.closing, section.currencyCode, money)}
                         </div>
                       </td>
                     ))}

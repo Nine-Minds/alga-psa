@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -170,7 +171,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
             onClick={() => { setEditing(null); setDialogOpen(true); }}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
+            {t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
           </Button>
           </div>
         )}
@@ -378,21 +379,15 @@ function ContractDiscountDialog({
         : t('contractDiscounts.dialog.createTitle', { defaultValue: 'Add discount' })}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button id="cancel-contract-discount-button" type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
-            {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-contract-discount-button"
-            type="button"
-            disabled={isSaving}
-            onClick={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
-          >
-            {isSaving
-              ? t('contractDiscounts.actions.saving', { defaultValue: 'Saving…' })
-              : t('contractDiscounts.actions.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="contract-discount"
+          cancelId="cancel-contract-discount-button"
+          saveId="save-contract-discount-button"
+          mode={editing ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>
@@ -492,7 +487,7 @@ function ContractDiscountDialog({
               placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })}
             />
             {editing?.attachment_kind === 'contract' && <p className="text-xs text-muted-foreground">
-              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped attachment.' })}
+              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.' })}
             </p>}
           </div>}
 
@@ -545,7 +540,7 @@ function ContractDiscountDialog({
           {form.scope === 'line' && (
             <div>
               <Label htmlFor="contract-discount-line">{t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}</Label>
-              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Select a contract line' })} />
+              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })} />
             </div>
           )}
 

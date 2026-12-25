@@ -11,8 +11,9 @@
  * 1. Downstream bag (`buildInboundHeaderBag`) -> `EmailMessageDetails.headers`.
  *    Lower-cased names, repeated headers joined with `\n` in wire order
  *    (the type is `Record<string, string>`). Consumers:
- *      - `verifySenderAuthentication` splits `authentication-results` back on
- *        `\n` and trusts only `blocks[0]`, the topmost block.
+ *      - sender-auth evidence is stamped at ingestion from the topmost
+ *        `authentication-results` block only (`buildSenderAuthEvidence`); the
+ *        authorization layer never parses this raw bag for trust.
  *      - `isMicrosoftIntraOrgSender` and automated-message / loop detection.
  *
  * 2. Topmost bag (`buildTopmostHeaderBag`) -> list-rewrite trust check only.

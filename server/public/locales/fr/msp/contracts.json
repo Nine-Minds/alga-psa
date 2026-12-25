@@ -11,10 +11,6 @@
       "refresh": "Rafraîchir",
       "remove": "Retirer",
       "retry": "Réessayer",
-      "save": "Sauvegarder",
-      "saveChanges": "Enregistrer les modifications",
-      "saveChangesDirty": "Enregistrer les modifications *",
-      "saving": "Économie...",
       "view": "Voir",
       "openMenu": "Ouvrir le menu"
     },
@@ -113,7 +109,6 @@
     "loadFailed": "Impossible de charger le contrat",
     "invoicesLoadFailed": "Impossible de charger les factures pour cette affectation de contrat.",
     "deleteFailed": "Impossible de supprimer le contrat",
-    "backToContracts": "Retour aux contrats",
     "viewSourceQuote": "Voir le devis d’origine",
     "clientDrawer": {
       "loading": "Chargement…",
@@ -213,7 +208,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annuler",
         "confirm": "Supprimer le contrat",
         "deleting": "Suppression…",
         "description": "Êtes-vous sûr de vouloir supprimer ce contrat ? Cette action ne peut pas être annulée.",
@@ -573,10 +567,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Enregistrer les modifications",
-      "saving": "Enregistrement..."
-    },
     "errors": {
       "failedToUpdateContract": "Échec de la mise à jour du contrat"
     },
@@ -808,14 +798,12 @@
     "invoiceText": {
       "subtitleLabel": "Sous-titre de la facture"
     },
-    "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}"
+    "frequencyMismatch": "Saisie en {{frequency}} — facture à chaque période {{cycle}}",
+    "marketplaceBinding": {
+      "openPanel": "Liaison marketplace, règles tarifaires et aperçu d'impact"
+    }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annuler",
-      "saveChanges": "Enregistrer les modifications",
-      "saving": "Enregistrement..."
-    },
     "errors": {
       "failedToSaveChanges": "Échec de l'enregistrement des modifications"
     },
@@ -1083,7 +1071,6 @@
       "actions": {
         "addSchedule": "Ajouter un barème",
         "cancel": "Annuler",
-        "saving": "Enregistrement...",
         "updateSchedule": "Mettre à jour le barème"
       },
       "durationUnits": {
@@ -1405,8 +1392,6 @@
     }
   },
   "templateDetail": {
-    "backToTemplates": "Retour aux modèles",
-    "backToTemplatesArrow": "← Retour aux modèles",
     "composition": {
       "addContractLinesBeforeManaging": "Ajoutez des lignes de contrat à ce modèle avant de gérer les services.",
       "additionalPlans": "Forfaits supplémentaires",
@@ -1714,7 +1699,6 @@
       "skip": "Passer",
       "finish": "Terminer la configuration",
       "saveDraft": "Enregistrer en brouillon",
-      "saving": "Enregistrement...",
       "completing": "Finalisation..."
     },
     "simulation": {
@@ -2112,7 +2096,7 @@
       "disabled": "Désactivé",
       "bucketLabel": "Banque :",
       "billingFrequencyOverrideLabel": "Remplacement de la fréquence de facturation :",
-      "serviceQuantityRow": "{{serviceName}} (Qté : {{quantity}})",
+      "serviceQuantityRow": "{{serviceName}} (qté : {{quantity}})",
       "unitSingular": "unité",
       "unitsFallback": "unités",
       "hourSingular": "heure"
@@ -3072,9 +3056,7 @@
       "detach": "Dissocier de ce contrat",
       "toggleActive": "Modifier le statut de la remise",
       "add": "Ajouter une remise",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement…"
+      "cancel": "Annuler"
     },
     "attachment": {
       "shared": "Association au contrat",
@@ -3155,8 +3137,6 @@
     "actions": {
       "edit": "Modifier",
       "remove": "Supprimer la configuration du bloc",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
       "issueNext": "Émettre le bloc suivant"
     },
     "warnings": {
@@ -3310,5 +3290,54 @@
     "clientPeriodWithRate": "Facturer le forfait de {{rate}} chaque {{cycle}} (calendrier du client)",
     "clientPeriod": "Facturer à chaque période {{cycle}} (calendrier client)",
     "bundleRateScope": "Les tarifs du forfait excluent les services facturés à l’unité. Ces services sont facturés séparément selon le calendrier sélectionné."
+  },
+  "marketplaceBinding": {
+    "title": "Liaison de quantité marketplace et règles tarifaires",
+    "subtitle": "Strictement limité à cette affectation de contrat client ({{currency}}). L'autorité de quantité et la règle de tarification sont configurées indépendamment.",
+    "loading": "Chargement de la liaison marketplace et des contrôles tarifaires...",
+    "errors": {
+      "subjectRequired": "Sélectionnez un pool ou un abonnement lié pour l'autorité de quantité acquise/attribuée.",
+      "policyRequired": "Sélectionnez une règle de tarification réutilisable pour la dérogation de ligne de contrat.",
+      "fixedPriceRequired": "Saisissez un prix unitaire fixe non négatif.",
+      "applyBlocked": "La publication tarifaire du contrat a été bloquée par un conflit de révision."
+    },
+    "toast": {
+      "bindingSaved": "Liaison d'autorité de quantité enregistrée pour cette ligne de contrat client.",
+      "pricingSaved": "Règle tarifaire de la ligne de contrat mise à jour.",
+      "alreadyApplied": "Le changement tarifaire du contrat était déjà appliqué (sans effet, idempotent).",
+      "applied": "Changement tarifaire du contrat planifié pour la période de service éligible."
+    },
+    "quantitySection": {
+      "title": "1. Liaison d'autorité de quantité",
+      "unbound": "Non liée",
+      "authority": "Autorité de quantité",
+      "subject": "Pool / abonnement lié",
+      "offer": "Base de coût offre fournisseur",
+      "measure": "Mesure",
+      "unit": "Unité de mesure",
+      "staleHours": "Seuil d'obsolescence (heures)",
+      "effectiveStart": "Début d'effet",
+      "effectiveEnd": "Fin d'effet (facultatif)",
+      "save": "Enregistrer la liaison"
+    },
+    "pricingSection": {
+      "title": "2. Contrôle des règles tarifaires (indépendant de la quantité)",
+      "mode": "Source de tarification",
+      "policy": "Règle de tarification",
+      "timing": "Dérogation de calendrier",
+      "offer": "Base de coût offre fournisseur",
+      "costAuthority": "Dérogation d'autorité de coût",
+      "fixedRate": "Prix unitaire fixe convenu",
+      "currency": "Devise du contrat",
+      "save": "Enregistrer la règle tarifaire"
+    },
+    "previewSection": {
+      "periodStart": "Début de la première période éligible",
+      "periodEnd": "Fin de période",
+      "runPreview": "Prévisualiser l'impact sur la première période éligible",
+      "quantityHeading": "Rapprochement des quantités",
+      "pricingHeading": "Impact sur le prix unitaire",
+      "apply": "Activer et appliquer à la période éligible"
+    }
   }
 }

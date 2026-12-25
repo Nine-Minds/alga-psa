@@ -136,7 +136,7 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
           <Card>
             <SectionHeader
               id="cards-projects-header"
-              title={t('sections.projects.title', { defaultValue: 'Project Tasks' })}
+              title={t('sections.projects.title', { defaultValue: 'Project tasks' })}
               expanded={expanded.projects}
               onToggle={() => toggle('projects')}
             />
@@ -149,7 +149,7 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
           <Card>
             <SectionHeader
               id="cards-workflow-tasks-header"
-              title={t('sections.workflowTasks.title', { defaultValue: 'Workflow Tasks' })}
+              title={t('sections.workflowTasks.title', { defaultValue: 'Workflow tasks' })}
               expanded={expanded.workflowTasks}
               onToggle={() => toggle('workflowTasks')}
             />

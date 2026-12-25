@@ -194,7 +194,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     <div className="bg-white p-6 rounded-lg shadow-sm space-y-8" id="client-equipment-tab">
       <section className="space-y-2" id="client-equipment-sales-orders">
         <h3 className="text-lg font-medium">
-          {t('clientEquipmentTab.salesOrders', { defaultValue: 'Sales Orders' })}
+          {t('clientEquipmentTab.salesOrders', { defaultValue: 'Sales orders' })}
         </h3>
         {loading ? (
           <div className="space-y-2">

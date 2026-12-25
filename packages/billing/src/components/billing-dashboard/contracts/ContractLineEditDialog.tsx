@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -120,32 +120,20 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
       isOpen={true}
       onClose={onClose}
       title={t('contractLineEdit.title', {
-        defaultValue: 'Edit Contract Line: {{name}}',
+        defaultValue: 'Edit contract line: {{name}}',
         name: line.contract_line_name ?? t('contractLineEdit.values.unnamedLine', { defaultValue: 'Unnamed line' }),
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button
-            id="cancel-edit-line-btn"
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSaving}
-          >
-            {t('contractLineEdit.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-edit-line-btn"
-            type="button"
-            onClick={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
-          >
-            {isSaving
-              ? t('contractLineEdit.actions.saving', { defaultValue: 'Saving...' })
-              : t('contractLineEdit.actions.saveChanges', { defaultValue: 'Save Changes' })}
-          </Button>
-        </div>
+        <FormActions
+          id="edit-line"
+          cancelId="cancel-edit-line-btn"
+          saveId="save-edit-line-btn"
+          mode="edit"
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>
@@ -242,7 +230,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           {/* Billing Timing Section */}
           <div className="space-y-4 border-t pt-4">
             <h4 className="font-medium text-sm">
-              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing Timing' })}
+              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing timing' })}
             </h4>
 
             <div>
@@ -279,7 +267,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
               <SwitchWithLabel
                 id="contract-line-enable-proration"
                 label={t('wizardFixed.proration.label', {
-                  defaultValue: 'Adjust for Partial Periods',
+                  defaultValue: 'Adjust for partial periods',
                 })}
                 checked={enableProration}
                 onCheckedChange={setEnableProration}

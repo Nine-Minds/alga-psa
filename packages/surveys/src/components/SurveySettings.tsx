@@ -192,7 +192,7 @@ const SurveySettings = (): React.JSX.Element => {
   return (
     <Card className="space-y-6 p-6">
       <CardHeader className="px-0">
-        <CardTitle>{t('settings.title', { defaultValue: 'Customer Satisfaction Surveys' })}</CardTitle>
+        <CardTitle>{t('settings.title', { defaultValue: 'Customer satisfaction surveys' })}</CardTitle>
         <CardDescription>
           {t('settings.subtitle', {
             defaultValue: 'Configure templates, triggers, and delivery to collect post-ticket feedback.',

@@ -5,6 +5,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PartialBlock } from '@blocknote/core';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/email/senderActions', () => ({
   listSelectableSenders: vi.fn(async () => ({ senders: [], effectiveSenderId: null, effectiveSenderAddress: 'provider@example.test', effectiveSenderDisplayName: 'Provider', allowOverride: false })),
 }));
@@ -168,7 +173,11 @@ vi.mock('./QuoteSendRecipientsField', () => ({
 }));
 vi.mock('./QuoteStatusBadge', () => ({ default: () => <div data-testid="status-badge" /> }));
 
+import { usePageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import QuoteForm from './QuoteForm';
+
+const TopBar = () => <output id="top-bar">{JSON.stringify(usePageCrumb())}</output>;
+const topBar = () => JSON.parse(document.getElementById('top-bar')!.textContent!);
 
 const RICH_TEMPLATE_BLOCK: PartialBlock[] = [
   { type: 'paragraph', content: [{ type: 'text', text: 'Template rich terms', styles: {} }] },
@@ -222,6 +231,20 @@ describe('QuoteForm terms authoring', () => {
     actionMocks.getDefaultBillingSettings.mockResolvedValueOnce({ defaultQuoteValidityDays: 366, defaultCurrencyCode: 'USD' });
     render(<QuoteForm quoteId={null} onCancel={vi.fn()} onSaved={vi.fn()} />);
     await waitFor(() => expect((document.getElementById('quote-valid-until') as HTMLInputElement).value).toBe(expectedDate(30)));
+  });
+
+  it.each([
+    ['a new quote', { quoteId: 'new' }, null, 'New quote', null],
+    ['a new template', { quoteId: 'new', initialIsTemplate: true }, null, 'New quote template', '/msp/billing?tab=quote-business-templates'],
+    ['a saved quote', { quoteId: 'quote-1' }, { quote_number: 'Q-0012' }, 'Q-0012', null],
+    ['a saved template', { quoteId: 'template-1' }, { is_template: true }, 'Rich Terms Template', '/msp/billing?tab=quote-business-templates'],
+  ])('names %s and its list in the top bar', async (_case, props, saved, record, under) => {
+    if (saved) actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, ...saved });
+    render(<><TopBar /><QuoteForm {...props} onCancel={vi.fn()} onSaved={vi.fn()} /></>);
+    await waitFor(() => expect(topBar()).toMatchObject({ record, under }));
+    // The trail is the top bar's alone; the card draws none of its own.
+    await waitFor(() => expect(document.getElementById('quote-form-back-to-list')).toBeTruthy());
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('keeps the stored validity date when editing a quote', async () => {

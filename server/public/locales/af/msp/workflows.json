@@ -556,9 +556,9 @@
     },
     "filters": {
       "eventNameLabel": "Gebeurtenisnaam",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Gebeurtenisnaam…",
       "correlationKeyLabel": "Korrelasiesleutel",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Korrelasiesleutel…",
       "statusLabel": "Status",
       "fromLabel": "Vanaf",
       "toLabel": "Tot",
@@ -570,8 +570,7 @@
       "exportCsv": "Voer CSV uit",
       "exportJson": "Voer JSON uit",
       "close": "Sluit",
-      "viewRunDetails": "Bekyk uitvoeringsbesonderhede",
-      "backToEvents": "Terug na gebeurtenisse"
+      "viewRunDetails": "Bekyk uitvoeringsbesonderhede"
     },
     "table": {
       "schemaConflict": "katalogus ≠ indiening",
@@ -633,8 +632,7 @@
     },
     "actions": {
       "refresh": "Verfris",
-      "loadMore": "Laai meer",
-      "backToList": "Terug na mislukte uitvoerings"
+      "loadMore": "Laai meer"
     },
     "table": {
       "columns": {
@@ -724,10 +722,8 @@
       }
     },
     "toolbar": {
-      "backToList": "Terug na werkvloeie",
       "newWorkflow": "Nuwe werkvloei",
       "saveDraft": "Stoor konsep",
-      "saving": "Stoor tans...",
       "publish": "Publiseer",
       "publishing": "Publiseer tans...",
       "run": "Voer uit",
@@ -841,7 +837,6 @@
       "statusAgeRepeatEvery": "Herhalingsinterval (dae)",
       "statusAgeNoActivity": "Slegs as daar vir dié tydperk geen aktiwiteit (opmerkings of wysigings deur mense) was nie",
       "statusAgeSummary": "Die werkvloei word daagliks om {{time}} ({{timezone}}) uitgevoer vir elke ondersteuningskaartjie wat die gekose status vir die vasgestelde aantal dae behou het.",
-      "saving": "Stoor tans...",
       "saveSettings": "Stoor instellings"
     },
     "stepPanel": {
@@ -1124,7 +1119,7 @@
           "description": "Gaan deur elke item"
         },
         "control.tryCatch": {
-          "label": "Probeer/Vang op",
+          "label": "Probeer/vang op",
           "description": "Hanteer foute"
         },
         "control.callWorkflow": {
@@ -1720,7 +1715,6 @@
   },
   "taskInbox": {
     "title": "Taakinkassie",
-    "backToList": "← Terug na taaklys",
     "tabs": {
       "pending": "Hangende",
       "claimed": "Opgeëis",
@@ -1815,8 +1809,7 @@
   },
   "embeddedTaskInbox": {
     "title": "My take",
-    "viewAll": "Bekyk alles",
-    "backToTasks": "← Terug na take"
+    "viewAll": "Bekyk alles"
   },
   "actionButton": {
     "processing": "Verwerk tans...",
@@ -2029,7 +2022,7 @@
     "askAi": {
       "ariaLabel": "Vra AI vir hulp met transformasie",
       "title": "Vra AI",
-      "shortcutHint": "Maak Quick Ask oop vir leiding oor transformasie"
+      "shortcutHint": "Maak Quick ask oop vir leiding oor transformasie"
     },
     "applySuggestions": "Pas voorstelle toe ({{count}})",
     "applySuggestionTitle": "Pas voorstel toe: {{sourcePath}}",
@@ -2247,7 +2240,6 @@
     },
     "actions": {
       "replay": "Herhaal",
-      "cancel": "Kanselleer",
       "refresh": "Verfris"
     },
     "status": {
@@ -2374,7 +2366,7 @@
       "action": "Aksie: {{actionId}}",
       "ifCondition": "As-voorwaarde",
       "forEach": "Vir elkeen",
-      "tryCatch": "Probeer/Vang op",
+      "tryCatch": "Probeer/vang op",
       "waitForEvent": "Wag vir gebeurtenis",
       "waitForTime": "Wag tot die vasgestelde tyd",
       "humanTask": "Taak vir ’n persoon",
@@ -2414,12 +2406,8 @@
     "lastRefreshed": "Laas verfris {{time}}",
     "navigation": {
       "backToRuns": "← Terug na werkvloei-uitvoerings",
-      "breadcrumbLabel": "Uitvoeringsligging",
-      "workflows": "Werkvloeie",
-      "runs": "Uitvoerings",
       "currentRunOf": "Uitvoering van {{workflow}}",
-      "currentRun": "Uitvoering {{id}}",
-      "backToWorkflow": "Terug na werkvloei"
+      "currentRun": "Uitvoering {{id}}"
     },
     "title": "Studio vir werkvloei-uitvoerings",
     "communityEdition": {
@@ -2445,8 +2433,6 @@
       "resume": "Hervat",
       "delete": "Skrap",
       "cancel": "Kanselleer",
-      "saving": "Stoor tans…",
-      "saveChanges": "Stoor wysigings",
       "create": "Skep skedule",
       "rowMenu": "Skeduleaksies vir {{name}}"
     },

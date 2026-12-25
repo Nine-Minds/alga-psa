@@ -16,7 +16,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
+import { connectWiseRecordTypes, haloPsaRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import {
   UploadSessionClientError,
   uploadFileInSession,
@@ -40,13 +40,14 @@ import {
 import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
 import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
+  AMP_DOCS_URL,
   formatMigrationTimestamp,
   isMigrationStateTransient,
   MIGRATION_SOURCE_PICKER,
   migrationEntityLabel,
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
-  migrationOutcomeBadge,
+  migrationJobBadge,
   migrationSourceTypeLabel,
   migrationUploadErrorCopy,
 } from './migrationUi';
@@ -67,7 +68,27 @@ const SESSION_ERROR_CODES = {
   unknown: 'AMP_UPLOAD_FAILED',
 } as const;
 
-const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
+/** What the upload form says and accepts for each source with files of its own. */
+const SOURCE_UPLOAD: Partial<Record<MigrationSourceType, { accept: string; instructions: string; omissions: string; accountHelp: string }>> = {
+  'mspmanager-odata': {
+    accept: '.csv,.xlsx,.json',
+    instructions: 'importExport.migration.mspManager.instructions',
+    omissions: 'importExport.migration.mspManager.omissions',
+    accountHelp: 'importExport.migration.mspManager.accountHelp',
+  },
+  'connectwise-psa-csv': {
+    accept: '.csv',
+    instructions: 'importExport.migration.connectWise.instructions',
+    omissions: 'importExport.migration.connectWise.omissions',
+    accountHelp: 'importExport.migration.connectWise.accountHelp',
+  },
+  'halopsa-rest': {
+    accept: '.csv',
+    instructions: 'importExport.migration.haloPsa.instructions',
+    omissions: 'importExport.migration.haloPsa.omissions',
+    accountHelp: 'importExport.migration.haloPsa.accountHelp',
+  },
+};
 
 interface MigrationJobsHomeProps {
   onSelectJob: (migrationJobId: string) => void;
@@ -160,7 +181,7 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
               </TableHeader>
               <TableBody>
                 {jobs.map((job) => {
-                  const badge = migrationOutcomeBadge(job.state, job.entityCounts, t);
+                  const badge = migrationJobBadge(job, t);
                   return (
                     <TableRow
                       key={job.migrationJobId}
@@ -307,7 +328,8 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   // Uploads can use the connectors' data-only rosters even while pull
   // discovery is pending or unavailable.
   const uploadRoster = source === 'connectwise-psa-csv' ? connectWiseRecordTypes
-    : source === 'mspmanager-odata' ? mspManagerRecordTypes : undefined;
+    : source === 'mspmanager-odata' ? mspManagerRecordTypes
+      : source === 'halopsa-rest' ? haloPsaRecordTypes : undefined;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -543,6 +565,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     ))
   );
 
+  const sourceUpload = SOURCE_UPLOAD[source];
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
   /**
@@ -553,16 +576,19 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
    */
   const uploadBody = (
     <>
-      {source !== 'generic' && source !== 'snipeit' && <>
-        <p className="text-sm">{excludeRecordTypes.length > 0
-          ? t('importExport.migration.selection.upload')
-          : t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
+      {sourceUpload && <>
+        <p className="text-sm">{t(excludeRecordTypes.length > 0
+          ? 'importExport.migration.selection.upload'
+          : sourceUpload.instructions)}</p>
         {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
         <p className="text-xs text-muted-foreground">
-          {!excludeRecordTypes.includes('contracts') && t('importExport.migration.selection.contractDrafts')}{' '}
-          {!excludeRecordTypes.includes('time_entries') && t('importExport.migration.selection.technicians')}{' '}
-          {!excludeRecordTypes.includes('attachments') && t('importExport.migration.selection.attachmentMetadata')}{' '}
-          {t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}
+          {/* A source with a record type roster states these per selection; others say it in their omissions. */}
+          {uploadRoster && <>
+            {!excludeRecordTypes.includes('contracts') && t('importExport.migration.selection.contractDrafts')}{' '}
+            {!excludeRecordTypes.includes('time_entries') && t('importExport.migration.selection.technicians')}{' '}
+            {!excludeRecordTypes.includes('attachments') && t('importExport.migration.selection.attachmentMetadata')}{' '}
+          </>}
+          {t(sourceUpload.omissions)}
         </p>
       </>}
           <div className="space-y-2">
@@ -572,7 +598,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               type="file"
               key={`${source}-${snipeItMode}`}
               multiple={source !== 'generic'}
-              accept={source === 'connectwise-psa-csv' ? '.csv' : source === 'snipeit' ? '.json' : source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
+              accept={sourceUpload?.accept ?? (source === 'snipeit' ? '.json' : '.amp,.csv,.xlsx')}
               disabled={isUploading}
               onChange={(event) => {
                 setSelected(Array.from(event.target.files ?? []));
@@ -583,7 +609,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             <p className="text-xs text-muted-foreground">
               {limitMegabytes === null
                 ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
-                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
+                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
             </p>
           </div>
           {spreadsheetSelected && (
@@ -721,12 +747,12 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                 })}
               </p>
             </div>
-          ) : source !== 'generic' && (
+          ) : sourceUpload && (
             <>
               <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
               <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading || isConnecting}
                 onChange={(event) => setSourceAccount(event.target.value)} />
-              <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.accountHelp' : 'importExport.migration.mspManager.accountHelp')}</p>
+              <p className="text-xs text-muted-foreground">{t(sourceUpload.accountHelp)}</p>
             </>
           )}
 

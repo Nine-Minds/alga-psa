@@ -2216,9 +2216,12 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Teams app ID URI",
+      "Teams application ID URI",
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "A4",
       "{{width}} × {{height}} mm",
@@ -2343,7 +2346,7 @@
       "Teams Phone",
       "Test",
       "token",
-      "Try/Catch",
+      "Try/catch",
       "TTL:",
       "URL",
       "UUID",
@@ -2357,6 +2360,7 @@
       "Xero",
       "XML",
       "ZIP",
+      "Zoom Phone",
       "{{count}} folder",
       "| null",
       "×",
@@ -2380,9 +2384,12 @@
       "{{devices}}; {{contacts}}.",
       "Segment",
       "Action1",
+      "Salesbuildr",
       "Region",
       "Region: {{region}}",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "SHA-256",
+      "Format"
     ],
     "caseInsensitive": [
       "api",

@@ -14,6 +14,7 @@ import { RmaBadge, useRmaBadges } from './warranty/RmaBadge';
 import { AssetAgentCell, AssetCoverageCell, AssetIdentityMeta, AssetPatchingCell } from './assetListCells';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
@@ -88,6 +89,7 @@ import {
 import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
@@ -185,20 +187,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     {
       value: 'managed',
       label: t('assetDashboardClient.filters.rmmManaged.managed', {
-        defaultValue: 'RMM Managed'
+        defaultValue: 'RMM managed'
       })
     },
     {
       value: 'unmanaged',
       label: t('assetDashboardClient.filters.rmmManaged.unmanaged', {
-        defaultValue: 'Not Managed'
+        defaultValue: 'Not managed'
       })
     }
   ], [t]);
   useRegisterUIComponent({
     id: 'asset-dashboard',
     type: 'container',
-    label: t('assetDashboardClient.reflection.label', { defaultValue: 'Asset Dashboard' })
+    label: t('assetDashboardClient.reflection.label', { defaultValue: 'Asset dashboard' })
   });
 
   const [assets, setAssets] = useState<Asset[]>(initialAssets.assets);
@@ -1077,7 +1079,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
 
   const getAssetTypeLabel = useCallback((type: string) => {
     // Built-ins keep their existing i18n labels; custom slugs resolve to the
-    // registry name; unknown slugs keep the historical title-cased fallback.
+    // registry name; unknown slugs use sentence case.
     if (isBuiltinAssetTypeSlug(type)) {
       return t(`assetDashboardClient.types.${type}`, {
         defaultValue: fallbackAssetTypeLabel(type)
@@ -1609,6 +1611,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const listViews = useListViews({
     adapter: assetListViewAdapter,
     live: listViewLive,
+    searchText: searchTerm,
     onApply: handleListViewApply,
     // Hold off applying a view until the client ids it references are checked.
     ready: savedViewClientsChecked,
@@ -1725,62 +1728,58 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   return (
     <div className="relative p-6">
       <div className="space-y-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">
-                {t('assetDashboardClient.title', { defaultValue: 'Asset Workspace' })}
-              </h1>
-              <p className="text-sm text-gray-500">
-                {t('assetDashboardClient.description', {
-                  defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
-                })}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ShareActionsMenu
-                id="assets-share-actions"
-                triggerSize="sm"
-                tooltip={t('actions.print', { defaultValue: 'Print' })}
-                actions={[
-                  {
-                    id: 'assets-share-print',
-                    icon: Printer,
-                    label: selectedAssetIds.length > 0
-                      ? t('actions.printSelected', {
-                          count: selectedAssetIds.length,
-                          defaultValue: 'Print selected ({{count}})',
-                        })
-                      : t('actions.print', { defaultValue: 'Print' }),
-                    onSelect: () => { void triggerPrintAssets(); },
-                    disabled: isPreparingAssetPrint,
-                  },
-                  {
-                    id: 'assets-share-print-options',
-                    icon: Settings2,
-                    label: t('actions.printOptions', { defaultValue: 'Print options' }),
-                    onSelect: () => setIsPrintOptionsOpen(true),
-                  },
-                ] satisfies ShareAction[]}
-              />
-              <Button
-                id="refresh-assets-button"
-              variant="ghost"
-              size="sm"
-              className="gap-2"
-              onClick={() => { void handleAssetAdded(); }}
-            >
-                <RefreshCw className="h-4 w-4" />
-                {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
-              </Button>
-              {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
-              {canCreate && (
-                <Button asChild id="full-add-asset-button" variant="outline">
-                  <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
+          <PageHeader
+            title={t('assetDashboardClient.title', { defaultValue: 'Asset workspace' })}
+            subtitle={t('assetDashboardClient.description', {
+              defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
+            })}
+            actions={
+              <>
+                <ShareActionsMenu
+                  id="assets-share-actions"
+                  triggerSize="sm"
+                  tooltip={t('actions.print', { defaultValue: 'Print' })}
+                  actions={[
+                    {
+                      id: 'assets-share-print',
+                      icon: Printer,
+                      label: selectedAssetIds.length > 0
+                        ? t('actions.printSelected', {
+                            count: selectedAssetIds.length,
+                            defaultValue: 'Print selected ({{count}})',
+                          })
+                        : t('actions.print', { defaultValue: 'Print' }),
+                      onSelect: () => { void triggerPrintAssets(); },
+                      disabled: isPreparingAssetPrint,
+                    },
+                    {
+                      id: 'assets-share-print-options',
+                      icon: Settings2,
+                      label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                      onSelect: () => setIsPrintOptionsOpen(true),
+                    },
+                  ] satisfies ShareAction[]}
+                />
+                <Button
+                  id="refresh-assets-button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => { void handleAssetAdded(); }}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
                 </Button>
-              )}
-              {canCreate && <LabelFirstAssetIntake />}
-            </div>
-          </div>
+                {canCreate && (
+                  <Button asChild id="full-add-asset-button" variant="outline">
+                    <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
+                  </Button>
+                )}
+                {canCreate && <LabelFirstAssetIntake />}
+                {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
+              </>
+            }
+          />
 
           <Card className="p-4 space-y-4" {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1842,7 +1841,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
                           className="mr-2"
                         />
-                        <span className="capitalize">{getAssetStatusLabel(status)}</span>
+                        <span>{getAssetStatusLabel(status)}</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -1953,7 +1952,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
                           className="mr-2"
                         />
-                        <span className="capitalize">{getAssetTypeLabel(type)}</span>
+                        <span>{getAssetTypeLabel(type)}</span>
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -2010,7 +2009,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                           onChange={() => toggleColumn(key)}
                           className="mr-2"
                         />
-                        <span className="capitalize">
+                        <span className="inline-block first-letter:uppercase">
                           {t(`assetDashboardClient.columns.${key}`, {
                             defaultValue: key.replace('_', ' ')
                           })}
@@ -2176,7 +2175,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-4" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
               <SummaryTile
                 id="metric-total-assets"
-                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total Assets' })}
+                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
                 helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
                 icon={<Boxes className="h-4 w-4 text-blue-500" />}
                 value={totalAssets}
@@ -2184,7 +2183,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               />
               <SummaryTile
                 id="metric-active-schedules"
-                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active Schedules' })}
+                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
                 helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
                 icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
                 value={maintenanceStats.totalSchedules}
@@ -2192,7 +2191,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               />
               <SummaryTile
                 id="metric-overdue-maintenance"
-                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance Overdue' })}
+                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
                 helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
                 icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
                 value={maintenanceStats.overdueMaintenances}
@@ -2200,7 +2199,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               />
               <SummaryTile
                 id="metric-upcoming-maintenance"
-                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming Maintenance' })}
+                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
                 helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
                 icon={<Clock className="h-4 w-4 text-violet-500" />}
                 value={maintenanceStats.upcomingMaintenances}
@@ -2240,7 +2239,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                 title={selectedAssetIds.length > 0
                   ? t('assetDashboardClient.print.selectedTitle', {
                       count: selectedAssetIds.length,
-                      defaultValue: 'Selected Assets',
+                      defaultValue: 'Selected assets',
                     })
                   : t('assetDashboardClient.print.title', { defaultValue: 'Assets' })}
                 subtitle={t('assetDashboardClient.print.subtitle', {
@@ -2520,18 +2519,16 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         title={t('assetDashboardClient.bulk.groupDialog.title', { defaultValue: 'Add to group' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="bulk-group-cancel" variant="secondary" onClick={() => setIsBulkGroupOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="bulk-group-apply"
-              disabled={bulkActionLoading || (!bulkGroupId && !newGroupName.trim())}
-              onClick={() => { void handleBulkAddToGroup(); }}
-            >
-              {t('common.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="bulk-group"
+            cancelId="bulk-group-cancel"
+            saveId="bulk-group-apply"
+            mode="create"
+            isSaving={bulkActionLoading}
+            saveDisabled={!bulkGroupId && !newGroupName.trim()}
+            onCancel={() => setIsBulkGroupOpen(false)}
+            onSave={() => { void handleBulkAddToGroup(); }}
+          />
         )}
       >
         <DialogContent>
@@ -2713,7 +2710,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id: ticketDialogAsset.client_id,
               name:
                 ticketDialogAsset.client?.client_name ||
-                t('assetDetailHeader.values.unknownClient', { defaultValue: 'Unknown Client' }),
+                t('assetDetailHeader.values.unknownClient', { defaultValue: 'Unknown client' }),
             }
           : undefined,
         assetId: ticketDialogAsset?.asset_id,

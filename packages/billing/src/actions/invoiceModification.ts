@@ -12,7 +12,8 @@ import { createTenantKnex } from '@alga-psa/db';
 import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
-import { getAvailableCredit } from '../lib/creditBalance';
+import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
+import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
@@ -89,6 +90,18 @@ import {
   type ManualInvoiceErrorCode,
   type ManualInvoiceFailure,
 } from '../errors/manualInvoiceErrors';
+import {
+  MarketplaceFinalizationVersionConflictError,
+  deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge,
+  finalizeInvoiceMarketplaceEvidenceSnapshotBridge,
+  unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge,
+  verifyInvoiceMarketplaceFinalizationBridge,
+  type MarketplaceFinalizationVersionExpectationBridge,
+} from '../services/enterpriseMarketplaceBridge';
+export {
+  MarketplaceFinalizationVersionConflictError,
+  type MarketplaceFinalizationVersionExpectationBridge,
+};
 import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -766,6 +779,9 @@ function toInvoiceActionError(error: unknown): InvoiceActionError | null {
   if (error instanceof ExpectedInvoiceActionError) {
     return actionError(error.message, error.i18nKey, error.messageParams);
   }
+  if (error instanceof MarketplaceFinalizationVersionConflictError) {
+    return actionError(error.message);
+  }
 
   return null;
 }
@@ -1217,6 +1233,12 @@ export async function finalizeInvoiceWithKnex(
     finalizedAt?: string;
     /** Extra detail merged into the finalize audit row (e.g. recurring provenance). */
     auditDetails?: Record<string, unknown>;
+    /**
+     * Optional caller-supplied marketplace version expectations captured during
+     * preview / draft preparation (plan pl-1c2265e9, slice S11, feature F025).
+     * Ignored on CE builds and unbound invoices.
+     */
+    marketplaceVersionExpectation?: MarketplaceFinalizationVersionExpectationBridge;
   } = {},
 ): Promise<{ warnings: FinalizeWarning[] }> {
   const warnings: FinalizeWarning[] = [];
@@ -1279,6 +1301,13 @@ export async function finalizeInvoiceWithKnex(
   // and the audit row. Anything that can fail without invalidating the finalize
   // runs after the commit (see runPostCommitStep).
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Enforce consistent lock order across finalization, quantity application,
+    // pricing publication, recalculation, and deletion: acquire tenant billing
+    // lock before taking row locks on `invoices`.
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
+
     // Check if invoice exists and is not already finalized
     invoice = await tenantScopedTable(trx, tenant, 'invoices')
       .where({
@@ -1314,18 +1343,28 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Invoice is already finalized');
     }
 
+    // Finalization-time marketplace version recheck (bound items only).
+    // Inert on CE builds (zero queries) and unbound invoices.
+    const marketplaceGuard = await verifyInvoiceMarketplaceFinalizationBridge(
+      trx,
+      tenant,
+      {
+        invoiceId,
+        invoice,
+        expectedVersion: options.marketplaceVersionExpectation,
+      },
+    );
+    if (marketplaceGuard.blocked) {
+      throw new MarketplaceFinalizationVersionConflictError(invoiceId, marketplaceGuard);
+    }
+
     // Financial-document identity is fixed at finalization: negative-total
     // invoices become credit notes (CM-numbered), prepayments are tagged so
     // downstream consumers (export validation, void guards) can rely on it.
     const handlingKind = classifyInvoiceCreditHandling(invoice);
     const identityUpdates: Record<string, unknown> = {};
     if (handlingKind === 'negative_total') {
-      identityUpdates.invoice_type = 'credit_note';
-      const { SharedNumberingService } = await import('@alga-psa/shared/services/numberingService');
-      identityUpdates.invoice_number = await SharedNumberingService.getNextNumber('CREDIT_NOTE', {
-        knex: trx,
-        tenant
-      });
+      Object.assign(identityUpdates, await numberCreditNote(trx, tenant));
     } else if (handlingKind === 'prepayment') {
       identityUpdates.invoice_type = 'prepayment';
     }
@@ -1361,6 +1400,21 @@ export async function finalizeInvoiceWithKnex(
     if (Object.keys(identityUpdates).length > 0) {
       invoice = { ...invoice, ...identityUpdates };
     }
+
+    // Capture/refresh from verified finalization inputs and seal the marketplace
+    // licence evidence snapshot as immutable inside this transaction.
+    // Inert (zero queries/locks) on CE builds and unbound invoices.
+    await finalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId,
+      invoice: {
+        ...invoice,
+        status: derivedStatus,
+        finalized_at: finalizedAtValue,
+      },
+      finalizedAt: finalizedAtValue,
+      finalizedBy: userId,
+      verifiedStamp: marketplaceGuard.actualStamp,
+    });
 
     // Ad-hoc prepaid hour blocks linked to this invoice go active at finalize
     // — inside the SAME transaction as the invoice's own finalization: the
@@ -1446,49 +1500,9 @@ export async function finalizeInvoiceWithKnex(
 
       console.log(`Issued prepayment credit of ${invoice.subtotal} for client ${invoice.client_id} from invoice ${invoiceId}`);
     } else if (invoiceCreditHandlingKind === 'negative_total') {
-      // Get absolute value of negative total
-      const creditAmount = Math.abs(invoice.total_amount);
-      const now = new Date().toISOString();
-      const expirationDate = await resolveCreditExpirationDate(trx, tenant, invoice.client_id);
-
-      const lastTransaction = await tenantScopedTable(trx, tenant, 'transactions')
-        .where({ client_id: invoice.client_id })
-        .orderBy('created_at', 'desc')
-        .first();
-
-      const transactionId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'transactions').insert({
-        transaction_id: transactionId,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        invoice_id: invoiceId,
-        amount: creditAmount,
-        type: 'credit_issuance_from_negative_invoice',
-        status: 'completed',
-        description: `Credit issued from negative invoice ${invoice.invoice_number}`,
-        created_at: now,
-        balance_after: (lastTransaction?.balance_after || 0) + creditAmount,
-        tenant,
-        expiration_date: expirationDate,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
-
-      // Create credit tracking entry
-      const creditNoteId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'credit_tracking').insert({
-        credit_id: creditNoteId,
-        tenant,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        transaction_id: transactionId,
-        amount: creditAmount,
-        remaining_amount: creditAmount, // Initially, remaining amount equals the full amount
-        created_at: now,
-        expiration_date: expirationDate,
-        is_expired: false,
-        updated_at: now,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
+      const { creditId: creditNoteId, amount: creditAmount, currency, createdAt: now } =
+        await postNegativeInvoiceCredit(trx, tenant, invoice,
+          () => resolveCreditExpirationDate(trx, tenant, invoice.client_id));
 
       createdCreditNote = {
         creditNoteId,
@@ -1496,7 +1510,7 @@ export async function finalizeInvoiceWithKnex(
         createdAt: now,
         createdByUserId: userId,
         amount: creditAmount,
-        currency: String(invoice.currency_code ?? 'USD'),
+        currency,
         sourceDocumentKind: 'negative_invoice',
         sourceInvoiceId: invoiceId,
         sourceInvoiceNumber: invoice.invoice_number ?? null,
@@ -1558,15 +1572,15 @@ export async function finalizeInvoiceWithKnex(
       const policy = await resolveCreditDrawdownPolicy(knex, tenant, invoice.client_id);
       if (policy.autoApplyEnabled === false) return;
 
-      const availableCredit = await getAvailableCredit(knex, tenant, invoice.client_id, invoice.currency_code ?? undefined);
-      if (availableCredit <= 0) return;
-
       const updatedInvoice = await withTransaction(knex, async (trx: Knex.Transaction) => {
         return await tenantScopedTable(trx, tenant, 'invoices')
           .where({ invoice_id: invoiceId })
           .first();
       });
       if (!updatedInvoice) return;
+
+      const availableCredit = await getInvoiceAvailableCredit(knex, tenant, invoice.client_id, updatedInvoice);
+      if (availableCredit <= 0) return;
 
       // Headroom is net of recorded payments: a re-finalized paid invoice owes nothing.
       const netPaid = await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -1850,6 +1864,13 @@ export const unfinalizeInvoice = withAuth(async (
       })
       .update(updatedFields);
 
+    // Unlock any saved marketplace licence evidence snapshot back to 'draft'
+    // inside this transaction so reopened drafts can be edited, recalculated,
+    // re-finalized, or deleted cleanly (inert on CE builds and unbound invoices).
+    await unfinalizeInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, {
+      invoiceId,
+    });
+
     // Audit row in the same transaction: a failed audit rolls the unfinalize back.
     await writeInvoiceAudit(trx, tenant, 'invoice_unfinalized', {
       invoiceId,
@@ -2010,6 +2031,9 @@ async function updateManualInvoiceItemsInternal(
   const currentDate = Temporal.Now.plainDateISO().toString();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
     // Lock the invoice and re-check the full editability contract inside the
     // write transaction. A concurrent finalize/export/void that commits while
     // the operator is editing must win the race, not be overwritten by a stale
@@ -2634,6 +2658,9 @@ async function addManualInvoiceItemsInternal(
   const billingEngine = new BillingEngine();
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    if (typeof trx.raw === 'function') {
+      await lockTenantBilling(trx, tenant);
+    }
     // Add-only mutations were previously unchecked after the outer read, so a
     // concurrent finalize/export could still receive new rows. Lock and recheck
     // the lifecycle in the same transaction that inserts them.
@@ -3105,6 +3132,11 @@ export async function deleteInvoiceWithKnex(
     // plain Postgres), so the link must be released explicitly before the
     // invoice row goes.
     await releaseQuoteConversionForDeletedInvoice(trx, tenant, invoiceId, userId);
+
+    // 10c. Clean up any draft marketplace licence evidence snapshot before
+    // deleting the invoice row so restrictive composite FKs do not block
+    // editable draft deletion (inert on CE builds and unbound invoices).
+    await deleteDraftInvoiceMarketplaceEvidenceSnapshotBridge(trx, tenant, invoiceId);
 
     // 11. Delete invoice record
     await tenantScopedTable(trx, tenant, 'invoices')

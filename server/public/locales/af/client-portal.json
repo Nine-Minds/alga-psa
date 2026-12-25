@@ -197,8 +197,7 @@
       "commentPlaceholder": "Sê vir u verskaffer waarom u weier (opsioneel)",
       "confirmAccept": "Aanvaar toerusting",
       "confirmDecline": "Weier toerusting",
-      "cancel": "Kanselleer",
-      "saving": "Stoor tans…"
+      "cancel": "Kanselleer"
     },
     "toast": {
       "accepted": "Dankie, u het hierdie toerusting aanvaar.",
@@ -839,8 +838,6 @@
       "unreadCount_many": "{{count}} ongelese kennisgewings"
     },
     "actions": {
-      "save": "Stoor wysigings",
-      "cancel": "Kanselleer",
       "edit": "Wysig profiel",
       "uploadPhoto": "Laai foto op",
       "removePhoto": "Verwyder foto"
@@ -1017,7 +1014,6 @@
       }
     },
     "messages": {
-      "saveChanges": "Stoor wysigings",
       "failedToLoad": "Die rekeningbesonderhede kon nie gelaai word nie.",
       "updateSuccess": "Die kliëntinstellings is suksesvol bygewerk.",
       "userAdded": "Die gebruiker is suksesvol bygevoeg.",
@@ -1220,7 +1216,7 @@
         "status": "Status",
         "date": "Datum"
       },
-      "draftQuote": "Konsep {{count}}",
+      "draftQuote": "Konsep {{quoteId}}",
       "empty": "Geen kwotasies gevind nie",
       "errors": {
         "loadFailed": "Die kwotasies kon nie gelaai word nie."
@@ -1369,7 +1365,9 @@
       "settingsUpdate": "U het nie toestemming om hierdie instellings by te werk nie.",
       "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie.",
       "warrantyReport": "Toegang geweier: Die waarborgverslag is nie vir u rekening geaktiveer nie.",
-      "auditReport": "Toegang geweier: Die vestigingsouditverslag is nie vir u rekening geaktiveer nie."
+      "auditReport": "Toegang geweier: Die vestigingsouditverslag is nie vir u rekening geaktiveer nie.",
+      "reports": "Nie gemagtig om verslae op die kliënteportaal te sien nie",
+      "reportDisabled": "Hierdie verslag is nie in u portaal beskikbaar nie"
     },
     "billing": {
       "quoteNotFound": "Die kwotasie is nie gevind nie of toegang is geweier.",
@@ -1456,7 +1454,6 @@
       "truncated": "{{count}} toestelle word gewys, met enige ontbrekende of onverwagte toestelle eerste; die getalle hierbo dek die hele oudit.",
       "noLocation": "Alle liggings",
       "auditedOn": "Geoudit op {{date}}",
-      "backToList": "Terug na vestigingsoudits",
       "unavailable": "Hierdie vestigingsoudit is nie meer beskikbaar nie.",
       "sectionEmpty": "Niks in hierdie lys nie.",
       "redactedDevice": "’n Toestel wat nie in u batelys is nie",
@@ -1472,6 +1469,69 @@
         "result": "Resultaat",
         "audited": "Geoudit"
       }
+    },
+    "units": {
+      "hours": "{{value}} h",
+      "dash": "—",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
+    },
+    "range": {
+      "lastDays": "Afgelope {{count}} dae",
+      "from": "Vanaf datum",
+      "to": "Tot datum",
+      "errors": {
+        "malformed": "Die pasgemaakte datumreeks kon nie gelees word nie. Kies albei datums weer.",
+        "backwards": "Die einddatum is voor die begindatum.",
+        "tooLong": "’n Pasgemaakte datumreeks kan hoogstens {{maxDays}} dae dek.",
+        "startsInFuture": "Die pasgemaakte datumreeks begin ná vandag, dus is daar nog niks om te rapporteer nie."
+      }
+    },
+    "serviceSummary": {
+      "title": "Diensopsomming",
+      "period": "{{start}} tot {{end}}",
+      "sections": {
+        "tickets": "Ondersteuningsversoeke",
+        "sla": "Diensvlakke",
+        "hours": "Ure per diens",
+        "buckets": "Vooruitbetaalde ure",
+        "projects": "Projekte",
+        "csat": "U terugvoer"
+      },
+      "metrics": {
+        "opened": "Geopen",
+        "closed": "Gesluit",
+        "openAtEnd": "Steeds oop",
+        "responseRate": "Betyds gereageer",
+        "resolutionRate": "Betyds opgelos",
+        "avgResponse": "Gemiddelde reaksietyd",
+        "avgResolution": "Gemiddelde oplossingstyd",
+        "totalHours": "Totale ure",
+        "billableHours": "Faktureerbare ure",
+        "projectsOpen": "Oop projekte",
+        "projectsCompleted": "Projekte wat in die tydperk voltooi is",
+        "csatPeriod": "Gemiddelde gradering",
+        "csatResponses": "Antwoorde",
+        "csatAllTime": "Algehele gemiddelde"
+      },
+      "bucketLine": "{{used}} van {{purchased}} gebruik — {{remaining}} oorblywend",
+      "rating": "{{value}} / 5",
+      "empty": {
+        "noHours": "Geen ure is in hierdie tydperk aangeteken nie.",
+        "noBuckets": "U het geen vooruitbetaalde urepoele nie.",
+        "noProjects": "Geen projekte in hierdie tydperk nie."
+      },
+      "omitted": "{{section}} is nie by hierdie verslag ingesluit nie.",
+      "hours": {
+        "noService": "Ander werk"
+      },
+      "description": "Ondersteuning, diensvlakke, ure en projekte vir u rekening.",
+      "noStatus": "Geen status",
+      "rollover": "Oorgedra: {{hours}}",
+      "completedInPeriod": "Voltooi in die tydperk",
+      "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
+      "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
     }
   }
 }

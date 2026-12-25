@@ -147,7 +147,7 @@ describe('POST /api/chat/v1/completions/stream (structured events)', () => {
           pathname: '/msp/tickets/ticket-123',
           screen: {
             key: 'tickets.detail',
-            label: 'Ticket Details',
+            label: 'Ticket details',
           },
           record: {
             type: 'ticket',
@@ -167,7 +167,7 @@ describe('POST /api/chat/v1/completions/stream (structured events)', () => {
           pathname: '/msp/tickets/ticket-123',
           screen: {
             key: 'tickets.detail',
-            label: 'Ticket Details',
+            label: 'Ticket details',
           },
           record: {
             type: 'ticket',
