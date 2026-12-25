@@ -7,6 +7,7 @@ import {
   priceColumnCurrency,
   type PriceBookMonetaryDestination,
 } from './mapping';
+import { fileRowOf, withFileRow } from './fileRows';
 import type { StreamingSheet } from './parse';
 import { normalizeCurrencyCode, normalizeDateOnly, parseMoneyToMinorUnits, ungroupThousands } from './values';
 
@@ -18,14 +19,14 @@ import { normalizeCurrencyCode, normalizeDateOnly, parseMoneyToMinorUnits, ungro
  *
  * Streams are built from canonical-named synthetic rows with an identity
  * mapping, so the CSV engine does all value normalization. Every synthetic row
- * carries an explicit source id built from the ORIGINAL 1-based data row number
- * (`row-<n>`; prices `row-<n>-<CCY|DEFAULT>`), so identities and the report's row
- * order do not depend on which rows were skipped.
+ * carries an explicit source id built from its row in the file, whose header row
+ * is 1 (`row-<n>`; prices `row-<n>-<CCY|DEFAULT>`), so the preview and the report
+ * name the row the operator sees, whichever rows were skipped.
  */
 
 export interface PriceBookExpandOptions {
   label: string;
-  /** Original data-row offset when expanding a bounded slice. */
+  /** Offset for records without a row in a file when expanding a bounded slice. */
   sourceRowOffset?: number;
   /** Job currency (or the tenant default); used for a blank currency cell. Explicit, never an assumption marker. */
   defaultCurrency?: string;
@@ -91,7 +92,7 @@ function newStream(): Stream {
   return { headers: new Set([SOURCE_ID]), rows: [] };
 }
 
-function pushRow(stream: Stream, row: Record<string, string | undefined>): void {
+function pushRow(stream: Stream, row: Record<string, string | undefined>, sourceRow: number): void {
   const clean: Record<string, string> = {};
   for (const [key, value] of Object.entries(row)) {
     if (value !== undefined && value !== '') {
@@ -99,7 +100,7 @@ function pushRow(stream: Stream, row: Record<string, string | undefined>): void 
       stream.headers.add(key);
     }
   }
-  stream.rows.push(clean);
+  stream.rows.push(withFileRow(clean, sourceRow));
 }
 
 function toInput(
@@ -147,7 +148,7 @@ export function expandPriceBookSheet(
   const prices = newStream();
 
   sheet.rows.forEach((row, index) => {
-    const n = (options.sourceRowOffset ?? 0) + index + 1;
+    const n = fileRowOf(row) ?? (options.sourceRowOffset ?? 0) + index + 1;
     const cell = (target: string): string | undefined => {
       for (const header of targetHeaders.get(target) ?? []) {
         const value = row[header];
@@ -201,7 +202,7 @@ export function expandPriceBookSheet(
           cost_currency: cell('cost_currency'),
           description: cell('description'),
           is_active: cell('is_active'),
-        });
+        }, n);
       } else {
         pushRow(services, {
           [SOURCE_ID]: sourceId,
@@ -212,7 +213,7 @@ export function expandPriceBookSheet(
           unit_of_measure: cell('unit_of_measure'),
           description: cell('description'),
           is_active: cell('is_active'),
-        });
+        }, n);
       }
     }
 
@@ -326,7 +327,7 @@ export function expandPriceBookSheet(
         rate_minor: amount,
         [AMP_PRICE_TEXT_EXTENSION_KEY]: error ? priceCell.text : undefined,
         [AMP_PRICE_ERROR_EXTENSION_KEY]: error,
-      });
+      }, n);
     }
   });
 
@@ -443,7 +444,7 @@ export function extractMarketplacePriceBookRows(
   const rows: MarketplaceSpreadsheetRow[] = [];
 
   sheet.rows.forEach((row, index) => {
-    const sourceRow = index + 1;
+    const sourceRow = fileRowOf(row) ?? index + 1;
     const cell = (target: string): string | null => {
       for (const header of targetHeaders.get(target) ?? []) {
         const value = row[header];

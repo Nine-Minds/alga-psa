@@ -11,7 +11,7 @@ import {
 import { AmpPackageBuilder, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRowsInput } from './engine';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
-import { streamSpreadsheet, type StreamingSheet } from './parse';
+import { requireRows, streamSpreadsheet, type StreamingSheet } from './parse';
 import {
   describePriceBookMonetaryDestinations,
   inferPriceBookMappingFromHeaders,
@@ -136,6 +136,7 @@ export async function convertSpreadsheets(
   for (const entry of config.files) {
     const filePath = resolve(baseDir, entry.path);
     const sheet = await streamSpreadsheet(filePath);
+    if (config.files.length === 1) await requireRows(sheet, filePath);
     notes.push(...fileFormatNotes(sheet, entry.path));
     inputs.push({
       entityType: entry.entityType,
@@ -392,6 +393,7 @@ export async function inspectSpreadsheet(
   options: { sampleRows?: number; includeMarketplace?: boolean; format?: Partial<CsvFormat> } = {}
 ): Promise<SpreadsheetInspection> {
   const sheet = await streamSpreadsheet(path, options.format);
+  await requireRows(sheet, path);
   const limit = Math.min(Math.max(options.sampleRows ?? 5, 0), 5);
   const sampleRows: Array<Record<string, string>> = [];
   for await (const row of sheet.rows) {

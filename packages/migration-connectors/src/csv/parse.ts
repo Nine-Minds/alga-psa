@@ -16,11 +16,12 @@ import {
 } from '@alga-psa/core/csvFile';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
+import { withFileRow } from './fileRows';
 
 /**
  * A parsed spreadsheet: the header row plus one string record per data row.
- * Data rows are 1-based for diagnostics — row 1 is the first row after the
- * header. Values are raw strings; normalization happens in the engine.
+ * `fileRowOf` says where in the file a record stood. Values are raw strings;
+ * normalization happens in the engine.
  */
 export interface ParsedSheet {
   headers: string[];
@@ -90,6 +91,13 @@ function readError(path: string, error: unknown): unknown {
     : error;
 }
 
+/** For a CSV file imported on its own. In an export of several files an empty one is normal. */
+export async function requireRows(sheet: StreamingSheet, path: string): Promise<void> {
+  if (!sheet.format) return;
+  for await (const _ of sheet.rows) return;
+  throw new SpreadsheetReadError('empty', path, `CSV file ${path} has no rows below its header row.`);
+}
+
 /**
  * CSV stays on disk; XLSX keeps its existing workbook parsing behaviour. `chosen` is what the user says about a CSV file,
  * the rest is detected.
@@ -133,7 +141,7 @@ export async function streamSpreadsheet(path: string, chosen: Partial<CsvFormat>
       }
       const record: Record<string, string> = Object.create(null);
       headersByColumn.forEach((header, column) => { if (header) record[header] = String(cells[column] ?? ''); });
-      yield record;
+      yield withFileRow(record, row);
     }
   } } };
 }
@@ -276,7 +284,7 @@ function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
     for (const [column, header] of headersByColumn) {
       record[header] = cellString(row.getCell(column));
     }
-    rows.push(record);
+    rows.push(withFileRow(record, rowNumber));
   });
 
   return { headers: [...headersByColumn.values()], rows };

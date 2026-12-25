@@ -174,6 +174,7 @@ export function detectCsvDelimiter(
   text: string,
   candidates: readonly CsvDelimiter[] = CSV_DELIMITERS,
 ): CsvDelimiter {
+  const lineEnd = text.includes('\n') ? '\n' : '\r'; // Excel for Mac can end its rows with a lone carriage return
   const records: number[][] = [];
   let counts = candidates.map(() => 0);
   let hasContent = false;
@@ -194,7 +195,7 @@ export function detectCsvDelimiter(
       }
       continue;
     }
-    if (char === '\n') {
+    if (char === lineEnd) {
       finishRecord();
       continue;
     }

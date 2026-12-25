@@ -191,6 +191,7 @@ describe('detectCsvDelimiter', () => {
     ['name;size\nCable 6";1\nTV 50";2\n', ';'],
     ['a;b', ';'],
     ['a|b\n1|2\n', ','],
+    ['a;b\r1,5;2,5\r', ';'],
   ])('%j', (text, expected) => {
     expect(detectCsvDelimiter(text)).toBe(expected);
   });

@@ -1,14 +1,17 @@
 import { selectedExclusions, mspManagerRecordTypes, mspManagerFeeds } from '../recordTypeSelection';
 import { AMP_FORMAT_SERIES } from '@alga-psa/migration-spec';
-import { parseMoneyToMinorUnits } from '../csv/values';
+import { normalizeDuration, parseMoneyToMinorUnits } from '../csv/values';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
+  ambiguousValueNote,
   fileFormatNotes,
+  fileRowOf,
   runConversion,
   normalizeBooleanFlag,
   normalizeDateOnly,
   normalizeTimestamp,
+  withFileRow,
   type CsvConversionDiagnostic,
   type CsvValueTransform,
   type StreamingEntityRowsInput,
@@ -178,7 +181,7 @@ export const mspManagerODataConnector: AmpConnector = {
       const file = files.get(feed.feed);
       if (!file) continue;
       extraDiagnostics.push(...fileFormatNotes(file, file.label, file.label));
-      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency, decimalMark: file.format?.decimalMark });
+      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency, decimalMark: file.format?.decimalMark }, extraDiagnostics);
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
@@ -189,7 +192,7 @@ export const mspManagerODataConnector: AmpConnector = {
         decimalMark: file.format?.decimalMark,
         extensionColumns: feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS
           : feed.entityType === 'contracts' ? CONTRACT_EXTENSIONS : undefined,
-        transformValue: transformMspManagerValue(file.label, extraDiagnostics, feed.entityType),
+        transformValue: transformMspManagerValue(file.label, extraDiagnostics, feed.entityType, file.format?.decimalMark),
       });
     }
 
@@ -336,21 +339,23 @@ async function prepareFeed(
   feed: MspManagerFeed,
   file: FeedFile,
   context: FeedContext,
+  diagnostics: CsvConversionDiagnostic[],
 ): Promise<Pick<StreamingEntityRowsInput, 'headers' | 'rows' | 'mapping'>> {
   const derived = derivedColumnsFor(feed);
   const mapping = { ...feed.mapping, ...derived };
   const dropped = new Set(feed.dropColumns ?? []);
   const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id')!;
 
-  const rows = { async *[Symbol.asyncIterator]() { for await (const row of file.rows) {
+  const rows = (report: CsvConversionDiagnostic[] | null) => ({ async *[Symbol.asyncIterator]() { for await (const row of file.rows) {
     if (feed.optional && !row[sourceId]?.trim()) throw new Error(`${file.label} requires ${sourceId} for each record.`);
     const copy: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [header, value] of Object.entries(row)) {
       if (!dropped.has(header)) copy[header] = value;
     }
-    Object.assign(copy, deriveRow(feed, row, context));
-    yield copy;
-  } } };
+    Object.assign(copy, deriveRow(feed, row, context, (column) =>
+      report?.push(ambiguousValueNote(file.label, feed.entityType, column, row[column], fileRowOf(row)))));
+    yield withFileRow(copy, fileRowOf(row));
+  } } });
 
   // A JSON dump omits a null property, and a derived column is conditional, so
   // the header list is the union of what the rows actually carry — in file
@@ -358,13 +363,13 @@ async function prepareFeed(
   // source column is not a header, so unmapped-in-this-dump columns are
   // dropped from the mapping too.
   const present = new Set<string>();
-  for await (const row of rows) for (const key of Object.keys(row)) present.add(key);
+  for await (const row of rows(null)) for (const key of Object.keys(row)) present.add(key);
   const headers = [...file.headers, ...Object.keys(derived), ...(feed.entityType === 'contracts' ? ['rate_minor'] : [])].filter(
     (header, index, all) => present.has(header) && all.indexOf(header) === index
   );
   return {
     headers,
-    rows,
+    rows: rows(diagnostics),
     mapping: Object.fromEntries(Object.entries(mapping).filter(([column]) => present.has(column))),
   };
 }
@@ -374,6 +379,7 @@ function derivedColumnsFor(feed: MspManagerFeed): Record<string, string> {
   if (feed.entityType === 'catalog_prices') return { __kind: 'item_kind' };
   if (feed.entityType === 'time_entries') return {
     __email: 'technician_email', __name: 'technician_name', __minutes: 'duration_minutes',
+    TimeActualHrs: 'duration_minutes', TimeActual: 'duration_minutes',
   };
   if (feed.entityType === 'tickets') {
     return { [DERIVED.statusName]: 'status_name', [DERIVED.categoryName]: 'category_name' };
@@ -393,11 +399,13 @@ function deriveRow(
   feed: MspManagerFeed,
   row: Record<string, string>,
   context: FeedContext,
+  reportAmbiguous: (column: string) => void,
 ): Record<string, string> {
   if (feed.entityType === 'contracts') {
     const active = normalizeBooleanFlag(row.IsActive ?? '');
     const currency = row.Currency?.trim().toUpperCase() || context.defaultCurrency;
     const rate = row.HourlyRate && currency ? parseMoneyToMinorUnits(row.HourlyRate, currency, context.decimalMark) : null;
+    if (rate?.ok === false && rate.reason === 'ambiguous') reportAmbiguous('HourlyRate');
     return {
       __status: active === undefined ? '' : active ? 'active' : 'inactive',
       ...(rate?.ok ? { rate_minor: String(rate.minor) } : {}),
@@ -407,12 +415,14 @@ function deriveRow(
   if (feed.entityType === 'time_entries') {
     const user = context.users.get(row.UserId?.trim().toLowerCase());
     const timestamp = (raw: string) => Date.parse(normalizeTimestamp(raw ?? '') ?? '');
-    const minutes = row.TimeActualHrs?.trim() ? Number(row.TimeActualHrs) * 60
-      : row.TimeActual?.trim() ? Number(row.TimeActual) : (timestamp(row.EndTime) - timestamp(row.StartTime)) / 60000;
+    const elapsed = (timestamp(row.EndTime) - timestamp(row.StartTime)) / 60000;
     return {
       __email: user?.email || row.UserEmailAddress || '',
       __name: user?.name || [row.UserFirstName, row.UserLastName].filter(Boolean).join(' '),
-      __minutes: Number.isFinite(minutes) ? String(Math.round(minutes)) : '',
+      // Only the most exact source of the time; an entered one is read when it is converted.
+      ...(row.TimeActualHrs?.trim() ? { TimeActualHrs: row.TimeActualHrs }
+        : row.TimeActual?.trim() ? { TimeActual: row.TimeActual }
+          : { __minutes: Number.isFinite(elapsed) ? String(Math.round(elapsed)) : '' }),
     };
   }
   if (feed.entityType === 'tickets') {
@@ -495,9 +505,12 @@ function transformMspManagerValue(
   label: string,
   diagnostics: CsvConversionDiagnostic[],
   entityType: MspManagerFeed['entityType'],
+  decimalMark: StreamingEntityRowsInput['decimalMark'],
 ): CsvValueTransform {
   let flattened = 0;
-  return (target, value, warn) => {
+  return (target, value, warn, column) => {
+    if (column === 'TimeActualHrs') return normalizeDuration(value, 60, decimalMark, warn);
+    if (column === 'TimeActual') return normalizeDuration(value, 1, decimalMark, warn);
     if (TIMESTAMP_TARGETS.has(target)) {
       const normalized = normalizeTimestamp(value);
       if (normalized === undefined) {

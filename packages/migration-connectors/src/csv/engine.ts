@@ -14,6 +14,7 @@ import {
   type AmpRecord,
   type AmpCustomFieldValueRecord,
 } from '@alga-psa/migration-spec';
+import { fileRowOf } from './fileRows';
 import {
   normalizeBooleanFlag,
   normalizeCurrencyCode,
@@ -26,9 +27,10 @@ import {
 } from './values';
 
 /**
- * A conversion diagnostic. `sourceRow` is the 1-based data row (the first
- * row after the header is row 1); the same numbering is used for derived
- * `row-<n>` source_record_ids.
+ * A conversion diagnostic. `sourceRow` is the row of the spreadsheet, whose
+ * header row is 1, so that the operator finds it. Records that do not come from
+ * a spreadsheet are counted from 1. Derived `row-<n>` source_record_ids count
+ * the data rows instead: they must stay the same when a file is imported again.
  */
 export interface CsvConversionDiagnostic {
   severity: 'info' | 'warning';
@@ -43,13 +45,24 @@ export interface CsvConversionDiagnostic {
 /**
  * Optional per-value hook applied to a mapped value before generic
  * normalization. Returning `undefined` drops the value; the hook is expected
- * to have emitted its own warning through `warn`.
+ * to have emitted its own warning through `warn`. `column` is the source header.
  */
 export type CsvValueTransform = (
   targetColumn: string,
   value: string,
-  warn: (code: string, message: string) => void
+  warn: (code: string, message: string) => void,
+  column: string
 ) => string | undefined;
+
+/** For a producer that reads a number itself and finds that it can mean two. */
+export function ambiguousValueNote(
+  label: string, entityType: AmpEntityType, column: string, value: string, sourceRow: number | undefined,
+): CsvConversionDiagnostic {
+  return {
+    severity: 'warning', code: 'CSV_AMBIGUOUS_VALUE', entityType, sourceRow, params: { feed: label, column },
+    message: `${label} row ${sourceRow}: "${value}" in column "${column}" can mean a decimal number or thousands; the value was dropped.`,
+  };
+}
 
 /** One parsed source file bound to an AMP entity table. */
 export interface EntityRowsInput {
@@ -64,11 +77,6 @@ export interface EntityRowsInput {
   transformValue?: CsvValueTransform;
   /** Connector-selected source metadata stored as extensions instead of custom fields. */
   extensionColumns?: readonly string[];
-  /**
-   * 1-based row in the source file, for a producer that yields only some of a
-   * file's rows. Without it diagnostics count the rows they were given.
-   */
-  sourceRowOf?: (row: Record<string, string>) => number | undefined;
   /**
    * ISO 4217 code whose minor-unit exponent is used for a money cell whose
    * currency cell is blank (the tenant's currency, resolved by the caller).
@@ -488,9 +496,10 @@ function createRowConsumer(
 
     let derivedRowIds = 0;
 
-    let sourceRow = 0;
+    let recordNumber = 0;
     return { consume(row: Record<string, string>) {
-      sourceRow = input.sourceRowOf?.(row) ?? sourceRow + 1;
+      recordNumber += 1;
+      const sourceRow = fileRowOf(row) ?? recordNumber;
       let diagnosticColumn = '';
       const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
@@ -563,7 +572,7 @@ function createRowConsumer(
           continue;
         }
         const transformed = input.transformValue
-          ? input.transformValue(target, value, warn)
+          ? input.transformValue(target, value, warn, header)
           : value;
         if (transformed === undefined) {
           continue;
@@ -710,7 +719,7 @@ function createRowConsumer(
 
       let sourceRecordId = record.source_record_id;
       if (typeof sourceRecordId !== 'string' || sourceRecordId.length === 0) {
-        sourceRecordId = `row-${sourceRow}`;
+        sourceRecordId = `row-${recordNumber}`;
         record.source_record_id = sourceRecordId;
         derivedRowIds += 1;
       }

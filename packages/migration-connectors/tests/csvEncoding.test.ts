@@ -47,6 +47,7 @@ describe('CSV files from other regions', () => {
   it.each([
     ['UTF-8 with a mark', Buffer.from('\uFEFFName,Ort\nMüller,Köln\n', 'utf8'), 'utf-8', ','],
     ['UTF-16 with tabs', Buffer.from('\uFEFFName\tOrt\nMüller\tKöln\n', 'utf16le'), 'utf-16le', '\t'],
+    ['rows that end with a lone carriage return', Buffer.from('Name;Ort\rMüller;Köln\r', 'latin1'), 'windows-1252', ';'],
     ['UTF-8 with pipes', Buffer.from('Name|Ort\nMüller|Köln\n', 'utf8'), 'utf-8', '|'],
   ])('reads %s', async (_name, content, encoding, delimiter) => {
     const sheet = await read(content);
@@ -110,7 +111,7 @@ describe('numbers and dates of other regions', () => {
 });
 
 describe('packages from such files', () => {
-  const PRODUCTS = windows1252('SKU;Name;Cost;Cost Currency\nA-1;Kabel für Büro;1.234,50;EUR\nA-2;Träger;1.234;EUR\n');
+  const PRODUCTS = windows1252('SKU;Name;Cost;Cost Currency\nA-1;Kabel für Büro;1.234,50;EUR\n\nA-2;Träger;1.234;EUR\n');
 
   it('converts products, says how the file was read, and leaves out an unclear cost', async () => {
     const path = await saved(PRODUCTS);
@@ -122,11 +123,24 @@ describe('packages from such files', () => {
     expect(result.diagnostics.find(({ code }) => code === 'CSV_FILE_FORMAT')).toMatchObject({
       severity: 'info', params: { encoding: 'windows-1252', delimiter: ';', decimalMark: 'comma' },
     });
-    expect(result.diagnostics.find(({ code }) => code === 'CSV_AMBIGUOUS_VALUE')).toMatchObject({ sourceRow: 2, params: { column: 'Cost' } });
+    expect(result.diagnostics.find(({ code }) => code === 'CSV_AMBIGUOUS_VALUE')).toMatchObject({
+      sourceRow: 4, message: expect.stringContaining('row 4:'), params: { column: 'Cost' },
+    });
     const reader = new AmpSqliteReader(join(dir, 'products.amp'));
     try {
       expect([...reader.rows('products')].map(({ name, cost_minor }: any) => [name, cost_minor])).toEqual([['Kabel für Büro', 123450], ['Träger', null]]);
+      // Derived ids go on counting data rows, so that importing a file again finds its records.
+      expect([...reader.rows('products')].map(({ source_record_id }: any) => source_record_id)).toEqual(['row-1', 'row-2']);
     } finally { reader.close(); }
+  });
+
+  it('says that a file has nothing below its header row', async () => {
+    const path = await saved('SKU;Name\n');
+    await expect(convertSpreadsheets({
+      outputPath: join(dir, 'empty.amp'), namespace: 't', sourceSystem: 't',
+      files: [{ entityType: 'products', path, mapping: { SKU: 'sku', Name: 'name' } }],
+    }, dir)).rejects.toMatchObject({ code: 'csv_empty' });
+    await expect(inspectSpreadsheet(path)).rejects.toMatchObject({ code: 'csv_empty' });
   });
 
   it('says nothing about a plain file', async () => {
@@ -155,6 +169,21 @@ describe('packages from such files', () => {
     };
     expect(await convert()).toEqual([129950, 'ambiguous']);
     expect(await convert({ decimalMark: 'point' })).toEqual(['invalid', 'precision']);
+  });
+
+  it('numbers the rows of a price book as the spreadsheet does', async () => {
+    const path = await saved('SKU;Name;Price EUR;Wholesale cost\nA-1;Seat;12,50;1\n\nA-2;Seat;1.299;2\n');
+    const mapping = { SKU: 'sku', Name: 'name', 'Price EUR': 'price:EUR' };
+    const { diagnostics, outputPath } = await convertPriceBookSpreadsheet({
+      outputPath: join(dir, 'book-rows.amp'), namespace: 't', sourceSystem: 't', path, mapping,
+    }, dir);
+    expect(diagnostics.find(({ code }) => code === 'CSV_AMBIGUOUS_VALUE')).toMatchObject({ sourceRow: 4 });
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect([...reader.rows('catalog_prices')].map((row: any) => row.source_record_id)).toEqual(['row-2-EUR', 'row-4-EUR']);
+    } finally { reader.close(); }
+    const extracted = await extractMarketplaceRowsFromSpreadsheet(path, { ...mapping, 'Wholesale cost': 'wholesale_cost' }, { defaultCurrency: 'EUR' });
+    expect(extracted.rows.map(({ sourceRow }) => sourceRow)).toEqual([2, 4]);
   });
 
   it('writes marketplace amounts with a decimal point', async () => {

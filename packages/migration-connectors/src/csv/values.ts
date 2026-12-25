@@ -128,6 +128,24 @@ export function parseMoneyToMinorUnits(raw: string, currency: string, decimalMar
   }
 }
 
+/**
+ * A duration cell as whole minutes. One that can mean two numbers is reported
+ * and dropped; text that is no number comes back as such for the engine to report.
+ */
+export function normalizeDuration(
+  raw: string,
+  minutesPerUnit: number,
+  decimalMark: CsvDecimalMark = 'point',
+  warn: (code: string, message: string) => void,
+): string | undefined {
+  const number = readCsvDecimal(raw, decimalMark);
+  if (number.reason === 'ambiguous') {
+    warn('CSV_AMBIGUOUS_VALUE', `"${raw}" can mean a decimal number or thousands; the value was dropped.`);
+    return undefined;
+  }
+  return String(Math.round(Number(number.ok ? number.canonical : NaN) * minutesPerUnit));
+}
+
 /** Normalize an ISO 4217 currency cell; returns `undefined` for unsupported codes. */
 export function normalizeCurrencyCode(raw: string): string | undefined {
   const code = raw.trim().toUpperCase();

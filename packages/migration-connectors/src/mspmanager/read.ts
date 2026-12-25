@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { spreadsheetKey as normalizeKey } from '../csv/values';
-import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
+import { fileRowOf, withFileRow, streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
 
 /**
  * Reading one saved MSP Manager feed from a dump directory.
@@ -261,7 +261,7 @@ function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<str
       for (const [header, value] of Object.entries(row)) {
         copy[renamed.get(header) ?? header] = value;
       }
-      yield copy;
+      yield withFileRow(copy, fileRowOf(row));
     } } },
   };
 }
