@@ -59,6 +59,10 @@ column.
 `h-*`, `min-h-*`, `p-*` or `text-*` on a shared control to change its size. If no step
 fits, change the shared control or add a step.
 
+**No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
+Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
+moves a button to the next line before its label breaks.
+
 ### Spacing rules
 
 The closer two things belong together, the closer they stand. Nothing is scaled by a
@@ -90,7 +94,7 @@ factor: find the relation in this table and use its step.
 | Top bar height | `min-h-topbar` | 49 (55 allowed) | 65 |
 | Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 | 44 |
 
-The top bar and side menu values were decided by the operator on 2026-12-24. The search
+The top bar and side menu values were set on 2026-12-24. The search
 field and the collapsed menu follow the same entry height, and the logo row is as tall as
 the top bar. The client portal has its own shell and doesn't use these two.
 
