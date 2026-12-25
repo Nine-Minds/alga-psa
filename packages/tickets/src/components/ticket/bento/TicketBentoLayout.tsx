@@ -153,6 +153,7 @@ export interface TicketBentoLayoutProps {
   timelineInitialOrder: 'asc' | 'desc';
   editorKey: number;
   commentDraft?: import('../composer/useTicketCommentComposer').TicketCommentDraft;
+  onBoardTierChange?: () => void;
   isSubmitting?: boolean;
   committedCommentContent?: PartialBlock[];
   onNewCommentContentChange?: (content: PartialBlock[]) => void;
@@ -1166,6 +1167,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           { key: 'linked', label: t('bento.groups.linked', 'Linked items') },
         ]}
         breakpoints={{ medium: 760, wide: 1440 }}
+        onTierChange={props.onBoardTierChange}
         emptyShelfLabel={t('bento.groups.empty', 'Nothing here yet')}
         narrowTabs={{ main: t('bento.board.conversation', 'Conversation'), side: t('bento.board.details', 'Details') }}
         main={

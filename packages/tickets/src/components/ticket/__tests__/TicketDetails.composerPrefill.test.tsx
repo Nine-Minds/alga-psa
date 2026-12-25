@@ -1561,3 +1561,136 @@ describe.each(['entry', 'grid'] as const)('ordinary comment sent from %s before 
     expect(composer.dismissIsGuarded()).toBe(false);
   });
 });
+
+function observeGridWidth() {
+  let notify: (() => void) | undefined;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly update: () => void) {}
+    observe(target: Element) {
+      if (target.hasAttribute('data-tier')) notify = this.update;
+    }
+    unobserve() {}
+    disconnect() {
+      if (notify === this.update) notify = undefined;
+    }
+  });
+
+  return async (width: number, tier: 'narrow' | 'medium' | 'wide') => {
+    const board = document.querySelector('[data-tier]')!;
+    expect(notify).toBeDefined();
+    const bounds = vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, 600));
+    try {
+      await act(async () => { notify!(); });
+      expect(board).toHaveAttribute('data-tier', tier);
+    } finally {
+      bounds.mockRestore();
+    }
+  };
+}
+
+describe('Grid composer across responsive tiers', () => {
+  beforeEach(installRangeGeometry);
+
+  it.each([true, false].flatMap((native) => ['Send', 'Ctrl+Enter'].map((path) => ({ native, path }))))(
+    'collapses an ordinary draft and blocks $path after a remount (native: $native)',
+    async ({ native, path }) => {
+      const resize = observeGridWidth();
+      const composer = setup('grid', undefined, !native, { native, withHandle: false });
+      await composer.open();
+      pasteText(composer.editor(), 'Text typed before resize');
+      expect(composer.editor()).toHaveTextContent('Text typed before resize');
+      expect(composer.dismissIsGuarded()).toBe(true);
+      expect(composer.editor().closest('[data-tier]')).toHaveAttribute('data-tier', 'narrow');
+      const originalEditor = composer.editor();
+      await resize(550, 'narrow');
+      expect(composer.editor()).toBe(originalEditor);
+      expect(composer.editor()).toHaveTextContent('Text typed before resize');
+
+      await resize(900, 'medium');
+      const submit = async () => {
+        await act(async () => {
+          if (path === 'Send') {
+            const button = composer.send();
+            if (button) fireEvent.click(button);
+          } else {
+            fireEvent.keyDown(composer.editor() ?? document.body, { key: 'Enter', code: 'Enter', ctrlKey: true });
+          }
+        });
+      };
+
+      expect.soft(composer.editor()).toBeNull();
+      expect.soft(hasAuthoredEditorContent(composer.draftContent())).toBe(false);
+      expect.soft(composer.dismissIsGuarded()).toBe(false);
+      await submit();
+      expect(composer.writeComment).not.toHaveBeenCalled();
+
+      await composer.open();
+      expect(composer.editor().textContent).toBe('');
+      await submit();
+      expect(composer.writeComment).not.toHaveBeenCalled();
+      pasteText(composer.editor(), 'New visible note');
+      await submit();
+      expect(composer.writeComment).toHaveBeenCalledTimes(1);
+      expect(composer.writeComment.mock.calls[0][0]).toContain('New visible note');
+      expect(composer.writeComment.mock.calls[0][0]).not.toContain('Text typed before resize');
+    },
+  );
+
+  it('preserves the prefilled editor, write content and dirty guard across responsive remounts', async () => {
+    const resize = observeGridWidth();
+    const composer = setup('grid', undefined, true);
+    const body = 'Prefilled before resizing';
+    await composer.prefill(paragraph(body), false, false);
+
+    for (const [width, tier] of [[900, 'medium'], [1500, 'wide'], [550, 'narrow']] as const) {
+      const previous = composer.editor();
+      await resize(width, tier);
+      await waitFor(() => expect(composer.editor()).toHaveTextContent(body));
+      expect(composer.editor()).not.toBe(previous);
+      expect(composer.dismissIsGuarded()).toBe(true);
+    }
+
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    expect(composer.writeComment.mock.calls[0][0]).toContain(body);
+    expect(composer.editor()).toBeNull();
+  });
+
+  it.each(['false', 'rejected', 'saved'] as const)(
+    'retains an in-flight ordinary draft through resize and handles %s',
+    async (outcome) => {
+      const resize = observeGridWidth();
+      const composer = setup('grid', undefined, true, { withHandle: false });
+      const pending = defer<boolean>();
+      composer.writeComment.mockReturnValueOnce(pending.promise);
+      await composer.open();
+      pasteText(composer.editor(), 'Ordinary draft during resize');
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledTimes(1);
+      const originalWrite = composer.writeComment.mock.calls[0];
+
+      await resize(900, 'medium');
+      await waitFor(() => expect(composer.editor()).toBeInTheDocument());
+      expect.soft(composer.editor()).toHaveTextContent('Ordinary draft during resize');
+      expect(composer.dismissIsGuarded()).toBe(true);
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        if (outcome === 'rejected') pending.reject(new Error('Write rejected after resize'));
+        else pending.resolve(outcome === 'saved');
+      });
+      if (outcome !== 'saved') {
+        expect.soft(composer.editor()).toHaveTextContent('Ordinary draft during resize');
+        expect(composer.dismissIsGuarded()).toBe(true);
+        await act(async () => { fireEvent.click(composer.send()); });
+        expect(composer.writeComment.mock.calls).toEqual([originalWrite, originalWrite]);
+      } else {
+        expect(composer.writeComment.mock.calls).toEqual([originalWrite]);
+      }
+      await waitFor(() => expect(composer.editor()).toBeNull());
+      expect(hasAuthoredEditorContent(composer.draftContent())).toBe(false);
+      expect(composer.dismissIsGuarded()).toBe(false);
+    },
+  );
+});

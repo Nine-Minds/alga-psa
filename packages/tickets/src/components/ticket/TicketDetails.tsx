@@ -1080,15 +1080,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const useGridLayout = layoutMode === 'grid' && !isInDrawer;
     const [draftUsesGrid, setDraftUsesGrid] = useState(useGridLayout);
     const [commentUploadSessionKey, setCommentUploadSessionKey] = useState(0);
-    if (draftUsesGrid !== useGridLayout) {
-        // The next surface mounts from the same draft and rejects callbacks from the old editor.
-        const current = commentDraft.read();
-        if (current.prefill || commentDraft.stagedFiles.length > 0 || commentDraft.pendingOperation.current) {
-            commentDraft.update({ generation: current.generation + 1, restoreOnMount: true });
+    const {
+        read: readCommentDraft, update: updateCommentDraft, reset: resetCommentDraft,
+        stagedAttachments: stagedCommentAttachments, pendingOperation: pendingCommentOperation,
+    } = commentDraft;
+    const handleComposerSurfaceChange = useCallback(() => {
+        const current = readCommentDraft();
+        if (current.prefill || current.restoreOnMount || stagedCommentAttachments.getSnapshot().length > 0 || pendingCommentOperation.current) {
+            updateCommentDraft({ generation: current.generation + 1, restoreOnMount: true });
         } else {
-            commentDraft.reset();
-            setCommentUploadSessionKey(commentUploadSessionKey + 1);
+            resetCommentDraft();
+            setCommentUploadSessionKey((key) => key + 1);
         }
+    }, [readCommentDraft, updateCommentDraft, resetCommentDraft, stagedCommentAttachments, pendingCommentOperation]);
+
+    if (draftUsesGrid !== useGridLayout) {
+        handleComposerSurfaceChange();
         setDraftUsesGrid(useGridLayout);
     }
 
@@ -5004,6 +5011,7 @@ const handleClose = () => {
                     editorKey={commentDraft.snapshot.generation}
                     isSubmitting={isSubmitting}
                     commentDraft={hostedCommentDraft}
+                    onBoardTierChange={handleComposerSurfaceChange}
                     onNewCommentContentChange={syncComposerContent}
                     onAddNewComment={handleAddNewComment}
                     statusAfterPostingOptions={statusAfterPostingOptions}

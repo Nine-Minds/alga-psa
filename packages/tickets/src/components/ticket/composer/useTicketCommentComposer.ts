@@ -502,7 +502,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
 
   const shouldBlockSubmit = (editor: PrefillEditor | null, committedContent?: PartialBlock[]) => {
     const pending = read();
-    if (pending.generation !== snapshot.generation || (pending.restoreOnMount && !editor?.isEditable)) return true;
+    if (pending.generation !== snapshot.generation) return true;
+    if ((params.draft || pending.restoreOnMount) && !editor?.isEditable) return true;
+    if (editor && !(pending.prefill ? hasAuthoredEditorContent(editor.document) : hasEditorContent(editor.document))) return true;
     return pending.prefill != null && (
       !editor?.isEditable || pending !== snapshot || !pending.hasContent
       || (committedContent !== undefined && pending.writeContent !== committedContent)

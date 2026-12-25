@@ -192,7 +192,7 @@ describe('composer prefill handle', () => {
   });
 
   it('blocks submission if the selected destination disappears and recovers when it returns', () => {
-    const editorRef = { current: { document: [], replaceBlocks: vi.fn(), isEditable: true } };
+    const editorRef: { current: PrefillEditor } = { current: { document: [], replaceBlocks: vi.fn(), isEditable: true } };
     const { result, rerender } = renderHook(({ audiences }: { audiences: ComposerAudience[] | null }) => {
       const composer = useTicketCommentComposer({
         configuredAudiences: audiences, audienceSelectable: audiences != null, allowEmailRecipients: false,
@@ -204,6 +204,7 @@ describe('composer prefill handle', () => {
         content: text('Private draft'), audience: 'organization_private',
       })).toEqual({ ok: true });
     });
+    editorRef.current.document = [{ id: 'p', ...text('Private draft')[0] }];
     expect(result.current.canSubmit()).toBe(true);
     rerender({ audiences: ['requester'] });
     expect(result.current.canSubmit()).toBe(false);
@@ -249,7 +250,7 @@ it('keeps an open ordinary draft on its original visibility when the host prefer
   expect(result.current.isInternal).toBe(false);
 });
 
-it('blocks a retained ordinary draft until the replacement editor mounts', () => {
+it('blocks a retained ordinary draft until the replacement editor displays content', () => {
   const editorRef: { current: PrefillEditor | null } = { current: null };
   const { result } = renderHook(() => {
     const composer = useTicketCommentComposer({
@@ -263,8 +264,15 @@ it('blocks a retained ordinary draft until the replacement editor mounts', () =>
     };
   });
 
-  act(() => { result.current.draft.update({ restoreOnMount: true }); });
+  act(() => {
+    const { draft } = result.current;
+    const retained = text('Restored draft');
+    draft.trackEditorChange(retained, retained, draft.read().generation);
+    draft.update({ restoreOnMount: true });
+  });
   expect(result.current.canSubmit()).toBe(false);
   editorRef.current = { isEditable: true, document: [], replaceBlocks: vi.fn() };
+  expect(result.current.canSubmit()).toBe(false);
+  editorRef.current = { ...editorRef.current, document: [{ id: 'p', ...text('Restored draft')[0] }] };
   expect(result.current.canSubmit()).toBe(true);
 });

@@ -43,6 +43,8 @@ interface BentoBoardProps {
   narrowTabs?: { main: string; side: string };
   /** Heading over the shelf of sections that currently have nothing in them. */
   emptyShelfLabel?: string;
+  /** Called before measurement changes the tier and remounts the tiles. */
+  onTierChange?: () => void;
   /** Board widths (px) at which the medium and wide tiers start. */
   breakpoints?: { medium: number; wide: number };
 }
@@ -162,10 +164,11 @@ function BentoBoardSlot({
  * - medium: main | one rail holding every tile in rank order
  * - narrow: pinned tiles, then main, then the rest, in rank order
  */
-export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narrowTabs, breakpoints = { medium: 760, wide: 1180 } }: BentoBoardProps) {
+export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narrowTabs, onTierChange, breakpoints = { medium: 760, wide: 1180 } }: BentoBoardProps) {
   const [narrowPane, setNarrowPane] = useState<'main' | 'side'>('main');
   const ref = useRef<HTMLDivElement>(null);
   const [tier, setTier] = useState<BentoBoardTier>(() => lastTierByBoard.get(id) ?? 'wide');
+  const measuredTier = useRef(tier);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -173,6 +176,9 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     const update = () => {
       const next = tierFor(el.getBoundingClientRect().width, breakpoints);
       lastTierByBoard.set(id, next);
+      if (next === measuredTier.current) return;
+      measuredTier.current = next;
+      onTierChange?.();
       setTier(next);
     };
     update();
@@ -181,7 +187,7 @@ export function BentoBoard({ id, main, tiles, groups = [], emptyShelfLabel, narr
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [id, breakpoints.medium, breakpoints.wide]);
+  }, [id, breakpoints.medium, breakpoints.wide, onTierChange]);
 
   const [empty, setEmpty] = useState<Set<string>>(() => new Set());
   const onSlotEmpty = useCallback((key: string, isEmpty: boolean) => {
