@@ -437,6 +437,7 @@
     "removeAgentFailed": "Det gick inte att ta bort handläggaren",
     "saveCommentFailed": "Det gick inte att spara ändringarna i kommentaren",
     "updateDescriptionFailed": "Det gick inte att uppdatera beskrivningen",
+    "updateDescriptionAuthRequired": "Du måste vara inloggad för att uppdatera beskrivningen",
     "prepareTimeEntryFailed": "Ett fel uppstod när tidposten förbereddes. Försök igen.",
     "updateContactFailed": "Det gick inte att uppdatera kontakten",
     "updateClientFailed": "Det gick inte att uppdatera kunden",
