@@ -55,6 +55,7 @@ export const ACCEPTABLE_AREAS = {
     'ticket_watchers', 'board_default_watchers', 'ticket_entity_links', 'ticket_bundle_settings', 'ticket_bundle_mirrors'] },
   // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
+  ticket_conversations: { label: 'Named ticket conversations', tables: ['conversations'] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
     'board_auto_close_rules', 'board_close_rules', 'board_notification_rules', 'board_notification_rule_escalations',
     'board_notification_rule_recipients', 'board_notification_rule_statuses', 'escalation_managers', 'status_sla_pause_config'] },
