@@ -2070,6 +2070,631 @@
       "nodePath": "Vilket steg som misslyckades",
       "at": "När det misslyckades (ISO 8601)",
       "details": "Mer information från åtgärden som misslyckades"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Arbetsflödets indata",
+          "documentation": "Åtkomst till arbetsflödets nyttolast (utlösardata)"
+        },
+        "event": {
+          "detail": "Inkommande händelse",
+          "documentation": "Åtkomst till den inkommande utlösarhändelsen (använd event.payload för källans nyttolast)"
+        },
+        "vars": {
+          "detail": "Arbetsflödesvariabler",
+          "documentation": "Åtkomst till variabler som har angetts av tidigare steg"
+        },
+        "meta": {
+          "detail": "Arbetsflödets metadata",
+          "documentation": "Åtkomst till arbetsflödets metadata (state, traceId osv.)"
+        },
+        "error": {
+          "detail": "Fångat fel",
+          "documentation": "Åtkomst till det fångade felet i ett try/catch-block"
+        },
+        "forEachItem": {
+          "detail": "Post i forEach",
+          "documentation": "Aktuell post i forEach-iterationen"
+        },
+        "forEachIndex": {
+          "detail": "Index i forEach",
+          "documentation": "Aktuellt index i forEach-iterationen"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Booleskt sant"
+        },
+        "false": {
+          "detail": "Booleskt falskt"
+        },
+        "null": {
+          "detail": "Nullvärde"
+        },
+        "and": {
+          "detail": "Logiskt OCH",
+          "documentation": "Logisk OCH-operator: `a and b` returnerar true om båda tolkas som sanna"
+        },
+        "or": {
+          "detail": "Logiskt ELLER",
+          "documentation": "Logisk ELLER-operator: `a or b` returnerar true om något av värdena tolkas som sant"
+        },
+        "not": {
+          "detail": "Logiskt INTE",
+          "documentation": "Logisk INTE-operator: `not a` returnerar true om a tolkas som falskt"
+        },
+        "in": {
+          "detail": "Medlemskapstest",
+          "documentation": "Medlemskapsoperator: `a in b` returnerar true om a finns i arrayen b"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternärt villkorsuttryck",
+          "documentation": "Villkorsuttryck: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hjälpfunktion för första värdet som inte är null",
+          "documentation": "Returnera det första värdet som varken är null eller undefined via en hjälpfunktion som tillåts av körmiljön"
+        },
+        "append": {
+          "detail": "Lägg till värden i lista",
+          "documentation": "Lägg till ett värde eller en lista i en befintlig lista via en hjälpfunktion i körmiljön"
+        },
+        "stringTemplate": {
+          "detail": "Sammanfogning av strängar",
+          "documentation": "Sammanfoga strängar och värden"
+        },
+        "arrayIndex": {
+          "detail": "Åtkomst till arrayelement",
+          "documentation": "Åtkomst till ett element i en array via index"
+        },
+        "arrayFilter": {
+          "detail": "Filtrera array med uttryck",
+          "documentation": "Filtrera en array med ett predikatuttryck"
+        },
+        "objectConstruct": {
+          "detail": "Skapa objekt",
+          "documentation": "Skapa en ny objektliteral"
+        },
+        "dateNow": {
+          "detail": "Aktuell tidsstämpel",
+          "documentation": "Hämta aktuellt datum och klockslag som en ISO-sträng via en hjälpfunktion i körmiljön"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Värde att konvertera"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Text att söka i",
+          "part": "Text att söka efter"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Text att söka i",
+          "part": "Text att söka efter"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Text att söka i",
+          "part": "Text att söka efter"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "prefix": "Förväntad inledning"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "suffix": "Förväntad avslutning"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Text att kontrollera",
+          "part": "Text som inte får förekomma"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "prefix": "Inledning som inte får förekomma"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Text att kontrollera",
+          "suffix": "Avslutning som inte får förekomma"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Text att konvertera"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Text att konvertera"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Text att förkorta",
+          "length": "Högsta antal tecken, inklusive avslutningen",
+          "ending": "Läggs till när texten förkortas; standardvärdet är \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Källtext",
+          "start": "Första tecknet, räknat från 0; negativa värden räknas från slutet",
+          "length": "Antal tecken; resten av texten om inget anges"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lista att lägga till i",
+          "value": "Värde eller lista med värden att lägga till"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Första värdet att pröva",
+          "value2": "Reservvärde",
+          "rest": "Fler reservvärden"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Värde att mäta"
+        }
+      },
+      "string": {
+        "description": "Konverterar ett värde till en sträng",
+        "params": {
+          "value": "Värdet att konvertera"
+        }
+      },
+      "length": {
+        "description": "Returnerar längden på en sträng",
+        "params": {
+          "str": "Strängen att mäta"
+        }
+      },
+      "substringBefore": {
+        "description": "Returnerar delsträngen före den första förekomsten av chars",
+        "params": {
+          "str": "Källsträngen",
+          "chars": "Avgränsaren att söka efter"
+        }
+      },
+      "substringAfter": {
+        "description": "Returnerar delsträngen efter den första förekomsten av chars",
+        "params": {
+          "str": "Källsträngen",
+          "chars": "Avgränsaren att söka efter"
+        }
+      },
+      "uppercase": {
+        "description": "Konverterar en sträng till versaler",
+        "params": {
+          "str": "Strängen att konvertera"
+        }
+      },
+      "lowercase": {
+        "description": "Konverterar en sträng till gemener",
+        "params": {
+          "str": "Strängen att konvertera"
+        }
+      },
+      "trim": {
+        "description": "Tar bort inledande och avslutande blanktecken",
+        "params": {
+          "str": "Strängen att ta bort blanktecken från"
+        }
+      },
+      "pad": {
+        "description": "Fyller ut en sträng till angiven bredd",
+        "params": {
+          "str": "Strängen att fylla ut",
+          "width": "Önskad bredd (negativ för utfyllnad till vänster)",
+          "char": "Utfyllnadstecken (standard: mellanslag)"
+        }
+      },
+      "split": {
+        "description": "Delar upp en sträng i en array med delsträngar",
+        "params": {
+          "str": "Strängen att dela upp",
+          "separator": "Mönstret för avgränsaren",
+          "limit": "Högsta antal uppdelningar"
+        }
+      },
+      "join": {
+        "description": "Sammanfogar arrayelement till en sträng",
+        "params": {
+          "array": "Arrayen att sammanfoga",
+          "separator": "Avgränsare mellan element (standard: tom sträng)"
+        }
+      },
+      "replace": {
+        "description": "Ersätter förekomster av pattern med replacement",
+        "params": {
+          "str": "Källsträngen",
+          "pattern": "Mönstret att söka efter",
+          "replacement": "Ersättningstexten",
+          "limit": "Högsta antal ersättningar"
+        }
+      },
+      "match": {
+        "description": "Returnerar en array med matchningar för mönstret",
+        "params": {
+          "str": "Strängen att söka i",
+          "pattern": "Mönstret för det reguljära uttrycket",
+          "limit": "Högsta antal matchningar"
+        }
+      },
+      "number": {
+        "description": "Konverterar ett värde till ett tal",
+        "params": {
+          "value": "Värdet att konvertera"
+        }
+      },
+      "abs": {
+        "description": "Returnerar absolutvärdet",
+        "params": {
+          "number": "Talet"
+        }
+      },
+      "floor": {
+        "description": "Avrundar nedåt till närmaste heltal",
+        "params": {
+          "number": "Talet att avrunda"
+        }
+      },
+      "ceil": {
+        "description": "Avrundar uppåt till närmaste heltal",
+        "params": {
+          "number": "Talet att avrunda"
+        }
+      },
+      "round": {
+        "description": "Avrundar till angiven precision",
+        "params": {
+          "number": "Talet att avrunda",
+          "precision": "Antal decimaler (standard: 0)"
+        }
+      },
+      "power": {
+        "description": "Returnerar base upphöjt till exponent",
+        "params": {
+          "base": "Basen",
+          "exponent": "Exponenten"
+        }
+      },
+      "sqrt": {
+        "description": "Returnerar kvadratroten",
+        "params": {
+          "number": "Talet"
+        }
+      },
+      "random": {
+        "description": "Returnerar ett slumptal mellan 0 och 1"
+      },
+      "formatNumber": {
+        "description": "Formaterar ett tal med en formatsträng",
+        "params": {
+          "number": "Talet att formatera",
+          "picture": "Formatmönster",
+          "options": "Formateringsalternativ"
+        }
+      },
+      "count": {
+        "description": "Returnerar antalet element i en array",
+        "params": {
+          "array": "Arrayen vars element ska räknas"
+        }
+      },
+      "sum": {
+        "description": "Returnerar summan av numeriska arrayelement",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "max": {
+        "description": "Returnerar det högsta värdet i en array",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "min": {
+        "description": "Returnerar det lägsta värdet i en array",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "average": {
+        "description": "Returnerar medelvärdet av numeriska arrayelement",
+        "params": {
+          "array": "Array med tal"
+        }
+      },
+      "reverse": {
+        "description": "Vänder ordningen på arrayelement",
+        "params": {
+          "array": "Arrayen vars ordning ska vändas"
+        }
+      },
+      "shuffle": {
+        "description": "Blandar arrayelement slumpmässigt",
+        "params": {
+          "array": "Arrayen att blanda"
+        }
+      },
+      "sort": {
+        "description": "Sorterar arrayelement",
+        "params": {
+          "array": "Arrayen att sortera",
+          "function": "Jämförelsefunktion"
+        }
+      },
+      "distinct": {
+        "description": "Returnerar unika värden från en array",
+        "params": {
+          "array": "Arrayen att ta bort dubbletter från"
+        }
+      },
+      "zip": {
+        "description": "Sammanför element från flera arrayer efter index",
+        "params": {
+          "arrays": "Arrayer att sammanföra efter index"
+        }
+      },
+      "keys": {
+        "description": "Returnerar en array med objektnycklar",
+        "params": {
+          "object": "Objektet"
+        }
+      },
+      "lookup": {
+        "description": "Returnerar värdet för en nyckel i ett objekt",
+        "params": {
+          "object": "Objektet att söka i",
+          "key": "Nyckeln att slå upp"
+        }
+      },
+      "spread": {
+        "description": "Konverterar ett objekt till en array med nyckel-värdepar",
+        "params": {
+          "object": "Objektet att dela upp i nyckel-värdepar"
+        }
+      },
+      "merge": {
+        "description": "Sammanfogar en array med objekt till ett enda objekt",
+        "params": {
+          "array": "Array med objekt att sammanfoga"
+        }
+      },
+      "sift": {
+        "description": "Filtrerar objektegenskaper med en predikatfunktion",
+        "params": {
+          "object": "Objektet att filtrera",
+          "function": "Predikatfunktion"
+        }
+      },
+      "each": {
+        "description": "Tillämpar en funktion på varje nyckel-värdepar",
+        "params": {
+          "object": "Objektet att iterera över",
+          "function": "Funktion att tillämpa"
+        }
+      },
+      "boolean": {
+        "description": "Konverterar ett värde till ett booleskt värde",
+        "params": {
+          "value": "Värdet att konvertera"
+        }
+      },
+      "not": {
+        "description": "Returnerar den logiska negationen av ett värde",
+        "params": {
+          "value": "Värdet att negera"
+        }
+      },
+      "exists": {
+        "description": "Returnerar true om värdet finns (inte undefined)",
+        "params": {
+          "value": "Värdet att kontrollera"
+        }
+      },
+      "now": {
+        "description": "Returnerar den aktuella tidsstämpeln i millisekunder eller formaterad",
+        "params": {
+          "picture": "Formatmönster",
+          "timezone": "Tidszon"
+        }
+      },
+      "millis": {
+        "description": "Returnerar aktuell tidsstämpel i millisekunder"
+      },
+      "fromMillis": {
+        "description": "Konverterar millisekunder till en formaterad datumsträng",
+        "params": {
+          "millis": "Tidsstämpel i millisekunder",
+          "picture": "Formatmönster",
+          "timezone": "Tidszon"
+        }
+      },
+      "toMillis": {
+        "description": "Tolkar en datumsträng som millisekunder",
+        "params": {
+          "timestamp": "Datumsträng att tolka",
+          "picture": "Formatmönster"
+        }
+      },
+      "map": {
+        "description": "Tillämpar en funktion på varje element och returnerar en ny array",
+        "params": {
+          "array": "Arrayen att mappa",
+          "function": "Funktion att tillämpa"
+        }
+      },
+      "filter": {
+        "description": "Filtrerar arrayelement med en predikatfunktion",
+        "params": {
+          "array": "Arrayen att filtrera",
+          "function": "Predikatfunktion"
+        }
+      },
+      "reduce": {
+        "description": "Reducerar en array till ett enda värde",
+        "params": {
+          "array": "Arrayen att reducera",
+          "function": "Reduceringsfunktion",
+          "init": "Startvärde"
+        }
+      },
+      "single": {
+        "description": "Returnerar det enda matchande elementet eller utlöser ett fel",
+        "params": {
+          "array": "Arrayen att söka i",
+          "function": "Predikatfunktion"
+        }
+      },
+      "type": {
+        "description": "Returnerar typen av ett värde som en sträng",
+        "params": {
+          "value": "Värdet att kontrollera"
+        }
+      },
+      "assert": {
+        "description": "Utlöser ett fel om condition är false",
+        "params": {
+          "condition": "Villkor att kontrollera",
+          "message": "Felmeddelande"
+        }
+      },
+      "error": {
+        "description": "Utlöser ett fel med angivet meddelande",
+        "params": {
+          "message": "Felmeddelande"
+        }
+      },
+      "eval": {
+        "description": "Utvärderar en sträng med ett JSONata-uttryck",
+        "params": {
+          "expr": "Uttryck att utvärdera",
+          "context": "Utvärderingskontext"
+        }
+      },
+      "uuid": {
+        "description": "Genererar ett UUID v4"
+      },
+      "encodeUrl": {
+        "description": "URL-kodar en sträng",
+        "params": {
+          "str": "Sträng att koda"
+        }
+      },
+      "decodeUrl": {
+        "description": "URL-avkodar en sträng",
+        "params": {
+          "str": "Sträng att avkoda"
+        }
+      },
+      "base64encode": {
+        "description": "Base64-kodar en sträng",
+        "params": {
+          "str": "Sträng att koda"
+        }
+      },
+      "base64decode": {
+        "description": "Base64-avkodar en sträng",
+        "params": {
+          "str": "Base64-sträng att avkoda"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Exempel:",
+      "optional": "(valfritt)",
+      "returns": "Returnerar:",
+      "parameters": "Parametrar:",
+      "properties": "Egenskaper:",
+      "payload": {
+        "summary": "Arbetsflödets indata (utlösarens nyttolast).",
+        "usage": "Åtkomst till fält med punktnotation: `payload.fieldName`",
+        "unavailable": "**payload** är inte tillgänglig i det här sammanhanget.",
+        "useEvent": "Använd `event.payload` i stället."
+      },
+      "event": {
+        "summary": "Inkommande utlösarhändelse.",
+        "usage": "Källans nyttolast finns i `event.payload`."
+      },
+      "vars": {
+        "summary": "Arbetsflödesvariabler som har angetts av tidigare steg.",
+        "usage": "Varje steg med `saveAs` skapar en variabel som är tillgänglig här."
+      },
+      "meta": {
+        "state": "Arbetsflödets aktuella tillstånd",
+        "traceId": "Spårnings-ID",
+        "summary": "Arbetsflödets metadata."
+      },
+      "error": {
+        "summary": "Felet som fångades av detta try/catch-block.",
+        "onlyInCatch": "(endast tillgängligt i catch-block)",
+        "object": "Det fångade felobjektet."
+      },
+      "forEach": {
+        "item": "Aktuell post i forEach-loopen.",
+        "index": "Aktuellt index i forEach-loopen (0-baserat)."
+      },
+      "items": "Poster:",
+      "values": "Värden:",
+      "operators": {
+        "and": {
+          "summary": "Logisk OCH-operator.",
+          "usage": "`a and b` returnerar `true` om både `a` och `b` tolkas som sanna."
+        },
+        "or": {
+          "summary": "Logisk ELLER-operator.",
+          "usage": "`a or b` returnerar `true` om antingen `a` eller `b` tolkas som sant."
+        },
+        "not": {
+          "summary": "Logisk INTE-operator.",
+          "usage": "`not a` returnerar `true` om `a` tolkas som falskt."
+        },
+        "in": {
+          "summary": "Medlemskapsoperator.",
+          "usage": "`a in b` returnerar `true` om `a` finns i arrayen `b`."
+        }
+      },
+      "literals": {
+        "true": "Boolesk literal som representerar sant.",
+        "false": "Boolesk literal som representerar falskt.",
+        "null": "Null-literal som representerar avsaknad av ett värde."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Oväntad avslutande parentes ”{{bracket}}”",
+      "mismatchedBrackets": "Parenteserna matchar inte: förväntade ”{{expected}}” men hittade ”{{found}}”",
+      "unclosedBracket": "Oavslutad parentes ”{{bracket}}”",
+      "unterminatedString": "Oavslutad strängliteral",
+      "unknownFunction": "Okänd funktion ”{{name}}”",
+      "unknownFunctionSuggestion": "Okänd funktion ”{{name}}”. Menade du ”{{suggestion}}”?",
+      "unexpectedCharacter": "Oväntat tecken ”{{character}}”",
+      "unknownIdentifierSuggestion": "Okänd identifierare ”{{name}}”. Menade du ”{{suggestion}}”?",
+      "pathNotFound": "Sökvägen ”{{path}}” hittades inte i schemat"
     }
   },
   "sourceDataTree": {
