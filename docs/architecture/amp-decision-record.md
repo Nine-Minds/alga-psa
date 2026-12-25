@@ -99,6 +99,14 @@ six-entity roster above.
    Alga-schema mapping lives on the Alga side. Consumers without a native domain report the limitation instead
    of discarding records.
 
+10. **A tenant's stock and orders are its own entities.** `suppliers`, `inventory_locations`, `inventory_levels`
+   and the others of AMP 2.8 (2026-12-22) are separate from the core `products`, `vendor_products`,
+   `stock_locations` and `product_stock`, which import another system's lists and match them by SKU. A native
+   record needs every field and never a guess, as with `billing_contracts` and `contracts`. A pointer to one of
+   several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). What the format still
+   leaves out is planned in three more minors: contract buckets, usage totals and discounts (2.9), contract
+   templates (2.10), marketplace pricing (2.11). Each can be released on its own.
+
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
 in chunks with a `Content-Length` set on the response (Next.js strips it from streamed App Route responses, so

@@ -2,6 +2,8 @@ import {
   AMP_ALLOWLISTED_TABLES,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
+  tablesRequiringAmp28,
+  columnsRequiringAmp28,
   AMP_SCHEMA_SQL,
   AMP_TABLE_COLUMNS,
   AMP_LIMITS,
@@ -138,6 +140,7 @@ export class AmpPackageBuilder {
       for (const [minimum, tables] of [
         ['2.3.0', tablesRequiringAmp23(completedManifest.format_version)],
         ['2.7.0', tablesRequiringAmp27(completedManifest.format_version)],
+        ['2.8.0', tablesRequiringAmp28(completedManifest.format_version)],
       ] as const) {
         for (const table of tables) {
           if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
@@ -145,6 +148,14 @@ export class AmpPackageBuilder {
           }
           db.exec(`DROP TABLE ${table}`);
         }
+      }
+      // An older reader checks the column set of a table exactly.
+      const present = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>;
+      for (const { name: table } of present) for (const column of columnsRequiringAmp28(completedManifest.format_version, table)) {
+        if (db.prepare(`SELECT 1 FROM ${table} WHERE "${column}" IS NOT NULL LIMIT 1`).get()) {
+          throw new Error(`Column "${table}.${column}" requires AMP 2.8.0 or later.`);
+        }
+        db.exec(`ALTER TABLE ${table} DROP COLUMN "${column}"`);
       }
       this.insertRow(db, 'amp_manifest', completedManifest as unknown as Record<string, unknown>);
       db.close();

@@ -224,7 +224,12 @@ export class StopwatchApiService extends BaseService<never> {
     let result;
     try {
       result = await withTransaction(db, (trx) =>
-        logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, data),
+        logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, {
+          ...data,
+          // Canonical UTC: the save path re-validates with a stricter ISO pattern than the request schema.
+          start_time: data.start_time ? new Date(data.start_time).toISOString() : undefined,
+          end_time: data.end_time ? new Date(data.end_time).toISOString() : undefined,
+        }),
       );
     } catch (error) {
       throw mapStopwatchError(error);

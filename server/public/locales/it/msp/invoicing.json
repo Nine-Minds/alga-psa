@@ -1295,6 +1295,24 @@
       "pdfTransferProhibited": "Il recapito delegato AlgaPay non può allegare il PDF della fattura perché il consenso alla condivisione del PDF o la funzionalità pdf_transfer è disabilitata.",
       "contactSharingProhibited": "Il recapito delegato AlgaPay richiede il consenso alla condivisione dei dati di contatto del destinatario prima dell’invio.",
       "communicationOwnerConflict": "Questa comunicazione di fattura appartiene già a un altro canale di recapito e non può cambiare titolare."
+    },
+    "copies": {
+      "label": "Copie",
+      "remove": "Non inviare una copia a {{name}}",
+      "addLabel": "Aggiungi un indirizzo per questo invio",
+      "add": "Aggiungi",
+      "full": "Puoi aggiungere fino a {{limit}} indirizzi a una fattura.",
+      "invalidEmail": "Inserisci un indirizzo e-mail valido.",
+      "alreadyAdded": "{{email}} riceve già questa fattura.",
+      "algaPayNote": "Le copie non vengono inviate quando è AlgaPay a recapitare la fattura.",
+      "skipped": {
+        "inactiveContact": "contatto inattivo",
+        "invalidEmail": "nessuna e-mail valida",
+        "contactNotOnClient": "non appartiene più a questo cliente",
+        "addressRemoved": "indirizzo rimosso dal contatto",
+        "sameAsTo": "già destinatario principale",
+        "duplicate": "già nell'elenco"
+      }
     }
   },
   "generateTab": {
@@ -3209,6 +3227,10 @@
       "integrationOwned": "Questo pagamento proviene dal pagamento {{reference}} di {{provider}}. Eliminalo o modificalo in {{provider}} e la prossima sincronizzazione lo stornerà qui.",
       "remoteMutateRequired": "Autorizzazione negata: stornare un pagamento sincronizzato solo in AlgaPSA richiede l’autorizzazione di modifica remota della contabilità.",
       "reverseFailed": "Storno del pagamento non riuscito. Riprova."
+    },
+    "copies": {
+      "limit": "Puoi aggiungere fino a {{limit}} indirizzi a una fattura.",
+      "invalidEmail": "\"{{email}}\" non è un indirizzo e-mail valido."
     }
   },
   "periodTotal": {

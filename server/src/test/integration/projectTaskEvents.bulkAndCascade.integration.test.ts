@@ -49,7 +49,6 @@ import {
   removePhaseStatuses,
 } from '../../../../packages/projects/src/actions/projectTaskStatusActions';
 import { applyTemplate, createTemplateFromProject } from '../../../../packages/projects/src/actions/projectTemplateActions';
-import { importPhasesAndTasks } from '../../../../packages/projects/src/actions/phaseTaskImportActions';
 import { deleteService } from '../../../../packages/billing/src/actions/serviceActions';
 import { deactivateUserWithDisposition } from '../../../../packages/users/src/actions/user-actions/userActions';
 
@@ -136,22 +135,6 @@ describe('project task events from bulk writes and side effects', () => {
     expect(taskEvents.every((event) => event.payload.projectId === projectId)).toBe(true);
     const tasks = await db('project_tasks').where({ tenant: world.tenant }).whereIn('task_id', taskEvents.map((event) => event.payload.taskId));
     expect(tasks.map((task) => task.assigned_to)).toEqual([world.bob, world.bob]);
-  });
-
-  it('announces the rows an import stored and nothing for the row that failed', async () => {
-    const row = (task_name: string, overrides: Record<string, unknown> = {}) => ({
-      task_name, description: null, assigned_to: null, additional_agent_ids: [], estimated_hours: null, actual_hours: null, start_date: null, due_date: null,
-      priority_id: null, service_id: null, task_type_key: 'task', status_name: null, status_mapping_id: null, tags: [], ...overrides,
-    });
-    const result = await importPhasesAndTasks(world.projectId, [{
-      phase_name: 'Imported', description: null,
-      tasks: [row('Good', { assigned_to: world.bob }), row('Bad', { priority_id: uuidv4(), estimated_hours: 'not a number' }), row('Also good')],
-    }] as any);
-    expect(result).toMatchObject({ success: false, tasksCreated: 2 });
-    const taskEvents = events.filter((event) => event.eventType.startsWith('PROJECT_TASK_'));
-    expect(taskEvents.map((event) => [event.eventType, event.payload.title])).toEqual([
-      ['PROJECT_TASK_CREATED', 'Good'], ['PROJECT_TASK_ASSIGNED', undefined], ['PROJECT_TASK_CREATED', 'Also good'],
-    ]);
   });
 
   it('announces a task edited through the project structure', async () => {

@@ -134,6 +134,7 @@
     "client_billing_settings": "distributed",
     "client_contracts": "distributed",
     "client_inbound_email_domains": "distributed",
+    "client_invoice_copy_recipients": "distributed",
     "client_locations": "distributed",
     "client_merges": "distributed",
     "client_name_aliases": "distributed",

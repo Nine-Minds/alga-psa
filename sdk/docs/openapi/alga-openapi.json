@@ -13533,6 +13533,9 @@
               "null"
             ]
           },
+          "no_invoice_copies": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": [
               "string",
@@ -13571,6 +13574,7 @@
           "billing_cycle",
           "payment_terms",
           "preferred_payment_method",
+          "no_invoice_copies",
           "created_at",
           "updated_at"
         ]
@@ -13598,6 +13602,336 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ClientBillingProfile"
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientInvoiceCopyRecipientsParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "BillingProfileInvoiceCopyRecipientsParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID from clients.client_id."
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+          }
+        },
+        "required": [
+          "id",
+          "profileId"
+        ]
+      },
+      "InvoiceCopyRecipientsApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "SetInvoiceCopyRecipientsBody": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact_name_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A contact of this client. Send this or email, not both."
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "An address that is not a contact. Send this or contact_name_id, not both."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display name for a plain address. Ignored for a contact."
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "description": "The whole list, in order. An empty list removes everybody."
+          }
+        },
+        "required": [
+          "recipients"
+        ],
+        "additionalProperties": false
+      },
+      "SetBillingProfileInvoiceCopyRecipientsBody": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact_name_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A contact of this client. Send this or email, not both."
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "One of the contact's additional email addresses. Null or omitted means the contact's primary email."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "An address that is not a contact. Send this or contact_name_id, not both."
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display name for a plain address. Ignored for a contact."
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "description": "The whole list, in order. An empty list removes everybody."
+          },
+          "no_copies": {
+            "type": "boolean",
+            "description": "True: invoices on this profile are sent without copies; recipients must be empty. Omitted means false."
+          }
+        },
+        "required": [
+          "recipients"
+        ],
+        "additionalProperties": false
+      },
+      "InvoiceCopyRecipients": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recipient_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contact_name_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "send",
+                    "skipped"
+                  ]
+                },
+                "skip_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "inactive_contact",
+                    "invalid_email",
+                    "contact_not_on_client",
+                    "address_removed",
+                    "duplicate",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "recipient_id",
+                "contact_name_id",
+                "contact_email_address",
+                "name",
+                "email",
+                "status",
+                "skip_reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "recipients"
+        ]
+      },
+      "InvoiceCopyRecipientsEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InvoiceCopyRecipients"
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "BillingProfileInvoiceCopyRecipients": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recipient_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contact_name_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "contact_email_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "send",
+                    "skipped"
+                  ]
+                },
+                "skip_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "inactive_contact",
+                    "invalid_email",
+                    "contact_not_on_client",
+                    "address_removed",
+                    "duplicate",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "recipient_id",
+                "contact_name_id",
+                "contact_email_address",
+                "name",
+                "email",
+                "status",
+                "skip_reason"
+              ]
+            }
+          },
+          "no_copies": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipients",
+          "no_copies"
+        ]
+      },
+      "BillingProfileInvoiceCopyRecipientsEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipients"
           },
           "meta": {
             "type": "object",
@@ -28974,12 +29308,12 @@
           "start_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
           },
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
           },
           "notes": {
             "type": "string"
@@ -29039,12 +29373,12 @@
           "start_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
           },
           "end_time": {
             "type": "string",
             "format": "date-time",
-            "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+            "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
           },
           "notes": {
             "type": "string"
@@ -29102,12 +29436,12 @@
                 "start_time": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                  "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                 },
                 "end_time": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                  "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                 },
                 "notes": {
                   "type": "string"
@@ -29187,12 +29521,12 @@
                     "start_time": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "ISO 8601 datetime. Duration is computed from start_time and end_time and cannot be submitted."
+                      "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Duration is computed from start_time and end_time and cannot be submitted."
                     },
                     "end_time": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "ISO 8601 datetime. Must be after start_time. Duration is computed and cannot be submitted."
+                      "description": "ISO 8601 datetime with `Z` or a numeric offset such as `-04:00`. Must be after start_time. Duration is computed and cannot be submitted."
                     },
                     "notes": {
                       "type": "string"
@@ -29892,6 +30226,84 @@
         "required": [
           "data"
         ]
+      },
+      "WorkV1TimeSheetCommentsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "comment_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "time_sheet_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "is_approver": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "tenant": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "user_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "comment_id",
+                "time_sheet_id",
+                "comment",
+                "user_id",
+                "is_approver",
+                "created_at",
+                "tenant",
+                "user_name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1CreateTimeSheetCommentBody": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "comment"
+        ]
+      },
+      "WorkV1SubmitTimeSheetBody": {
+        "type": "object",
+        "properties": {
+          "submission_notes": {
+            "type": "string"
+          }
+        }
       },
       "WorkV1TimeSheetSearchQuery": {
         "type": "object",
@@ -60663,6 +61075,436 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientBillingProfileApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/invoice-copy-recipients": {
+      "get": {
+        "summary": "List client invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. Billing profiles without a list of their own use this one. Requires client:read and billing:read.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:read or billing:read permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace client invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. Billing profiles without a list of their own use this one. Requires client:update and billing:update.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInvoiceCopyRecipientsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format, or a list that is refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:update or billing:update permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients": {
+      "get": {
+        "summary": "List billing profile invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. email is the address the copy goes to now. status is \"skipped\", with a skip_reason, for a recipient that cannot be sent to at the moment, such as an inactive contact. An empty list with no_copies false means the profile uses the client's list. Requires client:read and billing:read.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:read or billing:read permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace billing profile invoice copy recipients",
+        "description": "People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient. Replaces the whole list. Refused with 400: more than 10 recipients, an invalid or repeated address, a contact of another client, or an address the contact does not have. An empty list with no_copies false means the profile uses the client's list. Requires client:update and billing:update.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "client",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID from clients.client_id."
+            },
+            "required": true,
+            "description": "Client UUID from clients.client_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path."
+            },
+            "required": true,
+            "description": "Billing profile UUID from client_billing_profiles.billing_profile_id. Must belong to the client in the path.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBillingProfileInvoiceCopyRecipientsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invoice copy recipients replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingProfileInvoiceCopyRecipientsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id format, or a list that is refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or key user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "client:update or billing:update permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing profile not found for this client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected invoice copy recipient failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceCopyRecipientsApiError"
                 }
               }
             }
@@ -116371,6 +117213,220 @@
         }
       }
     },
+    "/api/v1/time-sheets/{id}/comments": {
+      "get": {
+        "summary": "List time sheet comments",
+        "description": "Returns the comments of the time sheet in the path, newest first. Requires `time_sheet:read`; for another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "time_sheet"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments of the sheet, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1TimeSheetCommentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for time_sheet resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add time sheet comment",
+        "description": "Adds a free-form comment to the time sheet in the path, in any approval status, without changing the sheet. Requires `time_sheet:read`. The owner can always comment; for another user's sheet the caller also needs `time_sheet:approve` and must hold `time_sheet:read_all` or be that user's manager, else 403.",
+        "tags": [
+          "Work Management v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate() or controller-specific equivalent",
+          "x-tenant-header": "x-tenant-id (optional; inferred from API key when omitted)",
+          "x-rbac-resource": "time_sheet"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID path identifier from underlying resource tables."
+            },
+            "required": true,
+            "description": "UUID path identifier from underlying resource tables.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkV1CreateTimeSheetCommentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Create-like operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing/invalid or associated user missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RBAC denied for time_sheet resource action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller/service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/time-sheets/{id}/entries": {
       "get": {
         "summary": "List time sheet entries",
@@ -116939,7 +117995,7 @@
     "/api/v1/time-sheets/{id}/submit": {
       "post": {
         "summary": "Submit time sheet",
-        "description": "Submits time sheet for approval via submit().",
+        "description": "Submits the time sheet for approval. Requires `time_sheet:submit`. For another user's sheet the caller must also be allowed to act for that user (`time_sheet:approve` or `time_sheet:manage`, plus `time_sheet:read_all` or being their manager), else 403. The sheet must be DRAFT or CHANGES_REQUESTED and have at least one time entry, else 409.",
         "tags": [
           "Work Management v1"
         ],
@@ -116975,7 +118031,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkV1GenericBody"
+                "$ref": "#/components/schemas/WorkV1SubmitTimeSheetBody"
               }
             }
           }

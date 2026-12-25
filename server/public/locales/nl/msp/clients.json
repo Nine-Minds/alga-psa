@@ -151,7 +151,9 @@
       "serviceUsageRecord": "servicegebruiksrecord",
       "serviceUsageRecords": "servicegebruiksrecords",
       "bucketUsageRecord": "record voor emmergebruik",
-      "bucketUsageRecords": "registraties van emmergebruik"
+      "bucketUsageRecords": "registraties van emmergebruik",
+      "invoiceCopyRecipient": "ontvanger van factuurkopieën",
+      "invoiceCopyRecipients": "ontvangers van factuurkopieën"
     },
     "deleteSelectedPrompt_one": "Weet u zeker dat u {{count}} geselecteerde klant wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "deleteSelectedPrompt_other": "Weet u zeker dat u {{count}} geselecteerde klanten wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -1974,7 +1976,35 @@
     "cardExpiry": ", geldig tot {{month}}/{{year}}",
     "legacyPaymentTerms": "‘{{value}}’ is geen erkende betalingsvoorwaarde en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
     "cardOnFile": "{{type}} eindigend op {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Standaard van de tenant: {{value}}"
+    "tenantDefaultValue": "Standaard van de tenant: {{value}}",
+    "usingClientCopyList": "De lijst van de klant wordt gebruikt. Voeg hier iemand toe om voor dit profiel een aparte lijst te gebruiken.",
+    "noInvoiceCopies": "Geen kopieën sturen voor dit profiel",
+    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt."
+  },
+  "invoiceCopyRecipients": {
+    "label": "Facturen ook sturen naar",
+    "help": "Deze personen krijgen een kopie van elke factuurmail en elk betalingsbewijs. De factuur blijft gericht aan de contactpersoon voor facturering.",
+    "remove": "{{name}} verwijderen",
+    "contact": "Contactpersoon",
+    "selectContact": "Selecteer een contactpersoon",
+    "primaryEmail": "Primair e-mailadres: {{email}}",
+    "noPrimaryEmail": "Primair e-mailadres (nog geen)",
+    "name": "Naam (optioneel)",
+    "email": "E-mail",
+    "add": "Toevoegen aan lijst",
+    "addContact": "Contactpersoon toevoegen",
+    "addAddress": "Adres toevoegen",
+    "full": "De lijst is vol: er passen {{limit}} personen in.",
+    "duplicate": "{{email}} staat al in de lijst.",
+    "invalidEmail": "Voer een geldig e-mailadres in.",
+    "chooseContact": "Kies een contactpersoon.",
+    "skipped": {
+      "inactiveContact": "Niet verzonden: de contactpersoon is inactief",
+      "addressRemoved": "Niet verzonden: de contactpersoon heeft dit adres niet meer",
+      "contactNotOnClient": "Niet verzonden: de contactpersoon hoort niet meer bij deze klant",
+      "duplicate": "Niet dubbel verzonden: dit adres staat al in de lijst",
+      "invalidEmail": "Niet verzonden: geen geldig e-mailadres"
+    }
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Prepaid-saldo-meldingen",
@@ -2149,6 +2179,15 @@
     "profileContacts": {
       "duplicateManager": "Een facturatieprofiel kan maar één beheerder hebben.",
       "notThisClient": "Een van de geselecteerde contactpersonen hoort niet bij de klant van dit facturatieprofiel."
+    },
+    "invoiceCopyRecipients": {
+      "limit": "Een lijst kan maximaal {{limit}} personen bevatten.",
+      "invalidRecipient": "Elke ontvanger heeft een contactpersoon of een e-mailadres nodig.",
+      "invalidEmail": "\"{{email}}\" is geen geldig e-mailadres.",
+      "contactNotOnClient": "Een van de geselecteerde contactpersonen hoort niet bij deze klant. Vernieuw de pagina en probeer het opnieuw.",
+      "addressNotOnContact": "\"{{email}}\" is niet langer een e-mailadres van {{name}}. Vernieuw de pagina en probeer het opnieuw.",
+      "duplicate": "\"{{email}}\" staat al in de lijst.",
+      "noCopiesWithRecipients": "Kopieën kunnen niet worden uitgeschakeld zolang er personen in de lijst staan."
     }
   },
   "mergeClients": {

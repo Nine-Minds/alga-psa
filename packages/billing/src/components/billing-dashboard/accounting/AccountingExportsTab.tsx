@@ -84,6 +84,12 @@ type BatchDetail = {
   artifacts?: Array<{ artifact_id: string; filename: string; content_type: string; storage_fallback: boolean }>;
 };
 
+/** Invoice copy recipients the QuickBooks Online adapter could not fit, once each. */
+function omittedCopyEmails(metadata: Record<string, unknown> | undefined): string[] {
+  const omissions = (metadata?.billEmailCcOmitted ?? []) as Array<{ emails: string[] }>;
+  return [...new Set(omissions.flatMap((omission) => omission.emails))];
+}
+
 function isAccountingExportActionError(value: unknown): value is AccountingExportActionError {
   const candidate = value as Partial<AccountingExportActionError> | null;
   return Boolean(
@@ -448,6 +454,13 @@ export default function AccountingExportsTab(): React.JSX.Element {
       toast.success(t('accountingExports.toast.executing', {
         defaultValue: 'Batch execution started',
       }));
+      const omitted = omittedCopyEmails(result.metadata);
+      if (omitted.length > 0) {
+        toast(t('accountingExports.toast.copiesOmitted', {
+          emails: omitted.join(', '),
+          defaultValue: 'The copy field on QuickBooks invoices is full. Not added: {{emails}}',
+        }), { icon: '⚠️', duration: 10000 });
+      }
       await loadBatches();
       await loadBatchDetail(batchId);
     } catch (e) {

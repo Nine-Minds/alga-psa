@@ -9,7 +9,7 @@ import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
 import { isTenantImportActiveError, unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
-import { CORE_ENTITY_TABLES, withoutProducts } from '@alga-psa/jobs/lib/migrations/exportMemory';
+import { CORE_ENTITY_TABLES } from '@alga-psa/jobs/lib/migrations/exportMemory';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { TenantExportJobRepository, TenantExportSlotTakenError, reconcileTenantExportRunnerFailure, toTenantExportView } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import {
@@ -68,7 +68,7 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
         // An installation that does not provision a domain is not an error here;
         // the export declares the same omission as an exclusion.
         if (!(await knex.schema.hasTable(table))) return { entity, count: 0 };
-        const row = await withoutProducts(db.table(table), db, entity).count({ count: '*' }).first();
+        const row = await db.table(table).count({ count: '*' }).first();
         return { entity, count: Number(row?.count ?? 0) };
       })
     );
