@@ -2140,7 +2140,7 @@
         },
         "append": {
           "detail": "Voeg een of meer waardes by lys",
-          "documentation": "Voeg een waarde of ’n lys by ’n bestaande lys met ’n hulpfunksie vir uitvoering"
+          "documentation": "Voeg een waarde of ’n lys by ’n bestaande lys met ’n hulpfunksie tydens uitvoering"
         },
         "stringTemplate": {
           "detail": "Stringsamevoeging",
@@ -2160,7 +2160,7 @@
         },
         "dateNow": {
           "detail": "Huidige tydstempel",
-          "documentation": "Kry die huidige datum/tyd as ’n ISO-string met ’n hulpfunksie vir uitvoering"
+          "documentation": "Kry die huidige datum/tyd as ’n ISO-string met ’n hulpfunksie tydens uitvoering"
         }
       }
     },
@@ -2244,7 +2244,7 @@
       },
       "append": {
         "params": {
-          "list": "Lys om by te voeg",
+          "list": "Lys waarby gevoeg moet word",
           "value": "Waarde of lys waardes om by te voeg"
         }
       },
@@ -2495,7 +2495,7 @@
       "each": {
         "description": "Pas ’n funksie op elke sleutel-waarde-paar toe",
         "params": {
-          "object": "Die objek om deur te loop",
+          "object": "Die objek om te deurloop",
           "function": "Funksie om toe te pas"
         }
       },
@@ -2536,7 +2536,7 @@
         }
       },
       "toMillis": {
-        "description": "Ontleed ’n datumstring na millisekondes",
+        "description": "Skakel ’n datumstring na millisekondes om",
         "params": {
           "timestamp": "Datumstring om te ontleed",
           "picture": "Formaatpatroon"
@@ -2668,7 +2668,7 @@
         },
         "or": {
           "summary": "Logiese OF-operateur.",
-          "usage": "`a or b` gee `true` terug as minstens een van `a` of `b` as waar evalueer."
+          "usage": "`a or b` gee `true` terug as minstens een van `a` en `b` as waar evalueer."
         },
         "not": {
           "summary": "Logiese NIE-operateur.",
@@ -2680,8 +2680,8 @@
         }
       },
       "literals": {
-        "true": "Boole-literaal wat waar voorstel.",
-        "false": "Boole-literaal wat onwaar voorstel.",
+        "true": "Boole-literaal wat die waarde “waar” voorstel.",
+        "false": "Boole-literaal wat die waarde “onwaar” voorstel.",
         "null": "null-literaal wat die afwesigheid van ’n waarde voorstel."
       }
     },
