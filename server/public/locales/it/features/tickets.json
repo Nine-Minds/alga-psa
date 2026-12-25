@@ -461,6 +461,7 @@
     "removeAgentFailed": "Impossibile rimuovere l'agente",
     "saveCommentFailed": "Impossibile salvare le modifiche al commento",
     "updateDescriptionFailed": "Impossibile aggiornare la descrizione",
+    "updateDescriptionAuthRequired": "Devi aver effettuato l'accesso per aggiornare la descrizione",
     "prepareTimeEntryFailed": "Si è verificato un errore durante la preparazione dell'inserimento ore. Riprova.",
     "updateContactFailed": "Impossibile aggiornare il contatto",
     "updateClientFailed": "Impossibile aggiornare il cliente",
