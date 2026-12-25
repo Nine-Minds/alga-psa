@@ -21,6 +21,7 @@ import { Upload, AlertTriangle, Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { unparseCSV } from '@alga-psa/core';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { isGermanColumnName, mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
 import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
 import {
@@ -58,8 +59,23 @@ interface ImportOptionsProps {
 /** Addresses per existence check, so a large file does not become one huge query. */
 const EXISTING_CHECK_CHUNK = 1000;
 
+const GERMAN_COLUMNS = {
+  company: 'client',
+  // There is no field for half a name.
+  last_name: null,
+  full_name: 'full_name',
+  contact: 'full_name',
+  email: 'email',
+  phone: 'phone_number',
+  job_title: 'role',
+  notes: 'notes',
+  tags: 'tags'
+} as const;
+
 function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
-  return headers.map((header: string): ICSVColumnMapping => {
+  const fields = mapGermanColumns<MappableField>(headers, GERMAN_COLUMNS, (header) => {
+    // "Firmenname" and "Vorname" contain "name".
+    if (isGermanColumnName(header)) return null;
     const headerLower = header.toLowerCase();
     let contactField: MappableField | null = null;
 
@@ -79,11 +95,9 @@ function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
     else if (headerLower.includes('note')) contactField = 'notes';
     else if (headerLower.includes('name')) contactField = 'full_name';
 
-    return {
-      csvHeader: header,
-      contactField,
-    };
+    return contactField;
   });
+  return headers.map((csvHeader, index) => ({ csvHeader, contactField: fields[index] }));
 }
 
 const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({

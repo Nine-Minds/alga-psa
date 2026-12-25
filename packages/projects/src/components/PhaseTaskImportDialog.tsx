@@ -15,6 +15,7 @@ import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions
 import type { IUser } from '@alga-psa/types';
 import { Upload, AlertTriangle, Check, ChevronDown, ChevronRight } from 'lucide-react';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -130,9 +131,25 @@ function computeUnmatchedStatusState(
   };
 }
 
-/** Maps columns by their header names. */
+const GERMAN_COLUMNS = {
+  subject: 'task_name',
+  description: 'task_description',
+  priority: 'priority',
+  assigned_to: 'assigned_to',
+  due_at: 'due_date',
+  start_at: 'start_date',
+  phase: 'phase_name',
+  task: 'task_name',
+  task_kind: 'task_type',
+  service: 'service',
+  estimated_hours: 'estimated_hours',
+  actual_hours: 'actual_hours',
+  tags: 'tags',
+} as const;
+
+/** Maps columns by their header names, English first. */
 function autoMapColumns(headers: string[]): ICSVTaskColumnMapping[] {
-  return headers.map((header): ICSVTaskColumnMapping => {
+  const fields = mapGermanColumns<MappableTaskField>(headers, GERMAN_COLUMNS, (header) => {
     const headerLower = header.toLowerCase().replace(/[_\s-]/g, '');
     let taskField: MappableTaskField | null = null;
 
@@ -147,11 +164,9 @@ function autoMapColumns(headers: string[]): ICSVTaskColumnMapping[] {
       }
     });
 
-    return {
-      csvHeader: header,
-      taskField,
-    };
+    return taskField;
   });
+  return headers.map((csvHeader, index) => ({ csvHeader, taskField: fields[index] }));
 }
 
 const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({

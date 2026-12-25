@@ -18,6 +18,7 @@ import { searchClientsForPicker } from '../actions/clientLookupActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Upload, AlertTriangle, Check, Download, ChevronDown } from 'lucide-react';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress } from '@alga-psa/ui/components/recordsImport/RecordsImportProgress';
@@ -106,10 +107,25 @@ type ImportStep =
   | 'preview'
   | 'resolve_data';
 
-/** Maps columns by the alias table. */
+const GERMAN_COLUMNS = {
+  company: 'client',
+  contact: 'contact',
+  subject: 'title',
+  description: 'description',
+  priority: 'priority',
+  category: 'category',
+  assigned_to: 'assigned_to',
+  assigned_team: 'assigned_team',
+  created_at: 'entered_at',
+  closed_at: 'closed_at',
+  due_at: 'due_date',
+  tags: 'tags',
+} as const;
+
+/** Maps columns by the alias table, then by their German names. */
 function autoMapColumns(headers: string[]): ICSVTicketColumnMapping[] {
   const usedFields = new Set<MappableTicketField>();
-  return headers.map((header): ICSVTicketColumnMapping => {
+  const fields = mapGermanColumns<MappableTicketField>(headers, GERMAN_COLUMNS, (header) => {
     const normalized = header.toLowerCase().replace(/[_\s\-.*]/g, '');
     let ticketField: MappableTicketField | null = null;
 
@@ -133,11 +149,9 @@ function autoMapColumns(headers: string[]): ICSVTicketColumnMapping[] {
       }
     }
 
-    return {
-      csvHeader: header,
-      ticketField,
-    };
+    return ticketField;
   });
+  return headers.map((csvHeader, index) => ({ csvHeader, ticketField: fields[index] }));
 }
 
 const TicketImportDialog: React.FC<TicketImportDialogProps> = ({

@@ -12,6 +12,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Upload, AlertTriangle, Check } from 'lucide-react';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
 import { readDayFirstDate } from '@alga-psa/core/csvValues';
+import { mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { checkExistingClients, generateClientCSVTemplate } from '@alga-psa/clients/actions';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -94,8 +95,26 @@ const COMPANY_FIELDS: Record<MappableClientField, string> = {
   country: 'Country'
 } as const;
 
+const GERMAN_COLUMNS = {
+  company: 'client_name',
+  email: 'email',
+  phone: 'phone_number',
+  phone_extension: 'phone_extension',
+  website: 'website',
+  notes: 'notes',
+  customer_since: 'client_since',
+  tags: 'tags',
+  site: 'location_name',
+  street: 'address_line1',
+  street_extra: 'address_line2',
+  city: 'city',
+  region: 'state_province',
+  postal_code: 'postal_code',
+  country: 'country'
+} as const;
+
 function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
-  return headers.map((header): ICSVColumnMapping => {
+  const fields = mapGermanColumns<MappableClientField>(headers, GERMAN_COLUMNS, (header) => {
     const headerLower = header.toLowerCase();
     let clientField: MappableClientField | null = null;
 
@@ -106,11 +125,9 @@ function autoMapColumns(headers: string[]): ICSVColumnMapping[] {
       }
     });
 
-    return {
-      csvHeader: header,
-      clientField
-    };
+    return clientField;
   });
+  return headers.map((csvHeader, index) => ({ csvHeader, clientField: fields[index] }));
 }
 
 const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
