@@ -2103,7 +2103,7 @@
           },
           "sample-managed-services-bundles": {
             "label": "Paquetes de servicios administrados",
-            "description": "Paquetes fijos con filas de componentes: cantidad de puestos, cambio +/- respecto al período anterior y un paquete mixto por puestos y por asignación."
+            "description": "Paquetes fijos con filas de componentes: cantidad de puestos, cambio +/- respecto al período anterior y un paquete mixto que combina cobro por puesto y reparto del precio del paquete."
           },
           "sample-simple-quote": {
             "label": "Cotización simple",
