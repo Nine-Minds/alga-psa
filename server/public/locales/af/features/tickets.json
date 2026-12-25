@@ -461,6 +461,7 @@
     "removeAgentFailed": "Kon nie die agent verwyder nie.",
     "saveCommentFailed": "Kon nie die wysigings aan die opmerking stoor nie.",
     "updateDescriptionFailed": "Kon nie die beskrywing bywerk nie.",
+    "updateDescriptionAuthRequired": "U moet aangemeld wees om die beskrywing by te werk.",
     "prepareTimeEntryFailed": "’n Fout het voorgekom tydens die voorbereiding van die tydinskrywing. Probeer weer.",
     "updateContactFailed": "Kon nie die kontakpersoon bywerk nie.",
     "updateClientFailed": "Kon nie die kliënt bywerk nie.",
