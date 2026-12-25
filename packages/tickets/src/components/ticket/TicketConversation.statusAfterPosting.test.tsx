@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { SchedulingCallbackProvider, StopwatchContextProvider, type CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
 import TicketConversation from './TicketConversation';
 import { TicketDataSourceProvider } from './TicketDataSourceContext';
@@ -352,6 +352,36 @@ describe('TicketConversation status-after-posting picker', () => {
     expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
       false, false, 'status-waiting',
       { suppressContactNotifications: dontNotifyCustomer, suppressInternalNotifications: false },
+    ]);
+  });
+
+  it('applies a late notification default only after closing the composer', async () => {
+    let resolveDefault!: (value: boolean) => void;
+    const dontNotifyCustomer = new Promise<boolean>((resolve) => { resolveDefault = resolve; });
+    const onAddNewComment = vi.fn().mockResolvedValue(false);
+    const { container } = render(
+      <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomer}>
+        <TicketConversation {...defaultProps} onAddNewComment={onAddNewComment} />
+      </TicketNotificationDefaultsProvider>
+    );
+    await act(async () => { resolveDefault(true); });
+
+    async function submitPublicComment() {
+      fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+      fireEvent.change(container.querySelector(SELECT_ID)!, { target: { value: 'status-waiting' } });
+      await act(async () => { fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!); });
+    }
+    await submitPublicComment();
+    expect(onAddNewComment.mock.calls[0]?.slice(0, 4)).toEqual([
+      false, false, 'status-waiting',
+      { suppressContactNotifications: false, suppressInternalNotifications: false },
+    ]);
+
+    await act(async () => { fireEvent.click(container.querySelector('#ticket-conversation-cancel-comment-btn')!); });
+    await submitPublicComment();
+    expect(onAddNewComment.mock.calls[1]?.slice(0, 4)).toEqual([
+      false, false, 'status-waiting',
+      { suppressContactNotifications: true, suppressInternalNotifications: false },
     ]);
   });
 

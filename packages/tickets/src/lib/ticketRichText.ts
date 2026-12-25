@@ -604,6 +604,34 @@ export function serializeTicketRichTextContent(content: PartialBlock[]): string 
   return JSON.stringify(content);
 }
 
+const PREFILLED_RICH_BLOCK_PREFIX = 'ticket-prefill-';
+
+type RichCommentBlock = PartialBlock & { ticketComposerPrefill?: true };
+
+export function isPrefilledRichComment(blocks: unknown): boolean {
+  if (!Array.isArray(blocks) || !blocks[0]) return false;
+  const first = blocks[0] as RichCommentBlock;
+  return first.ticketComposerPrefill === true ||
+    (typeof first.id === 'string' && first.id.startsWith(PREFILLED_RICH_BLOCK_PREFIX));
+}
+
+// The first block uses a reserved BlockNote ID so parsed notes can retain
+// their rich-content behavior without adding fields to the document schema.
+export function markPrefilledRichComment(blocks: PartialBlock[]): PartialBlock[] {
+  const [first, ...rest] = blocks;
+  if (!first) return blocks;
+  const { ticketComposerPrefill: _legacyMarker, ...block } = first as RichCommentBlock;
+  if (block.id?.startsWith(PREFILLED_RICH_BLOCK_PREFIX)) return [block, ...rest];
+  const id = PREFILLED_RICH_BLOCK_PREFIX + (block.id ?? '');
+  return [{ ...block, id: id.length <= 128 ? id : PREFILLED_RICH_BLOCK_PREFIX }, ...rest];
+}
+
+export function restorePrefilledBlockIds(blocks: PartialBlock[]): PartialBlock[] {
+  const [first, ...rest] = blocks;
+  if (!first?.id?.startsWith(PREFILLED_RICH_BLOCK_PREFIX)) return blocks;
+  return [{ ...first, id: first.id.slice(PREFILLED_RICH_BLOCK_PREFIX.length) || undefined }, ...rest];
+}
+
 const NON_TEXT_BLOCK_TYPES = new Set(['image', 'video', 'audio', 'file']);
 
 function extractInlineTextFromBlockNote(content: unknown): string {

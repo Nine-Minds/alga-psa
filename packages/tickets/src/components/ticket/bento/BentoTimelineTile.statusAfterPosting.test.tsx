@@ -2,7 +2,7 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SchedulingCallbackProvider, StopwatchContextProvider, type CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
 import { BentoTimelineTile } from './BentoTimelineTile';
@@ -380,6 +380,37 @@ describe('BentoTimelineTile status-after-posting picker', () => {
     expect(onAddNewComment.mock.calls[0].slice(0, 4)).toEqual([
       false, false, 'status-in-progress',
       { suppressContactNotifications: dontNotifyCustomer, suppressInternalNotifications: false },
+    ]);
+  });
+
+  it('applies a late notification default only after closing the composer', async () => {
+    let resolveDefault!: (value: boolean) => void;
+    const dontNotifyCustomer = new Promise<boolean>((resolve) => { resolveDefault = resolve; });
+    const onAddNewComment = vi.fn().mockResolvedValue(false);
+    render(
+      <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomer}>
+        <BentoTimelineTile {...defaultProps} onAddNewComment={onAddNewComment} />
+      </TicketNotificationDefaultsProvider>
+    );
+    await act(async () => { resolveDefault(true); });
+
+    async function submitPublicComment() {
+      fireEvent.click(document.getElementById('ticket-timeline-add-comment-btn')!);
+      fireEvent.change(document.getElementById(SELECT_ID)!, { target: { value: 'status-in-progress' } });
+      fireEvent.click(screen.getByTestId('composer-editor'));
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })); });
+    }
+    await submitPublicComment();
+    expect(onAddNewComment.mock.calls[0]?.slice(0, 4)).toEqual([
+      false, false, 'status-in-progress',
+      { suppressContactNotifications: false, suppressInternalNotifications: false },
+    ]);
+
+    await act(async () => { fireEvent.click(document.getElementById('ticket-timeline-composer-cancel')!); });
+    await submitPublicComment();
+    expect(onAddNewComment.mock.calls[1]?.slice(0, 4)).toEqual([
+      false, false, 'status-in-progress',
+      { suppressContactNotifications: true, suppressInternalNotifications: false },
     ]);
   });
 

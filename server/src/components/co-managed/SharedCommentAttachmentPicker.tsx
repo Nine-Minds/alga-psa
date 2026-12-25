@@ -20,6 +20,8 @@ export default function SharedCommentAttachmentPicker({ staging, limits, attacha
 }) {
   const { t } = useTranslation('msp/licensing');
   const files = useSyncExternalStore(staging.subscribe, staging.getSnapshot, staging.getSnapshot);
+  const editsLocked = useSyncExternalStore(staging.subscribe, staging.areEditsLocked, staging.areEditsLocked);
+  const pickerDisabled = disabled || editsLocked;
   const invalid = files.length > limits.maxFiles || files.some(({ file }) => file.size > limits.maxBytes);
   if (!attachable) {
     return files.length
@@ -28,7 +30,7 @@ export default function SharedCommentAttachmentPicker({ staging, limits, attacha
   }
   return (
     <div className="space-y-2">
-      <Input id="co-shared-comment-files" type="file" multiple preserveCursor={false} disabled={disabled}
+      <Input id="co-shared-comment-files" type="file" multiple preserveCursor={false} disabled={pickerDisabled}
         label={t('coManaged.conversation.files.choose')} aria-describedby="co-shared-comment-files-help"
         onChange={event => { staging.add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
       <p id="co-shared-comment-files-help" className="text-xs text-muted-foreground">
@@ -39,7 +41,7 @@ export default function SharedCommentAttachmentPicker({ staging, limits, attacha
           {files.map(({ key, file }) => (
             <li key={key} className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate">{file.name}</span>
-              <Button id={`co-shared-comment-file-remove-${key}`} type="button" variant="ghost" size="sm" disabled={disabled}
+              <Button id={`co-shared-comment-file-remove-${key}`} type="button" variant="ghost" size="sm" disabled={pickerDisabled}
                 aria-label={t('coManaged.conversation.files.removeNamed', { name: file.name })} onClick={() => staging.remove(key)}>
                 {t('coManaged.conversation.files.remove')}
               </Button>

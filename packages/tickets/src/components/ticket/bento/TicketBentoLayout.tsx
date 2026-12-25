@@ -152,8 +152,11 @@ export interface TicketBentoLayoutProps {
   timelineRefreshKey: number | string;
   timelineInitialOrder: 'asc' | 'desc';
   editorKey: number;
+  commentDraft?: import('../composer/useTicketCommentComposer').TicketCommentDraft;
+  onBoardTierChange?: () => void;
   isSubmitting?: boolean;
-  onNewCommentContentChange: (content: PartialBlock[]) => void;
+  committedCommentContent?: PartialBlock[];
+  onNewCommentContentChange?: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
@@ -1164,6 +1167,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           { key: 'linked', label: t('bento.groups.linked', 'Linked items') },
         ]}
         breakpoints={{ medium: 760, wide: 1440 }}
+        onTierChange={props.onBoardTierChange}
         emptyShelfLabel={t('bento.groups.empty', 'Nothing here yet')}
         narrowTabs={{ main: t('bento.board.conversation', 'Conversation'), side: t('bento.board.details', 'Details') }}
         main={
@@ -1187,8 +1191,10 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             refreshKey={props.timelineRefreshKey}
             initialOrder={props.timelineInitialOrder}
             editorKey={props.editorKey}
+            commentDraft={props.commentDraft}
             defaultReplyInternal={props.defaultReplyInternal}
             isSubmitting={props.isSubmitting}
+            committedCommentContent={props.committedCommentContent}
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
             statusAfterPostingOptions={props.statusAfterPostingOptions}

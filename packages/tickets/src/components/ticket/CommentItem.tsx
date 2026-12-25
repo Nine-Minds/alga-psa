@@ -37,7 +37,7 @@ import { normalizeEmailAddress } from '@shared/lib/email/addressUtils';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipientsCore';
 import { mailboxOwnerReplyRecipients } from '@shared/lib/tickets/mailboxOwnerReply';
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
+import { extractTicketRichTextPlainText, isPrefilledRichComment, markPrefilledRichComment, restorePrefilledBlockIds } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
 import { isTicketOpenerComment, getTicketOpenerAttachmentCount } from '../../lib/ticketOpenerComment';
 import { OpenerCommentRow } from './OpenerCommentRow';
@@ -88,6 +88,11 @@ interface CommentItemProps {
    * ticket-level links, so these come from the API/integration path.
    */
   externalLinks?: ITicketExternalLinkView[];
+  /**
+   * Host content rendered inside the bubble, after the body and before reactions (see `slots.commentInline`).
+   * Nothing, not even a wrapper element, is rendered when it is null or undefined.
+   */
+  inlineSlot?: React.ReactNode;
   /** Opens a time entry logged with this comment. Offered on the viewer's own comments only. */
   onOpenTimeEntry?: (entryId: string) => void;
 }
@@ -134,7 +139,7 @@ function parseCommentNoteContent(
   commentId: string | null | undefined,
   context: 'initial' | 'edit' | 'display'
 ): PartialBlock[] {
-  return parseTicketRichTextContent(noteContent, {
+  const content = parseTicketRichTextContent(noteContent, {
     onParseError: (error) => {
       console.error(`[CommentItem] Failed to parse comment note for ${context}:`, {
         comment_id: commentId,
@@ -144,6 +149,7 @@ function parseCommentNoteContent(
       });
     },
   });
+  return context === 'display' ? content : restorePrefilledBlockIds(content);
 }
 
 async function writeCommentToClipboard(html: string, text: string): Promise<void> {
@@ -194,6 +200,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
   variant = 'default',
   accentBorderClassName,
   externalLinks = [],
+  inlineSlot,
   onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
@@ -239,6 +246,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
     () => parseCommentNoteContent(conversation.note || '', conversation.comment_id, 'display'),
     [conversation.note, conversation.comment_id]
   );
+
+  const preserveNestedContent = isPrefilledRichComment(displayContent);
 
   const resolvedAuthor = useMemo(
     () =>
@@ -388,14 +397,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
   const handleSave = () => {
     if (!canEdit) return;
+    const note = JSON.stringify(preserveNestedContent ? markPrefilledRichComment(editedContent) : editedContent);
     // Client Portal: note only. Internal and resolution flags are MSP-only.
     const updates: Partial<IComment> = hideInternalTab
-      ? { note: JSON.stringify(editedContent) }
-      : {
-          note: JSON.stringify(editedContent),
-          is_internal: isInternalToggle,
-          is_resolution: isResolutionToggle
-        };
+      ? { note }
+      : { note, is_internal: isInternalToggle, is_resolution: isResolutionToggle };
 
     onSave(updates);
   };
@@ -445,7 +451,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     if (!currentComment || !isEditing || !canEdit) return null;
 
     return (
-      <div className="min-w-0 max-w-full">
+      <div className="min-w-0 max-w-full" data-ticket-comment-edit>
         {/* Toggle switches above the editor - same pattern as TicketConversation */}
         <div className="flex items-center space-x-4 mt-2 mb-4">
           {!hideInternalTab && (
@@ -478,6 +484,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           {...withDataAutomationId({ id: `${commentId}-text-editor` })}
           roomName={`ticket-${ticketId}-comment-${currentComment.comment_id}`}
           initialContent={editedContent}
+          preserveNestedContent={preserveNestedContent}
           onContentChange={handleContentChange}
           searchMentions={searchUsersForMentions}
           uploadFile={uploadFile}
@@ -508,6 +515,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     commentId,
     ticketId,
     editedContent,
+    preserveNestedContent,
     handleContentChange,
     handleSave,
     onClose,
@@ -999,12 +1007,14 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       <RichTextViewer
                         key={`${conversation.comment_id}-${conversation.updated_at || conversation.created_at}`}
                         content={displayContent as any}
+                        preserveNestedContent={preserveNestedContent}
                         className="w-full min-w-0 max-w-full"
                       />
                     )}
                   </ClampedContent>
               </div>
           )}
+          {inlineSlot ?? null}
           {reactions && onToggleReaction && !(isCompact && reactions.length === 0) && (
             <ReactionDisplay
               id={`${commentId}-reactions`}

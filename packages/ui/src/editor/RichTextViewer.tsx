@@ -12,6 +12,7 @@ import {
 } from '@blocknote/core';
 import { Mention } from './Mention';
 import { splitEmbeddedNewlineBlocks } from './normalizeBlocks';
+import { hasMeaningfulDescendants } from './hasEditorContent';
 import styles from './TicketDetails.module.css';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '../lib/i18n/client';
@@ -20,6 +21,8 @@ export interface RichTextViewerProps {
   id?: string;
   content: string | PartialBlock[];
   className?: string;
+  /** Keep a trailing parent with meaningful descendants. */
+  preserveNestedContent?: boolean;
 }
 
 const schema = BlockNoteSchema.create({
@@ -198,7 +201,7 @@ const PLACEHOLDER_PRONE_BLOCK_TYPES = new Set([
   'quote',
 ]);
 
-function trimTrailingEmpty(blocks: PartialBlock[]): PartialBlock[] {
+function trimTrailingEmpty(blocks: PartialBlock[], preserveNestedContent: boolean): PartialBlock[] {
   if (blocks.length === 0) return DEFAULT_EMPTY_BLOCK;
 
   const isTextContent = (
@@ -224,7 +227,7 @@ function trimTrailingEmpty(blocks: PartialBlock[]): PartialBlock[] {
     const isTrimmable =
       typeof block.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type);
     if (!isTrimmable) break;
-    if (hasContent(block)) break;
+    if (hasContent(block) || (preserveNestedContent && hasMeaningfulDescendants(block))) break;
     i--;
   }
 
@@ -457,6 +460,7 @@ function RichTextViewerInternal({
   id = 'rich-text-viewer',
   content,
   className = '',
+  preserveNestedContent = false,
 }: RichTextViewerProps) {
   const { t } = useTranslation('common');
   const { resolvedTheme } = useTheme();
@@ -465,26 +469,26 @@ function RichTextViewerInternal({
 
   // Synchronous parse: JSON blocks or detect raw markdown string
   const { syncBlocks, rawMarkdown } = useMemo(() => {
-    if (Array.isArray(content)) {
-      // Check if the blocks themselves contain raw markdown text
-      const mdText = blocksContainRawMarkdown(content);
-      if (mdText) {
-        return { syncBlocks: DEFAULT_EMPTY_BLOCK, rawMarkdown: mdText };
-      }
-      return { syncBlocks: sanitizeBlocks(autolinkBlocks(trimTrailingEmpty(splitEmbeddedNewlineBlocks(content)))), rawMarkdown: null };
-    }
+    const parseBlocks = (blocks: PartialBlock[]) => {
+      // Reparsing as markdown flattens the block tree.
+      const markdown = preserveNestedContent && blocks.some(hasMeaningfulDescendants)
+        ? null
+        : blocksContainRawMarkdown(blocks);
+      if (markdown) return { syncBlocks: DEFAULT_EMPTY_BLOCK, rawMarkdown: markdown };
+
+      const trimmed = trimTrailingEmpty(
+        splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees: preserveNestedContent }),
+        preserveNestedContent,
+      );
+      return { syncBlocks: sanitizeBlocks(autolinkBlocks(trimmed)), rawMarkdown: null };
+    };
+
+    if (Array.isArray(content)) return parseBlocks(content);
 
     // Try JSON parse
     try {
       const parsed = JSON.parse(content);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Check if parsed blocks contain raw markdown text
-        const mdText = blocksContainRawMarkdown(parsed);
-        if (mdText) {
-          return { syncBlocks: DEFAULT_EMPTY_BLOCK, rawMarkdown: mdText };
-        }
-        return { syncBlocks: sanitizeBlocks(autolinkBlocks(trimTrailingEmpty(splitEmbeddedNewlineBlocks(parsed)))), rawMarkdown: null };
-      }
+      if (Array.isArray(parsed) && parsed.length > 0) return parseBlocks(parsed);
       // Handle ProseMirror/Tiptap JSON format: { type: "doc", content: [...] }
       if (parsed && typeof parsed === 'object' && parsed.type === 'doc' && Array.isArray(parsed.content)) {
         const markdown = prosemirrorToMarkdown(parsed, t);
@@ -529,7 +533,7 @@ function RichTextViewerInternal({
       },
     ];
     return { syncBlocks: autolinkBlocks(plainBlock), rawMarkdown: null };
-  }, [content, t]);
+  }, [content, preserveNestedContent, t]);
 
   // The blocks to display: markdown-parsed blocks take priority over sync blocks
   const displayBlocks = rawMarkdown ? (markdownBlocks || syncBlocks) : syncBlocks;
@@ -568,7 +572,7 @@ function RichTextViewerInternal({
       try {
         const blocks = await editor.tryParseMarkdownToBlocks(rawMarkdown);
         if (!cancelled && blocks && blocks.length > 0) {
-          setMarkdownBlocks(autolinkBlocks(trimTrailingEmpty(blocks as PartialBlock[])));
+          setMarkdownBlocks(autolinkBlocks(trimTrailingEmpty(blocks as PartialBlock[], preserveNestedContent)));
         }
       } catch (e) {
         // Markdown parse failed — fall back to plain text with autolink
@@ -596,7 +600,7 @@ function RichTextViewerInternal({
     })();
 
     return () => { cancelled = true; };
-  }, [rawMarkdown, editor]);
+  }, [rawMarkdown, editor, preserveNestedContent]);
 
   // Update editor when display blocks change. Keyed on contentKey (a JSON
   // string) and never on displayBlocks: callers rebuild that array on every

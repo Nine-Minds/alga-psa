@@ -55,21 +55,28 @@ describe('TicketService.addComment threading contract', () => {
 
   it('T007: top-level comment (no parent) keeps creating a new thread and uses data.is_internal', () => {
     const body = addCommentBody(readTicketServiceSource());
+    const threadInsert = fs.readFileSync(
+      path.resolve(__dirname, '../../../../../shared/lib/commentThreadInsert.ts'),
+      'utf8',
+    );
+    const elseStart = body.indexOf('} else {', body.indexOf('apiThreadId = parent.thread_id;'));
+    const rootBranch = body.slice(elseStart, body.indexOf('const scheduledPublication', elseStart));
 
-    const topLevelBranch = body.slice(body.indexOf('} else {'));
+    // A root creates its own thread through the tenant-scoped insert seam.
+    expect(rootBranch).toContain('apiCommentId = apiGeneratedIds.comment_id;');
+    expect(rootBranch).toContain('apiThreadId = apiGeneratedIds.thread_id;');
+    expect(rootBranch).toContain('await insertCommentThread(trx, context.tenant, {');
+    expect(rootBranch).toContain('threadId: apiThreadId,');
+    expect(rootBranch).toContain('rootCommentId: apiCommentId,');
+    expect(threadInsert).toContain("await tenantDb(trx, tenant).table('comment_threads').insert(row);");
+    expect(threadInsert).toContain('thread_id: input.threadId,');
+    expect(threadInsert).toContain('root_comment_id: input.rootCommentId,');
+    expect(threadInsert).toContain('reply_count: 0,');
 
-    // New thread row is still created for non-replies (tenant-scoped via the
-    // tenantDb-backed table helper).
-    expect(topLevelBranch).toContain("await tenantScopedTable(trx, 'comment_threads', context.tenant).insert({");
-    expect(topLevelBranch).toContain('root_comment_id: apiCommentId,');
-    // Top-level visibility still derives from the request body, unchanged.
-    expect(topLevelBranch).toContain('apiIsInternal = data.is_internal ?? isBareServicePrincipal(context);');
-
-    // A non-reply does not bump reply_count.
-    const elseStart = body.indexOf('} else {');
-    const elseEnd = body.indexOf('const commentData', elseStart);
-    const elseOnly = body.slice(elseStart, elseEnd);
-    expect(elseOnly).not.toContain('reply_count + 1');
+    expect(rootBranch).toContain('apiIsInternal = data.is_internal ?? isBareServicePrincipal(context);');
+    expect(rootBranch).toContain('isInternal: apiIsInternal,');
+    expect(threadInsert).toContain('is_internal: input.isInternal,');
+    expect(body.slice(elseStart, body.indexOf('const commentData', elseStart))).not.toContain('reply_count + 1');
   });
 
   it('publishes REST comment suppression flags on TICKET_COMMENT_ADDED', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { PartialBlock } from '@blocknote/core';
 
-import { filterHiddenNoiseComments, isHiddenNoiseComment } from './commentNoise';
+import { filterHiddenNoiseComments, isHiddenNoiseComment, preservePrefilledComment } from './commentNoise';
 
 const comment = (note: string | null, overrides: Record<string, unknown> = {}): any => ({
   comment_id: 'comment-1',
@@ -31,6 +32,13 @@ const paragraphBlock = (text: string) => ({
 });
 
 describe('isHiddenNoiseComment', () => {
+  it('keeps an ordinary mention-only root hidden', () => {
+    const note = JSON.stringify([{ type: 'paragraph', content: [
+      { type: 'mention', props: { userId: 'user-2', displayName: 'Morgan Lee' } },
+    ] }]);
+    expect(isHiddenNoiseComment(comment(note))).toBe(true);
+  });
+
   it('keeps an image-only comment visible', () => {
     const note = JSON.stringify([imageBlock('/api/documents/view/file-123')]);
     expect(isHiddenNoiseComment(comment(note))).toBe(false);
@@ -48,6 +56,21 @@ describe('isHiddenNoiseComment', () => {
       { id: 'b', type: 'paragraph', props: {}, content: [], children: [imageBlock('/api/documents/view/file-9')] },
     ]);
     expect(isHiddenNoiseComment(comment(note))).toBe(false);
+  });
+
+  it('ignores nested text in ordinary comments', () => {
+    const note = (text: string) => JSON.stringify([{
+      ...paragraphBlock(''), children: [{ ...paragraphBlock(''), children: [paragraphBlock(text)] }],
+    }]);
+    expect(isHiddenNoiseComment(comment(note('Nested comment')))).toBe(true);
+    expect(isHiddenNoiseComment(comment(note(' \t ')))).toBe(true);
+  });
+
+  it('keeps the original filtering for ordinary table-only and shorthand-link notes', () => {
+    const table = { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['Cell'] }] } };
+    const link = { type: 'link', href: 'https://example.com', content: 'Reference' };
+    expect(isHiddenNoiseComment(comment(JSON.stringify([table])))).toBe(true);
+    expect(isHiddenNoiseComment(comment(JSON.stringify([{ type: 'paragraph', content: [link] }])))).toBe(true);
   });
 
   it('keeps a comment mixing text and an image visible', () => {
@@ -80,8 +103,43 @@ describe('isHiddenNoiseComment', () => {
     expect(isHiddenNoiseComment(comment(note))).toBe(true);
   });
 
+  it('still hides a top-level reply token when the blocks have nested content', () => {
+    const note = JSON.stringify([{
+      ...paragraphBlock('[ALGA-REPLY-TOKEN abc-123 ticketId=TICKET-1]'),
+      children: [paragraphBlock('Email footer')],
+    }]);
+    expect(isHiddenNoiseComment(comment(note))).toBe(true);
+  });
+
   it('keeps plain-text (non-JSON) comments visible', () => {
     expect(isHiddenNoiseComment(comment('a plain note'))).toBe(false);
+  });
+});
+
+describe('prefilled comment filtering', () => {
+  it.each([
+    { type: 'paragraph', content: 'Ordinary text' },
+    { type: 'paragraph', content: ['Inline string'] },
+    { type: 'paragraph', content: [{ type: 'link', href: 'https://example.com', content: 'Reference' }] },
+    { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['Cell'] }] } },
+    { type: 'file', props: { url: '/api/documents/view/attachment' } },
+    { type: 'paragraph', children: [{ type: 'paragraph', content: 'Descendant' }] },
+  ] satisfies PartialBlock[])('keeps authored $type content visible', (block) => {
+    const note = JSON.stringify(preservePrefilledComment([block]));
+    expect(isHiddenNoiseComment(comment(note))).toBe(false);
+  });
+
+  it.each([
+    { type: 'paragraph', content: [' ', { type: 'text', text: '\t' }] },
+    { type: 'paragraph', content: [{ type: 'mention', props: { userId: 'user-2', displayName: ' ' } }] },
+    { type: 'paragraph', content: [{ type: 'mention', props: { userId: '', displayName: 'Morgan Lee' } }] },
+    { type: 'paragraph', content: [{ type: 'link', href: 'https://example.com', content: ' ' }] },
+    { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['  '] }] } },
+    { type: 'file', props: { url: ' ', name: '' } },
+    { type: 'paragraph', children: [{ type: 'paragraph', content: ' ' }] },
+  ])('filters previously marked $type content with no authored body', (block) => {
+    const note = JSON.stringify([{ ...block, ticketComposerPrefill: true }]);
+    expect(isHiddenNoiseComment(comment(note))).toBe(true);
   });
 });
 

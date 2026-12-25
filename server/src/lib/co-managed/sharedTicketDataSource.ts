@@ -154,14 +154,14 @@ export interface CoManagedSharedTicketWrites {
   conversation?: SharedTicketConversation;
   /** Optional explicit "comments changed" event source; becomes `screen.subscribeCommentsChanged`. */
   commentsChanged?: (listener: () => void) => () => void;
-  /** Becomes `screen.onComposerCancel`: the host drops what it staged beside the composer. */
-  composerCancelled?: () => void;
+  /** Shared with the file picker and writer so the composer can guard the same staged files. */
+  stagedCommentAttachments?: TicketDataSource['screen']['stagedCommentAttachments'];
   /** Time capability (L6a2): the work item time books against, plus an optional effort slot beside the time summary. */
   time?: { config: TicketDataSource['time']; slots?: TicketDataSource['slots'] };
 }
 
 export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWorkSummary, backHref: string,
-  { edit, conversation, commentsChanged, composerCancelled, time: timeCapability }: CoManagedSharedTicketWrites = {}): TicketDataSource {
+  { edit, conversation, commentsChanged, stagedCommentAttachments, time: timeCapability }: CoManagedSharedTicketWrites = {}): TicketDataSource {
   const record = sharedTicketRecord(summary);
   const update = edit ? sharedUpdate(edit, record.ticket_id) : undefined;
   const audiences = conversation?.writeAudiences() ?? [];
@@ -197,7 +197,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
     ...(edit || writable ? { frozenFields: TICKET_SCREEN_FIELDS.filter(field => !editable.includes(field)) } : {}),
     refresh: () => { if (typeof window !== 'undefined') window.location.reload(); },
     ...(commentsChanged ? { subscribeCommentsChanged: commentsChanged } : {}),
-    ...(composerCancelled ? { onComposerCancel: composerCancelled } : {}),
+    ...(stagedCommentAttachments ? { stagedCommentAttachments, onComposerCancel: stagedCommentAttachments.clear } : {}),
   };
   const overrides = {
     kind: 'co-managed-shared',

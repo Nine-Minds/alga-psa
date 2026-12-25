@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, MutableRefObject } from 'react';
+import { useEffect, useRef, useState, MutableRefObject, type RefObject } from 'react';
 import { Button } from '../components/Button';
 import { useTranslation } from '../lib/i18n/client';
 import { useTheme } from 'next-themes';
@@ -25,6 +25,7 @@ import {
 import { TextSelection } from '@tiptap/pm/state';
 import { Mention } from './Mention';
 import { splitEmbeddedNewlineBlocks } from './normalizeBlocks';
+import { hasMeaningfulDescendants } from './hasEditorContent';
 import { Emoticon } from './EmoticonExtension';
 import { useShortcutScope } from '../keyboard-shortcuts';
 import { SnippetPicker } from './SnippetPicker';
@@ -80,6 +81,10 @@ interface TextEditorProps {
   id?: string;
   roomName?: string;
   initialContent?: string | PartialBlock[];
+  /** Keep a prepared draft's blocks, including intentional spacing and nested content. */
+  preserveInitialBlocks?: boolean;
+  /** Preserve subtrees during normalization. A ref lets imperative callers opt in before a transaction. */
+  preserveNestedContent?: boolean | RefObject<boolean>;
   onContentChange?: (blocks: PartialBlock[]) => void;
   children?: React.ReactNode;
   editorRef?: MutableRefObject<BlockNoteEditor<any, any, any> | null>;
@@ -87,6 +92,10 @@ interface TextEditorProps {
   searchMentions?: (query: string) => Promise<MentionUser[]>;
   placeholder?: string;
   uploadFile?: (file: File, blockId?: string) => Promise<string | Record<string, any>>;
+  /** Optionally track an upload until its editor transaction can no longer affect this draft. */
+  beginUploadOperation?: () => () => void;
+  /** Owns an asynchronous snippet selection through insertion and completion. */
+  beginSnippetOperation?: () => { isCurrent: () => boolean; finish: () => void };
   autoFocus?: boolean;
   allowFileAttachments?: boolean;
   /** Extra controls rendered in the footer row next to "Attach files". */
@@ -188,23 +197,35 @@ const blockHasContent = (block: PartialBlock): boolean => {
   return false;
 };
 
+function isEmptyPlaceholderBlock(block: PartialBlock): boolean {
+  return typeof block?.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type) && !blockHasContent(block);
+}
+
 /**
  * Strip trailing empty placeholder-prone blocks (paragraph, heading, list
  * items, code, quote). Leaves media and tables alone — those are intentional
  * even when "empty" — and only trims from the tail so users can keep blank
  * paragraphs between content for spacing.
  */
-export function trimTrailingPlaceholderBlocks(blocks: PartialBlock[]): PartialBlock[] {
+export function trimTrailingPlaceholderBlocks(
+  blocks: PartialBlock[],
+  { preserveNestedContent = false } = {},
+): PartialBlock[] {
   let i = blocks.length - 1;
   while (i >= 0) {
     const block = blocks[i];
-    const isTrimmable =
-      typeof block.type === 'string' && PLACEHOLDER_PRONE_BLOCK_TYPES.has(block.type);
-    if (!isTrimmable) break;
-    if (blockHasContent(block)) break;
+    if (!isEmptyPlaceholderBlock(block) || (preserveNestedContent && hasMeaningfulDescendants(block))) break;
     i--;
   }
   return i >= 0 ? blocks.slice(0, i + 1) : [];
+}
+
+function normalizeEditorBlocks(blocks: PartialBlock[], preserveNestedContent: boolean | RefObject<boolean>) {
+  const preserveSubtrees = typeof preserveNestedContent === 'boolean' ? preserveNestedContent : preserveNestedContent.current;
+  return trimTrailingPlaceholderBlocks(
+    splitEmbeddedNewlineBlocks(blocks, { preserveChildSubtrees: preserveSubtrees }),
+    { preserveNestedContent: preserveSubtrees },
+  );
 }
 
 // Create custom schema with mention support
@@ -222,6 +243,8 @@ export default function TextEditor({
   id = 'text-editor',
   roomName,
   initialContent: propInitialContent,
+  preserveInitialBlocks = false,
+  preserveNestedContent = false,
   onContentChange,
   children,
   editorRef,
@@ -229,6 +252,8 @@ export default function TextEditor({
   searchMentions,
   placeholder,
   uploadFile,
+  beginUploadOperation,
+  beginSnippetOperation,
   autoFocus = false,
   allowFileAttachments = false,
   footerActions,
@@ -279,10 +304,10 @@ export default function TextEditor({
     if (blocks.length === 0) {
       return DEFAULT_BLOCK;
     }
+    if (preserveInitialBlocks) return blocks;
 
-    const trimmed = trimTrailingPlaceholderBlocks(splitEmbeddedNewlineBlocks(blocks));
-    // BlockNote adds a caret paragraph after a media insertion. Restore it on
-    // reopen so a user can paste again after a final, non-editable media block.
+    const trimmed = normalizeEditorBlocks(blocks, preserveNestedContent);
+    // Restore a caret paragraph after a final non-editable media block when reopening.
     if (editable && MEDIA_BLOCK_TYPES.has(trimmed[trimmed.length - 1]?.type ?? '')) {
       return [...trimmed, ...DEFAULT_BLOCK];
     }
@@ -297,12 +322,19 @@ export default function TextEditor({
     schema,
     initialContent,
     uploadFile: uploadFile ? async (file, blockId) => {
-      const result = await uploadFile(file, blockId);
-      // Comment files render as download links; images keep BlockNote's inline behavior.
-      if (typeof result === 'string' && result.startsWith('/api/documents/download/') && !file.type.startsWith('image/')) {
-        return { type: 'file', props: { url: result, name: file.name } };
+      const finishUpload = beginUploadOperation?.();
+      try {
+        const result = await uploadFile(file, blockId);
+        // Comment files render as download links; images keep BlockNote's inline behavior.
+        if (typeof result === 'string' && result.startsWith('/api/documents/download/') && !file.type.startsWith('image/')) {
+          return { type: 'file', props: { url: result, name: file.name } };
+        }
+        return result;
+      } finally {
+        // BlockNote's paste/drop and file panel insert the result after awaiting
+        // this callback. Release after their promise continuations have run.
+        if (finishUpload) setTimeout(finishUpload, 0);
       }
-      return result;
     } : undefined,
     placeholders: {
       default: placeholder || "Start typing...",
@@ -499,12 +531,18 @@ export default function TextEditor({
 
   const insertSnippet = async (snippet: EditorSnippet) => {
     if (!snippets) return;
-    const blocks = await snippets.resolve(snippet);
-    insertSnippetBlocks(editor, blocks);
+    const operation = beginSnippetOperation?.();
     try {
-      await snippets.onInserted?.(snippet);
-    } catch {
-      // Recording a use is best-effort; the text is already in the editor.
+      const blocks = await snippets.resolve(snippet);
+      if (operation && (!operation.isCurrent() || !editor.isEditable || (editorRef && editorRef.current !== editor))) return;
+      insertSnippetBlocks(editor, blocks);
+      try {
+        await snippets.onInserted?.(snippet);
+      } catch {
+        // Recording a use is best-effort; the text is already in the editor.
+      }
+    } finally {
+      operation?.finish();
     }
   };
 
@@ -556,7 +594,7 @@ export default function TextEditor({
     
     // Cleanup editorRef when component unmounts
     return () => {
-      if (editorRef) {
+      if (editorRef?.current === editor) {
         editorRef.current = null;
       }
     };
@@ -600,21 +638,19 @@ export default function TextEditor({
       if (DEBUG) {
         console.log('TextEditor: Editor content changed:', editor.document);
       }
-      if (onContentChange) {
+      if (onContentChange && (!editorRef || editorRef.current === editor)) {
         // Strip empty trailing heading/list/etc. blocks so their placeholder
         // text ("Heading", "List item", ...) doesn't ghost into saved content.
         // Normalize any text items carrying raw "\n" (multi-line paste,
         // programmatic inserts) into separate blocks before saving.
-        const trimmed = trimTrailingPlaceholderBlocks(
-          splitEmbeddedNewlineBlocks(editor.document as PartialBlock[])
-        );
+        const trimmed = normalizeEditorBlocks(editor.document as PartialBlock[], preserveNestedContent);
         onContentChange((trimmed.length > 0 ? trimmed : DEFAULT_BLOCK) as any);
       }
     };
 
     const cleanup = editor.onChange(handleChange);
     return cleanup;
-  }, [editor, onContentChange]);
+  }, [editor, editorRef, onContentChange, preserveNestedContent]);
 
   const snippetButton = snippets ? (
     <Button
@@ -650,6 +686,7 @@ export default function TextEditor({
         <input id={`${id}-attachment-input`} ref={filePickerRef} type="file" multiple hidden onChange={async event => {
           const files = Array.from(event.target.files || []);
           event.target.value = '';
+          const finishUpload = files.length > 0 ? beginUploadOperation?.() : undefined;
           setUploadingFiles(true); setUploadError(null);
           try {
             for (const file of files) {
@@ -661,7 +698,10 @@ export default function TextEditor({
             }
           } catch (error) {
             setUploadError(error instanceof Error ? error.message : t('editor.fileUploadFailed', 'File upload failed.'));
-          } finally { setUploadingFiles(false); }
+          } finally {
+            finishUpload?.();
+            setUploadingFiles(false);
+          }
         }} />
         <Button id={`${id}-attach-files`} type="button" variant="outline" size="sm" disabled={uploadingFiles} onClick={() => filePickerRef.current?.click()}>
           {uploadingFiles ? t('editor.uploadingFiles', 'Uploading files…') : t('editor.attachFiles', 'Attach files')}

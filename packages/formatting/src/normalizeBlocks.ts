@@ -32,7 +32,7 @@ function blockNeedsSplit(block: PartialBlock): boolean {
   return (block.content as InlineItem[]).some((item) => textHasNewline(item) || linkHasNewline(item));
 }
 
-function splitBlock(block: PartialBlock): PartialBlock[] {
+function splitBlock(block: PartialBlock, preserveChildSubtrees: boolean): PartialBlock[] {
   const segments: InlineItem[][] = [[]];
   const pushLines = (text: string, wrap: (part: string) => InlineItem) => {
     text.split('\n').forEach((part, index) => {
@@ -57,10 +57,21 @@ function splitBlock(block: PartialBlock): PartialBlock[] {
     }
   }
 
-  return segments.map((content) => ({
+  const placeChildrenOnce = preserveChildSubtrees && Boolean(block.children?.length);
+  let childSegment = segments.length - 1;
+  if (placeChildrenOnce) {
+    // Keep children after the parent text. Trailing whitespace lines can be
+    // trimmed as placeholders, so they must not own the subtree.
+    while (childSegment > 0 && !segments[childSegment].some((item) => item.type !== 'text' || item.text?.trim())) {
+      childSegment--;
+    }
+  }
+
+  return segments.map((content, index) => ({
     ...block,
     id: undefined,
     content: content.length > 0 ? content : [{ type: 'text', text: '', styles: {} }],
+    ...(placeChildrenOnce && index !== childSegment ? { children: [] } : {}),
   })) as PartialBlock[];
 }
 
@@ -69,8 +80,12 @@ function splitBlock(block: PartialBlock): PartialBlock[] {
  * block per line (same type and props). Blocks without embedded newlines are
  * returned untouched, and the input array is returned as-is when nothing
  * needs splitting.
+ * `preserveChildSubtrees` keeps the original children on one generated line.
  */
-export function splitEmbeddedNewlineBlocks(blocks: PartialBlock[]): PartialBlock[] {
+export function splitEmbeddedNewlineBlocks(
+  blocks: PartialBlock[],
+  { preserveChildSubtrees = false } = {},
+): PartialBlock[] {
   if (!Array.isArray(blocks) || !blocks.some(blockNeedsSplit)) return blocks;
-  return blocks.flatMap((block) => (blockNeedsSplit(block) ? splitBlock(block) : [block]));
+  return blocks.flatMap((block) => (blockNeedsSplit(block) ? splitBlock(block, preserveChildSubtrees) : [block]));
 }

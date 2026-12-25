@@ -25,8 +25,10 @@
  *   `{...base, ...overrides}` also works but replaces whole groups.
  */
 import type React from 'react';
-import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
+import type { CommentThreadGroup } from '@alga-psa/ui/components';
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
+import type { TicketThreadTabDefinition } from '../components/ticket/ticketConversationThreadTabs';
+import type { CommentAudience, IComment, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -359,7 +361,20 @@ export const NO_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.freez
  */
 export type TicketRefreshMode = 'soft' | 'reload';
 
+/** Files held beside the editor by the data source's comment picker. */
+export interface StagedCommentAttachments {
+  subscribe(listener: () => void): () => void;
+  /** Each staged entry keeps its identity until removed. */
+  getSnapshot(): readonly unknown[];
+  /** Freeze picker edits until the returned release callback is called. Writers may still clear delivered files. */
+  lockEdits(): () => void;
+  clear(): void;
+}
+
 export interface TicketScreenBehavior {
+  stagedCommentAttachments?: StagedCommentAttachments;
+  /** Whether a root comment to this audience sends the files held by the picker. */
+  canPublishStagedCommentAttachments?: (audience: CommentAudience | null) => boolean;
   /**
    * Overrides how the screen refreshes. Absent (native default) means the
    * previous behaviour exactly: `router.refresh()` for `soft`,
@@ -440,9 +455,12 @@ export interface TicketConversationConfig {
    */
   audiences?: readonly CommentAudience[];
   /**
-   * The audience a fresh composer starts on, when it is one of `audiences`. Absent: no default, and
-   * submit stays blocked until the author chooses (the fail-closed default of shared tickets and
-   * co_managed workspaces).
+   * The thread tabs the conversation shows, in order. Absent (native default): `NATIVE_THREAD_TABS`
+   * (All Comments, Client, Internal, Resolution). The client portal shows only `portal` tabs.
+   */
+  threadTabs?: readonly TicketThreadTabDefinition[];
+  /**
+   * The audience a fresh composer starts on, when it is one of `audiences`.
    */
   defaultAudience?: CommentAudience;
   /** Display names that replace an audience's stock label (already translated), e.g. `Private` for `organization_private`. */
@@ -476,6 +494,28 @@ export interface TicketScreenSlots {
   appSection?: (args: TicketSlotArgs) => React.ReactNode;
   /** Rendered next to the time summary (for example an effort split). */
   timeSummary?: (args: TicketTimeSlotArgs) => React.ReactNode;
+  /**
+   * Rendered inside a comment's bubble, after its body and before its reactions (for example files that
+   * belong to the comment). Absent (native default): nothing is rendered, not even a wrapper.
+   */
+  commentInline?: (args: TicketCommentInlineSlotArgs) => React.ReactNode;
+  /** Rendered above a thread (classic: before the thread node; Bento: before the root card). Absent: nothing. */
+  threadHeader?: (args: TicketThreadHeaderSlotArgs) => React.ReactNode;
+}
+
+/** `compact` is the Bento timeline's card; `default` is the classic conversation. */
+export type TicketConversationSlotVariant = 'default' | 'compact';
+
+export interface TicketCommentInlineSlotArgs {
+  comment: IComment;
+  /** The root of the thread `comment` belongs to; null when the comment sits in no known thread. */
+  threadRoot: IComment | null;
+  variant: TicketConversationSlotVariant;
+}
+
+export interface TicketThreadHeaderSlotArgs {
+  group: CommentThreadGroup<IComment>;
+  variant: TicketConversationSlotVariant;
 }
 
 /** The work item a stopwatch / time entry for this ticket is booked against. */

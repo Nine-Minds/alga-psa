@@ -40,6 +40,8 @@ import { TicketExternalLinksSection } from "./TicketExternalLinksSection";
 import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
+import { useTicketRichTextUploadSession } from './useTicketRichTextUploadSession';
+import { DEFAULT_BLOCK, useTicketCommentDraft, type PendingResolutionClose, type PendingComposerResolution } from './composer/useTicketCommentComposer';
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
 import { TicketActivityTimeline } from "./TicketActivityTimeline";
 import { useInboundEmailViewPreference } from "../../hooks/useInboundEmailViewPreference";
@@ -141,19 +143,6 @@ import {
 interface PendingCommentDelete {
     commentId: string;
     imageDocuments: CommentImageDocumentReference[];
-}
-
-/** A resolution typed for a close that has not been written yet (the two are saved together). */
-interface PendingResolutionClose {
-    content: string;
-    suppression: TicketNotificationSuppressionValue;
-    isInternal: boolean;
-    emailRecipients?: CommentEmailRecipientsPayload;
-    audienceId?: NativeComposerAudience | null;
-    /** Typed in the conversation composer, whose draft is cleared once the write lands. */
-    fromComposer?: boolean;
-    /** Time to log with the resolution; an override re-submit still carries it. */
-    timeEntry?: TicketCommentTimeEntryInput;
 }
 
 /**
@@ -433,6 +422,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const { formatDate, locale, dateFormat } = useFormatters();
     const ticketLive = useTicketLiveContext();
     const dataSource = useTicketDataSource();
+    const commentDraft = useTicketCommentDraft(dataSource.screen.stagedCommentAttachments);
     const { capabilities } = dataSource;
     const {
         getTicketById, updateTicket, deleteTicket, preCheckDeletion, updateTicketWithCache,
@@ -562,22 +552,35 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [isDeleteTicketDialogOpen, setIsDeleteTicketDialogOpen] = useState(false);
 
     // Close rules: blocked-close dialog + checklist + auto-close banner state
-    const [closeBlockedDialog, setCloseBlockedDialog] = useState<{
+    interface CloseBlockedDialogState {
         isOpen: boolean;
         statusId: string | null;
         failures: CloseRuleFailure[];
         canOverride: boolean;
         suppression: TicketNotificationSuppressionValue | null;
-        /**
-         * The resolution the operator typed for this close, still unsaved: the resolution and the
-         * close are written in one transaction, so an override re-submits both together rather
-         * than closing a ticket whose resolution was never kept. Absent for every other close
-         * surface, which changes the status alone.
-         */
         resolution?: PendingResolutionClose | null;
-    }>({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+        usesComposerResolution?: boolean;
+    }
+    const [closeBlockedDialog, renderCloseBlockedDialog] = useState<CloseBlockedDialogState>({
+        isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null,
+    });
+    const currentCloseBlockedDialog = useRef(closeBlockedDialog);
+    const setCloseBlockedDialog = (
+        dialog: Omit<CloseBlockedDialogState, 'usesComposerResolution'>,
+        resolution: PendingComposerResolution | null = null,
+    ) => {
+        const nextDialog = { ...dialog, usesComposerResolution: resolution !== null };
+        commentDraft.update({ pendingResolution: resolution });
+        currentCloseBlockedDialog.current = nextDialog;
+        renderCloseBlockedDialog(nextDialog);
+    };
+    const closeOverrideInFlight = useRef(false);
     const [closeOverrideReason, setCloseOverrideReason] = useState('');
     const [isSubmittingCloseOverride, setIsSubmittingCloseOverride] = useState(false);
+    const dismissCloseBlockedDialog = () => {
+        setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+        setCloseOverrideReason('');
+    };
     const [isResolutionCloseDialogOpen, setIsResolutionCloseDialogOpen] = useState(false);
     const [isSubmittingResolutionClose, setIsSubmittingResolutionClose] = useState(false);
     // Flagging an existing comment as the resolution while editing it offers the
@@ -716,17 +719,41 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     );
 
     const submitCloseOverride = async () => {
-        if (!closeBlockedDialog.statusId || !ticket.ticket_id) return;
+        if (closeOverrideInFlight.current || currentCloseBlockedDialog.current !== closeBlockedDialog ||
+            !closeBlockedDialog.canOverride || !closeBlockedDialog.statusId || !ticket.ticket_id || dataSource.screen.readOnly) return;
+        const pendingResolution = commentDraft.read().pendingResolution;
+        if (closeBlockedDialog.usesComposerResolution) {
+            if (!pendingResolution || !ownsComposerResolution(pendingResolution)) return;
+            await commentDraft.runDraftOperation('submitting', (complete) => performCloseOverride(complete));
+        } else {
+            await performCloseOverride();
+        }
+    };
+
+    const ownsComposerResolution = (resolution: PendingComposerResolution) => {
+        const draft = commentDraft.read();
+        return draft.pendingResolution === resolution && isCurrentCloseSubmission(resolution);
+    };
+
+    const isCurrentCloseSubmission = (resolution: PendingComposerResolution) => {
+        return commentDraft.read().revision === resolution.draftRevision &&
+            commentDraft.stagedAttachments.getSnapshot() === resolution.stagedFiles &&
+            !commentDraft.hasPendingUpload() && !composerUploads.hasPendingWork();
+    };
+
+    const performCloseOverride = async (complete?: (cleanup: () => void) => void) => {
+        const composerResolution = complete ? commentDraft.read().pendingResolution : null;
+        if (!closeBlockedDialog.statusId || !ticket.ticket_id || (complete && !composerResolution)) return;
+        const pendingResolution = composerResolution ?? closeBlockedDialog.resolution;
+        closeOverrideInFlight.current = true;
         setIsSubmittingCloseOverride(true);
         try {
             // Close rules were already overridden, so only the propagation
             // choice remains before we write.
             const propagationDecision = await confirmBundlePropagation(closeBlockedDialog.statusId);
-            if (!propagationDecision.proceed) {
-                return;
-            }
+            if (!propagationDecision.proceed || currentCloseBlockedDialog.current !== closeBlockedDialog) return;
+            if (composerResolution && !ownsComposerResolution(composerResolution)) return;
             setIsSubmittingBundlePropagation(true);
-            const pendingResolution = closeBlockedDialog.resolution;
             if (pendingResolution) {
                 // The resolution the operator typed for this close, written with it in one
                 // transaction so the close email still carries that comment's files.
@@ -751,9 +778,10 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
                 // The composer still holds the text this write just published; clear it so the
                 // same resolution cannot be posted a second time.
-                if (pendingResolution.fromComposer) {
-                    resetCommentComposer();
-                }
+                complete?.(() => {
+                    composerUploads.resetDraftTracking();
+                    resetCommentComposer(true);
+                });
             } else {
                 const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
                     overrideCloseRules: true,
@@ -771,13 +799,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
             }
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
-            setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-            setCloseOverrideReason('');
+            if (currentCloseBlockedDialog.current === closeBlockedDialog) dismissCloseBlockedDialog();
             toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             onSaved?.();
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
         } finally {
+            closeOverrideInFlight.current = false;
             setIsSubmittingCloseOverride(false);
             setIsSubmittingBundlePropagation(false);
         }
@@ -1047,7 +1075,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         };
     }, []);
 
-    const handleLayoutModeChange = useCallback((next: TicketDetailLayout) => {
+    const handleLayoutModeChange = (next: TicketDetailLayout) => {
+        if (commentDraft.read().prefill && commentDraft.getPrefillOperation() === 'uploading') return;
         layoutChosenRef.current = true;
         setLayoutMode(next);
         void setTicketLayoutPreference({ layout: next })
@@ -1057,9 +1086,34 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
             })
             .catch(() => undefined);
-    }, []);
+    };
 
     const useGridLayout = layoutMode === 'grid' && !isInDrawer;
+    const [draftUsesGrid, setDraftUsesGrid] = useState(useGridLayout);
+    const [commentUploadSessionKey, setCommentUploadSessionKey] = useState(0);
+    const {
+        read: readCommentDraft, update: updateCommentDraft, reset: resetCommentDraft,
+        pendingOperation: pendingCommentOperation,
+    } = commentDraft;
+    const handleComposerSurfaceChange = useCallback(() => {
+        const current = readCommentDraft();
+        // The dialog itself retains an ordinary draft. Once it closes, the
+        // next responsive transition can reset that draft as usual.
+        if (current.pendingResolution) {
+            updateCommentDraft({ generation: current.generation + 1 });
+        } else if (current.prefill || current.restoreOnMount || pendingCommentOperation.current) {
+            updateCommentDraft({ generation: current.generation + 1, restoreOnMount: true });
+        } else {
+            // The co-managed picker owns staged files independently of the editor.
+            resetCommentDraft();
+            setCommentUploadSessionKey((key) => key + 1);
+        }
+    }, [readCommentDraft, updateCommentDraft, resetCommentDraft, pendingCommentOperation]);
+
+    if (draftUsesGrid !== useGridLayout) {
+        handleComposerSurfaceChange();
+        setDraftUsesGrid(useGridLayout);
+    }
 
     // Show title in sticky header only when the card title scrolls out of view.
     // Entry and grid render different title nodes, so re-attach on layout flips.
@@ -1621,24 +1675,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         });
     }, [additionalAgents, availableAgents]);
 
-    const [newCommentContent, setNewCommentContent] = useState<PartialBlock[]>([{
-        type: "paragraph",
-        props: {
-            textAlignment: "left",
-            backgroundColor: "default",
-            textColor: "default"
-        },
-        content: [{
-            type: "text",
-            text: "",
-            styles: {}
-        }]
-    }]);
     const [activeTab, setActiveTab] = useState('all-comments');
     const [isEditing, setIsEditing] = useState(false);
     const [currentComment, setCurrentComment] = useState<IComment | null>(null);
 
-    const [timeDescription, setTimeDescription] = useState('');
+    const timeDescription = commentDraft.snapshot.timeDescription;
+    const setTimeDescription = (value: string) => commentDraft.update({ timeDescription: value });
     const [timeEntriesRefreshKey, setTimeEntriesRefreshKey] = useState(0);
     const { refresh: refreshStopwatch, session: stopwatchSession } = useStopwatch();
     const timeWorkItem = resolveTicketTimeWorkItem(dataSource, ticket);
@@ -2237,29 +2279,19 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     }, [ticket.ticket_id, onSaved]);
 
-    const [editorKey, setEditorKey] = useState(0);
-    /**
-     * Clears the composer draft and remounts its editor: resetting state alone does not, since the
-     * uncontrolled editor only reads `initialContent` on mount. Called once a published comment is
-     * durable, from the composer itself and from the blocked-close override that publishes the
-     * resolution still sitting in it.
-     */
-    const resetCommentComposer = useCallback(() => {
-        setNewCommentContent([{
-            type: "paragraph",
-            props: {
-                textAlignment: "left",
-                backgroundColor: "default",
-                textColor: "default"
-            },
-            content: [{
-                type: "text",
-                text: "",
-                styles: {}
-            }]
-        }]);
-        setEditorKey((k) => k + 1);
-    }, []);
+    const resetCommentComposer = (keepOpen = false) => {
+        const prefilled = commentDraft.read().prefill !== null;
+        if (prefilled) commentDraft.stagedAttachments.clear();
+        if (prefilled && keepOpen) commentDraft.reset(true);
+        else commentDraft.clearContent();
+    };
+    const composerGeneration = commentDraft.snapshot.generation;
+    const syncComposerContent = (writeContent: PartialBlock[]) => {
+        const current = commentDraft.read();
+        if (current.generation === composerGeneration && current.writeContent !== writeContent) {
+            commentDraft.trackEditorChange(writeContent, writeContent, composerGeneration);
+        }
+    };
     const refreshTicketDocuments = useCallback(async () => {
         // A data source without documents has no native document rows for this
         // ticket id; the workspace-level document provider must not be asked.
@@ -2279,6 +2311,32 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             console.error('Failed to refresh ticket documents:', error);
         }
     }, [ticket.ticket_id, dataSource.capabilities.documents]);
+
+    const composerUploads = useTicketRichTextUploadSession({
+        commentAttachments: true,
+        componentLabel: 'TicketDetails-compose',
+        ticketId: ticket.ticket_id,
+        sessionKey: commentUploadSessionKey,
+        userId,
+        trackDraftUploads: true,
+        onDocumentsChanged: refreshTicketDocuments,
+        uploadDocumentAction: uploadTicketAttachmentAction,
+        deleteDraftClipboardImagesAction: deleteDraftTicketAttachmentImagesAction,
+        resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
+        deleteDocumentFn: deleteDocument,
+        runDiscard: (discard) => commentDraft.runDraftOperation('discarding', discard),
+        onDiscard: () => commentDraft.completeDiscard(() => {
+            commentDraft.clearContent('discard');
+            commentDraft.update(useGridLayout
+                ? { isOpen: false, placement: 'top', isSchedule: false, scheduledPublishAt: undefined, isResolution: false }
+                : { isOpen: false });
+            dataSource.screen.onComposerCancel?.();
+        }),
+    });
+    const hostedCommentDraft = { ...commentDraft, uploads: composerUploads };
+    const displayedResolution = commentDraft.snapshot.pendingResolution;
+    const staleComposerClose = closeBlockedDialog.usesComposerResolution &&
+        (!displayedResolution || !isCurrentCloseSubmission(displayedResolution));
 
     const resetCommentDeleteState = useCallback(() => {
         setIsDeleteDialogOpen(false);
@@ -2305,24 +2363,15 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     ): Promise<boolean> => {
         // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
         // note's text never becomes the entry's notes, so the typed work description goes along.
+        const submittedDraft = commentDraft.read();
+        const workDescription = submittedDraft.timeDescription.trim();
         const timeEntry = requestedTimeEntry && !schedule && canLogTimeWithComment
-            ? { ...requestedTimeEntry, ...(timeDescription.trim() ? { workDescription: timeDescription.trim() } : {}) }
+            ? { ...requestedTimeEntry, ...(workDescription ? { workDescription } : {}) }
             : undefined;
-        // Check if content is empty
+        const stagedFiles = commentDraft.stagedAttachments.getSnapshot();
+        const newCommentContent = submittedDraft.writeContent;
         const contentStr = JSON.stringify(newCommentContent);
-        const hasContent = contentStr !== JSON.stringify([{
-            type: "paragraph",
-            props: {
-                textAlignment: "left",
-                backgroundColor: "default",
-                textColor: "default"
-            },
-            content: [{
-                type: "text",
-                text: "",
-                styles: {}
-            }]
-        }]);
+        const hasContent = contentStr !== JSON.stringify(DEFAULT_BLOCK);
 
         if (!hasContent) {
             console.log("Cannot add empty comment");
@@ -2403,11 +2452,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // resolution rides on this submit, or a board that requires one reports it missing
                 // on every first close.
                 const closeSuppression = options ?? defaultNotificationSuppression();
+                const resolution: PendingComposerResolution = {
+                    content: contentStr,
+                    suppression: { ...closeSuppression },
+                    isInternal,
+                    emailRecipients: emailRecipients && structuredClone(emailRecipients),
+                    audienceId: (audienceId ?? null) as NativeComposerAudience | null,
+                    timeEntry: timeEntry && { ...timeEntry },
+                    draftRevision: submittedDraft.revision,
+                    stagedFiles,
+                };
                 try {
                     const check = await checkTicketClosure(ticket.ticket_id!, closeStatusId!, null, {
                         resolutionComment: isResolution,
                         ...(timeEntry ? { timeEntry: true } : {}),
                     });
+                    if (!isCurrentCloseSubmission(resolution)) return false;
                     if (check.wouldClose && !check.allowed) {
                         setCloseOverrideReason('');
                         setCloseBlockedDialog({
@@ -2416,18 +2476,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                             failures: check.failures,
                             canOverride: check.canOverride,
                             suppression: closeSuppression.suppressContactNotifications ? closeSuppression : null,
-                            resolution: {
-                                content: JSON.stringify(newCommentContent),
-                                suppression: closeSuppression,
-                                isInternal,
-                                emailRecipients,
-                                // Only a native source offers this picker, so the audience is one
-                                // of its own values.
-                                audienceId: (audienceId ?? null) as NativeComposerAudience | null,
-                                fromComposer: true,
-                                timeEntry,
-                            },
-                        });
+                        }, resolution);
                         // Nothing is written; the draft stays in the composer until the override
                         // publishes it or the operator abandons the close.
                         return false;
@@ -2437,7 +2486,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     console.error('Close rules pre-check failed:', checkError);
                 }
                 propagationDecision = await confirmBundlePropagation(closeStatusId!);
-                if (!propagationDecision.proceed) {
+                if (!propagationDecision.proceed || !isCurrentCloseSubmission(resolution)) {
                     return false;
                 }
             }
@@ -2466,7 +2515,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 : undefined;
 
             const confirmed = await publishComment(
-                JSON.stringify(newCommentContent),
+                contentStr,
                 isInternal,
                 isResolution,
                 willCloseTicket,
@@ -4690,10 +4739,7 @@ const handleClose = () => {
                 <Dialog
                     id={`${id}-close-blocked-dialog`}
                     isOpen={closeBlockedDialog.isOpen}
-                    onClose={() => {
-                        setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                        setCloseOverrideReason('');
-                    }}
+                    onClose={dismissCloseBlockedDialog}
                     title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
                 >
                     <DialogContent>
@@ -4758,10 +4804,7 @@ const handleClose = () => {
                                 id={`${id}-close-blocked-cancel`}
                                 type="button"
                                 variant="outline"
-                                onClick={() => {
-                                    setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                                    setCloseOverrideReason('');
-                                }}
+                                onClick={dismissCloseBlockedDialog}
                             >
                                 {t('actions.cancel', 'Cancel')}
                             </Button>
@@ -4771,7 +4814,7 @@ const handleClose = () => {
                                     type="button"
                                     variant="destructive"
                                     onClick={submitCloseOverride}
-                                    disabled={isSubmittingCloseOverride}
+                                    disabled={isSubmittingCloseOverride || staleComposerClose || dataSource.screen.readOnly}
                                 >
                                     {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
                                 </Button>
@@ -4982,9 +5025,11 @@ const handleClose = () => {
                     contactMap={conversationContactMap}
                     timelineRefreshKey={`${conversations.length}-${activityLogRefreshKey}-${timeEntriesRefreshKey}`}
                     timelineInitialOrder={timelinePrefOrder}
-                    editorKey={editorKey}
+                    editorKey={commentDraft.snapshot.generation}
                     isSubmitting={isSubmitting}
-                    onNewCommentContentChange={setNewCommentContent}
+                    commentDraft={hostedCommentDraft}
+                    onBoardTierChange={handleComposerSurfaceChange}
+                    onNewCommentContentChange={syncComposerContent}
                     onAddNewComment={handleAddNewComment}
                     statusAfterPostingOptions={statusAfterPostingOptions}
                     canLogTimeWithComment={canLogTimeWithComment}
@@ -5165,8 +5210,9 @@ const handleClose = () => {
                                     focusComment={focusComment}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
-                                    editorKey={editorKey}
-                                    onNewCommentContentChange={setNewCommentContent}
+                                    editorKey={commentDraft.snapshot.generation}
+                                    commentDraft={hostedCommentDraft}
+                                    onNewCommentContentChange={syncComposerContent}
                                     onAddNewComment={handleAddNewComment}
                                     onAddReplyComment={handleAddReplyComment}
                                     onTabChange={setActiveTab}

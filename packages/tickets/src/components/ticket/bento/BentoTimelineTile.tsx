@@ -1,10 +1,11 @@
 'use client';
 
 import { toast } from 'react-hot-toast';
-import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
-import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
+import { useComposerAudiences, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
+import React, { use, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import dynamic from 'next/dynamic';
-import type { PartialBlock } from '@blocknote/core';
+import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -21,9 +22,9 @@ import RichTextEditorSkeleton from '@alga-psa/ui/components/skeletons/RichTextEd
 import { buildCommentThreadGroups, HybridThreadNode, type CommentThreadGroup } from '@alga-psa/ui/components';
 import InlineReplyComposer from '@alga-psa/ui/components/InlineReplyComposer';
 import { COMPOSER_MAX_HEIGHT } from '@alga-psa/ui/components/composerSizing';
-import { useRegisterDismissGuard } from '@alga-psa/ui/components/DismissGuard';
-import { useRegisterUnsavedChanges } from '@alga-psa/ui/context/UnsavedChangesContext';
-import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
+import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type TicketCommentDraft, type TicketComposerHandle } from '../composer/useTicketCommentComposer';
+import { ComposerAudienceOrVisibility } from '../composer/ComposerAudienceOrVisibility';
+import { useRegisterComposerDirty } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { ClampedContent } from '@alga-psa/ui/components/ClampedContent';
 import StickyComposerDock from '@alga-psa/ui/components/StickyComposerDock';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
@@ -33,7 +34,7 @@ import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import type { IAggregatedReaction, IComment, TicketCommentTimeEntryInput } from '@alga-psa/types';
 import { useCannedResponseSnippets } from '../../cannedResponses/useCannedResponseSnippets';
 import CommentItem from '../CommentItem';
-import { CommentTimeLogControl, useCommentTimeLog } from '../CommentTimeLogControl';
+import { CommentTimeLogControl } from '../CommentTimeLogControl';
 import { useFocusComment, type FocusCommentRequest } from '../useFocusComment';
 import { DEFAULT_BLOCK } from '../TicketConversation';
 import {
@@ -55,11 +56,11 @@ import { ticketActivityAttribution } from '../../../lib/ticketActivityAttributio
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
+import { BentoBoardMainVisibleContext } from '@alga-psa/ui/components/bento/BentoBoard';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from '../TicketNotificationSuppressionControl';
-import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
-import { dateToWallTimeString, getUserTimeZone, workedMinutes, zonedWallTimeToUtc } from '@alga-psa/core';
+import { getUserTimeZone, workedMinutes } from '@alga-psa/core';
 
 const TextEditor = dynamic(() => import('@alga-psa/ui/editor').then((mod) => mod.TextEditor), {
   loading: () => <RichTextEditorSkeleton height="120px" />,
@@ -101,9 +102,12 @@ interface BentoTimelineTileProps {
   initialOrder?: 'asc' | 'desc';
   // Composer plumbing — same pipeline TicketConversation uses.
   editorKey: number;
+  commentDraft?: TicketCommentDraft;
   defaultReplyInternal?: boolean;
   isSubmitting?: boolean;
-  onNewCommentContentChange: (content: PartialBlock[]) => void;
+  /** The draft read by this render's submit handler. */
+  committedCommentContent?: PartialBlock[];
+  onNewCommentContentChange?: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
@@ -156,6 +160,8 @@ interface BentoTimelineTileProps {
   resolveTicketAttachmentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
   /** Opt-in per-comment Cc/Bcc on public replies (MSP only). */
   allowEmailRecipients?: boolean;
+  /** Optional handle for callers that prefill the composer (AI draft, share, synthesis). */
+  composerHandleRef?: Ref<TicketComposerHandle>;
   /** The ticket's client, used to rank its contacts first in suggestions. */
   clientId?: string | null;
   /** The viewer may log time with a comment (`time_entry:create` on a screen that shows time). */
@@ -168,7 +174,6 @@ interface BentoTimelineTileProps {
   className?: string;
 }
 
-const NO_STATUS_CHANGE = '__no_status_change__';
 
 type FormatDate = (date: Date | string, options?: Intl.DateTimeFormatOptions) => string;
 
@@ -427,8 +432,10 @@ export function BentoTimelineTile({
   refreshKey = 0,
   initialOrder = 'asc',
   editorKey,
+  commentDraft,
   defaultReplyInternal = false,
   isSubmitting,
+  committedCommentContent,
   onNewCommentContentChange,
   onAddNewComment,
   statusAfterPostingOptions = [],
@@ -450,6 +457,7 @@ export function BentoTimelineTile({
   deleteDraftTicketAttachmentImagesAction,
   resolveTicketAttachmentViewUrl,
   allowEmailRecipients = false,
+  composerHandleRef,
   clientId,
   canLogTimeWithComment = false,
   getSuggestedMinutes,
@@ -492,129 +500,69 @@ export function BentoTimelineTile({
   const [order, setOrder] = useState<'asc' | 'desc'>(initialOrder);
   // One-off Cc/Bcc for the comment being composed; separate drafts for the
   // main composer and the inline reply.
-  const emailRecipients = useCommentEmailRecipientsDraft();
   const replyEmailRecipients = useCommentEmailRecipientsDraft();
   const searchEmailRecipients = useCommentEmailRecipientSuggestions(clientId);
   // Visibility and resolution are independent, same as the legacy composer: an
   // internal note can also be the resolution.
-  const [composerVisibility, setComposerVisibility] = useState<'client' | 'internal'>(defaultReplyInternal ? 'internal' : 'client');
-  // Shared tickets, co_managed workspaces and seat tickets replace the Client/Internal lane switch with an
-  // audience choice. The data source's conversation config decides, never a tenant-wide capability.
+  // The data source decides when audience choices replace the native lane switch.
   const configuredAudiences = useComposerAudiences();
-  // The audience a fresh composer starts on: the data source's default, else the narrowest it offers.
-  const defaultAudience = useDefaultComposerAudience();
   const preferredAudience = usePreferredComposerAudience();
-  const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
-  const [isResolutionToggle, setIsResolutionToggle] = useState(false);
-  // "Status after posting": any status of the board, open or closed. A closed
-  // pick takes over the resolution-close path (auto-enables the resolution
-  // toggle); an open pick rides along with the comment on its own.
-  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
-  // A pick can outlive the options it was made from: the ticket's board can move
-  // mid-draft (from this screen or a remote update), and a live-edit conflict or
-  // a bundle lock empties the list outright. Every reader below goes through the
-  // current options, so a status the screen no longer offers counts as "no
-  // status change" instead of being sent — the server would refuse it inside the
-  // comment's own transaction and take the comment down with it.
-  const selectedStatusAfterPostingOption = useMemo(
-    () => statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId),
-    [statusAfterPostingOptions, statusAfterPostingId]
-  );
-  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
   const showTimeLog = canLogTimeWithComment && !readOnly && dataSource.capabilities.commentTimeEntry;
-  const timeLog = useCommentTimeLog(showTimeLog);
-  const resetTimeLog = timeLog.reset;
-  // A resolution closes the ticket through the native path, so it never offers
-  // `shared_it` — and neither does a comment that carries a status change or time: a
-  // `shared_it` message is written to the shared thread rather than this
-  // ticket's own comment seam, which is the only path the status write travels.
-  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE || timeLog.isActive;
-  const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
-  // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
-  // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
-    ? composerAudience : defaultAudienceAmong(offeredAudiences, preferredAudience);
-  // Fail closed: only when nothing at all is offered.
-  const audienceMissing = configuredAudiences != null && chosenAudience == null;
-  // The lane follows the audience actually shown, including a fallen-back default.
-  useEffect(() => {
-    if (configuredAudiences != null && chosenAudience != null) setComposerVisibility(audienceIsInternal(chosenAudience) ? 'internal' : 'client');
-  }, [configuredAudiences, chosenAudience]);
-  const handleAudienceChange = useCallback((next: ComposerAudience) => {
-    setComposerAudience(next);
-    setComposerVisibility(audienceIsInternal(next) ? 'internal' : 'client');
-  }, []);
-  const [isScheduleToggle, setIsScheduleToggle] = useState(false);
-  const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
-  useEffect(() => {
-    if (composerVisibility === 'internal') {
-      setIsScheduleToggle(false);
-      setScheduledPublishAt(undefined);
-    }
-  }, [composerVisibility]);
-  const scheduledInstant = useMemo(() => {
-    if (!isScheduleToggle || !scheduledPublishAt) return null;
-    try {
-      return zonedWallTimeToUtc(dateToWallTimeString(scheduledPublishAt), getUserTimeZone());
-    } catch {
-      return null;
-    }
-  }, [isScheduleToggle, scheduledPublishAt]);
-  const isClientComposer = composerVisibility === 'client';
-  const scheduleIsValid = !isClientComposer || !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
-  const [hasDraft, setHasDraft] = useState(false);
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
-  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
-    defaultNotificationSuppression
+  const seedComposerVisibility = useCallback(
+    (wasOpen: boolean) => (!wasOpen && defaultReplyInternal ? 'internal' as const : null),
+    [defaultReplyInternal],
   );
-  const isClosedStatusValue = useCallback(
-    (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
-    [statusAfterPostingOptions]
-  );
-  // Every selected status offers the same notification choices. Public replies
-  // still suppress the paired status notification to avoid duplicate delivery.
+  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
+  const bottomOccupied = Boolean(replyingToCommentId);
+  const surfaceVisible = useContext(BentoBoardMainVisibleContext);
+  // Keep the mounted composer on its initial visibility while preferences load.
+  const [initialComposerVisibility] = useState<'client' | 'internal'>(() => defaultReplyInternal ? 'internal' : 'client');
+  const composerState = useTicketCommentComposer({
+    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLogAvailable: showTimeLog, readOnly, defaultNotificationSuppression, bottomOccupied, surfaceVisible,
+    audienceSelectable: configuredAudiences != null,
+    allowEmailRecipients,
+    seedVisibility: seedComposerVisibility,
+    draft: commentDraft,
+    editorKey,
+    stagedAttachments: dataSource.screen.stagedCommentAttachments,
+    canPublishStagedCommentAttachments: dataSource.screen.canPublishStagedCommentAttachments,
+    initialInternal: initialComposerVisibility === 'internal',
+  });
+  const {
+    isOpen: showComposer, setIsOpen: setShowComposer, open: openComposer,
+    setIsInternal: setComposerInternal,
+    offeredAudiences, chosenAudience, audienceMissing, handleAudienceChange,
+    isResolution: isResolutionToggle, setIsResolution: setIsResolutionToggle,
+    isSchedule: isScheduleToggle, setIsSchedule: setIsScheduleToggle,
+    scheduledPublishAt, setScheduledPublishAt, scheduledInstant,
+    statusAfterPostingSelection, handleStatusAfterPostingChange,
+    applyResolutionToggle, handleScheduleToggleChange,
+    notificationSuppression, setNotificationSuppression,
+    emailRecipients, timeLog,
+  } = composerState;
   const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
-  const handleStatusAfterPostingChange = useCallback((value: string) => {
-    setStatusAfterPostingId(value);
-    if (isClosedStatusValue(value)) {
-      setIsResolutionToggle(true);
-    }
-  }, [isClosedStatusValue]);
-  // Turning resolution off drops a closed pick with it: closed statuses only
-  // ever reach the server through the resolution-close path.
-  const applyResolutionToggle = useCallback((checked: boolean) => {
-    setIsResolutionToggle(checked);
-    if (!checked) {
-      setStatusAfterPostingId((current) => (isClosedStatusValue(current) ? NO_STATUS_CHANGE : current));
-    }
-  }, [isClosedStatusValue]);
-  // A scheduled comment publishes later, so neither a status nor time can ride
-  // with it; both controls are disabled while scheduling and any pick is dropped
-  // here rather than silently ignored at send time.
-  const handleScheduleToggleChange = useCallback((checked: boolean) => {
-    setIsScheduleToggle(checked);
-    if (checked) {
-      setStatusAfterPostingId(NO_STATUS_CHANGE);
-      resetTimeLog();
-    }
-  }, [resetTimeLog]);
+  const composerVisibility: 'client' | 'internal' = composerState.isInternal ? 'internal' : 'client';
+  const setComposerVisibility = (next: 'client' | 'internal') => setComposerInternal(next === 'internal');
+  const isClientComposer = composerVisibility === 'client';
+  const scheduleIsValid = !isClientComposer || composerState.scheduleInstantValid;
+  const hasDraft = composerState.draft.snapshot.hasEditorChanges;
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
-  // Threading: which comment currently has its inline reply composer open.
-  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   // Composer is collapsed until asked for. Both slots are sticky, so a
   // half-typed draft follows the reader down a long timeline either way.
-  const [showComposer, setShowComposer] = useState(false);
-  // Whether the open composer holds text a reader would be upset to lose. Unlike
-  // hasDraft (which only gates Send and never resets on clearing), this tracks the
-  // editor's current content. It lives here, not in a slot, so it covers both the
-  // top slot and the bottom dock, which render the same composer.
-  const [composeHasContent, setComposeHasContent] = useState(false);
-  // LEVERAGE: pattern composer-dirty-guard — track hasEditorContent(content) + useRegisterDismissGuard + useRegisterUnsavedChanges; same shape as TicketConversation and InlineReplyComposer
-  useRegisterDismissGuard(showComposer && composeHasContent);
-  useRegisterUnsavedChanges(`${id}-compose`, showComposer && composeHasContent);
-  const [composerPlacement, setComposerPlacement] = useState<'top' | 'bottom'>('top');
+  const { snapshot: draftSnapshot, stagedFiles } = composerState.draft;
+  const { hasContent: composeHasContent } = draftSnapshot;
+  const restoreComposerContent = Boolean(draftSnapshot.prefill || draftSnapshot.restoreOnMount || draftSnapshot.pendingResolution);
+  useRegisterComposerDirty(showComposer, composeHasContent, `${id}-compose`);
+  const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
+  const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
+    composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef,
+    onContentChange: (content) => onNewCommentContentChange?.(content),
+  });
+  useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
+
   // Proxy for "the tile header is still on screen" — the header itself lives
   // inside BentoTile, so the filter row directly beneath it is the sentinel.
   const headerAnchorRef = useRef<HTMLDivElement>(null);
@@ -631,30 +579,28 @@ export function BentoTimelineTile({
     return () => observer.disconnect();
   }, []);
 
-  const openComposer = useCallback((placement: 'top' | 'bottom') => {
-    if (configuredAudiences != null) {
-      if (!showComposer) { setComposerAudience(defaultAudience); setComposerVisibility(audienceIsInternal(defaultAudience) ? 'internal' : 'client'); }
-    } else if (!showComposer && defaultReplyInternal) setComposerVisibility('internal');
-    setComposerPlacement(placement);
-    setShowComposer(true);
-  }, [showComposer, defaultReplyInternal, configuredAudiences, defaultAudience]);
-
   const { deleteDocument } = useDocumentsCrossFeature();
   const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile-compose',
-    ticketId,
+    ticketId: ticketId,
+    ownerSession: commentDraft?.uploads,
     userId: currentUser?.id,
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
-    onDiscard: () => {
-      onNewCommentContentChange(DEFAULT_BLOCK);
-      setHasDraft(false); setComposeHasContent(false); setShowComposer(false); setIsScheduleToggle(false); setScheduledPublishAt(undefined);
+    runDiscard: composerState.runDiscard,
+    onDiscard: () => composerState.completeDiscard(() => {
+      onNewCommentContentChange?.(DEFAULT_BLOCK);
+      composerState.draft.clearContent('discard');
+      setShowComposer(false);
+      composerState.resetPlacement();
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
       setIsResolutionToggle(false);
       // onDiscard runs only on a real discard (not on submit, not on "Continue editing"), so the host
       // can drop staged state (e.g. co-managed attach-picker files) that must not outlive a cancelled draft.
       dataSource.screen.onComposerCancel?.();
-    },
+    }),
     uploadDocumentAction: uploadTicketAttachmentAction,
     deleteDraftClipboardImagesAction: deleteDraftTicketAttachmentImagesAction,
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
@@ -883,79 +829,31 @@ export function BentoTimelineTile({
   const streamRef = useRef<HTMLOListElement>(null);
   useFocusComment(focusComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
 
-  const handleSend = useCallback(async () => {
-    const isResolution = isResolutionToggle;
-    // One picker carries any status (open or closed); the server tells them
-    // apart by looking the status up, the same way closeStatusId used to mean
-    // "a closed one was chosen".
-    const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
-    const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
-    if (composeUploadSession.isUploading) return;
-    // Fail closed: a co-managed comment with no audience is never sent.
-    if (audienceMissing || timeLog.blocksSubmit) return false;
-    const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput] = timeLog.input
-      ? [configuredAudiences != null ? chosenAudience : undefined, timeLog.input]
-      : configuredAudiences != null ? [chosenAudience] : [];
-    const success = await onAddNewComment(
-      composerVisibility === 'internal',
-      isResolution,
-      selectedStatusId,
-      suppressionOptions,
-      isScheduleToggle && composerVisibility === 'client' && scheduledInstant
-        ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
-        : null,
-      // Never sent with an internal note, even though the draft is kept.
-      allowEmailRecipients && composerVisibility !== 'internal' ? emailRecipients.payload : undefined,
-      ...audienceAndTime,
-    );
-    // An unconfirmed publish (false) leaves the composer, draft and audience untouched.
-    if (success) {
-      setComposerAudience(defaultAudience);
-      emailRecipients.reset();
-      setHasDraft(false);
-      setComposeHasContent(false);
-      setShowComposer(false);
-      setIsResolutionToggle(false);
-      setStatusAfterPostingId(NO_STATUS_CHANGE);
-      resetTimeLog();
-      setNotificationSuppression(defaultNotificationSuppression());
-      setIsScheduleToggle(false);
-      setScheduledPublishAt(undefined);
-      composeUploadSession.resetDraftTracking();
-    }
-    return success;
-  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingSelection, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience, timeLog.blocksSubmit, timeLog.input, resetTimeLog]);
-
-  // The composer remounts empty after a successful submit (editorKey bump).
-  useEffect(() => {
-    setComposeHasContent(false);
-    resetTimeLog();
-  }, [editorKey, resetTimeLog]);
-
-  const handleCancelCompose = useCallback(async () => {
-    await composeUploadSession.requestDiscard();
-  }, [composeUploadSession]);
-
-  // The picker is independent of the resolution toggle (an open pick survives
-  // it flipping), so it resets with the composer closing instead.
-  useEffect(() => {
-    if (!showComposer) {
-      setStatusAfterPostingId(NO_STATUS_CHANGE);
-      resetTimeLog();
-      setNotificationSuppression(defaultNotificationSuppression());
-    }
-  }, [showComposer, resetTimeLog]);
-
-  // ...and a pick the screen has stopped offering (the board moved, or a
-  // live-edit conflict / bundle lock closed the picker) is dropped where it is
-  // made, so the control shows what will actually be sent instead of an id
-  // resolved against a different board.
-  useEffect(() => {
-    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
-      setStatusAfterPostingId(NO_STATUS_CHANGE);
-      setNotificationSuppression(defaultNotificationSuppression());
-    }
-  }, [statusAfterPostingId, selectedStatusAfterPostingOption]);
+  const handleSend = async () => {
+    if (composeUploadSession.isUploading || isSubmitting || timeLog.blocksSubmit || !canSubmit(committedCommentContent)) return;
+    return composerState.runDraftOperation('submitting', async (complete) => {
+      try {
+        const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
+        const isResolution = isResolutionToggle;
+        const args = composerState.buildSubmitArgs(
+          composerVisibility === 'internal', isResolution, suppressionOptions,
+        );
+        if (!args) return false;
+        const success = await onAddNewComment(...args);
+        if (success) complete(() => {
+          composerState.resetAfterSubmit();
+          setNotificationSuppression(defaultNotificationSuppression());
+          timeLog.reset();
+          setShowComposer(false);
+          composeUploadSession.resetDraftTracking();
+        });
+        return success;
+      } catch (error) {
+        console.error('Error during comment submission process:', error);
+        return false;
+      }
+    });
+  };
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -970,8 +868,11 @@ export function BentoTimelineTile({
         ?.focus({ preventScroll: true });
     });
   });
-  useDialogSubmitShortcut(() => { void handleSend(); }, {
-    active: hasDraft,
+  useDialogSubmitShortcut((event) => {
+    if (!composerState.canSubmitByShortcut(event, composerRef.current)) return false;
+    void handleSend();
+  }, {
+    active: hasDraft && composerState.canSubmitInCurrentSurface(),
     enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit,
   });
 
@@ -1008,6 +909,11 @@ export function BentoTimelineTile({
           onToggleReaction={dataSource.capabilities.reactionToggle ? handleToggleReaction : undefined}
           userNames={reactionUserNames}
           canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+          inlineSlot={dataSource.slots.commentInline?.({
+            comment,
+            threadRoot: groupByCommentId.get(commentId)?.root ?? null,
+            variant: 'compact',
+          })}
           onOpenTimeEntry={readOnly ? undefined : onOpenTimeEntry}
         />
       </>
@@ -1061,16 +967,18 @@ export function BentoTimelineTile({
       <TextEditor
             allowFileAttachments
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
-        key={editorKey}
+        key={`${editorKey}-${draftSnapshot.generation}`}
         roomName={`ticket-${ticketId}`}
-        initialContent={DEFAULT_BLOCK}
-        onContentChange={(content: PartialBlock[]) => {
-          onNewCommentContentChange(content);
-          setHasDraft(true);
-          setComposeHasContent(hasEditorContent(content));
-        }}
+        initialContent={(restoreComposerContent || stagedFiles.length > 0)
+          ? draftSnapshot.blocks ?? DEFAULT_BLOCK : DEFAULT_BLOCK}
+        preserveInitialBlocks={restoreComposerContent}
+        preserveNestedContent={composerState.preservePrefilledDescendants}
+        editorRef={composeEditorRef}
+        onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}
         uploadFile={composeUploadSession.uploadFile}
+        beginUploadOperation={composerState.beginUploadOperation}
+        beginSnippetOperation={composerState.beginSnippetOperation}
         snippets={cannedResponseSnippets}
         maxHeight={COMPOSER_MAX_HEIGHT}
         footerActions={allowEmailRecipients ? (
@@ -1088,15 +996,14 @@ export function BentoTimelineTile({
         autoFocus
       />
       <div className="flex items-center gap-2 mt-2">
-        {configuredAudiences != null ? (
-          <CommentAudienceSelect
-            id={`${id}-composer-audience`}
-            audiences={offeredAudiences}
-            value={chosenAudience}
-            onChange={handleAudienceChange}
-            disabled={isSubmitting}
-          />
-        ) : (
+        <ComposerAudienceOrVisibility
+          audienceSelectable={composerState.audienceSelectable}
+          id={`${id}-composer-audience`}
+          audiences={offeredAudiences}
+          value={chosenAudience}
+          onChange={handleAudienceChange}
+          disabled={isSubmitting}
+        >
         <div
           role="group"
           aria-label={t('bento.timeline.replyVisibility', 'Reply visibility')}
@@ -1124,7 +1031,7 @@ export function BentoTimelineTile({
             </button>
           ))}
         </div>
-        )}
+        </ComposerAudienceOrVisibility>
         <div className="flex items-center gap-2">
           <Switch
             id={`${id}-composer-resolution-toggle`}
@@ -1155,7 +1062,7 @@ export function BentoTimelineTile({
           id={`${id}-composer-cancel`}
           size="sm"
           variant="outline"
-          onClick={handleCancelCompose}
+          onClick={composeUploadSession.requestDiscard}
           disabled={isSubmitting}
         >
           {t('common.cancel', 'Cancel')}
@@ -1171,6 +1078,7 @@ export function BentoTimelineTile({
             || !scheduleIsValid
             || audienceMissing
             || timeLog.blocksSubmit
+            || composerState.stagedFilesUnsupported
             || (allowEmailRecipients && composerVisibility !== 'internal' && emailRecipients.hasErrors)
           }
         >
@@ -1313,7 +1221,7 @@ export function BentoTimelineTile({
       <StickyComposerDock
         id={`${id}-composer-top`}
         side="top"
-        visible={!readOnly && showComposer && composerPlacement === 'top'}
+        visible={composerState.showEditorAt('top')}
         expanded
       >
         {composer}
@@ -1385,7 +1293,7 @@ export function BentoTimelineTile({
                       if (!group) {
                         return renderThreadComment(rootComment);
                       }
-                      return (
+                      const threadNode = (
                         <HybridThreadNode<IComment>
                           group={group}
                           comment={group.root}
@@ -1394,6 +1302,14 @@ export function BentoTimelineTile({
                           autoCollapseAfter={3}
                           maxIndentDepth={1}
                         />
+                      );
+                      const threadHeader = dataSource.slots.threadHeader?.({ group, variant: 'compact' });
+                      if (threadHeader == null) return threadNode;
+                      return (
+                        <>
+                          {threadHeader}
+                          {threadNode}
+                        </>
                       );
                     })() : (
                       <TimelineNodeView id={`${id}-node`} node={node} t={t} />
@@ -1473,8 +1389,8 @@ export function BentoTimelineTile({
 
       <StickyComposerDock
         id={`${id}-composer-dock`}
-        visible={!readOnly && !replyingToCommentId && (showComposer ? composerPlacement === 'bottom' : order === 'asc' || !headerAnchorVisible)}
-        expanded={showComposer && composerPlacement === 'bottom'}
+        visible={showComposer ? composerState.showEditorAt('bottom') : !readOnly && !bottomOccupied && (order === 'asc' || !headerAnchorVisible)}
+        expanded={composerState.showEditorAt('bottom')}
         placeholder={
           contactFirstName
             ? t('bento.timeline.replyTo', 'Reply to {{name}}', { name: contactFirstName })

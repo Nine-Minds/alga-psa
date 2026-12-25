@@ -10,6 +10,8 @@ export interface AttachmentStaging {
   subscribe: (listener: () => void) => () => void;
   /** Stable between changes (required by `useSyncExternalStore`). */
   getSnapshot: () => readonly StagedFile[];
+  areEditsLocked: () => boolean;
+  lockEdits: () => () => void;
   add: (files: readonly File[]) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -17,13 +19,24 @@ export interface AttachmentStaging {
 
 export function createAttachmentStaging(newKey: () => string): AttachmentStaging {
   let files: readonly StagedFile[] = [];
+  let editLocks = 0;
   const listeners = new Set<() => void>();
-  const set = (next: readonly StagedFile[]) => { files = next; listeners.forEach(listener => listener()); };
+  const notify = () => listeners.forEach(listener => listener());
+  const set = (next: readonly StagedFile[]) => { files = next; notify(); };
   return {
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     getSnapshot: () => files,
-    add: added => { if (added.length) set([...files, ...added.map(file => ({ key: newKey(), file }))]); },
-    remove: key => { if (files.some(item => item.key === key)) set(files.filter(item => item.key !== key)); },
+    areEditsLocked: () => editLocks > 0,
+    lockEdits: () => {
+      editLocks += 1;
+      if (editLocks === 1) notify();
+      return () => {
+        editLocks -= 1;
+        if (editLocks === 0) notify();
+      };
+    },
+    add: added => { if (!editLocks && added.length) set([...files, ...added.map(file => ({ key: newKey(), file }))]); },
+    remove: key => { if (!editLocks && files.some(item => item.key === key)) set(files.filter(item => item.key !== key)); },
     clear: () => { if (files.length) set([]); },
   };
 }

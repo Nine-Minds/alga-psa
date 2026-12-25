@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useReducer, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { useStopwatch, useStopwatchElapsedMs, type CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
+import { useStopwatch, useStopwatchElapsedMs, type CommentTimeLogFieldDraft, type CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
@@ -27,7 +27,9 @@ const REFRESH_MS = 5_000;
  * nothing. The entry ends now unless the author says otherwise. The server repeats every check and
  * picks the sheet and contract line.
  */
-export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, stopwatchSession, getSuggestedMinutes }: CommentTimeLogFieldsProps) {
+export function CommentTimeLogFields({
+  idPrefix, ticketId, onChange, fields, onFieldsChange, draft, disabled, stopwatchSession, getSuggestedMinutes,
+}: CommentTimeLogFieldsProps) {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate } = useFormatters();
   const { serverOffsetMs } = useStopwatch();
@@ -42,19 +44,21 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
   const [services, setServices] = useState<Service[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [defaultServiceId, setDefaultServiceId] = useState<string | null>(null);
-  const [pickedServiceId, setPickedServiceId] = useState<string | null>(null);
-  const [timeZone, setTimeZone] = useState(getUserTimeZone);
-  const [edits, setEdits] = useState(NO_COMMENT_TIME_EDITS);
-  const [isBillable, setIsBillable] = useState(true);
-
+  const [timeZone, setTimeZone] = useState(() => draft?.timeZone ?? getUserTimeZone());
   const sessionId = stopwatchSession?.session_id ?? null;
-  // Times typed for one source do not carry over to another: when the session is logged elsewhere, its
-  // minutes must not be posted again as a plain entry. Nothing is suggested in their place either.
-  const [hadSession, setHadSession] = useState(false);
-  useEffect(() => {
-    setEdits(NO_COMMENT_TIME_EDITS);
-    if (sessionId) setHadSession(true);
-  }, [sessionId]);
+  // If the session was logged elsewhere, don't reuse its edited times or suggest them again.
+  const currentFields = useMemo<CommentTimeLogFieldDraft>(() => fields?.stopwatchSessionId === sessionId ? fields : {
+    edits: NO_COMMENT_TIME_EDITS,
+    pickedServiceId: fields?.pickedServiceId ?? null,
+    isBillable: fields?.isBillable ?? true,
+    stopwatchSessionId: sessionId,
+    hadStopwatchSession: sessionId !== null || Boolean(fields?.hadStopwatchSession),
+  }, [fields, sessionId]);
+  const { edits, pickedServiceId, isBillable, hadStopwatchSession } = currentFields;
+  const changeFields = (change: Partial<CommentTimeLogFieldDraft>) => onFieldsChange({ ...currentFields, ...change });
+  useLayoutEffect(() => {
+    if (currentFields !== fields) onFieldsChange(currentFields);
+  }, [currentFields, fields, onFieldsChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +94,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
   const defaults = {
     start: plan ? plan[0].start.getTime() : null,
     end: plan ? plan[0].end.getTime() : currentMinute,
-    minutes: plan || hadSession ? 0 : getSuggestedMinutes?.() ?? 0,
+    minutes: plan || hadStopwatchSession ? 0 : getSuggestedMinutes?.() ?? 0,
     dayStart: instantAtZonedTime(workDate, '00:00', timeZone).getTime(),
   };
   const range = resolveCommentTimeRange(edits, defaults);
@@ -101,7 +105,10 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
   const startTime = spansDays ? null : new Date(range.start).toISOString();
 
   const offered = (id: string | null | undefined) => (services?.some((service) => service.id === id) ? id : null) ?? null;
-  const serviceId = pickedServiceId ?? offered(stopwatchSession?.service_id) ?? offered(defaultServiceId);
+  const retainedDraft = draft && (draft.value.stopwatchSessionId ?? null) === sessionId ? draft : undefined;
+  const serviceId = services
+    ? offered(pickedServiceId ?? stopwatchSession?.service_id) ?? (pickedServiceId ? null : offered(defaultServiceId))
+    : loadError ? null : retainedDraft?.value.serviceId ?? null;
 
   const crossesMidnight = !spansDays && durationMinutes >= 1
     && workDateInTimeZone(new Date(range.start), timeZone) !== workDateInTimeZone(new Date(range.end), timeZone);
@@ -109,7 +116,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  useEffect(() => {
+  useLayoutEffect(() => {
     onChangeRef.current({
       value: {
         durationMinutes,
@@ -120,19 +127,20 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
       },
       isValid,
       isSuggested,
+      timeZone,
     });
-  }, [durationMinutes, startTime, serviceId, isBillable, sessionId, isValid, isSuggested]);
+  }, [durationMinutes, startTime, serviceId, isBillable, sessionId, isValid, isSuggested, timeZone]);
 
   const handleDurationChange = (type: 'hours' | 'minutes', raw: string) => {
     const parsed = parseDurationInputValue(raw);
     const hours = type === 'hours' ? parsed : Math.floor(shownMinutes / 60);
     const minutes = type === 'minutes' ? Math.min(59, parsed) : shownMinutes % 60;
-    setEdits(editCommentTime(edits, defaults, { minutes: hours * 60 + minutes }));
+    changeFields({ edits: editCommentTime(edits, defaults, { minutes: hours * 60 + minutes }) });
   };
 
   const handleTimeChange = (type: 'start' | 'end', value: string) => {
     if (!value) return;
-    setEdits(editCommentTime(edits, defaults, { [type]: instantAtZonedTime(workDate, value, timeZone).getTime() }));
+    changeFields({ edits: editCommentTime(edits, defaults, { [type]: instantAtZonedTime(workDate, value, timeZone).getTime() }) });
   };
 
   const error = loadError
@@ -189,7 +197,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
             id: `${idPrefix}-billable`,
             checked: isBillable,
             disabled,
-            onCheckedChange: setIsBillable,
+            onCheckedChange: (isBillable) => changeFields({ isBillable }),
           }}
         />
         <div className="flex items-center gap-2">
@@ -200,7 +208,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
             id={`${idPrefix}-service`}
             services={services ?? []}
             value={serviceId}
-            onChange={setPickedServiceId}
+            onChange={(pickedServiceId) => changeFields({ pickedServiceId })}
             disabled={disabled || !services}
             className="!w-64"
           />
