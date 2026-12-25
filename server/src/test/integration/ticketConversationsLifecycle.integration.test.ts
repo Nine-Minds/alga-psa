@@ -31,10 +31,10 @@ const CONVERSATION_TABLES: Record<string, (row: Conversation) => Record<string, 
 };
 
 const MIGRATIONS = [
-  '20261225090000_create_conversations',
-  '20261225090100_add_comment_thread_conversation',
-  '20261225090200_validate_comment_thread_conversation',
-  '20261225090300_add_comment_thread_conversation_index',
+  '20261224200000_create_conversations',
+  '20261224200100_add_comment_thread_conversation',
+  '20261224200200_validate_comment_thread_conversation',
+  '20261224200300_add_comment_thread_conversation_index',
 ];
 
 interface Conversation {

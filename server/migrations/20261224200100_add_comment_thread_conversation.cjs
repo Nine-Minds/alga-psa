@@ -3,7 +3,7 @@
  *
  * Expand-only on a hot table: a nullable column with no default (metadata only, so N-1
  * writers never name it) and two constraints added NOT VALID, so no step scans rows.
- * 20261225090200 validates them and 20261225090300 builds the index. Each step runs alone
+ * 20261224200200 validates them and 20261224200300 builds the index. Each step runs alone
  * in a transaction that gives up after 2s rather than queue readers and writers.
  *
  * - The foreign key (tenant, conversation_id, ticket_id) pins a named thread to a

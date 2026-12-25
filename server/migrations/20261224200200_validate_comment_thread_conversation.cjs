@@ -18,5 +18,5 @@ exports.up = async function up(knex) {
 };
 
 exports.down = async function down() {
-  // Forward-only: a validated constraint is not un-validated. 20261225090100 removes them.
+  // Forward-only: a validated constraint is not un-validated. 20261224200100 removes them.
 };
