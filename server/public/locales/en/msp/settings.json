@@ -2784,7 +2784,8 @@
         "extensions": "Installed extensions and their data",
         "monitoring_alerts": "Monitoring alerts and alert rules",
         "marketplace_renewals": "Marketplace renewal window rules",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Prices waiting in unfinished price book imports"
       },
       "uncarriedDetails": {
         "notes": "notes",
@@ -3625,7 +3626,30 @@
         "invoice_layout_blocks": "Invoice layout blocks",
         "invoice_layout_rules": "Invoice layout rules",
         "quote_layouts": "Quote layouts",
-        "quote_layout_assignments": "Default quote layouts"
+        "quote_layout_assignments": "Default quote layouts",
+        "contract_buckets": "Contract hour buckets",
+        "contract_bucket_services": "Services that draw from hour buckets",
+        "prepaid_block_terms": "Prepaid block settings",
+        "prepaid_block_issuances": "Prepaid block purchases",
+        "contract_service_defaults": "Contract line service defaults",
+        "unit_pricing_revisions": "Unit quantity and price changes",
+        "assignment_unit_pricing_revisions": "Unit quantity and price changes for one client",
+        "unit_pricing_revision_history": "History of unit changes",
+        "unit_adjustments": "Mid-period unit adjustments",
+        "unit_adjustment_segments": "Steps of mid-period unit adjustments",
+        "service_rate_tiers": "Service rate tiers",
+        "usage_period_totals": "Usage totals by period",
+        "usage_measurement_revisions": "Usage measurement changes",
+        "bucket_usage": "Hour bucket usage",
+        "discounts": "Discounts",
+        "contract_line_discounts": "Contract line discounts",
+        "contract_discount_assignments": "Contract discounts",
+        "tax_holidays": "Tax holidays",
+        "tax_thresholds": "Tax thresholds",
+        "tax_composites": "Parts of combined tax rates",
+        "external_tax_imports": "Imported external tax records",
+        "billing_profile_contacts": "Billing profile contacts",
+        "portal_billing_profile_access": "Portal access to billing profiles"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3687,6 +3711,7 @@
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
         "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
+        "AMP_29_REQUIRED": "This table requires AMP 2.9.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4095,6 +4120,14 @@
         "soldInvoiced": "Of which invoiced",
         "materialsBilled": "Materials billed",
         "materialsUnbilled": "Materials not billed"
+      },
+      "contractUsage": {
+        "title": "Included and prepaid hours, usage and discounts, equal to the package",
+        "buckets": "Bucket hours in all periods: {{used}} used, {{overage}} overage, {{rolledOver}} rolled over.",
+        "bucketsOff": "Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. Past periods stay as they were copied. The current period is recalculated from its entries every night.",
+        "prepaid": "Prepaid hours: {{purchased}} purchased, {{remaining}} left. Blocks waiting to be purchased: {{scheduled}}.",
+        "usage": "Usage totals: {{recorded}} not billed yet, {{billed}} billed.",
+        "discounts": "Discounts: {{number}}."
       },
       "adjustments": {
         "title": "Changed to fit this workspace",

@@ -135,7 +135,7 @@ describe('the screens of a full tenant import', () => {
     actions.getTenantImport.mockResolvedValue({ ...view, review: review({ gaps: [], replaces, replacesChanged: true, fingerprint: 'other' }) });
     rerender(<TenantImportPanel onStateChanged={changed} details={details('2')} />);
     await waitFor(() => expect(said()).toContain('The import did not start, and nothing was imported.'));
-    expect(button('tenant-import-start-button')!.disabled).toBe(true);
+    await waitFor(() => expect(button('tenant-import-start-button')!.disabled).toBe(true));
   });
 
   it('offers no action to somebody who may only read', async () => {
@@ -232,6 +232,19 @@ describe('the screens of a full tenant import', () => {
     // A tenant without any of it sees the screen it always had.
     await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
     expect(said()).not.toContain('Stock, orders and materials');
+  });
+
+  it('shows hours, usage and discounts of contracts, and says when bucket periods were off at the source', async () => {
+    const contractUsage = { buckets: { used: '236.25', overage: '40.75', rolledOver: '30', periodsOffHistory: 2 }, prepaid: { purchased: '72000', remaining: '340', scheduled: 1 }, usage: { recorded: '1140', billed: '100' }, discounts: 4 };
+    await show('confirm', { review: review(), report: { ...report, contractUsage }, held: true }, { state: 'completed' });
+    for (const text of ['Bucket hours in all periods: 3.94 used, 0.68 overage, 0.5 rolled over.', 'in the exported workspace: 2. Past periods stay as they were copied. The current period is recalculated from its entries every night.', 'Prepaid hours: 1,200 purchased, 5.67 left. Blocks waiting to be purchased: 1.', 'Usage totals: 1,140 not billed yet, 100 billed.', 'Discounts: 4.']) expect(said()).toContain(text);
+    cleanup();
+    await show('confirm', { review: review(), report: { ...report, contractUsage: { ...contractUsage, buckets: { ...contractUsage.buckets, periodsOffHistory: 0 }, discounts: 0 } }, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Bucket periods that did not match');
+    expect(said()).not.toContain('Discounts:');
+    cleanup();
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Included and prepaid hours');
   });
 
   it('names the record that keeps the import from being confirmed', async () => {

@@ -1,4 +1,4 @@
-# AMP format v2.8.0
+# AMP format v2.9.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.8.0`, package id, UTC creation time, producer name/version, source system,
+`2.9.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -85,7 +85,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.8.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.9.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -100,6 +100,11 @@ AMP 2.8 adds vendors, stock, purchase and sales orders, vendor bills, materials
 and document layouts. These tables, even empty, must declare at least version
 `2.8.0` (`AMP_28_REQUIRED`). A writer that declares an older version leaves out
 the tables and columns of 2.8 and refuses a value it would have to drop.
+
+AMP 2.9 adds contract buckets, prepaid block terms and purchases, dated unit
+quantities and prices, usage totals, discounts, special tax rules, imported
+external tax and access to billing profiles. The same rules apply with version
+`2.9.0` (`AMP_29_REQUIRED`).
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
@@ -177,7 +182,19 @@ Added in 2.8: `suppliers`, `supplier_items`, `inventory_locations`,
 fields of `services` that make a record a product. They are written by the
 tenant-owner export only. See the
 [dictionary](data-dictionary.md#vendors-stock-orders-materials-and-layouts-amp-28).
-A 2.7 package is still a complete transfer: it is checked against the tables and
+
+Added in 2.9: `contract_buckets`, `contract_bucket_services`, `prepaid_block_terms`,
+`prepaid_block_issuances`, `contract_service_defaults`, `unit_pricing_revisions`,
+`assignment_unit_pricing_revisions`, `unit_pricing_revision_history`,
+`unit_adjustments`, `unit_adjustment_segments`, `service_rate_tiers`,
+`usage_period_totals`, `usage_measurement_revisions`, `bucket_usage`, `discounts`,
+`contract_line_discounts`, `contract_discount_assignments`, `tax_holidays`,
+`tax_thresholds`, `tax_composites`, `external_tax_imports`,
+`billing_profile_contacts` and `portal_billing_profile_access`, and fields of
+`invoices`, `invoice_charges`, `invoice_charge_details` and `hour_blocks`. They are
+written by the tenant-owner export only. See the
+[dictionary](data-dictionary.md#buckets-prepaid-blocks-usage-discounts-and-special-tax-amp-29).
+A 2.7 or 2.8 package is still a complete transfer: it is checked against the tables and
 columns of its own minor, and what it left out is in its exclusions.
 
 A contract service inherits its currency through the line's contract.
