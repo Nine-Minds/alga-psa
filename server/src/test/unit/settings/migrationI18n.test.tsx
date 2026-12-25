@@ -451,22 +451,21 @@ it('says how a CSV file was read, with a tab named and the decimal mark shown', 
   expect(panel).not.toHaveTextContent('English fallback');
 });
 
-it('names the row of a CSV file that could not be read, and the file when there are several', async () => {
+it('names the row of a CSV file that could not be read, and the file of an export that has several', async () => {
   const failed = {
     ...details, state: 'failed', failureCode: 'csv_column_count', error: 'CSV file /tmp/amp-prepare-x/tickets.csv: row 7 has 3 columns',
     failureDiagnostics: [{ code: 'csv_column_count', message: 'English fallback', file: 'tickets.csv', row: 7, found: 3, expected: 5 }],
   };
   const sentence = translator()('importExport.migration.failures.csvColumnCount', { row: 7, found: 3, expected: 5 });
-  actions.details.mockResolvedValue({ ...failed, sourceFiles: [{ fileId: '1', name: 'tickets.csv', size: 1 }] });
+  actions.details.mockResolvedValue({ ...failed, sourceType: 'generic', sourceFiles: [] });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText(sentence);
   expect(document.body).not.toHaveTextContent('/tmp/');
   expect(document.body).not.toHaveTextContent('English fallback');
   cleanup();
 
-  actions.details.mockResolvedValue({
-    ...failed, sourceFiles: ['tickets.csv', 'companies.csv'].map((name) => ({ fileId: name, name, size: 1 })),
-  });
+  // An uploaded export lists no source files; only a pulled one does.
+  actions.details.mockResolvedValue({ ...failed, sourceType: 'connectwise-psa-csv', sourceFiles: [] });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText(`tickets.csv: ${sentence}`);
 });

@@ -239,6 +239,9 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
     };
   }, []);
 
+  const readErrorText = useCallback((error: unknown) => csv.errorText(error)
+    ?? tCommon('recordsImport.failure.file_unreadable', { defaultValue: 'The file could not be read.' }), [csv, tCommon]);
+
   const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
     if (!uploadedFile) return;
@@ -252,13 +255,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       setColumnMappings(autoMapColumns(headers));
       setStep('mapping');
     } catch (error) {
-      const text = csv.errorText(error);
-      if (!text) console.error('Error reading client CSV file:', error);
-      setErrors([text ?? 'Error reading CSV file']);
+      if (!csv.errorText(error)) console.error('Error reading client CSV file:', error);
+      setErrors([readErrorText(error)]);
     } finally {
       setIsProcessing(false);
     }
-  }, [csv]);
+  }, [csv, readErrorText]);
 
   const handleFormatChange = useCallback((change: Partial<CsvFormat>) => {
     try {
@@ -269,9 +271,9 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         ? prev
         : autoMapColumns(headers));
     } catch (error) {
-      setErrors([csv.errorText(error) ?? 'Error reading CSV file']);
+      setErrors([readErrorText(error)]);
     }
-  }, [csv]);
+  }, [csv, readErrorText]);
 
   const handleMapColumn = useCallback((csvHeader: string, value: string) => {
     setColumnMappings(prev =>

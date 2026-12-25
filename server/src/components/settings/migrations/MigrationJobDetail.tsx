@@ -384,7 +384,8 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
     <div className="space-y-4">
       <Alert variant="destructive">
         <AlertDescription>
-          {finding && details.sourceFiles.length > 1 ? `${finding.file}: ` : ''}
+          {/* A single spreadsheet is stored under a name the user never saw; the page's title already names it. */}
+          {finding && details.sourceType !== 'generic' ? `${finding.file}: ` : ''}
           {reason ?? t('importExport.migration.failures.unknown', { defaultValue: 'This import could not be prepared.' })}
         </AlertDescription>
       </Alert>
