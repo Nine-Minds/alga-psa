@@ -1,5 +1,6 @@
 import { AMP_TABLE_COLUMNS, type AmpEntityType } from '@alga-psa/migration-spec';
-import { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, MONEY_COLUMN_CURRENCY } from './engine';
+import { mapGermanColumns, type GermanColumnMeaning } from '@alga-psa/core/germanColumnNames';
+import { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, MONEY_COLUMN_CURRENCY } from './mappingTargets';
 
 const MONEY_COLUMNS: ReadonlySet<string> = new Set(Object.keys(MONEY_COLUMN_CURRENCY));
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
@@ -236,6 +237,35 @@ const ENTITY_ALIASES: Partial<Record<AmpEntityType, AliasTable>> = {
   vendor_products: VENDOR_PRODUCT_ALIASES,
 };
 
+/** Where the German column names belong. They only fill what the English names leave open. */
+const GERMAN_COLUMNS: Partial<Record<AmpEntityType, Partial<Record<GermanColumnMeaning, string>>>> = {
+  assets: {
+    device: 'name', device_kind: 'asset_type_name', serial_number: 'serial_number', manufacturer: 'manufacturer',
+    model: 'model', inventory_number: 'asset_tag', purchased_on: 'purchase_date', warranty_until: 'warranty_ends_on',
+  },
+  contacts: {
+    first_name: 'first_name', last_name: 'last_name', full_name: FULL_NAME_COLUMN, email: 'email', phone: 'phone',
+    job_title: 'title', company: CLIENT_NAME_COLUMN,
+  },
+  locations: {
+    site: 'name', street: 'address_line1', street_extra: 'address_line2', postal_code: 'postal_code', city: 'city',
+    region: 'region', country_code: 'country_code', phone: 'phone',
+  },
+  organizations: { company: 'name', website: 'website', phone: 'phone' },
+  products: {
+    item: 'name', item_number: 'sku', description: 'description', category: 'category_name', unit: 'unit_of_measure',
+    sales_price: 'price_minor', price: 'price_minor', cost: 'cost_minor', currency: 'price_currency',
+  },
+  tickets: {
+    subject: 'title', description: 'description', ticket_number: 'source_ticket_number', priority: 'priority_name',
+    category: 'category_name', created_at: 'created_at', updated_at: 'updated_at', closed_at: 'closed_at',
+  },
+  vendor_products: {
+    supplier: 'vendor_name', item_number: 'product_sku', supplier_item_number: 'vendor_sku', cost: 'unit_cost_minor',
+    price: 'unit_cost_minor', currency: 'cost_currency', lead_time_days: 'lead_time_days',
+  },
+};
+
 /** Lowercase and collapse spaces/underscores/hyphens into a single underscore. */
 function normalizeHeader(header: string): string {
   return header
@@ -257,25 +287,25 @@ export async function inferSpreadsheetMapping(path: string, entityType: AmpEntit
   const { headers, rows } = await streamSpreadsheet(path);
   // Validate row widths without retaining the source rows.
   for await (const _row of rows) { /* parser checks each row */ }
+  return inferSpreadsheetMappingFromHeaders(headers, entityType);
+}
+
+export function inferSpreadsheetMappingFromHeaders(headers: readonly string[], entityType: AmpEntityType): Record<string, string> {
   const allowed = new Set(AMP_TABLE_COLUMNS[entityType]);
   const aliases = ENTITY_ALIASES[entityType] ?? {};
   const specials = entityType === 'contacts' ? new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]) : new Set<string>();
-  return Object.fromEntries(
-    headers.flatMap((header) => {
-      const normalized = normalizeHeader(header);
-      // `*_minor` headers are ambiguous in a spreadsheet (cells hold decimal
-      // major units), so money columns resolve only through explicit aliases.
-      const exact = allowed.has(normalized) && !MONEY_COLUMNS.has(normalized) ? normalized : undefined;
-      const target = exact ?? aliases[normalized];
-      if (!target) {
-        return [];
-      }
-      if (allowed.has(target) || specials.has(target)) {
-        return [[header, target]];
-      }
-      return [];
-    })
-  );
+  const targets = mapGermanColumns(headers, GERMAN_COLUMNS[entityType] ?? {}, (header) => {
+    const normalized = normalizeHeader(header);
+    // `*_minor` headers are ambiguous in a spreadsheet (cells hold decimal
+    // major units), so money columns resolve only through explicit aliases.
+    const exact = allowed.has(normalized) && !MONEY_COLUMNS.has(normalized) ? normalized : undefined;
+    const target = exact ?? aliases[normalized];
+    return target && (allowed.has(target) || specials.has(target)) ? target : null;
+  });
+  return Object.fromEntries(headers.flatMap((header, index) => {
+    const target = targets[index];
+    return target ? [[header, target]] : [];
+  }));
 }
 
 /**

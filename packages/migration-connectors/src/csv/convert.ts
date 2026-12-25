@@ -15,6 +15,7 @@ import { requireRows, streamSpreadsheet, type StreamingSheet } from './parse';
 import {
   describePriceBookMonetaryDestinations,
   inferPriceBookMappingFromHeaders,
+  inferSpreadsheetMappingFromHeaders,
   isPriceBookTarget,
   type PriceBookMonetaryDestination,
 } from './mapping';
@@ -386,15 +387,10 @@ export interface SpreadsheetInspection {
 }
 
 const MAX_SAMPLE_VALUE = 120;
+const MAX_SAMPLE_ROWS = 5;
 
-/** Headers, a few sample rows and the inferred price book mapping, for the column mapping step. */
-export async function inspectSpreadsheet(
-  path: string,
-  options: { sampleRows?: number; includeMarketplace?: boolean; format?: Partial<CsvFormat> } = {}
-): Promise<SpreadsheetInspection> {
-  const sheet = await streamSpreadsheet(path, options.format);
-  await requireRows(sheet, path);
-  const limit = Math.min(Math.max(options.sampleRows ?? 5, 0), 5);
+/** The first rows, cut to a readable length. Reads the whole file, which also checks every row. */
+async function readSampleRows(sheet: StreamingSheet, limit: number): Promise<Array<Record<string, string>>> {
   const sampleRows: Array<Record<string, string>> = [];
   for await (const row of sheet.rows) {
     if (sampleRows.length < limit) {
@@ -403,6 +399,41 @@ export async function inspectSpreadsheet(
       ));
     }
   }
+  return sampleRows;
+}
+
+/** What the mapping step of a single-spreadsheet import shows. */
+export interface EntitySpreadsheetInspection {
+  headers: string[];
+  sampleRows: Array<Record<string, string>>;
+  /** The proposed mapping (header -> AMP column). Empty when no column was recognized. */
+  mapping: Record<string, string>;
+  /** How a CSV file was read; absent for a workbook. */
+  format?: CsvFormat;
+}
+
+/** Reads a file the way its conversion will, so that headers and format are the ones the mapping meets there. */
+export async function inspectEntitySpreadsheet(path: string, entityType: AmpEntityType): Promise<EntitySpreadsheetInspection> {
+  const sheet = await streamSpreadsheet(path);
+  await requireRows(sheet, path);
+  return {
+    // A workbook may repeat a header; its rows have one value for it.
+    headers: [...new Set(sheet.headers)],
+    sampleRows: await readSampleRows(sheet, MAX_SAMPLE_ROWS),
+    mapping: inferSpreadsheetMappingFromHeaders(sheet.headers, entityType),
+    ...(sheet.format ? { format: sheet.format } : {}),
+  };
+}
+
+/** Headers, a few sample rows and the inferred price book mapping, for the column mapping step. */
+export async function inspectSpreadsheet(
+  path: string,
+  options: { sampleRows?: number; includeMarketplace?: boolean; format?: Partial<CsvFormat> } = {}
+): Promise<SpreadsheetInspection> {
+  const sheet = await streamSpreadsheet(path, options.format);
+  await requireRows(sheet, path);
+  const limit = Math.min(Math.max(options.sampleRows ?? MAX_SAMPLE_ROWS, 0), MAX_SAMPLE_ROWS);
+  const sampleRows = await readSampleRows(sheet, limit);
   const mapping = inferPriceBookMappingFromHeaders(sheet.headers, {
     includeMarketplace: options.includeMarketplace,
   });
