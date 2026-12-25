@@ -77,9 +77,10 @@ function normalizeName(name: string): string {
     .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-const RANKS: ReadonlyMap<GermanColumnMeaning, ReadonlyMap<string, number>> = new Map(MEANINGS.map((meaning) => [
-  meaning, new Map(NAMES[meaning].map((name, rank) => [normalizeName(name), rank])),
-]));
+const RANKS: ReadonlyMap<GermanColumnMeaning, ReadonlyMap<string, number>> = new Map(MEANINGS.map((meaning) => {
+  const names: readonly string[] = NAMES[meaning];
+  return [meaning, new Map(names.map((name, rank) => [normalizeName(name), rank]))];
+}));
 
 const PERSON_NAME = normalizeName('Name');
 

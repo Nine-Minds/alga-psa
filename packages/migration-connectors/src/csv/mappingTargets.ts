@@ -151,5 +151,6 @@ export function readMoneyCell(
   const currency = own ?? options.defaultCurrency;
   if (currency === undefined) return { ok: false, reason: 'no_currency' };
   const parsed = parseMoneyToMinorUnits(row[header].trim(), currency, options.decimalMark);
-  return parsed.ok ? { ...parsed, currency } : parsed;
+  if (parsed.ok === false) return parsed;
+  return { ...parsed, currency };
 }
