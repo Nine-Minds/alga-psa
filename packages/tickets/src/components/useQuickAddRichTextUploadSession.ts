@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   renameClipboardImageForUpload,
   validateClipboardImageFile,
@@ -37,6 +38,7 @@ export function useQuickAddRichTextUploadSession({
   onDiscard,
   toastApi = toast,
 }: UseQuickAddRichTextUploadSessionOptions) {
+  const { t } = useTranslation('features/tickets');
   const [stagedClipboardImages, setStagedClipboardImages] = useState<QuickAddDraftClipboardImage[]>(
     []
   );
@@ -67,7 +69,7 @@ export function useQuickAddRichTextUploadSession({
     async (file: File): Promise<string> => {
       const validation = validateClipboardImageFile(file);
       if (!validation.valid) {
-        const reason = validation.error || 'Clipboard image upload failed.';
+        const reason = validation.error || t('quickAdd.clipboardUploadFailed', 'Clipboard image upload failed.');
         console.warn(`[${componentLabel}] Clipboard upload rejected by validation`, {
           mimeType: file.type,
           sizeBytes: file.size,
@@ -97,7 +99,7 @@ export function useQuickAddRichTextUploadSession({
 
       return localUrl;
     },
-    [componentLabel, toastApi]
+    [componentLabel, t, toastApi]
   );
 
   const requestDiscard = useCallback(() => {

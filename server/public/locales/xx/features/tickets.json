@@ -461,6 +461,7 @@
     "removeAgentFailed": "⟦Ƒȧīŀḗḓ ŧȯ řḗḿȯṽḗ ȧɠḗƞŧ⟧",
     "saveCommentFailed": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ƈȯḿḿḗƞŧ ƈħȧƞɠḗş⟧",
     "updateDescriptionFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ḓḗşƈřīƥŧīȯƞ⟧",
+    "updateDescriptionAuthRequired": "⟦Ẏȯŭ ḿŭşŧ ƀḗ ŀȯɠɠḗḓ īƞ ŧȯ ŭƥḓȧŧḗ ŧħḗ ḓḗşƈřīƥŧīȯƞ⟧",
     "prepareTimeEntryFailed": "⟦Ȧƞ ḗřřȯř ȯƈƈŭřřḗḓ ẇħīŀḗ ƥřḗƥȧřīƞɠ ŧħḗ ŧīḿḗ ḗƞŧřẏ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
     "updateContactFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈȯƞŧȧƈŧ⟧",
     "updateClientFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈŀīḗƞŧ⟧",

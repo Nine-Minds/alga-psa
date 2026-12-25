@@ -461,6 +461,7 @@
     "removeAgentFailed": "Failed to remove agent",
     "saveCommentFailed": "Failed to save comment changes",
     "updateDescriptionFailed": "Failed to update description",
+    "updateDescriptionAuthRequired": "You must be logged in to update the description",
     "prepareTimeEntryFailed": "An error occurred while preparing the time entry. Please try again.",
     "updateContactFailed": "Failed to update contact",
     "updateClientFailed": "Failed to update client",
