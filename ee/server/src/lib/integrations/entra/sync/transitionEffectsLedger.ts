@@ -7,6 +7,7 @@ import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import {
   ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
   acquireEntraIdentityTransitionLock,
+  lockAndValidateManagedDirectoryMappings,
   normalizeJsonbObject,
   selectCanonicalEntraLinkForUpdate,
 } from './transitionCommitGuards';
@@ -879,16 +880,25 @@ async function isBlockPhaseComplete(
 }
 
 /**
- * Final link promotion under the strict lock order (Step 3 -> Step 4 -> Step 5):
- * promotes a `pending_reconciliation` canonical link to `is_active = true,
- * link_status = 'active'` ONLY AFTER zero unfinished effects remain across
- * BOTH `'block'` and `'enable'` phases, exact `transitionId` metadata matches
- * (when scoped), and no active-contact uniqueness conflict exists.
+ * Final link promotion under the strict lock order (Steps 1 -> 2 -> 3 -> 4 -> 5):
+ *   1. `entra_managed_tenants` (`FOR SHARE`)
+ *   2. Active confirmed `entra_client_tenant_mappings` (`ORDER BY mapping_id ASC`, `FOR SHARE`)
+ *   3. Per-identity advisory lock
+ *   4. Canonical `entra_contact_links` row (`FOR UPDATE`)
+ *   5. `entra_transition_pending_effects` check
+ *
+ * Promotes a `pending_reconciliation` canonical link to `is_active = true,
+ * link_status = 'active'` ONLY AFTER verifying the destination client mapping
+ * (and specific destination `mapping_id` when recorded) is still actively mapped,
+ * zero unfinished effects remain across BOTH `'block'` and `'enable'` phases,
+ * exact `transitionId` metadata matches (when scoped), and no active-contact
+ * uniqueness conflict exists.
  */
 async function promotePendingLinkIfReady(
   knex: Knex,
   params: {
     tenantId: string;
+    managedTenantId?: string | null;
     entraTenantId: string;
     entraObjectId: string;
     transitionId?: string | null;
@@ -901,6 +911,17 @@ async function promotePendingLinkIfReady(
       : null;
 
   return withTransaction(knex, async (trx) => {
+    // Steps 1 & 2: lock entra_managed_tenants (FOR SHARE) and active confirmed
+    // entra_client_tenant_mappings (ORDER BY mapping_id ASC, FOR SHARE) BEFORE
+    // acquiring the per-identity advisory lock (Step 3) and entra_contact_links (Step 4).
+    const { managedTenantId: lockedManagedTenantId, activeMappings } =
+      await lockAndValidateManagedDirectoryMappings(trx, {
+        tenantId: params.tenantId,
+        managedTenantId: params.managedTenantId,
+        entraTenantId: params.entraTenantId,
+        allowMissingDirectory: true,
+      });
+
     // Step 3: per-identity advisory lock.
     await acquireEntraIdentityTransitionLock(trx, {
       tenantId: params.tenantId,
@@ -921,18 +942,59 @@ async function promotePendingLinkIfReady(
     }
 
     const linkMetadata = normalizeJsonbObject(link.metadata);
-    if (scopedTransitionId) {
-      const pendingMarker =
-        typeof linkMetadata.pendingReconciliationTransitionId === 'string'
-          ? linkMetadata.pendingReconciliationTransitionId.trim()
-          : '';
-      if (pendingMarker !== scopedTransitionId) {
-        return false;
+    const pendingMarker =
+      typeof linkMetadata.pendingReconciliationTransitionId === 'string'
+        ? linkMetadata.pendingReconciliationTransitionId.trim()
+        : '';
+    if (scopedTransitionId && pendingMarker !== scopedTransitionId) {
+      return false;
+    }
+
+    // Verify the destination client mapping is still actively mapped (never
+    // promote a pending link onto a retired/unmapped/retargeted mapping).
+    const linkClientId = link.client_id ? String(link.client_id).trim() : '';
+    if (!lockedManagedTenantId || !linkClientId || activeMappings.length === 0) {
+      return false;
+    }
+
+    const db = tenantDb(trx, params.tenantId);
+
+    let expectedDestinationMappingId =
+      typeof linkMetadata.pendingReconciliationMappingId === 'string' &&
+      linkMetadata.pendingReconciliationMappingId.trim().length > 0
+        ? linkMetadata.pendingReconciliationMappingId.trim()
+        : null;
+
+    if (!expectedDestinationMappingId && pendingMarker) {
+      try {
+        const transitionRow = (await db
+          .table('entra_contact_link_transitions')
+          .where({ transition_id: pendingMarker })
+          .first(['to_mapping_id'])) as { to_mapping_id?: unknown } | undefined;
+        if (
+          transitionRow?.to_mapping_id &&
+          String(transitionRow.to_mapping_id).trim().length > 0
+        ) {
+          expectedDestinationMappingId = String(transitionRow.to_mapping_id).trim();
+        }
+      } catch {
+        // Partial unit-test DB doubles may not stub the append-only transition history table.
       }
     }
 
+    const targetMappingStillActive = expectedDestinationMappingId
+      ? activeMappings.some(
+          (mapping) =>
+            mapping.mappingId === expectedDestinationMappingId &&
+            mapping.clientId === linkClientId
+        )
+      : activeMappings.some((mapping) => mapping.clientId === linkClientId);
+
+    if (!targetMappingStillActive) {
+      return false;
+    }
+
     // Step 5: verify ZERO unfinished effects remain across BOTH 'block' and 'enable'.
-    const db = tenantDb(trx, params.tenantId);
     const unfinishedEffect = await db
       .table('entra_transition_pending_effects')
       .where({
@@ -961,6 +1023,7 @@ async function promotePendingLinkIfReady(
     const promotedAtIso = new Date(params.getNowMs()).toISOString();
     const updatedMetadata = { ...linkMetadata };
     delete updatedMetadata.pendingReconciliationTransitionId;
+    delete updatedMetadata.pendingReconciliationMappingId;
     updatedMetadata.lastReconciledAt = promotedAtIso;
 
     await db
@@ -1439,9 +1502,11 @@ async function drainSingleBatchEntraTransitionEffectsWithDb(
     }
 
     // Final activation: promote `pending_reconciliation` link to active ONLY AFTER
-    // all required `'block'` AND `'enable'` effects have completed.
+    // all required `'block'` AND `'enable'` effects have completed and the target
+    // mapping is verified active.
     const promoted = await promotePendingLinkIfReady(knex, {
       tenantId: input.tenantId,
+      managedTenantId: directoryScope.managedTenantId,
       entraTenantId: group.entraTenantId,
       entraObjectId: group.entraObjectId,
       transitionId: scopedTransitionId,

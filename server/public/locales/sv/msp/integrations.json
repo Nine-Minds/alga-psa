@@ -1539,7 +1539,8 @@
           "modeDisabled": "Inaktiverad",
           "modeInherit": "Ärv MSP-organisationens standardinställning",
           "modeWorkflowManaged": "Hanteras av arbetsflöde",
-          "noGroupSelected": "Ingen grupp vald"
+          "noGroupSelected": "Ingen grupp vald",
+          "selectedGroupUnresolved": "Sparad säkerhetsgrupp"
         },
         "reasons": {
           "exactDomain": "Exakt domän",
@@ -1553,7 +1554,8 @@
           "skipped": "Överhoppad",
           "unmatched": "Utan matchning"
         },
-        "title": "Förhandsgranskning av klientorganisationsmappningar"
+        "title": "Förhandsgranskning av klientorganisationsmappningar",
+        "unnamedDirectory": "Namnlös katalog"
       },
       "userImportFilter": {
         "title": "Importfilter",
@@ -1599,7 +1601,134 @@
         "description": "Integrationen med Microsoft Entra är tillgänglig i AlgaPSA Pro.",
         "notice": "Identitetsintegrationen med Microsoft Entra är en Pro-funktion."
       },
-      "loading": "Läser in integrationen med Microsoft Entra…"
+      "loading": "Läser in integrationen med Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Hantera kunder för {{directory}}",
+        "clientCountBadge": "{{count}} kunder",
+        "clientRowHeading": "Kund {{number}}",
+        "multiClientRuleHint": "När mer än en kund delar denna katalog måste varje kundrad ange minst en positiv väljare (säkerhets- eller Microsoft 365-grupp, e-postdomän eller UPN-suffix). Företagsnamn och avdelningar begränsar valfritt dessa träffar.",
+        "previewStaleNotice": "Reglerna ändrades sedan senaste förhandsgranskningen. Kör förhandsgranskningen igen för uppdaterade resultat.",
+        "unnamedDirectory": "Namnlös katalog",
+        "unnamedContact": "Namnlös kontakt",
+        "unnamedGroup": "Namnlös grupp",
+        "inactiveLabel": "inaktiv",
+        "pendingBadge": "Väntande avstämning",
+        "moreContacts": "+{{count}} fler kontakter",
+        "badges": {
+          "saved": "Sparad",
+          "draft": "Utkast",
+          "selectorRequired": "Positiv väljare krävs"
+        },
+        "actions": {
+          "manageClients": "Hantera kunder",
+          "manageClientsCount": "Hantera kunder ({{count}})",
+          "addClient": "Lägg till kund",
+          "add": "Lägg till",
+          "removeDraft": "Ta bort",
+          "unmapClient": "Koppla från",
+          "removeValue": "Ta bort {{value}}",
+          "previewChanges": "Förhandsgranska ändringar",
+          "previewing": "Förhandsgranskar...",
+          "saveDirectoryMappings": "Spara katalogmappningar",
+          "saving": "Sparar...",
+          "reloadLatest": "Ladda om senaste",
+          "remap": "Mappa om"
+        },
+        "sections": {
+          "positiveSelectors": "Positiva väljare (matcha någon)",
+          "narrowingSelectors": "Valfri begränsning (måste också matcha)",
+          "portalPolicy": "Policy för kundportal"
+        },
+        "fields": {
+          "groupsLabel": "Säkerhets- och Microsoft 365-grupper",
+          "groupsPlaceholder": "Lägg till kataloggrupp...",
+          "emailDomainsLabel": "E-postdomäner",
+          "emailDomainsHint": "Matchar domändelen i e-post- eller proxyadresser (hel domän, t.ex. contoso.com).",
+          "upnSuffixesLabel": "UPN-suffix",
+          "upnSuffixesHint": "Matchar domändelen i userPrincipalName (hålls åtskild från e-postdomäner).",
+          "companyNamesLabel": "Företagsnamn (valfri begränsning)",
+          "departmentsLabel": "Avdelningar (valfri begränsning)",
+          "companyNamesPlaceholder": "t.ex. Contoso",
+          "departmentsPlaceholder": "t.ex. Ekonomi"
+        },
+        "groupKinds": {
+          "security": "Säkerhet",
+          "microsoft365": "Microsoft 365-grupp",
+          "securityMicrosoft365": "Säkerhet och Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Exkluderade kontakter",
+          "inherit": "Ärv katalogstandard",
+          "deactivate": "Inaktivera exkluderade kontakter",
+          "keepActive": "Behåll exkluderade kontakter aktiva"
+        },
+        "portal": {
+          "membershipModeLabel": "Omfattning för gruppmedlemskap",
+          "membershipTransitive": "Transitivt (inkludera kapslade grupper)",
+          "membershipDirect": "Endast direkta medlemmar",
+          "workflowTargetLabel": "Arbetsflödesmål",
+          "workflowTargetPlaceholder": "Arbetsflödes-id eller målnyckel"
+        },
+        "ruleSummary": {
+          "groupOne": "1 grupp",
+          "groupMany": "{{count}} grupper",
+          "emailDomains": "E-post: {{values}}",
+          "upnSuffixes": "UPN-suffix: {{values}}",
+          "companyNames": "Företag: {{values}}",
+          "departments": "Avdelning: {{values}}"
+        },
+        "feedback": {
+          "saved": "Kundmappningar för delad katalog sparade.",
+          "unmapped": "Kundmappning frånkopplad.",
+          "remapped": "Mappade om {{client}}."
+        },
+        "errors": {
+          "atLeastOneClient": "Lägg till minst en kund innan du fortsätter.",
+          "missingClient": "Välj en kund för varje rad innan du fortsätter.",
+          "duplicateClient": "{{client}} är redan mappad i en annan rad i denna katalog.",
+          "missingPositiveSelector": "{{client}} kräver minst en säkerhets-/Microsoft 365-grupp, e-postdomän eller ett UPN-suffix.",
+          "pendingReconciliation": "En eller flera länkade kontakter slutför fortfarande avstämningen. Vänta tills avstämningen är klar och försök igen."
+        },
+        "reconciliation": {
+          "transferTitle": "Överför länkar till målkund",
+          "transferDescription": "Flytta Entra-länkar och utvärdera kontakter och kundportalåtkomst under målkunden på nytt.",
+          "deactivateTitle": "Inaktivera länkar och kontakter",
+          "deactivateDescription": "Inaktivera berörda Entra-länkar och kontakter och återkalla kundportalsessioner och samhanterade licenser.",
+          "retainTitle": "Behåll kontakter och frigör länkar",
+          "retainDescription": "Behåll befintliga kontakter aktiva som ohanterade poster och frigör deras Entra-länkar."
+        },
+        "unmap": {
+          "title": "Koppla från {{client}}",
+          "inspecting": "Kontrollerar länkade kontakter...",
+          "inspectFailed": "Kunde inte kontrollera berörda kontakter för denna mappning.",
+          "noAffectedLinks": "Inga aktiva Entra-länkade kontakter hör till denna kundmappning.",
+          "affectedCount": "{{count}} Entra-länkade kontakter påverkas.",
+          "chooseStrategy": "Välj hur länkade kontakter ska hanteras",
+          "siblingNotice": "Övriga kundmappningar i denna katalog och deras partitionsregler förblir orörda och inget utträde ur källkatalogen antas.",
+          "confirm": "Koppla från kund",
+          "confirming": "Kopplar från..."
+        },
+        "remap": {
+          "title": "Mappa om {{client}}",
+          "inspecting": "Kontrollerar länkade kontakter...",
+          "inspectFailed": "Kunde inte kontrollera berörda kontakter för denna mappning.",
+          "targetClientLabel": "Målkund",
+          "noAffectedLinks": "Inga aktiva Entra-länkade kontakter behöver avstämning för denna ommappning.",
+          "affectedCount": "{{count}} Entra-länkade kontakter påverkas.",
+          "chooseStrategy": "Välj hur länkade kontakter ska stämmas av",
+          "siblingNotice": "Övriga kundmappningar i denna katalog och deras partitionsregler förblir orörda.",
+          "confirm": "Mappa om kund",
+          "confirming": "Mappar om...",
+          "failed": "Kunde inte mappa om kundmappningen.",
+          "ambiguousTitle": "Överföring blockerad av {{count}} tvetydiga målkontakter",
+          "ambiguousHint": "Åtgärda dubbla målkontakter eller välj inaktivera eller behåll i stället.",
+          "ambiguousCandidates": "Matchande målkontakter: {{candidates}}",
+          "errors": {
+            "sameClient": "Välj en annan målkund.",
+            "alreadyMappedSibling": "Denna kund är redan mappad till denna katalog."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

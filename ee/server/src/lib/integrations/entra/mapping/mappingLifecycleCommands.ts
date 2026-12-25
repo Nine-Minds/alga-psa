@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -12,8 +13,15 @@ import {
   normalizeEntraMappingPartitionCriteria,
   toNullableBooleanValue,
 } from '../entraRowMappers';
+import { normalizeEntraId } from '../ownership/criteria';
 import { normalizeSnapshotId } from '../snapshot/helpers';
 import { clearExcludedContactRetainedDiscrepanciesBatchWithDb } from '../reconciliationQueueService';
+import {
+  normalizeWorkspaceProvisioningMode,
+  resolveEffectiveDefaultRoleName,
+  resolveMappingClientPortalPolicy,
+  type ResolvedMappingClientPortalPolicy,
+} from '../sync/clientPortalEntitlementResolution';
 import { applyEntraMappingRetirementLinkExclusionInTrx } from '../sync/contactLifecycleTransitions';
 import {
   executeEntraContactTransferWithDb,
@@ -22,8 +30,17 @@ import {
   type EntraContactTransferAppliedResult,
 } from '../sync/contactTransferCommand';
 import { lockEntraIdentitiesAdvisoryInTrx } from '../sync/identityLock';
+import {
+  ENTRA_PENDING_RECONCILIATION_LINK_STATUS,
+  assertNotPendingReconciliation,
+} from '../sync/transitionCommitGuards';
+import {
+  drainAllPendingEntraTransitionEffectsWithDb,
+  type EntraTransitionEffectRegistry,
+} from '../sync/transitionEffectsLedger';
 import type { EntraSyncUser } from '../sync/types';
 import type {
+  EntraEntitlementMembershipMode,
   EntraPortalProvisioningMode,
   ValidateEntraDirectoryGroupsInput,
 } from './confirmMappingsService';
@@ -74,6 +91,9 @@ export interface UnmapEntraMappingParams {
   managedTenantId?: string | null;
   expectedRevision?: number | null;
   linkReconciliation?: EntraUnmapLinkReconciliation | null;
+  allowSharedDirectoryWrites?: boolean;
+  effectRegistry?: EntraTransitionEffectRegistry;
+  skipEffectDrain?: boolean;
 }
 
 export interface UnmapEntraMappingResult {
@@ -95,6 +115,15 @@ export interface UnmapEntraMappingResult {
   };
 }
 
+export interface ResolveDestinationPortalEntitlementInput {
+  tenant: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  entitlementGroupId: string;
+  membershipMode: 'direct' | 'transitive';
+  entraObjectIds: string[];
+}
+
 export interface RemapEntraMappingParams {
   tenant: string;
   userId: string;
@@ -106,13 +135,18 @@ export interface RemapEntraMappingParams {
   deactivateExcludedContacts?: boolean | null;
   clientPortalEntraProvisioningMode?: EntraPortalProvisioningMode;
   clientPortalEntitlementGroupId?: string | null;
-  clientPortalEntitlementMembershipMode?: 'transitive';
+  clientPortalEntitlementMembershipMode?: EntraEntitlementMembershipMode;
   clientPortalDefaultRoleName?: string | null;
   clientPortalWorkflowTarget?: string | null;
   clientPortalWorkflowConfig?: Record<string, unknown> | null;
   linkReconciliation?: EntraRemapLinkReconciliation | null;
   allowSharedDirectoryWrites?: boolean;
   validateDirectoryGroups?: (input: ValidateEntraDirectoryGroupsInput) => Promise<void>;
+  resolveDestinationPortalEntitlement?: (
+    input: ResolveDestinationPortalEntitlementInput
+  ) => Promise<ReadonlyMap<string, boolean> | ReadonlySet<string>>;
+  effectRegistry?: EntraTransitionEffectRegistry;
+  skipEffectDrain?: boolean;
 }
 
 export interface RemapEntraMappingResult {
@@ -171,6 +205,7 @@ interface ActiveContactLinkDbRow {
   client_id: string;
   entra_tenant_id: string;
   entra_object_id: string;
+  is_active?: boolean;
   link_status: string;
   metadata?: unknown;
 }
@@ -318,9 +353,24 @@ function normalizeProvisioningModeInput(
   );
 }
 
-function validateEntitlementMembershipModeInput(value: unknown): void {
-  if (value === undefined || value === 'transitive') {
-    return;
+function normalizeEntitlementMembershipMode(
+  value: unknown,
+  fallback: EntraEntitlementMembershipMode = 'transitive'
+): EntraEntitlementMembershipMode {
+  if (value === 'direct' || value === 'transitive') {
+    return value;
+  }
+  return fallback;
+}
+
+function validateEntitlementMembershipModeInput(
+  value: unknown
+): EntraEntitlementMembershipMode | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === 'direct' || value === 'transitive') {
+    return value;
   }
   throw new EntraMappingValidationError(
     `Unsupported clientPortalEntitlementMembershipMode "${String(value)}".`,
@@ -362,6 +412,7 @@ function resolveCarriedForwardPortalFields(
   overrides: {
     clientPortalEntraProvisioningMode: EntraPortalProvisioningMode | undefined;
     clientPortalEntitlementGroupId: string | null | undefined;
+    clientPortalEntitlementMembershipMode: EntraEntitlementMembershipMode | undefined;
     clientPortalDefaultRoleName: string | null | undefined;
     clientPortalWorkflowTarget: string | null | undefined;
     clientPortalWorkflowConfig: Record<string, unknown> | null | undefined;
@@ -383,7 +434,13 @@ function resolveCarriedForwardPortalFields(
         : null
       : overrides.clientPortalEntitlementGroupId;
 
-  const clientPortalEntitlementMembershipMode = 'transitive' as const;
+  const existingMembershipMode = normalizeEntitlementMembershipMode(
+    source.client_portal_entitlement_membership_mode
+  );
+  const clientPortalEntitlementMembershipMode =
+    overrides.clientPortalEntitlementMembershipMode === undefined
+      ? existingMembershipMode
+      : normalizeEntitlementMembershipMode(overrides.clientPortalEntitlementMembershipMode);
 
   const clientPortalDefaultRoleName =
     overrides.clientPortalDefaultRoleName === undefined
@@ -480,20 +537,88 @@ function hydrateSyncUserFromLinkAndContact(
   };
 }
 
+async function loadTenantSsoPortalDefaults(
+  conn: Knex | Knex.Transaction,
+  tenant: string
+): Promise<{
+  defaultProvisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
+  defaultRoleName: string;
+}> {
+  try {
+    const row = (await tenantDb(conn, tenant)
+      .table('tenant_settings')
+      .first(['settings'])) as { settings?: unknown } | undefined;
+    const settingsObj = parseMetadataObject(row?.settings);
+    const ssoObj = parseMetadataObject(settingsObj.sso);
+    return {
+      defaultProvisioningMode: normalizeWorkspaceProvisioningMode(
+        ssoObj.clientPortalEntraProvisioningMode
+      ),
+      defaultRoleName: resolveEffectiveDefaultRoleName(null, ssoObj.clientPortalDefaultRoleName),
+    };
+  } catch {
+    return {
+      defaultProvisioningMode: 'disabled',
+      defaultRoleName: 'User',
+    };
+  }
+}
+
+function resolvePortalPolicyForMappingRow(
+  row: Pick<
+    ActiveMappingDbRow,
+    | 'client_portal_entra_provisioning_mode'
+    | 'client_portal_entitlement_group_id'
+    | 'client_portal_entitlement_membership_mode'
+    | 'client_portal_default_role_name'
+    | 'client_portal_workflow_target'
+    | 'client_portal_workflow_config'
+  >,
+  ssoDefaults: {
+    defaultProvisioningMode: 'disabled' | 'built_in' | 'workflow_managed';
+    defaultRoleName: string;
+  }
+): ResolvedMappingClientPortalPolicy {
+  return resolveMappingClientPortalPolicy(
+    {
+      provisioningModeOverride: row.client_portal_entra_provisioning_mode,
+      entitlementGroupId: row.client_portal_entitlement_group_id,
+      entitlementMembershipMode: row.client_portal_entitlement_membership_mode,
+      defaultRoleNameOverride: row.client_portal_default_role_name,
+      workflowTarget: row.client_portal_workflow_target,
+      workflowConfig: row.client_portal_workflow_config,
+    },
+    ssoDefaults
+  );
+}
+
+function applyActiveOrPendingReconciliationLinkFilter(query: Knex.QueryBuilder): void {
+  if (typeof query.andWhere === 'function') {
+    query.andWhere((qb) => {
+      qb.where('is_active', true).orWhere(
+        'link_status',
+        ENTRA_PENDING_RECONCILIATION_LINK_STATUS
+      );
+    });
+  } else if (typeof query.where === 'function') {
+    query.where({ is_active: true });
+  }
+}
+
 async function loadActiveLinkIdentitiesUnlocked(
-  trx: Knex.Transaction,
+  conn: Knex | Knex.Transaction,
   params: {
     tenant: string;
     entraTenantId: string;
     clientId: string;
   }
 ): Promise<Array<{ entraTenantId: string; entraObjectId: string }>> {
-  const db = tenantDb(trx, params.tenant);
+  const db = tenantDb(conn, params.tenant);
   const linkQuery = db.table('entra_contact_links').where({
     entra_tenant_id: params.entraTenantId,
     client_id: params.clientId,
-    is_active: true,
   });
+  applyActiveOrPendingReconciliationLinkFilter(linkQuery);
   if (typeof linkQuery.orderBy === 'function') {
     linkQuery.orderBy('entra_object_id', 'asc').orderBy('link_id', 'asc');
   }
@@ -524,15 +649,14 @@ async function loadActiveLinksAndContacts(
   affectedLinks: EntraMappingAffectedLink[];
 }> {
   const db = tenantDb(conn, params.tenant);
-  const linkQuery = db
-    .table('entra_contact_links')
-    .where({
-      entra_tenant_id: params.entraTenantId,
-      client_id: params.clientId,
-      is_active: true,
-    })
-    .orderBy('entra_object_id', 'asc')
-    .orderBy('link_id', 'asc');
+  const linkQuery = db.table('entra_contact_links').where({
+    entra_tenant_id: params.entraTenantId,
+    client_id: params.clientId,
+  });
+  applyActiveOrPendingReconciliationLinkFilter(linkQuery);
+  if (typeof linkQuery.orderBy === 'function') {
+    linkQuery.orderBy('entra_object_id', 'asc').orderBy('link_id', 'asc');
+  }
 
   const lockedLinkQuery =
     params.lockForUpdate && typeof linkQuery.forUpdate === 'function'
@@ -545,6 +669,7 @@ async function loadActiveLinksAndContacts(
     'client_id',
     'entra_tenant_id',
     'entra_object_id',
+    'is_active',
     'link_status',
     'metadata',
   ])) as ActiveContactLinkDbRow[];
@@ -786,8 +911,13 @@ export async function unmapEntraMappingWithDb(
     : null;
   const expectedRevision = normalizeExpectedRevisionInput(params.expectedRevision);
   const linkReconciliation = normalizeUnmapLinkReconciliationInput(params.linkReconciliation);
+  const allowSharedDirectoryWrites =
+    params.allowSharedDirectoryWrites ?? isEntraSharedDirectoryWritesEnabled();
+  const isCallerOwnedTransaction = Boolean((knex as Knex.Transaction)?.isTransaction);
 
-  return runAtomic(knex, async (trx) => {
+  const transitionsWithPendingEffects = new Set<string>();
+
+  const result = await runAtomic(knex, async (trx) => {
     const db = tenantDb(trx, params.tenant);
     const now = trx.fn.now();
 
@@ -854,6 +984,12 @@ export async function unmapEntraMappingWithDb(
       'client_id',
       'mapping_state',
       'revision',
+      'client_portal_entra_provisioning_mode',
+      'client_portal_entitlement_group_id',
+      'client_portal_entitlement_membership_mode',
+      'client_portal_default_role_name',
+      'client_portal_workflow_target',
+      'client_portal_workflow_config',
     ])) as ActiveMappingDbRow[];
 
     const sourceMapping = existingActiveRows.find(
@@ -874,6 +1010,12 @@ export async function unmapEntraMappingWithDb(
       (row) => row.client_id && row.mapping_state === 'mapped'
     );
     const isSharedDirectory = activeMappedRows.length > 1;
+    if (isSharedDirectory && !allowSharedDirectoryWrites) {
+      throw new EntraMappingValidationError(
+        'Shared multi-client Entra directory mappings are not enabled.',
+        'SHARED_DIRECTORY_WRITES_DISABLED'
+      );
+    }
     const currentRevision = normalizeRowRevision(sourceMapping.revision);
 
     if (expectedRevision !== undefined && expectedRevision !== null) {
@@ -889,7 +1031,7 @@ export async function unmapEntraMappingWithDb(
       );
     }
 
-    // 3. Discover active link identities unlocked, acquire per-identity advisory locks
+    // 3. Discover active/pending link identities unlocked, acquire per-identity advisory locks
     //    in deterministic sorted key order (stage 3), then lock entra_contact_links (stage 4).
     const activeLinkIdentities = await loadActiveLinkIdentitiesUnlocked(trx, {
       tenant: params.tenant,
@@ -907,12 +1049,29 @@ export async function unmapEntraMappingWithDb(
       );
     }
 
-    const { linkRows, affectedLinks } = await loadActiveLinksAndContacts(trx, {
+    const { linkRows, contactById, affectedLinks } = await loadActiveLinksAndContacts(trx, {
       tenant: params.tenant,
       entraTenantId: managedTenant.entra_tenant_id,
       clientId: sourceClientId,
       lockForUpdate: true,
     });
+
+    // Reject unmap whenever any locked identity is mid-reconciliation.
+    for (const linkRow of linkRows) {
+      await assertNotPendingReconciliation(trx, {
+        tenantId: params.tenant,
+        entraTenantId: managedTenant.entra_tenant_id,
+        entraObjectId: String(linkRow.entra_object_id),
+        existingLink: {
+          link_id: String(linkRow.link_id),
+          client_id: String(linkRow.client_id),
+          contact_name_id: String(linkRow.contact_name_id),
+          is_active: linkRow.is_active !== false,
+          link_status: String(linkRow.link_status || 'active'),
+          metadata: linkRow.metadata,
+        },
+      });
+    }
 
     if (affectedLinks.length > 0 && !linkReconciliation) {
       throw new EntraMappingReconciliationRequiredError({
@@ -932,8 +1091,18 @@ export async function unmapEntraMappingWithDb(
     const deactivatedLinkObjectIds: string[] = [];
     const deactivateContact = linkReconciliation === 'deactivate_links_and_contacts';
 
+    const sourcePortalPolicy =
+      deactivateContact && linkRows.length > 0
+        ? resolvePortalPolicyForMappingRow(
+            sourceMapping,
+            await loadTenantSsoPortalDefaults(trx, params.tenant)
+          )
+        : null;
+
     if (linkRows.length > 0 && linkReconciliation) {
       for (const linkRow of linkRows) {
+        const contact = contactById.get(String(linkRow.contact_name_id));
+        const hydratedUser = hydrateSyncUserFromLinkAndContact(linkRow, contact);
         const outcome = await applyEntraMappingRetirementLinkExclusionInTrx(trx, {
           tenantId: params.tenant,
           managedTenantId: targetManagedTenantId,
@@ -945,6 +1114,9 @@ export async function unmapEntraMappingWithDb(
           entraObjectId: String(linkRow.entra_object_id),
           reason: 'mapping_unmapped',
           deactivateContact,
+          user: hydratedUser,
+          sourcePortalPolicy,
+          effectRegistry: params.effectRegistry,
           skipQueueDiscrepancyCleanup: true,
         });
         if (outcome.linkDeactivated) {
@@ -961,6 +1133,9 @@ export async function unmapEntraMappingWithDb(
         }
         if (outcome.transitionId) {
           transitionIds.push(outcome.transitionId);
+          if (outcome.pendingEffectIds.length > 0) {
+            transitionsWithPendingEffects.add(outcome.transitionId);
+          }
         }
       }
     }
@@ -1047,7 +1222,7 @@ export async function unmapEntraMappingWithDb(
       managedTenantId: targetManagedTenantId,
       entraTenantId: managedTenant.entra_tenant_id,
       clientId: sourceClientId,
-      status: 'unmapped',
+      status: 'unmapped' as const,
       remainingActiveMappingCount: remainingMappedCount,
       unassignedMappingId,
       linkReconciliation: linkReconciliation ?? null,
@@ -1061,6 +1236,35 @@ export async function unmapEntraMappingWithDb(
       },
     };
   });
+
+  if (
+    !isCallerOwnedTransaction &&
+    !params.skipEffectDrain &&
+    transitionsWithPendingEffects.size > 0
+  ) {
+    for (const transitionId of transitionsWithPendingEffects) {
+      try {
+        await drainAllPendingEntraTransitionEffectsWithDb(knex as Knex, {
+          tenantId: params.tenant,
+          managedTenantId: result.managedTenantId,
+          entraTenantId: result.entraTenantId,
+          transitionId,
+          registry: params.effectRegistry,
+          ignoreBackoff: true,
+        });
+      } catch (drainError: unknown) {
+        logger.warn('Post-commit Entra transition effect drain failed after mapping unmap', {
+          tenantId: params.tenant,
+          managedTenantId: result.managedTenantId,
+          mappingId: result.mappingId,
+          transitionId,
+          error: drainError instanceof Error ? drainError.message : String(drainError),
+        });
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function unmapEntraMapping(
@@ -1106,7 +1310,9 @@ export async function remapEntraMappingWithDb(
   const deactivateExcludedContactsOverride = normalizeDeactivateExcludedContactsInput(
     params.deactivateExcludedContacts
   );
-  validateEntitlementMembershipModeInput(params.clientPortalEntitlementMembershipMode);
+  const entitlementMembershipModeOverride = validateEntitlementMembershipModeInput(
+    params.clientPortalEntitlementMembershipMode
+  );
   const provisioningModeOverride = normalizeProvisioningModeInput(
     params.clientPortalEntraProvisioningMode
   );
@@ -1132,10 +1338,23 @@ export async function remapEntraMappingWithDb(
   const linkReconciliation = normalizeRemapLinkReconciliationInput(params.linkReconciliation);
   const allowSharedDirectoryWrites =
     params.allowSharedDirectoryWrites ?? isEntraSharedDirectoryWritesEnabled();
+  const isCallerOwnedTransaction = Boolean((knex as Knex.Transaction)?.isTransaction);
 
-  // External directory group validation runs OUTSIDE the write transaction so
-  // network calls to Graph/CIPP never hold database locks.
-  if (params.validateDirectoryGroups) {
+  // External directory group validation & destination portal entitlement resolution
+  // run strictly OUTSIDE the write transaction so network calls to Graph/CIPP never
+  // hold database locks.
+  let preResolvedEntitlement: {
+    groupId: string;
+    membershipMode: 'direct' | 'transitive';
+    membershipByNormalizedObjectId: Map<string, boolean>;
+  } | null = null;
+
+  const needsExternalPreflight =
+    Boolean(params.validateDirectoryGroups) ||
+    (linkReconciliation === 'transfer_to_target' &&
+      Boolean(params.resolveDestinationPortalEntitlement));
+
+  if (needsExternalPreflight) {
     const readDb = tenantDb(knex, params.tenant);
     const previewQuery = readDb
       .table('entra_client_tenant_mappings as m')
@@ -1150,7 +1369,12 @@ export async function remapEntraMappingWithDb(
         managed_tenant_id: 'm.managed_tenant_id',
         client_id: 'm.client_id',
         partition_criteria: 'm.partition_criteria',
+        client_portal_entra_provisioning_mode: 'm.client_portal_entra_provisioning_mode',
         client_portal_entitlement_group_id: 'm.client_portal_entitlement_group_id',
+        client_portal_entitlement_membership_mode: 'm.client_portal_entitlement_membership_mode',
+        client_portal_default_role_name: 'm.client_portal_default_role_name',
+        client_portal_workflow_target: 'm.client_portal_workflow_target',
+        client_portal_workflow_config: 'm.client_portal_workflow_config',
         entra_tenant_id: 't.entra_tenant_id',
       });
     if (requestedManagedTenantId) {
@@ -1164,14 +1388,7 @@ export async function remapEntraMappingWithDb(
     );
 
     const previewRow = (await previewQuery.first()) as
-      | {
-          mapping_id: string;
-          managed_tenant_id: string;
-          client_id: string | null;
-          partition_criteria: unknown;
-          client_portal_entitlement_group_id: string | null;
-          entra_tenant_id: string;
-        }
+      | (ActiveMappingDbRow & { entra_tenant_id: string })
       | undefined;
 
     if (!previewRow?.mapping_id) {
@@ -1188,34 +1405,117 @@ export async function remapEntraMappingWithDb(
       );
     }
 
-    const effectiveCriteria =
-      partitionCriteriaOverride !== undefined
-        ? partitionCriteriaOverride
-        : decodeEntraMappingPartitionCriteria(previewRow.partition_criteria);
-    const effectiveEntitlementGroupId =
-      entitlementGroupIdOverride !== undefined
-        ? entitlementGroupIdOverride
-        : previewRow.client_portal_entitlement_group_id
-          ? String(previewRow.client_portal_entitlement_group_id)
-          : null;
-
-    const uniquePartitionGroups = dedupeGroupIds(effectiveCriteria?.groupIds ?? []);
-    const uniqueEntitlementGroups = dedupeGroupIds(
-      effectiveEntitlementGroupId ? [effectiveEntitlementGroupId] : []
+    const previewPortalFields = resolveCarriedForwardPortalFields(
+      {
+        clientPortalEntraProvisioningMode: provisioningModeOverride,
+        clientPortalEntitlementGroupId: entitlementGroupIdOverride,
+        clientPortalEntitlementMembershipMode: entitlementMembershipModeOverride,
+        clientPortalDefaultRoleName: defaultRoleNameOverride,
+        clientPortalWorkflowTarget: workflowTargetOverride,
+        clientPortalWorkflowConfig: workflowConfigOverride,
+      },
+      previewRow
     );
 
-    if (uniquePartitionGroups.length > 0 || uniqueEntitlementGroups.length > 0) {
-      await params.validateDirectoryGroups({
-        tenant: params.tenant,
-        managedTenantId: String(previewRow.managed_tenant_id),
-        entraTenantId: String(previewRow.entra_tenant_id),
-        partitionGroupIds: uniquePartitionGroups,
-        entitlementGroupIds: uniqueEntitlementGroups,
-      });
+    if (params.validateDirectoryGroups) {
+      const effectiveCriteria =
+        partitionCriteriaOverride !== undefined
+          ? partitionCriteriaOverride
+          : decodeEntraMappingPartitionCriteria(previewRow.partition_criteria);
+
+      const uniquePartitionGroups = dedupeGroupIds(effectiveCriteria?.groupIds ?? []);
+      const uniqueEntitlementGroups = dedupeGroupIds(
+        previewPortalFields.clientPortalEntitlementGroupId
+          ? [previewPortalFields.clientPortalEntitlementGroupId]
+          : []
+      );
+
+      if (uniquePartitionGroups.length > 0 || uniqueEntitlementGroups.length > 0) {
+        await params.validateDirectoryGroups({
+          tenant: params.tenant,
+          managedTenantId: String(previewRow.managed_tenant_id),
+          entraTenantId: String(previewRow.entra_tenant_id),
+          partitionGroupIds: uniquePartitionGroups,
+          entitlementGroupIds: uniqueEntitlementGroups,
+        });
+      }
+    }
+
+    if (
+      linkReconciliation === 'transfer_to_target' &&
+      params.resolveDestinationPortalEntitlement &&
+      previewRow.client_id
+    ) {
+      const ssoDefaults = await loadTenantSsoPortalDefaults(knex, params.tenant);
+      const previewDestinationPolicy = resolveMappingClientPortalPolicy(
+        {
+          provisioningModeOverride: previewPortalFields.clientPortalEntraProvisioningMode,
+          entitlementGroupId: previewPortalFields.clientPortalEntitlementGroupId,
+          entitlementMembershipMode: previewPortalFields.clientPortalEntitlementMembershipMode,
+          defaultRoleNameOverride: previewPortalFields.clientPortalDefaultRoleName,
+          workflowTarget: previewPortalFields.clientPortalWorkflowTarget,
+          workflowConfig: previewPortalFields.clientPortalWorkflowConfig,
+        },
+        ssoDefaults
+      );
+
+      if (
+        previewDestinationPolicy.provisioningMode !== 'disabled' &&
+        previewDestinationPolicy.entitlementGroupId
+      ) {
+        const candidateIdentities = await loadActiveLinkIdentitiesUnlocked(knex, {
+          tenant: params.tenant,
+          entraTenantId: String(previewRow.entra_tenant_id),
+          clientId: String(previewRow.client_id),
+        });
+        const entraObjectIds = Array.from(
+          new Set(candidateIdentities.map((identity) => identity.entraObjectId))
+        );
+        if (entraObjectIds.length > 0) {
+          const resolved = await params.resolveDestinationPortalEntitlement({
+            tenant: params.tenant,
+            managedTenantId: String(previewRow.managed_tenant_id),
+            entraTenantId: String(previewRow.entra_tenant_id),
+            entitlementGroupId: previewDestinationPolicy.entitlementGroupId,
+            membershipMode: previewDestinationPolicy.entitlementMembershipMode,
+            entraObjectIds,
+          });
+          const membershipMap = new Map<string, boolean>();
+          if (resolved instanceof Set) {
+            const normalizedMembers = new Set<string>();
+            for (const memberId of resolved) {
+              const key = normalizeEntraId(memberId) ?? memberId.trim().toLowerCase();
+              if (key) {
+                normalizedMembers.add(key);
+              }
+            }
+            for (const objId of entraObjectIds) {
+              const key = normalizeEntraId(objId) ?? objId.trim().toLowerCase();
+              if (key) {
+                membershipMap.set(key, normalizedMembers.has(key));
+              }
+            }
+          } else {
+            for (const [objId, isMember] of resolved.entries()) {
+              const key = normalizeEntraId(objId) ?? objId.trim().toLowerCase();
+              if (key) {
+                membershipMap.set(key, Boolean(isMember));
+              }
+            }
+          }
+          preResolvedEntitlement = {
+            groupId: previewDestinationPolicy.entitlementGroupId,
+            membershipMode: previewDestinationPolicy.entitlementMembershipMode,
+            membershipByNormalizedObjectId: membershipMap,
+          };
+        }
+      }
     }
   }
 
-  return runAtomic(knex, async (trx) => {
+  const transitionsWithPendingEffects = new Set<string>();
+
+  const result = await runAtomic(knex, async (trx) => {
     const db = tenantDb(trx, params.tenant);
     const now = trx.fn.now();
 
@@ -1389,6 +1689,7 @@ export async function remapEntraMappingWithDb(
       {
         clientPortalEntraProvisioningMode: provisioningModeOverride,
         clientPortalEntitlementGroupId: entitlementGroupIdOverride,
+        clientPortalEntitlementMembershipMode: entitlementMembershipModeOverride,
         clientPortalDefaultRoleName: defaultRoleNameOverride,
         clientPortalWorkflowTarget: workflowTargetOverride,
         clientPortalWorkflowConfig: workflowConfigOverride,
@@ -1440,6 +1741,23 @@ export async function remapEntraMappingWithDb(
       clientId: sourceClientId,
       lockForUpdate: true,
     });
+
+    // Reject remap whenever any locked identity is mid-reconciliation.
+    for (const linkRow of linkRows) {
+      await assertNotPendingReconciliation(trx, {
+        tenantId: params.tenant,
+        entraTenantId: managedTenant.entra_tenant_id,
+        entraObjectId: String(linkRow.entra_object_id),
+        existingLink: {
+          link_id: String(linkRow.link_id),
+          client_id: String(linkRow.client_id),
+          contact_name_id: String(linkRow.contact_name_id),
+          is_active: linkRow.is_active !== false,
+          link_status: String(linkRow.link_status || 'active'),
+          metadata: linkRow.metadata,
+        },
+      });
+    }
 
     if (affectedLinks.length > 0 && !linkReconciliation) {
       throw new EntraMappingReconciliationRequiredError({
@@ -1581,10 +1899,50 @@ export async function remapEntraMappingWithDb(
     const transitionIds: string[] = [];
 
     if (linkRows.length > 0 && linkReconciliation) {
+      const ssoDefaults = await loadTenantSsoPortalDefaults(trx, params.tenant);
+      const sourcePortalPolicy = resolvePortalPolicyForMappingRow(sourceMapping, ssoDefaults);
+      const destinationPortalPolicy = resolveMappingClientPortalPolicy(
+        {
+          provisioningModeOverride: portalFields.clientPortalEntraProvisioningMode,
+          entitlementGroupId: portalFields.clientPortalEntitlementGroupId,
+          entitlementMembershipMode: portalFields.clientPortalEntitlementMembershipMode,
+          defaultRoleNameOverride: portalFields.clientPortalDefaultRoleName,
+          workflowTarget: portalFields.clientPortalWorkflowTarget,
+          workflowConfig: portalFields.clientPortalWorkflowConfig,
+        },
+        ssoDefaults
+      );
+
       if (linkReconciliation === 'transfer_to_target') {
         const transferredObjectIds: string[] = [];
         for (const { linkRow, hydratedUser } of hydratedTransfers) {
           const contact = contactById.get(String(linkRow.contact_name_id));
+          const normalizedObjectKey =
+            normalizeEntraId(hydratedUser.entraObjectId) ??
+            hydratedUser.entraObjectId.trim().toLowerCase();
+          const hasMatchingPreResolvedEntitlement =
+            preResolvedEntitlement !== null &&
+            destinationPortalPolicy.entitlementGroupId !== null &&
+            normalizeEntraId(preResolvedEntitlement.groupId) ===
+              normalizeEntraId(destinationPortalPolicy.entitlementGroupId) &&
+            preResolvedEntitlement.membershipMode ===
+              destinationPortalPolicy.entitlementMembershipMode &&
+            preResolvedEntitlement.membershipByNormalizedObjectId.has(normalizedObjectKey);
+
+          const transferUser: EntraSyncUser = hasMatchingPreResolvedEntitlement
+            ? {
+                ...hydratedUser,
+                clientPortalEntitlement: {
+                  groupId: destinationPortalPolicy.entitlementGroupId,
+                  membershipMode: destinationPortalPolicy.entitlementMembershipMode,
+                  isMember:
+                    preResolvedEntitlement!.membershipByNormalizedObjectId.get(
+                      normalizedObjectKey
+                    ) ?? false,
+                },
+              }
+            : hydratedUser;
+
           const transferResult = await executeEntraContactTransferWithDb(trx, {
             tenantId: params.tenant,
             managedTenantId: targetManagedTenantId,
@@ -1595,7 +1953,10 @@ export async function remapEntraMappingWithDb(
             toClientId: targetClientId,
             toMappingId: newMappingId,
             expectedToMappingRevision: nextRevision,
-            user: hydratedUser,
+            user: transferUser,
+            sourcePortalPolicy,
+            destinationPortalPolicy,
+            effectRegistry: params.effectRegistry,
             skipQueueDiscrepancyCleanup: true,
           });
 
@@ -1624,6 +1985,9 @@ export async function remapEntraMappingWithDb(
           transferredItems.push(transferResult);
           transferredObjectIds.push(hydratedUser.entraObjectId);
           transitionIds.push(transferResult.transitionId);
+          if (transferResult.pendingEffectIds.length > 0) {
+            transitionsWithPendingEffects.add(transferResult.transitionId);
+          }
           if (transferResult.sourceDeactivated) {
             deactivatedContacts += 1;
           } else {
@@ -1649,6 +2013,8 @@ export async function remapEntraMappingWithDb(
         const deactivateContact = linkReconciliation === 'deactivate_links_and_contacts';
         const deactivatedLinkObjectIds: string[] = [];
         for (const linkRow of linkRows) {
+          const contact = contactById.get(String(linkRow.contact_name_id));
+          const hydratedUser = hydrateSyncUserFromLinkAndContact(linkRow, contact);
           const outcome = await applyEntraMappingRetirementLinkExclusionInTrx(trx, {
             tenantId: params.tenant,
             managedTenantId: targetManagedTenantId,
@@ -1660,6 +2026,9 @@ export async function remapEntraMappingWithDb(
             entraObjectId: String(linkRow.entra_object_id),
             reason: 'mapping_remapped',
             deactivateContact,
+            user: hydratedUser,
+            sourcePortalPolicy,
+            effectRegistry: params.effectRegistry,
             skipQueueDiscrepancyCleanup: true,
           });
           if (outcome.linkDeactivated) {
@@ -1676,6 +2045,9 @@ export async function remapEntraMappingWithDb(
           }
           if (outcome.transitionId) {
             transitionIds.push(outcome.transitionId);
+            if (outcome.pendingEffectIds.length > 0) {
+              transitionsWithPendingEffects.add(outcome.transitionId);
+            }
           }
         }
 
@@ -1705,7 +2077,7 @@ export async function remapEntraMappingWithDb(
       revision: nextRevision,
       partitionCriteria: effectivePartitionCriteria,
       deactivateExcludedContacts: effectiveDeactivateExcludedContacts,
-      status: 'remapped',
+      status: 'remapped' as const,
       linkReconciliation: linkReconciliation ?? null,
       reconciledLinks: {
         affectedLinkCount: affectedLinks.length,
@@ -1721,6 +2093,35 @@ export async function remapEntraMappingWithDb(
       },
     };
   });
+
+  if (
+    !isCallerOwnedTransaction &&
+    !params.skipEffectDrain &&
+    transitionsWithPendingEffects.size > 0
+  ) {
+    for (const transitionId of transitionsWithPendingEffects) {
+      try {
+        await drainAllPendingEntraTransitionEffectsWithDb(knex as Knex, {
+          tenantId: params.tenant,
+          managedTenantId: result.managedTenantId,
+          entraTenantId: result.entraTenantId,
+          transitionId,
+          registry: params.effectRegistry,
+          ignoreBackoff: true,
+        });
+      } catch (drainError: unknown) {
+        logger.warn('Post-commit Entra transition effect drain failed after mapping remap', {
+          tenantId: params.tenant,
+          managedTenantId: result.managedTenantId,
+          mappingId: result.mappingId,
+          transitionId,
+          error: drainError instanceof Error ? drainError.message : String(drainError),
+        });
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function remapEntraMapping(

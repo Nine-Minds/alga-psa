@@ -575,6 +575,12 @@ export interface ApplyEntraMappingRetirementLinkExclusionInput {
   entraObjectId: string;
   reason: 'mapping_unmapped' | 'mapping_remapped';
   deactivateContact: boolean;
+  /** Optional hydrated Entra identity snapshot used when planning portal/seat effects. */
+  user?: EntraSyncUser | null;
+  /** Optional pre-resolved source mapping client-portal policy. */
+  sourcePortalPolicy?: ResolvedMappingClientPortalPolicy | null;
+  /** Optional effect registry override (defaults to `defaultEntraTransitionEffectRegistry`). */
+  effectRegistry?: EntraTransitionEffectRegistry;
   /**
    * Internal flag for multi-link callers (`unmapEntraMappingWithDb`, `remapEntraMappingWithDb`)
    * that defer `excluded_contact_retained` queue cleanup to a single transaction-wide ascending
@@ -591,6 +597,7 @@ export interface ApplyEntraMappingRetirementLinkExclusionResult {
   contactDeactivated: boolean;
   preservedManualInactivity: boolean;
   transitionId: string | null;
+  pendingEffectIds: string[];
 }
 
 /**
@@ -600,7 +607,9 @@ export interface ApplyEntraMappingRetirementLinkExclusionResult {
  * Always records an `exclusion` transition (never a `departure` transition and
  * never `disabled_upstream`/`deleted_upstream`). When `deactivateContact` is
  * `true`, deactivates sync-eligible active contacts with `excluded_by_filter`
- * via `trackContactUpdates` while preserving manual-inactivity protection. When
+ * via `trackContactUpdates` while preserving manual-inactivity protection,
+ * plans portal and co-managed seat revocation effects in the transition ledger,
+ * and surfaces suspect legacy co-managed seats for manual review. When
  * `deactivateContact` is `false`, leaves the local contact record untouched and
  * releases only the orphaned link.
  */
@@ -611,18 +620,49 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
   const db = tenantDb(trx, input.tenantId);
   const now = trx.fn.now();
 
-  const linkRow = await db
+  const linkRow = (await db
     .table('entra_contact_links')
     .where({
       link_id: input.linkId,
       client_id: input.clientId,
       entra_tenant_id: input.entraTenantId,
       entra_object_id: input.entraObjectId,
-      is_active: true,
     })
-    .first(['link_id', 'contact_name_id', 'client_id', 'is_active']);
+    .first([
+      'link_id',
+      'contact_name_id',
+      'client_id',
+      'is_active',
+      'link_status',
+      'metadata',
+    ])) as
+    | {
+        link_id?: string;
+        contact_name_id?: string;
+        client_id?: string | null;
+        is_active?: boolean;
+        link_status?: string;
+        metadata?: unknown;
+      }
+    | undefined;
 
-  if (!linkRow?.link_id) {
+  await assertNotPendingReconciliation(trx, {
+    tenantId: input.tenantId,
+    entraTenantId: input.entraTenantId,
+    entraObjectId: input.entraObjectId,
+    existingLink: linkRow?.link_id
+      ? {
+          link_id: String(linkRow.link_id),
+          client_id: linkRow.client_id ? String(linkRow.client_id) : null,
+          contact_name_id: String(linkRow.contact_name_id),
+          is_active: Boolean(linkRow.is_active),
+          link_status: String(linkRow.link_status || (linkRow.is_active ? 'active' : 'inactive')),
+          metadata: linkRow.metadata,
+        }
+      : undefined,
+  });
+
+  if (!linkRow?.link_id || !Boolean(linkRow.is_active)) {
     return {
       linkId: input.linkId,
       contactNameId: input.contactNameId,
@@ -631,6 +671,7 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
       contactDeactivated: false,
       preservedManualInactivity: false,
       transitionId: null,
+      pendingEffectIds: [],
     };
   }
 
@@ -639,15 +680,36 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
 
   let contactDeactivated = false;
   let preservedManualInactivity = false;
+  let contactRow:
+    | {
+        contact_name_id?: string;
+        is_inactive?: boolean;
+        entra_sync_status_reason?: string | null;
+        full_name?: string | null;
+        email?: string | null;
+        entra_user_principal_name?: string | null;
+        contact_kind?: string | null;
+        entra_account_enabled?: boolean | null;
+      }
+    | undefined;
 
   if (input.deactivateContact) {
-    const contactRow = await db
+    contactRow = (await db
       .table('contacts')
       .where({
         contact_name_id: contactNameId,
         client_id: input.clientId,
       })
-      .first(['contact_name_id', 'is_inactive', 'entra_sync_status_reason']);
+      .first([
+        'contact_name_id',
+        'is_inactive',
+        'entra_sync_status_reason',
+        'full_name',
+        'email',
+        'entra_user_principal_name',
+        'contact_kind',
+        'entra_account_enabled',
+      ])) as typeof contactRow;
 
     if (contactRow?.contact_name_id) {
       if (!contactRow.is_inactive && contactRow.entra_sync_status_reason === null) {
@@ -702,7 +764,9 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
     });
   }
 
-  const { transitionId } = await recordEntraContactLinkTransition(trx, {
+  const transitionId = randomUUID();
+  await recordEntraContactLinkTransition(trx, {
+    transitionId,
     tenantId: input.tenantId,
     linkId,
     managedTenantId: input.managedTenantId,
@@ -726,6 +790,104 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
     },
   });
 
+  let pendingEffectIds: string[] = [];
+  if (input.deactivateContact) {
+    const linkMeta =
+      linkRow.metadata && typeof linkRow.metadata === 'object' && !Array.isArray(linkRow.metadata)
+        ? (linkRow.metadata as Record<string, unknown>)
+        : {};
+    const fallbackEmail =
+      input.user?.email ??
+      (contactRow?.email ? String(contactRow.email) : null) ??
+      (typeof linkMeta.email === 'string' ? linkMeta.email : null);
+    const fallbackUpn =
+      input.user?.userPrincipalName ??
+      (contactRow?.entra_user_principal_name ? String(contactRow.entra_user_principal_name) : null) ??
+      (typeof linkMeta.userPrincipalName === 'string' ? linkMeta.userPrincipalName : null);
+    const fallbackDisplayName =
+      input.user?.displayName ??
+      (contactRow?.full_name ? String(contactRow.full_name) : null) ??
+      (typeof linkMeta.displayName === 'string' ? linkMeta.displayName : null);
+
+    const userSnapshot = buildPortalTransitionUserSnapshot(
+      input.user ?? {
+        entraTenantId: input.entraTenantId,
+        entraObjectId: input.entraObjectId,
+        userPrincipalName: fallbackUpn,
+        email: fallbackEmail,
+        displayName: fallbackDisplayName,
+        givenName: null,
+        surname: null,
+        accountEnabled: contactRow?.entra_account_enabled !== false,
+        mailboxKind: contactRow?.contact_kind === 'shared_mailbox' ? 'shared' : null,
+      }
+    );
+
+    const effectRegistry = input.effectRegistry ?? defaultEntraTransitionEffectRegistry;
+    const effectPlanContext = {
+      tenantId: input.tenantId,
+      managedTenantId: input.managedTenantId,
+      entraTenantId: input.entraTenantId,
+      entraObjectId: input.entraObjectId,
+      transitionKind: 'exclusion' as const,
+      transitionId,
+      linkId,
+      sourceClientId: input.clientId,
+      sourceContactNameId: contactNameId,
+      sourceMappingId: input.mappingId,
+      destinationClientId: null,
+      destinationContactNameId: null,
+      destinationMappingId: null,
+      sourceDeactivated: true,
+      reason: input.reason,
+      snapshotId: null,
+      snapshotRevision: null,
+      syncRunId: null,
+      metadata: {
+        user: userSnapshot,
+        ...(input.sourcePortalPolicy ? { sourcePortalPolicy: input.sourcePortalPolicy } : {}),
+      },
+    };
+    const plannedEffects = await effectRegistry.planEffectsInTrx(trx, effectPlanContext);
+    const persistedEffects = await persistPlannedEntraTransitionEffectsInTrx(trx, {
+      context: effectPlanContext,
+      plannedEffects,
+    });
+    pendingEffectIds = persistedEffects.insertedEffectIds;
+
+    // Surface suspect legacy co-managed seats (`contact_id IS NULL`) for manual
+    // review without revoking or mutating by email.
+    await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: input.managedTenantId,
+      entraTenantId: input.entraTenantId,
+      entraObjectId: input.entraObjectId,
+      triggerKind: 'exclusion',
+      clientIds: [input.clientId],
+      candidateEmails: collectNormalizedIdentityEmails({
+        email: userSnapshot.email,
+        userPrincipalName: userSnapshot.userPrincipalName,
+        contactEmails: [
+          contactRow?.email ? String(contactRow.email) : null,
+          contactRow?.entra_user_principal_name
+            ? String(contactRow.entra_user_principal_name)
+            : null,
+        ],
+      }),
+      transitionId,
+      linkId,
+      sourceClientId: input.clientId,
+      sourceContactNameId: contactNameId,
+      entraDisplayName: userSnapshot.displayName,
+      entraEmail: userSnapshot.email,
+      entraUserPrincipalName: userSnapshot.userPrincipalName,
+      snapshotId: null,
+      snapshotRevision: null,
+      syncRunId: null,
+      reason: input.reason,
+    });
+  }
+
   return {
     linkId,
     contactNameId,
@@ -734,6 +896,7 @@ export async function applyEntraMappingRetirementLinkExclusionInTrx(
     contactDeactivated,
     preservedManualInactivity,
     transitionId,
+    pendingEffectIds,
   };
 }
 
@@ -1451,8 +1614,14 @@ export async function applyEntraContactReturnWithDb(
       existingLink.metadata,
       snapshotFreshness,
       hasPendingEffects
-        ? { pendingReconciliationTransitionId: transitionId }
-        : { pendingReconciliationTransitionId: undefined }
+        ? {
+            pendingReconciliationTransitionId: transitionId,
+            ...(resolvedMappingId ? { pendingReconciliationMappingId: resolvedMappingId } : {}),
+          }
+        : {
+            pendingReconciliationTransitionId: undefined,
+            pendingReconciliationMappingId: undefined,
+          }
     );
 
     // 4. Re-bind canonical link on the verified local contact (pending if any cross-boundary effects).

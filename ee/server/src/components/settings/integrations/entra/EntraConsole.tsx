@@ -383,24 +383,23 @@ export function EntraConsole({
   );
   const failingCount = failingEntraClients(mappings).length;
 
+  const unnamedDirectoryLabel = t('integrations.entra.tenantMapping.unnamedDirectory');
   const clientNameByTenant = new Map(
     mappings.map((mapping) => [
       mapping.managedTenantId,
-      mapping.clientName || mapping.displayName || mapping.primaryDomain || mapping.entraTenantId,
+      mapping.clientName || mapping.displayName || mapping.primaryDomain || unnamedDirectoryLabel,
     ])
   );
   const clientNameById = new Map(
     mappings.map((mapping) => [
       mapping.clientId,
-      mapping.clientName || mapping.displayName || mapping.primaryDomain || mapping.entraTenantId,
+      mapping.clientName || mapping.displayName || mapping.primaryDomain || unnamedDirectoryLabel,
     ])
   );
 
   const resultClientName = (result: EntraSyncRunTenantResult): string =>
-    (result.managedTenantId ? clientNameByTenant.get(result.managedTenantId) : undefined)
-    || (result.clientId ? clientNameById.get(result.clientId) : undefined)
-    || result.managedTenantId
-    || result.clientId
+    (result.clientId ? clientNameById.get(result.clientId) : undefined)
+    || (result.managedTenantId ? clientNameByTenant.get(result.managedTenantId) : undefined)
     || t('integrations.entra.syncHistory.details.unknownTenant');
 
   const handleSyncAll = React.useCallback(async () => {
@@ -1317,6 +1316,7 @@ export function EntraConsole({
         </div>
         <EntraTenantMappingTable
           refreshKey={mappingRefreshKey}
+          sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
           onSummaryChange={setMappingSummary}
           onSkippedTenantsChange={setSkippedTenants}
           onPersistedMappingChange={() => void loadConsole()}
@@ -1342,7 +1342,7 @@ export function EntraConsole({
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {tenant.displayName || tenant.managedTenantId}
+                    {tenant.displayName || tenant.primaryDomain || unnamedDirectoryLabel}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {tenant.primaryDomain
@@ -1380,6 +1380,7 @@ export function EntraConsole({
       <EntraClientsTab
         mappings={mappings}
         loading={loading}
+        sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
         onChanged={loadConsole}
         onOpenConnection={() => selectTab('connection')}
       />

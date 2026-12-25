@@ -1539,7 +1539,8 @@
           "modeDisabled": "Gedeaktiveer",
           "modeInherit": "Erf die MSP-werkruimte se verstek",
           "modeWorkflowManaged": "Deur werkvloei bestuur",
-          "noGroupSelected": "Geen groep gekies nie"
+          "noGroupSelected": "Geen groep gekies nie",
+          "selectedGroupUnresolved": "Gestoorde sekuriteitsgroep"
         },
         "reasons": {
           "exactDomain": "Presiese domeinpassing",
@@ -1553,7 +1554,8 @@
           "skipped": "Oorgeslaan",
           "unmatched": "Geen passing nie"
         },
-        "title": "Voorskou van huurderkarterings"
+        "title": "Voorskou van huurderkarterings",
+        "unnamedDirectory": "Naamlose gids"
       },
       "userImportFilter": {
         "title": "Invoerfilter",
@@ -1599,7 +1601,134 @@
         "description": "Microsoft Entra-integrasie is in AlgaPSA Pro beskikbaar.",
         "notice": "Integrasie met Microsoft Entra identity is ’n Pro-funksie."
       },
-      "loading": "Laai Microsoft Entra-integrasie…"
+      "loading": "Laai Microsoft Entra-integrasie…",
+      "sharedDirectory": {
+        "editorTitle": "Bestuur kliënte vir {{directory}}",
+        "clientCountBadge": "{{count}} kliënte",
+        "clientRowHeading": "Kliënt {{number}}",
+        "multiClientRuleHint": "Wanneer meer as een kliënt hierdie gids deel, moet elke kliëntry minstens een positiewe selektor definieer (sekuriteits- of Microsoft 365-groep, e-posdomein of UPN-agtervoegsel). Maatskappyname en departemente vernou daardie passings opsioneel.",
+        "previewStaleNotice": "Reëls het sedert die laaste voorskou verander. Voer die voorskou weer uit om bygewerkte resultate te sien.",
+        "unnamedDirectory": "Naamlose gids",
+        "unnamedContact": "Naamlose kontak",
+        "unnamedGroup": "Naamlose groep",
+        "inactiveLabel": "onaktief",
+        "pendingBadge": "Hangende versoening",
+        "moreContacts": "+{{count}} meer kontakte",
+        "badges": {
+          "saved": "Gestoor",
+          "draft": "Konsep",
+          "selectorRequired": "Positiewe selektor vereis"
+        },
+        "actions": {
+          "manageClients": "Bestuur kliënte",
+          "manageClientsCount": "Bestuur kliënte ({{count}})",
+          "addClient": "Voeg kliënt by",
+          "add": "Voeg by",
+          "removeDraft": "Verwyder",
+          "unmapClient": "Ontkoppel",
+          "removeValue": "Verwyder {{value}}",
+          "previewChanges": "Voorskou veranderinge",
+          "previewing": "Laai voorskou...",
+          "saveDirectoryMappings": "Stoor gidskoppelings",
+          "saving": "Stoor tans...",
+          "reloadLatest": "Herlaai jongste",
+          "remap": "Herkoppel"
+        },
+        "sections": {
+          "positiveSelectors": "Positiewe selektors (pas enige)",
+          "narrowingSelectors": "Opsionele vernouing (moet ook pas)",
+          "portalPolicy": "Kliënteportaalbeleid"
+        },
+        "fields": {
+          "groupsLabel": "Sekuriteits- en Microsoft 365-groepe",
+          "groupsPlaceholder": "Voeg ’n gidsgroep by...",
+          "emailDomainsLabel": "E-posdomeine",
+          "emailDomainsHint": "Pas by die domeingedeelte van e-pos- of instaanadresse (volle domein, bv. contoso.com).",
+          "upnSuffixesLabel": "UPN-agtervoegsels",
+          "upnSuffixesHint": "Pas by die domeingedeelte van userPrincipalName (apart van e-posdomeine).",
+          "companyNamesLabel": "Maatskappyname (opsionele vernouing)",
+          "departmentsLabel": "Departemente (opsionele vernouing)",
+          "companyNamesPlaceholder": "bv. Contoso",
+          "departmentsPlaceholder": "bv. Finansies"
+        },
+        "groupKinds": {
+          "security": "Sekuriteit",
+          "microsoft365": "Microsoft 365-groep",
+          "securityMicrosoft365": "Sekuriteit en Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Uitgeslote kontakte",
+          "inherit": "Erf gidsverstek",
+          "deactivate": "Deaktiveer uitgeslote kontakte",
+          "keepActive": "Hou uitgeslote kontakte aktief"
+        },
+        "portal": {
+          "membershipModeLabel": "Groepslidmaatskapomvang",
+          "membershipTransitive": "Transitief (sluit geneste groepe in)",
+          "membershipDirect": "Slegs direkte lede",
+          "workflowTargetLabel": "Werkvloeiteiken",
+          "workflowTargetPlaceholder": "Werkvloei-identifiseerder of teikensleutel"
+        },
+        "ruleSummary": {
+          "groupOne": "1 groep",
+          "groupMany": "{{count}} groepe",
+          "emailDomains": "E-pos: {{values}}",
+          "upnSuffixes": "UPN-agtervoegsel: {{values}}",
+          "companyNames": "Maatskappy: {{values}}",
+          "departments": "Departement: {{values}}"
+        },
+        "feedback": {
+          "saved": "Gedeelde gidskliëntkoppelings gestoor.",
+          "unmapped": "Kliëntkoppeling ontkoppel.",
+          "remapped": "{{client}} herkoppel."
+        },
+        "errors": {
+          "atLeastOneClient": "Voeg minstens een kliënt by voordat u voortgaan.",
+          "missingClient": "Kies ’n kliënt vir elke ry voordat u voortgaan.",
+          "duplicateClient": "{{client}} is reeds in ’n ander ry van hierdie gids gekoppel.",
+          "missingPositiveSelector": "{{client}} vereis minstens een sekuriteits-/Microsoft 365-groep, e-posdomein of UPN-agtervoegsel.",
+          "pendingReconciliation": "Een of meer gekoppelde kontakte voltooi steeds versoening. Wag totdat versoening klaar is en probeer weer."
+        },
+        "reconciliation": {
+          "transferTitle": "Dra skakels oor na teikenkliënt",
+          "transferDescription": "Skuif Entra-skakels en herevalueer kontakte en kliënteportaaltoegang onder die teikenkliënt.",
+          "deactivateTitle": "Deaktiveer skakels en kontakte",
+          "deactivateDescription": "Deaktiveer geraakte Entra-skakels en kontakte, en herroep kliënteportaalsessies en mede-bestuurde lisensies.",
+          "retainTitle": "Behou kontakte en stel skakels vry",
+          "retainDescription": "Hou bestaande kontakte aktief as onbestuurde rekords en stel hul Entra-skakels vry."
+        },
+        "unmap": {
+          "title": "Ontkoppel {{client}}",
+          "inspecting": "Kontroleer gekoppelde kontakte...",
+          "inspectFailed": "Kon nie geraakte kontakte vir hierdie koppeling ondersoek nie.",
+          "noAffectedLinks": "Geen aktiewe Entra-gekoppelde kontakte is aan hierdie kliëntkoppeling verbonde nie.",
+          "affectedCount": "{{count}} Entra-gekoppelde kontakte sal geraak word.",
+          "chooseStrategy": "Kies hoe gekoppelde kontakte hanteer moet word",
+          "siblingNotice": "Ander kliëntkoppelings in hierdie gids en hul partisiereëls bly onaangeraak, en geen vertrek uit die brongids word afgelei nie.",
+          "confirm": "Ontkoppel kliënt",
+          "confirming": "Ontkoppel tans..."
+        },
+        "remap": {
+          "title": "Herkoppel {{client}}",
+          "inspecting": "Kontroleer gekoppelde kontakte...",
+          "inspectFailed": "Kon nie geraakte kontakte vir hierdie koppeling ondersoek nie.",
+          "targetClientLabel": "Teikenkliënt",
+          "noAffectedLinks": "Geen aktiewe Entra-gekoppelde kontakte benodig versoening vir hierdie herkoppeling nie.",
+          "affectedCount": "{{count}} Entra-gekoppelde kontakte sal geraak word.",
+          "chooseStrategy": "Kies hoe gekoppelde kontakte versoen moet word",
+          "siblingNotice": "Ander kliëntkoppelings in hierdie gids en hul partisiereëls bly onaangeraak.",
+          "confirm": "Herkoppel kliënt",
+          "confirming": "Herkoppel tans...",
+          "failed": "Kon nie kliëntkoppeling herkoppel nie.",
+          "ambiguousTitle": "Oordrag geblokkeer deur {{count}} dubbelsinnige teikenkontakte",
+          "ambiguousHint": "Los die duplikaat-teikenkontakte op of kies eerder deaktiveer of behou.",
+          "ambiguousCandidates": "Passende teikenkontakte: {{candidates}}",
+          "errors": {
+            "sameClient": "Kies ’n ander teikenkliënt.",
+            "alreadyMappedSibling": "Hierdie kliënt is reeds aan hierdie gids gekoppel."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

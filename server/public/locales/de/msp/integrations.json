@@ -1539,7 +1539,8 @@
           "modeDisabled": "Deaktiviert",
           "modeInherit": "MSP-Arbeitsbereichsstandard übernehmen",
           "modeWorkflowManaged": "Workflow-verwaltet",
-          "noGroupSelected": "Keine Gruppe ausgewählt"
+          "noGroupSelected": "Keine Gruppe ausgewählt",
+          "selectedGroupUnresolved": "Gespeicherte Sicherheitsgruppe"
         },
         "reasons": {
           "exactDomain": "Exakte Domain",
@@ -1553,7 +1554,8 @@
           "skipped": "Übersprungen",
           "unmatched": "Nicht zugeordnet"
         },
-        "title": "Mandantenzuordnungsvorschau"
+        "title": "Mandantenzuordnungsvorschau",
+        "unnamedDirectory": "Unbenanntes Verzeichnis"
       },
       "userImportFilter": {
         "title": "Importfilter",
@@ -1599,7 +1601,134 @@
         "description": "Die Microsoft Entra-Integration ist in AlgaPSA Pro verfügbar.",
         "notice": "Die Microsoft Entra-Identitätsintegration ist eine Pro-Funktion."
       },
-      "loading": "Microsoft Entra-Integration wird geladen…"
+      "loading": "Microsoft Entra-Integration wird geladen…",
+      "sharedDirectory": {
+        "editorTitle": "Kunden für {{directory}} verwalten",
+        "clientCountBadge": "{{count}} Kunden",
+        "clientRowHeading": "Kunde {{number}}",
+        "multiClientRuleHint": "Wenn mehrere Kunden dieses Verzeichnis teilen, muss jede Kundenzeile mindestens einen positiven Selektor definieren (Sicherheits- oder Microsoft-365-Gruppe, E-Mail-Domäne oder UPN-Suffix). Firmennamen und Abteilungen grenzen diese Treffer optional ein.",
+        "previewStaleNotice": "Regeln wurden seit der letzten Vorschau geändert. Führen Sie die Vorschau erneut aus, um aktualisierte Ergebnisse zu prüfen.",
+        "unnamedDirectory": "Unbenanntes Verzeichnis",
+        "unnamedContact": "Unbenannter Kontakt",
+        "unnamedGroup": "Unbenannte Gruppe",
+        "inactiveLabel": "inaktiv",
+        "pendingBadge": "Abgleich ausstehend",
+        "moreContacts": "+{{count}} weitere Kontakte",
+        "badges": {
+          "saved": "Gespeichert",
+          "draft": "Entwurf",
+          "selectorRequired": "Positiver Selektor erforderlich"
+        },
+        "actions": {
+          "manageClients": "Kunden verwalten",
+          "manageClientsCount": "Kunden verwalten ({{count}})",
+          "addClient": "Kunde hinzufügen",
+          "add": "Hinzufügen",
+          "removeDraft": "Entfernen",
+          "unmapClient": "Zuordnung aufheben",
+          "removeValue": "{{value}} entfernen",
+          "previewChanges": "Änderungen prüfen",
+          "previewing": "Vorschau wird erstellt...",
+          "saveDirectoryMappings": "Verzeichniszuordnungen speichern",
+          "saving": "Wird gespeichert...",
+          "reloadLatest": "Neueste Daten laden",
+          "remap": "Neu zuordnen"
+        },
+        "sections": {
+          "positiveSelectors": "Positive Selektoren (beliebiger Treffer)",
+          "narrowingSelectors": "Optionale Eingrenzung (muss zusätzlich zutreffen)",
+          "portalPolicy": "Kundenportal-Richtlinie"
+        },
+        "fields": {
+          "groupsLabel": "Sicherheits- und Microsoft-365-Gruppen",
+          "groupsPlaceholder": "Verzeichnisgruppe hinzufügen...",
+          "emailDomainsLabel": "E-Mail-Domänen",
+          "emailDomainsHint": "Prüft den Domänenteil von E-Mail- oder Proxy-Adressen (vollständige Domäne, z. B. contoso.com).",
+          "upnSuffixesLabel": "UPN-Suffixe",
+          "upnSuffixesHint": "Prüft den Domänenteil des userPrincipalName (getrennt von E-Mail-Domänen).",
+          "companyNamesLabel": "Firmennamen (optionale Eingrenzung)",
+          "departmentsLabel": "Abteilungen (optionale Eingrenzung)",
+          "companyNamesPlaceholder": "z. B. Contoso",
+          "departmentsPlaceholder": "z. B. Finanzen"
+        },
+        "groupKinds": {
+          "security": "Sicherheit",
+          "microsoft365": "Microsoft-365-Gruppe",
+          "securityMicrosoft365": "Sicherheit und Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Ausgeschlossene Kontakte",
+          "inherit": "Verzeichnisstandard übernehmen",
+          "deactivate": "Ausgeschlossene Kontakte deaktivieren",
+          "keepActive": "Ausgeschlossene Kontakte aktiv lassen"
+        },
+        "portal": {
+          "membershipModeLabel": "Gruppenmitgliedschaftsbereich",
+          "membershipTransitive": "Transitiv (verschachtelte Gruppen einschließen)",
+          "membershipDirect": "Nur direkte Mitglieder",
+          "workflowTargetLabel": "Workflow-Ziel",
+          "workflowTargetPlaceholder": "Workflow-Kennung oder Zielschlüssel"
+        },
+        "ruleSummary": {
+          "groupOne": "1 Gruppe",
+          "groupMany": "{{count}} Gruppen",
+          "emailDomains": "E-Mail: {{values}}",
+          "upnSuffixes": "UPN-Suffix: {{values}}",
+          "companyNames": "Firma: {{values}}",
+          "departments": "Abteilung: {{values}}"
+        },
+        "feedback": {
+          "saved": "Kundenzuordnungen für das geteilte Verzeichnis gespeichert.",
+          "unmapped": "Kundenzuordnung aufgehoben.",
+          "remapped": "{{client}} neu zugeordnet."
+        },
+        "errors": {
+          "atLeastOneClient": "Fügen Sie mindestens einen Kunden hinzu, bevor Sie fortfahren.",
+          "missingClient": "Wählen Sie für jede Zeile einen Kunden aus, bevor Sie fortfahren.",
+          "duplicateClient": "{{client}} ist bereits in einer anderen Zeile dieses Verzeichnisses zugeordnet.",
+          "missingPositiveSelector": "{{client}} benötigt mindestens eine Sicherheits-/Microsoft-365-Gruppe, E-Mail-Domäne oder ein UPN-Suffix.",
+          "pendingReconciliation": "Für mindestens einen verknüpften Kontakt läuft noch ein Abgleich. Warten Sie den Abschluss ab und versuchen Sie es erneut."
+        },
+        "reconciliation": {
+          "transferTitle": "Verknüpfungen an Zielkunden übertragen",
+          "transferDescription": "Entra-Verknüpfungen verschieben sowie Kontakte und Kundenportalzugriff beim Zielkunden neu bewerten.",
+          "deactivateTitle": "Verknüpfungen und Kontakte deaktivieren",
+          "deactivateDescription": "Betroffene Entra-Verknüpfungen und Kontakte deaktivieren sowie Kundenportalsitzungen und Co-Managed-Lizenzen widerrufen.",
+          "retainTitle": "Kontakte behalten und Verknüpfungen lösen",
+          "retainDescription": "Bestehende Kontakte als nicht verwaltete Datensätze aktiv lassen und ihre Entra-Verknüpfungen lösen."
+        },
+        "unmap": {
+          "title": "Zuordnung für {{client}} aufheben",
+          "inspecting": "Verknüpfte Kontakte werden geprüft...",
+          "inspectFailed": "Betroffene Kontakte für diese Zuordnung konnten nicht geprüft werden.",
+          "noAffectedLinks": "Dieser Kundenzuordnung sind keine aktiven mit Entra verknüpften Kontakte zugewiesen.",
+          "affectedCount": "{{count}} mit Entra verknüpfte Kontakte sind betroffen.",
+          "chooseStrategy": "Umgang mit verknüpften Kontakten auswählen",
+          "siblingNotice": "Andere Kundenzuordnungen in diesem Verzeichnis und deren Partitionsregeln bleiben unverändert, und es wird kein Austritt aus dem Quellverzeichnis angenommen.",
+          "confirm": "Zuordnung aufheben",
+          "confirming": "Zuordnung wird aufgehoben..."
+        },
+        "remap": {
+          "title": "{{client}} neu zuordnen",
+          "inspecting": "Verknüpfte Kontakte werden geprüft...",
+          "inspectFailed": "Betroffene Kontakte für diese Zuordnung konnten nicht geprüft werden.",
+          "targetClientLabel": "Zielkunde",
+          "noAffectedLinks": "Für diese Neuzuordnung müssen keine aktiven Entra-Verknüpfungen abgeglichen werden.",
+          "affectedCount": "{{count}} mit Entra verknüpfte Kontakte sind betroffen.",
+          "chooseStrategy": "Abgleich für verknüpfte Kontakte auswählen",
+          "siblingNotice": "Andere Kundenzuordnungen in diesem Verzeichnis und deren Partitionsregeln bleiben unverändert.",
+          "confirm": "Kunde neu zuordnen",
+          "confirming": "Wird neu zugeordnet...",
+          "failed": "Kundenzuordnung konnte nicht geändert werden.",
+          "ambiguousTitle": "Übertragung durch {{count}} mehrdeutige Zielkontakte blockiert",
+          "ambiguousHint": "Bereinigen Sie die doppelten Zielkontakte oder wählen Sie stattdessen deaktivieren oder behalten.",
+          "ambiguousCandidates": "Passende Zielkontakte: {{candidates}}",
+          "errors": {
+            "sameClient": "Wählen Sie einen anderen Zielkunden aus.",
+            "alreadyMappedSibling": "Dieser Kunde ist diesem Verzeichnis bereits zugeordnet."
+          }
+        }
+      }
     },
     "google": {
       "settings": {

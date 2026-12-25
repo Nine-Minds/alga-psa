@@ -968,6 +968,33 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
 
     const makeQueryRunner = () => {
       const fn = vi.fn((table: string) => {
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => [
+              {
+                mapping_id: 'map-b',
+                managed_tenant_id: 'mt-1',
+                client_id: 'client-b',
+                revision: 1,
+                deactivate_excluded_contacts: null,
+              },
+            ]),
+          };
+          return withTenantScope(chain);
+        }
         if (table === 'entra_transition_pending_effects') {
           let filters: Record<string, unknown> = {};
           let inFilter: { col: string; vals: unknown[] } | null = null;
@@ -1500,11 +1527,31 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
 
     const knexMock: any = vi.fn((table: string) => {
       if (table === 'entra_managed_tenants') {
-        return withTenantScope({
-          where: vi.fn(() => ({
-            first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })),
-          })),
-        });
+        const chain: any = {
+          where: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereNotNull: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          select: vi.fn(async () => [
+            {
+              mapping_id: 'map-b',
+              managed_tenant_id: 'mt-1',
+              client_id: 'client-b',
+              revision: 1,
+              deactivate_excluded_contacts: null,
+            },
+          ]),
+        };
+        return withTenantScope(chain);
       }
       if (table === 'entra_transition_pending_effects') {
         let filters: Record<string, unknown> = {};
@@ -1582,6 +1629,33 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
             }
             return 0;
           }),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_managed_tenants') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereNotNull: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          select: vi.fn(async () => [
+            {
+              mapping_id: 'map-b',
+              managed_tenant_id: 'mt-1',
+              client_id: 'client-b',
+              revision: 1,
+              deactivate_excluded_contacts: null,
+            },
+          ]),
         };
         return withTenantScope(chain);
       }
@@ -1683,17 +1757,59 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     const knexMock: any = vi.fn((table: string) => {
       if (table === 'entra_managed_tenants') {
         let managedId: unknown;
+        let entraTenantId: unknown;
         const chain: any = {
           where: vi.fn((f: Record<string, unknown>) => {
-            managedId = f.managed_tenant_id;
+            if (f.managed_tenant_id) managedId = f.managed_tenant_id;
+            if (f.entra_tenant_id) entraTenantId = f.entra_tenant_id;
             return chain;
           }),
-          first: vi.fn(async () =>
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          first: vi.fn(async () => {
+            if (managedId === 'mt-1' || entraTenantId === 'dir-m1') {
+              return { managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-m1' };
+            }
+            if (managedId === 'mt-2' || entraTenantId === 'dir-m2') {
+              return { managed_tenant_id: 'mt-2', entra_tenant_id: 'dir-m2' };
+            }
+            return undefined;
+          }),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        let managedId: unknown;
+        const chain: any = {
+          where: vi.fn((f: Record<string, unknown>) => {
+            if (f.managed_tenant_id) managedId = f.managed_tenant_id;
+            return chain;
+          }),
+          whereNotNull: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          select: vi.fn(async () =>
             managedId === 'mt-1'
-              ? { entra_tenant_id: 'dir-m1' }
+              ? [
+                  {
+                    mapping_id: 'map-1',
+                    managed_tenant_id: 'mt-1',
+                    client_id: 'client-1',
+                    revision: 1,
+                    deactivate_excluded_contacts: null,
+                  },
+                ]
               : managedId === 'mt-2'
-                ? { entra_tenant_id: 'dir-m2' }
-                : undefined
+                ? [
+                    {
+                      mapping_id: 'map-2',
+                      managed_tenant_id: 'mt-2',
+                      client_id: 'client-2',
+                      revision: 1,
+                      deactivate_excluded_contacts: null,
+                    },
+                  ]
+                : []
           ),
         };
         return withTenantScope(chain);
@@ -1932,6 +2048,33 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
         };
         return withTenantScope(chain);
       }
+      if (table === 'entra_managed_tenants') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereNotNull: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          select: vi.fn(async () => [
+            {
+              mapping_id: 'map-b',
+              managed_tenant_id: 'mt-1',
+              client_id: 'client-b',
+              revision: 1,
+              deactivate_excluded_contacts: null,
+            },
+          ]),
+        };
+        return withTenantScope(chain);
+      }
       throw new Error(`Unexpected table ${table}`);
     });
     knexMock.raw = vi.fn(async () => ({ rows: [] }));
@@ -2147,6 +2290,33 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
         };
         return withTenantScope(chain);
       }
+      if (table === 'entra_managed_tenants') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereNotNull: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          select: vi.fn(async () => [
+            {
+              mapping_id: 'map-b',
+              managed_tenant_id: 'mt-1',
+              client_id: 'client-b',
+              revision: 1,
+              deactivate_excluded_contacts: null,
+            },
+          ]),
+        };
+        return withTenantScope(chain);
+      }
       throw new Error(`Unexpected table ${table}`);
     });
     knexMock.raw = vi.fn(async () => ({ rows: [] }));
@@ -2276,6 +2446,25 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
             forUpdate: vi.fn(() => chain),
             select: vi.fn(async () => []),
             first: vi.fn(async () => undefined),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => []),
           };
           return withTenantScope(chain);
         }
@@ -2527,6 +2716,25 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
           };
           return withTenantScope(chain);
         }
+        if (table === 'entra_managed_tenants') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => []),
+          };
+          return withTenantScope(chain);
+        }
         throw new Error(`Unexpected table ${table}`);
       });
       knexMock.raw = vi.fn(async (sql: string) => {
@@ -2720,9 +2928,31 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
     const makeKnex = (): any => {
       const fn: any = vi.fn((table: string) => {
         if (table === 'entra_managed_tenants') {
-          return withTenantScope({
-            where: vi.fn(() => ({ first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })) })),
-          });
+          const chain: any = {
+            where: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => [
+              {
+                mapping_id: 'map-b',
+                managed_tenant_id: 'mt-1',
+                client_id: 'client-b',
+                revision: 1,
+                deactivate_excluded_contacts: null,
+              },
+            ]),
+          };
+          return withTenantScope(chain);
         }
         if (table === 'entra_transition_pending_effects as e') {
           const chain: any = {
@@ -3034,9 +3264,31 @@ describe('S8 Effect Registry, Ledger, Drainage, and Incomplete Reconciliation Re
 
     const knexMock: any = vi.fn((table: string) => {
       if (table === 'entra_managed_tenants') {
-        return withTenantScope({
-          where: vi.fn(() => ({ first: vi.fn(async () => ({ entra_tenant_id: 'dir-1' })) })),
-        });
+        const chain: any = {
+          where: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          first: vi.fn(async () => ({ managed_tenant_id: 'mt-1', entra_tenant_id: 'dir-1' })),
+        };
+        return withTenantScope(chain);
+      }
+      if (table === 'entra_client_tenant_mappings') {
+        const chain: any = {
+          where: vi.fn(() => chain),
+          whereNotNull: vi.fn(() => chain),
+          orderBy: vi.fn(() => chain),
+          forShare: vi.fn(() => chain),
+          select: vi.fn(async () => [
+            {
+              mapping_id: 'map-b',
+              managed_tenant_id: 'mt-1',
+              client_id: 'client-b',
+              revision: 1,
+              deactivate_excluded_contacts: null,
+            },
+          ]),
+        };
+        return withTenantScope(chain);
       }
       if (table === 'entra_transition_pending_effects') {
         let filters: Record<string, unknown> = {};
