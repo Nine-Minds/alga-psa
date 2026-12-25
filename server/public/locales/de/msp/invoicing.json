@@ -2042,6 +2042,44 @@
           "running": "Läuft",
           "success": "Erfolgreich",
           "error": "Fehler"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Einfache Dienste",
+            "description": "Kleine Dienstleistungsrechnung mit einfachen Positionen für Arbeitsleistungen und Überwachung."
+          },
+          "sample-mixed-recurring": {
+            "label": "Wiederkehrend + einmalig",
+            "description": "Rechnung mit wiederkehrenden Diensten und einmaligen Projektkosten."
+          },
+          "sample-discount-credit": {
+            "label": "Rabatt + Gutschrift",
+            "description": "Rechnung mit Rabatten und Anpassungen in Form von Gutschriften."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Detaillierte Ticketzeiten",
+            "description": "Abgerechnete Zeiten nach Ticket gruppiert, mit einem Ticket mit unterschiedlichen Sätzen sowie Zeiten für Projektaufgaben."
+          },
+          "sample-high-line-count": {
+            "label": "Viele Positionen",
+            "description": "Umfangreiche Rechnung zur Prüfung der Darstellung dichter Tabellen und Summen."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Pakete für verwaltete Dienste",
+            "description": "Festpreispakete mit Komponentenpositionen: Anzahl der Benutzerplätze, +/- Änderung gegenüber dem Vorzeitraum und ein Paket mit einer Mischung aus Benutzerplätzen und anteilig zugeordneten Komponenten."
+          },
+          "sample-simple-quote": {
+            "label": "Einfaches Angebot",
+            "description": "Kleines Dienstleistungsangebot mit einfachen wiederkehrenden Positionen."
+          },
+          "sample-phased-quote": {
+            "label": "Projekt mit mehreren Phasen",
+            "description": "Angebot für ein mehrphasiges Projekt mit optionalen Zusatzleistungen und Rabatten."
+          },
+          "sample-large-quote": {
+            "label": "Großunternehmen",
+            "description": "Angebot mit vielen Positionen für eine unternehmensweite Bereitstellung."
+          }
         }
       },
       "tabs": {
