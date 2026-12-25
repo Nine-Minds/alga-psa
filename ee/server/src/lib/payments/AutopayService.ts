@@ -155,9 +155,11 @@ export class AutopayService {
       const raw = event.payload as any;
       const intent = raw?.data?.object ?? {};
       const error = intent.last_payment_error ?? {};
-      await this.failAttempt(attempt, { status: error.code === 'authentication_required' ? 'requires_action' : 'failed',
+      const outcome = await this.failAttempt(attempt, { status: error.code === 'authentication_required' ? 'requires_action' : 'failed',
         paymentIntentId: event.paymentIntentId ?? intent.id, failureCode: error.code, declineCode: error.decline_code, message: error.message });
-      await signalInvoiceAutopay(this.tenantId, attempt.invoice_id, 'paymentIntentSettled', { attemptId: attempt.attempt_id, status: 'payment_failed' });
+      if (outcome.status === 'failed' || outcome.status === 'requires_action') {
+        await signalInvoiceAutopay(this.tenantId, attempt.invoice_id, 'paymentIntentSettled', { attemptId: attempt.attempt_id, status: 'payment_failed' });
+      }
     }
   }
 
@@ -446,6 +448,7 @@ export class AutopayService {
       payment_method_id: method.payment_method_id,
       updated_at: reservation?.reservedAt ?? attempt.updated_at,
       submission_pending: reservation ? false : attempt.submission_pending,
+      submission_reservation: reservation ?? attempt.submission_reservation,
     };
 
     let result;
@@ -461,7 +464,7 @@ export class AutopayService {
       return this.completeAttempt(submittedAttempt, result.paymentIntentId, amount, paymentService);
     }
     if (result.status === 'processing') {
-      const updated = reservation ? await this.bindProcessingIntent(attemptId, result.paymentIntentId)
+      const updated = reservation ? await this.bindReservedIntent(submittedAttempt, reservation, result.paymentIntentId, false)
         : await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
           .update({ payment_intent_id: result.paymentIntentId });
       if (updated !== 1) return claimOutcome('changed');
@@ -484,7 +487,12 @@ export class AutopayService {
     const existing = async () => this.outcomeForExistingAttempt(attempt.attempt_id,
       await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id }).first());
     const recovered = attempt.submission_pending != null;
-    if (recovered && !await this.bindProcessingIntent(attempt.attempt_id, intentId)) return existing();
+    if (recovered) {
+      const bound = attempt.submission_reservation
+        ? await this.bindReservedIntent(attempt, attempt.submission_reservation, intentId, true)
+        : await this.bindProcessingIntent(attempt.attempt_id, intentId);
+      if (!bound) return existing();
+    }
     const landed = await paymentService.recordAutoPaySuccess({ invoiceId: attempt.invoice_id, amount, currency: attempt.currency,
       paymentIntentId: intentId, attemptId: attempt.attempt_id });
     if (!landed.success) {
@@ -633,12 +641,14 @@ export class AutopayService {
     }
     if (attempt.submission_pending != null && !await this.matchesRecoveredIntent(attempt, intent, reservation)) return unresolved;
     if (intent.status === 'succeeded') {
-      return this.completeAttempt(attempt, intent.id, Number(intent.amount_received || intent.amount), await PaymentService.create(this.tenantId));
+      const result = await this.completeAttempt(attempt, intent.id, Number(intent.amount_received || intent.amount), await PaymentService.create(this.tenantId));
+      return result.status === 'processing' ? unresolved : result;
     }
     if (intent.status === 'requires_payment_method' || intent.status === 'canceled') {
-      return this.failAttempt(attempt, { status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message });
+      const result = await this.failAttempt(attempt, { status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message });
+      return result.status === 'processing' ? unresolved : result;
     }
-    if (reservation) await this.bindProcessingIntent(attemptId, intent.id);
+    if (reservation) await this.bindReservedIntent(attempt, reservation, intent.id, false);
     return unresolved;
   }
 
@@ -648,12 +658,51 @@ export class AutopayService {
     }).whereRaw("event_data->>'attempt_id' = ?", [attempt.attempt_id]);
   }
 
-  private reservedSubmission(attempt: any, reservation: AutopaySubmissionReservation) {
+  private reservedSubmission(attempt: any, reservation: AutopaySubmissionReservation, intentId?: string) {
     return this.table('invoice_autopay_attempts').where({
       attempt_id: attempt.attempt_id, invoice_id: attempt.invoice_id, status: 'processing',
-      payment_intent_id: null, idempotency_key: reservation.request.idempotencyKey,
+      idempotency_key: reservation.request.idempotencyKey,
       amount: reservation.request.amount, currency: reservation.request.currency, provider_type: 'stripe',
+    }).where((query) => {
+      query.whereNull('payment_intent_id');
+      if (intentId) query.orWhere({ payment_intent_id: intentId });
     }).whereRaw('submission_reservation = ?::jsonb', [JSON.stringify(reservation)]);
+  }
+
+  private async bindReservedIntent(attempt: any, reservation: AutopaySubmissionReservation, intentId: string, succeeded: boolean) {
+    return this.knex.transaction(async (trx) => {
+      const guarded = new AutopayService(this.tenantId, trx);
+      await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
+      const claim = guarded.reservedSubmission(attempt, reservation, intentId);
+      if (!await claim.clone().forUpdate().first('attempt_id') ||
+          !await guarded.canResolveReservedIntent(attempt, reservation, intentId, succeeded)) return 0;
+      return claim.update({ payment_intent_id: intentId });
+    });
+  }
+
+  private async canResolveReservedIntent(attempt: any, reservation: AutopaySubmissionReservation, intentId: string, succeeded: boolean) {
+    // The invoice and attempt locks exclude new reads. Skip receipts held by a
+    // live reader, then re-read all evidence while holding the abandoned rows.
+    const abandoned = new Set(await this.autopayObservationRows(attempt)
+      .where({ processed: false }).forUpdate().skipLocked().pluck('event_id'));
+    const history = await this.readAutopayObservations(attempt, reservation);
+    return history.every((row) => row.same_reservation &&
+      (row.processed || (abandoned.has(row.event_id) && row.event_data.payment_intent_ids.length > 0)) &&
+      row.event_data.payment_intent_ids.every((id) => id === intentId) &&
+      (succeeded || !row.event_data.succeeded_intent_id));
+  }
+
+  private async readAutopayObservations(attempt: any, reservation: AutopaySubmissionReservation): Promise<Array<{
+    event_data: { payment_intent_ids: string[]; succeeded_intent_id?: string };
+    event_id: string;
+    processed: boolean;
+    same_reservation: boolean;
+  }>> {
+    return this.autopayObservationRows(attempt).select(
+      'event_id', 'event_data', 'processed', this.knex.raw(
+        "event_data->'reservation' = ?::jsonb as same_reservation", [JSON.stringify(reservation)],
+      ),
+    );
   }
 
   private async observeReservedIntent(
@@ -667,16 +716,7 @@ export class AutopayService {
       : await this.readReservedIntentHistory(attempt, reservation, provider, isResolvedCheckout);
     if (intent === undefined || (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id)) return undefined;
 
-    const history: Array<{
-      event_data: { payment_intent_ids: string[]; succeeded_intent_id?: string };
-      event_id: string;
-      processed: boolean;
-      same_reservation: boolean;
-    }> = await this.autopayObservationRows(attempt).select(
-      'event_id', 'event_data', 'processed', this.knex.raw(
-        "event_data->'reservation' = ?::jsonb as same_reservation", [JSON.stringify(reservation)],
-      ),
-    );
+    const history = await this.readAutopayObservations(attempt, reservation);
     if (history.some((row) => !row.same_reservation)) return undefined;
     const ids = new Set<string>(history.flatMap((row) => row.event_data.payment_intent_ids));
     if (ids.size > 1 || (intent && ids.size && !ids.has(intent.id))) return undefined;
@@ -695,8 +735,6 @@ export class AutopayService {
       if (intent?.id !== observedId) return undefined;
     }
     if (intent && intent.status !== 'succeeded' && history.some((row) => row.event_data.succeeded_intent_id)) return undefined;
-    if (intent && (intent.status === 'canceled' || intent.status === 'requires_payment_method') &&
-        history.some((row) => !row.processed && !row.event_data.payment_intent_ids.length)) return undefined;
     return intent;
   }
 
@@ -1054,7 +1092,7 @@ export class AutopayService {
     return permitted.filter((item) => item !== null);
   }
 
-  private async failAttempt(attempt: any, failure: any): Promise<{ status: 'failed' | 'requires_action'; retryAt: string | null; hard: boolean }> {
+  private async failAttempt(attempt: any, failure: any) {
     const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
     const settings = (config?.settings ?? {}) as Record<string, any>;
     const retryDays: number[] = Array.isArray(settings.autopayRetryDays) ? settings.autopayRetryDays : [3, 5, 7];
@@ -1075,6 +1113,14 @@ export class AutopayService {
     const updated = attempt.submission_pending == null ? await markFailed(this) : await this.knex.transaction(async (trx) => {
       const guarded = new AutopayService(this.tenantId, trx);
       await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
+      const claim = attempt.submission_reservation
+        ? guarded.reservedSubmission(attempt, attempt.submission_reservation, failure.paymentIntentId)
+        : guarded.table('invoice_autopay_attempts')
+          .where({ attempt_id: attempt.attempt_id, invoice_id: attempt.invoice_id, status: 'processing' });
+      const current = await claim.forUpdate().first();
+      if (!current) return 0;
+      if (current.submission_reservation && (!failure.paymentIntentId ||
+          !await guarded.canResolveReservedIntent(current, current.submission_reservation, failure.paymentIntentId, false))) return 0;
       if (failure.paymentIntentId && await guarded.table('invoice_payments')
         .where({ invoice_id: attempt.invoice_id, reference_number: failure.paymentIntentId }).where('amount', '>', 0).first('payment_id')) {
         return 0;
