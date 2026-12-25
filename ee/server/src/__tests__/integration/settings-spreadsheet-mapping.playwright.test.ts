@@ -101,7 +101,8 @@ test.describe('matching spreadsheet columns in Settings', () => {
     await runMigration(page);
     await expect.poll(() => table('clients').where('client_name', 'like', 'M%ller%').select('client_name', 'url'), { timeout: 180_000 })
       .toEqual([{ client_name: 'Müller & Söhne', url: 'https://mueller.example' }]);
-    const job = await table('migration_jobs').where({ source_file_name: 'kunden.csv' }).first('column_mapping');
+    // Not by file name: once converted, the job is named after its package.
+    const job = await table('migration_jobs').where({ source_type: 'generic', entity_type: 'organizations' }).first('column_mapping');
     expect(job.column_mapping).toEqual({ 'Spalte A': 'name', 'Spalte B': 'website' });
   });
 
