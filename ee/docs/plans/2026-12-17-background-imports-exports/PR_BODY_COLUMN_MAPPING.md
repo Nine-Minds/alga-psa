@@ -21,8 +21,8 @@ Snipe-IT work as before.
 
 - The encoding, separator and decimal mark cannot be corrected in Settings.
 - German *values* are not translated: "Ja" and "Nein" in a yes/no column are not understood, so a column "Aktiv" is not matched.
-  Countries in the clients window are the exception. A column "Aufgabentyp" is not matched either, because tasks store the English key
-  of a type. It can be chosen by hand.
+  Countries in the clients window are the exception. A column "Aufgabentyp" or "Typ" is not matched either, because tasks store the
+  English key of a type. It can be chosen by hand.
 - A country the clients window does not know, such as "Bayern" in a column "Land", refuses that row. "Land" is now matched
   automatically, so this can happen without the user choosing the field. Only the result list shows it, not the preview.
 - A purchase or warranty date that is not a plain day, such as "unbekannt" or a date with a time of day, is left out with a note.
@@ -44,6 +44,8 @@ Snipe-IT work as before.
   use it, so they cannot disagree. The constants moved there from `engine.ts`.
 - **German names.** `@alga-psa/core/germanColumnNames` holds one list of meanings. Each import says which field holds a meaning. A
   German name fills only a field that no English name took, and a field goes to one column. "Name" next to "Vorname" is the last name.
+  The project tasks window also accepts a part of an English field name, such as "Start" or "Desc". That part must now begin a word:
+  the German "Art" (type) used to match inside "start date" and kept "Startdatum" from its field.
 - **Countries.** The clients importer looks a `country` cell up by the English name, then the ISO code, then the German name, which comes
   from `Intl.DisplayNames` plus a few common forms such as USA and Großbritannien. Without this, matching "Land" automatically would
   have refused every row of a German file.

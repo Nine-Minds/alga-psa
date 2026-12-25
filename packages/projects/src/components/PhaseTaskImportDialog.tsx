@@ -131,7 +131,7 @@ function computeUnmatchedStatusState(
   };
 }
 
-// Without "Aufgabentyp": the importer stores that cell as the key of a type, and "Fehler" is no key.
+// Without "Aufgabentyp" and "Typ": the importer stores that cell as the key of a type, and "Fehler" is no key.
 const GERMAN_COLUMNS = {
   subject: 'task_name',
   description: 'task_description',
@@ -151,15 +151,19 @@ const GERMAN_COLUMNS = {
 function autoMapColumns(headers: string[]): ICSVTaskColumnMapping[] {
   const fields = mapGermanColumns<MappableTaskField>(headers, GERMAN_COLUMNS, (header) => {
     const headerLower = header.toLowerCase().replace(/[_\s-]/g, '');
+    if (headerLower === 'typ') return null;
     let taskField: MappableTaskField | null = null;
 
     // Try to match header to field
     Object.entries(TASK_IMPORT_FIELDS).forEach(([field, { label }]) => {
       const fieldLower = field.toLowerCase().replace(/[_\s-]/g, '');
       const labelLower = label.toLowerCase().replace(/[_\s-*]/g, '');
+      // A part of a field name counts from the start of a word: "Start" and "Desc", but not the "art" (German: type) in "start date".
+      const words = field.split('_');
+      const startsWord = words.some((_, index) => words.slice(index).join('').startsWith(headerLower));
 
       if (headerLower === fieldLower || headerLower === labelLower ||
-          headerLower.includes(fieldLower) || fieldLower.includes(headerLower)) {
+          headerLower.includes(fieldLower) || startsWord) {
         taskField = field as MappableTaskField;
       }
     });
