@@ -5156,6 +5156,7 @@
         "apiKeyStored": "Una chiave è salvata. Inseriscine una nuova per sostituirla.",
         "apiKeyHelp": "Crea una chiave per l’API pubblica in Salesbuildr. Viene salvata come segreto e non viene più mostrata.",
         "saved": "Connessione salvata. Provala per attivare l’integrazione.",
+        "savedMoved": "Connessione salvata. L’importazione degli ordini e la sincronizzazione delle opportunità in entrambe le direzioni sono disattivate per questo account finché non le attivi. Prova prima la connessione.",
         "test": "Prova connessione",
         "tested": "Connesso. AlgaPSA sta cercando i record corrispondenti.",
         "disconnect": "Disconnetti",
@@ -5202,7 +5203,8 @@
           "finished": "Terminato",
           "conflicts": "Conflitti"
         },
-        "opportunitiesToReview": "Opportunità da controllare: {{opportunities}}. Puoi decidere nell’associazione qui sotto."
+        "opportunitiesToReview": "Opportunità da controllare: {{opportunities}}. Puoi decidere nell’associazione qui sotto.",
+        "opportunitiesStuck": "Opportunità di Salesbuildr che AlgaPSA non è riuscito a salvare dopo diversi tentativi: {{opportunities}}."
       },
       "setup": {
         "help": "Controlla prima le corrispondenze qui sotto. In Salesbuildr non viene creato né modificato nulla finché non completi la configurazione.",
@@ -5250,6 +5252,7 @@
           "recurring": "Righe ricorrenti",
           "recurringContract": "Aggiungi a un contratto in bozza",
           "win": "Contrassegna come vinta l’opportunità collegata",
+          "winHelp": "Un ordine trova la sua opportunità solo tramite la sincronizzazione in entrambe le direzioni, che è disattivata.",
           "createProducts": "Crea i prodotti che AlgaPSA non ha",
           "createProductsHelp": "Se l’opzione è disattivata, un ordine con un prodotto sconosciuto attende che tu colleghi il prodotto.",
           "serviceType": "Tipo di servizio per i nuovi prodotti",
@@ -5384,6 +5387,7 @@
         "retry": "Riprova",
         "ignore": "Ignora",
         "importAnyway": "Importa comunque",
+        "triedAgain": "Si riprova alla prossima sincronizzazione.",
         "columns": {
           "order": "Ordine",
           "received": "Ricevuto",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "L’opportunità ha già un preventivo accettato in un’altra valuta.",
           "settings_outdated": "La bacheca dei ticket o il tipo di servizio scelto nelle impostazioni non è più utilizzabile. Scegline un altro, poi riprova.",
           "quote_deleted": "Il preventivo importato per questo ordine è stato eliminato in AlgaPSA.",
-          "forbidden": "All’utente che ha attivato l’importazione degli ordini manca un permesso necessario per questo ordine. In base alle impostazioni, può essere il permesso di creare preventivi, ticket o prodotti, o di modificare opportunità.",
+          "forbidden": "All’utente che ha attivato l’importazione degli ordini manca un permesso necessario per questo ordine. In base alle impostazioni, può essere il permesso di creare preventivi, ticket o prodotti, o di modificare opportunità. Un amministratore che ha questi permessi può salvare le impostazioni per subentrare, poi riprovare.",
           "refused": "AlgaPSA non ha potuto accettare il preventivo.",
           "fetch_failed": "Non è stato possibile leggere il preventivo da Salesbuildr.",
-          "internal": "Qualcosa è andato storto. Si riprova alla prossima sincronizzazione.",
+          "internal": "Qualcosa è andato storto.",
           "total_mismatch": "I totali in Salesbuildr e AlgaPSA sono diversi. Controlla il preventivo.",
           "contact_not_linked": "Il contatto non è collegato, quindi manca nel preventivo.",
-          "opportunity_not_linked": "L’opportunità non è collegata, quindi manca nel preventivo.",
+          "opportunity_not_linked": "L’opportunità non è collegata, quindi manca nel preventivo. Le opportunità vengono collegate dalla sincronizzazione in entrambe le direzioni.",
           "content_changed": "Il preventivo è stato modificato in Salesbuildr dopo l’importazione."
         }
       },

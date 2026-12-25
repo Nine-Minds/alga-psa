@@ -19,7 +19,7 @@ const quote = (patch: Record<string, unknown> = {}) => ({
 const references: OrderReferences = { clientId: 'client', contactId: 'contact', opportunityId: 'opportunity', serviceIds: new Map([['p1', 'service']]) };
 const settings = (patch = {}) => salesbuildrIntakeSettingsSchema.parse({ enabled: true, ...patch });
 const map = (patch: Record<string, unknown> = {}, intake = {}, refs: Partial<OrderReferences> = {}) =>
-  mapOrder(reduceQuote(quote(patch)), { ...references, ...refs }, settings(intake), NOW);
+  mapOrder(reduceQuote(quote(patch)), { ...references, ...refs }, settings(intake), NOW, (name) => `Einrichtung: ${name}`);
 const refusal = (run: () => unknown) => {
   try { run(); } catch (error) { if (error instanceof OrderMappingError) return [error.code, error.detail]; throw error; }
   return null;
@@ -60,7 +60,7 @@ describe('an ordered quote', () => {
     });
     expect(order.lines).toEqual([
       { service_id: 'service', description: 'Care', quantity: 10, unit_price: 2500, is_recurring: true, billing_frequency: 'monthly' },
-      { custom: true, description: 'Setup: Care', quantity: 10, unit_price: 500, cost: 100, is_recurring: false },
+      { custom: true, description: 'Einrichtung: Care', quantity: 10, unit_price: 500, cost: 100, is_recurring: false },
       { service_id: 'service', description: 'Licence', quantity: 2, unit_price: 10050, cost: 6000, is_recurring: true, billing_frequency: 'annually' },
       { custom: true, description: 'Labour - On site', quantity: 2, unit_price: 10050, cost: 6000, is_recurring: false },
     ]);

@@ -222,7 +222,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
           </div>
         )}
 
-        <SalesbuildrIntakeSettings intake={intake} status={status} onChange={changeIntake} />
+        <SalesbuildrIntakeSettings intake={intake} status={status} opportunitiesSynced={opportunities.enabled} onChange={changeIntake} />
 
         {status.canSeeOpportunities && (
           <div className="space-y-3">

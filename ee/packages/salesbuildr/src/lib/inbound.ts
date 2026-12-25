@@ -218,6 +218,22 @@ export async function ignoreInbound(conn: Conn, scope: LinkScope, externalId: st
     .update({ status: 'ignored', error: null, claimed_at: null, updated_at: new Date() }) > 0;
 }
 
+const stuck = (conn: Conn, scope: LinkScope): Knex.QueryBuilder =>
+  records(conn, scope, 'opportunity').where({ status: 'failed' }).where('attempts', '>=', MAX_INBOUND_ATTEMPTS);
+
+/** Opportunities the web app gave up on. They are on no list of their own, so the screen names the first few. */
+export async function stuckOpportunities(conn: Conn, scope: LinkScope): Promise<{ total: number; names: string[] }> {
+  const [{ count }] = await stuck(conn, scope).count('* as count');
+  if (Number(count) === 0) return { total: 0, names: [] };
+  const rows: Array<{ title: string | null; external_id: string }> = await stuck(conn, scope).orderBy('external_id').limit(5).select('title', 'external_id');
+  return { total: Number(count), names: rows.map((row) => row.title ?? row.external_id) };
+}
+
+/** They are read from Salesbuildr again first, like an order. */
+export async function retryStuckOpportunities(conn: Conn, scope: LinkScope): Promise<number> {
+  return stuck(conn, scope).update({ status: 'pending_fetch', attempts: 0, claimed_at: null, updated_at: new Date() });
+}
+
 export interface SalesbuildrOrderRow {
   externalId: string;
   number: string | null;
@@ -225,6 +241,8 @@ export interface SalesbuildrOrderRow {
   company: string | null;
   link: string | null;
   status: SalesbuildrInboundStatus;
+  /** It failed for a technical reason and the next sync tries it again by itself. */
+  triedAgain: boolean;
   error: InboundError | null;
   result: InboundResult | null;
   receivedAt: string;
@@ -249,7 +267,8 @@ export async function listOrders(
       return {
         externalId: record.externalId, number: record.externalNumber, title: record.title,
         company: record.snapshot?.company?.name ?? null, link: record.snapshot?.link ?? null,
-        status: record.status, error: record.error, result: record.result,
+        status: record.status, triedAgain: record.status === 'failed' && record.attempts < MAX_INBOUND_ATTEMPTS,
+        error: record.error, result: record.result,
         receivedAt: new Date(record.createdAt).toISOString(),
         processedAt: record.processedAt ? new Date(record.processedAt).toISOString() : null,
       };

@@ -181,7 +181,8 @@
       "cpuCoreCount_other": "{{count}} rdzenia",
       "cpuCoreCount_few": "{{count}} rdzenie",
       "cpuCoreCount_many": "{{count}} rdzeni"
-    }
+    },
+    "setupFee": "Wdrożenie: {{item}}"
   },
   "errors": {
     "permissions": {

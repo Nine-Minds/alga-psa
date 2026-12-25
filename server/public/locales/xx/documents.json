@@ -180,7 +180,8 @@
       "cpuCoreCount_one": "⟦{{count}} ƈȯřḗ⟧",
       "cpuCoreCount_other": "⟦{{count}} ƈȯřḗş⟧",
       "cpuCoreCount_many": "⟦{{count}} ƈȯřḗş⟧"
-    }
+    },
+    "setupFee": "⟦Şḗŧŭƥ: {{item}}⟧"
   },
   "errors": {
     "permissions": {

@@ -180,7 +180,8 @@
       "cpuCoreCount_one": "{{count}} cœur",
       "cpuCoreCount_other": "{{count}} cœurs",
       "cpuCoreCount_many": "{{count}} cœurs"
-    }
+    },
+    "setupFee": "Mise en service : {{item}}"
   },
   "errors": {
     "permissions": {

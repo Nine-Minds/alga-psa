@@ -5156,6 +5156,7 @@
         "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
         "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
         "saved": "Anslutningen har sparats. Testa den för att slå på integrationen.",
+        "savedMoved": "Anslutningen har sparats. Importen av beställningar och synkroniseringen av affärsmöjligheter åt båda hållen är avstängda för det här kontot tills du slår på dem. Testa anslutningen först.",
         "test": "Testa anslutningen",
         "tested": "Ansluten. AlgaPSA letar nu efter matchande poster.",
         "disconnect": "Koppla från",
@@ -5202,7 +5203,8 @@
           "finished": "Klar",
           "conflicts": "Konflikter"
         },
-        "opportunitiesToReview": "Affärsmöjligheter att granska: {{opportunities}}. Du kan bestämma i mappningen nedan."
+        "opportunitiesToReview": "Affärsmöjligheter att granska: {{opportunities}}. Du kan bestämma i mappningen nedan.",
+        "opportunitiesStuck": "Affärsmöjligheter från Salesbuildr som AlgaPSA inte kunde spara efter flera försök: {{opportunities}}."
       },
       "setup": {
         "help": "Granska matchningarna nedan först. Inget skapas eller ändras i Salesbuildr förrän du slutför konfigurationen.",
@@ -5250,6 +5252,7 @@
           "recurring": "Återkommande rader",
           "recurringContract": "Lägg till i ett avtalsutkast",
           "win": "Markera den länkade affärsmöjligheten som vunnen",
+          "winHelp": "En beställning hittar sin affärsmöjlighet bara genom synkroniseringen åt båda hållen, och den är avstängd.",
           "createProducts": "Skapa produkter som saknas i AlgaPSA",
           "createProductsHelp": "När detta är av väntar en beställning med en okänd produkt tills du länkar produkten.",
           "serviceType": "Tjänstetyp för nya produkter",
@@ -5384,6 +5387,7 @@
         "retry": "Försök igen",
         "ignore": "Ignorera",
         "importAnyway": "Importera ändå",
+        "triedAgain": "Ett nytt försök görs vid nästa synkronisering.",
         "columns": {
           "order": "Beställning",
           "received": "Mottagen",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "Affärsmöjligheten har redan en accepterad offert i en annan valuta.",
           "settings_outdated": "Ärendetavlan eller tjänstetypen som valts i inställningarna kan inte längre användas. Välj en annan och försök igen.",
           "quote_deleted": "Offerten som importerades för den här beställningen har tagits bort i AlgaPSA.",
-          "forbidden": "Användaren som aktiverade importen av beställningar saknar en behörighet som den här beställningen kräver. Beroende på inställningarna kan det vara behörighet att skapa offerter, ärenden eller produkter, eller att ändra affärsmöjligheter.",
+          "forbidden": "Användaren som aktiverade importen av beställningar saknar en behörighet som den här beställningen kräver. Beroende på inställningarna kan det vara behörighet att skapa offerter, ärenden eller produkter, eller att ändra affärsmöjligheter. En administratör som har behörigheterna kan spara inställningarna för att ta över och sedan försöka igen.",
           "refused": "AlgaPSA kunde inte ta emot offerten.",
           "fetch_failed": "Offerten kunde inte läsas från Salesbuildr.",
-          "internal": "Något gick fel. Ett nytt försök görs vid nästa synkronisering.",
+          "internal": "Något gick fel.",
           "total_mismatch": "Summorna i Salesbuildr och AlgaPSA skiljer sig åt. Kontrollera offerten.",
           "contact_not_linked": "Kontakten är inte länkad och saknas därför i offerten.",
-          "opportunity_not_linked": "Affärsmöjligheten är inte länkad och saknas därför i offerten.",
+          "opportunity_not_linked": "Affärsmöjligheten är inte länkad och saknas därför i offerten. Affärsmöjligheter länkas genom synkroniseringen åt båda hållen.",
           "content_changed": "Offerten ändrades i Salesbuildr efter importen."
         }
       },

@@ -13,11 +13,13 @@ import { SalesbuildrFeatureUserNote } from './SalesbuildrFeatureUserNote';
 interface Props {
   intake: IntakeSettings;
   status: SalesbuildrStatus;
+  /** Without the two-way sync there are no links to opportunities. */
+  opportunitiesSynced: boolean;
   onChange: (patch: Partial<IntakeSettings>) => void;
 }
 
 /** What an order from Salesbuildr turns into. */
-export function SalesbuildrIntakeSettings({ intake, status, onChange }: Props): React.JSX.Element {
+export function SalesbuildrIntakeSettings({ intake, status, opportunitiesSynced, onChange }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const options = (rows: Array<{ id: string; name: string }>) => rows.map(({ id, name }) => ({ value: id, label: name }));
   return (
@@ -64,12 +66,17 @@ export function SalesbuildrIntakeSettings({ intake, status, onChange }: Props): 
               { value: 'none', label: t('integrations.salesbuildr.settings.intake.keepOnQuote') },
             ]}
           />
-          <Checkbox
-            id="salesbuildr-intake-win"
-            label={t('integrations.salesbuildr.settings.intake.win')}
-            checked={intake.winOpportunity}
-            onChange={(event) => onChange({ winOpportunity: event.target.checked })}
-          />
+          <div>
+            <Checkbox
+              id="salesbuildr-intake-win"
+              label={t('integrations.salesbuildr.settings.intake.win')}
+              checked={intake.winOpportunity}
+              onChange={(event) => onChange({ winOpportunity: event.target.checked })}
+            />
+            {!opportunitiesSynced && (
+              <p id="salesbuildr-intake-win-help" className="text-xs text-muted-foreground">{t('integrations.salesbuildr.settings.intake.winHelp')}</p>
+            )}
+          </div>
           <div>
             <Checkbox
               id="salesbuildr-intake-create-products"

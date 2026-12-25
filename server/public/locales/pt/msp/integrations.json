@@ -5156,6 +5156,7 @@
         "apiKeyStored": "Há uma chave salva. Insira uma nova para substituí-la.",
         "apiKeyHelp": "Crie uma chave da API pública no Salesbuildr. Ela é salva como segredo e não é exibida novamente.",
         "saved": "Conexão salva. Teste-a para ativar a integração.",
+        "savedMoved": "Conexão salva. A importação de pedidos e a sincronização de oportunidades nos dois sentidos ficam desativadas para esta conta até que você as ative. Teste primeiro a conexão.",
         "test": "Testar conexão",
         "tested": "Conectado. O AlgaPSA está procurando registros correspondentes.",
         "disconnect": "Desconectar",
@@ -5202,7 +5203,8 @@
           "finished": "Término",
           "conflicts": "Conflitos"
         },
-        "opportunitiesToReview": "Oportunidades para revisar: {{opportunities}}. Você pode decidir no mapeamento abaixo."
+        "opportunitiesToReview": "Oportunidades para revisar: {{opportunities}}. Você pode decidir no mapeamento abaixo.",
+        "opportunitiesStuck": "Oportunidades do Salesbuildr que o AlgaPSA não conseguiu salvar após várias tentativas: {{opportunities}}."
       },
       "setup": {
         "help": "Revise primeiro as correspondências abaixo. Nada é criado nem alterado no Salesbuildr até você concluir a configuração.",
@@ -5250,6 +5252,7 @@
           "recurring": "Linhas recorrentes",
           "recurringContract": "Adicionar a um rascunho de contrato",
           "win": "Marcar a oportunidade vinculada como ganha",
+          "winHelp": "Um pedido só encontra a sua oportunidade por meio da sincronização nos dois sentidos, que está desativada.",
           "createProducts": "Criar produtos que o AlgaPSA não tem",
           "createProductsHelp": "Com esta opção desativada, um pedido com um produto desconhecido espera até você vincular o produto.",
           "serviceType": "Tipo de serviço para novos produtos",
@@ -5384,6 +5387,7 @@
         "retry": "Tentar novamente",
         "ignore": "Ignorar",
         "importAnyway": "Importar mesmo assim",
+        "triedAgain": "Uma nova tentativa será feita na próxima sincronização.",
         "columns": {
           "order": "Pedido",
           "received": "Recebido",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "A oportunidade já tem uma cotação aceita em outra moeda.",
           "settings_outdated": "O quadro de tickets ou o tipo de serviço escolhido nas configurações não pode mais ser usado. Escolha outro e tente novamente.",
           "quote_deleted": "A cotação importada para este pedido foi excluída no AlgaPSA.",
-          "forbidden": "O usuário que ativou a importação de pedidos não tem uma permissão necessária para este pedido. Dependendo das configurações, pode ser a permissão para criar cotações, tickets ou produtos, ou para alterar oportunidades.",
+          "forbidden": "O usuário que ativou a importação de pedidos não tem uma permissão necessária para este pedido. Dependendo das configurações, pode ser a permissão para criar cotações, tickets ou produtos, ou para alterar oportunidades. Um administrador que tenha essas permissões pode salvar as configurações para assumir a importação e depois tentar novamente.",
           "refused": "O AlgaPSA não pôde aceitar a cotação.",
           "fetch_failed": "Não foi possível ler a cotação do Salesbuildr.",
-          "internal": "Algo deu errado. Uma nova tentativa será feita na próxima sincronização.",
+          "internal": "Algo deu errado.",
           "total_mismatch": "Os totais no Salesbuildr e no AlgaPSA são diferentes. Verifique a cotação.",
           "contact_not_linked": "O contato não está vinculado, portanto não aparece na cotação.",
-          "opportunity_not_linked": "A oportunidade não está vinculada, portanto não aparece na cotação.",
+          "opportunity_not_linked": "A oportunidade não está vinculada, portanto não aparece na cotação. As oportunidades são vinculadas pela sincronização nos dois sentidos.",
           "content_changed": "A cotação foi alterada no Salesbuildr depois da importação."
         }
       },

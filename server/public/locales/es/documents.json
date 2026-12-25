@@ -180,7 +180,8 @@
       "cpuCoreCount_one": "{{count}} núcleo",
       "cpuCoreCount_other": "{{count}} núcleos",
       "cpuCoreCount_many": "{{count}} núcleos"
-    }
+    },
+    "setupFee": "Puesta en marcha: {{item}}"
   },
   "errors": {
     "permissions": {

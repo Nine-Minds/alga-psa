@@ -17,6 +17,7 @@ import {
   disconnectSalesbuildr,
   finishSalesbuildrSetup,
   getSalesbuildrStatus,
+  retrySalesbuildrOpportunities,
   saveSalesbuildrConnectionAction,
   syncSalesbuildrNow,
   testSalesbuildrConnection,
@@ -84,7 +85,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
     await load();
   }, [status?.lastSyncAt, load]);
 
-  async function perform<R>(work: () => Promise<SalesbuildrActionResult<R>>, success: string, startsRun = false): Promise<boolean> {
+  async function perform<R>(work: () => Promise<SalesbuildrActionResult<R>>, success: string | ((data: R) => string), startsRun = false): Promise<boolean> {
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -94,7 +95,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
         setError(describe(result));
         return false;
       }
-      setMessage(success);
+      setMessage(typeof success === 'function' ? success(result.data) : success);
       if (startsRun) setAwaitingRun({ since: status?.lastSyncAt ?? null, until: Date.now() + AWAIT_RUN_MS, follow: false });
       await load();
       return true;
@@ -109,7 +110,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
   async function saveConnection() {
     const saved = await perform(
       () => saveSalesbuildrConnectionAction({ host, apiKey: apiKey || undefined }),
-      t('integrations.salesbuildr.connection.saved'),
+      ({ turnedOff }) => t(turnedOff ? 'integrations.salesbuildr.connection.savedMoved' : 'integrations.salesbuildr.connection.saved'),
     );
     if (saved) {
       setApiKey('');
@@ -272,6 +273,25 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
             {undecided > 0 && (
               <Alert variant="warning" id="salesbuildr-review-notice">
                 <AlertDescription>{t('integrations.salesbuildr.status.opportunitiesToReview', { opportunities: undecided })}</AlertDescription>
+              </Alert>
+            )}
+            {status.stuckOpportunities.total > 0 && (
+              <Alert variant="warning" id="salesbuildr-stuck-opportunities">
+                <AlertDescription>
+                  <div className="space-y-3">
+                    <p>{t('integrations.salesbuildr.status.opportunitiesStuck', { opportunities: status.stuckOpportunities.total })}</p>
+                    {status.stuckOpportunities.names.length > 0 && <p>{status.stuckOpportunities.names.join(' · ')}</p>}
+                    <Button
+                      id="salesbuildr-retry-opportunities"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || polling}
+                      onClick={() => void perform(() => retrySalesbuildrOpportunities(), t('integrations.salesbuildr.status.queued'), true)}
+                    >
+                      {t('integrations.salesbuildr.records.actions.retry')}
+                    </Button>
+                  </div>
+                </AlertDescription>
               </Alert>
             )}
             {phaseRows.length > 0 && <DataTable id="salesbuildr-phase-results" data={phaseRows} columns={phaseColumns} pagination={false} />}

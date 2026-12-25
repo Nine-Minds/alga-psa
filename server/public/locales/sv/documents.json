@@ -180,7 +180,8 @@
       "cpuCoreCount_one": "{{count}} kärna",
       "cpuCoreCount_other": "{{count}} kärnor",
       "cpuCoreCount_many": "{{count}} kärnor"
-    }
+    },
+    "setupFee": "Installation: {{item}}"
   },
   "errors": {
     "permissions": {

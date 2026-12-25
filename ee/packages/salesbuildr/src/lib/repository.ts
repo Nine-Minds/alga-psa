@@ -81,18 +81,22 @@ export function isRunLive(integration: Pick<SalesbuildrIntegration, 'run_id' | '
 
 /**
  * Save the host. The row stays inactive until a connection test passes. Moving
- * to another Salesbuildr account restarts setup and drops the settings that
- * name records of the old account (categories and locations).
+ * to another Salesbuildr account restarts setup, drops the settings that name
+ * records of the old account (categories, locations and stages) and turns off
+ * what writes to AlgaPSA: it was turned on for the other account's orders and
+ * opportunities, and its start date would let in this account's old ones.
  */
 export async function saveSalesbuildrConnection(trx: Knex.Transaction, tenant: string, host: string): Promise<SalesbuildrIntegration> {
   const db = tenantDb(trx, tenant);
   const now = new Date();
   const existing = await getSalesbuildrIntegration(trx, tenant);
   const moved = existing !== null && existing.host !== host;
+  const off = { enabled: false, userId: null, since: null };
   const settings = existing && moved
     ? {
       ...existing.settings, defaultCategoryId: null, categoryMap: {}, stock: { ...existing.settings.stock, locationMap: {} },
-      opportunities: { ...existing.settings.opportunities, stageMap: {} },
+      intake: { ...existing.settings.intake, ...off },
+      opportunities: { ...existing.settings.opportunities, ...off, stageMap: {} },
     }
     : existing?.settings ?? parseSalesbuildrSettings({});
   const patch = {

@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 const h = vi.hoisted(() => ({
   getSalesbuildrStatus: vi.fn(), saveSalesbuildrConnectionAction: vi.fn(), testSalesbuildrConnection: vi.fn(), disconnectSalesbuildr: vi.fn(),
   saveSalesbuildrSettingsAction: vi.fn(), listSalesbuildrCategories: vi.fn(), syncSalesbuildrNow: vi.fn(), finishSalesbuildrSetup: vi.fn(),
-  listSalesbuildrStages: vi.fn(), getSalesbuildrWebhookSecret: vi.fn(), listSalesbuildrOrders: vi.fn(), retrySalesbuildrOrder: vi.fn(), ignoreSalesbuildrOrder: vi.fn(),
+  listSalesbuildrStages: vi.fn(), retrySalesbuildrOpportunities: vi.fn(), getSalesbuildrWebhookSecret: vi.fn(), listSalesbuildrOrders: vi.fn(), retrySalesbuildrOrder: vi.fn(), ignoreSalesbuildrOrder: vi.fn(),
   getSalesbuildrOpportunityConflict: vi.fn(), resolveSalesbuildrOpportunityConflict: vi.fn(),
   listSalesbuildrRecords: vi.fn(), decideSalesbuildrRecord: vi.fn(), confirmSalesbuildrMatches: vi.fn(), searchSalesbuildrRecords: vi.fn(),
   formatDate: vi.fn((value: string, options: any) => `${value} ${options.timeZone}`),
@@ -70,7 +70,7 @@ const status = (patch: Record<string, unknown> = {}) => ({
   results: { client: { at: '2026-12-17T10:00:00.000Z', outcome: 'ok', checked: 5, pushed: 2, created: 0, unchanged: 3, failed: 1, issues: 1, durationMs: 1 } },
   counts: { client: { ...none, linked: 4, review: 1 }, contact: none, service: none, opportunity: none },
   webhook: { enabled: true, url: 'https://psa.example.com/api/webhooks/salesbuildr?tenant=t1', header: 'x-alga-webhook-secret', events: ['quote.ordered'], lastReceivedAt: null, lastEvent: null, lastRefusedAt: null },
-  orders: { waiting: 0, attention: 0, imported: 0, lastImported: null }, users: { intake: null, opportunities: null }, canSeeOpportunities: true,
+  orders: { waiting: 0, attention: 0, imported: 0, lastImported: null }, users: { intake: null, opportunities: null }, stuckOpportunities: { total: 0, names: [] }, canSeeOpportunities: true,
   settings: { intervalMinutes: 15, includeServices: false, defaultCategoryId: null, categoryMap: {}, stock: { enabled: true, mode: 'total', locationIds: null, locationMap: {} }, intake: INTAKE, opportunities: OPPORTUNITIES },
   choices: { boards: [{ id: 'b1', name: 'Projects' }], serviceTypes: [{ id: 's1', name: 'Hardware' }], stages: [], categories: [], locations: [{ id: LOCATION, name: 'Warehouse' }, { id: 'other', name: 'Van' }] }, ...patch,
 });
@@ -86,7 +86,7 @@ beforeEach(() => {
   h.getSalesbuildrStatus.mockResolvedValue(ok(status()));
   h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [record()], total: 60 }));
   h.listSalesbuildrOrders.mockResolvedValue(ok({ rows: [], total: 0 }));
-  for (const name of ['retrySalesbuildrOrder', 'ignoreSalesbuildrOrder', 'resolveSalesbuildrOpportunityConflict', 'saveSalesbuildrConnectionAction', 'testSalesbuildrConnection', 'disconnectSalesbuildr', 'saveSalesbuildrSettingsAction', 'syncSalesbuildrNow', 'finishSalesbuildrSetup', 'decideSalesbuildrRecord'] as const) h[name].mockResolvedValue(ok());
+  for (const name of ['retrySalesbuildrOpportunities', 'retrySalesbuildrOrder', 'ignoreSalesbuildrOrder', 'resolveSalesbuildrOpportunityConflict', 'saveSalesbuildrConnectionAction', 'testSalesbuildrConnection', 'disconnectSalesbuildr', 'saveSalesbuildrSettingsAction', 'syncSalesbuildrNow', 'finishSalesbuildrSetup', 'decideSalesbuildrRecord'] as const) h[name].mockResolvedValue(ok());
 });
 
 describe('settings card', () => {
@@ -112,6 +112,15 @@ describe('settings card', () => {
     fireEvent.click(byId('salesbuildr-save-connection'));
     await waitFor(() => expect(h.saveSalesbuildrConnectionAction).toHaveBeenCalledWith({ host: 'https://acme.salesbuildr.com', apiKey: 'new-secret-key' }));
     await waitFor(() => expect((byId('salesbuildr-api-key') as HTMLInputElement).value).toBe(''));
+    expect(byId('salesbuildr-message').textContent).toBe('Connection saved. Test it to turn the integration on.');
+  });
+
+  it('says that orders and opportunities are off after moving to another account', async () => {
+    h.saveSalesbuildrConnectionAction.mockResolvedValue(ok({ saved: true, turnedOff: true }));
+    render(<SalesbuildrIntegrationSettings />);
+    await screen.findByText('Connected');
+    fireEvent.click(byId('salesbuildr-save-connection'));
+    expect(await screen.findByText(/Order import and the two-way sync of opportunities are off for this account/)).toBeTruthy();
   });
 
   it('translates a failure and adds Salesbuildr\'s own reason', async () => {
@@ -256,6 +265,10 @@ describe('order import', () => {
     fireEvent.click(byId('salesbuildr-intake-enabled'));
     expect(byId('salesbuildr-intake-user').textContent).toBe('New records will be created under your name.');
     expect(byId('salesbuildr-intake-board')).toBeNull();
+    // Without links there is no opportunity to win.
+    expect(byId('salesbuildr-intake-win-help')).toBeTruthy();
+    fireEvent.click(byId('salesbuildr-opportunities-enabled'));
+    expect(byId('salesbuildr-intake-win-help')).toBeNull();
     fireEvent.change(byId('salesbuildr-intake-products'), { target: { value: 'ticket_materials' } });
     fireEvent.change(byId('salesbuildr-intake-board'), { target: { value: 'b1' } });
     fireEvent.click(byId('salesbuildr-intake-create-products'));
@@ -285,12 +298,17 @@ describe('order import', () => {
         not_done: [{ step: 'opportunity', code: 'close_gate_refused', reason: 'No evidence.' }, { step: 'contract', code: 'frequency_not_allowed', reason: null }],
       } },
       { ...order, externalId: 'quo_2', number: 'Q-2', status: 'attention', error: { code: 'unknown_product', detail: 'Vorpal sword', at: 'T' } },
+      { ...order, externalId: 'quo_3', number: 'Q-3', status: 'failed', triedAgain: true, error: { code: 'internal', detail: null, at: 'T' } },
+      { ...order, externalId: 'quo_4', number: 'Q-4', status: 'failed', triedAgain: false, error: { code: 'internal', detail: null, at: 'T' } },
     ] }));
     render(<SalesbuildrIntegrationSettings />);
     expect((await screen.findByText('Quote Q-0100')).getAttribute('href')).toBe('/msp/billing?tab=quotes&quoteId=q1');
     expect(screen.getByText('Last imported: Q-1 · Tea set (T1 Europe/Berlin)')).toBeTruthy();
     for (const text of ['Sales order SO-7', 'Lines that are only on the quote: 2.', 'The opportunity was not marked as won. No evidence.', 'The contract was not created. A recurring line has another billing frequency than the client.', 'The totals in Salesbuildr and AlgaPSA differ. Check the quote.']) expect(screen.getByText(text)).toBeTruthy();
     expect(byId('salesbuildr-order-problem-quo_2').textContent).toMatch(/A product is not linked\..*\(Vorpal sword\)/);
+    // The last try promises no other.
+    expect(byId('salesbuildr-order-problem-quo_3').textContent).toBe('Something went wrong. It is tried again on the next sync.');
+    expect(byId('salesbuildr-order-problem-quo_4').textContent).toBe('Something went wrong.');
     expect(byId('salesbuildr-order-retry-quo_1')).toBeNull();
     fireEvent.click(byId('salesbuildr-order-retry-quo_2'));
     await waitFor(() => expect(h.retrySalesbuildrOrder).toHaveBeenCalledWith({ externalId: 'quo_2' }));
@@ -321,6 +339,14 @@ describe('two-way opportunities', () => {
   };
   const apply = () => byId('salesbuildr-conflict-apply') as HTMLButtonElement;
   const radio = (id: string) => byId(`salesbuildr-conflict-${id}`) as HTMLInputElement;
+
+  it('names the ones AlgaPSA gave up on and tries them again', async () => {
+    h.getSalesbuildrStatus.mockResolvedValue(on({ stuckOpportunities: { total: 2, names: ['Tea party', 'Croquet'] } }));
+    render(<SalesbuildrIntegrationSettings />);
+    await waitFor(() => expect(byId('salesbuildr-stuck-opportunities').textContent).toMatch(/after several tries: 2\..*Tea party · Croquet/));
+    fireEvent.click(byId('salesbuildr-retry-opportunities'));
+    await waitFor(() => expect(h.retrySalesbuildrOpportunities).toHaveBeenCalledTimes(1));
+  });
 
   it('maps stages that are loaded before the sync is turned on, and states the rule for conflicts', async () => {
     h.listSalesbuildrStages.mockResolvedValue(ok({ stages: [{ id: 'st_1', name: 'Negotiation' }] }));

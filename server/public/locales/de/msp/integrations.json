@@ -5156,6 +5156,7 @@
         "apiKeyStored": "Ein Schlüssel ist gespeichert. Geben Sie einen neuen ein, um ihn zu ersetzen.",
         "apiKeyHelp": "Erstellen Sie in Salesbuildr einen Schlüssel für die öffentliche API. Er wird als Geheimnis gespeichert und nie wieder angezeigt.",
         "saved": "Verbindung gespeichert. Testen Sie sie, um die Integration einzuschalten.",
+        "savedMoved": "Verbindung gespeichert. Der Import bestellter Angebote und die Synchronisierung der Verkaufschancen in beide Richtungen sind für dieses Konto ausgeschaltet, bis Sie sie einschalten. Testen Sie zuerst die Verbindung.",
         "test": "Verbindung testen",
         "tested": "Verbunden. AlgaPSA sucht jetzt nach passenden Datensätzen.",
         "disconnect": "Trennen",
@@ -5202,7 +5203,8 @@
           "finished": "Beendet",
           "conflicts": "Konflikte"
         },
-        "opportunitiesToReview": "Zu prüfende Verkaufschancen: {{opportunities}}. Sie können unten in der Zuordnung entscheiden."
+        "opportunitiesToReview": "Zu prüfende Verkaufschancen: {{opportunities}}. Sie können unten in der Zuordnung entscheiden.",
+        "opportunitiesStuck": "Verkaufschancen aus Salesbuildr, die AlgaPSA nach mehreren Versuchen nicht speichern konnte: {{opportunities}}."
       },
       "setup": {
         "help": "Prüfen Sie zuerst die Treffer unten. In Salesbuildr wird nichts erstellt oder geändert, bis Sie die Einrichtung abschließen.",
@@ -5250,6 +5252,7 @@
           "recurring": "Wiederkehrende Positionen",
           "recurringContract": "Einem Vertragsentwurf hinzufügen",
           "win": "Verknüpfte Verkaufschance als gewonnen markieren",
+          "winHelp": "Eine Bestellung findet ihre Verkaufschance nur über die Synchronisierung in beide Richtungen, und die ist ausgeschaltet.",
           "createProducts": "Produkte erstellen, die in AlgaPSA fehlen",
           "createProductsHelp": "Wenn dies deaktiviert ist, wartet eine Bestellung mit einem unbekannten Produkt, bis Sie das Produkt verknüpfen.",
           "serviceType": "Servicetyp für neue Produkte",
@@ -5384,6 +5387,7 @@
         "retry": "Erneut versuchen",
         "ignore": "Ignorieren",
         "importAnyway": "Doch importieren",
+        "triedAgain": "Bei der nächsten Synchronisierung wird es erneut versucht.",
         "columns": {
           "order": "Bestellung",
           "received": "Eingegangen",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "Die Verkaufschance hat bereits ein angenommenes Angebot in einer anderen Währung.",
           "settings_outdated": "Das Ticket-Board oder der Servicetyp aus den Einstellungen kann nicht mehr verwendet werden. Wählen Sie einen anderen Eintrag und versuchen Sie es erneut.",
           "quote_deleted": "Das für diese Bestellung importierte Angebot wurde in AlgaPSA gelöscht.",
-          "forbidden": "Dem Benutzer, der den Import aktiviert hat, fehlt eine Berechtigung, die diese Bestellung braucht. Je nach Einstellungen ist das die Berechtigung, Angebote, Tickets oder Produkte zu erstellen oder Verkaufschancen zu ändern.",
+          "forbidden": "Dem Benutzer, der den Import aktiviert hat, fehlt eine Berechtigung, die diese Bestellung braucht. Je nach Einstellungen ist das die Berechtigung, Angebote, Tickets oder Produkte zu erstellen oder Verkaufschancen zu ändern. Ein Administrator mit diesen Berechtigungen kann die Einstellungen speichern, um den Import zu übernehmen, und es dann erneut versuchen.",
           "refused": "AlgaPSA konnte das Angebot nicht annehmen.",
           "fetch_failed": "Das Angebot konnte nicht aus Salesbuildr gelesen werden.",
-          "internal": "Etwas ist schiefgelaufen. Bei der nächsten Synchronisierung wird es erneut versucht.",
+          "internal": "Etwas ist schiefgelaufen.",
           "total_mismatch": "Die Summen in Salesbuildr und AlgaPSA weichen voneinander ab. Prüfen Sie das Angebot.",
           "contact_not_linked": "Der Kontakt ist nicht verknüpft und fehlt daher im Angebot.",
-          "opportunity_not_linked": "Die Verkaufschance ist nicht verknüpft und fehlt daher im Angebot.",
+          "opportunity_not_linked": "Die Verkaufschance ist nicht verknüpft und fehlt daher im Angebot. Verkaufschancen werden durch die Synchronisierung in beide Richtungen verknüpft.",
           "content_changed": "Das Angebot wurde nach dem Import in Salesbuildr geändert."
         }
       },

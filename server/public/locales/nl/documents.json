@@ -180,7 +180,8 @@
       "cpuCoreCount_one": "{{count}} kern",
       "cpuCoreCount_other": "{{count}} kernen",
       "cpuCoreCount_many": "{{count}} kernen"
-    }
+    },
+    "setupFee": "Installatie: {{item}}"
   },
   "errors": {
     "permissions": {

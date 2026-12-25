@@ -5156,6 +5156,7 @@
         "apiKeyStored": "Hay una clave guardada. Introduzca una nueva para reemplazarla.",
         "apiKeyHelp": "Cree una clave de la API pública en Salesbuildr. Se guarda como secreto y no se vuelve a mostrar.",
         "saved": "Conexión guardada. Pruébela para activar la integración.",
+        "savedMoved": "Conexión guardada. La importación de pedidos y la sincronización de oportunidades en ambos sentidos están desactivadas para esta cuenta hasta que las active. Pruebe primero la conexión.",
         "test": "Probar conexión",
         "tested": "Conectado. AlgaPSA está buscando registros coincidentes.",
         "disconnect": "Desconectar",
@@ -5202,7 +5203,8 @@
           "finished": "Finalizado",
           "conflicts": "Conflictos"
         },
-        "opportunitiesToReview": "Oportunidades por revisar: {{opportunities}}. Puede decidir en la asignación de abajo."
+        "opportunitiesToReview": "Oportunidades por revisar: {{opportunities}}. Puede decidir en la asignación de abajo.",
+        "opportunitiesStuck": "Oportunidades de Salesbuildr que AlgaPSA no pudo guardar tras varios intentos: {{opportunities}}."
       },
       "setup": {
         "help": "Revise primero las coincidencias de abajo. No se crea ni se cambia nada en Salesbuildr hasta que finalice la configuración.",
@@ -5250,6 +5252,7 @@
           "recurring": "Líneas recurrentes",
           "recurringContract": "Agregar a un contrato en borrador",
           "win": "Marcar como ganada la oportunidad vinculada",
+          "winHelp": "Un pedido solo encuentra su oportunidad mediante la sincronización en ambos sentidos, que está desactivada.",
           "createProducts": "Crear los productos que AlgaPSA no tiene",
           "createProductsHelp": "Si está desactivado, un pedido con un producto desconocido espera hasta que usted vincule el producto.",
           "serviceType": "Tipo de servicio para productos nuevos",
@@ -5384,6 +5387,7 @@
         "retry": "Reintentar",
         "ignore": "Ignorar",
         "importAnyway": "Importar de todos modos",
+        "triedAgain": "Se vuelve a intentar en la próxima sincronización.",
         "columns": {
           "order": "Pedido",
           "received": "Recibido",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "La oportunidad ya tiene una cotización aceptada en otra moneda.",
           "settings_outdated": "El tablero de tickets o el tipo de servicio elegido en la configuración ya no se puede usar. Elija otro y reintente.",
           "quote_deleted": "La cotización importada para este pedido se eliminó en AlgaPSA.",
-          "forbidden": "Al usuario que activó la importación de pedidos le falta un permiso que este pedido necesita. Según la configuración, puede ser el permiso para crear cotizaciones, tickets o productos, o para modificar oportunidades.",
+          "forbidden": "Al usuario que activó la importación de pedidos le falta un permiso que este pedido necesita. Según la configuración, puede ser el permiso para crear cotizaciones, tickets o productos, o para modificar oportunidades. Un administrador que tenga esos permisos puede guardar la configuración para asumir la importación y luego reintentar.",
           "refused": "AlgaPSA no pudo aceptar la cotización.",
           "fetch_failed": "No se pudo leer la cotización de Salesbuildr.",
-          "internal": "Algo salió mal. Se vuelve a intentar en la próxima sincronización.",
+          "internal": "Algo salió mal.",
           "total_mismatch": "Los totales de Salesbuildr y AlgaPSA no coinciden. Revise la cotización.",
           "contact_not_linked": "El contacto no está vinculado, así que la cotización no lo incluye.",
-          "opportunity_not_linked": "La oportunidad no está vinculada, así que la cotización no la incluye.",
+          "opportunity_not_linked": "La oportunidad no está vinculada, así que la cotización no la incluye. Las oportunidades se vinculan mediante la sincronización en ambos sentidos.",
           "content_changed": "La cotización cambió en Salesbuildr después de importarse."
         }
       },

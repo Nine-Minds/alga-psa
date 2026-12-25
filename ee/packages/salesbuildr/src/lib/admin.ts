@@ -349,7 +349,12 @@ const activeBoards = (conn: Conn, tenant: string): Knex.QueryBuilder => tenantDb
  */
 export async function validateSettings(
   conn: Conn, tenant: string, input: unknown,
-  author: { userId: string; current: SalesbuildrSettings; keeps: Record<'intake' | 'opportunities', boolean> } | null = null,
+  author: {
+    userId: string;
+    current: SalesbuildrSettings;
+    /** Whether the user a feature runs as can go on doing so under the new settings. */
+    keeps: (feature: 'intake' | 'opportunities', next: SalesbuildrSettings) => Promise<boolean>;
+  } | null = null,
 ): Promise<SalesbuildrSettings> {
   const parsed = salesbuildrSettingsSchema.safeParse(input);
   if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'These Salesbuildr settings are not valid.');
@@ -378,11 +383,13 @@ export async function validateSettings(
   }
   const now = new Date().toISOString();
   for (const key of ['intake', 'opportunities'] as const) {
+    if (!settings[key].enabled) {
+      Object.assign(settings[key], { userId: null, since: null });
+      continue;
+    }
     const before = author?.current[key];
-    const kept = before?.enabled
-      ? { userId: author!.keeps[key] ? before.userId : author!.userId, since: before.since }
-      : { userId: author?.userId ?? null, since: now };
-    Object.assign(settings[key], settings[key].enabled ? kept : { userId: null, since: null });
+    const kept = before?.enabled && await author!.keeps(key, settings);
+    Object.assign(settings[key], { userId: kept ? before.userId : author?.userId ?? null, since: before?.enabled ? before.since : now });
   }
   return settings;
 }

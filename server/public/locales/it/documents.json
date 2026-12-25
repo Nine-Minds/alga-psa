@@ -180,7 +180,8 @@
       "cpuCoreCount_one": "{{count}} core",
       "cpuCoreCount_other": "{{count}} core",
       "cpuCoreCount_many": "{{count}} core"
-    }
+    },
+    "setupFee": "Configurazione iniziale: {{item}}"
   },
   "errors": {
     "permissions": {

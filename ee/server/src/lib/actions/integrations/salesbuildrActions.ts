@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { orderedQuotePermissions } from '@alga-psa/billing/services';
 import { createTenantKnex, getUserWithRoles, resolveEffectiveTimeZone, tenantDb, withTransaction } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
@@ -43,7 +44,7 @@ import {
   type SettingsChoices,
 } from '@alga-psa/ee-salesbuildr/lib/admin';
 import { buildSalesbuildrClient, getSalesbuildrApiKey } from '@alga-psa/ee-salesbuildr/lib/connection';
-import { ignoreInbound, listOrders, orderSummary, retryInbound, seenStages, type OrderSummary, type SalesbuildrOrderRow } from '@alga-psa/ee-salesbuildr/lib/inbound';
+import { ignoreInbound, listOrders, orderSummary, retryInbound, retryStuckOpportunities, seenStages, stuckOpportunities, type OrderSummary, type SalesbuildrOrderRow } from '@alga-psa/ee-salesbuildr/lib/inbound';
 import { countLinks, linkQuery, type LinkCounts, type LinkScope } from '@alga-psa/ee-salesbuildr/lib/links';
 import { reduceOpportunity } from '@alga-psa/ee-salesbuildr/lib/opportunityReconcile';
 import {
@@ -186,6 +187,8 @@ export interface SalesbuildrStatus {
   orders: OrderSummary | null;
   /** Null while the feature is off. */
   users: { intake: SalesbuildrFeatureUser | null; opportunities: SalesbuildrFeatureUser | null };
+  /** Opportunities AlgaPSA gave up saving. No names for a user limited to some clients. */
+  stuckOpportunities: { total: number; names: string[] };
   /** False when the user may not see opportunities; that list is then hidden. */
   canSeeOpportunities: boolean;
   /** False when the user may not see stock; those settings are then hidden. */
@@ -219,7 +222,19 @@ type Feature = 'intake' | 'opportunities';
 
 /** What a user needs so that the records made under their name can be made. */
 function featurePermissions(settings: SalesbuildrSettings, feature: Feature): Array<[resource: string, verb: string]> {
-  if (feature === 'intake') return [['billing', 'create'], ['billing', 'update']];
+  if (feature === 'intake') {
+    const { createMissingProducts, oneTimeProducts } = settings.intake;
+    return [
+      ...orderedQuotePermissions({
+        create_missing_products: createMissingProducts,
+        new_ticket: oneTimeProducts === 'ticket_materials',
+        // Any order may name a linked opportunity, and links outlive the setting that made them.
+        opportunity: true,
+      }),
+      // To find the quote of an order that is imported again.
+      ['billing', 'read'],
+    ];
+  }
   return [['opportunities', 'update'], ...(settings.opportunities.createInAlgaPsa ? [['opportunities', 'create'] as [string, string]] : [])];
 }
 
@@ -231,9 +246,10 @@ async function missingPermission(user: IUserWithRoles, settings: SalesbuildrSett
   return null;
 }
 
-async function featureUser(tenant: string, settings: SalesbuildrSettings, feature: Feature): Promise<SalesbuildrFeatureUser | null> {
-  const { enabled, userId } = settings[feature];
-  if (!enabled) return null;
+async function featureUser(
+  tenant: string, settings: SalesbuildrSettings, feature: Feature, userId = settings[feature].userId,
+): Promise<SalesbuildrFeatureUser | null> {
+  if (!settings[feature].enabled) return null;
   const user = userId ? await getUserWithRoles(userId, tenant) as IUserWithRoles | null : null;
   if (!user) return { name: null, usable: false };
   return {
@@ -242,7 +258,16 @@ async function featureUser(tenant: string, settings: SalesbuildrSettings, featur
   };
 }
 
-export const getSalesbuildrStatus = action('read', async ({ user, tenant, knex }): Promise<SalesbuildrStatus> => {
+async function stuckFor({ user, tenant, knex }: ActionContext, integration: SalesbuildrIntegration | null): Promise<SalesbuildrStatus['stuckOpportunities']> {
+  if (!integration?.settings.opportunities.enabled || !await hasPermission(user, 'opportunities', 'read')) return { total: 0, names: [] };
+  const stuck = await stuckOpportunities(knex, { tenant, realm: integration.host });
+  if (stuck.total === 0) return stuck;
+  const { narrowed } = await (await createClientScopeContext(knex, tenant, user)).narrowing('client', 'c');
+  return narrowed ? { ...stuck, names: [] } : stuck;
+}
+
+export const getSalesbuildrStatus = action('read', async (context): Promise<SalesbuildrStatus> => {
+  const { user, tenant, knex } = context;
   const integration = await getSalesbuildrIntegration(knex, tenant);
   const canSeeStock = await hasPermission(user, 'inventory', 'read');
   return {
@@ -267,6 +292,7 @@ export const getSalesbuildrStatus = action('read', async ({ user, tenant, knex }
       intake: integration && await featureUser(tenant, integration.settings, 'intake'),
       opportunities: integration && await featureUser(tenant, integration.settings, 'opportunities'),
     },
+    stuckOpportunities: await stuckFor(context, integration),
     canSeeOpportunities: await hasPermission(user, 'opportunities', 'read'),
     canSeeStock,
     timeZone: await resolveEffectiveTimeZone(knex, tenant, user.user_id),
@@ -284,6 +310,7 @@ export const saveSalesbuildrConnectionAction = action('update', async ({ tenant,
   let previous: string | null = null;
   let changed = false;
   let moved = false;
+  let turnedOff = false;
   try {
     await knex.transaction(async (trx) => {
       await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:salesbuildr:configuration`]);
@@ -291,6 +318,7 @@ export const saveSalesbuildrConnectionAction = action('update', async ({ tenant,
       const existing = await getSalesbuildrIntegration(trx, tenant);
       // A key belongs to one account and must never be sent to another.
       moved = existing !== null && existing.host !== host;
+      turnedOff = moved && (existing!.settings.intake.enabled || existing!.settings.opportunities.enabled);
       if (!newKey && (!previous || moved)) {
         throw new SalesbuildrError('missing_api_key', 'Enter the Salesbuildr API key.');
       }
@@ -307,7 +335,7 @@ export const saveSalesbuildrConnectionAction = action('update', async ({ tenant,
   // The old account's webhook must not reach the new one.
   if (moved) await secrets.setTenantSecret(tenant, SALESBUILDR_WEBHOOK_SECRET, null);
   await convergeSchedule(tenant);
-  return { saved: true };
+  return { saved: true, turnedOff };
 });
 
 /** One cheap read with the stored key; success activates exactly what was tested. */
@@ -342,16 +370,15 @@ export const saveSalesbuildrSettingsAction = action('update', async ({ user, ten
   const canSeeStock = await hasPermission(user, 'inventory', 'read');
   // Stock settings the user cannot see are kept as they are, not blanked.
   const { settings: current } = integration;
-  const keeps = {
-    intake: (await featureUser(tenant, current, 'intake'))?.usable ?? false,
-    opportunities: (await featureUser(tenant, current, 'opportunities'))?.usable ?? false,
-  };
-  const settings = await validateSettings(
-    knex, tenant, canSeeStock ? input : { ...input, stock: current.stock }, { userId: user.user_id, current, keeps },
-  );
+  const settings = await validateSettings(knex, tenant, canSeeStock ? input : { ...input, stock: current.stock }, {
+    userId: user.user_id,
+    current,
+    // Against the new settings: they may need more than the current user is allowed to do.
+    keeps: async (feature, next) => (await featureUser(tenant, next, feature, current[feature].userId))?.usable ?? false,
+  });
   for (const feature of ['intake', 'opportunities'] as const) {
     // Records made from Salesbuildr will be this user's, so this user must be allowed to make them.
-    if (!settings[feature].enabled || keeps[feature]) continue;
+    if (!settings[feature].enabled || settings[feature].userId !== user.user_id) continue;
     const missing = await missingPermission(user, settings, feature);
     if (missing) throw new SalesbuildrError('forbidden', `Permission denied: ${missing} is required.`);
   }
@@ -578,6 +605,15 @@ export const ignoreSalesbuildrOrder = action('update', async ({ user, tenant, kn
     throw new SalesbuildrError('not_found', 'This order is not waiting to be imported.');
   }
   return { ignored: true };
+});
+
+/** Read the opportunities AlgaPSA gave up on again and save them. */
+export const retrySalesbuildrOpportunities = action('update', async ({ user, tenant, knex }) => {
+  await requireRead(user, 'opportunities');
+  const integration = await requireActive(knex, tenant);
+  await retryStuckOpportunities(knex, { tenant, realm: integration.host });
+  if (!isRunLive(integration)) await queueFollowUp(integration, 'retry');
+  return { queued: true };
 });
 
 // ── Opportunity conflicts ─────────────────────────────────────────────────

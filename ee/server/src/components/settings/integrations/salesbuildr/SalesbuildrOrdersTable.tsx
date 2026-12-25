@@ -102,9 +102,9 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
     );
   };
 
-  const reason = ({ error: failure }: SalesbuildrOrderRow): string | null => {
+  const reason = ({ error: failure, triedAgain }: SalesbuildrOrderRow): string | null => {
     if (!failure) return null;
-    const text = t(`integrations.salesbuildr.orders.codes.${failure.code}`);
+    const text = [t(`integrations.salesbuildr.orders.codes.${failure.code}`), triedAgain && t('integrations.salesbuildr.orders.triedAgain')].filter(Boolean).join(' ');
     return failure.detail ? `${text} (${failure.detail})` : text;
   };
 

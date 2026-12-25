@@ -5156,6 +5156,7 @@
         "apiKeyStored": "Er is een sleutel opgeslagen. Voer een nieuwe in om deze te vervangen.",
         "apiKeyHelp": "Maak in Salesbuildr een sleutel voor de openbare API. Deze wordt als geheim opgeslagen en nooit meer getoond.",
         "saved": "Verbinding opgeslagen. Test deze om de integratie in te schakelen.",
+        "savedMoved": "Verbinding opgeslagen. Het importeren van bestellingen en de synchronisatie van verkoopkansen in beide richtingen staan uit voor dit account totdat u ze inschakelt. Test eerst de verbinding.",
         "test": "Verbinding testen",
         "tested": "Verbonden. AlgaPSA zoekt nu naar overeenkomende records.",
         "disconnect": "Verbinding verbreken",
@@ -5202,7 +5203,8 @@
           "finished": "Afgerond",
           "conflicts": "Conflicten"
         },
-        "opportunitiesToReview": "Te controleren verkoopkansen: {{opportunities}}. U kunt hieronder bij de recordkoppeling beslissen."
+        "opportunitiesToReview": "Te controleren verkoopkansen: {{opportunities}}. U kunt hieronder bij de recordkoppeling beslissen.",
+        "opportunitiesStuck": "Verkoopkansen uit Salesbuildr die AlgaPSA na meerdere pogingen niet kon opslaan: {{opportunities}}."
       },
       "setup": {
         "help": "Controleer eerst de overeenkomsten hieronder. In Salesbuildr wordt niets aangemaakt of gewijzigd totdat u de configuratie afrondt.",
@@ -5250,6 +5252,7 @@
           "recurring": "Terugkerende regels",
           "recurringContract": "Toevoegen aan een conceptcontract",
           "win": "De gekoppelde verkoopkans als gewonnen markeren",
+          "winHelp": "Een bestelling vindt de bijbehorende verkoopkans alleen via de synchronisatie in beide richtingen, en die staat uit.",
           "createProducts": "Producten aanmaken die AlgaPSA niet heeft",
           "createProductsHelp": "Als dit uit staat, wacht een bestelling met een onbekend product tot u het product koppelt.",
           "serviceType": "Servicetype voor nieuwe producten",
@@ -5384,6 +5387,7 @@
         "retry": "Opnieuw proberen",
         "ignore": "Negeren",
         "importAnyway": "Toch importeren",
+        "triedAgain": "Bij de volgende synchronisatie wordt het opnieuw geprobeerd.",
         "columns": {
           "order": "Bestelling",
           "received": "Ontvangen",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "De verkoopkans heeft al een geaccepteerde offerte in een andere valuta.",
           "settings_outdated": "Het ticketbord of het servicetype uit de instellingen kan niet meer worden gebruikt. Kies een ander en probeer het opnieuw.",
           "quote_deleted": "De offerte die voor deze bestelling is geïmporteerd, is in AlgaPSA verwijderd.",
-          "forbidden": "De gebruiker die het importeren van bestellingen heeft ingeschakeld, mist een recht dat voor deze bestelling nodig is. Afhankelijk van de instellingen is dat het recht om offertes, tickets of producten aan te maken of om verkoopkansen te wijzigen.",
+          "forbidden": "De gebruiker die het importeren van bestellingen heeft ingeschakeld, mist een recht dat voor deze bestelling nodig is. Afhankelijk van de instellingen is dat het recht om offertes, tickets of producten aan te maken of om verkoopkansen te wijzigen. Een beheerder die deze rechten heeft, kan de instellingen opslaan om het over te nemen en het daarna opnieuw proberen.",
           "refused": "AlgaPSA kon de offerte niet accepteren.",
           "fetch_failed": "De offerte kon niet uit Salesbuildr worden gelezen.",
-          "internal": "Er is iets misgegaan. Bij de volgende synchronisatie wordt het opnieuw geprobeerd.",
+          "internal": "Er is iets misgegaan.",
           "total_mismatch": "De totalen in Salesbuildr en AlgaPSA verschillen. Controleer de offerte.",
           "contact_not_linked": "Het contact is niet gekoppeld en staat daarom niet op de offerte.",
-          "opportunity_not_linked": "De verkoopkans is niet gekoppeld en staat daarom niet op de offerte.",
+          "opportunity_not_linked": "De verkoopkans is niet gekoppeld en staat daarom niet op de offerte. Verkoopkansen worden gekoppeld door de synchronisatie in beide richtingen.",
           "content_changed": "De offerte is na het importeren in Salesbuildr gewijzigd."
         }
       },

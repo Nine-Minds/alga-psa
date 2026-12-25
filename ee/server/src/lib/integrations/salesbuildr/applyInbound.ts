@@ -14,6 +14,8 @@ import { getJobRunner } from '@alga-psa/core/jobRunnerAccessor';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createOrderedQuoteImportAuthorizer, importOrderedQuote, OrderedQuoteImportError, type ImportStepCode, type OrderedQuoteImportResult } from '@alga-psa/billing/services';
 import { getEffectiveTenantDefaultCurrency } from '@alga-psa/billing/lib/catalog/tenantDefaultCurrency';
+import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { createTenantKnex, getUserWithRoles, runWithTenant, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import {
   SALESBUILDR_APPLY_JOB,
@@ -122,7 +124,8 @@ async function applyOrders(context: ApplyContext): Promise<boolean> {
     if (!record.snapshot) return refuse('fetch_failed');
     let mapped: ReturnType<typeof mapOrder> | null = null;
     try {
-      mapped = mapOrder(record.snapshot, await orderReferences(knex, scope, record.snapshot), integration.settings.intake, new Date());
+      const references = await orderReferences(knex, scope, record.snapshot);
+      mapped = mapOrder(record.snapshot, references, integration.settings.intake, new Date(), await setupLabel(scope.tenant, references.clientId));
       const { order, sources, warnings } = mapped;
       const result = await importOrderedQuote({
         tenant: scope.tenant,
@@ -145,6 +148,13 @@ async function applyOrders(context: ApplyContext): Promise<boolean> {
       throw error;
     }
   });
+}
+
+/** A setup fee is a line of its own on the customer's quote, so it is named in the language that customer's documents use. */
+async function setupLabel(tenant: string, clientId: string | null): Promise<(item: string) => string> {
+  const locale = await resolveEmailLocale(tenant, { email: '', userType: 'client', ...(clientId ? { clientId } : {}) });
+  const { t } = await getServerTranslation(locale, 'documents');
+  return (item) => t('labels.setupFee', { item, defaultValue: 'Setup: {{item}}' });
 }
 
 /** The import's refusal as a code the screen translates, and the line it is about. */

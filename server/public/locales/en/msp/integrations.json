@@ -5156,6 +5156,7 @@
         "apiKeyStored": "A key is saved. Enter a new one to replace it.",
         "apiKeyHelp": "Create a public API key in Salesbuildr. It is saved as a secret and never shown again.",
         "saved": "Connection saved. Test it to turn the integration on.",
+        "savedMoved": "Connection saved. Order import and the two-way sync of opportunities are off for this account until you turn them on. Test the connection first.",
         "test": "Test connection",
         "tested": "Connected. AlgaPSA is now looking for matching records.",
         "disconnect": "Disconnect",
@@ -5202,7 +5203,8 @@
           "finished": "Finished",
           "conflicts": "Conflicts"
         },
-        "opportunitiesToReview": "Opportunities to review: {{opportunities}}. You can decide in the mapping below."
+        "opportunitiesToReview": "Opportunities to review: {{opportunities}}. You can decide in the mapping below.",
+        "opportunitiesStuck": "Opportunities from Salesbuildr that AlgaPSA could not save after several tries: {{opportunities}}."
       },
       "setup": {
         "help": "Review the matches below first. Nothing is created or changed in Salesbuildr until you finish setup.",
@@ -5250,6 +5252,7 @@
           "recurring": "Recurring lines",
           "recurringContract": "Add to a draft contract",
           "win": "Mark the linked opportunity as won",
+          "winHelp": "An order finds its opportunity only through the two-way sync of opportunities, which is off.",
           "createProducts": "Create products that AlgaPSA does not have",
           "createProductsHelp": "When this is off, an order with an unknown product waits until you link the product.",
           "serviceType": "Service type for new products",
@@ -5384,6 +5387,7 @@
         "retry": "Retry",
         "ignore": "Ignore",
         "importAnyway": "Import after all",
+        "triedAgain": "It is tried again on the next sync.",
         "columns": {
           "order": "Order",
           "received": "Received",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "The opportunity already has an accepted quote in another currency.",
           "settings_outdated": "The ticket board or the service type chosen in the settings can no longer be used. Choose another one, then retry.",
           "quote_deleted": "The quote imported for this order was deleted in AlgaPSA.",
-          "forbidden": "The user who turned on order import lacks a permission that this order needs. Depending on the settings, it can be a permission to create quotes, tickets or products, or to change opportunities.",
+          "forbidden": "The user who turned on order import lacks a permission that this order needs. Depending on the settings, it can be a permission to create quotes, tickets or products, or to change opportunities. An admin who has them can save the settings to take over, then retry.",
           "refused": "AlgaPSA could not accept the quote.",
           "fetch_failed": "The quote could not be read from Salesbuildr.",
-          "internal": "Something went wrong. It is tried again on the next sync.",
+          "internal": "Something went wrong.",
           "total_mismatch": "The totals in Salesbuildr and AlgaPSA differ. Check the quote.",
           "contact_not_linked": "The contact is not linked, so the quote has none.",
-          "opportunity_not_linked": "The opportunity is not linked, so the quote has none.",
+          "opportunity_not_linked": "The opportunity is not linked, so the quote has none. Opportunities are linked by the two-way sync.",
           "content_changed": "The quote was changed in Salesbuildr after it was imported."
         }
       },

@@ -5156,6 +5156,7 @@
         "apiKeyStored": "Une clé est enregistrée. Saisissez-en une nouvelle pour la remplacer.",
         "apiKeyHelp": "Créez une clé d’API publique dans Salesbuildr. Elle est enregistrée comme secret et n’est plus jamais affichée.",
         "saved": "Connexion enregistrée. Testez-la pour activer l’intégration.",
+        "savedMoved": "Connexion enregistrée. L’importation des commandes et la synchronisation des opportunités dans les deux sens sont désactivées pour ce compte jusqu’à ce que vous les activiez. Testez d’abord la connexion.",
         "test": "Tester la connexion",
         "tested": "Connecté. AlgaPSA recherche maintenant les enregistrements correspondants.",
         "disconnect": "Déconnecter",
@@ -5202,7 +5203,8 @@
           "finished": "Fin",
           "conflicts": "Conflits"
         },
-        "opportunitiesToReview": "Opportunités à vérifier : {{opportunities}}. Vous pouvez décider dans l’association ci-dessous."
+        "opportunitiesToReview": "Opportunités à vérifier : {{opportunities}}. Vous pouvez décider dans l’association ci-dessous.",
+        "opportunitiesStuck": "Opportunités de Salesbuildr qu’AlgaPSA n’a pas pu enregistrer après plusieurs tentatives : {{opportunities}}."
       },
       "setup": {
         "help": "Vérifiez d’abord les correspondances ci-dessous. Rien n’est créé ni modifié dans Salesbuildr tant que vous n’avez pas terminé la configuration.",
@@ -5250,6 +5252,7 @@
           "recurring": "Lignes récurrentes",
           "recurringContract": "Ajouter à un contrat en brouillon",
           "win": "Marquer l’opportunité liée comme gagnée",
+          "winHelp": "Une commande ne trouve son opportunité que par la synchronisation dans les deux sens, qui est désactivée.",
           "createProducts": "Créer les produits absents d’AlgaPSA",
           "createProductsHelp": "Si cette option est désactivée, une commande avec un produit inconnu attend que vous liiez le produit.",
           "serviceType": "Type de service des nouveaux produits",
@@ -5384,6 +5387,7 @@
         "retry": "Réessayer",
         "ignore": "Ignorer",
         "importAnyway": "Importer quand même",
+        "triedAgain": "Une nouvelle tentative aura lieu à la prochaine synchronisation.",
         "columns": {
           "order": "Commande",
           "received": "Reçue",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "L’opportunité a déjà un devis accepté dans une autre devise.",
           "settings_outdated": "Le tableau des tickets ou le type de service choisi dans les paramètres ne peut plus être utilisé. Choisissez-en un autre, puis réessayez.",
           "quote_deleted": "Le devis importé pour cette commande a été supprimé dans AlgaPSA.",
-          "forbidden": "Il manque à l’utilisateur qui a activé l’importation des commandes une autorisation nécessaire à cette commande. Selon les paramètres, il peut s’agir de l’autorisation de créer des devis, des tickets ou des produits, ou de modifier des opportunités.",
+          "forbidden": "Il manque à l’utilisateur qui a activé l’importation des commandes une autorisation nécessaire à cette commande. Selon les paramètres, il peut s’agir de l’autorisation de créer des devis, des tickets ou des produits, ou de modifier des opportunités. Un administrateur qui a ces autorisations peut enregistrer les paramètres pour prendre le relais, puis réessayer.",
           "refused": "AlgaPSA n’a pas pu accepter le devis.",
           "fetch_failed": "Le devis n’a pas pu être lu dans Salesbuildr.",
-          "internal": "Un problème est survenu. Une nouvelle tentative aura lieu à la prochaine synchronisation.",
+          "internal": "Un problème est survenu.",
           "total_mismatch": "Les totaux diffèrent entre Salesbuildr et AlgaPSA. Vérifiez le devis.",
           "contact_not_linked": "Le contact n’est pas lié : le devis n’en a pas.",
-          "opportunity_not_linked": "L’opportunité n’est pas liée : le devis n’en a pas.",
+          "opportunity_not_linked": "L’opportunité n’est pas liée : le devis n’en a pas. Les opportunités sont liées par la synchronisation dans les deux sens.",
           "content_changed": "Le devis a été modifié dans Salesbuildr après son importation."
         }
       },

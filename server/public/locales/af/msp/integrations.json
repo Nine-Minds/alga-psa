@@ -5156,6 +5156,7 @@
         "apiKeyStored": "’n Sleutel is gestoor. Voer ’n nuwe een in om dit te vervang.",
         "apiKeyHelp": "Skep ’n sleutel vir die openbare API in Salesbuildr. Dit word as ’n geheim gestoor en nooit weer gewys nie.",
         "saved": "Verbinding gestoor. Toets dit om die integrasie aan te skakel.",
+        "savedMoved": "Verbinding gestoor. Die invoer van bestellings en die sinchronisering van verkoopsgeleenthede in albei rigtings is af vir hierdie rekening totdat u dit aanskakel. Toets eers die verbinding.",
         "test": "Toets verbinding",
         "tested": "Gekoppel. AlgaPSA soek nou na ooreenstemmende rekords.",
         "disconnect": "Ontkoppel",
@@ -5202,7 +5203,8 @@
           "finished": "Klaar",
           "conflicts": "Konflikte"
         },
-        "opportunitiesToReview": "Verkoopsgeleenthede om te hersien: {{opportunities}}. U kan in die kartering hieronder besluit."
+        "opportunitiesToReview": "Verkoopsgeleenthede om te hersien: {{opportunities}}. U kan in die kartering hieronder besluit.",
+        "opportunitiesStuck": "Verkoopsgeleenthede van Salesbuildr wat AlgaPSA ná verskeie pogings nie kon stoor nie: {{opportunities}}."
       },
       "setup": {
         "help": "Hersien eers die passings hieronder. Niks word in Salesbuildr geskep of verander voordat u die opstelling voltooi nie.",
@@ -5250,6 +5252,7 @@
           "recurring": "Herhalende lyne",
           "recurringContract": "Voeg by ’n konsepkontrak",
           "win": "Merk die gekoppelde verkoopsgeleentheid as gewen",
+          "winHelp": "’n Bestelling vind sy verkoopsgeleentheid slegs deur die sinchronisering in albei rigtings, en dit is af.",
           "createProducts": "Skep produkte wat AlgaPSA nie het nie",
           "createProductsHelp": "Wanneer dit af is, wag ’n bestelling met ’n onbekende produk totdat u die produk koppel.",
           "serviceType": "Dienstipe vir nuwe produkte",
@@ -5384,6 +5387,7 @@
         "retry": "Probeer weer",
         "ignore": "Ignoreer",
         "importAnyway": "Voer tog in",
+        "triedAgain": "Dit word met die volgende sinchronisering weer probeer.",
         "columns": {
           "order": "Bestelling",
           "received": "Ontvang",
@@ -5437,13 +5441,13 @@
           "currency_conflict": "Die verkoopsgeleentheid het reeds ’n aanvaarde kwotasie in ’n ander geldeenheid.",
           "settings_outdated": "Die kaartjiebord of die dienstipe wat in die instellings gekies is, kan nie meer gebruik word nie. Kies ’n ander een en probeer weer.",
           "quote_deleted": "Die kwotasie wat vir hierdie bestelling ingevoer is, is in AlgaPSA uitgevee.",
-          "forbidden": "Die gebruiker wat die invoer van bestellings aangeskakel het, kort ’n toestemming wat hierdie bestelling nodig het. Afhangend van die instellings kan dit toestemming wees om kwotasies, kaartjies of produkte te skep, of om verkoopsgeleenthede te verander.",
+          "forbidden": "Die gebruiker wat die invoer van bestellings aangeskakel het, kort ’n toestemming wat hierdie bestelling nodig het. Afhangend van die instellings kan dit toestemming wees om kwotasies, kaartjies of produkte te skep, of om verkoopsgeleenthede te verander. ’n Administrateur wat daardie toestemmings het, kan die instellings stoor om oor te neem en dan weer probeer.",
           "refused": "AlgaPSA kon nie die kwotasie aanvaar nie.",
           "fetch_failed": "Die kwotasie kon nie uit Salesbuildr gelees word nie.",
-          "internal": "Iets het verkeerd geloop. Dit word met die volgende sinchronisering weer probeer.",
+          "internal": "Iets het verkeerd geloop.",
           "total_mismatch": "Die totale in Salesbuildr en AlgaPSA verskil. Gaan die kwotasie na.",
           "contact_not_linked": "Die kontakpersoon is nie gekoppel nie en is dus nie op die kwotasie nie.",
-          "opportunity_not_linked": "Die verkoopsgeleentheid is nie gekoppel nie en is dus nie op die kwotasie nie.",
+          "opportunity_not_linked": "Die verkoopsgeleentheid is nie gekoppel nie en is dus nie op die kwotasie nie. Verkoopsgeleenthede word deur die sinchronisering in albei rigtings gekoppel.",
           "content_changed": "Die kwotasie is ná die invoer in Salesbuildr verander."
         }
       },

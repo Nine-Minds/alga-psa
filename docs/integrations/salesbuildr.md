@@ -24,8 +24,8 @@ first real account still has to confirm is under
 - **Client**, **Contact** and **Service: Read** for the matching mapping tabs, and
   **Inventory: Read** to see stock settings and stock problems. A user limited to
   some clients sees and confirms only those clients and their contacts.
-- **Billing: Read** to see the orders, and **Billing: Create** and **Update** to turn
-  order import on. **Opportunities: Read** to see the opportunities, **Update** to
+- **Billing: Read** to see the orders. Turning order import on needs more, see
+  [Who creates the records](#who-creates-the-records). **Opportunities: Read** to see the opportunities, **Update** to
   turn the two-way sync on or to settle a conflict, and also **Create** when
   opportunities that start in Salesbuildr are created in AlgaPSA.
 
@@ -75,7 +75,7 @@ what the settings say:
 |---|---|---|
 | One-time products | A draft sales order, materials on a new ticket for each order, or nothing | Draft sales order |
 | Recurring lines | A draft contract, or nothing | Draft contract |
-| Mark the linked opportunity as won | On or off | On |
+| Mark the linked opportunity as won | On or off. Needs the two-way sync of [opportunities](#opportunities), which is what links them | On |
 | Create products that AlgaPSA does not have | On or off; needs a service type | Off |
 
 What is not created, such as one-time labour or a line without a product, stays on
@@ -96,10 +96,18 @@ the quote. The list names how many lines that is, and you can invoice them from 
 - **Amounts** are taken in the currency of the Salesbuildr account. A discount on the
   whole quote is kept as a discount. When the totals on both sides do not agree, the
   order is imported and marked for a check.
+- **A setup fee** becomes a one-time line of its own, named in the customer's language.
 - **Salesbuildr is told the result.** The next sync marks the quote there as imported or
   shows the reason.
 
-Orders placed before you turn the import on are not imported.
+Orders placed before you turn the import on are not imported. After you disconnect and
+connect the same account again, orders placed in between are.
+
+### Another Salesbuildr account
+
+When you save a different address, order import and the two-way sync of opportunities
+are turned off, and the screen says so. Turn them on again after setup: orders placed in
+that account before then are not imported.
 
 ### Who creates the records
 
@@ -108,9 +116,12 @@ feature on. The settings show who that is. If that person leaves or loses the
 permissions, orders wait with a message and opportunities stop changing in AlgaPSA.
 Another admin with the permissions takes over by saving the settings.
 
-That person needs **Billing: Create** and **Update**, and also **Ticket: Create** for
-order tickets, **Service: Create** for new products and **Opportunities: Update** to win
-the opportunity. Without a permission it needs, the order waits and says so.
+For orders, that person needs **Billing: Read**, **Create** and **Update** and
+**Opportunities: Update**, because an order can name an opportunity. The settings can add
+**Ticket: Create** for order tickets and **Service: Create** for new products. The import
+cannot be turned on without them. If one is missing later, or a new setting needs one more,
+the settings name the person and the next admin who saves takes over. Orders that waited
+can then be retried; none is lost.
 
 ## Opportunities
 
@@ -242,13 +253,18 @@ Salesbuildr has no way to list them, so ask Salesbuildr for the IDs.
 - A run stops after 20 minutes, or sooner when Salesbuildr's limit (500 requests
   in 10 minutes) needs a longer wait than that allows. The next run continues
   there, so a large first load takes several runs.
+- When orders or opportunities cannot be read, clients, contacts, products and stock are
+  still sent. The run ends as failed, and the table shows which part it was. Opportunities
+  that could not be read are not written to in that run.
 - A refused record keeps its error and does not stop the others. It is sent again
   when it changes, when you select **Retry**, or after a day.
 - A webhook, **Retry** and a decided conflict start a short run. It reads what is new
-  and syncs opportunities, and leaves the other records to the schedule.
+  and syncs opportunities, and leaves the other records to the schedule. It does not clear
+  the failure of an earlier full run.
 - Orders and opportunities that were read are written to AlgaPSA by the web app, in
   a job that follows the sync. A technical failure is tried again on later syncs, up to
-  five times.
+  five times. After that an order stays in the list as failed, and the sync status names the
+  opportunities. Select **Retry** for either.
 - Approved quotes that are not ordered yet are looked at again for 30 days.
 - Disconnecting deletes the key, the webhook secret and the schedule. A run in progress stops within
   about 10 seconds. Links are kept for that account.

@@ -19,7 +19,16 @@ const h = vi.hoisted(() => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   secrets: {} as Record<string, string | null>,
   owner: null as any,
-  validate: vi.fn(async (_knex: any, _tenant: any, input: any, _author: any) => input),
+  validate: vi.fn(async (_knex: any, _tenant: any, input: any, author: any) => {
+    for (const feature of ['intake', 'opportunities']) {
+      if (!input[feature]?.enabled) continue;
+      const before = author.current[feature];
+      input[feature].userId = before.enabled && await author.keeps(feature, input) ? before.userId : author.userId;
+    }
+    return input;
+  }),
+  stuck: vi.fn(async () => ({ total: 0, names: [] as string[] })),
+  retryStuck: vi.fn(async () => 1),
   isRunLive: vi.fn(() => false),
   clearWebhook: vi.fn(async () => undefined),
   savedHost: vi.fn(async () => undefined),
@@ -35,6 +44,10 @@ vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => (...args: any[]) 
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (user: any, resource: string, verb: string) => (user.granted ?? h.granted).has(`${resource}:${verb}`) }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: h.tier }));
 vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: async () => ({ scheduleJob: h.scheduleJob }) }));
+vi.mock('@alga-psa/billing/services', async () => ({
+  // The real list: what the settings ask for must be what the import checks.
+  orderedQuotePermissions: (await vi.importActual<typeof import('@alga-psa/billing/services')>('@alga-psa/billing/services')).orderedQuotePermissions,
+}));
 vi.mock('@alga-psa/licensing', () => ({ TierAccessError: class TierAccessError extends Error {} }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: h.createTenantKnex, resolveEffectiveTimeZone: async () => 'Europe/Berlin',
@@ -57,7 +70,7 @@ vi.mock('@alga-psa/ee-salesbuildr/lib/repository', () => ({
 vi.mock('@alga-psa/ee-salesbuildr/lib/connection', () => ({ buildSalesbuildrClient: h.build, getSalesbuildrApiKey: async () => 'the-stored-key' }));
 vi.mock('@alga-psa/ee-salesbuildr/lib/links', () => ({ countLinks: async () => ({}), linkQuery: () => ({ where: () => ({ first: async () => h.link }) }) }));
 vi.mock('@alga-psa/ee-salesbuildr/lib/inbound', () => ({
-  ignoreInbound: h.ignore, retryInbound: h.retry, listOrders: h.listOrders, orderSummary: async () => ({ imported: 1 }), seenStages: async () => [{ id: 'st_1', name: 'Old name' }],
+  ignoreInbound: h.ignore, retryInbound: h.retry, listOrders: h.listOrders, orderSummary: async () => ({ imported: 1 }), stuckOpportunities: h.stuck, retryStuckOpportunities: h.retryStuck, seenStages: async () => [{ id: 'st_1', name: 'Old name' }],
 }));
 vi.mock('@alga-psa/ee-salesbuildr/lib/schedule', () => ({ reconcileSalesbuildrSchedules: vi.fn() }));
 vi.mock('@alga-psa/ee-salesbuildr/lib/admin', () => ({
@@ -92,9 +105,11 @@ const CALLS: Record<string, { permission: 'read' | 'update'; args: any[] }> = {
   listSalesbuildrOrders: { permission: 'read', args: [{}] },
   retrySalesbuildrOrder: { permission: 'update', args: [{ externalId: 'quo_1' }] },
   ignoreSalesbuildrOrder: { permission: 'update', args: [{ externalId: 'quo_1' }] },
+  retrySalesbuildrOpportunities: { permission: 'update', args: [] },
   getSalesbuildrOpportunityConflict: { permission: 'read', args: [{ linkId: ID }] },
   resolveSalesbuildrOpportunityConflict: { permission: 'update', args: [{ linkId: ID, choices: { value: 'alga' }, seen: { value: 'a|b' } }] },
 };
+const INTAKE = ['billing:create', 'billing:update', 'billing:read', 'opportunities:update'];
 const grant = (...permissions: string[]) => { h.granted = new Set(permissions); };
 
 beforeEach(() => {
@@ -104,7 +119,7 @@ beforeEach(() => {
   h.permits.mockResolvedValue(true);
   h.narrowed = false;
   h.secrets = { salesbuildr_api_key: 'the-stored-key', salesbuildr_webhook_secret: 'the-webhook-secret' };
-  h.owner = { user_id: 'owner', user_type: 'internal', first_name: 'Alice', last_name: 'Liddell', is_inactive: false, granted: new Set(['billing:create', 'billing:update']) };
+  h.owner = { user_id: 'owner', user_type: 'internal', first_name: 'Alice', last_name: 'Liddell', is_inactive: false, granted: new Set(INTAKE) };
   h.isRunLive.mockReturnValue(false);
   h.retry.mockResolvedValue(true);
   grant(
@@ -223,13 +238,32 @@ describe('webhook secret', () => {
   });
 });
 
+it('names opportunities AlgaPSA gave up on, but not to a user limited to some clients, and reads them again on request', async () => {
+  const { opportunities } = h.integration.settings;
+  h.stuck.mockResolvedValue({ total: 1, names: ['Tea party'] });
+  try {
+    expect((await all.getSalesbuildrStatus()).data.stuckOpportunities.total).toBe(0);
+    h.integration.settings.opportunities = { ...opportunities, enabled: true };
+    expect((await all.getSalesbuildrStatus()).data.stuckOpportunities).toEqual({ total: 1, names: ['Tea party'] });
+    h.narrowed = true;
+    expect((await all.getSalesbuildrStatus()).data.stuckOpportunities).toEqual({ total: 1, names: [] });
+  } finally {
+    h.integration.settings.opportunities = opportunities;
+  }
+  expect(await all.retrySalesbuildrOpportunities()).toMatchObject({ success: true });
+  expect(h.retryStuck).toHaveBeenCalledTimes(1);
+  expect(h.scheduleJob).toHaveBeenCalledWith('salesbuildr-sync', { tenantId: 't1', integrationId: 'i1', trigger: 'retry' });
+  h.granted.delete('opportunities:read');
+  expect(await all.retrySalesbuildrOpportunities()).toEqual({ success: false, error: 'forbidden' });
+});
+
 describe('who the records belong to', () => {
   const input = () => structuredClone(h.integration.settings);
 
   it('keeps the user who turned the import on while that user can still do it', async () => {
     expect((await all.getSalesbuildrStatus()).data.users).toEqual({ intake: { name: 'Alice Liddell', usable: true }, opportunities: null });
     expect(await all.saveSalesbuildrSettingsAction(input())).toMatchObject({ success: true });
-    expect(h.validate.mock.calls[0][3]).toMatchObject({ userId: 'u1', keeps: { intake: true, opportunities: false } });
+    expect(h.save.mock.calls[0]).toMatchObject([{}, 't1', { intake: { userId: 'owner' } }]);
   });
 
   it.each([['inactive', { is_inactive: true }], ['without permission', { granted: new Set(['billing:create']) }]])('hands over when that user is %s, to somebody who may do it', async (_name, patch) => {
@@ -239,7 +273,33 @@ describe('who the records belong to', () => {
     expect(h.save).not.toHaveBeenCalled();
     h.granted.add('billing:create').add('billing:update');
     expect(await all.saveSalesbuildrSettingsAction(input())).toMatchObject({ success: true });
-    expect(h.validate.mock.calls.at(-1)![3]).toMatchObject({ keeps: { intake: false } });
+    expect(h.save.mock.calls.at(-1)).toMatchObject([{}, 't1', { intake: { userId: 'u1' } }]);
+  });
+
+  it.each([
+    ['ticket:create', { oneTimeProducts: 'ticket_materials' }], ['service:create', { createMissingProducts: true }], ['opportunities:update', {}],
+  ])('hands over when the settings need %s and that user lacks it', async (permission, intake) => {
+    const before = h.integration.settings.intake;
+    h.owner.granted = new Set([...INTAKE, 'ticket:create', 'service:create'].filter((granted) => granted !== permission));
+    grant('system_settings:read', 'system_settings:update', ...INTAKE, 'ticket:create', 'service:create');
+    try {
+      h.integration.settings.intake = { ...before, ...intake };
+      expect((await all.getSalesbuildrStatus()).data.users.intake).toEqual({ name: 'Alice Liddell', usable: false });
+      expect(await all.saveSalesbuildrSettingsAction(input())).toMatchObject({ success: true });
+      expect(h.save.mock.calls.at(-1)).toMatchObject([{}, 't1', { intake: { userId: 'u1' } }]);
+      h.granted.delete(permission);
+      expect(await all.saveSalesbuildrSettingsAction(input())).toEqual({ success: false, error: 'forbidden' });
+    } finally {
+      h.integration.settings.intake = before;
+    }
+  });
+
+  it('checks that user against the settings being saved, not the ones before', async () => {
+    grant('system_settings:update', ...INTAKE, 'ticket:create');
+    const settings = input();
+    settings.intake.oneTimeProducts = 'ticket_materials';
+    expect(await all.saveSalesbuildrSettingsAction(settings)).toMatchObject({ success: true });
+    expect(h.save.mock.calls.at(-1)).toMatchObject([{}, 't1', { intake: { userId: 'u1' } }]);
   });
 
   it('needs permission to create opportunities only when they are created in AlgaPSA', async () => {

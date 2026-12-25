@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   denied: new Set<string>(),
   queued: [] as Array<{ name: string; data: any }>,
   gate: null as string | null,
+  gateBroken: false,
 }));
 const scheduleJob = async (name: string, data: any) => { h.queued.push({ name, data }); return { jobId: randomUUID(), externalId: null }; };
 
@@ -32,6 +33,7 @@ vi.mock('@alga-psa/db', async () => {
   return {
     ...actual,
     createTenantKnex: async (tenant?: string) => ({ knex: h.db, tenant: tenant ?? null }),
+    getConnection: async () => h.db,
     getUserWithRoles: async (userId: string, tenant: string) => ({ ...await h.db('users').where({ tenant, user_id: userId }).first(), roles: [] }),
   };
 });
@@ -47,7 +49,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
   }),
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (handler: any) => handler }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, verb: string) => !h.denied.has(`${resource}:${verb}`) }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (user: any, resource: string, verb: string) => !h.denied.has(`${resource}:${verb}`) && !h.denied.has(`${user.user_id} ${resource}:${verb}`) }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
 vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
   initializeJobRunner: async () => ({ scheduleJob, scheduleRecurringJob: async () => ({ jobId: randomUUID(), externalId: 'schedule' }), cancelJob: async () => true }),
@@ -171,7 +173,7 @@ beforeAll(async () => {
   db = await createTestDbConnection();
   h.db = db;
   registerJobRunnerAccessor(async () => ({ scheduleJob }));
-  registerOpportunityCloseGate({ id: 'test', canClose: async () => (h.gate ? { ok: false, reason: h.gate } : { ok: true }) });
+  registerOpportunityCloseGate({ id: 'test', canClose: async () => { if (h.gateBroken) throw new Error('The gate fell down the rabbit hole'); return h.gate ? { ok: false, reason: h.gate } : { ok: true }; } });
   host = new EmulatorHost({ emulators: [salesbuildr], controlPort: 0, ports: { salesbuildr: 0 } });
   const started = await host.start();
   core = host.instance('salesbuildr').core as SalesbuildrEmulatorCore;
@@ -221,6 +223,7 @@ beforeEach(async () => {
   h.denied.clear();
   h.queued.length = 0;
   h.gate = null;
+  h.gateBroken = false;
   await table('quotes').update({ opportunity_id: null });
   for (const name of ['tenant_external_entity_mappings', 'salesbuildr_inbound_records', 'salesbuildr_integrations', 'opportunity_evidence', 'opportunities']) {
     await table(name).delete();
@@ -506,6 +509,122 @@ describe('ordered quotes', () => {
     }
   });
 
+  it.each([
+    ['ticket:create', () => ({ oneTimeProducts: 'ticket_materials', ticketBoardId: boardId })],
+    ['service:create', () => ({ createMissingProducts: true, productServiceTypeId: serviceTypeId })],
+    ['opportunities:update', () => ({ winOpportunity: false })],
+  ])('lets another admin take over from an owner without %s, and loses no order meanwhile', async (permission, intake) => {
+    const { quoteId } = await wonderland({ intake: intake() });
+    h.denied.add(`${owner.user_id} ${permission}`);
+    core.orderQuote(quoteId);
+    await run();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'attention', error: { code: 'forbidden' } });
+    const before = await as(chooser, 'getSalesbuildrStatus');
+    expect(before.users.intake).toMatchObject({ usable: false });
+    await as(chooser, 'saveSalesbuildrSettingsAction', before.settings);
+    const after = await as(chooser, 'getSalesbuildrStatus');
+    expect(after.settings.intake).toEqual({ ...before.settings.intake, userId: chooser.user_id });
+    expect(after.users.intake).toMatchObject({ usable: true });
+    h.queued.length = 0;
+    await as(chooser, 'retrySalesbuildrOrder', { externalId: quoteId });
+    await drain();
+    const row = await orderOf(quoteId);
+    expect(row).toMatchObject({ status: 'imported' });
+    expect(await table('quotes').where({ quote_id: row.result.quote_id }).first()).toMatchObject({ created_by: chooser.user_id });
+  });
+
+  it('refuses to turn the import on for an admin who may not do what it is set to do', async () => {
+    await wonderland({ intake: { enabled: false } });
+    h.denied.add(`${owner.user_id} ticket:create`);
+    const { settings } = await call('getSalesbuildrStatus');
+    const save = (intake: Record<string, unknown>) => actions.saveSalesbuildrSettingsAction(owner, { tenant }, { ...settings, intake: { ...settings.intake, enabled: true, ...intake } });
+    expect(await save({ oneTimeProducts: 'ticket_materials', ticketBoardId: boardId })).toEqual({ success: false, error: 'forbidden' });
+    expect(await save({})).toMatchObject({ success: true });
+  });
+
+  it('starts over with another account: both features are off, and its old orders stay there', async () => {
+    const { client, dock, care, quoteId } = await wonderland();
+    // Turned on long ago for the first account.
+    const old = { ...(await call('getSalesbuildrStatus')).settings };
+    old.intake.since = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    await table('salesbuildr_integrations').update({ settings: JSON.stringify(old) });
+
+    expect(await call('saveSalesbuildrConnectionAction', { host: 'https://looking-glass.salesbuildr.com', apiKey: SALESBUILDR_DEFAULT_API_KEY })).toMatchObject({ turnedOff: true });
+    core.orderQuote(quoteId);
+    core.patch('quote', quoteId, { approvedAt: new Date(Date.now() - 20 * 86_400_000).toISOString() });
+    await call('testSalesbuildrConnection');
+    h.queued.length = 0;
+    const off = { enabled: false, userId: null, since: null };
+    const { settings } = await call('getSalesbuildrStatus');
+    expect(settings).toMatchObject({ intake: { ...off, oneTimeProducts: 'sales_order' }, opportunities: { ...off, stageMap: {} } });
+    await call('saveSalesbuildrSettingsAction', { ...settings, defaultCategoryId: [...core.categories.keys()][0] });
+    await run();
+    // The one emulator is both accounts, so the same records are found and linked again.
+    for (const entity of ['client', 'service']) await call('confirmSalesbuildrMatches', { entity });
+    await call('finishSalesbuildrSetup');
+    h.queued.length = 0;
+    await run();
+    const relinked = await table('tenant_external_entity_mappings').where({ integration_type: 'salesbuildr', external_realm_id: 'https://looking-glass.salesbuildr.com', sync_status: 'synced' }).pluck('alga_entity_id');
+    expect(relinked).toEqual(expect.arrayContaining([client, dock, care]));
+    expect(await orders()).toEqual([]);
+
+    // Turned on here, it starts from now.
+    const again = (await call('getSalesbuildrStatus')).settings;
+    await call('saveSalesbuildrSettingsAction', { ...again, intake: { ...again.intake, enabled: true } });
+    await run();
+    expect(await orders()).toEqual([]);
+    expect(await table('quotes').where({ client_id: client })).toEqual([]);
+  });
+
+  it('names a setup fee in the language of the customer', async () => {
+    const { client, dock } = await wonderland();
+    await table('clients').where({ client_id: client }).update({ properties: JSON.stringify({ defaultLocale: 'de' }) });
+    const quote = core.seed('quote', {
+      number: 'Q-setup', title: 'Dock', companyId: await remoteId('client', client), items: [{ productId: await remoteId('service', dock), name: 'Dock', quantity: 1, price: 180, setupPrice: 40 }],
+    });
+    core.orderQuote(quote.id);
+    await run();
+    const row = await orderOf(quote.id);
+    expect(row).toMatchObject({ status: 'imported' });
+    expect(await table('quote_items').where({ quote_id: row.result.quote_id }).orderBy('display_order').pluck('description')).toEqual(['Dock', 'Einrichtung: Dock']);
+  });
+
+  it.each([
+    ['GET /quote/approved', 'rejected', 400], ['GET /quote/approved', 'forbidden', 403], ['GET /opportunity', 'rejected', 400],
+  ])('goes on sending the catalog when %s is refused (%s), and still ends as failed', async (operation, reason, status) => {
+    const { dock, deal } = await wonderland();
+    const product = await remoteId('service', dock);
+    await table('service_prices').where({ service_id: dock }).update({ rate: 19000 });
+    changeRemote(deal, { onetimeRevenue: 777 });
+    await changeAlga(deal, { title: 'Mad tea party' });
+    core.armFault({ operation, status, message: 'Not today', retryAfterSeconds: null, loseResponse: false, remaining: 1 });
+    expect(await run()).toMatchObject({ outcome: 'failed', reason });
+    expect(core.records.product.get(product)).toMatchObject({ price: 190 });
+    const after = await call('getSalesbuildrStatus');
+    expect(after).toMatchObject({ syncStatus: 'failed', syncError: reason, results: { incoming: { outcome: 'failed' }, service: { outcome: 'ok' } } });
+    // Nothing is written to opportunities that could not be read; a refused quote list does not hold them up.
+    const read = operation !== 'GET /opportunity';
+    expect(remoteOf(deal).name === 'Mad tea party').toBe(read);
+    expect((await opportunity(deal)).nrr_cents).toBe(read ? 77700 : 50000);
+    await run();
+    expect(await call('getSalesbuildrStatus')).toMatchObject({ syncStatus: 'completed', syncError: null });
+    expect((await opportunity(deal)).nrr_cents).toBe(77700);
+  });
+
+  it('keeps showing a failed full run after a webhook brought an order in', async () => {
+    const { dock, quoteId } = await wonderland();
+    await connectWebhook();
+    await table('service_prices').where({ service_id: dock }).update({ rate: 19000 });
+    core.armFault({ operation: 'PUT /product/:id', status: 401, message: 'Unauthorized', retryAfterSeconds: null, loseResponse: false, remaining: 1 });
+    expect(await run()).toMatchObject({ outcome: 'failed' });
+    await order(quoteId);
+    await drain();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'imported' });
+    expect(await call('getSalesbuildrStatus')).toMatchObject({ syncStatus: 'failed', syncError: 'unauthorized' });
+    await run();
+    expect(await call('getSalesbuildrStatus')).toMatchObject({ syncStatus: 'completed', syncError: null });
+  });
+
   it('keeps what it has read when a run is cut short', async () => {
     const { dock } = await wonderland();
     const cursors = async () => (await table('salesbuildr_integrations').first('cursors')).cursors;
@@ -581,6 +700,25 @@ describe('opportunities in step', () => {
     expect(await opportunity(lost)).toMatchObject({ status: 'lost', loss_reason: 'other', loss_notes: 'price\nHedgehogs were cheaper.' });
     await run();
     expect(opportunityWrites()).toEqual([]);
+  });
+
+  it('shows one that AlgaPSA keeps failing to save, and tries it again when told to', async () => {
+    const { opportunityId } = await deal();
+    h.gateBroken = true;
+    changeRemote(opportunityId, { statusId: 'won' });
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      expect((await call('getSalesbuildrStatus')).stuckOpportunities).toEqual({ total: 0, names: [] });
+      await run();
+    }
+    const { title } = await opportunity(opportunityId);
+    expect((await call('getSalesbuildrStatus')).stuckOpportunities).toEqual({ total: 1, names: [title] });
+    h.gateBroken = false;
+    await run();
+    expect(await opportunity(opportunityId)).toMatchObject({ status: 'open' });
+    await call('retrySalesbuildrOpportunities');
+    await drain();
+    expect(await opportunity(opportunityId)).toMatchObject({ status: 'won' });
+    expect((await call('getSalesbuildrStatus')).stuckOpportunities).toEqual({ total: 0, names: [] });
   });
 
   it('creates an opportunity that starts in Salesbuildr, for a linked company only', async () => {

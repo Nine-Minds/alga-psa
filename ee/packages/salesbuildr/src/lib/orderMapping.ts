@@ -150,6 +150,8 @@ export function mapOrder(
   references: OrderReferences,
   settings: SalesbuildrIntakeSettings,
   now: Date,
+  /** Description of a setup fee, in the language of the customer who reads the quote. */
+  setupLabel: (item: string) => string,
 ): { order: MappedOrder; sources: OrderLineSource[]; warnings: SalesbuildrOrderCode[] } {
   const warnings: SalesbuildrOrderCode[] = [];
   const sources: OrderLineSource[] = [];
@@ -181,7 +183,7 @@ export function mapOrder(
     if (!item.setupPrice || item.setupPrice < 0) return [line];
     sources.push({ name: item.name, product: null });
     return [line, {
-      custom: true, description: `Setup: ${item.name}`.slice(0, 1000), quantity: item.quantity, unit_price: minor(item.setupPrice),
+      custom: true, description: setupLabel(item.name).slice(0, 1000), quantity: item.quantity, unit_price: minor(item.setupPrice),
       ...(item.setupCost !== null && item.setupCost >= 0 ? { cost: minor(item.setupCost) } : {}),
       is_recurring: false,
     }];
