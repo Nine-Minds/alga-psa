@@ -15,6 +15,7 @@ import { registerJobRunnerAccessor } from '@alga-psa/core/jobRunnerAccessor';
 import { tenantDb } from '@alga-psa/db';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import salesbuildr, { SALESBUILDR_DEFAULT_API_KEY, sendEvent, type SalesbuildrEmulatorCore } from '@alga-psa/emulator-salesbuildr';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { registerOpportunityCloseGate } from '@alga-psa/opportunities/lib/closeGates';
 import { createTestDbConnection } from '@main-test-utils/dbConfig';
 
@@ -589,6 +590,125 @@ describe('ordered quotes', () => {
     expect(await table('quote_items').where({ quote_id: row.result.quote_id }).orderBy('display_order').pluck('description')).toEqual(['Dock', 'Einrichtung: Dock']);
   });
 
+  it('takes a fractional percentage off the whole order to the cent', async () => {
+    const { client, dock, care } = await wonderland();
+    const quote = core.seed('quote', {
+      number: 'Q-eighth', title: 'Tea for eight', companyId: await remoteId('client', client),
+      items: [{ productId: await remoteId('service', dock), quantity: 1, price: 180 }, { productId: await remoteId('service', care), quantity: 1, price: 45, term: 'month' }],
+      discount: { name: 'Partner', type: 'percentage', amount: 0.125, finalAmount: 28.13, finalPercentage: 0.125 },
+    });
+    core.orderQuote(quote.id);
+    await run();
+    const row = await orderOf(quote.id);
+    expect(row).toMatchObject({ status: 'imported', error: null });
+    const imported = await table('quotes').where({ quote_id: row.result.quote_id }).first();
+    expect([Number(imported.subtotal), Number(imported.discount_total)]).toEqual([22500, 2813]);
+    expect((await table('sales_order_lines').where({ so_id: row.result.so_id })).map((line) => Number(line.unit_price))).toEqual([15750]);
+  });
+
+  it.each(['cancelled', 'declined', 'expired', 'approved'])('imports nothing when the order is %s by the time it is read', async (status) => {
+    const { client, quoteId } = await wonderland();
+    await connectWebhook();
+    await order(quoteId);
+    core.patch('quote', quoteId, { status });
+    await drain();
+    await run();
+    expect(await orders()).toEqual([]);
+    expect(await table('quotes').where({ client_id: client })).toEqual([]);
+  });
+
+  it('imports an announced order whose status says nothing', async () => {
+    const { quoteId } = await wonderland();
+    await connectWebhook();
+    await order(quoteId);
+    core.patch('quote', quoteId, { status: '' });
+    await drain();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'imported' });
+  });
+
+  it('drops a held order that was cancelled meanwhile, on Retry and when it is tried again by itself', async () => {
+    const { client, quoteId } = await wonderland();
+    await connectWebhook();
+    const items = core.get('quote', quoteId)!.items as any[];
+    core.patch('quote', quoteId, { items: [{ ...items[0], quantity: 1.5 }] });
+    await order(quoteId);
+    await drain();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'attention', error: { code: 'fractional_quantity' } });
+    core.patch('quote', quoteId, { items, status: 'cancelled' });
+    await call('retrySalesbuildrOrder', { externalId: quoteId });
+    await drain();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'ignored', error: null, result: null });
+
+    // Failed for a technical reason, with the copy of the day it was ordered.
+    await table('salesbuildr_inbound_records').where({ kind: 'quote', external_id: quoteId }).update({ status: 'failed', attempts: 1 });
+    await run();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'ignored' });
+    expect(await table('quotes').where({ client_id: client })).toEqual([]);
+  });
+
+  it('gives up on an order that keeps failing, though it is read again before every try', async () => {
+    const { quoteId } = await wonderland();
+    await db.raw(`ALTER TABLE quote_items ADD CONSTRAINT rabbit_hole CHECK (tenant <> '${tenant}') NOT VALID`);
+    try {
+      core.orderQuote(quoteId);
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await run();
+        expect(await orderOf(quoteId)).toMatchObject({ status: 'failed', triedAgain: attempt < 5 });
+      }
+    } finally {
+      await db.raw('ALTER TABLE quote_items DROP CONSTRAINT rabbit_hole');
+    }
+    await run();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'failed' });
+    await call('retrySalesbuildrOrder', { externalId: quoteId });
+    await drain();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'imported' });
+  });
+
+  it.each([[['client']], [['billing']], [['client', 'billing']]])('shows and lets decide only the orders of the clients in scope (rules for %j)', async (resources) => {
+    const { client, quoteId } = await wonderland();
+    const other = await addClient(`Looking Glass ${id().slice(0, 8)}`);
+    await run();
+    const seed = async (externalId: string, companyId: string, quantity: number) => core.orderQuote(core.seed('quote', {
+      ...core.get('quote', quoteId), id: externalId, number: externalId, companyId, opportunityId: null, items: [{ name: 'Labour', price: 10, quantity }],
+    }).id);
+    const [ours, theirs] = [await remoteId('client', client), await remoteId('client', other)];
+    await seed('quo-ours', ours, 1);
+    await seed('quo-ours-held', ours, 1.5);
+    await seed('quo-theirs', theirs, 1);
+    await seed('quo-theirs-held', theirs, 1.5);
+    await seed('quo-unlinked', core.seed('company', { name: 'Nobody Ltd', type: 'customer' }).id, 1);
+    await run();
+    expect(await orders()).toHaveLength(5);
+
+    const limited = { ...owner, user_id: id(), username: `${id()}@example.test`, email: `${id()}@example.test`, roles: [] };
+    await table('users').insert({ tenant, user_id: limited.user_id, username: limited.username, email: limited.email, hashed_password: 'x', user_type: 'internal', first_name: 'March', last_name: 'Hare', is_inactive: false });
+    const bundle = await createAuthorizationBundle(db, { tenant, name: `one-client-${id()}`, actorUserId: owner.user_id });
+    for (const resourceType of resources) {
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType, action: 'read', templateKey: 'selected_clients',
+        config: { selectedClientIds: [client] }, actorUserId: owner.user_id,
+      });
+    }
+    await publishBundleRevision(db as any, { tenant, ...bundle, actorUserId: owner.user_id });
+    await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: limited.user_id, actorUserId: owner.user_id });
+
+    const seen = await as(limited, 'listSalesbuildrOrders', {});
+    expect([seen.rows.map((row: any) => row.externalId).sort(), seen.total]).toEqual([['quo-ours', 'quo-ours-held'], 2]);
+    expect((await as(limited, 'getSalesbuildrStatus')).orders).toMatchObject({ imported: 1, attention: 1, lastImported: { number: 'quo-ours' } });
+    for (const name of ['retrySalesbuildrOrder', 'ignoreSalesbuildrOrder']) {
+      for (const externalId of ['quo-theirs-held', 'quo-unlinked']) {
+        expect(await actions[name](limited, { tenant }, { externalId })).toEqual({ success: false, error: 'not_found' });
+      }
+    }
+    expect(await as(limited, 'ignoreSalesbuildrOrder', { externalId: 'quo-ours-held' })).toEqual({ ignored: true });
+    // The company now belongs to the client in scope, but the quote it became does not.
+    await table('tenant_external_entity_mappings').where({ integration_type: 'salesbuildr', alga_entity_type: 'client', alga_entity_id: client }).delete();
+    await table('tenant_external_entity_mappings').where({ integration_type: 'salesbuildr', alga_entity_type: 'client', alga_entity_id: other }).update({ alga_entity_id: client });
+    expect((await as(limited, 'listSalesbuildrOrders', {})).rows.map((row: any) => row.externalId).sort()).toEqual(['quo-ours', 'quo-theirs-held']);
+    expect((await call('getSalesbuildrStatus')).orders).toMatchObject({ imported: 2, attention: 2 });
+  });
+
   it.each([
     ['GET /quote/approved', 'rejected', 400], ['GET /quote/approved', 'forbidden', 403], ['GET /opportunity', 'rejected', 400],
   ])('goes on sending the catalog when %s is refused (%s), and still ends as failed', async (operation, reason, status) => {
@@ -736,6 +856,65 @@ describe('opportunities in step', () => {
     await run();
     expect(opportunityWrites()).toEqual([]);
     expect(await table('opportunities').where({ title: 'Caterpillar lounge' })).toHaveLength(1);
+  });
+
+  it('names what it adds to an opportunity in the language of the user it belongs to', async () => {
+    const { client } = await deal();
+    await table('user_preferences').insert({ tenant, user_id: owner.user_id, setting_name: 'locale', setting_value: JSON.stringify('de') });
+    try {
+      core.seed('opportunity', { name: null, companyId: await remoteId('client', client), pipelineStageId: stages.proposed });
+      await run();
+      expect(await table('opportunities').where({ client_id: client, title: 'Verkaufschance aus Salesbuildr' }).first())
+        .toMatchObject({ next_action: 'Verkaufschance aus Salesbuildr prüfen' });
+    } finally {
+      await table('user_preferences').where({ user_id: owner.user_id, setting_name: 'locale' }).delete();
+    }
+  });
+
+  describe('while Salesbuildr refuses what AlgaPSA sends', () => {
+    const refuse = () => core.armFault({ operation: 'PUT /opportunity/:id', status: 400, message: 'Not this name', retryAfterSeconds: null, loseResponse: false, remaining: 1 });
+    const state = async (opportunityId: string) => { const { sync_status, metadata } = await link('opportunity', opportunityId); return [sync_status, metadata.error?.code ?? null]; };
+
+    it('still takes over what changes there, and keeps showing the refusal', async () => {
+      const { opportunityId } = await deal();
+      await changeAlga(opportunityId, { title: 'Croquet, but louder' });
+      refuse();
+      await run();
+      expect(await state(opportunityId)).toEqual(['error', 'rejected']);
+      changeRemote(opportunityId, { pipelineStageId: stages.verbal, monthlyRevenue: 33 });
+      await run();
+      expect(await opportunity(opportunityId)).toMatchObject({ stage: 'verbal', mrr_cents: 3300 });
+      expect(await state(opportunityId)).toEqual(['error', 'rejected']);
+      expect(opportunityWrites()).toEqual([]);
+      changeRemote(opportunityId, { statusId: 'won' });
+      await run();
+      expect(await opportunity(opportunityId)).toMatchObject({ status: 'won' });
+      expect(await state(opportunityId)).toEqual(['error', 'rejected']);
+      await call('decideSalesbuildrRecord', { entity: 'opportunity', algaId: opportunityId, decision: { type: 'retry' } });
+      await run();
+      expect(remoteOf(opportunityId).name).toBe('Croquet, but louder');
+      expect(await state(opportunityId)).toEqual(['synced', null]);
+    });
+
+    it('still asks when both sides changed the same thing, without sending again', async () => {
+      const { opportunityId } = await deal();
+      await changeAlga(opportunityId, { title: 'Croquet, but louder' });
+      refuse();
+      await run();
+      await changeAlga(opportunityId, { mrr_cents: 2000 });
+      changeRemote(opportunityId, { monthlyRevenue: 30 });
+      await run();
+      expect(await state(opportunityId)).toEqual(['conflict', 'rejected']);
+      await run();
+      expect([await state(opportunityId), opportunityWrites()]).toEqual([['conflict', 'rejected'], []]);
+      const { id: linkId } = await link('opportunity', opportunityId);
+      const { items } = await call('getSalesbuildrOpportunityConflict', { linkId });
+      h.queued.length = 0;
+      await call('resolveSalesbuildrOpportunityConflict', { linkId, choices: { value: 'salesbuildr' }, seen: { value: items.find((entry: any) => entry.item === 'value').seen } });
+      await drain();
+      expect(await opportunity(opportunityId)).toMatchObject({ mrr_cents: 3000 });
+      expect(await state(opportunityId)).toEqual(['error', 'rejected']);
+    });
   });
 
   it('sends every field to an account that clears what an update leaves out', async () => {

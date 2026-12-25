@@ -5483,6 +5483,10 @@
           "close_gate": "AlgaPSA could not mark the opportunity as won.",
           "changed_again": "The opportunity changed after it was shown or decided. Check the values and choose again."
         }
+      },
+      "adopted": {
+        "title": "Salesbuildr opportunity",
+        "nextAction": "Review the opportunity from Salesbuildr"
       }
     }
   },

@@ -5483,6 +5483,10 @@
           "close_gate": "AlgaPSA konnte die Verkaufschance nicht als gewonnen markieren.",
           "changed_again": "Die Verkaufschance hat sich seit der Anzeige oder Ihrer Entscheidung geändert. Prüfen Sie die Werte und wählen Sie erneut."
         }
+      },
+      "adopted": {
+        "title": "Verkaufschance aus Salesbuildr",
+        "nextAction": "Verkaufschance aus Salesbuildr prüfen"
       }
     }
   },

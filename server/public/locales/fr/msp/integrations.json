@@ -5483,6 +5483,10 @@
           "close_gate": "AlgaPSA n’a pas pu marquer l’opportunité comme gagnée.",
           "changed_again": "L’opportunité a changé depuis son affichage ou votre décision. Vérifiez les valeurs et choisissez de nouveau."
         }
+      },
+      "adopted": {
+        "title": "Opportunité Salesbuildr",
+        "nextAction": "Vérifier l’opportunité issue de Salesbuildr"
       }
     }
   },

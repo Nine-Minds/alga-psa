@@ -5483,6 +5483,10 @@
           "close_gate": "AlgaPSA kon de verkoopkans niet als gewonnen markeren.",
           "changed_again": "De verkoopkans is gewijzigd nadat deze was getoond of beslist. Controleer de waarden en kies opnieuw."
         }
+      },
+      "adopted": {
+        "title": "Verkoopkans uit Salesbuildr",
+        "nextAction": "De verkoopkans uit Salesbuildr controleren"
       }
     }
   },

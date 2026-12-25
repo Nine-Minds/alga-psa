@@ -5505,6 +5505,10 @@
           "close_gate": "AlgaPSA nie może oznaczyć tej szansy sprzedaży jako wygranej.",
           "changed_again": "Szansa sprzedaży zmieniła się po wyświetleniu lub podjęciu decyzji. Sprawdź wartości i wybierz ponownie."
         }
+      },
+      "adopted": {
+        "title": "Szansa sprzedaży z Salesbuildr",
+        "nextAction": "Sprawdzić szansę sprzedaży z Salesbuildr"
       }
     }
   },

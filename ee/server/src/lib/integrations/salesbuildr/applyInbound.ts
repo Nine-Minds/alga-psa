@@ -300,7 +300,8 @@ async function applyOpportunity(
   const settled = reconcileOpportunity(after, metadata);
   const state = parkedState(after, settled, metadata, at, new Date(fetchedAt).toISOString());
   await patchLink(trx, scope, link, { base: metadata.base, resolution: metadata.resolution, ...state.patch, issue: state.issue }, {
-    status: link.status === 'error' && state.status === 'synced' ? 'error' : state.status, syncedAt: new Date(),
+    // What Salesbuildr refused is still refused, also when a conflict hid it meanwhile.
+    status: state.status === 'synced' && (link.status === 'error' || link.metadata.error) ? 'error' : state.status, syncedAt: new Date(),
   });
   return 'ignored';
 }
@@ -358,16 +359,18 @@ async function adoptOpportunity(
   const contact = contactId ? await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId, client_id: clientId }).first('contact_name_id') : null;
   const currency = /^[A-Z]{3}$/.test(remote.currency ?? '') ? remote.currency! : await getEffectiveTenantDefaultCurrency(trx, tenant);
   const minor = (amount: number) => Math.max(0, toMinorUnits(amount, 'en-US', currency));
+  // Read by the MSP, so in the language of the user the opportunity belongs to.
+  const { t } = await getServerTranslation(await resolveEmailLocale(tenant, { email: '', userType: 'internal', userId }, trx), 'msp/integrations');
   const created = await createOpportunityInTransaction(trx, tenant, createOpportunitySchema.parse({
     client_id: clientId,
     contact_id: contact ? contactId : null,
-    title: remote.name ?? 'Salesbuildr opportunity',
+    title: remote.name ?? t('integrations.salesbuildr.adopted.title', { defaultValue: 'Salesbuildr opportunity' }),
     opportunity_type: 'project',
     mrr_cents: minor(remote.monthlyRevenue),
     nrr_cents: minor(remote.onetimeRevenue),
     currency_code: currency,
     expected_close_date: remote.expectedCloseDate,
-    next_action: 'Review the opportunity from Salesbuildr',
+    next_action: t('integrations.salesbuildr.adopted.nextAction', { defaultValue: 'Review the opportunity from Salesbuildr' }),
     next_action_due: new Date(Date.now() + DAY_MS).toISOString(),
   }), userId);
   const stage = algaStageFor(stageMap, remote.stageId);

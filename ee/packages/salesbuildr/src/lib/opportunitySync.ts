@@ -275,16 +275,18 @@ export class SalesbuildrOpportunitySync {
 
     const pushes = SALESBUILDR_OPPORTUNITY_ITEMS.filter((item) => outcome.items[item].action === 'push');
     const ownedHash = payloadHash(owned);
-    if (link.metadata.hash !== ownedHash || pushes.length > 0) {
-      const hash = payloadHash([ownedHash, pushes.map((item) => pair.keys[item])]);
-      if (this.recentlyRefused(link, hash)) { result.unchanged += 1; return; }
+    const pushHash = payloadHash([ownedHash, pushes.map((item) => pair.keys[item])]);
+    const toPush = link.metadata.hash !== ownedHash || pushes.length > 0;
+    // Salesbuildr refused exactly this a short while ago. Its own changes are taken over all the same.
+    const refused = toPush && this.recentlyRefused(link, pushHash);
+    if (toPush && !refused) {
       this.context.checkpoint();
-      await this.context.attempt(link, hash, () => this.push(row, link, owned, ownedHash, remote!, pair, pushes));
+      await this.context.attempt(link, pushHash, () => this.push(row, link, owned, ownedHash, remote!, pair, pushes));
       return;
     }
 
     if (SALESBUILDR_OPPORTUNITY_ITEMS.some((item) => outcome.items[item].action === 'pull')) await this.stagePull(link.externalId, record);
-    const saved = await this.save(link, pair, outcome, {}, { fetchedAt: record?.updatedAt });
+    const saved = await this.save(link, pair, outcome, {}, { fetchedAt: record?.updatedAt, refused });
     if (!saved) result.unchanged += 1;
   }
 
@@ -353,7 +355,7 @@ export class SalesbuildrOpportunitySync {
 
   private recentlyRefused(link: SalesbuildrLink, hash: string): boolean {
     const error = link.metadata.error;
-    return link.status === 'error' && Boolean(error?.permanent) && error?.hash === hash && this.context.now() - Date.parse(error.at) < REFUSED_RETRY_MS;
+    return ['error', 'conflict'].includes(link.status) && Boolean(error?.permanent) && error?.hash === hash && this.context.now() - Date.parse(error.at) < REFUSED_RETRY_MS;
   }
 
   // ── Bookkeeping ─────────────────────────────────────────────────────────
@@ -374,24 +376,29 @@ export class SalesbuildrOpportunitySync {
   }
 
   /** Write the evaluation's result, and nothing when the link already says it. */
-  private async save(link: SalesbuildrLink, pair: OpportunityPair, outcome: ReconcileOutcome, extra: Partial<Record<keyof SalesbuildrLinkMetadata, unknown>>, options: { externalId?: string; fetchedAt?: Date } = {}): Promise<boolean> {
+  private async save(
+    link: SalesbuildrLink, pair: OpportunityPair, outcome: ReconcileOutcome, extra: Partial<Record<keyof SalesbuildrLinkMetadata, unknown>>,
+    /** `refused`: AlgaPSA's side is still not accepted, so the link keeps saying so. */
+    options: { externalId?: string; fetchedAt?: Date; refused?: boolean } = {},
+  ): Promise<boolean> {
     const { knex, scope, result } = this.context;
     const { externalId } = options;
     const merged = { ...link.metadata, ...extra } as SalesbuildrLinkMetadata;
     const state = parkedState(pair, outcome, merged, this.stamp(), new Date(options.fetchedAt ?? this.context.now()).toISOString());
     if (state.status === 'conflict') result.conflicts = (result.conflicts ?? 0) + 1;
     if (state.issue) result.issues += 1;
+    const status = options.refused && state.status === 'synced' ? 'error' : state.status;
     const pulls = SALESBUILDR_OPPORTUNITY_ITEMS.some((item) => outcome.items[item].action === 'pull');
     const patch: Partial<Record<keyof SalesbuildrLinkMetadata, unknown>> = {
-      ...extra, ...state.patch, issue: state.issue, error: null,
+      ...extra, ...state.patch, issue: state.issue, ...(options.refused ? {} : { error: null }),
       // A choice waits until the web app has applied it; otherwise it has served.
       ...(pulls || !merged.resolution ? {} : { resolution: null }),
     };
     if (state.patch.conflict && merged.conflict && this.sameConflict(state.patch.conflict, merged.conflict)) delete patch.conflict;
     const same = Object.entries(patch).every(([key, value]) => payloadHash(value ?? null) === payloadHash(link.metadata[key as keyof SalesbuildrLinkMetadata] ?? null));
-    if (same && link.status === state.status && !externalId) return false;
-    await patchLink(knex, scope, link, patch, { status: state.status, externalId, syncedAt: new Date(this.context.now()) });
-    Object.assign(link, { status: state.status, metadata: { ...link.metadata, ...patch }, externalId: externalId ?? link.externalId });
+    if (same && link.status === status && !externalId) return false;
+    await patchLink(knex, scope, link, patch, { status, externalId, syncedAt: new Date(this.context.now()) });
+    Object.assign(link, { status, metadata: { ...link.metadata, ...patch }, externalId: externalId ?? link.externalId });
     return true;
   }
 

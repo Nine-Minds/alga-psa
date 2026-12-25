@@ -5483,6 +5483,10 @@
           "close_gate": "AlgaPSA kon nie die verkoopsgeleentheid as gewen merk nie.",
           "changed_again": "Die verkoopsgeleentheid het verander nadat dit gewys of besluit is. Gaan die waardes na en kies weer."
         }
+      },
+      "adopted": {
+        "title": "Verkoopsgeleentheid uit Salesbuildr",
+        "nextAction": "Hersien die verkoopsgeleentheid uit Salesbuildr"
       }
     }
   },

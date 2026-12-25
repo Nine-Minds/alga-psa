@@ -5483,6 +5483,10 @@
           "close_gate": "AlgaPSA kunde inte markera affärsmöjligheten som vunnen.",
           "changed_again": "Affärsmöjligheten har ändrats sedan den visades eller avgjordes. Kontrollera värdena och välj igen."
         }
+      },
+      "adopted": {
+        "title": "Affärsmöjlighet från Salesbuildr",
+        "nextAction": "Granska affärsmöjligheten från Salesbuildr"
       }
     }
   },
