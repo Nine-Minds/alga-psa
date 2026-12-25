@@ -6,6 +6,8 @@
  * the ticket and public by every `is_internal` flag, so no older internal-note filter can hide it:
  * only the main-stream predicate keeps it out. Each case calls the real reader, and each asserts
  * both that the named comment is absent and that a main-stream comment is still there.
+ * The Pro readers (AI chat context, MCP events, workflow picker) run here on the same database.
+ * Teams has no case: it writes ticket comments and reads none, so the reader contract lists none.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -29,6 +31,9 @@ import { isTicketUntouched } from '@alga-psa/shared/rmm/alerts/untouched';
 import { buildGhostTicketInputs } from '@alga-psa/inventory/lib/ghostUsage';
 import { ticketStatusAgeSource } from '@alga-psa/jobs/lib/dateTriggers/sources/ticketStatusAge';
 import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
+import { BaseEmailService } from '@alga-psa/email/BaseEmailService';
+import { getBundleMasterClosedContext } from '@alga-psa/tickets/actions/ticketBundleUtils';
+import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -137,6 +142,8 @@ async function insertTicket(title: string, extra: Record<string, unknown> = {}):
 
 async function insertComment(input: {
   ticket: string; text: string; at: Date; conversationId?: string; author?: any; authorType?: string; isResolution?: boolean;
+  /** Overrides on the comment row. */
+  row?: Record<string, unknown>;
 }): Promise<string> {
   const commentId = randomUUID();
   const threadId = randomUUID();
@@ -154,6 +161,7 @@ async function insertComment(input: {
       email: { messageId: `<${commentId}@example.com>`, providerId: randomUUID() },
       email_recipients: { cc: [{ email: `${input.text}@cc.example`, name: input.text }], bcc: [] },
     }),
+    ...input.row,
   });
   return commentId;
 }
@@ -178,6 +186,26 @@ function expectMainOnly(answer: unknown): void {
   const text = JSON.stringify(answer);
   expect(text).toContain(MAIN);
   expect(text).not.toContain(NAMED);
+}
+
+/** One main-stream comment and one newer named comment on a ticket of the case's own. */
+async function insertPair(ticket: string, input: Partial<Parameters<typeof insertComment>[0]> = {}): Promise<{ main: string; named: string }> {
+  return {
+    main: await insertComment({ ticket, text: MAIN, at: ago(5), ...input }),
+    named: await insertComment({ ticket, text: NAMED, at: ago(1), conversationId: await insertConversation(ticket), ...input }),
+  };
+}
+
+/** Real role grant, for readers that check permissions themselves. */
+async function grantTicketRead(userId: string): Promise<void> {
+  const grant = { resource: 'ticket', action: 'read', msp: true, client: false };
+  let permission = await t('permissions').where(grant).first('permission_id');
+  if (!permission) await t('permissions').insert({ tenant, permission_id: randomUUID(), ...grant });
+  permission ??= await t('permissions').where(grant).first('permission_id');
+  const roleId = randomUUID();
+  await t('roles').insert({ tenant, role_id: roleId, role_name: `Reader ${roleId.slice(0, 8)}`, msp: true, client: false });
+  await t('role_permissions').insert({ tenant, role_id: roleId, permission_id: permission.permission_id });
+  await t('user_roles').insert({ tenant, role_id: roleId, user_id: userId });
 }
 
 async function loadUser(userId: string) {
@@ -538,12 +566,7 @@ describe('workflow', () => {
       trigger_metadata_json: '{}', started_at: now, updated_at: now,
     });
     // The action authorizes the run's actor against real role grants.
-    const roleId = randomUUID();
-    const permissionId = randomUUID();
-    await t('roles').insert({ tenant, role_id: roleId, role_name: `Reader ${RUN}`, msp: true, client: false });
-    await t('permissions').insert({ tenant, permission_id: permissionId, resource: 'ticket', action: 'read', msp: true, client: false });
-    await t('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
-    await t('user_roles').insert({ tenant, role_id: roleId, user_id: msp.user_id });
+    await grantTicketRead(msp.user_id);
     const action = getActionRegistryV2().get('tickets.find', 1)!;
     const result = action.outputSchema.parse(await action.handler(
       action.inputSchema.parse({ ticket_id: ticketId, include: { comments: true } }),
@@ -554,5 +577,168 @@ describe('workflow', () => {
     expect(result.comments.map((c: any) => c.comment_id)).toEqual([mainComment]);
     expect(result.comments_meta.total_count).toBe(1);
     expectMainOnly(result);
+  });
+
+  it('the picker reports the latest main-stream reply', async () => {
+    const { getWorkflowTicketReplySummaryAction } = await import('@ee/components/workflow-designer/workflowPickerServerActions');
+    expect(await inTenant(() => getWorkflowTicketReplySummaryAction(ticketId))).toMatchObject({ comment_id: mainComment, is_customer_reply: true });
+    expect(await inTenant(() => getWorkflowTicketReplySummaryAction(quietTicketId))).toBeNull();
+  });
+});
+
+describe('AI chat', () => {
+  // The two ways ticket comments reach the model: a mentioned ticket, and the business-data search tool.
+  it('the context of a mentioned ticket', async () => {
+    const { ChatCompletionsService } = await import('@ee/services/chatCompletionsService');
+    const context = await inTenant(() => (ChatCompletionsService as any).resolveMentionedEntities([{ type: 'ticket', id: ticketId }]));
+    expect(JSON.stringify(context)).toContain('comments (1 total)');
+    expectMainOnly(context);
+  });
+
+  it('the business search tool, even over a stale index row', async () => {
+    const { ChatCompletionsService } = await import('@ee/services/chatCompletionsService');
+    const own = await insertTicket(`Chat ${RUN}`, await anotherClient());
+    const pair = await insertPair(own);
+    const word = `chatword${RUN}`;
+    for (const id of [pair.main, pair.named]) {
+      await upsertSearchDoc(db, { tenant, objectType: 'ticket_comment', objectId: id, parentType: 'ticket', parentId: own, title: word,
+        body: word, url: `/msp/tickets/${own}`, sourceUpdatedAt: new Date(), isInternalOnly: false, isPrivate: false,
+        visibleToUserIds: [], visibleToRoles: [], requiredPermission: null } as any);
+    }
+    const answer = await inTenant(() => (ChatCompletionsService as any).searchBusinessData(
+      { query: word, types: ['ticket_comment'] }, { tenantId: tenant, userId: msp.user_id, currentUser: msp }));
+    expect(answer.results.map((hit: any) => hit.id)).toEqual([pair.main]);
+  });
+});
+
+describe('MCP events', () => {
+  it('a subscriber may receive a main-stream comment and not a named one', async () => {
+    const { checkMcpEventOwnerAccess } = await import('@ee/lib/mcp/events/access');
+    const ownerUserId = await createUser(db, tenant, { email: `mcp-${RUN}@msp.example` });
+    await grantTicketRead(ownerUserId);
+    const ownerConnectionId = randomUUID();
+    await t('api_keys').insert({ tenant, api_key_id: ownerConnectionId, api_key: randomUUID(), user_id: ownerUserId, active: true });
+    await t('tenant_settings').insert({ tenant, settings: JSON.stringify({ mcp: { events: { enabled: true } } }) })
+      .onConflict('tenant').merge(['settings']);
+    const check = (commentId: string) => checkMcpEventOwnerAccess({ tenant, ownerKind: 'mcp_api_key', ownerUserId, ownerConnectionId,
+      eventType: 'ticket.comment.added', payload: { ticket_id: ticketId, comment_id: commentId } } as any);
+    expect(await check(mainComment)).toEqual({ outcome: 'allow' });
+    expect(await check(namedComment)).toMatchObject({ reason: 'comment_refused' });
+  });
+});
+
+describe('in-app notifications', () => {
+  it('the subscriber takes the author type from a main-stream comment only', async () => {
+    const { internalNotificationSubscriberTestHarness } = await import('../../lib/eventBus/subscribers/internalNotificationSubscriber');
+    const own = await insertTicket(`Notified ${RUN}`, { ...await anotherClient(), assigned_to: msp.user_id });
+    const pair = await insertPair(own, { author: portal, authorType: 'client' });
+    // No user in the event, so the stored comment row is the only source of a client author.
+    const authorType = async (commentId: string) => {
+      await inTenant(() => internalNotificationSubscriberTestHarness.handleTicketCommentAdded({
+        id: randomUUID(), eventType: 'TICKET_COMMENT_ADDED', timestamp: new Date().toISOString(),
+        payload: { tenantId: tenant, ticketId: own, actorType: 'SYSTEM', comment: { id: commentId, content: 'text', author: 'Someone', isInternal: false } },
+      } as any, { db }));
+      const rows = await t('internal_notifications').where({ user_id: msp.user_id, template_name: 'ticket-comment-added' }).select('metadata');
+      const row = rows.map((r: any) => (typeof r.metadata === 'string' ? JSON.parse(r.metadata) : r.metadata)).find((m: any) => m.comment?.id === commentId);
+      return row?.authorType;
+    };
+    expect(await authorType(pair.main)).toBe('client');
+    expect(await authorType(pair.named)).toBe('internal');
+  });
+});
+
+describe('scheduled publication', () => {
+  it('announces a main-stream comment and not a named one', async () => {
+    const publishers = await import('@alga-psa/event-bus/publishers');
+    const { publishScheduledCommentHandler } = await import('../../lib/jobs/handlers/publishScheduledCommentHandler');
+    const row = { publish_state: 'scheduled', scheduled_publish_at: ago(1) };
+    const own = await insertTicket(`Scheduled ${RUN}`, await anotherClient());
+    const { main, named } = await insertPair(own, { row });
+    const announce = vi.mocked(publishers.publishBuiltWorkflowPayload);
+    announce.mockClear();
+    for (const commentId of [main, named]) await inTenant(() => publishScheduledCommentHandler({ tenantId: tenant, ticketId: own, commentId } as any));
+    expect(announce).toHaveBeenCalledTimes(1);
+    expectMainOnly(announce.mock.calls);
+    const dispatched = await t('comments').whereIn('comment_id', [main, named]).whereNotNull('scheduled_publish_dispatched_at').pluck('comment_id');
+    expect(dispatched).toEqual([main]);
+  });
+});
+
+describe('outbound reply headers', () => {
+  it('thread a reply in the main stream only, and log no thread for a named one', async () => {
+    const wire: any[] = [];
+    class Service extends BaseEmailService {
+      protected async getEmailProvider() {
+        return { providerId: 'test', providerType: 'test', capabilities: { supportsHtml: true, supportsAttachments: true },
+          async initialize() {}, async healthCheck() { return { healthy: true }; },
+          async sendEmail(message: any) {
+            wire.push(message);
+            return { success: true, messageId: randomUUID(), providerId: 'test', providerType: 'test', sentAt: new Date() };
+          } } as any;
+      }
+      protected getFromAddress() { return 'support@msp.example'; }
+      protected getServiceName() { return 'MainStreamTest'; }
+    }
+    const own = await insertTicket(`Headers ${RUN}`, await anotherClient());
+    const roots = await insertPair(own);
+    const send = async (root: string) => {
+      const { thread_id: threadId } = await t('comments').where({ comment_id: root }).first('thread_id');
+      const earlier = `<${randomUUID()}@msp.example>`;
+      await t('email_sending_logs').insert({ tenant, provider_id: 'test', provider_type: 'test', from_address: 'support@msp.example',
+        to_addresses: '[]', status: 'sent', sent_at: new Date(), rfc_message_id: earlier, comment_thread_id: threadId });
+      const reply = randomUUID();
+      await t('comments').insert({ tenant, comment_id: reply, thread_id: threadId, ticket_id: own, parent_comment_id: root, user_id: msp.user_id,
+        note: 'reply', author_type: 'internal', is_internal: false, is_resolution: false, publish_state: 'published' });
+      expect((await inTenant(() => new Service().sendEmail({ tenantId: tenant, to: 'to@example.com', subject: 'Re', html: '<p>Re</p>',
+        replyContext: { commentId: reply } } as any))).success).toBe(true);
+      await vi.waitFor(async () => expect(await t('email_sending_logs').where({ comment_id: reply }).first()).toBeDefined());
+      const log = await t('email_sending_logs').where({ comment_id: reply }).first();
+      return { earlier, threadId, inReplyTo: wire.at(-1).headers?.['In-Reply-To'], loggedThread: log.comment_thread_id };
+    };
+    const main = await send(roots.main);
+    expect(main).toMatchObject({ inReplyTo: main.earlier, loggedThread: main.threadId });
+    expect(await send(roots.named)).toMatchObject({ inReplyTo: undefined, loggedThread: null });
+  });
+});
+
+describe('ticket bundles', () => {
+  it('the master shows the main-stream replies of a child and the main-stream resolution', async () => {
+    const { getConsolidatedTicketData } = await import('@alga-psa/tickets/actions/optimizedTicketActions');
+    const client = await anotherClient();
+    const master = await insertTicket(`Master ${RUN}`, client);
+    const child = await insertTicket(`Child ${RUN}`, { ...client, master_ticket_id: master });
+    const replies = await insertPair(child);
+    const resolutions = await insertPair(master, { isResolution: true });
+    harness.user = msp;
+    const data = await inTenant(() => getConsolidatedTicketData(master)) as any;
+    expect(data.aggregatedChildClientComments.map((c: any) => c.comment_id)).toEqual([replies.main]);
+    expectMainOnly(data.aggregatedChildClientComments);
+    const context = await db.transaction((trx) => getBundleMasterClosedContext(trx, tenant, master));
+    expect(context?.resolutionComment?.comment_id).toBe(resolutions.main);
+    expectMainOnly(context?.resolutionComment);
+  });
+});
+
+describe('voicemail', () => {
+  it('a transcript is read for a main-stream comment only', async () => {
+    const client = await anotherClient();
+    const own = await insertTicket(`Voicemail ${RUN}`, client);
+    const callId = randomUUID();
+    const providerArtifactId = randomUUID();
+    const documentId = randomUUID();
+    await t('telephony_call_records').insert({ tenant, call_record_id: callId, provider: 'teams', provider_call_id: callId,
+      direction: 'inbound', matched_client_id: client.client_id });
+    await t('documents').insert({ tenant, document_id: documentId, document_name: 'transcript', user_id: msp.user_id, created_by: msp.user_id });
+    await t('document_associations').insert({ tenant, association_id: randomUUID(), document_id: documentId, entity_type: 'ticket', entity_id: own });
+    await t('document_block_content').insert({ tenant, content_id: randomUUID(), document_id: documentId,
+      block_data: JSON.stringify([{ content: [{ text: `${MAIN} transcript` }] }]) });
+    await t('telephony_call_artifacts').insert({ tenant, artifact_id: randomUUID(), call_record_id: callId, artifact_type: 'transcript',
+      provider_artifact_id: providerArtifactId, document_id: documentId, filed_ticket_ids: [own] });
+    const pair = await insertPair(own, { row: { is_internal: true, user_id: null, contact_id: null,
+      metadata: JSON.stringify({ source: 'voicemail', call_record_id: callId, provider_artifact_id: providerArtifactId }) } });
+    // Handed both rows, so its own query has to tell them apart.
+    const rows = await t('comments').whereIn('comment_id', [pair.main, pair.named]);
+    const read = await resolveVoicemailComments(db, tenant, rows);
+    expect(read.map((row: any) => [row.comment_id, row.note])).toEqual([[pair.main, `${MAIN} transcript`]]);
   });
 });

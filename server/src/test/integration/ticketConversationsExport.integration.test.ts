@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { tenantDb } from '@alga-psa/db';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
@@ -27,7 +27,7 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
 const TABLES = ['tickets', 'ticket_comments', 'conversation_threads', 'conversation_files', 'ticket_reactions',
   'documents', 'document_links', 'document_text', 'files', 'exclusions'] as const;
 type Package = Record<(typeof TABLES)[number], Record<string, unknown>[]>;
-type Fixture = { comment: string; thread: string; document: string; file: string; reaction: string };
+type Fixture = { comment: string; thread: string; document: string; file: string; reaction: string; coManagedFile: string };
 
 let db: Knex;
 let tenant: string;
@@ -40,7 +40,8 @@ const after: Record<string, Package> = {};
 const t = (table: string) => tenantDb(db, tenant).table(table);
 
 async function insertComment(text: string, conversationId: string | null): Promise<Fixture> {
-  const fixture = { comment: randomUUID(), thread: randomUUID(), document: randomUUID(), file: randomUUID(), reaction: randomUUID() };
+  const fixture = { comment: randomUUID(), thread: randomUUID(), document: randomUUID(), file: randomUUID(), reaction: randomUUID(),
+    coManagedFile: randomUUID() };
   await t('comment_threads').insert({ tenant, thread_id: fixture.thread, ticket_id: ticketId, root_comment_id: fixture.comment,
     conversation_id: conversationId, is_internal: false, created_by: userId });
   await t('comments').insert({ tenant, comment_id: fixture.comment, thread_id: fixture.thread, ticket_id: ticketId, user_id: userId,
@@ -58,6 +59,12 @@ async function insertComment(text: string, conversationId: string | null): Promi
   await t('ticket_comment_attachments').insert({ tenant, attachment_id: randomUUID(), ticket_id: ticketId, comment_id: fixture.comment,
     document_id: fixture.document, created_by: userId, state: 'attached', expires_at: new Date(Date.now() + 86_400_000) });
   await t('comment_reactions').insert({ tenant, reaction_id: fixture.reaction, comment_id: fixture.comment, user_id: userId, emoji: '👍' });
+  const coManagedPath = `co-management/${tenant}/${fixture.coManagedFile}`;
+  objects.set(coManagedPath, bytes);
+  await t('co_management_conversation_attachments').insert({ tenant, attachment_id: fixture.coManagedFile, customer_tenant: tenant,
+    relationship_id: randomUUID(), ticket_id: ticketId, thread_id: fixture.thread, comment_id: fixture.comment, actor_tenant: tenant, actor_user_id: userId,
+    file_name: `${text}-shared.txt`, mime_type: 'text/plain', file_size: bytes.length, content_hash: createHash('sha256').update(bytes).digest('hex'),
+    request_hash: 'a'.repeat(64), storage_path: coManagedPath, status: 'ready', ready_at: new Date() });
   return fixture;
 }
 
