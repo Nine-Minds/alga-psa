@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -23,8 +25,10 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ children }: any) =
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 
 import { toast } from 'react-hot-toast';
-import de from '../../../../../server/public/locales/de/msp/clients.json';
 import { ClientAutopaySettings } from './ClientAutopaySettings';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const de = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../server/public/locales/de/msp/clients.json'), 'utf8'));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.labels = {}; });
 

@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { linkedAssetTypeLabel } from './linkedAssetTypeLabel';
-import deTickets from '../../../../../server/public/locales/de/features/tickets.json';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const deTickets = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../server/public/locales/de/features/tickets.json'), 'utf8'));
 
 const tDe = (key: string): string => {
   const value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], deTickets);

@@ -3,7 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { QUOTE_ACTIVITY_TYPES } from '../../../lib/quoteActivityTypes';
 import { quoteActivityTypeLabel } from './quoteActivityTypeLabel';
-import deQuotes from '../../../../../../server/public/locales/de/msp/quotes.json';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const deQuotes = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../../server/public/locales/de/msp/quotes.json'), 'utf8'));
 
 const repoRoot = path.resolve(__dirname, '../../../../../..');
 
