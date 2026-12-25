@@ -461,7 +461,7 @@
     "removeAgentFailed": "Error al eliminar el agente",
     "saveCommentFailed": "Error al guardar los cambios del comentario",
     "updateDescriptionFailed": "Error al actualizar la descripción",
-    "updateDescriptionAuthRequired": "Debe haber iniciado sesión para actualizar la descripción",
+    "updateDescriptionAuthRequired": "Debe iniciar sesión para actualizar la descripción",
     "prepareTimeEntryFailed": "Se produjo un error al preparar la entrada de tiempo. Inténtelo de nuevo.",
     "updateContactFailed": "Error al actualizar el contacto",
     "updateClientFailed": "Error al actualizar el cliente",
