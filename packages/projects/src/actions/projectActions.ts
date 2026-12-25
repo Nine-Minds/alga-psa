@@ -2598,8 +2598,10 @@ async function closeProjectBillingSchedule(
     };
 }
 
-async function authorizeProjectEdit(trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string) {
-    const project = await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update');
+async function authorizeProjectEdit(
+    trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string, lockForUpdate = false,
+) {
+    const project = await assertProjectMutationAllowed(trx, tenant, user, projectId, 'update', lockForUpdate);
     const decideRead = await createProjectReadDecider(trx, tenant, user);
     const decideUpdate = await createProjectActionDecider(trx, tenant, user, 'update');
     const [read, update] = await Promise.all([decideRead(project), decideUpdate(project)]);
@@ -2644,7 +2646,7 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
 
         const { beforeProject, updatedProject, billingCloseResult, activeStagingClaims, validatedData, responseFields } = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const { project: beforeProject, fields, decideRead, decideUpdate } =
-                await authorizeProjectEdit(trx, tenant, user, projectId);
+                await authorizeProjectEdit(trx, tenant, user, projectId, true);
             const restricted = projectRestrictedFields(Object.keys(safeProjectData), fields);
             if (restricted.length > 0) {
                 const fieldNames = restricted.join(', ');
@@ -2656,10 +2658,37 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
             }
 
             const validatedData = updateProjectSchema.parse(safeProjectData);
-            if (validatedData.client_id !== undefined && validatedData.client_id !== beforeProject.client_id) {
-                const destination = await getAuthorizedProjectPickerClients(trx, tenant, user, [validatedData.client_id]);
+            const clientId = validatedData.client_id ?? beforeProject.client_id;
+            const clientChanged = clientId !== beforeProject.client_id;
+            if (clientChanged) {
+                const destination = await getAuthorizedProjectPickerClients(trx, tenant, user, [clientId]);
                 if (destination.length === 0) {
                     throw new Error('Permission denied: Cannot select this project client');
+                }
+            }
+            const contactChanged = validatedData.contact_name_id !== undefined
+                && validatedData.contact_name_id !== beforeProject.contact_name_id;
+            const contactId = validatedData.contact_name_id === undefined
+                ? beforeProject.contact_name_id
+                : validatedData.contact_name_id;
+            if ((clientChanged || contactChanged) && contactId) {
+                // Serialize project edits and check the effective pair, including a contact hidden from the editor.
+                const member = await tenantScopedTable(trx, 'contacts', tenant)
+                    .where({ contact_name_id: contactId, client_id: clientId })
+                    .forShare()
+                    .first('contact_name_id');
+                const canSelectContact = !contactChanged || (await loadQuickViewContacts(trx, tenant, user, clientId, [], [contactId])).length > 0;
+                if (!member || !canSelectContact) {
+                    if (projectRestrictedFields(['contact_name_id'], fields).length > 0) {
+                        throw actionError(
+                            'No project changes were saved. Ask someone who can edit the project contact to reassign the project.',
+                            'projects:errors.project.contactReassignmentRestricted',
+                        );
+                    }
+                    throw actionError(
+                        'Clear the project contact or select an active contact you can access for the selected client.',
+                        'projects:errors.project.contactClientMismatch',
+                    );
                 }
             }
             let project = beforeProject;

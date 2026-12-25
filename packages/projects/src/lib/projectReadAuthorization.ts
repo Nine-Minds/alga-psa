@@ -116,8 +116,9 @@ export async function assertProjectMutationAllowed(
   user: IUserWithRoles,
   projectId: string,
   action: 'update' | 'delete',
+  lockForUpdate = false,
 ): Promise<IProject> {
-  const project = await ProjectModel.getById(conn, tenant, projectId);
+  const project = await ProjectModel.getById(conn, tenant, projectId, lockForUpdate);
   if (!project) {
     throw new Error('Project not found');
   }

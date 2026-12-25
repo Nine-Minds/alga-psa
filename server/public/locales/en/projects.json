@@ -31,6 +31,8 @@
     "project": {
       "notFound": "Project not found",
       "restrictedFields": "No project changes were saved. Your permissions restrict these fields ({{fields}}). Reopen the editor to refresh your access.",
+      "contactReassignmentRestricted": "No project changes were saved. Ask someone who can edit the project contact to reassign the project.",
+      "contactClientMismatch": "Clear the project contact or select an active contact you can access for the selected client.",
       "validationFailed": "Project validation failed. Please review the project details and try again.",
       "invalidValue": "One of the selected project values is invalid. Please refresh and try again.",
       "referenceMissing": "One of the selected project records no longer exists. Please refresh and try again.",

@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   tenant: '',
   user: { user_id: '', user_type: 'internal', roles: [], tenant: '' },
   canReadClients: true,
+  hideProjectContact: false,
   update: vi.fn(),
   error: vi.fn(),
 }));
@@ -30,8 +31,24 @@ vi.mock('@alga-psa/auth', () => {
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async (_user: unknown, resource: string, action: string) =>
     (resource === 'project' && ['read', 'update'].includes(action))
-      || (resource === 'client' && action === 'read' && state.canReadClients),
+      || (resource === 'client' && action === 'read' && state.canReadClients)
+      || (resource === 'contact' && action === 'read'),
 }));
+vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/projectReadAuthorization')>();
+  return {
+    ...actual,
+    createProjectActionDecider: async (...args: Parameters<typeof actual.createProjectActionDecider>) => {
+      const decide = await actual.createProjectActionDecider(...args);
+      return async (project: Parameters<typeof decide>[0]) => {
+        const decision = await decide(project);
+        return state.hideProjectContact
+          ? { ...decision, redactedFields: [...decision.redactedFields, 'contact_name_id', 'contact_name'] }
+          : decision;
+      };
+    },
+  };
+});
 vi.mock('../actions/projectActions', async (importOriginal) => {
   const actions = await importOriginal<typeof import('../actions/projectActions')>();
   state.update.mockImplementation(actions.updateProject);
@@ -83,6 +100,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   state.canReadClients = true;
+  state.hideProjectContact = false;
   state.update.mockClear();
   state.error.mockClear();
   vi.stubGlobal('ResizeObserver', class {
@@ -117,12 +135,7 @@ afterEach(async () => {
 });
 afterAll(async () => { await db?.destroy(); });
 
-it.each([true, false])('saves and reopens a second-page selection with client read %s at save time', async (authorized) => {
-  const initial = await ProjectModel.getById(fixture, state.tenant, projectId);
-  expect(initial?.client_id).toBe(sourceId);
-  const onSave = vi.fn();
-  const editor = render(<ProjectDetailsEdit initialProject={initial!} onSave={onSave} onCancel={vi.fn()} />);
-
+async function selectDestinationClient() {
   await screen.findByText('Paging Branch 00');
   const picker = document.getElementById('client-picker-trigger') as HTMLButtonElement;
   await waitFor(() => expect(picker.disabled).toBe(false));
@@ -136,6 +149,15 @@ it.each([true, false])('saves and reopens a second-page selection with client re
   });
   fireEvent.scroll(list);
   fireEvent.click(await screen.findByText('Paging Branch 25'));
+}
+
+it.each([true, false])('saves and reopens a second-page selection with client read %s at save time', async (authorized) => {
+  const initial = await ProjectModel.getById(fixture, state.tenant, projectId);
+  expect(initial?.client_id).toBe(sourceId);
+  const onSave = vi.fn();
+  const editor = render(<ProjectDetailsEdit initialProject={initial!} onSave={onSave} onCancel={vi.fn()} />);
+
+  await selectDestinationClient();
 
   state.canReadClients = authorized;
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -163,4 +185,85 @@ it.each([true, false])('saves and reopens a second-page selection with client re
   if (!reopened || !('project_id' in reopened)) throw new Error('Could not reopen saved project');
   render(<ProjectDetailsEdit initialProject={reopened} onSave={vi.fn()} onCancel={vi.fn()} />);
   expect(await screen.findByText(authorized ? 'Paging Branch 25' : 'Paging Branch 00')).toBeTruthy();
+});
+
+async function assignSourceContact() {
+  const contactId = randomUUID();
+  await fixture('contacts').insert({
+    tenant: state.tenant, contact_name_id: contactId, client_id: sourceId,
+    full_name: 'Source-only contact', email: 'source-contact@example.invalid',
+  });
+  await fixture('projects').where({ tenant: state.tenant, project_id: projectId }).update({ contact_name_id: contactId });
+  return contactId;
+}
+
+it.each([true, false])('handles an existing source contact with the project contact hidden %s', async (hidden) => {
+  const contactId = await assignSourceContact();
+  state.hideProjectContact = hidden;
+  const initial = await getProject(projectId);
+  if (!initial || !('project_id' in initial)) throw new Error('Could not load project');
+  const onSave = vi.fn();
+  const editor = render(<ProjectDetailsEdit initialProject={initial} onSave={onSave} onCancel={vi.fn()} />);
+
+  await selectDestinationClient();
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Save and Close' }));
+    await waitFor(() => expect(state.update).toHaveBeenCalledExactlyOnceWith(projectId, {
+      client_id: destinationId,
+      ...(hidden ? {} : { contact_name_id: null }),
+    }));
+    await state.update.mock.results[0].value;
+  });
+
+  expect(await fixture('projects').where({ tenant: state.tenant, project_id: projectId })
+    .first('client_id', 'contact_name_id')).toEqual(hidden
+      ? { client_id: sourceId, contact_name_id: contactId }
+      : { client_id: destinationId, contact_name_id: null });
+  if (hidden) {
+    expect(onSave).not.toHaveBeenCalled();
+    expect(state.error).toHaveBeenCalledWith(expect.stringContaining('project contact'));
+    expect(state.error.mock.calls.flat().join(' ')).not.toContain(contactId);
+    expect(screen.getByText('Paging Branch 25')).toBeTruthy();
+  } else {
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ client_id: destinationId, contact_name_id: null }));
+  }
+
+  editor.unmount();
+  const reopened = await getProject(projectId);
+  if (!reopened || !('project_id' in reopened)) throw new Error('Could not reopen project');
+  expect(reopened.contact_name_id ?? null).toBeNull();
+  expect(reopened.contact_name ?? null).toBeNull();
+  render(<ProjectDetailsEdit initialProject={reopened} onSave={vi.fn()} onCancel={vi.fn()} />);
+  expect(await screen.findByText(hidden ? 'Paging Branch 00' : 'Paging Branch 25')).toBeTruthy();
+});
+
+it('rejects direct reassignment with the restricted contact omitted from the patch', async () => {
+  const contactId = await assignSourceContact();
+  state.hideProjectContact = true;
+  const result = await state.update(projectId, { client_id: destinationId, description: 'Must roll back' });
+  expect(await fixture('projects').where({ tenant: state.tenant, project_id: projectId })
+    .first('client_id', 'contact_name_id', 'description')).toEqual({
+    client_id: sourceId, contact_name_id: contactId, description: null,
+  });
+  expect(result).toMatchObject({ actionError: expect.stringContaining('project contact') });
+});
+
+it('only accepts a replacement project contact from the destination client', async () => {
+  const sourceContact = await assignSourceContact();
+  const destinationContact = randomUUID();
+  await fixture('contacts').insert({
+    tenant: state.tenant, contact_name_id: destinationContact, client_id: destinationId,
+    full_name: 'Destination contact', email: 'destination-contact@example.invalid',
+  });
+  const readRelationship = () => fixture('projects').where({ tenant: state.tenant, project_id: projectId })
+    .first('client_id', 'contact_name_id');
+
+  const denied = await state.update(projectId, { client_id: destinationId, contact_name_id: sourceContact });
+  expect(denied).toHaveProperty('actionError', expect.stringContaining('project contact'));
+  expect(await readRelationship()).toEqual({ client_id: sourceId, contact_name_id: sourceContact });
+
+  const saved = await state.update(projectId, { client_id: destinationId, contact_name_id: destinationContact });
+  expect(saved).toMatchObject({ client_id: destinationId, contact_name_id: destinationContact });
+  expect(await readRelationship()).toEqual({ client_id: destinationId, contact_name_id: destinationContact });
 });

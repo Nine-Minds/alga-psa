@@ -235,7 +235,8 @@ const ProjectModel = {
   getById: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    projectId: string
+    projectId: string,
+    lockForUpdate = false,
   ): Promise<IProject | null> => {
     if (!tenant) {
       throw new Error('Tenant context is required for getting project');
@@ -257,6 +258,7 @@ const ProjectModel = {
       db.tenantJoin(query, 'users', 'projects.assigned_to', 'users.user_id', { type: 'left' });
       db.tenantJoin(query, 'contacts', 'projects.contact_name_id', 'contacts.contact_name_id', { type: 'left' });
       db.tenantJoin(query, 'statuses as s', 'projects.status', 's.status_id', { type: 'left' });
+      if (lockForUpdate) query.forNoKeyUpdate('projects');
       const project = await query
         .where('projects.project_id', projectId)
         .first() as IProject | undefined;
