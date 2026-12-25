@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Moje zgłoszenia",
     "browseServices": "Przeglądaj usługi",
-    "empty": "Nie przesłano jeszcze żadnych zgłoszeń serwisowych.",
+    "empty": "Brak zgłoszeń serwisowych do wyświetlenia.",
+    "unnamedRequest": "Zgłoszenie bez nazwy",
     "columns": {
       "request": "Zgłoszenie",
       "submitted": "Przesłano",

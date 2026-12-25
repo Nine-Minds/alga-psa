@@ -83,7 +83,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         </BackNav>
       </div>
       <div>
-        <h1 className="text-2xl font-semibold">{submission.request_name}</h1>
+        <h1 className="text-2xl font-semibold">{submission.request_name ?? t('myRequests.unnamedRequest')}</h1>
       </div>
 
       <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">

@@ -1,11 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import { createInstance } from 'i18next';
 import { JSDOM } from 'jsdom';
+import { createElement } from 'react';
 import type { Knex } from 'knex';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { compileRelationshipTemplateSql, evaluateRelationshipTemplate } from '@alga-psa/authorization/kernel';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { createServiceRequestRelationshipSqlAdapter } from '@alga-psa/authorization/serviceRequestReadAuthorization';
 import admin from '../../../public/locales/en/msp/admin.json';
+import englishDashboard from '../../../public/locales/en/client-portal.json';
+import englishRequests from '../../../public/locales/en/client-portal/service-requests.json';
+import frenchDashboard from '../../../public/locales/fr/client-portal.json';
+import frenchRequests from '../../../public/locales/fr/client-portal/service-requests.json';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, setBundleRevisionBaseline, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
@@ -24,7 +30,7 @@ import { readMyCatalogSubmissions } from '../../app/client-portal/request-servic
 import ServiceRequestsPage from '../../app/client-portal/request-services/page';
 import MyRequestsPage from '../../app/client-portal/request-services/my-requests/page';
 import MyRequestDetailPage from '../../app/client-portal/request-services/my-requests/[submissionId]/page';
-import { getDashboardMetrics, getRecentActivity } from '../../../../packages/client-portal/src/actions/client-portal-actions/dashboard';
+import { getDashboardMetrics, getRecentActivity, type RecentActivity } from '../../../../packages/client-portal/src/actions/client-portal-actions/dashboard';
 import {
   assignClientPortalVisibilityGroupToContact,
   createClientPortalVisibilityGroup,
@@ -36,6 +42,7 @@ import {
   getClientPortalVisibilityGroupById,
   updateClientPortalVisibilityGroupForContact,
 } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { DashboardActivityTitle } from '../../../../packages/client-portal/src/components/dashboard/DashboardActivityTitle';
 import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/submissionAudit';
 
 let db: Knex;
@@ -73,10 +80,26 @@ const contactRows: Marker[] = ['viewer', 'direct', 'indirect'];
 const groupRows: Marker[] = [...contactRows, 'same'];
 const companyRows: Marker[] = [...groupRows, 'different', 'unattributed'];
 const policyFieldPaths = (field: string) => [
-  field, `fields.service_request_submission.${field}`, `service_request_submissions.${field}`,
+  field, `fields.${field}`, `values.${field}`, `fields.values.${field}`,
+  `service_request_submission.${field}`, `fields.service_request_submission.${field}`,
+  `service_request_submissions.${field}`, `fields.service_request_submissions.${field}`,
 ];
 
-async function seed() {
+async function renderActivityTitle(activity: RecentActivity, language: 'en' | 'fr') {
+  const i18n = createInstance();
+  await i18n.init({
+    lng: language,
+    resources: {
+      en: { 'client-portal': englishDashboard, 'client-portal/service-requests': englishRequests },
+      fr: { 'client-portal': frenchDashboard, 'client-portal/service-requests': frenchRequests },
+    },
+  });
+  const t = i18n.getFixedT(language, 'client-portal');
+  const markup = renderToStaticMarkup(createElement(DashboardActivityTitle, { activity, t }));
+  return JSDOM.fragment(markup).textContent;
+}
+
+async function seed({ submissions = true } = {}) {
   const tenant = await createTenant(trx, 'Service request visibility review');
   const table = (name: string) => tenantDb(trx, tenant).table(name);
   const client = await createClient(trx, tenant, 'Orchid Company');
@@ -133,7 +156,7 @@ async function seed() {
     tenant, definition_id: definitionId, name: 'Orchid review', form_schema: { fields: [] },
     lifecycle_state: 'published', ...provider,
   });
-  for (const [i, key] of markers.entries()) {
+  for (const [i, key] of (submissions ? markers : []).entries()) {
     const version = randomUUID();
     await table('service_request_definition_versions').insert({
       tenant, definition_id: definitionId, version_id: version, version_number: i + 1,
@@ -176,7 +199,7 @@ async function publishPolicy(
 ) {
   const { tenant, client, internal } = fixture;
   const actorUserId = internal.user_id;
-  const bundle = await createAuthorizationBundle(trx, { tenant, name: `Fixture ${user.user_id} ${templateKey}`, actorUserId });
+  const bundle = await createAuthorizationBundle(trx, { tenant, name: `Fixture ${templateKey} ${randomUUID()}`, actorUserId });
   await upsertBundleRule(trx, {
     tenant, ...bundle, resourceType, action, templateKey, actorUserId,
     ...(redactedFields ? { constraintKey: 'hide_sensitive_fields' as const } : {}),
@@ -187,6 +210,7 @@ async function publishPolicy(
   }
   await publishBundleRevision(trx, { tenant, ...bundle, actorUserId });
   await createBundleAssignment(trx, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: user.user_id, actorUserId });
+  return bundle.bundleId;
 }
 
 const searchInput = { query: 'orchid', types: [type] };
@@ -355,10 +379,32 @@ describe('service-request visibility across search and portal reads', () => {
 
   it('still denies submission reads when an assigned closed bundle omits them', async () => {
     const fixture = await seed();
-    await publishPolicy(fixture, viewer, 'selected_clients', ['request_name'], {
+    const bundleId = await publishPolicy(fixture, viewer, 'selected_clients', ['request_name'], {
       resourceType: type, action: 'update', baseline: 'closed',
     });
     await expectPortalAndSearch(fixture, []);
+
+    const renderLists = async () => (await Promise.all([MyRequestsPage(), ServiceRequestsPage({})]))
+      .map(page => JSDOM.fragment(renderToStaticMarkup(page)));
+    const checkEmpty = (pages: DocumentFragment[]) => {
+      for (const page of pages) {
+        expect.soft(page.textContent).toContain('No service requests to display.');
+        expect(page.querySelector('table')).toBeNull();
+        expect(page.textContent).not.toContain(fixture.names.viewer);
+      }
+      expect(pages[1].textContent).toContain('No request services are currently available.');
+    };
+    checkEmpty(await renderLists());
+    const originalViewer = viewer;
+    await seed({ submissions: false });
+    checkEmpty(await renderLists());
+
+    viewer = originalViewer;
+    await fixture.table('authorization_bundle_assignments').where({ bundle_id: bundleId }).update({ status: 'disabled' });
+    for (const page of await renderLists()) {
+      expect(page.querySelector(`table a[href$="/${fixture.ids.viewer}"]`)?.closest('tr')?.textContent).toContain(fixture.names.viewer);
+      expect(page.textContent).not.toContain('No service requests to display.');
+    }
   });
 
   it('agrees across every surface for group, contact, company, ungrouped and ungrouped admin', async () => {
@@ -468,6 +514,8 @@ describe('service-request visibility across search and portal reads', () => {
   it.each([
     ...[
       'contactName', 'contact_name',
+      'audit_actor_name', 'auditActorName', 'actor_name', 'actorName',
+      'audit_events.actor_name', 'auditEvents.actorName',
       'requester_user_id', 'requesterUserId', 'submitted_by_user_id', 'submittedByUserId',
     ].flatMap(policyFieldPaths),
     'contact_id', 'contactId',
@@ -512,6 +560,16 @@ describe('service-request visibility across search and portal reads', () => {
       expect(html).toContain('Request submitted');
       expect(html).toContain(outcome);
     }
+
+    await publishPolicy(fixture, viewer, 'selected_clients', ['submittedAt']);
+    const { detail, html } = await readHistory(ids.viewer);
+    const created = detail?.audit_events?.find(event => event.operation === 'service_request_submission_created');
+    expect(created).toMatchObject({ actor_name: null });
+    expect(created).not.toHaveProperty('timestamp');
+    expect(detail?.audit_events?.find(event => event.operation === 'service_request_submission_execution_failed'))
+      .toHaveProperty('timestamp', expect.any(Date));
+    expect(html).toContain('Request submitted');
+    expect(html).not.toContain('Distinct Requester Actor');
   });
 
   it.each(['ticket_number', 'ticketNumber'].flatMap(policyFieldPaths))(
@@ -572,49 +630,169 @@ describe('service-request visibility across search and portal reads', () => {
     }
   );
 
-  it('distinguishes withheld history from readable empty history', async () => {
-    const fixture = await seed();
-    const { ids, names, table } = fixture;
-    const detail = (id: string) => getMyServiceRequestSubmissionDetailAction(id);
-    const renderDetail = async (id: string) => JSDOM.fragment(renderToStaticMarkup(
-      await MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }),
-    ));
-    const historyHeading = (page: DocumentFragment) =>
-      [...page.querySelectorAll('h2')].find(heading => heading.textContent === 'History');
-    await table('audit_logs').where({ record_id: ids.direct, table_name: 'service_request_submissions' }).delete();
+  it.each(['audit_events', 'auditEvents'].flatMap(policyFieldPaths))(
+    'distinguishes history withheld by %s from readable empty history',
+    async (field) => {
+      const fixture = await seed();
+      const { ids, names, table } = fixture;
+      const detail = (id: string) => getMyServiceRequestSubmissionDetailAction(id);
+      const renderDetail = async (id: string) => JSDOM.fragment(renderToStaticMarkup(
+        await MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }),
+      ));
+      const historyHeading = (page: DocumentFragment) =>
+        [...page.querySelectorAll('h2')].find(heading => heading.textContent === 'History');
+      await table('audit_logs').where({ record_id: ids.direct, table_name: 'service_request_submissions' }).delete();
 
-    const auditQueries: string[] = [];
-    const onQuery = ({ sql }: { sql: string }) => {
-      if (sql.includes('"audit_logs"')) auditQueries.push(sql);
-    };
-    trx.on('query', onQuery);
-    try {
-      const readable = await detail(ids.viewer);
-      expect(readable?.audit_events?.map(event => event.operation)).toEqual(expect.arrayContaining([
-        'service_request_submission_created', 'service_request_submission_execution_failed',
-      ]));
-      expect(historyHeading(await renderDetail(ids.viewer))?.closest('section')?.textContent).toContain('Request submitted');
-      expect(await detail(ids.direct)).toHaveProperty('audit_events', []);
-      expect(historyHeading(await renderDetail(ids.direct))?.closest('section')?.textContent).toContain('No history recorded yet.');
-      expect(auditQueries.length).toBeGreaterThan(0);
+      const auditQueries: string[] = [];
+      const onQuery = ({ sql }: { sql: string }) => {
+        if (sql.includes('"audit_logs"')) auditQueries.push(sql);
+      };
+      trx.on('query', onQuery);
+      try {
+        const readable = await detail(ids.viewer);
+        expect(readable?.audit_events?.map(event => event.operation)).toEqual(expect.arrayContaining([
+          'service_request_submission_created', 'service_request_submission_execution_failed',
+        ]));
+        expect(historyHeading(await renderDetail(ids.viewer))?.closest('section')?.textContent).toContain('Request submitted');
+        expect(await detail(ids.direct)).toHaveProperty('audit_events', []);
+        expect(historyHeading(await renderDetail(ids.direct))?.closest('section')?.textContent).toContain('No history recorded yet.');
+        expect(auditQueries.length).toBeGreaterThan(0);
 
-      await publishPolicy(fixture, viewer, 'selected_clients', ['audit_events']);
-      auditQueries.length = 0;
-      for (const key of ['viewer', 'direct'] as const) {
-        const withheld = await detail(ids[key]);
-        expect(withheld).toMatchObject({ submission_id: ids[key], request_name: names[key] });
-        expect.soft(withheld).not.toHaveProperty('audit_events');
-        expect.soft(JSON.stringify(withheld)).not.toContain('audit_events');
-        const page = await renderDetail(ids[key]);
-        expect(page.querySelector('h1')?.textContent).toBe(names[key]);
-        expect.soft(historyHeading(page)).toBeUndefined();
-        expect.soft(page.textContent).not.toMatch(/No history recorded yet\.|Request submitted|Request processing failed/);
+        await publishPolicy(fixture, viewer, 'selected_clients', [field]);
+        auditQueries.length = 0;
+        for (const key of ['viewer', 'direct'] as const) {
+          const withheld = await detail(ids[key]);
+          expect(withheld).toMatchObject({ submission_id: ids[key], request_name: names[key] });
+          expect.soft(withheld).not.toHaveProperty('audit_events');
+          expect.soft(JSON.stringify(withheld)).not.toContain('audit_events');
+          const page = await renderDetail(ids[key]);
+          expect(page.querySelector('h1')?.textContent).toBe(names[key]);
+          expect.soft(historyHeading(page)).toBeUndefined();
+          expect.soft(page.textContent).not.toMatch(/No history recorded yet\.|Request submitted|Request processing failed/);
+        }
+        expect(auditQueries).toEqual([]);
+      } finally {
+        trx.removeListener('query', onQuery);
       }
-      expect(auditQueries).toEqual([]);
-    } finally {
-      trx.removeListener('query', onQuery);
-    }
-  });
+    },
+  );
+
+  it.each(['form_schema_snapshot', 'formSchemaSnapshot'].flatMap(policyFieldPaths))(
+    'withholds the snapshot and custom confirmation when %s is restricted',
+    async (field) => {
+      const fixture = await seed();
+      const { ids, names, table } = fixture;
+      const id = ids.viewer;
+      const successMessage = 'Unique snapshot confirmation';
+      const question = 'Protected snapshot question';
+      const snapshot = {
+        fields: [{ key: 'publicNote', type: 'short-text', label: question }],
+        settings: { successMessage },
+      };
+      const submission = await table('service_request_submissions').where({ submission_id: id }).first('definition_version_id');
+      await table('service_request_definition_versions').where({ version_id: submission.definition_version_id })
+        .update({ form_schema_snapshot: snapshot });
+      const readDetail = () => getMyServiceRequestSubmissionDetailAction(id);
+      const readConfirmation = async () => (await readMyCatalogSubmissions(10, id)).successMessage;
+      const renderConfirmation = async () => JSDOM.fragment(renderToStaticMarkup(
+        await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: id }) }),
+      )).querySelector('[role="alert"]')?.textContent;
+
+      expect(await readDetail()).toHaveProperty('form_schema_snapshot', snapshot);
+      expect(await readConfirmation()).toBe(successMessage);
+      expect(await renderConfirmation()).toContain(successMessage);
+
+      await publishPolicy(fixture, viewer, 'selected_clients', [field]);
+      const detail = await readDetail();
+      expect(detail).toMatchObject({
+        submission_id: id, request_name: names.viewer, submitted_payload: { publicNote: 'orchid publicviewer' },
+      });
+      expect.soft(detail).not.toHaveProperty('form_schema_snapshot');
+      expect.soft(await readConfirmation()).toBeNull();
+      const detailMarkup = renderToStaticMarkup(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }));
+      expect(detailMarkup).not.toContain(question);
+      const confirmation = await renderConfirmation();
+      expect(confirmation).toContain(names.viewer);
+      expect.soft(confirmation).not.toContain(successMessage);
+      expect(confirmation).not.toContain(question);
+    },
+  );
+
+  const namePolicies = ['request_name', 'requestName'].flatMap(policyFieldPaths);
+  it.each(namePolicies.flatMap(field => [true, false].map(dateVisible => ({ field, dateVisible }))))(
+    'presents a readable request with $field withheld and date visibility $dateVisible',
+    async ({ field, dateVisible }) => {
+      const fixture = await seed();
+      const { ids, names } = fixture;
+      const id = ids.viewer;
+      const href = `/client-portal/request-services/my-requests/${id}`;
+      const render = async () => {
+        const [detail, list, catalog] = await Promise.all([
+          MyRequestDetailPage({ params: Promise.resolve({ submissionId: id }) }),
+          MyRequestsPage(),
+          ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: id }) }),
+        ]);
+        return [detail, list, catalog].map(page => JSDOM.fragment(renderToStaticMarkup(page)));
+      };
+      const namedActivity = await getRecentActivity();
+      const namedRequest = Array.isArray(namedActivity) && namedActivity.find(activity => activity.type === 'service_request');
+      expect(namedRequest).toMatchObject({ name: names.viewer, status: 'failed' });
+      if (!namedRequest) throw new Error('Expected named request activity');
+      expect(await renderActivityTitle(namedRequest, 'en')).toBe(`Service request failed: ${names.viewer}`);
+      expect(await renderActivityTitle(namedRequest, 'fr')).toBe(`Demande de service échouée : ${names.viewer}`);
+      const [namedDetail, namedList, namedCatalog] = await render();
+      expect(namedDetail.querySelector('h1')?.textContent).toBe(names.viewer);
+      expect(namedCatalog.querySelector('[role="alert"]')?.textContent).toContain(`${names.viewer}, submitted `);
+      for (const page of [namedList, namedCatalog]) {
+        expect(page.querySelector(`table a[href="${href}"]`)?.closest('tr')?.cells[0].textContent).toBe(names.viewer);
+      }
+
+      await publishPolicy(fixture, viewer, 'selected_clients', [field, ...(!dateVisible ? ['submittedAt'] : [])]);
+      const detail = await getMyServiceRequestSubmissionDetailAction(id);
+      const listRow = (await listMyServiceRequestSubmissionsAction()).find(row => row.submission_id === id);
+      for (const row of [detail, listRow]) {
+        expect(row).toHaveProperty('submission_id', id);
+        expect.soft(row).not.toHaveProperty('request_name');
+        if (dateVisible) expect(row).toHaveProperty('submitted_at', expect.any(Date));
+        else expect(row).not.toHaveProperty('submitted_at');
+      }
+      const [renderedDetail, list, catalog] = await render();
+      expect.soft(renderedDetail.querySelector('h1')?.textContent).toBe('Unnamed request');
+      const confirmation = catalog.querySelector('[role="alert"]')?.textContent;
+      if (dateVisible) expect.soft(confirmation).toMatch(/Unnamed request, submitted .+/);
+      else expect.soft(confirmation).toContain('Unnamed request');
+      for (const page of [list, catalog]) {
+        const row = page.querySelector(`table a[href="${href}"]`)?.closest('tr');
+        expect.soft(row?.cells[0].textContent).toBe('Unnamed request');
+        if (!dateVisible) expect(row?.cells[1].textContent?.trim()).toBe('');
+      }
+      const visibleText = [renderedDetail.querySelector('h1')?.textContent, confirmation].join(' ');
+      expect.soft(visibleText).not.toMatch(/titletestviewer|\bundefined\b|\bnull\b|\{\{|Request submitted,|, submitted $/);
+      expect(visibleText.includes(', submitted ')).toBe(dateVisible);
+      if (!dateVisible) expect(renderedDetail.textContent).not.toMatch(/Submitted:|Invalid Date/);
+      const activity = await getRecentActivity();
+      expect(Array.isArray(activity)).toBe(true);
+      const requests = Array.isArray(activity) ? activity.filter(row => row.type === 'service_request') : [];
+      if (dateVisible) {
+        expect(requests[0]).toMatchObject({ type: 'service_request', status: 'failed', timestamp: namedRequest.timestamp });
+        expect.soft(requests[0]).not.toHaveProperty('name');
+        expect.soft(await renderActivityTitle(requests[0], 'en')).toBe('Service request failed: Unnamed request');
+        expect.soft(await renderActivityTitle(requests[0], 'fr')).toBe('Demande de service échouée : Demande sans nom');
+      } else {
+        expect(requests).toEqual([]);
+        expect(detail?.audit_events?.find(event => event.operation === 'service_request_submission_created'))
+          .not.toHaveProperty('timestamp');
+      }
+      if (dateVisible) {
+        for (const searchRead of [search, typeahead]) {
+          expect((await searchRead(fixture, viewer, { query: names.viewer })).results).toEqual([]);
+          expect((await searchRead(fixture, viewer, { query: 'publicviewer' })).results).toContainEqual(
+            expect.objectContaining({ id, title: 'Service request' }),
+          );
+        }
+      }
+    },
+  );
 
   it.each([
     'lookup_labels', 'attachments', 'submitted_payload.notes', 'submitted_payload',
@@ -853,7 +1031,7 @@ describe('service-request visibility across search and portal reads', () => {
 
         const activity = await getRecentActivity();
         expect(activity).toEqual([volume - 6, volume - 7, volume - 8].map(index => ({
-          type: 'service_request', name: '', title: 'Service request', status: undefined,
+          type: 'service_request', title: 'Service request', status: undefined,
           timestamp: new Date(Date.UTC(2026, 11, 22, 12) + index).toISOString(),
           description: '',
         })));

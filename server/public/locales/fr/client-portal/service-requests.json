@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Mes demandes",
     "browseServices": "Parcourir les services",
-    "empty": "Vous n'avez encore soumis aucune demande de service.",
+    "empty": "Aucune demande de service à afficher.",
+    "unnamedRequest": "Demande sans nom",
     "columns": {
       "request": "Demande",
       "submitted": "Soumise",

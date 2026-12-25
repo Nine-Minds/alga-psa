@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Meine Anfragen",
     "browseServices": "Services durchsuchen",
-    "empty": "Sie haben noch keine Serviceanfragen eingereicht.",
+    "empty": "Keine Serviceanfragen zur Anzeige.",
+    "unnamedRequest": "Unbenannte Anfrage",
     "columns": {
       "request": "Anfrage",
       "submitted": "Eingereicht",

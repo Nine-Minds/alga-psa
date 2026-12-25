@@ -51,6 +51,7 @@ export default async function MyServiceRequestsPage() {
           rows={rows}
           labels={{
             request: t('myRequests.columns.request'),
+            unnamedRequest: t('myRequests.unnamedRequest'),
             submitted: t('myRequests.columns.submitted'),
             status: t('myRequests.columns.status'),
             ticket: t('myRequests.columns.ticket', 'Ticket'),

@@ -33,7 +33,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
 
 export interface ServiceRequestClientSubmissionListRow {
   submission_id: string;
-  request_name: string;
+  request_name?: string;
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at?: Date | string;
   /** Null when no ticket was created, omitted when the reference is redacted. */
@@ -49,7 +49,7 @@ export interface ServiceRequestClientSubmissionListRow {
  */
 export interface ServiceRequestClientSubmissionDetail {
   submission_id: string;
-  request_name: string;
+  request_name?: string;
   submitted_payload?: Record<string, unknown>;
   /** Published question keys withheld from the answer display by field policy. */
   withheld_answer_keys?: string[];

@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "My Requests",
     "browseServices": "Browse Services",
-    "empty": "You have not submitted any service requests yet.",
+    "empty": "No service requests to display.",
+    "unnamedRequest": "Unnamed request",
     "columns": {
       "request": "Request",
       "submitted": "Submitted",

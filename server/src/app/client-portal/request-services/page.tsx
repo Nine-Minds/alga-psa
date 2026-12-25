@@ -56,6 +56,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
     : null;
 
   const submittedAt = submittedSummary?.submitted_at;
+  const submittedRequestName = submittedSummary?.request_name ?? t('myRequests.unnamedRequest');
   // Locale and date pattern (a DB lookup) are only needed for a visible timestamp.
   const [locale, dateFormat] = submittedAt !== undefined
     ? await Promise.all([
@@ -92,7 +93,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
             {submittedAt !== undefined && locale && dateFormat ? (
               <p>
                 {t('submittedBanner.summary', {
-                  requestName: submittedSummary.request_name,
+                  requestName: submittedRequestName,
                   date: formatDate(
                     new Date(submittedAt),
                     locale,
@@ -101,7 +102,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
                   ),
                 })}
               </p>
-            ) : submittedSummary.request_name && <p>{submittedSummary.request_name}</p>}
+            ) : <p>{submittedRequestName}</p>}
             {submittedSummary.created_ticket_id && (
               <p>
                 {t('ticketReference.label')}{' '}
@@ -175,6 +176,7 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
             rows={rows}
             labels={{
               request: t('myRequests.columns.request'),
+              unnamedRequest: t('myRequests.unnamedRequest'),
               submitted: t('myRequests.columns.submitted'),
               status: t('myRequests.columns.status'),
               ticket: t('myRequests.columns.ticket', 'Ticket'),

@@ -342,7 +342,7 @@ describe('dashboard service request authorization', () => {
     const activity = await getRecentActivity();
     expect(activity).toEqual([{
       type: 'service_request',
-      name: redact ? '' : 'Viewer request',
+      ...(!redact && { name: 'Viewer request' }),
       title: redact ? 'Service request' : 'Service request: Viewer request',
       status: redact ? undefined : 'failed',
       timestamp: own.created_at,

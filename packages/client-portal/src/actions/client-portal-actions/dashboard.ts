@@ -58,9 +58,10 @@ export interface RecentActivity {
    * Untranslated noun for the activity (ticket title, invoice number, asset
    * name, project name, etc.). The client builds the localized title via
    * i18next using `dashboard.activity.titles.<type>` with `{ name }`
-   * interpolation — keeping the action locale-agnostic.
+   * interpolation — keeping the action locale-agnostic. The name can be
+   * withheld for service requests.
    */
-  name: string;
+  name?: string;
   /** @deprecated Pre-localized title kept for backwards compatibility; new clients should use `name`. */
   title: string;
   timestamp: string;
@@ -566,7 +567,7 @@ export const getRecentActivity = withAuth(async (
       })),
       ...result.serviceRequests.flatMap((s): RecentActivity[] => s.created_at ? [{
         type: 'service_request',
-        name: s.request_name ?? '',
+        ...(s.request_name != null && { name: s.request_name }),
         title: s.request_name ? `Service request: ${s.request_name}` : 'Service request',
         status: s.execution_status ?? undefined,
         timestamp: s.created_at instanceof Date ? s.created_at.toISOString() : s.created_at,

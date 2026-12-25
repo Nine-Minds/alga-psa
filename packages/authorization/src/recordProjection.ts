@@ -66,6 +66,10 @@ export interface RedactableRecordSource {
   readonly fields: Readonly<Record<string, readonly string[]>>;
   readonly derived: Readonly<Record<string, readonly (string | RecordFieldReference)[]>>;
   readonly children?: Readonly<Record<string, RedactableRecordSource | RedactableRecordVariants>>;
+  /** Schema fields that accept both snake_case and camelCase policy paths. */
+  readonly camelCaseFields?: boolean;
+  /** Descendant fields projected independently of the container that carries them. */
+  readonly independentDescendants?: Readonly<Record<string, readonly string[]>>;
   /** The original source of an alternate response shape (for example quote lines in a conversion preview). */
   readonly policySource?: RedactableRecordSource;
 }
@@ -96,28 +100,62 @@ function childSources(
 }
 
 
+function snakeCaseField(field: string): string {
+  return field.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+}
+
+function isSubmissionAnswerMap(field: string): boolean {
+  return field === 'submitted_payload' || field === 'body' || field === 'lookup_labels';
+}
+
+function schemaPathCaseAliases(path: string): readonly string[] {
+  const segments = path.split('.');
+  // Answer and lookup identifiers belong to the submitted form.
+  const caseSensitiveChildren = isSubmissionAnswerMap(snakeCaseField(segments[0]));
+  return segments.reduce<string[]>((prefixes, segment, index) => {
+    const snake = snakeCaseField(segment);
+    const camel = snake.replace(/_([a-z0-9])/g, (_, next: string) => next.toUpperCase());
+    const spellings = caseSensitiveChildren && index > 0 ? [segment] : [...new Set([segment, snake, camel])];
+    return prefixes.flatMap(prefix => spellings.map(spelling => prefix ? `${prefix}.${spelling}` : spelling));
+  }, ['']);
+}
+
 function recordFieldKey(source: RedactableRecordSource, alias: string): string | null {
   const table = source.resource.find(resource => alias.startsWith(`${resource}.`));
-  return alias.startsWith('values.')
-    ? alias.slice('values.'.length)
-    : table
-      ? alias.slice(table.length + 1)
-      : alias.includes('.')
-        ? null
-        : alias;
+  if (alias.startsWith('values.')) return alias.slice('values.'.length);
+  if (table) return alias.slice(table.length + 1);
+  const separator = alias.indexOf('.');
+  if (separator < 0) return alias;
+  if (source.camelCaseFields) {
+    const root = snakeCaseField(alias.slice(0, separator));
+    if (isSubmissionAnswerMap(root) || Object.hasOwn(source.derived, root) ||
+        Object.hasOwn(source.independentDescendants ?? {}, root)) return alias;
+  }
+  return null;
 }
 
 /** Every spelling of a record field in its value and table namespaces. */
 function recordFieldAliasForms(source: RedactableRecordSource, alias: string): readonly string[] {
   const field = recordFieldKey(source, alias);
+  if (source.camelCaseFields) {
+    if (field === null) {
+      // A dependency borrowed from another source keeps its namespace.
+      const separator = alias.indexOf('.');
+      const qualifier = alias.slice(0, separator + 1);
+      return schemaPathCaseAliases(alias.slice(separator + 1)).map(path => qualifier + path);
+    }
+    return schemaPathCaseAliases(field).flatMap(path =>
+      [path, `values.${path}`, ...source.resource.map(resource => `${resource}.${path}`)]);
+  }
   if (field === null) return [alias];
   return [alias, field, `values.${field}`, ...source.resource.map(resource => `${resource}.${field}`)];
 }
 
 function recordFieldDependencies(source: RedactableRecordSource, field: string): readonly (string | RecordFieldReference)[] {
+  const key = source.camelCaseFields ? snakeCaseField(recordFieldKey(source, field) ?? field) : field;
   return [
-    ...(Object.hasOwn(source.fields, field) ? source.fields[field] : []),
-    ...(Object.hasOwn(source.derived, field) ? source.derived[field] : []),
+    ...(Object.hasOwn(source.fields, key) ? source.fields[key] : []),
+    ...(Object.hasOwn(source.derived, key) ? source.derived[key] : []),
   ];
 }
 
@@ -218,7 +256,10 @@ function resolveRecordFieldAliases(
           visit(dependency.source, dependency.field);
           continue;
         }
-        aliases.add(dependency);
+        const dependencyAliases = recordSource.camelCaseFields
+          ? recordFieldAliasForms(recordSource, dependency)
+          : [dependency];
+        dependencyAliases.forEach(alias => aliases.add(alias));
         const ownField = recordFieldKey(recordSource, dependency);
         if (ownField !== null) {
           visit(recordSource, ownField);
@@ -358,10 +399,19 @@ export function createRecordProjectionPolicy(
     }
   };
 
+  const fieldRedactions = (source: RedactableRecordSource, field: string, scoped: readonly string[]) => {
+    if (!source.independentDescendants) return scoped;
+    const key = snakeCaseField(field);
+    if (!Object.hasOwn(source.independentDescendants, key)) return scoped;
+    const independentAliases = new Set(source.independentDescendants[key]
+      .flatMap(path => recordFieldAliasForms(source, path)));
+    return scoped.filter(redaction => !independentAliases.has(redaction.replace(/^fields\./, '')));
+  };
+
   const fieldReadable = (
     field: string, source: RedactableRecordSource, inherited: readonly string[], visiting: VisitingFields,
   ): boolean => {
-    const scoped = [...new Set([...redactionsFor(source), ...inherited])];
+    const scoped = fieldRedactions(source, field, [...new Set([...redactionsFor(source), ...inherited])]);
     const aliases = recordFieldAliases(source, field);
     // Nested field decisions belong to the child. Only an explicit container decision or a declared dependency
     // hides the container itself; unrelated visible siblings must survive recursive projection.
@@ -388,7 +438,7 @@ export function createRecordProjectionPolicy(
     }
     // A predicate over an entire container can inspect every descendant, even though serialization can retain
     // that container and strip individual children. Keep such predicates closed when any descendant is hidden.
-    if (isReadFieldHidden(scoped, recordFieldAliases(source, local))) return false;
+    if (isReadFieldHidden(fieldRedactions(source, local, scoped), recordFieldAliases(source, local))) return false;
     return fieldReadable(local, source, inherited, visiting);
   };
   return {
@@ -1076,29 +1126,24 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
   },
   service_request_submission: {
     aliases: ['service_request_submission', 'service_request_submissions'],
-    identifiers: ['submission_id', 'submissionId', 'service_request_submissions.submission_id'],
+    identifiers: ['submission_id'],
     fields: {
-      request_name: ['requestName', 'title'],
-      submitted_payload: [
-        'submittedPayload', 'body',
+      request_name: ['title'],
+      submitted_payload: ['body'],
+      contact_name: ['contact_id', 'contacts.full_name'],
+      audit_actor_name: ['audit_events.actor_name'],
+      'audit_events.actor_name': [
+        'audit_actor_name', 'actor_name', 'contact_name', 'requester_user_id', 'submitted_by_user_id',
+        'audit_logs.user_id', 'users.first_name', 'users.last_name',
       ],
-      contact_name: [
-        'contactName', 'contact_id', 'contactId', 'contacts.full_name',
-        'service_request_submissions.contact_id', 'values.contact_id',
-      ],
-      audit_actor_name: [
-        'audit_events.actor_name', 'actor_name', 'contact_name',
-        'requester_user_id', 'requesterUserId', 'submitted_by_user_id', 'submittedByUserId',
-      ],
-      client_name: commonClientName,
-      execution_status: ['executionStatus', 'status'],
+      client_name: commonClientName.filter(alias => alias !== 'clientName'),
+      execution_status: ['status'],
       status_name: ['execution_status'],
-      created_at: ['createdAt', 'submitted_at', 'submittedAt'],
+      created_at: ['submitted_at'],
       submitted_at: ['created_at'],
-      lookup_labels: ['lookupLabels'],
-      created_ticket_id: ['createdTicketId', 'execution_status'],
-      ticket_number: ['ticketNumber', 'created_ticket_id'],
-      source_updated_at: ['updated_at', 'created_at', 'updatedAt'],
+      created_ticket_id: ['execution_status'],
+      ticket_number: ['created_ticket_id'],
+      source_updated_at: ['updated_at', 'created_at'],
     },
   },
   time_entry: {
@@ -1141,7 +1186,11 @@ function projectableRecordSource(resource: ProjectableResource): RedactableRecor
     resource: definition.aliases,
     identifier: definition.identifiers,
     fields: {},
-    derived: Object.fromEntries(Object.keys(definition.fields).map((field) => [field, definition.fields[field]])),
+    derived: definition.fields,
+    ...(resource === 'service_request_submission' && {
+      camelCaseFields: true,
+      independentDescendants: { audit_events: ['audit_events.actor_name'] },
+    }),
   };
 }
 
@@ -1151,9 +1200,8 @@ export function recordProjectionFieldAliases(resource: ProjectableResource, fiel
 }
 
 export function isRecordFieldHidden(resource: ProjectableResource, field: string, redactedFields: readonly string[]): boolean {
-  return !createRecordProjectionPolicy(redactedFields, projectableRecordSource(resource)).readable(
-    field, projectableRecordSource(resource),
-  );
+  const source = projectableRecordSource(resource);
+  return !createRecordProjectionPolicy(redactedFields, source).readable(field, source);
 }
 
 export function areRecordFieldsVisible(resource: ProjectableResource, fields: readonly string[], redactedFields: readonly string[]): boolean {
@@ -1183,15 +1231,16 @@ export function projectRecord<T extends Record<string, any>>(
     const path = redaction.startsWith('fields.') ? redaction.slice(7) : redaction;
     return !payloadAliases.some(alias => path.startsWith(`${alias}.`));
   });
-  const projected = projectRecordByRedactions(recordRedactions, record, source);
+  const policy = createRecordProjectionPolicy(recordRedactions, source);
+  const projected = policy.project(record, source);
   if (projected === null) return null;
   const output: Record<string, unknown> = { ...projected };
   for (const [field, value] of Object.entries(record)) {
-    if (isRecordFieldHidden(resource, field, recordRedactions)) {
+    if (!policy.readable(field, source)) {
       // The legacy server-action API omits hidden values; the descriptor API uses null for a hidden derived value.
       delete output[field];
     } else if (Object.hasOwn(output, field)) {
-      output[field] = field === 'submitted_payload' && payloadAliases.length > 0
+      output[field] = payloadAliases.length > 0 && snakeCaseField(field) === 'submitted_payload'
         ? projectSubmissionAnswers(value, payloadAliases, redactedFields)
         : projectNestedValue(resource, output[field], field, redactedFields);
     }
@@ -1253,7 +1302,10 @@ function projectNestedValue(
 
   return Object.fromEntries(Object.entries(value).flatMap(([field, nestedValue]) => {
     const path = `${parentPath}.${field}`;
-    if (isReadFieldHidden(redactedFields, [path, ...fieldAliases(resource, path)])) return [];
+    const aliases = resource === 'service_request_submission'
+      ? [...fieldAliases(resource, path), ...recordProjectionFieldAliases(resource, `values.${path}`)]
+      : fieldAliases(resource, path);
+    if (isReadFieldHidden(redactedFields, [path, ...aliases])) return [];
     return [[field, projectNestedValue(resource, nestedValue, path, redactedFields)]];
   }));
 }

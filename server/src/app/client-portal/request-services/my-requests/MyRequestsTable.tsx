@@ -11,7 +11,7 @@ import { getSubmissionStatusPresentation } from '../submissionStatusPresentation
 
 export interface MyRequestsTableRow {
   submission_id: string;
-  request_name: string;
+  request_name?: string;
   execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at?: string;
   created_ticket_id?: string | null;
@@ -20,6 +20,7 @@ export interface MyRequestsTableRow {
 
 interface MyRequestsTableLabels {
   request: string;
+  unnamedRequest: string;
   submitted: string;
   status: string;
   ticket: string;
@@ -62,7 +63,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.request,
         dataIndex: 'request_name',
-        render: (value) => (value as string) ?? '-',
+        render: (_value, row) => row.request_name ?? labels.unnamedRequest,
       },
       {
         title: labels.submitted,

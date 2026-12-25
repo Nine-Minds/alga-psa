@@ -25,7 +25,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 }));
 
 const labels = {
-  request: 'Request', submitted: 'Submitted', status: 'Status', ticket: 'Ticket',
+  request: 'Request', unnamedRequest: 'Unnamed request', submitted: 'Submitted', status: 'Status', ticket: 'Ticket',
   noTicket: 'No ticket', details: 'Details', view: 'View', viewTicket: 'View ticket', unknownDate: 'Unknown date',
   statuses: { pending: 'Pending', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled' },
 };
