@@ -7,6 +7,7 @@
  * identifiers; the UI translates them, and nothing user-facing is composed here.
  */
 import { z } from 'zod';
+import type { OpportunityCloseRefusal } from '@alga-psa/types';
 
 export const SALESBUILDR_INTEGRATION_TYPE = 'salesbuildr';
 export const SALESBUILDR_API_KEY_SECRET = 'salesbuildr_api_key';
@@ -317,8 +318,8 @@ export interface SalesbuildrOpportunityConflict {
 
 export interface SalesbuildrOpportunityBlock {
   code: SalesbuildrOpportunityCode;
-  /** A close gate's own reason. */
-  detail?: string;
+  /** What a close gate asks for, for the screen to translate. */
+  refusal?: OpportunityCloseRefusal;
   at: string;
   /** Both sides' values when it was refused; it is tried again once either moves. */
   seen: string;

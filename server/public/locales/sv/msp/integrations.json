@@ -5485,6 +5485,10 @@
           "changed_again": "Affärsmöjligheten har ändrats sedan den visades eller avgjordes. Kontrollera värdena och välj igen."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Hantera eller avböj först {{count}} öppet åtagande för affärsmöjligheten.",
+        "open_commitments_other": "Hantera eller avböj först {{count}} öppna åtaganden för affärsmöjligheten."
+      },
       "adopted": {
         "title": "Affärsmöjlighet från Salesbuildr",
         "nextAction": "Granska affärsmöjligheten från Salesbuildr"

@@ -318,6 +318,9 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
       status: zOpenApi.enum(['done', 'not_requested', 'nothing_to_do', 'not_done']),
       code: zOpenApi.string().optional().describe('Machine-readable reason, e.g. close_gate_refused, frequency_not_allowed, lines_refused, quote_changed, already_invoiced, failed.'),
       reason: zOpenApi.string().optional(),
+      refusal: zOpenApi.object({
+        code: zOpenApi.enum(['open_commitments']), count: zOpenApi.number().int(),
+      }).optional().describe('With close_gate_refused: what has to be settled before the opportunity can be won. Absent when the gate gives only a reason.'),
     }).passthrough(),
   );
 

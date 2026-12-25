@@ -662,7 +662,7 @@ async function opportunityStep(
     return { status: 'done' };
   } catch (error) {
     if (error instanceof OpportunityCloseRefusedError) {
-      return { status: 'not_done', code: 'close_gate_refused', reason: error.message };
+      return { status: 'not_done', code: 'close_gate_refused', reason: error.message, ...(error.refusal ? { refusal: error.refusal } : {}) };
     }
     throw error;
   }

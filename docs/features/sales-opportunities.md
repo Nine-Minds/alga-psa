@@ -132,7 +132,7 @@ Three workflows ship seeded against those events: Opportunity stale nudge, Oppor
 
 ## Closing a deal
 
-Closing runs through a gate registry in `lib/closeGates.ts`. Gates register by id, `runOpportunityCloseGates()` runs all of them inside the closing transaction, and the first failure throws with the gate's reason. `ensureEnterpriseOpportunityCloseGatesRegistered()` lazily loads the Enterprise gates from `@enterprise/lib/opportunities/closeGateProvider`, which asserts tier access before contributing any.
+Closing runs through a gate registry in `lib/closeGates.ts`. Gates register by id, `runOpportunityCloseGates()` runs all of them inside the closing transaction, and the first failure throws `OpportunityCloseRefusedError` with the gate's English reason. A gate can add a `refusal` (a code and a count) that a screen translates; the Salesbuildr settings use it, and the win dialog shows the reason. `ensureEnterpriseOpportunityCloseGatesRegistered()` lazily loads the Enterprise gates from `@enterprise/lib/opportunities/closeGateProvider`, which asserts tier access before contributing any.
 
 Winning a deal (`lib/opportunityWin.ts`) can do two conversions in the same transaction: turn a linked accepted quote into a draft contract, and create a project from a template. Both are injected as dependencies rather than imported, which keeps the billing and project packages out of the opportunities package.
 

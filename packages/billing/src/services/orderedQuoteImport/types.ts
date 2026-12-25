@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import type { OpportunityCloseRefusal } from '@alga-psa/types';
 
 /**
  * Input and result of the ordered-quote import: one quote the client already ordered in an outside
@@ -209,6 +210,8 @@ export interface ImportStepOutcome {
   status: ImportStepStatus;
   code?: ImportStepCode;
   reason?: string;
+  /** With `close_gate_refused`: what the gate asks for, if it says so in a translatable way. */
+  refusal?: OpportunityCloseRefusal;
   contract_id?: string;
   so_id?: string;
   so_number?: string | null;

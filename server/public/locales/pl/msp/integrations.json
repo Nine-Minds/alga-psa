@@ -5507,6 +5507,12 @@
           "changed_again": "Szansa sprzedaży zmieniła się po wyświetleniu lub podjęciu decyzji. Sprawdź wartości i wybierz ponownie."
         }
       },
+      "closeRefusals": {
+        "open_commitments_few": "Najpierw rozwiąż lub odrzuć {{count}} otwarte zobowiązania tej szansy sprzedaży.",
+        "open_commitments_many": "Najpierw rozwiąż lub odrzuć {{count}} otwartych zobowiązań tej szansy sprzedaży.",
+        "open_commitments_one": "Najpierw rozwiąż lub odrzuć {{count}} otwarte zobowiązanie tej szansy sprzedaży.",
+        "open_commitments_other": "Najpierw rozwiąż lub odrzuć {{count}} otwartego zobowiązania tej szansy sprzedaży."
+      },
       "adopted": {
         "title": "Szansa sprzedaży z Salesbuildr",
         "nextAction": "Sprawdzić szansę sprzedaży z Salesbuildr"

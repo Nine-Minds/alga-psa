@@ -6,6 +6,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { OpportunityCloseRefusal } from '@alga-psa/types';
 import {
   SALESBUILDR_OPPORTUNITY_ITEMS,
   SalesbuildrError,
@@ -248,7 +249,7 @@ export interface OpportunityConflictView {
     item: SalesbuildrOpportunityItem;
     /** False when both sides agree, or the difference needs no decision. */
     needsChoice: boolean;
-    block: { code: SalesbuildrOpportunityCode; detail: string | null } | null;
+    block: { code: SalesbuildrOpportunityCode; refusal: OpportunityCloseRefusal | null } | null;
     /** Why a side cannot be kept; null when it can. */
     refusals: { alga: SalesbuildrOpportunityCode | null; salesbuildr: SalesbuildrOpportunityCode | null };
     seen: string;
@@ -278,7 +279,7 @@ async function loadConflict(conn: Conn, scope: LinkScope, link: SalesbuildrLink 
       return {
         item,
         needsChoice: blocked || items[item].action === 'conflict',
-        block: blocked ? { code: items[item].code!, detail: link.metadata.blocked?.[item]?.detail ?? null } : null,
+        block: blocked ? { code: items[item].code!, refusal: link.metadata.blocked?.[item]?.refusal ?? null } : null,
         refusals: { alga: choiceRefusal(pair, item, 'alga'), salesbuildr: choiceRefusal(pair, item, 'salesbuildr') },
         seen: seenKey(pair, item),
       };

@@ -5485,6 +5485,10 @@
           "changed_again": "De verkoopkans is gewijzigd nadat deze was getoond of beslist. Controleer de waarden en kies opnieuw."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Handel eerst {{count}} openstaande toezegging van de verkoopkans af of wijs deze af.",
+        "open_commitments_other": "Handel eerst {{count}} openstaande toezeggingen van de verkoopkans af of wijs ze af."
+      },
       "adopted": {
         "title": "Verkoopkans uit Salesbuildr",
         "nextAction": "De verkoopkans uit Salesbuildr controleren"

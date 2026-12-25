@@ -35795,6 +35795,25 @@
           },
           "reason": {
             "type": "string"
+          },
+          "refusal": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "open_commitments"
+                ]
+              },
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "code",
+              "count"
+            ],
+            "description": "With close_gate_refused: what has to be settled before the opportunity can be won. Absent when the gate gives only a reason."
           }
         },
         "required": [

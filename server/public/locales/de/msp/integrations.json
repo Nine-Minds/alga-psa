@@ -5485,6 +5485,10 @@
           "changed_again": "Die Verkaufschance hat sich seit der Anzeige oder Ihrer Entscheidung geändert. Prüfen Sie die Werte und wählen Sie erneut."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Klären Sie zuerst {{count}} offene Verpflichtung der Verkaufschance oder lehnen Sie sie ab.",
+        "open_commitments_other": "Klären Sie zuerst {{count}} offene Verpflichtungen der Verkaufschance oder lehnen Sie sie ab."
+      },
       "adopted": {
         "title": "Verkaufschance aus Salesbuildr",
         "nextAction": "Verkaufschance aus Salesbuildr prüfen"

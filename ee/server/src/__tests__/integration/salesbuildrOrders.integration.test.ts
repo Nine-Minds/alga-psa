@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   secrets: new Map<string, string>(),
   denied: new Set<string>(),
   queued: [] as Array<{ name: string; data: any }>,
-  gate: null as string | null,
+  gate: null as { reason: string; refusal?: { code: 'open_commitments'; count: number } } | null,
   gateBroken: false,
 }));
 const scheduleJob = async (name: string, data: any) => { h.queued.push({ name, data }); return { jobId: randomUUID(), externalId: null }; };
@@ -174,7 +174,7 @@ beforeAll(async () => {
   db = await createTestDbConnection();
   h.db = db;
   registerJobRunnerAccessor(async () => ({ scheduleJob }));
-  registerOpportunityCloseGate({ id: 'test', canClose: async () => { if (h.gateBroken) throw new Error('The gate fell down the rabbit hole'); return h.gate ? { ok: false, reason: h.gate } : { ok: true }; } });
+  registerOpportunityCloseGate({ id: 'test', canClose: async () => { if (h.gateBroken) throw new Error('The gate fell down the rabbit hole'); return h.gate ? { ok: false, ...h.gate } : { ok: true }; } });
   host = new EmulatorHost({ emulators: [salesbuildr], controlPort: 0, ports: { salesbuildr: 0 } });
   const started = await host.start();
   core = host.instance('salesbuildr').core as SalesbuildrEmulatorCore;
@@ -417,11 +417,11 @@ describe('ordered quotes', () => {
 
   it('imports an order whose deal a close gate keeps open, and says why', async () => {
     const { deal, quoteId } = await wonderland();
-    h.gate = 'Waiting for the signed teapot order.';
+    h.gate = { reason: 'Resolve 2 teapots first', refusal: { code: 'open_commitments', count: 2 } };
     core.orderQuote(quoteId);
     await run();
     expect(await orderOf(quoteId)).toMatchObject({
-      status: 'imported', result: { contract_id: expect.any(String), not_done: [{ step: 'opportunity', code: 'close_gate_refused', reason: 'Waiting for the signed teapot order.' }] },
+      status: 'imported', result: { contract_id: expect.any(String), not_done: [{ step: 'opportunity', code: 'close_gate_refused', refusal: { code: 'open_commitments', count: 2 } }] },
     });
     expect(await opportunity(deal)).toMatchObject({ status: 'open' });
   });
@@ -1231,12 +1231,12 @@ describe('both sides changed', () => {
     expect(await opportunity(opportunityId)).toMatchObject({ status: 'lost', loss_reason: 'price', loss_notes: 'The Queen said no.' });
   });
 
-  it('shows a refused win with the gate\'s reason and tries again when told to', async () => {
-    h.gate = 'Waiting for the signed teapot order.';
+  it('shows what a refused win waits for and tries again when told to', async () => {
+    h.gate = { reason: 'Resolve 1 teapot first', refusal: { code: 'open_commitments', count: 1 } };
     const { opportunityId, linkId, status } = await parked({}, { statusId: 'won' });
     expect(status).toBe('conflict');
     expect(await opportunity(opportunityId)).toMatchObject({ status: 'open' });
-    expect((await view(linkId)).items[0]).toMatchObject({ needsChoice: true, block: { code: 'close_gate', detail: 'Waiting for the signed teapot order.' } });
+    expect((await view(linkId)).items[0]).toMatchObject({ needsChoice: true, block: { code: 'close_gate', refusal: { code: 'open_commitments', count: 1 } } });
     await run();
     expect((await link('opportunity', opportunityId)).sync_status).toBe('conflict');
     h.gate = null;

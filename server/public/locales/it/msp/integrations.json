@@ -5485,6 +5485,10 @@
           "changed_again": "L’opportunità è cambiata dopo la visualizzazione o la decisione. Controlla i valori e scegli di nuovo."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Prima risolvi o rifiuta {{count}} impegno aperto dell’opportunità.",
+        "open_commitments_other": "Prima risolvi o rifiuta {{count}} impegni aperti dell’opportunità."
+      },
       "adopted": {
         "title": "Opportunità da Salesbuildr",
         "nextAction": "Controllare l’opportunità da Salesbuildr"

@@ -43,6 +43,7 @@ export function createCommitmentsCloseGate(
         ? {
             ok: false,
             reason: `Resolve or decline ${unresolved} open commitment${unresolved === 1 ? '' : 's'} before marking this opportunity won`,
+            refusal: { code: 'open_commitments', count: unresolved },
           }
         : { ok: true };
     },

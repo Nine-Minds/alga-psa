@@ -5485,6 +5485,10 @@
           "changed_again": "Die verkoopsgeleentheid het verander nadat dit gewys of besluit is. Gaan die waardes na en kies weer."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Handel eers {{count}} oop verbintenis van die verkoopsgeleentheid af of wys dit af.",
+        "open_commitments_other": "Handel eers {{count}} oop verbintenisse van die verkoopsgeleentheid af of wys dit af."
+      },
       "adopted": {
         "title": "Verkoopsgeleentheid uit Salesbuildr",
         "nextAction": "Hersien die verkoopsgeleentheid uit Salesbuildr"

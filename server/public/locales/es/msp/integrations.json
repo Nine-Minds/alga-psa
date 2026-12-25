@@ -5485,6 +5485,10 @@
           "changed_again": "La oportunidad cambió después de mostrarse o decidirse. Revise los valores y elija de nuevo."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Primero resuelva o rechace {{count}} compromiso abierto de la oportunidad.",
+        "open_commitments_other": "Primero resuelva o rechace {{count}} compromisos abiertos de la oportunidad."
+      },
       "adopted": {
         "title": "Oportunidad de Salesbuildr",
         "nextAction": "Revisar la oportunidad de Salesbuildr"

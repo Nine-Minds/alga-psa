@@ -44,6 +44,12 @@ export type OpportunityLossReason =
   | 'not_a_fit'
   | 'other';
 
+/** Why a close gate refused a win, for a screen to translate. The gate's `reason` is English, for logs and the API. */
+export interface OpportunityCloseRefusal {
+  code: 'open_commitments';
+  count: number;
+}
+
 export type OpportunityGeneratorKey = 'renewal' | 'tm_conversion' | 'whitespace' | 'asset_aging' | 'inbound-lead';
 
 export type OpportunitySuggestionStatus = 'pending' | 'accepted' | 'dismissed' | 'snoozed';

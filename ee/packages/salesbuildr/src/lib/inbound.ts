@@ -7,6 +7,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { OpportunityCloseRefusal } from '@alga-psa/types';
 import { safeJson, type SalesbuildrInboundKind, type SalesbuildrInboundStatus, type SalesbuildrOrderCode, type SalesbuildrStepCode } from './contracts';
 import type { LinkScope } from './links';
 
@@ -39,8 +40,8 @@ export interface InboundResult {
   products_created?: number;
   /** Lines that are still only on the quote. */
   open_lines?: number;
-  /** Steps that did not happen. `reason` is a close gate's own text. */
-  not_done?: Array<{ step: string; code: SalesbuildrStepCode; reason: string | null }>;
+  /** Steps that did not happen. `refusal` is what a close gate asks for. */
+  not_done?: Array<{ step: string; code: SalesbuildrStepCode; refusal: OpportunityCloseRefusal | null }>;
   warnings?: SalesbuildrOrderCode[];
 }
 

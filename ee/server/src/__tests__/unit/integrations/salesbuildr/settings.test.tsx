@@ -18,7 +18,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const translator = (namespace: string) => {
     const text = JSON.parse(readFileSync(resolve(process.cwd(), `../../server/public/locales/en/${namespace}.json`), 'utf8'));
     return (key: string, values: Record<string, unknown> = {}) => {
-      const found = key.split('.').reduce((node: any, part) => node?.[part], text);
+      const read = (path: string) => path.split('.').reduce((node: any, part) => node?.[part], text);
+      const found = read(key) ?? read(`${key}_${values.count === 1 ? 'one' : 'other'}`);
       return typeof found === 'string' ? found.replace(/{{(\w+)}}/g, (_match, name) => String(values[name])) : key;
     };
   };
@@ -295,8 +296,9 @@ describe('order import', () => {
     h.listSalesbuildrOrders.mockResolvedValue(ok({ total: 2, rows: [
       { ...order, externalId: 'quo_1', status: 'imported', result: {
         quote_id: 'q1', quote_number: 'Q-0100', so_id: 'so1', so_number: 'SO-7', open_lines: 2, warnings: ['total_mismatch'],
-        not_done: [{ step: 'opportunity', code: 'close_gate_refused', reason: 'No evidence.' }, { step: 'contract', code: 'frequency_not_allowed', reason: null }],
+        not_done: [{ step: 'opportunity', code: 'close_gate_refused', refusal: { code: 'open_commitments', count: 2 } }, { step: 'contract', code: 'frequency_not_allowed', refusal: null }],
       } },
+      { ...order, externalId: 'quo_5', number: 'Q-5', status: 'imported', result: { not_done: [{ step: 'opportunity', code: 'close_gate_refused', refusal: null }] } },
       { ...order, externalId: 'quo_2', number: 'Q-2', status: 'attention', error: { code: 'unknown_product', detail: 'Vorpal sword', at: 'T' } },
       { ...order, externalId: 'quo_3', number: 'Q-3', status: 'failed', triedAgain: true, error: { code: 'internal', detail: null, at: 'T' } },
       { ...order, externalId: 'quo_4', number: 'Q-4', status: 'failed', triedAgain: false, error: { code: 'internal', detail: null, at: 'T' } },
@@ -304,7 +306,7 @@ describe('order import', () => {
     render(<SalesbuildrIntegrationSettings />);
     expect((await screen.findByText('Quote Q-0100')).getAttribute('href')).toBe('/msp/billing?tab=quotes&quoteId=q1');
     expect(screen.getByText('Last imported: Q-1 · Tea set (T1 Europe/Berlin)')).toBeTruthy();
-    for (const text of ['Sales order SO-7', 'Lines that are only on the quote: 2.', 'The opportunity was not marked as won. No evidence.', 'The contract was not created. A recurring line has another billing frequency than the client.', 'The totals in Salesbuildr and AlgaPSA differ. Check the quote.']) expect(screen.getByText(text)).toBeTruthy();
+    for (const text of ['Sales order SO-7', 'Lines that are only on the quote: 2.', 'The opportunity was not marked as won. Resolve or decline 2 open commitments on the opportunity first.', 'The opportunity was not marked as won. A check for winning opportunities refused it.', 'The contract was not created. A recurring line has another billing frequency than the client.', 'The totals in Salesbuildr and AlgaPSA differ. Check the quote.']) expect(screen.getByText(text)).toBeTruthy();
     expect(byId('salesbuildr-order-problem-quo_2').textContent).toMatch(/A product is not linked\..*\(Vorpal sword\)/);
     // The last try promises no other.
     expect(byId('salesbuildr-order-problem-quo_3').textContent).toBe('Something went wrong. It is tried again on the next sync.');
@@ -417,11 +419,11 @@ describe('two-way opportunities', () => {
     await waitFor(() => expect(h.resolveSalesbuildrOpportunityConflict.mock.calls[0][0].loss).toEqual({ loss_reason: 'timing', loss_notes: 'Too much tea' }));
   });
 
-  it('shows a close gate\'s own reason and offers to try again', async () => {
+  it('says what a close gate asks for and offers to try again', async () => {
     await openDialog(view({ remote: { ...side, status: 'won', lossNotes: null }, items: [
-      item('progress', { block: { code: 'close_gate', detail: 'Add a decision maker first.' }, refusals: { alga: 'remote_closed', salesbuildr: null } }), item('value', { needsChoice: false }),
+      item('progress', { block: { code: 'close_gate', refusal: { code: 'open_commitments', count: 1 } }, refusals: { alga: 'remote_closed', salesbuildr: null } }), item('value', { needsChoice: false }),
     ] }));
-    expect(byId('salesbuildr-conflict-progress-block').textContent).toBe('AlgaPSA could not mark the opportunity as won. Add a decision maker first.');
+    expect(byId('salesbuildr-conflict-progress-block').textContent).toBe('AlgaPSA could not mark the opportunity as won. Resolve or decline 1 open commitment on the opportunity first.');
     expect(screen.getByText('Try again to use the Salesbuildr value')).toBeTruthy();
     expect(radio('progress-alga').disabled).toBe(true);
   });

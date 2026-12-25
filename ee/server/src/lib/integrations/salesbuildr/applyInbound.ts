@@ -217,7 +217,7 @@ function summarize(result: OrderedQuoteImportResult, warnings: SalesbuildrOrderC
     products_created: result.products_created.length,
     open_lines: result.not_converted.length,
     not_done: Object.entries(result.steps).filter(([, step]) => step.status === 'not_done')
-      .map(([step, { code, reason }]) => ({ step, code: stepCode(code), reason: code === 'close_gate_refused' ? reason ?? null : null })),
+      .map(([step, { code, refusal }]) => ({ step, code: stepCode(code), refusal: refusal ?? null })),
     warnings: [...warnings, ...(result.content_differs ? ['content_changed' as const] : [])],
   };
 }
@@ -282,18 +282,18 @@ async function applyOpportunity(
   if (pulls.length === 0) return 'ignored';
 
   const actorFor = (item: SalesbuildrOpportunityItem) => (outcome.resolution === 'used' && resolution?.choices[item] === 'salesbuildr' ? chooserId! : userId);
-  let refusal: string | null = null;
+  let refused: OpportunityCloseRefusedError | null = null;
   // Amounts first, so a deal is won with the amounts it was won for.
   if (pulls.includes('value')) await OpportunityModel.update(trx, scope.tenant, link.algaId, amounts(before, Number(opportunity.hardware_cents)));
-  if (pulls.includes('progress')) refusal = await pullProgress(trx, scope.tenant, link, remote, stageMap, resolution, actorFor('progress'), at);
+  if (pulls.includes('progress')) refused = await pullProgress(trx, scope.tenant, link, remote, stageMap, resolution, actorFor('progress'), at);
 
   const after = comparePair(await load(), remote, stageMap);
-  const done = [...pulls.filter((item) => item !== 'progress' || refusal === null), ...itemsOf('settle')];
+  const done = [...pulls.filter((item) => item !== 'progress' || refused === null), ...itemsOf('settle')];
   const metadata: SalesbuildrLinkMetadata = {
     ...link.metadata,
     base: { ...link.metadata.base, ...Object.fromEntries(done.map((item) => [item, after.keys[item]])) },
-    blocked: refusal === null ? link.metadata.blocked : {
-      ...link.metadata.blocked, progress: { code: 'close_gate', detail: refusal, at, seen: seenKey(after, 'progress') },
+    blocked: refused === null ? link.metadata.blocked : {
+      ...link.metadata.blocked, progress: { code: 'close_gate', ...(refused.refusal ? { refusal: refused.refusal } : {}), at, seen: seenKey(after, 'progress') },
     },
     // Choices to keep AlgaPSA's value are the worker's to carry out.
     resolution: remainingChoices(resolution, [...pulls, ...itemsOf('settle')]),
@@ -307,11 +307,11 @@ async function applyOpportunity(
   return 'ignored';
 }
 
-/** Returns a close gate's reason when it refuses the win. */
+/** Returns a close gate's refusal of the win. */
 async function pullProgress(
   trx: Knex.Transaction, tenant: string, link: SalesbuildrLink, remote: OpportunitySnapshot,
   stageMap: SalesbuildrIntegration['settings']['opportunities']['stageMap'], resolution: SalesbuildrLinkMetadata['resolution'], actorId: string, at: string,
-): Promise<string | null> {
+): Promise<OpportunityCloseRefusedError | null> {
   if (remote.status === 'open') {
     await declareStage(trx, tenant, link.algaId, algaStageFor(stageMap, remote.stageId)!, actorId);
     return null;
@@ -330,8 +330,10 @@ async function pullProgress(
     await withSavepoint(trx, (sp) => winOpportunityInTransaction(sp, tenant, link.algaId, actorId, { ...quote }));
     return null;
   } catch (error) {
-    if (error instanceof OpportunityCloseRefusedError) return error.message;
-    throw error;
+    if (!(error instanceof OpportunityCloseRefusedError)) throw error;
+    // The gate's text is English, so it goes to the log and not to the screen.
+    logger.info('[salesbuildr-apply] win refused', { tenant, opportunityId: link.algaId, reason: error.message });
+    return error;
   }
 }
 

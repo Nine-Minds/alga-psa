@@ -5485,6 +5485,10 @@
           "changed_again": "L’opportunité a changé depuis son affichage ou votre décision. Vérifiez les valeurs et choisissez de nouveau."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Résolvez ou refusez d’abord {{count}} engagement ouvert de l’opportunité.",
+        "open_commitments_other": "Résolvez ou refusez d’abord {{count}} engagements ouverts de l’opportunité."
+      },
       "adopted": {
         "title": "Opportunité Salesbuildr",
         "nextAction": "Vérifier l’opportunité issue de Salesbuildr"

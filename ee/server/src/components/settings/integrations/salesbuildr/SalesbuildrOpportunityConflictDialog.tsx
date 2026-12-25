@@ -157,7 +157,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                     </div>
                     {block && !Object.values(entry.refusals).includes(block.code) && (
                       <p id={`salesbuildr-conflict-${item}-block`} className="text-sm text-destructive">
-                        {t(`integrations.salesbuildr.conflict.codes.${block.code}`)}{block.detail ? ` ${block.detail}` : ''}
+                        {t(`integrations.salesbuildr.conflict.codes.${block.code}`)}{block.refusal ? ` ${t(`integrations.salesbuildr.closeRefusals.${block.refusal.code}`, { count: block.refusal.count })}` : ''}
                       </p>
                     )}
                     {needsChoice ? (

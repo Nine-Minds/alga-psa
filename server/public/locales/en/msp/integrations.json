@@ -5485,6 +5485,10 @@
           "changed_again": "The opportunity changed after it was shown or decided. Check the values and choose again."
         }
       },
+      "closeRefusals": {
+        "open_commitments_one": "Resolve or decline {{count}} open commitment on the opportunity first.",
+        "open_commitments_other": "Resolve or decline {{count}} open commitments on the opportunity first."
+      },
       "adopted": {
         "title": "Salesbuildr opportunity",
         "nextAction": "Review the opportunity from Salesbuildr"

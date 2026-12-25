@@ -101,7 +101,9 @@ describe('text', () => {
   it.each(locales)('has every key in %s', (locale) => {
     const keys = (value: any, prefix = ''): string[] => Object.entries(value)
       .flatMap(([key, entry]) => (typeof entry === 'object' ? keys(entry, `${prefix}${key}.`) : [`${prefix}${key}`]));
-    expect(keys(integrations(locale)).sort()).toEqual(keys(integrations('en')).sort());
+    // Languages differ in how many plural forms they have; validate-translations checks those.
+    const texts = (of: string) => [...new Set(keys(integrations(of)).map((key) => key.replace(/_(one|few|many|other)$/, '')))].sort();
+    expect(texts(locale)).toEqual(texts('en'));
     const settings = JSON.parse(read(`server/public/locales/${locale}/msp/settings.json`)).integrations;
     expect([settings.categories.salesQuoting.label, settings.items.salesbuildr.description, settings.loading.salesbuildr].every(Boolean)).toBe(true);
   });

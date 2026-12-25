@@ -702,12 +702,12 @@ describe('the opportunity', () => {
   });
 
   it('stays open, with the reason, when a close gate refuses; the import still succeeds', async () => {
-    registerOpportunityCloseGate({ id: 'test.gate', canClose: async () => ({ ok: false, reason: 'Resolve 1 open commitment first' }) });
+    registerOpportunityCloseGate({ id: 'test.gate', canClose: async () => ({ ok: false, reason: 'Resolve 1 open commitment first', refusal: { code: 'open_commitments', count: 1 } }) });
     try {
       const { input, opportunityId } = await dealOrder();
       const result = await run(input);
       expect(result.complete).toBe(true);
-      expect(result.steps.opportunity).toEqual({ status: 'not_done', code: 'close_gate_refused', reason: 'Resolve 1 open commitment first' });
+      expect(result.steps.opportunity).toEqual({ status: 'not_done', code: 'close_gate_refused', reason: 'Resolve 1 open commitment first', refusal: { code: 'open_commitments', count: 1 } });
       expect(result.sales_order?.so_id).toBeTruthy();
       expect(result.opportunity?.status).toBe('open');
       expect((await t('opportunities').where({ opportunity_id: opportunityId }).first()).values_locked_by_quote).toBe(true);
