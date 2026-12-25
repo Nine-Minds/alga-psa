@@ -118,6 +118,8 @@ interface MigrationJobRow {
   pull_options: unknown;
   source_account_key: string | null;
   entity_type: string | null;
+  /** The mapping the user confirmed for a spreadsheet; null when the headers decide. */
+  column_mapping: unknown;
 }
 
 export async function handleMigrationPrepareJob(jobId: string, data: MigrationPrepareJobData): Promise<void> {
@@ -470,6 +472,7 @@ async function conversionFor(
       entityType: job.entity_type ?? '',
       sourceSystem: 'csv-upload',
       ...(defaultCurrency ? { defaultCurrency } : {}),
+      ...(job.column_mapping ? { mapping: job.column_mapping as Record<string, string> } : {}),
     };
   }
 

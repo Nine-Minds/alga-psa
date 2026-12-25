@@ -9,6 +9,8 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   /** The tenant is held for a full import; no other import can run beside it. */
   'TENANT_IMPORT_ACTIVE',
   'AMP_SPREADSHEET_INVALID',
+  /** A column goes to a field this record type does not have, or a required field has no column. */
+  'AMP_SPREADSHEET_MAPPING_INVALID',
   'PRICE_BOOK_INVALID',
   'PRICE_BOOK_PERMISSION_DENIED',
   'AMP_MSP_FILES_INVALID',
