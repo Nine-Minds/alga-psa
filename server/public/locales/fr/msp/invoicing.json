@@ -2066,7 +2066,7 @@
           },
           "sample-managed-services-bundles": {
             "label": "Forfaits de services gérés",
-            "description": "Forfaits fixes avec le détail des composants : nombre de postes, variation +/- par rapport à la période précédente et forfait combinant facturation par poste et montants alloués."
+            "description": "Forfaits fixes avec lignes de composants : nombre de postes utilisateur, variation +/- par rapport à la période précédente et forfait combinant postes utilisateur et montants alloués."
           },
           "sample-simple-quote": {
             "label": "Devis simple",
@@ -2074,11 +2074,11 @@
           },
           "sample-phased-quote": {
             "label": "Projet en plusieurs phases",
-            "description": "Devis de projet en plusieurs phases avec des suppléments facultatifs et des remises."
+            "description": "Devis de projet en plusieurs phases avec des compléments facultatifs et des remises."
           },
           "sample-large-quote": {
             "label": "Grande entreprise",
-            "description": "Devis comportant de nombreuses lignes pour un déploiement en entreprise."
+            "description": "Devis comportant de nombreuses lignes pour un déploiement dans une grande entreprise."
           }
         }
       },
