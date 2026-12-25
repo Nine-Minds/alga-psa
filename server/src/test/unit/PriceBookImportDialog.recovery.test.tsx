@@ -461,3 +461,36 @@ it('words a price with two meanings in the language of the user', async () => {
   expect(await screen.findByText(/^Preis: „1\.234“ kann eine Dezimalzahl oder Tausender bedeuten/)).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('can mean a decimal number');
 });
+
+it('lists the costs and suggested retail prices that are left out, and says so on the row', async () => {
+  mocks.locale = 'de';
+  mocks.getReport.mockResolvedValueOnce({ rows: [], counts: {}, jobState: 'draft', bookStatus: 'draft', publicationMessage: null });
+  const row = {
+    outcome: 'create', code: null, message: 'Creates a new item.', itemKind: 'product', currency: 'EUR',
+    currentRateMinor: null, newRateMinor: 150000, candidates: [], warnings: [], alreadyApplied: false,
+  };
+  mocks.preview.mockResolvedValueOnce({
+    state: 'ready', issues: [], priceBookName: 'Preise', effectiveDate: '2027-06-01',
+    counts: { create: 3, update: 0, unchanged: 0, unmatched: 0, ambiguous: 0, conflict: 0, invalid: 0 },
+    rows: [
+      { ...row, packageRecordId: 'a', sourceRow: 2, itemName: 'Router', refusedCost: { text: '1.234', reason: 'ambiguous' } },
+      { ...row, packageRecordId: 'b', sourceRow: 3, itemName: 'Kabel' },
+      { ...row, packageRecordId: 'c', sourceRow: 5, itemName: 'Seil', refusedCost: { text: '12 €', reason: 'invalid' } },
+    ],
+    marketplacePreview: { rows: [{ sourceRow: 3, refusedSuggestedRetail: { text: '9.999', reason: 'ambiguous' } }] },
+    impact: { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+    createsItems: true, blockedRowCount: 0, previewFingerprint: 'refused-fp',
+  });
+  render(<PriceBookImportDialog isOpen savedJobId="refused-job" onClose={vi.fn()} onApplied={mocks.onApplied} />);
+  await waitFor(() => expect(document.getElementById('price-book-refused-amounts')).not.toBeNull());
+  const retail = de.priceBooks.import.marketplace.columns.msrp;
+  expect([...document.querySelectorAll('#price-book-refused-amounts li')].map((item) => item.textContent)).toEqual([
+    expect.stringMatching(/^Zeile 2: Kosten: „1\.234“ kann eine Dezimalzahl oder Tausender bedeuten/),
+    expect.stringContaining(`Zeile 3: ${retail}: „9.999“ kann eine Dezimalzahl`),
+    expect.stringMatching(/^Zeile 5: Kosten: „12 €“ ist kein verwendbarer Betrag/),
+  ]);
+  const cells = [...document.querySelectorAll('#price-book-preview-grid tr')].map((line) => line.textContent);
+  expect(cells[0]).toContain('Kosten: „1.234“');
+  expect(cells[1]).not.toContain('Kosten');
+  expect(cells[2]).toContain('Kosten: „12 €“');
+});

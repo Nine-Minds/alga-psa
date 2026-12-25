@@ -460,6 +460,30 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     return results;
   }, [mapping, marketplaceSubscriptionsEnabled]);
 
+  /** An amount in the file that is not imported, and why. */
+  const refusedAmountText = (column: string, text: string, reason: string): string => reason === 'ambiguous'
+    ? tCommon('csvFile.values.ambiguousNumber', {
+      defaultValue: '{{column}}: "{{value}}" can mean a decimal number or thousands, so it is not imported. Change the decimal mark, or correct the file.',
+      column, value: text,
+    })
+    : tCommon('csvFile.values.unusableAmount', {
+      defaultValue: '{{column}}: "{{value}}" is not an amount that can be used, so it is not imported. Check the decimal mark, or correct the file.',
+      column, value: text,
+    });
+  const refusedCostText = ({ text, reason }: NonNullable<PriceBookPreviewRow['refusedCost']>): string =>
+    refusedAmountText(t('priceBooks.import.targets.cost', { defaultValue: 'Cost' }), text, reason);
+  // The rows go ahead without these amounts, so they are also listed above the paged tables.
+  const refusedAmounts = [
+    ...(preview?.rows ?? []).flatMap((row) => row.refusedCost ? [{ sourceRow: row.sourceRow, text: refusedCostText(row.refusedCost) }] : []),
+    ...(preview?.marketplacePreview?.rows ?? []).flatMap((row) => row.refusedSuggestedRetail ? [{
+      sourceRow: row.sourceRow,
+      text: refusedAmountText(
+        t('priceBooks.import.marketplace.columns.msrp', { defaultValue: 'Suggested retail (ref only)' }),
+        row.refusedSuggestedRetail.text, row.refusedSuggestedRetail.reason,
+      ),
+    }] : []),
+  ].sort((a, b) => a.sourceRow - b.sourceRow);
+
   const rowColumns: ColumnDefinition<PriceBookPreviewRow>[] = [
     // Explicit widths (with minWidth on the wide columns) so every column, Outcome included,
     // fits the dialog instead of the last ones hiding behind "Show all".
@@ -486,13 +510,12 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
           <Badge variant={OUTCOME_VARIANT[row.outcome]}>{t(`priceBooks.import.outcome.${row.outcome}`, { defaultValue: row.outcome })}</Badge>
           {row.message && (
             <div className="text-xs text-muted-foreground">
-              {row.ambiguousPrice === undefined ? row.message : tCommon('csvFile.values.ambiguousNumber', {
-                defaultValue: '{{column}}: "{{value}}" can mean a decimal number or thousands, so it is not imported. Change the decimal mark, or correct the file.',
-                column: t('priceBooks.import.targets.price', { defaultValue: 'Price' }),
-                value: row.ambiguousPrice,
-              })}
+              {row.ambiguousPrice === undefined
+                ? row.message
+                : refusedAmountText(t('priceBooks.import.targets.price', { defaultValue: 'Price' }), row.ambiguousPrice, 'ambiguous')}
             </div>
           )}
+          {row.refusedCost && <div className="text-xs text-muted-foreground">{refusedCostText(row.refusedCost)}</div>}
           {row.candidates.length > 0 && (
             <ul className="list-disc pl-4 text-xs text-muted-foreground">{row.candidates.map((candidate) => <li key={candidate}>{candidate}</li>)}</ul>
           )}
@@ -638,6 +661,17 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             )}
             {preview.blockedRowCount > 0 && (
               <Alert id="price-book-blocked-rows" variant="warning"><AlertDescription>{t('priceBooks.import.preview.blocked', { defaultValue: '{{count}} rows will not be imported. Fix the file and upload it again, or apply the rest.', count: preview.blockedRowCount })}</AlertDescription></Alert>
+            )}
+            {refusedAmounts.length > 0 && (
+              <Alert id="price-book-refused-amounts" variant="warning">
+                <AlertDescription>
+                  <ul className="max-h-40 overflow-y-auto">
+                    {refusedAmounts.map(({ sourceRow, text }, index) => (
+                      <li key={index}>{tImport('importExport.migration.conversion.row', { defaultValue: 'Row {{row}}', row: sourceRow })}: {text}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
             )}
             <div className="max-w-xs">
               <CustomSelect

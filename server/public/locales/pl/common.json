@@ -2464,6 +2464,7 @@
     },
     "values": {
       "ambiguousNumber": "{{column}}: „{{value}}” może oznaczać liczbę dziesiętną lub tysiące, dlatego ta wartość nie zostanie zaimportowana. Zmień separator dziesiętny lub popraw plik.",
+      "unusableAmount": "{{column}}: „{{value}}” nie jest kwotą, której można użyć, dlatego ta wartość nie zostanie zaimportowana. Sprawdź separator dziesiętny lub popraw plik.",
       "ambiguousDate": "{{column}}: z „{{value}}” nie wynika, która liczba to dzień, a która miesiąc, dlatego ta wartość nie zostanie zaimportowana. Zapisz ją jako 2026-12-24 lub 24.12.2026."
     },
     "errors": {

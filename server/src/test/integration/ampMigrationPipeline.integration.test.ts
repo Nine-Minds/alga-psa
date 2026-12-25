@@ -2291,6 +2291,26 @@ describe('AMP migration pipeline integration', () => {
       tenantTable(fixture.tenantId, 'service_prices').where({ service_id: serviceId }).orderBy(['currency_code', 'effective_date']);
     const countPrices = async (fixture: Fixture) => Number((await tenantTable(fixture.tenantId, 'service_prices').count({ c: '*' }).first())!.c);
 
+    it('names a cost with two meanings in the preview and in the report, and creates the item without it', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'EUR');
+      const { migrationJobId } = await stageImport(fixture,
+        'SKU;Name;Cost;Price\nCOST-1;Router;1.234;1500,00\nCOST-2;Kabel;1,50;5\n', { serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      expect((await planOf(fixture, migrationJobId)).rows.map(({ sourceRow, outcome, newRateMinor, refusedCost }) =>
+        [sourceRow, outcome, newRateMinor, refusedCost])).toEqual([
+        [2, 'create', 150000, { text: '1.234', reason: 'ambiguous' }], [3, 'create', 500, undefined],
+      ]);
+
+      await apply(fixture, migrationJobId);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report.map(({ sourceRow, result }) => [sourceRow, result])).toEqual([[2, 'created'], [3, 'created']]);
+      expect(report[0].message).toContain('Cost "1.234" was not imported.');
+      expect(report[1].message ?? '').not.toContain('Cost');
+      const items = await tenantTable(fixture.tenantId, 'service_catalog').whereIn('sku', ['COST-1', 'COST-2']).orderBy('sku').select('cost');
+      expect(items.map(({ cost }) => cost === null ? null : Number(cost))).toEqual([null, 150]);
+    }, HOOK_TIMEOUT);
+
     it('interrupts a real same-day apply after one row without exposing it, then discards safely', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');

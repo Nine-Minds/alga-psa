@@ -3,6 +3,8 @@ import { tenantDb } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import {
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
   type AmpCatalogPriceRecord,
@@ -71,13 +73,23 @@ function parsePayload<T>(raw: unknown): T {
   return (typeof raw === 'string' ? JSON.parse(raw) : raw) as T;
 }
 
-function readPriceExtension(extensionJson: string | null | undefined): { text: string | null; error: string | null } {
+function readPriceExtension(extensionJson: string | null | undefined): {
+  text: string | null;
+  error: string | null;
+  refusedCost?: CatalogPricePlanRow['refusedCost'];
+} {
   if (!extensionJson) return { text: null, error: null };
   try {
     const parsed = JSON.parse(extensionJson) as Record<string, unknown>;
     const text = parsed?.[AMP_PRICE_TEXT_EXTENSION_KEY];
     const error = parsed?.[AMP_PRICE_ERROR_EXTENSION_KEY];
-    return { text: typeof text === 'string' ? text : null, error: typeof error === 'string' ? error : null };
+    const cost = parsed?.[AMP_COST_TEXT_EXTENSION_KEY];
+    const costError = parsed?.[AMP_COST_ERROR_EXTENSION_KEY];
+    return {
+      text: typeof text === 'string' ? text : null,
+      error: typeof error === 'string' ? error : null,
+      ...(typeof cost === 'string' && typeof costError === 'string' ? { refusedCost: { text: cost, reason: costError } } : {}),
+    };
   } catch {
     return { text: null, error: null };
   }
@@ -323,6 +335,7 @@ export async function planCatalogPrices(
   for (const row of prices) {
     const record = row.payload;
     const linked = linkedItem(record);
+    const priceError = readPriceExtension(record.extension_json);
     const base: CatalogPricePlanRow = {
       packageRecordId: row.packageRecordId,
       sourceRow: sourceRowOf(row.sourceRecordId),
@@ -338,6 +351,7 @@ export async function planCatalogPrices(
       warnings: [],
       matchedItemId: null,
       alreadyApplied: false,
+      ...(priceError.refusedCost ? { refusedCost: priceError.refusedCost } : {}),
     };
 
     if (row.alreadyMapped) {
@@ -345,7 +359,6 @@ export async function planCatalogPrices(
       continue;
     }
 
-    const priceError = readPriceExtension(record.extension_json);
     const resolution = resolutions.get(row.packageRecordId)!;
     if (!record.item_ref && !record.sku && !record.name) {
       const message = 'Add an item reference, SKU, or name so this price can be matched to a catalog item.';

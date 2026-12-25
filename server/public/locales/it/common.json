@@ -2446,6 +2446,7 @@
     },
     "values": {
       "ambiguousNumber": "{{column}}: \"{{value}}\" può indicare un numero decimale o migliaia, quindi non viene importato. Cambia il separatore decimale o correggi il file.",
+      "unusableAmount": "{{column}}: \"{{value}}\" non è un importo utilizzabile, quindi non viene importato. Controlla il separatore decimale o correggi il file.",
       "ambiguousDate": "{{column}}: \"{{value}}\" non indica quale numero è il giorno e quale il mese, quindi non viene importato. Scrivi la data come 2026-12-24 o 24.12.2026."
     },
     "errors": {

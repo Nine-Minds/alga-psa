@@ -2444,6 +2444,7 @@
     },
     "values": {
       "ambiguousNumber": "{{column}}: „{{value}}“ kann eine Dezimalzahl oder Tausender bedeuten und wird deshalb nicht importiert. Ändern Sie das Dezimaltrennzeichen oder korrigieren Sie die Datei.",
+      "unusableAmount": "{{column}}: „{{value}}“ ist kein verwendbarer Betrag und wird deshalb nicht importiert. Prüfen Sie das Dezimaltrennzeichen oder korrigieren Sie die Datei.",
       "ambiguousDate": "{{column}}: Bei „{{value}}“ ist nicht klar, welche Zahl der Tag und welche der Monat ist. Der Wert wird deshalb nicht importiert. Schreiben Sie ihn als 2026-12-24 oder 24.12.2026."
     },
     "errors": {

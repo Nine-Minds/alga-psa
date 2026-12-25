@@ -2446,6 +2446,7 @@
     },
     "values": {
       "ambiguousNumber": "{{column}}: \"{{value}}\" kan een decimaal getal of duizendtallen betekenen en wordt daarom niet geïmporteerd. Wijzig het decimaalteken of corrigeer het bestand.",
+      "unusableAmount": "{{column}}: \"{{value}}\" is geen bruikbaar bedrag en wordt daarom niet geïmporteerd. Controleer het decimaalteken of corrigeer het bestand.",
       "ambiguousDate": "{{column}}: bij \"{{value}}\" is niet duidelijk welk getal de dag is en welk de maand. De waarde wordt daarom niet geïmporteerd. Schrijf de datum als 2026-12-24 of 24.12.2026."
     },
     "errors": {

@@ -859,6 +859,8 @@ export interface CatalogPricePlanRow {
   message: string | null;
   /** The price as typed when it can mean two amounts, so that the browser can say so in the user's language. */
   ambiguousPrice?: string;
+  /** The cost as typed when it cannot be used: a new item is then created without a cost. */
+  refusedCost?: { text: string; reason: string };
   itemName: string | null;
   itemKind: 'product' | 'service' | null;
   currency: string | null;

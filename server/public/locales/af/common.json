@@ -2446,6 +2446,7 @@
     },
     "values": {
       "ambiguousNumber": "{{column}}: “{{value}}” kan ’n desimale getal of duisende beteken en word dus nie ingevoer nie. Verander die desimaalteken of maak die lêer reg.",
+      "unusableAmount": "{{column}}: “{{value}}” is nie ’n bruikbare bedrag nie en word dus nie ingevoer nie. Gaan die desimaalteken na of maak die lêer reg.",
       "ambiguousDate": "{{column}}: “{{value}}” sê nie watter getal die dag is en watter die maand nie en word dus nie ingevoer nie. Skryf dit as 2026-12-24 of 24.12.2026."
     },
     "errors": {

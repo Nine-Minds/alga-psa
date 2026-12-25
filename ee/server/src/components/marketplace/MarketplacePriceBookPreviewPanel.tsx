@@ -44,6 +44,8 @@ export interface MarketplacePriceBookPreviewRowView {
   competingSources: MarketplaceCostSourceKind[];
   requiresAuthorityChoice: boolean;
   validationError: string | null;
+  refusedWholesaleCost?: { text: string; reason: string };
+  refusedSuggestedRetail?: { text: string; reason: string };
 }
 
 export interface MarketplacePriceBookPreviewData {
@@ -144,10 +146,33 @@ export default function MarketplacePriceBookPreviewPanel({
   onSelectRowAuthority,
 }: MarketplacePriceBookPreviewPanelProps): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
+  const { t: tCommon } = useTranslation('common');
   const format = useCurrencyFormat();
 
-  const columns: ColumnDefinition<MarketplacePriceBookPreviewRowView>[] = useMemo(
-    () => [
+  const columns: ColumnDefinition<MarketplacePriceBookPreviewRowView>[] = useMemo(() => {
+    /** An amount in the file that is not imported, and why. */
+    const refusedAmount = (column: string, { text, reason }: { text: string; reason: string }): string =>
+      reason === 'ambiguous'
+        ? tCommon('csvFile.values.ambiguousNumber', {
+            defaultValue:
+              '{{column}}: "{{value}}" can mean a decimal number or thousands, so it is not imported. Change the decimal mark, or correct the file.',
+            column,
+            value: text,
+          })
+        : tCommon('csvFile.values.unusableAmount', {
+            defaultValue:
+              '{{column}}: "{{value}}" is not an amount that can be used, so it is not imported. Check the decimal mark, or correct the file.',
+            column,
+            value: text,
+          });
+    const wholesaleTitle = t('priceBooks.import.marketplace.columns.wholesale', {
+      defaultValue: 'Wholesale cost (offer)',
+    });
+    const msrpTitle = t('priceBooks.import.marketplace.columns.msrp', {
+      defaultValue: 'Suggested retail (ref only)',
+    });
+
+    return [
       {
         title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }),
         dataIndex: 'sourceRow' as const,
@@ -185,9 +210,7 @@ export default function MarketplacePriceBookPreviewPanel({
         ),
       },
       {
-        title: t('priceBooks.import.marketplace.columns.wholesale', {
-          defaultValue: 'Wholesale cost (offer)',
-        }),
+        title: wholesaleTitle,
         dataIndex: 'wholesaleCost',
         render: (_: unknown, row) =>
           row.wholesaleCost
@@ -195,14 +218,14 @@ export default function MarketplacePriceBookPreviewPanel({
             : '—',
       },
       {
-        title: t('priceBooks.import.marketplace.columns.msrp', {
-          defaultValue: 'Suggested retail (ref only)',
-        }),
+        title: msrpTitle,
         dataIndex: 'suggestedRetail',
         render: (_: unknown, row) =>
           row.suggestedRetail
             ? formatDecimalMoney(format, row.suggestedRetail, row.suggestedRetailCurrency)
-            : '—',
+            : row.refusedSuggestedRetail
+              ? <div className="text-xs">{refusedAmount(msrpTitle, row.refusedSuggestedRetail)}</div>
+              : '—',
       },
       {
         title: t('priceBooks.import.marketplace.columns.sell', {
@@ -262,7 +285,11 @@ export default function MarketplacePriceBookPreviewPanel({
                 )}
               </>
             ) : row.validationError ? (
-              <Badge variant="error">{row.validationError}</Badge>
+              <Badge variant="error">
+                {row.refusedWholesaleCost
+                  ? refusedAmount(wholesaleTitle, row.refusedWholesaleCost)
+                  : row.validationError}
+              </Badge>
             ) : (
               <Badge variant="success">
                 {row.selectedAuthorityPolicy ?? 'csv_import'}
@@ -271,9 +298,8 @@ export default function MarketplacePriceBookPreviewPanel({
           </div>
         ),
       },
-    ],
-    [busy, format, onSelectRowAuthority, t]
-  );
+    ];
+  }, [busy, format, onSelectRowAuthority, t, tCommon]);
 
   return (
     <div id="price-book-marketplace-preview" className="space-y-3">
