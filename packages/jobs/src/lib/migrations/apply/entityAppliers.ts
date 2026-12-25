@@ -1738,9 +1738,7 @@ export class ProductMigrationApplier implements EntityApplier {
       cost: hasCost ? record.cost_minor : null,
       cost_currency: costCurrency,
       ...(hasPrice && !context.configuration.priceBook ? { prices: [{ currency_code: priceCurrency, rate: record.price_minor }] } : {}),
-      // In a spreadsheet no amount, or one the converter could not read, is no price; 0 would sell the
-      // product for nothing. Packages and vendor imports keep the catalog's 0, price book jobs the book's price.
-    }, { unpriced: !hasPrice && context.sourceSystem === 'csv-upload' && !context.configuration.priceBook });
+    });
 
     return {
       targetEntityType: this.targetEntityType,
