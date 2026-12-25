@@ -276,8 +276,11 @@ describe('project status and ordering (CM T0-9b)', () => {
         expect(publishEventMock).not.toHaveBeenCalled();
       });
 
-      expect(publishEventMock).toHaveBeenCalledTimes(1);
-      expect(publishEventMock.mock.calls[0][0]).toMatchObject({ eventType: 'PROJECT_DELETED' });
+      const published = publishEventMock.mock.calls.map(([event]: any[]) => event.eventType);
+      expect(published.filter((type: string) => type === 'PROJECT_DELETED')).toHaveLength(1);
+      // Its tasks are announced first.
+      expect(published.at(-1)).toBe('PROJECT_DELETED');
+      expect(new Set(published.slice(0, -1))).toEqual(new Set(['PROJECT_TASK_DELETED']));
       expect(await db('projects').where({ tenant: fx.tenant, project_id: fx.projectId }).first()).toBeUndefined();
     });
 

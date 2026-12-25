@@ -54,10 +54,10 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 699 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and invoice copy recipients', () => {
+  it('has 700 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection, invoice copy recipients and named ticket conversations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(699);
-    expect(new Set(order).size).toBe(699);
+    expect(order).toHaveLength(700);
+    expect(new Set(order).size).toBe(700);
     for (const parent of ['contacts', 'client_portal_visibility_groups']) {
       expect(order.indexOf('client_portal_visibility_group_contacts')).toBeLessThan(order.indexOf(parent));
     }

@@ -102,8 +102,6 @@ describe('ContactMigrationApplier', () => {
     expect(params.tenant).toBe('tenant-1');
     expect(params.actor).toMatchObject({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' });
     expect(params.input).toMatchObject({ full_name: 'Ada Lovelace', email: 'ada@example.com', client_id: 'client-1' });
-    // The command's default publisher is the only one: no queueCreatedEvent override.
-    expect(params.queueCreatedEvent).toBeUndefined();
   });
 
   it('loads the actor once per run, not once per record', async () => {

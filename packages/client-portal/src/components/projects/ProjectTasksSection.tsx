@@ -65,7 +65,7 @@ export default function ProjectTasksSection({
         }
       } catch (err) {
         console.error('Error fetching project tasks:', err);
-        setError('Failed to load project tasks');
+        setError(t('projectDetail.tasksLoadFailed', { defaultValue: 'Failed to load project tasks' }));
       } finally {
         setLoading(false);
       }
@@ -265,7 +265,9 @@ export default function ProjectTasksSection({
                            task.checklist_total !== undefined &&
                            task.checklist_total > 0 && (
                             <div>
-                              <span className="font-medium text-gray-700">Checklist:</span>{' '}
+                              <span className="font-medium text-gray-700">{t('projectDetail.checklistLabel', {
+                                defaultValue: 'Checklist:',
+                              })}</span>{' '}
                               <span className="text-gray-600">
                                 {task.checklist_completed}/{task.checklist_total}
                               </span>

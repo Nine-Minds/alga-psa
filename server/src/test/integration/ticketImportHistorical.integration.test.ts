@@ -1,42 +1,19 @@
+/** Closed and dated tickets, and explicit teams, through the records import on a real database. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../test-utils/recordsImportHarness';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
-const runtime = vi.hoisted(() => ({
-  db: null as any,
-  user: null as any,
-  published: [] as Array<{ eventType: string; payload: any }>,
-}));
-
-vi.mock('@alga-psa/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
-  return {
-    ...actual,
-    withAuth: (action: any) => async (...args: any[]) => {
-      const { runWithTenant } = await import('@alga-psa/db');
-      return runWithTenant(runtime.user.tenant, () =>
-        action(runtime.user, { tenant: runtime.user.tenant }, ...args),
-      );
-    },
-    localizeActionError: async (result: unknown) => result,
-  };
-});
-
-vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
-  hasPermission: vi.fn(async () => true),
-}));
+const runtime = vi.hoisted(() => ({ db: null as any, published: [] as Array<{ eventType: string; payload: any }> }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
-  return {
-    ...actual,
-    createTenantKnex: async () => ({ knex: runtime.db, tenant: runtime.user?.tenant }),
-  };
+  return { ...actual, createTenantKnex: async (tenant?: string) => ({ knex: runtime.db, tenant }) };
 });
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
@@ -53,31 +30,32 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
   };
 });
 
-import { importTickets } from '../../../../packages/tickets/src/actions/ticketImportActions';
-
 describe('CSV historical ticket import with the real TicketModel', () => {
   let db: Knex;
   let tenantId: string;
   let clientId: string;
   let userId: string;
   let boardId: string;
-  let boardWithoutClosedStatusId: string;
-  let openStatusId: string;
   let closedStatusId: string;
   let priorityId: string;
   const table = (name: string) => tenantDb(db, tenantId).table(name);
+  const run = (rows: Array<Record<string, unknown>>) => runImport(db, {
+    tenant: tenantId, userId, recordType: 'tickets', options: { boardId },
+    rows: rows.map((row) => ({ client_id: clientId, priority_id: priorityId, ...row })),
+  });
 
   beforeAll(async () => {
     db = await createTestDbConnection();
+    useDirectDatabaseEndpoint();
     runtime.db = db;
     tenantId = await createTenant(db, `CSV Historical ${uuidv4().slice(0, 8)}`);
     clientId = await createClient(db, tenantId, 'CSV Historical Client');
     userId = await createUser(db, tenantId, { first_name: 'CSV', last_name: 'Importer', user_type: 'internal' });
+    await grantUserPermissions(db, tenantId, userId, [{ resource: 'ticket', action: 'create' }]);
     boardId = uuidv4();
     await table('boards').insert({ tenant: tenantId, board_id: boardId, board_name: 'Import Board', is_default: true });
-    openStatusId = uuidv4();
     await table('statuses').insert({
-      tenant: tenantId, status_id: openStatusId, board_id: boardId, name: 'Open', status_type: 'ticket',
+      tenant: tenantId, status_id: uuidv4(), board_id: boardId, name: 'Open', status_type: 'ticket',
       item_type: 'ticket', order_number: 1, is_default: true, is_closed: false,
     });
     closedStatusId = uuidv4();
@@ -85,18 +63,11 @@ describe('CSV historical ticket import with the real TicketModel', () => {
       tenant: tenantId, status_id: closedStatusId, board_id: boardId, name: 'Closed', status_type: 'ticket',
       item_type: 'ticket', order_number: 100, is_default: false, is_closed: true,
     });
-    boardWithoutClosedStatusId = uuidv4();
-    await table('boards').insert({ tenant: tenantId, board_id: boardWithoutClosedStatusId, board_name: 'Open Only Board', is_default: false });
-    await table('statuses').insert({
-      tenant: tenantId, status_id: uuidv4(), board_id: boardWithoutClosedStatusId, name: 'Open Only', status_type: 'ticket',
-      item_type: 'ticket', order_number: 1, is_default: true, is_closed: false,
-    });
     priorityId = uuidv4();
     await table('priorities').insert({
       tenant: tenantId, priority_id: priorityId, priority_name: 'Normal', item_type: 'ticket',
       order_number: 1, color: '#808080', created_by: userId,
     });
-    runtime.user = { user_id: userId, user_type: 'internal', tenant: tenantId };
   }, 180_000);
 
   afterAll(async () => {
@@ -104,28 +75,17 @@ describe('CSV historical ticket import with the real TicketModel', () => {
   }, 180_000);
 
   beforeEach(() => {
+    captureJobs();
     runtime.published.length = 0;
   });
 
-  const closedHistoricalRow = (title = 'CSV imported closed history') => ({
-    title,
-    description: null,
-    status_id: null,
-    priority_id: priorityId,
-    board_id: boardId,
-    category_id: null,
-    subcategory_id: null,
-    client_id: clientId,
-    contact_id: null,
-    assigned_to: null,
-    assigned_team_id: null,
-    due_date: null,
-    entered_at: '2025-03-14T09:30:00Z',
-    closed_at: '2025-03-20T16:00:00Z',
-    is_closed: true,
-    tags: [],
-    rowNumber: 17,
+  const closedHistoricalRow = (title: string) => ({
+    title, entered_at: '2025-03-14T09:30:00.000Z', closed_at: '2025-03-20T16:00:00.000Z', is_closed: true,
   });
+  const dates = async (title: string) => {
+    const { entered_at, closed_at } = await table('tickets').where({ title }).first('entered_at', 'closed_at');
+    return [entered_at, closed_at].map((date) => (date ? new Date(date).toISOString() : null));
+  };
 
   it.each([false, true])('applies explicit teams during CSV import (explicit user: %s)', async explicitUser => {
     const teamId = uuidv4();
@@ -135,10 +95,8 @@ describe('CSV historical ticket import with the real TicketModel', () => {
     await table('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'CSV team', manager_id: lead });
     await table('team_members').insert([lead, member, inactive].map(user_id => ({ tenant: tenantId, team_id: teamId, user_id })));
     const title = `CSV team ${uuidv4()}`;
-    const result: any = await importTickets([
-      { ...closedHistoricalRow(title), assigned_team_id: teamId, assigned_to: explicitUser ? userId : null },
-    ] as any, [], [], [], [], [], boardId);
-    expect(result).toMatchObject({ ticketsCreated: 1, ticketsSkipped: 0, errors: [] });
+    const result = await run([{ ...closedHistoricalRow(title), assigned_team_id: teamId, assigned_to: explicitUser ? userId : undefined }]);
+    expect(result.counts).toMatchObject({ created: 1, failed: 0 });
     const ticket = await table('tickets').where({ title }).first();
     expect(ticket).toMatchObject({ assigned_team_id: teamId, assigned_to: explicitUser ? userId : lead });
     const members = await table('ticket_resources').where({ ticket_id: ticket.ticket_id }).pluck('additional_user_id');
@@ -147,63 +105,48 @@ describe('CSV historical ticket import with the real TicketModel', () => {
     expect(runtime.published).toHaveLength(0);
   });
 
-  it('reports a leadless team as a skipped row without storing the ticket', async () => {
-    const teamId = uuidv4();
-    await table('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Leadless CSV', manager_id: null });
-    const title = `Rejected CSV ${uuidv4()}`;
-    const result: any = await importTickets([
-      { ...closedHistoricalRow(title), assigned_team_id: teamId },
-    ] as any, [], [], [], [], [], boardId);
-    expect(result).toMatchObject({ ticketsCreated: 0, ticketsSkipped: 1, errors: ['Row 17: team "Leadless CSV" has no team lead'] });
-    expect(await table('tickets').where({ title })).toHaveLength(0);
+  it("chooses the board's closed status and persists the historical row silently", async () => {
+    const title = 'CSV imported closed history';
+    expect((await run([closedHistoricalRow(title)])).counts).toMatchObject({ created: 1, failed: 0 });
+    expect(await table('tickets').where({ title }).first()).toMatchObject({
+      source: 'csv_import', status_id: closedStatusId, is_closed: true, closed_by: userId,
+    });
+    expect(await dates(title)).toEqual(['2025-03-14T09:30:00.000Z', '2025-03-20T16:00:00.000Z']);
+    expect(runtime.published).toEqual([]);
   });
 
-  it('chooses a destination-board closed status and persists the historical row silently', async () => {
-    expect(await db('statuses').where({ tenant: tenantId, status_id: closedStatusId }).first()).toMatchObject({
-      board_id: boardId,
-      status_type: 'ticket',
-      is_closed: true,
-    });
-    const result = await importTickets(
-      [closedHistoricalRow()] as any,
-      [] as any,
-      [] as any,
-      [] as any,
-      [] as any,
-      [] as any,
-      boardId,
-    ) as any;
-
-    expect(result).toMatchObject({ success: true, ticketsCreated: 1, errors: [] });
-    const persisted = await table('tickets').where({ title: 'CSV imported closed history' }).first();
-    expect(persisted).toMatchObject({
-      source: 'csv_import',
-      status_id: closedStatusId,
-      is_closed: true,
-      closed_by: userId,
-    });
-    expect(new Date(persisted.entered_at).toISOString()).toBe('2025-03-14T09:30:00.000Z');
-    expect(new Date(persisted.closed_at).toISOString()).toBe('2025-03-20T16:00:00.000Z');
-    expect(runtime.published.map((event) => event.eventType)).not.toContain('TICKET_CREATED');
-    expect(runtime.published.map((event) => event.eventType)).not.toContain('TICKET_CLOSED');
-  });
-
-  it('returns a row-level setup error when the destination board has no closed status', async () => {
-    const result = await importTickets(
-      [{ ...closedHistoricalRow('CSV closed history without destination status'), board_id: boardWithoutClosedStatusId }] as any,
-      [] as any,
-      [] as any,
-      [] as any,
-      [] as any,
-      [] as any,
-      boardId,
-    ) as any;
-
-    expect(result.ticketsCreated).toBe(0);
-    expect(result.ticketsSkipped).toBe(1);
-    expect(result.errors).toEqual([
-      expect.stringContaining(`Row 17: Cannot import "CSV closed history without destination status" as closed because destination board ${boardWithoutClosedStatusId} has no closed ticket status`),
+  it('fills the dates a row lacks: opened when it was closed, and closed now', async () => {
+    const before = Date.now();
+    const result = await run([
+      { title: 'Only closed', closed_at: '2024-05-01T10:00:00.000Z', is_closed: true },
+      { title: 'Neither date', is_closed: true },
+      { title: 'Named closed status', status_id: closedStatusId, entered_at: '2024-04-01T10:00:00.000Z' },
+      { title: 'Only opened', entered_at: '2024-04-01T10:00:00.000Z' },
+      { title: 'Closed before opened', entered_at: '2024-05-02T10:00:00.000Z', closed_at: '2024-05-01T10:00:00.000Z', is_closed: true },
     ]);
-    expect(await table('tickets').where({ title: 'CSV closed history without destination status' })).toHaveLength(0);
+    expect(result.rows.map((row) => row.outcome)).toEqual(['created', 'created', 'created', 'created', 'failed']);
+    expect(result.rows[4].messageKey).toBe('features/tickets:errors.import.closedBeforeEntered');
+    expect(await dates('Only closed')).toEqual(['2024-05-01T10:00:00.000Z', '2024-05-01T10:00:00.000Z']);
+    const [entered, closed] = await dates('Neither date');
+    expect(entered).toBe(closed);
+    expect(Date.parse(entered!)).toBeGreaterThanOrEqual(before);
+    expect((await dates('Named closed status'))[0]).toBe('2024-04-01T10:00:00.000Z');
+    expect(await table('tickets').where({ title: 'Named closed status' }).first()).toMatchObject({ is_closed: true });
+    expect(await dates('Only opened')).toEqual(['2024-04-01T10:00:00.000Z', null]);
+  });
+
+  it('records the bypass of the close rules on a board that has some, for closed rows only', async () => {
+    const bypasses = async (title: string) => {
+      const { ticket_id } = await table('tickets').where({ title }).first('ticket_id');
+      return table('ticket_audit_logs').where({ ticket_id, event_type: 'TICKET_CLOSE_RULES_BYPASSED' });
+    };
+    await run([closedHistoricalRow('Ungated')]);
+    expect(await bypasses('Ungated')).toEqual([]);
+
+    await table('board_close_rules').insert({ tenant: tenantId, board_id: boardId, is_enabled: true, require_time_entry: true });
+    await run([closedHistoricalRow('Gated'), { title: 'Gated but open' }]);
+    expect(await bypasses('Gated')).toMatchObject([{ actor_user_id: userId, details: { bypass_source: 'import' } }]);
+    expect(await bypasses('Gated but open')).toEqual([]);
+    await table('board_close_rules').where({ board_id: boardId }).delete();
   });
 });

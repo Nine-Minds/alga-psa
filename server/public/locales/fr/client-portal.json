@@ -52,7 +52,9 @@
       "apps": "Applications"
     },
     "licenses": "Licences",
-    "reports": "Rapports"
+    "reports": "Rapports",
+    "userMenu": "Menu utilisateur",
+    "userFallbackName": "Utilisateur"
   },
   "sidebar": {
     "goToDashboard": "Aller au tableau de bord",
@@ -102,7 +104,8 @@
     "detailsTitle": "Détails de l'actif",
     "createTicket": "Créer un ticket",
     "createTicketForDevice": "Créer un ticket pour cet appareil",
-    "rowActionsLabel": "Actions de ligne"
+    "rowActionsLabel": "Actions de ligne",
+    "loadFailed": "Impossible de charger les appareils"
   },
   "checkouts": {
     "pageTitle": "Prêts",
@@ -541,7 +544,10 @@
       "resetExpiration": "1 heure",
       "verificationExpiration": "24 heures",
       "superadminRole": "Rôle de superadministrateur"
-    }
+    },
+    "clientLogoAlt": "Logo de l'entreprise",
+    "logoAlt": "Logo",
+    "errorTitle": "Erreur"
   },
   "account": {
     "title": "Compte",
@@ -736,7 +742,8 @@
           "dueDateSummary": "À la date d’échéance (préavis de {{days}} j)",
           "finalization": "À la finalisation",
           "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
-        }
+        },
+        "loadError": "Impossible de charger les paramètres de paiement AlgaPay."
       }
     }
   },
@@ -854,7 +861,9 @@
       "userNotFound": "Utilisateur introuvable",
       "loadError": "Échec du chargement du profil",
       "loading": "Chargement du profil...",
-      "avatarDescription": "Cet avatar est affiché au personnel MSP lorsqu'il consulte vos informations de contact."
+      "avatarDescription": "Cet avatar est affiché au personnel MSP lorsqu'il consulte vos informations de contact.",
+      "scimManagedInactive": "Cet utilisateur est inactif dans l'annuaire connecté. Réactivez-le d'abord dans cet annuaire ou dissociez la gestion SCIM.",
+      "permissionDenied": "Vous n’êtes pas autorisé à mettre à jour ce profil"
     },
     "imageUpload": {
       "uploadAvatar": "Téléverser un avatar",
@@ -892,7 +901,10 @@
       "recropError": "Impossible de mettre à jour le symbole.",
       "fileNameLabel": "Fichier stocké",
       "changeLogo": "Modifier le logo",
-      "changeAvatar": "Modifier l’avatar"
+      "changeAvatar": "Modifier l’avatar",
+      "logoLinked": "Logo associé avec succès",
+      "avatarLinked": "Avatar associé avec succès",
+      "linkError": "Impossible d’associer le document"
     },
     "validation": {
       "clientNameRequired": "Le nom de l'entreprise est obligatoire",
@@ -973,6 +985,7 @@
       "reportsToCycle": "Cela créerait une chaîne hiérarchique circulaire",
       "createError": "Échec de la création de l'utilisateur",
       "deleteError": "Échec de la suppression de l'utilisateur",
+      "updateFailed": "Échec de la mise à jour de l'utilisateur",
       "reportsTo": "Rattaché à",
       "noManager": "Aucun responsable",
       "reportsToHelp": "Un responsable peut voir les tickets, appareils et projets des personnes qui lui sont rattachées lorsque son groupe de contacts est limité à ses propres éléments.",
@@ -1162,7 +1175,8 @@
     },
     "card": {
       "unread": "Non lue",
-      "noMessage": "Aucun message"
+      "noMessage": "Aucun message",
+      "priority": "Priorité : {{priority}}"
     },
     "unreadCount_few": "{{count}} notifications non lues",
     "unreadCount_many": "{{count}} notifications non lues",
@@ -1416,6 +1430,36 @@
     "roles": {
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
       "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay n’est pas activé pour ce compte.",
+      "unauthorized": "Non autorisé",
+      "billingPermissionDenied": "Accès non autorisé aux données de facturation",
+      "invalidInput": "Demande non valide.",
+      "invalidPolicy": "Paramètres de prélèvement automatique non valides.",
+      "profileAccessDenied": "Vous n’avez pas accès à ce profil de facturation.",
+      "unavailable": "AlgaPay est actuellement indisponible pour ce compte.",
+      "remote": "Nous n’avons pas pu traiter votre demande AlgaPay. Veuillez réessayer.",
+      "failed": "Nous n’avons pas pu traiter votre demande de paiement. Veuillez réessayer.",
+      "notConfigured": "AlgaPay n’est pas configuré pour cette installation.",
+      "profileNotFound": "Profil de facturation introuvable.",
+      "directMandateActive": "Ce profil de facturation utilise un mandat de prélèvement automatique direct. Continuez à utiliser les commandes de paiement direct existantes.",
+      "directMandateInUse": "Ce profil de facturation utilise un mandat de prélèvement automatique direct.",
+      "connectionNotReadyForPayer": "La connexion AlgaPay n’est pas prête pour le libre-service du payeur.",
+      "noPaymentMethods": "Aucun moyen de paiement en ligne n’est activé sur cette connexion AlgaPay.",
+      "autopayNotEnabled": "Le prélèvement automatique AlgaPay n’est pas activé pour cette connexion marchand.",
+      "invalidSessionUrl": "AlgaPay a renvoyé une URL de session payeur hébergée non valide.",
+      "connectionNotReady": "La connexion AlgaPay n’est pas prête.",
+      "authorizationMissing": "Aucune autorisation AlgaPay n’existe pour ce profil de facturation.",
+      "invoiceNotFound": "Facture introuvable.",
+      "invoiceProfileNotFound": "Profil de facturation introuvable pour la facture.",
+      "invoiceProfileAccessDenied": "Vous n’avez pas accès au profil de facturation de cette facture.",
+      "invoiceNotApprovable": "La facture ne peut pas faire l’objet d’une approbation de prélèvement automatique.",
+      "invoiceNoBalance": "La facture ne présente aucun solde positif à encaisser.",
+      "invoiceNotDelegated": "La facture n’est pas actuellement déléguée à AlgaPay.",
+      "invoiceAuthorizationRequired": "Une autorisation de prélèvement automatique AlgaPay active est requise pour approuver cette facture.",
+      "invoiceCurrencyMismatch": "La devise de la facture ne correspond pas à celle de l’autorisation de prélèvement automatique.",
+      "capNotApplicable": "Cette facture ne dépasse pas le plafond d’approbation de prélèvement automatique du profil de facturation."
     }
   },
   "reports": {

@@ -424,6 +424,7 @@
       "typeMismatches": "Typkonflikte",
       "typeMismatchLine": "{{field}}: Ereignis {{eventType}} vs. Workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Das gewählte Ereignis ({{selectedEventType}}) stimmt möglicherweise nicht mit dem Auslöser dieses Workflows ({{triggerEventName}}) überein. ",
+      "noTriggerEvent": "keiner",
       "matchOptional": "Schemareferenzen stimmen überein; Auslöserzuordnung wird angewendet (optional).",
       "matchIdentity": "Schemareferenzen stimmen überein; Identitätszuordnung wird verwendet (keine Zuordnung erforderlich).",
       "diffWillApply": "Schemareferenzen weichen ab ({{eventSchemaRef}} → {{payloadSchemaRef}}); Auslöserzuordnung wird angewendet.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "Die Ausführung konnte nicht gestartet werden",
       "launchFailedDescription": "Die Ausführung wurde aufgezeichnet und als fehlgeschlagen markiert. Öffnen Sie sie, um den Fehler zu sehen.",
       "genericTitle": "Die Ausführung wurde nicht gestartet",
+      "missingRunId": "Der Server hat für die gestartete Ausführung keine Ausführungs-ID zurückgegeben.",
       "technicalDetails": "Technische Details"
     },
     "startProgress": "Verbindung zur Workflow-Engine wird hergestellt…",
@@ -837,7 +839,10 @@
       "statusAgeRepeatEvery": "Wiederholen alle (Tage)",
       "statusAgeNoActivity": "Nur wenn in dieser Zeit keine Aktivität (Kommentare oder Änderungen durch Personen) stattgefunden hat",
       "statusAgeSummary": "Läuft täglich um {{time}} ({{timezone}}) für jedes Ticket, das die festgelegte Anzahl von Tagen im gewählten Status war",
-      "saveSettings": "Einstellungen speichern"
+      "saveSettings": "Einstellungen speichern",
+      "eventCategoryOther": "Sonstige",
+      "eventCategoryUnknown": "Unbekanntes Ereignis",
+      "unknownEventOption": "Unbekanntes Ereignis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Schreibgeschützter Zugriff: Schrittbearbeitung ist deaktiviert.",
@@ -1448,7 +1453,8 @@
       "mapDataFromPrefix": "Ordnen Sie Daten aus",
       "mapDataFromSuffix": "der Workflow-Eingabe zu.",
       "viewSchema": "Schema anzeigen",
-      "viewEffective": "Wirksames Schema anzeigen"
+      "viewEffective": "Wirksames Schema anzeigen",
+      "moreIssues": "+{{count}} weitere"
     },
     "schemaSettings": {
       "lockVersion": "Schemaversion sperren",
@@ -1485,7 +1491,10 @@
       "publishedSnapshotMissing": "Der veröffentlichte Schema-Snapshot fehlt; die aktuelle Ausgabe der Schema-Registry wird angezeigt.",
       "publishedLoadFailed": "Das veröffentlichte Schema konnte nicht geladen werden.",
       "noPublishedSnapshot": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert.",
-      "noPublishedSnapshotWithRef": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Für Version {{version}} ist kein veröffentlichter Schema-Snapshot gespeichert. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Die Schemavorschau ist verfügbar, sobald das Schema geladen ist.",
+      "unknownSchema": "{{schema}} (unbekannt)",
+      "moreFields": "+{{count}} weitere"
     },
     "expression": {
       "insertField": "Feld einfügen",
@@ -1510,7 +1519,12 @@
       "copyPath": "{{path}} kopieren",
       "copied": "Kopiert!",
       "noPreviousSteps": "Keine vorherigen Schritte mit konfigurierter Option „Ergebnis speichern als“",
-      "globals": "Globale Variablen"
+      "globals": "Globale Variablen",
+      "transformedObject": "Ausgabe des transformierten Objekts",
+      "environmentVariables": "Umgebungsvariablen",
+      "workflowSecrets": "Workflow-Geheimnisse",
+      "caughtErrorStep": "Von diesem Try/Catch abgefangener Fehler",
+      "caughtErrorOption": "error (von diesem Try/Catch abgefangen)"
     },
     "logoAlt": "Workflow-Editor-Logo",
     "nodes": {
@@ -1734,7 +1748,9 @@
       "client": "Kunde auswählen",
       "contact": "Kontakt auswählen",
       "user": "Benutzer auswählen",
-      "userOrTeam": "Benutzer oder Team auswählen"
+      "userOrTeam": "Benutzer oder Team auswählen",
+      "field": "{{field}} auswählen",
+      "users": "Benutzer auswählen"
     },
     "errors": {
       "loadTicket": "Ticket konnte nicht geladen werden",
@@ -1761,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Wählen Sie zuerst eine feste Tafel, um Unterkategorien zu laden.",
         "category_id": "Wählen Sie zuerst eine feste Kategorie, um Unterkategorien zu laden."
+      },
+      "project-phase": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Phasenoptionen zu laden."
+        }
+      },
+      "project-task": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+        "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+        "target_phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Aufgabenoptionen zu laden.",
+          "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Aufgabenoptionen zu laden."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+        "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden.",
+        "target_project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+        "target_phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden.",
+        "filters": {
+          "project_id": "Wählen Sie zuerst ein festes Projekt aus, um die Statusoptionen zu laden.",
+          "phase_id": "Wählen Sie zuerst eine feste Phase aus, um die Statusoptionen zu laden."
+        }
       }
     },
     "ticketNoMatches": "Keine Tickets gefunden. Versuchen Sie die Ticketnummer (z. B. 1122) oder Wörter aus dem Titel.",
@@ -1773,7 +1816,9 @@
       "noEndDate": "Kein Enddatum",
       "warrantyEndsOn": "Garantie endet am {{date}}",
       "noWarrantyEnd": "Kein Garantieende",
-      "anyBoardStatus": "{{name}} (beliebiges Board)"
+      "anyBoardStatus": "{{name}} (beliebiges Board)",
+      "user": "Benutzer: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle Kunden werden angezeigt",
@@ -1946,7 +1991,13 @@
     "toggleLabel": "Ausgabe speichern",
     "placeholder": "z. B. ticketDefaults",
     "copyPathTitle": "Vollständigen Pfad kopieren",
-    "accessibleAs": "Verfügbar als:"
+    "accessibleAs": "Verfügbar als:",
+    "validation": {
+      "reservedName": "„{{name}}“ ist ein reservierter Variablenname",
+      "pointerField": "JSON-Pointer-Speicherpfade müssen auf ein Payload-Feld verweisen",
+      "pathShape": "Der Ausgabepfad muss ein Variablenname oder ein Pfad mit Bereich wie payload.result sein",
+      "segmentNames": "Pfadsegmente sollten mit einem Buchstaben beginnen und nur Buchstaben, Zahlen und Unterstriche enthalten"
+    }
   },
   "aiSchemaSection": {
     "heading": "KI-Antwortformat",
@@ -1999,7 +2050,17 @@
       "noCodeBlock": "Referenzen können nicht in Codeblöcken eingefügt werden. Bewegen Sie den Cursor in einen anderen Block und versuchen Sie es erneut."
     },
     "placeholder": "Markdown-Text verfassen…",
-    "referenceHint": "Referenzen werden als Inline-Chips dargestellt und als workflow-sichere Referenzknoten gespeichert."
+    "referenceHint": "Referenzen werden als Inline-Chips dargestellt und als workflow-sichere Referenzknoten gespeichert.",
+    "blockTypes": {
+      "paragraph": "Absatz",
+      "heading1": "Überschrift 1",
+      "heading2": "Überschrift 2",
+      "heading3": "Überschrift 3",
+      "bulletList": "Aufzählung",
+      "numberedList": "Nummerierte Liste",
+      "quote": "Blockzitat",
+      "codeBlock": "Codeblock"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2023,7 +2084,15 @@
     "emptyActivePrompt": "Neue Schritte kommen hierhin. Wählen Sie einen aus der Palette.",
     "stepCount": "({{count}} Schritte)",
     "stepCount_few": "({{count}} Schritte)",
-    "stepCount_many": "({{count}} Schritte)"
+    "stepCount_many": "({{count}} Schritte)",
+    "summary": {
+      "iterateAs": "durchlaufen als",
+      "catchAs": "abfangen als",
+      "filters": "Filter: {{total}}",
+      "timeout": "Zeitlimit: {{ms}} ms",
+      "waitFor": "für {{duration}}",
+      "untilExpression": "bis zum Ausdruck"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Ausdruckseditor",
@@ -2085,12 +2154,44 @@
         }
       },
       "functionsHeading": "Funktionen",
-      "transformsPointer": "Für aufwendigere Textverarbeitung fügen Sie stattdessen einen Transform-Schritt hinzu: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace und mehr. Suchen Sie in der Palette nach „text“ oder „regex“."
+      "transformsPointer": "Für aufwendigere Textverarbeitung fügen Sie stattdessen einen Transform-Schritt hinzu: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace und mehr. Suchen Sie in der Palette nach „text“ oder „regex“.",
+      "functions": {
+        "nowIso": "Aktueller Zeitstempel als ISO-8601-Zeichenfolge.",
+        "coalesce": "Erstes Argument, das weder null noch undefined ist, sonst null.",
+        "len": "Länge einer Zeichenfolge oder eines Arrays; 0 für alles andere.",
+        "toString": "Zeichenfolgenform eines beliebigen Werts; leere Zeichenfolge bei null/undefined.",
+        "append": "Hängt Werte an eine Liste an. Listen, die kein Array sind, werden umschlossen ([] bei null/undefined); Array-Werte werden einzeln angefügt.",
+        "contains": "Wahr, wenn text den Wert part enthält (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "containsCI": "Wahr, wenn text vorhanden ist und part enthält, ohne Beachtung der Groß-/Kleinschreibung.",
+        "notContainsCI": "Wahr, wenn text vorhanden ist und part nicht enthält, ohne Beachtung der Groß-/Kleinschreibung.",
+        "startsWith": "Wahr, wenn text mit prefix beginnt (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "endsWith": "Wahr, wenn text mit suffix endet (Groß-/Kleinschreibung wird beachtet). Falsch, wenn einer der Werte fehlt.",
+        "notContains": "Wahr, sofern text den Wert part nicht enthält (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element part enthält.",
+        "notStartsWith": "Wahr, sofern text nicht mit prefix beginnt (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element mit prefix beginnt.",
+        "notEndsWith": "Wahr, sofern text nicht mit suffix endet (Groß-/Kleinschreibung wird beachtet). Wahr, wenn text fehlt oder keine Zeichenfolge ist. Bei einer Liste wahr, wenn kein Element mit suffix endet.",
+        "lower": "Text in Kleinbuchstaben; leere Zeichenfolge bei null/undefined. Verwenden Sie dies für Vergleiche ohne Beachtung der Groß-/Kleinschreibung.",
+        "upper": "Text in Großbuchstaben; leere Zeichenfolge bei null/undefined.",
+        "truncate": "Text, auf höchstens length Zeichen gekürzt; endet auf „...“ (oder Ihre eigene Endung), wenn er gekürzt wurde. Leere Zeichenfolge bei null/undefined.",
+        "substring": "Teil des Textes ab start (0 ist das erste Zeichen; negative Werte zählen vom Ende), höchstens length Zeichen. Leere Zeichenfolge bei null/undefined."
+      }
     },
     "preview": {
       "title": "Vorschau mit Beispieldaten",
       "emptyResult": "(leer)",
       "cannotPreview": "Noch keine Vorschau möglich: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflow-Status",
+      "traceId": "Trace-ID",
+      "tags": "Workflow-Tags"
+    },
+    "errorFields": {
+      "message": "Was schiefgelaufen ist",
+      "code": "Fehlercode der fehlgeschlagenen Aktion, z. B. NOT_FOUND",
+      "category": "Art des Fehlers, z. B. ActionError oder ValidationError",
+      "nodePath": "Welcher Schritt fehlgeschlagen ist",
+      "at": "Wann der Fehler auftrat (ISO 8601)",
+      "details": "Weitere Details der fehlgeschlagenen Aktion"
     }
   },
   "sourceDataTree": {
@@ -2144,7 +2245,7 @@
     "askAi": {
       "ariaLabel": "KI um Transformationshilfe bitten",
       "title": "KI fragen",
-      "shortcutHint": "Quick Ask für Transformationshilfe öffnen"
+      "shortcutHint": "„Schnelle Frage“ für Transformationshilfe öffnen"
     },
     "applySuggestions": "Vorschläge anwenden ({{count}})",
     "applySuggestionTitle": "Vorschlag anwenden: {{sourcePath}}",
@@ -2171,7 +2272,24 @@
     },
     "primitiveList": {
       "placeholder": "Ein Wert pro Zeile oder kommagetrennt eingeben",
-      "helperText": "Verwenden Sie Zeilenumbruch, Komma oder Semikolon als Trennzeichen."
+      "helperText": "Verwenden Sie Zeilenumbruch, Komma oder Semikolon als Trennzeichen.",
+      "errors": {
+        "number": "Element {{index}} ist keine gültige Zahl",
+        "integer": "Element {{index}} muss eine ganze Zahl sein",
+        "minimum": "Element {{index}} muss >= {{value}} sein",
+        "maximum": "Element {{index}} muss <= {{value}} sein",
+        "boolean": "Element {{index}} muss true/false sein",
+        "email": "Element {{index}} ist keine gültige E-Mail-Adresse",
+        "minLength_one": "Element {{index}} muss mindestens {{count}} Zeichen lang sein",
+        "minLength_other": "Element {{index}} muss mindestens {{count}} Zeichen lang sein",
+        "maxLength_one": "Element {{index}} darf höchstens {{count}} Zeichen lang sein",
+        "maxLength_other": "Element {{index}} darf höchstens {{count}} Zeichen lang sein",
+        "pattern": "Element {{index}} entspricht nicht dem erforderlichen Format",
+        "minItems_one": "Mindestens {{count}} Wert erforderlich",
+        "minItems_other": "Mindestens {{count}} Werte erforderlich",
+        "maxItems_one": "Höchstens {{count}} Wert zulässig",
+        "maxItems_other": "Höchstens {{count}} Werte zulässig"
+      }
     },
     "structuredGroup": {
       "collapseAria": "{{title}} einklappen",
@@ -2244,7 +2362,14 @@
     "partialMatchSuffix": "(ähnlicher Name: vor der Verwendung prüfen)",
     "kindMatchSuffix": "(gleiche Art von Datensatz)",
     "kindMatchSuffixAn": "(auch {{kind}})",
-    "kindMatchSuffixA": "(auch {{kind}})"
+    "kindMatchSuffixA": "(auch {{kind}})",
+    "compatibility": {
+      "exact": "Exakte Übereinstimmung",
+      "coercible": "Kann konvertiert werden",
+      "incompatible": "Inkompatible Typen",
+      "unknown": "Unbekannte Kompatibilität",
+      "unknownType": "unbekannt"
+    }
   },
   "schemaReference": {
     "selectAction": "Wählen Sie eine Aktion, um ihr Eingabe-/Ausgabeschema anzuzeigen",
@@ -2266,7 +2391,8 @@
     "copyAllPaths": "Alle Pfade kopieren",
     "copyAllPathsTitle": "Alle Feldpfade kopieren",
     "copied": "Kopiert!",
-    "pathsCopied": "{{count}} Pfade kopiert",
+    "pathsCopied_one": "{{count}} Pfad kopiert",
+    "pathsCopied_other": "{{count}} Pfade kopiert",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Werte: {{list}}{{suffix}}",
@@ -3473,5 +3599,30 @@
     "includeCustomFieldsCount": "Benutzerdefinierte Felder ({{n}})",
     "includeChecklistCount": "Checkliste ({{total}} Elemente: {{templates}} aus Vorlagen / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Elemente aus Vorlagen werden aus der aktuellen Vorlage neu angewendet; Änderungen an diesem Ticket werden nicht übernommen."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Geben Sie payload., vars. oder meta. ein, um die Autovervollständigung zu nutzen"
+  },
+  "recordKinds": {
+    "asset": "Asset",
+    "board": "Board",
+    "client": "Kunde",
+    "clientLocation": "Kundenstandort",
+    "contact": "Kontakt",
+    "contract": "Vertrag",
+    "emailSender": "E-Mail-Absender",
+    "opportunity": "Gelegenheit",
+    "project": "Projekt",
+    "projectPhase": "Projektphase",
+    "projectTask": "Projektaufgabe",
+    "projectTaskStatus": "Status der Projektaufgabe",
+    "role": "Rolle",
+    "ticket": "Ticket",
+    "ticketCategory": "Ticketkategorie",
+    "ticketPriority": "Ticketpriorität",
+    "ticketStatus": "Ticketstatus",
+    "ticketSubcategory": "Ticketunterkategorie",
+    "user": "Benutzer",
+    "userOrTeam": "Benutzer oder Team"
   }
 }

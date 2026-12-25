@@ -136,7 +136,12 @@
       "adjustment": "Rettifica",
       "prorated": "Proporzionale",
       "proratedDays": "Proporzionale · {{coveredDays}}/{{periodDays}} giorni"
-    }
+    },
+    "creditAppliedAmount": "Credito applicato: {{amount}}",
+    "sending": "Invio in corso...",
+    "preparing": "Preparazione...",
+    "productBadge": "Prodotto",
+    "sendEmailShort": "Invia e-mail"
   },
   "frequency": {
     "monthly": "Mensile",
@@ -287,7 +292,10 @@
       "tax": "Imposta",
       "termsAndConditions": "Termini e condizioni",
       "total": "Totale",
-      "validUntil": "Valido fino al"
+      "validUntil": "Valido fino al",
+      "loadFailed": "Impossibile caricare i dettagli del preventivo. Potresti non avere accesso a questo preventivo.",
+      "acceptFailed": "Impossibile accettare il preventivo. Riprova.",
+      "rejectFailed": "Impossibile rifiutare il preventivo. Riprova."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Accedi al portale clienti",
         "signInHint": "Hai già un account sul portale clienti?"
       }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Data non valida"
     }
   },
   "enums": {
@@ -612,5 +624,11 @@
       "creditCard": "Carta di credito"
     },
     "tenantDefault": "Predefinito del tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data non valida",
+    "unknownStart": "Inizio sconosciuto",
+    "unknownEnd": "Fine sconosciuta"
   }
 }

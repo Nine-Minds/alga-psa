@@ -248,7 +248,8 @@
       "save": "Nie udało się zapisać wyceny",
       "saveFailed": "Zapisanie wyceny nie powiodło się",
       "workflowAction": "Nie udało się {{action}}",
-      "removeItem": "Nie udało się usunąć pozycji oferty"
+      "removeItem": "Nie udało się usunąć pozycji oferty",
+      "loadSenders": "Nie udało się załadować adresów nadawców."
     },
     "loading": "Ładowanie formularza wyceny...",
     "notices": {
@@ -269,7 +270,8 @@
     "validation": {
       "clientRequired": "Klient jest wymagany",
       "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu",
-      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone."
+      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone.",
+      "unnamedItem": "tej pozycji"
     },
     "header": {
       "editTemplate": "Edytuj szablon oferty",
@@ -362,7 +364,16 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "unsaved": "Niezapisane zmiany"
+      "unsaved": "Niezapisane zmiany",
+      "justNow": "przed chwilą",
+      "minutesAgo_one": "{{count}} min temu",
+      "minutesAgo_few": "{{count}} min temu",
+      "minutesAgo_many": "{{count}} min temu",
+      "minutesAgo_other": "{{count}} min temu",
+      "hoursAgo_one": "{{count}} godz. temu",
+      "hoursAgo_few": "{{count}} godz. temu",
+      "hoursAgo_many": "{{count}} godz. temu",
+      "hoursAgo_other": "{{count}} godz. temu"
     },
     "sidebar": {
       "quoteTotal": "Suma oferty",
@@ -513,6 +524,37 @@
         "description": "Ofertę wyświetlono przez link w e-mailu",
         "descriptionWithRecipient": "Ofertę wyświetlono przez link w e-mailu ({{email}})",
         "type": "Wyświetlono przez link w e-mailu"
+      },
+      "types": {
+        "created": "Utworzono",
+        "updated": "Zaktualizowano",
+        "createdRevision": "Utworzono rewizję",
+        "createdFromQuote": "Utworzono na podstawie oferty",
+        "duplicated": "Zduplikowano",
+        "statusChanged": "Zmieniono status",
+        "superseded": "Zastąpiono",
+        "sent": "Wysłano",
+        "resent": "Wysłano ponownie",
+        "reminderSent": "Wysłano przypomnienie",
+        "approvalSubmitted": "Przesłano do zatwierdzenia",
+        "approved": "Zatwierdzono",
+        "changesRequested": "Poproszono o zmiany",
+        "accepted": "Zaakceptowano",
+        "rejected": "Odrzucono",
+        "cancelled": "Anulowano",
+        "expired": "Wygasła",
+        "converted": "Przekształcono",
+        "convertedToContract": "Przekształcono w umowę",
+        "convertedToInvoice": "Przekształcono w fakturę",
+        "convertedToSalesOrder": "Przekształcono w zamówienie sprzedaży",
+        "convertedInvoiceDeleted": "Usunięto przekształconą fakturę",
+        "addedAsMaterials": "Dodano jako materiały",
+        "signerConfirmationClaimed": "Trwa wysyłanie potwierdzenia do podpisującego",
+        "signerConfirmationSent": "Wysłano potwierdzenie do podpisującego",
+        "signerConfirmationFailed": "Nie udało się wysłać potwierdzenia do podpisującego",
+        "imagesLeftOut": "Pominięto obrazy",
+        "viewed": "Wyświetlono",
+        "contractDeleted": "Usunięto przekształconą umowę"
       }
     }
   },
@@ -526,7 +568,7 @@
       "remove": "Usunąć"
     },
     "billingMethods": {
-      "fixed": "Naprawił",
+      "fixed": "Stała",
       "hourly": "Cogodzinny",
       "perUnit": "Na jednostkę",
       "usage": "Oparte na użytkowaniu"
@@ -553,7 +595,11 @@
       "service": "praca",
       "setPrice": "Ustal cenę",
       "taxable": "Podlega opodatkowaniu",
-      "ungroupedItems": "Rozgrupowane elementy"
+      "ungroupedItems": "Rozgrupowane elementy",
+      "itemCount_one": "{{count}} pozycja",
+      "itemCount_few": "{{count}} pozycje",
+      "itemCount_many": "{{count}} pozycji",
+      "itemCount_other": "{{count}} pozycji"
     },
     "placeholders": {
       "phaseSection": "np. Odkrycie, wdrożenie, w toku",
@@ -581,7 +627,7 @@
         "specificService": "na konkretną usługę"
       },
       "types": {
-        "fixed": "Naprawił",
+        "fixed": "Stały",
         "percentage": "Procent"
       }
     },
@@ -679,7 +725,7 @@
       "billedViaSalesOrder": "Fakturowane z zamówienia sprzedaży {{soNumber}} po realizacji",
       "converted": "Przekształcony",
       "discount": "Rabat",
-      "fixed": "naprawił",
+      "fixed": "stała",
       "monthlyTotal": "Suma miesięczna po rabatach",
       "notConverted": "Nie przekonwertowany"
     },
@@ -858,7 +904,16 @@
       "shape": "Kształt",
       "renderFailed": "Renderowanie nie powiodło się.",
       "shapeFailed": "Kształtowanie nie powiodło się.",
-      "shapingFailed": "Kształtowanie nie powiodło się."
+      "shapingFailed": "Kształtowanie nie powiodło się.",
+      "severities": {
+        "error": "Błąd"
+      },
+      "statuses": {
+        "idle": "Oczekuje",
+        "running": "W toku",
+        "success": "Sukces",
+        "error": "Błąd"
+      }
     },
     "tabs": {
       "code": "Kod",

@@ -168,7 +168,8 @@
         "label": "Skrzynka nadawcza",
         "placeholder": "Wybierz połączoną skrzynkę Microsoft 365",
         "none": "Najpierw dodaj i autoryzuj dostawcę Microsoft 365 na karcie Poczta przychodząca.",
-        "help": "Wiadomości są wysyłane jako ta skrzynka przez Microsoft Graph i zapisywane w Elementach wysłanych. Połącz ponownie istniejące skrzynki, aby przyznać Mail.Send."
+        "help": "Wiadomości są wysyłane jako ta skrzynka przez Microsoft Graph i zapisywane w Elementach wysłanych. Połącz ponownie istniejące skrzynki, aby przyznać Mail.Send.",
+        "loadFailed": "Nie udało się wczytać skrzynek pocztowych Microsoft 365"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Nie można dodać nadawcy. Sprawdź adres i spróbuj ponownie.",
         "duplicateRoute": "Ta trasa nadawcy już istnieje.",
         "saveRoutingFailed": "Nie można zapisać trasy nadawcy. Spróbuj ponownie."
+      },
+      "status": {
+        "unverified": "Niezweryfikowane",
+        "verified": "Zweryfikowano",
+        "failed": "Niepowodzenie"
       }
     }
   },
@@ -856,7 +862,8 @@
           "pass": "Powodzenie",
           "warn": "Ostrzeżenie",
           "fail": "Niepowodzenie",
-          "skip": "Pominięto"
+          "skip": "Pominięto",
+          "info": "Informacja"
         },
         "steps": {
           "edition_tier_rbac": "Edycja, poziom i gotowość dostępu",
@@ -934,8 +941,9 @@
             "other": "Inne"
           },
           "details": {
-            "completed": "Ukończono",
-            "latestSyncFailure": "Ostatni błąd synchronizacji"
+            "latestSyncFailure": "Ostatni błąd synchronizacji",
+            "completeYes": "Ukończono: tak",
+            "completeNo": "Ukończono: nie"
           },
           "columns": {
             "client": "Klient",
@@ -946,7 +954,8 @@
             "details": "Szczegóły"
           },
           "complete": "Ukończono",
-          "partial": "Częściowo"
+          "partial": "Częściowo",
+          "partialRun": "(częściowe)"
         },
         "remedies": {
           "connectEntra": "Połącz Microsoft Entra w sekcji Ustawienia > Integracje > Entra.",
@@ -1000,6 +1009,11 @@
           "schedulePaused": "Automatyczna synchronizacja jest włączona, ale harmonogram Temporal jest wstrzymany; żadne wykonania się nie rozpoczną.",
           "temporalWorkerUnknown": "Temporal jest dostępny, ale brak danych o procesach odpytujących kolejkę; nie udało się potwierdzić ich dostępności.",
           "managedTenantConsentMissing": "Microsoft zaakceptował logowanie, ale odmówił dostępu do listy zarządzanych organizacji. Administrator globalny musi wyrazić zgodę na żądane uprawnienia."
+        },
+        "connectionStatuses": {
+          "connected": "Połączono",
+          "disconnected": "Rozłączono",
+          "validation_failed": "Walidacja nie powiodła się"
         }
       }
     }

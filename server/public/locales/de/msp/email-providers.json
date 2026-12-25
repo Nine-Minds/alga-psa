@@ -337,7 +337,8 @@
         "pendingConsentEmpty": "Ihre Microsoft-App wartet auf die Genehmigung eines Microsoft-365-Administrators. Sobald sie unter Anbieter genehmigt wurde, kehren Sie hierher zurück, um sich anzumelden.",
         "pendingConsentHint": "Ihre eigene Microsoft-App wartet noch auf die Genehmigung eines Microsoft-365-Administrators.",
         "ownAppPrompt": "Möchten Sie sich lieber mit Ihrer eigenen Microsoft-App anmelden?",
-        "ownAppSetupLink": "Unter Anbieter einrichten"
+        "ownAppSetupLink": "Unter Anbieter einrichten",
+        "loadFailed": "Microsoft-App-Optionen konnten nicht geladen werden"
       }
     },
     "gmail": {
@@ -1123,7 +1124,8 @@
       "to": "An",
       "contactEmail": "Kontakt-E-Mail",
       "deviceName": "Gerätename",
-      "ambiguous": "{{target}} stimmt bei {{count}} Kunden überein — keine Zuordnung"
+      "ambiguous": "{{target}} stimmt bei {{count}} Kunden überein — keine Zuordnung",
+      "subjectPlaceholder": "Kritische Warnung (Acme Corp) - EDR-Erkennung"
     }
   },
   "errors": {

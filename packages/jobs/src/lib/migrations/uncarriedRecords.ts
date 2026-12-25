@@ -16,11 +16,9 @@ interface BlockingArea extends UncarriedArea {
 
 /** Money AMP cannot express. A tenant that uses one of these is refused by the transfer preflight. */
 export const BLOCKING_AREAS = {
-  contract_pricing: { label: 'Contract buckets, block schedules and unit pricing', reason: 'planned for AMP 2.9', tables: [
-    'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
-    'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
-    'contract_recurring_unit_adjustments', 'contract_assignment_unit_pricing_revisions', 'contract_recurring_unit_adjustment_segments',
-    'service_rate_tiers', 'catalog_price_book_staged_prices'] },
+  // The file they came from, the match somebody reviewed and who may publish them belong to an import that is still open at the source.
+  price_list_drafts: { label: 'Prices waiting in unfinished price book imports', reason: 'stays behind; apply or discard the price book at the source, or import its file again here', tables: [
+    'catalog_price_book_staged_prices'] },
   // The feeds behind these are reconnected at the destination; the prices, quantities and billing holds decided from them are not.
   marketplace_pricing: { label: 'Marketplace pricing rules and contract quantity links', reason: 'planned for AMP 2.11; needs a way to bind the connections made at the destination', tables: [
     'marketplace_pricing_policies', 'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments',
@@ -28,7 +26,6 @@ export const BLOCKING_AREAS = {
     'marketplace_contract_item_bindings', 'marketplace_quantity_applications',
     'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
     'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments'] },
-  discounts: { label: 'Discounts', reason: 'planned for AMP 2.9', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
   contract_templates: { label: 'Contract templates and presets', reason: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy', tables: [
     'contract_templates', 'contract_template_lines', 'contract_template_line_terms', 'contract_template_line_services',
     'contract_template_line_service_configuration', 'contract_template_line_service_fixed_config',
@@ -38,11 +35,6 @@ export const BLOCKING_AREAS = {
     'contract_template_services', 'contract_template_pricing_schedules', 'contract_template_price_sets',
     'contract_template_prices', 'contract_template_discount_copies',
     'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks'] },
-  billing_access: { label: 'Portal access to billing profiles', reason: 'planned for AMP 2.9', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
-  external_tax: { label: 'Imported external tax records', reason: 'planned for AMP 2.9', tables: ['external_tax_imports'] },
-  // These have no tenant column: the tenant is the rate's. See UNCARRIED_PARENT_SCOPED_TABLES.
-  special_tax_rules: { label: 'Tax holidays, thresholds and composite rates', reason: 'planned for AMP 2.9', tables: ['tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings'] },
-  usage_totals: { label: 'Usage totals and bucket usage', reason: 'planned for AMP 2.9, with the buckets they belong to', tables: ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage'] },
 } as const satisfies Record<string, BlockingArea>;
 
 /** Business records outside billing. Each is declared, and a transfer goes ahead only once the operator accepts doing without it. */
@@ -63,6 +55,7 @@ export const ACCEPTABLE_AREAS = {
     'ticket_watchers', 'board_default_watchers', 'ticket_entity_links', 'ticket_bundle_settings', 'ticket_bundle_mirrors'] },
   // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
+  ticket_conversations: { label: 'Named ticket conversations', tables: ['conversations'] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
     'board_auto_close_rules', 'board_close_rules', 'board_notification_rules', 'board_notification_rule_escalations',
     'board_notification_rule_recipients', 'board_notification_rule_statuses', 'escalation_managers', 'status_sla_pause_config'] },
@@ -123,6 +116,16 @@ export const RETIRED_AREAS = {
   stock: { label: 'Stock, stock movements and returns', money: true, carriedSince: '2.8', tables: [
     'stock_levels', 'stock_movements', 'stock_transfers', 'stock_transfer_lines', 'stock_units', 'count_sessions', 'count_lines',
     'kit_components', 'rma_cases', 'rma_events', 'staging_containers', 'staging_container_members', 'project_staging_lines'] },
+  contract_pricing: { label: 'Contract buckets, block schedules and unit pricing', money: true, carriedSince: '2.9', tables: [
+    'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+    'contract_line_service_defaults', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
+    'contract_recurring_unit_adjustments', 'contract_assignment_unit_pricing_revisions', 'contract_recurring_unit_adjustment_segments',
+    'service_rate_tiers'] },
+  usage_totals: { label: 'Usage totals and bucket usage', money: true, carriedSince: '2.9', tables: ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage'] },
+  discounts: { label: 'Discounts', money: true, carriedSince: '2.9', tables: ['discounts', 'contract_line_discounts', 'contract_discount_assignments'] },
+  special_tax_rules: { label: 'Tax holidays, thresholds and composite rates', money: true, carriedSince: '2.9', tables: ['tax_holidays', 'tax_rate_thresholds', 'composite_tax_mappings'] },
+  external_tax: { label: 'Imported external tax records', money: true, carriedSince: '2.9', tables: ['external_tax_imports'] },
+  billing_access: { label: 'Portal access to billing profiles', money: true, carriedSince: '2.9', tables: ['billing_profile_contacts', 'client_portal_user_billing_profiles'] },
   suppliers: { label: 'Vendors and stock locations', money: false, carriedSince: '2.8', tables: ['vendors', 'stock_locations', 'product_inventory_settings'] },
 } as const satisfies Record<string, UncarriedArea & { money: boolean; carriedSince: string }>;
 const retired = (money: boolean) => Object.entries(RETIRED_AREAS).filter(([, area]) => area.money === money).map(([key]) => key);

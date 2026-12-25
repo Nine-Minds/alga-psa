@@ -46,6 +46,7 @@ import {
   type ExpressionMode,
 } from '@alga-psa/workflows/expression-authoring';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
 import {
   AlignCenter,
@@ -79,7 +80,7 @@ import { useDesignerShortcuts } from './hooks/useDesignerShortcuts';
 import { useStructureCommands, type StructureCommand } from './hooks/useStructureCommands';
 import { planSubtreeRename, resolveInsertionTarget } from './utils/structureEditing';
 import { canNestWithinParent, getAllowedParentsForType, getComponentSchema } from './schema/componentSchema';
-import type { DesignerInspectorTab } from './schema/inspectorSchema';
+import { INSPECTOR_TAB_LABELS, type DesignerInspectorTab } from './schema/inspectorSchema';
 import { useDropTargeting, type DropPreview, type DropTargetingSubject } from './hooks/useDropTargeting';
 import { DropPreviewOverlay, captureDragGhost, type DragGhost } from './canvas/DropPreviewOverlay';
 import type { HandleResetSize, HandleResize } from './canvas/SelectionAdorner';
@@ -431,11 +432,6 @@ const mediaObjectFitOptions = (t: DesignerT): IconToggleOption[] => [
 ];
 
 const INSPECTOR_TABS: DesignerInspectorTab[] = ['content', 'style', 'layout'];
-const INSPECTOR_TAB_LABELS: Record<DesignerInspectorTab, string> = {
-  content: 'Content',
-  style: 'Style',
-  layout: 'Layout & size',
-};
 // Blocks whose content is edited by shell controls rather than schema panels.
 const SHELL_CONTENT_TYPES = new Set<DesignerComponentType>(['image', 'logo', 'barcode', 'attachment-list', 'field']);
 
@@ -489,7 +485,7 @@ const flexItemPresetOptions = (t: DesignerT): Array<{
   },
 ];
 
-const GRID_COLUMN_PRESETS: GridColumnPreset[] = [
+export const GRID_COLUMN_PRESETS: GridColumnPreset[] = [
   { id: 'single', label: '1 column', template: '1fr', tracks: [1] },
   { id: 'two-equal', label: '2 equal columns', template: '1fr 1fr', tracks: [1, 1] },
   { id: 'sidebar-main', label: 'Sidebar + main', template: '1fr 2fr', tracks: [1, 2] },
@@ -575,15 +571,13 @@ const resolveSelectedFieldType = (selectedNode: DesignerNode | null): { label: s
   };
 };
 
-const resolveSelectedNodeTypeLabel = (selectedNode: DesignerNode | null): string => {
+const resolveSelectedNodeTypeLabel = (selectedNode: DesignerNode | null, t: TFunction): string => {
   if (!selectedNode) {
     return '';
   }
-  const definition = getDefinition(selectedNode.type);
-  if (definition?.label) {
-    return definition.label;
-  }
-  return humanizeBindingToken(selectedNode.type);
+  return t(`designer.blocks.${selectedNode.type}.label`, {
+    defaultValue: getDefinition(selectedNode.type)?.label ?? humanizeBindingToken(selectedNode.type),
+  });
 };
 
 const resolveInsertModeFromTargetPath = (targetPath: string | null): ExpressionMode => {
@@ -891,7 +885,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
   const referenceNodeId = null;
   const selectedCounterpartNodeIds = useMemo(() => new Set<string>(), []);
   const selectedPreset = selectedNode?.layoutPresetId ? getPresetById(selectedNode.layoutPresetId) : null;
-  const selectedNodeTypeLabel = useMemo(() => resolveSelectedNodeTypeLabel(selectedNode), [selectedNode]);
+  const selectedNodeTypeLabel = useMemo(() => resolveSelectedNodeTypeLabel(selectedNode, t), [selectedNode, t]);
   const selectedFieldType = useMemo(() => resolveSelectedFieldType(selectedNode), [selectedNode]);
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node] as const)), [nodes]);
   const selectedContainerLayout = useMemo(() => {
@@ -1404,6 +1398,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             <div className="grid grid-cols-2 gap-2" data-automation-id="designer-container-layout-grid-presets">
               {GRID_COLUMN_PRESETS.map((preset) => {
                 const isSelected = normalizeGridTemplateColumns(preset.template) === activeGridTemplateColumns;
+                const presetLabel = t(`designer.shell.gridPreset.${preset.id}`, { defaultValue: preset.label });
                 return (
                   <button
                     key={preset.id}
@@ -1418,7 +1413,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
                     )}
                     aria-pressed={isSelected}
-                    aria-label={t('designer.shell.columnsAria', { defaultValue: 'Columns: {{preset}}', preset: preset.label })}
+                    aria-label={t('designer.shell.columnsAria', { defaultValue: 'Columns: {{preset}}', preset: presetLabel })}
                     data-automation-id={`designer-container-layout-grid-preset-${preset.id}`}
                   >
                     <div
@@ -1440,7 +1435,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         />
                       ))}
                     </div>
-                    <div className="text-xs font-medium">{preset.label}</div>
+                    <div className="text-xs font-medium">{presetLabel}</div>
                   </button>
                 );
               })}
@@ -1708,11 +1703,9 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <div className="space-y-1">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.flexItem', { defaultValue: 'Flex item' })}</p>
           <p className="text-[11px] text-slate-500">
-            {t('designer.shell.flexItemHint', {
-              defaultValue: 'In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.',
-              direction: selectedParentFlexLayout.flexDirection === 'row' ? 'horizontal' : 'vertical',
-              axis: mainAxisNoun,
-            })}
+            {selectedParentFlexLayout.flexDirection === 'row'
+              ? t('designer.shell.flexItemHint.row', { defaultValue: 'In this horizontal stack, these settings control how the item shares width with its siblings.' })
+              : t('designer.shell.flexItemHint.column', { defaultValue: 'In this vertical stack, these settings control how the item shares height with its siblings.' })}
           </p>
         </div>
         <div className="space-y-1.5">
@@ -2572,7 +2565,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.shell.selectedLabel', { defaultValue: 'Selected:' })}</span>{' '}
         {selectedNode ? (
           <span data-automation-id="designer-selected-context">
-            {getNodeName(selectedNode)} <span className="text-slate-500">({selectedNode.type})</span>
+            {getNodeName(selectedNode)} <span className="text-slate-500">({t(`designer.blocks.${selectedNode.type}.label`, { defaultValue: selectedNode.type })})</span>
           </span>
         ) : (
           <>

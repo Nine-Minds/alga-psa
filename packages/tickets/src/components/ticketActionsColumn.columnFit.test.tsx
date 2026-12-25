@@ -29,6 +29,7 @@ const buildDashboardColumns = () => [
     boards: [],
     onTicketClick: () => {},
     showClient: true,
+    t: (_key, fallback) => fallback,
   }),
   createTicketActionsColumn({ t: (_key, fallback) => fallback, onDuplicate: () => {} }),
 ];

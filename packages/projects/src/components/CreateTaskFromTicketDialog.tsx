@@ -198,7 +198,7 @@ export default function CreateTaskFromTicketDialog({
                     project_id: selectedProjectId,
                     phase_id: selectedPhaseId,
                     bill_under_project: true,
-                    status_name: defaultStatus?.custom_name || defaultStatus?.name || 'New',
+                    status_name: defaultStatus?.custom_name || defaultStatus?.name || t('taskTicketLinks.defaultNewStatus', 'New'),
                     is_closed: false
                   }
                 : undefined

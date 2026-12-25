@@ -33,6 +33,7 @@ vi.mock('../shared/useAssetStatusOptions', () => ({
     ],
   }),
 }));
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('../AssetDetailDrawerClient', () => ({
   AssetDetailDrawerClient: ({ isOpen, selectedAssetId }: any) =>
     isOpen ? <div data-testid="asset-drawer">{selectedAssetId}</div> : null,
@@ -242,7 +243,7 @@ describe('HolderEquipmentSection', () => {
     // Direct + transitive assets, custom status registry label (not raw slug)
     expect(screen.getByText('Thunderbolt 4 Dock')).toBeInTheDocument();
     expect(screen.getAllByText('Via ThinkPad X1 Carbon')).toHaveLength(2);
-    expect(screen.getByText(/Loaned Out/)).toBeInTheDocument();
+    expect(screen.getByText(/^Workstation · LAP-101 · Loaned Out$/)).toBeInTheDocument();
     expect(container.textContent).not.toContain('custom_loan');
     expect(screen.getByText('Overdue')).toBeInTheDocument();
 

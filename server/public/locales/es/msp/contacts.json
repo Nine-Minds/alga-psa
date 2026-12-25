@@ -299,6 +299,15 @@
       "customTypeSearchPlaceholder": "Busque o escriba un tipo de correo personalizado...",
       "customTypeEmpty": "No hay tipos de correo personalizados que coincidan.",
       "customTypeUseValue": "Usar \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Ingrese una dirección de correo electrónico.",
+      "enterValidEmail": "Ingrese una dirección de correo electrónico válida.",
+      "enterCustomLabel": "Ingrese una etiqueta de correo personalizada.",
+      "useTypePicker": "Use el selector de tipos estándar para esta etiqueta.",
+      "matchesPrimary": "El correo adicional no puede coincidir con el correo principal.",
+      "duplicate": "Las direcciones de correo adicionales deben ser únicas.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

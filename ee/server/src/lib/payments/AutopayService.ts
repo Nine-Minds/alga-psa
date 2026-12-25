@@ -79,7 +79,8 @@ export class AutopayService {
     let authorizedBy: string | null = null;
     if (enrollment?.authorized_by_user_id) {
       const author = await this.table('users').where({ user_id: enrollment.authorized_by_user_id }).first('first_name', 'last_name', 'email');
-      authorizedBy = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim() || author?.email || 'Unknown user';
+      // Null when the user has no name or record: the screen shows its own translated "unknown user".
+      authorizedBy = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim() || author?.email || null;
     }
     const safeMethods = methods.map(({ external_payment_method_id: _externalId, ...method }: any) => method);
     const chargeableMethodIds = new Set(methods.filter((method: any) => method.status === 'active' && !!method.external_payment_method_id).map((method: any) => method.payment_method_id));

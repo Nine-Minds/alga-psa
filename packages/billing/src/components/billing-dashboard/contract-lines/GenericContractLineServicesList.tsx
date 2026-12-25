@@ -334,7 +334,13 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
           derivedType = 'Usage';
         }
         // Determine display text, defaulting to 'Default' if derivedType is undefined
-        const displayText = derivedType || t('services.generic.badges.defaultConfigType', { defaultValue: 'Default' });
+        const displayText = derivedType === 'Fixed'
+          ? t('services.generic.badges.fixed', { defaultValue: 'Fixed' })
+          : derivedType === 'Hourly'
+            ? t('services.generic.badges.hourly', { defaultValue: 'Hourly' })
+            : derivedType === 'Usage'
+              ? t('services.generic.badges.usage', { defaultValue: 'Usage' })
+              : t('services.generic.badges.defaultConfigType', { defaultValue: 'Default' });
 
         return (
           // Pass potentially undefined derivedType to getConfigTypeColor

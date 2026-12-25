@@ -5,10 +5,8 @@
  * Agent mapping has to survive the jump straight to import.
  *
  * When every CSV status matches, the agent-resolution step is the last screen
- * before the write, so the dialog regroups the rows with the new resolutions and
- * imports in one handler. Reading the regrouped phases back out of state there
- * returns the pre-mapping value, which silently drops the assignee the user just
- * picked.
+ * before the import starts, so the file it sends has to carry the assignee the
+ * user picked a moment ago.
  */
 
 import '@testing-library/jest-dom/vitest';
@@ -16,14 +14,16 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import type { IImportReferenceData, IPhaseTaskValidationResponse } from '@alga-psa/types';
+import type { IImportReferenceData } from '@alga-psa/types';
 
 const UNMATCHED_AGENT = 'Wicked Witch';
 const FIRST_USER_ID = 'user-oz';
 const MAPPED_USER_ID = 'user-glinda';
 const PROJECT_ID = 'project-emerald';
 
-const importPhasesAndTasksMock = vi.hoisted(() => vi.fn());
+const client = vi.hoisted(() => ({
+  upload: vi.fn(), start: vi.fn(), status: vi.fn(), latest: vi.fn(), results: vi.fn(), cancel: vi.fn(), dismiss: vi.fn(),
+}));
 
 /**
  * No i18next instance under test, so resolve each call to its inline default and
@@ -50,11 +50,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
 }));
 
-// Keep the real row grouping — it is what turns an agent resolution into
-// assigned_to — and stub only the server round trips around it.
-vi.mock('../../actions/phaseTaskImportActions', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../actions/phaseTaskImportActions')>();
-
+// Only the server round trips are stubbed. No status column is needed for the one
+// task, so import follows agent mapping.
+vi.mock('../../actions/phaseTaskImportActions', () => {
   const referenceData: IImportReferenceData = {
     users: [
       { user_id: 'user-oz', first_name: 'Oscar', last_name: 'Diggs', email: 'oz@emeraldcity.oz' },
@@ -77,33 +75,9 @@ vi.mock('../../actions/phaseTaskImportActions', async (importOriginal) => {
     statusLookup: {},
   } as IImportReferenceData;
 
-  // One task assigned to an agent nobody matches, and no status at all — so the
-  // status-resolution screen never appears and import follows agent mapping.
-  const validationResponse: IPhaseTaskValidationResponse = {
-    validationResults: [
-      {
-        isValid: true,
-        errors: [],
-        warnings: [],
-        rowNumber: 2,
-        data: { csvRowNumber: 2, task_name: 'Melt the witch', assigned_to: 'Wicked Witch' },
-      },
-    ],
-    userLookup: {},
-    priorityLookup: {},
-    serviceLookup: {},
-    statusLookup: {},
-    statusLookupByPhase: {},
-    unmatchedStatuses: [],
-    unmatchedAgents: ['Wicked Witch'],
-  };
-
   return {
-    groupRowsIntoPhases: actual.groupRowsIntoPhases,
     generatePhaseTaskCSVTemplate: vi.fn(async () => ''),
     getImportReferenceData: vi.fn(async () => referenceData),
-    validatePhaseTaskImportDataWithReferenceData: vi.fn(async () => validationResponse),
-    importPhasesAndTasks: importPhasesAndTasksMock,
   };
 });
 
@@ -164,18 +138,16 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
   getUserAvatarUrlsBatchAction: vi.fn(async () => new Map()),
 }));
 
+import { RecordsImportClientProvider } from '@alga-psa/ui/context/RecordsImportContext';
 import PhaseTaskImportDialog from '../PhaseTaskImportDialog';
 
 const CSV = 'task_name,assigned_to\nMelt the witch,Wicked Witch\n';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  importPhasesAndTasksMock.mockResolvedValue({
-    success: true,
-    phasesCreated: 1,
-    tasksCreated: 1,
-    errors: [],
-  });
+  client.latest.mockResolvedValue(null);
+  client.upload.mockResolvedValue({ fileId: 'file-1' });
+  client.start.mockResolvedValue({ migrationJobId: 'run-1' });
 });
 
 afterEach(() => {
@@ -184,16 +156,12 @@ afterEach(() => {
 
 describe('PhaseTaskImportDialog agent mapping', () => {
   it('imports the mapped agent when no status resolution follows', async () => {
-    const onImportComplete = vi.fn();
-
     render(
-      <PhaseTaskImportDialog
-        isOpen
-        onClose={() => undefined}
-        projectId={PROJECT_ID}
-        onImportComplete={onImportComplete}
-      />
+      <RecordsImportClientProvider client={client}>
+        <PhaseTaskImportDialog isOpen onClose={() => undefined} projectId={PROJECT_ID} onImportFinished={() => undefined} />
+      </RecordsImportClientProvider>
     );
+    await waitFor(() => expect(document.getElementById('phase-task-csv-upload')).toBeEnabled());
 
     // Upload → mapping (headers auto-map to task_name / assigned_to).
     const file = new File([CSV], 'tasks.csv', { type: 'text/csv' });
@@ -223,14 +191,15 @@ describe('PhaseTaskImportDialog agent mapping', () => {
     // Agent resolution → import (no unmatched statuses, so this is the last screen).
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 tasks' }));
 
-    await waitFor(() => expect(importPhasesAndTasksMock).toHaveBeenCalledTimes(1));
-
-    const [projectId, groupedPhases] = importPhasesAndTasksMock.mock.calls[0];
-    expect(projectId).toBe(PROJECT_ID);
-    expect(groupedPhases[0].tasks[0]).toMatchObject({
-      task_name: 'Melt the witch',
-      assigned_to: MAPPED_USER_ID,
+    await waitFor(() => expect(client.start).toHaveBeenCalledTimes(1));
+    const sent = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(client.upload.mock.calls[0][0] as File);
     });
-    await waitFor(() => expect(onImportComplete).toHaveBeenCalled());
+    expect(sent.split('\r\n').slice(0, 2)).toEqual([
+      '"task_name","phase","assigned_to","__row"',
+      `"Melt the witch","Unsorted Tasks","${MAPPED_USER_ID}","2"`,
+    ]);
   });
 });

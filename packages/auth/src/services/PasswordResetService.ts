@@ -488,15 +488,10 @@ export class PasswordResetService {
   /**
    * Get reset token history for a user
    * @param userId - The user ID to get history for
-   * @param tenantId - Optional tenant ID. If not provided, will get from current user.
+   * @param tenant - The tenant the user belongs to
    */
-  static async getResetHistory(userId: string, tenantId?: string): Promise<PasswordResetToken[]> {
+  static async getResetHistory(userId: string, tenant: string): Promise<PasswordResetToken[]> {
     try {
-      let tenant = tenantId;
-      if (!tenant) {
-        const currentUser = await getCurrentUser();
-        tenant = currentUser?.tenant;
-      }
       if (!tenant) {
         console.error('Tenant context is required for fetching reset history');
         return [];

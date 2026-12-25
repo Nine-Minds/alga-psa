@@ -234,7 +234,7 @@ const everyTenant: EligibilityResolver = async () => true;
 const CAPABILITY_SEEDS = {
   'co-managed': {},
   'co-managed-seat': {},
-  'ticket-conversations': { featureFlag: 'release-v2-0-feature', eligibility: everyTenant },
+  'ticket-conversations': { featureFlag: 'ticket-conversations', eligibility: everyTenant },
 } as const satisfies Record<CapabilityKey, Omit<CapabilityGateDefinition, 'capability'>>;
 
 function registry(): CapabilityRegistry {

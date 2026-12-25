@@ -23,6 +23,7 @@ import {
   submitTaskForm
 } from "@alga-psa/user-activities/actions";
 import { markAsReadAction } from "@alga-psa/notifications/actions";
+import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ActivityActionMenuProps {
@@ -112,8 +113,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
         onActionComplete();
       }
     } catch (error) {
-      console.error(`Error handling action ${actionId}:`, error);
-      // Here you could show an error notification
+      handleError(error, t('drawer.adHoc.toggleDoneError', { defaultValue: 'Failed to update item.' }));
     }
   };
 

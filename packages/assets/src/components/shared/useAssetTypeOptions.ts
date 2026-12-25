@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { AssetTypeRegistryEntry } from '@alga-psa/types';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { fallbackAssetTypeLabel } from '../../lib/assetTypeDisplay';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { isBuiltinAssetTypeSlug } from '../../lib/assetTypeAttributes';
+import { fallbackAssetTypeLabel, resolveAssetTypeLabel } from '../../lib/assetTypeDisplay';
 import { getAssetTypes } from '../../actions/assetTypeRegistryActions';
 import {
   getErrorMessage,
@@ -25,14 +27,21 @@ export function builtinAssetTypeLabel(t: TranslateFn, slug: string): string {
   return t(`quickAddAsset.assetTypes.${slug}`, { defaultValue: fallbackAssetTypeLabel(slug) });
 }
 
+/** Built-in types read from the translations, custom types by their registry name. */
+export function assetTypeLabel(
+  t: TranslateFn,
+  slug: string,
+  entries: readonly AssetTypeRegistryEntry[] | null | undefined
+): string {
+  return isBuiltinAssetTypeSlug(slug) ? builtinAssetTypeLabel(t, slug) : resolveAssetTypeLabel(entries, slug);
+}
+
 /** F308: fetches the tenant asset-type registry once per mount (when enabled). */
 export function useAssetTypeRegistry(enabled = true): AssetTypeRegistryEntry[] | null {
   const [entries, setEntries] = useState<AssetTypeRegistryEntry[] | null>(null);
-  const requestedRef = useRef(false);
 
   useEffect(() => {
-    if (!enabled || requestedRef.current) return;
-    requestedRef.current = true;
+    if (!enabled || entries) return;
     let mounted = true;
     getAssetTypes()
       .then((types) => {
@@ -51,9 +60,18 @@ export function useAssetTypeRegistry(enabled = true): AssetTypeRegistryEntry[] |
     return () => {
       mounted = false;
     };
-  }, [enabled]);
+  }, [enabled, entries]);
 
   return entries;
+}
+
+/** Labels the given types; the registry is only read when one of them is custom. */
+export function useAssetTypeLabel(
+  slugs: ReadonlyArray<string | null | undefined>
+): (slug: string | null | undefined) => string {
+  const { t } = useTranslation('msp/assets');
+  const entries = useAssetTypeRegistry(slugs.some((slug) => !!slug && !isBuiltinAssetTypeSlug(slug)));
+  return useCallback((slug) => (slug ? assetTypeLabel(t, slug, entries) : ''), [entries, t]);
 }
 
 /**

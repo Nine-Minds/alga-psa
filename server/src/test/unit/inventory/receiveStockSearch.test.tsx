@@ -19,7 +19,8 @@ vi.mock('@alga-psa/inventory/actions', () => ({
 }));
 vi.mock('@alga-psa/inventory/components/ImportOpeningBalances', () => ({ ImportOpeningBalances: () => null }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const t = (key: string, fallback?: string) => fallback ?? key;
+const t = (key: string, fallback?: string | { defaultValue?: string }) =>
+  (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? key;
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t }) }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageCreateShortcut: () => {},

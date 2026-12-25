@@ -253,7 +253,7 @@ export function GmailProviderForm({
         providerId,
       });
       if (!oauthResult.success) {
-        throw new Error('error' in oauthResult ? oauthResult.error : 'Failed to initiate OAuth');
+        throw new Error('error' in oauthResult ? oauthResult.error : t('gmailForm.oauth.initiateFailed', { defaultValue: 'Failed to initiate OAuth' }));
       }
       const { authUrl } = oauthResult;
 

@@ -318,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Approval reversed by manager",
-      "error": "Failed to reverse approval: {{error}}"
+      "error": "Failed to reverse approval: {{error}}",
+      "unknownError": "Unknown error",
+      "confirmNamed": "Are you sure you want to reverse the approval of this time sheet for {{name}}?",
+      "confirm": "Are you sure you want to reverse the approval of this time sheet?"
     },
     "bulk": {
       "actionBar": {
@@ -600,5 +603,16 @@
     "reflectionLabel": "Time sheet management",
     "delegationDisabledPrefix": "Delegated time entry is currently disabled. Enable the",
     "delegationDisabledSuffix": "feature flag to edit other users' time sheets."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Failed to save time entry. Please try again.",
+    "deleteFailed": "Failed to delete time entry. Please try again.",
+    "addTitle": "Add new time entry for {{name}}",
+    "editTitle": "Edit time entry for {{name}}",
+    "viewTitle": "View time entry for {{name}}",
+    "deleteConfirm": "Are you sure you want to delete this time entry?",
+    "discardTitle": "Discard changes",
+    "discardConfirm": "You have unsaved changes. Are you sure you want to discard them?",
+    "discard": "Discard"
   }
 }

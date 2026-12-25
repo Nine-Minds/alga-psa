@@ -277,7 +277,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         setError(t('contactDetailsEdit.validation.emailRequired', { defaultValue: 'Email address is required' }));
         return;
       }
-      const currentEmailErrors = validateContactEmailAddresses(contact);
+      const currentEmailErrors = validateContactEmailAddresses(contact, t);
       setEmailValidationErrors(currentEmailErrors);
       if (currentEmailErrors.length > 0) {
         setError(currentEmailErrors[0]);

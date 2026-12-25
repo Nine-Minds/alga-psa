@@ -257,8 +257,6 @@
     "moveTaskFailed": "Failed to move task. Please try again.",
     "loading": "Loading...",
     "loadingListView": "Loading list view...",
-    "importSuccess": "Imported {{phases}} phases and {{tasks}} tasks",
-    "importFailed": "Import failed: {{error}}",
     "completionSummary": "{{completed}} / {{total}} done",
     "selectedPhaseCompletionHelp": "Shows the percentage of completed tasks for the selected phase \"{{phaseName}}\" only",
     "showStickyStatusNames": "Show sticky status names",
@@ -315,7 +313,28 @@
     "timeline": "Timeline",
     "loadingTimeline": "Loading timeline...",
     "bulkTagsSuccess_few": "Tags added to {{count}} tasks",
-    "bulkTagsSuccess_many": "Tags added to {{count}} tasks"
+    "bulkTagsSuccess_many": "Tags added to {{count}} tasks",
+    "tasksLoadFailed": "Failed to load project tasks",
+    "checklistLabel": "Checklist:",
+    "phasesLoadFailed": "Failed to load project phases",
+    "taskMoveFailed": "Failed to move task",
+    "initialDataLoadFailed": "Failed to load initial data",
+    "phaseTasksLoadFailed": "Failed to load tasks for the selected phase",
+    "taskLoadFailed": "Failed to load task",
+    "tasksMoveFailed": "Failed to move tasks",
+    "phaseReorderFailed": "Failed to reorder phase",
+    "taskAddFailed": "Error adding new task. Please try again.",
+    "taskUpdateFailed": "Failed to update task",
+    "taskAssigneeUpdateFailed": "Failed to update task assignee. Please try again.",
+    "taskUpdateFailedRetry": "Failed to update task. Please try again.",
+    "dependencyAddFailed": "Failed to add dependency. Please try again.",
+    "dependencyRemoveFailed": "Failed to remove dependency. Please try again.",
+    "phaseUpdateFailed": "Failed to update phase. Please try again.",
+    "phaseDeleteFailed": "Failed to delete phase. Please try again.",
+    "tasksReorderFailed": "Failed to reorder tasks",
+    "taskDuplicateLoadFailed": "Failed to load task details for duplication.",
+    "taskDuplicateFailed": "Failed to duplicate task.",
+    "taskDeleteFailed": "Failed to delete task."
   },
   "taskForm": {
     "addTitle": "Add new task",
@@ -733,18 +752,10 @@
     "largeImportConfirm": "Confirm large import ({{tasks}} tasks)",
     "largeImportHelp": "You are importing {{tasks}} tasks. Processing may take a moment.",
     "primaryAgent": "Primary agent",
-    "processing": "Importing phases and tasks...",
-    "importingButton": "Importing...",
-    "completeTitle": "Import complete",
-    "completeWithIssuesTitle": "Import completed with issues",
-    "createdSummary": "Created {{phases}} phases and {{tasks}} tasks",
-    "successSummary": "Successfully created {{phases}} phases and {{tasks}} tasks",
-    "errorsLabel": "Errors:",
     "emptyCsvError": "CSV file is empty or has no data rows",
     "readCsvError": "Error reading CSV file",
     "requiredFieldNotMapped": "Required field \"{{fieldLabel}}\" is not mapped",
     "processCsvError": "Error processing CSV data",
-    "importDataError": "Error importing data",
     "table": {
       "status": "Status",
       "row": "Row",
@@ -786,7 +797,38 @@
     "statusFallbackTooltip": "Using the default fallback status for this phase.",
     "inPhaseBadge": "in {{phase}}",
     "taskCountLabel_few": "({{count}} tasks)",
-    "taskCountLabel_many": "({{count}} tasks)"
+    "taskCountLabel_many": "({{count}} tasks)",
+    "rowTooLarge": "This row is too long to import. Shorten its description.",
+    "tooManyNewPhases": "This file would create {{phases}} new phases. One import can create at most {{max}}. Check the column mapping, or split the file.",
+    "tooManyNewStatuses": "This file would create {{statuses}} new statuses. One import can create at most {{max}}. Map some of them to existing statuses.",
+    "otherProjectRunning": "This import adds tasks to another project. You can start one here when it has ended.",
+    "otherProjectEnded": "This import added tasks to another project.",
+    "openOtherProject": "Open that project",
+    "assigneesNotified": "Assignees are notified as their tasks are created",
+    "assigneesNotNotified": "Assignees were not notified",
+    "notifyAssignees": "Notify assignees about their new tasks",
+    "notifyAssigneesOnHelp": "People who will get an email and a notification for each of their tasks: {{people}}. Tasks: {{tasks}}.",
+    "notifyAssigneesOffHelp": "No emails or notifications are sent. Automations and webhooks for task assignment do not run.",
+    "repeatedFile": {
+      "title": "This looks like the file you imported last",
+      "help": "It has the same name and the same number of tasks. I understand that every task will be created again."
+    },
+    "rows": {
+      "nameMissing": "Task name is required",
+      "noStatuses": "The project has no task statuses. Add one to the project first.",
+      "statusNotInPhase": "The selected status does not belong to the phase {{phase}}.",
+      "agentsNotAdded": "Additional agents who could not be added to the task: {{agents}}",
+      "imageNotPermitted": "You cannot use an image in this description. The row was not imported.",
+      "imageUnavailable": "An image in this description is no longer available. The row was not imported.",
+      "assigneeInvalid": "The assignee cannot be given this task. Choose an active internal user.",
+      "conflict": "The row conflicts with an existing task, phase, or status. Import it again.",
+      "referenceMissing": "A phase, status, priority, service, or user this row uses no longer exists. Import the file again.",
+      "missingValueNamed": "Missing required value: {{field}}.",
+      "invalidValue": "One of the values in this row is invalid.",
+      "created": "Task created",
+      "nameNotConfirmed": "\"{{name}}\" does not exist, and creating it was not confirmed"
+    },
+    "unnamedStatus": "Unnamed"
   },
   "dialogs": {
     "moveTask": {
@@ -1027,7 +1069,17 @@
       "rename_impact_following": "Follows this rename immediately: {{columns}} column(s) in {{projects}}.",
       "rename_impact_keeping": "Keeps the name \"{{name}}\": {{columns}} column(s) in {{projects}}. These columns are not linked to this status in your task status library, so those projects keep reporting the old name until you rename the column there.",
       "rename_impact_more": "and {{remaining}} more",
-      "rename_impact_none": "This status is not used as a column in any project yet."
+      "rename_impact_none": "This status is not used as a column in any project yet.",
+      "unnamed": "Unnamed status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Progress",
+        "Tasks": "Tasks",
+        "Time": "Time",
+        "Markers": "Markers",
+        "Alerts": "Alerts",
+        "Actions": "Actions"
+      }
     }
   },
   "templates": {
@@ -1059,7 +1111,12 @@
       "replace_failed": "Failed to replace status column",
       "repair_status_columns": "Repair status columns",
       "unresolved_apply_guard": "Status columns need repair ({{count}})",
-      "pending_row_hint": "Fill in the empty status column before adding another one."
+      "pending_row_hint": "Fill in the empty status column before adding another one.",
+      "add_failed": "Failed to add status column",
+      "remove_failed": "Failed to remove status column",
+      "reorder_failed": "Failed to reorder status columns",
+      "copy_failed": "Failed to copy template defaults",
+      "revert_failed": "Failed to revert phase statuses"
     },
     "list": {
       "title": "Project templates",
@@ -1286,7 +1343,8 @@
       "additionalAgentsLabel": "Additional agents",
       "additionalAgentsHelp": "Additional team members to assign to this task",
       "assignedWhenApplied": "This user will be assigned when the template is applied",
-      "dependenciesLabel": "Dependencies"
+      "dependenciesLabel": "Dependencies",
+      "newDependency": "New"
     },
     "wizard": {
       "next": "Next",
@@ -1385,7 +1443,9 @@
         "estimatedHours": "Est. Hours",
         "taskDetailsByPhase": "Task details by phase",
         "readyToCreate": "Ready to create",
-        "readyDescription": "Once you create this template, you'll be able to use it to quickly start new projects with this structure. Click \"{{action}}\" to finish."
+        "readyDescription": "Once you create this template, you'll be able to use it to quickly start new projects with this structure. Click \"{{action}}\" to finish.",
+        "itemCount_one": "{{count}} item",
+        "itemCount_other": "{{count}} items"
       },
       "clientPortal": {
         "title": "Client portal visibility",
@@ -1452,7 +1512,8 @@
     "onHold": "On hold",
     "cancelled": "Cancelled",
     "active": "Active",
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "planning": "Planning"
   },
   "messages": {
     "noProjects": "No projects found",
@@ -1502,7 +1563,13 @@
     "loading": "Loading...",
     "empty": "No comments yet. Be the first to comment!",
     "loadError": "Failed to load comments.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "audiences": {
+      "requester": "Requester and IT",
+      "shared_it": "Shared with IT teams",
+      "organization_private": "Our organization only"
+    },
+    "deletedPlaceholder": "[deleted]"
   },
   "taskStatusSelect": {
     "ariaLabel": "Task status",
@@ -1596,7 +1663,8 @@
     "nameRequired": "Status name is required",
     "duplicateName": "A status with this name already exists",
     "createdSuccess": "Status \"{{name}}\" created successfully",
-    "createFailed": "Failed to create status"
+    "createFailed": "Failed to create status",
+    "clickToChangeColor": "Click to change color"
   },
   "dependencies": {
     "dependsOn": "Depends on",
@@ -2051,7 +2119,10 @@
     "notConfigured": "Smart search is not configured on this server",
     "failedCount": "{{count}} projects could not be scored",
     "unscored": "Could not be scored",
-    "addOnRequired": "Smart search requires the AI Assistant add-on"
+    "addOnRequired": "Smart search requires the AI Assistant add-on",
+    "failed": "Smart search failed",
+    "endedEarly": "The search ended before everything was scored",
+    "interrupted": "The connection closed before the search finished"
   },
   "dependencyGuard": {
     "blockedTitle": "This task is blocked",
@@ -2259,5 +2330,11 @@
         "inventoryStock": "You need inventory access to see stock levels."
       }
     }
-  }
+  },
+  "allOpenProjects": "All open projects",
+  "allClosedProjects": "All closed projects",
+  "taskList": {
+    "clickToEdit": "Click to edit"
+  },
+  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"
 }

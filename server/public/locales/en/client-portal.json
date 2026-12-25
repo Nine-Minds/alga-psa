@@ -52,7 +52,9 @@
       "apps": "Apps"
     },
     "licenses": "Licenses",
-    "reports": "Reports"
+    "reports": "Reports",
+    "userMenu": "User menu",
+    "userFallbackName": "User"
   },
   "sidebar": {
     "goToDashboard": "Go to dashboard",
@@ -170,7 +172,8 @@
     "detailsTitle": "Asset details",
     "createTicket": "Create ticket",
     "createTicketForDevice": "Create a ticket for this device",
-    "rowActionsLabel": "Row actions"
+    "rowActionsLabel": "Row actions",
+    "loadFailed": "Failed to load devices"
   },
   "checkouts": {
     "pageTitle": "Checkouts",
@@ -541,7 +544,10 @@
       "resetExpiration": "1 hour",
       "verificationExpiration": "24 hours",
       "superadminRole": "Superadmin role"
-    }
+    },
+    "clientLogoAlt": "Client logo",
+    "logoAlt": "Logo",
+    "errorTitle": "Error"
   },
   "account": {
     "title": "Account",
@@ -736,7 +742,8 @@
           "dueDateSummary": "On due date ({{days}}d notice)",
           "finalization": "Upon finalization",
           "finalizationSummary": "On finalization ({{days}}d notice)"
-        }
+        },
+        "loadError": "Unable to load AlgaPay payment settings."
       }
     }
   },
@@ -854,7 +861,9 @@
       "userNotFound": "User not found",
       "loadError": "Failed to load profile",
       "loading": "Loading profile...",
-      "avatarDescription": "This avatar is shown to MSP staff when they view your contact information."
+      "avatarDescription": "This avatar is shown to MSP staff when they view your contact information.",
+      "scimManagedInactive": "This user is inactive in the connected directory. Reactivate them upstream or unlink SCIM management first.",
+      "permissionDenied": "You do not have permission to update this profile"
     },
     "imageUpload": {
       "uploadAvatar": "Upload avatar",
@@ -892,7 +901,10 @@
       "recropError": "Failed to update the mark.",
       "fileNameLabel": "Stored file",
       "changeLogo": "Change logo",
-      "changeAvatar": "Change avatar"
+      "changeAvatar": "Change avatar",
+      "logoLinked": "Logo linked successfully",
+      "avatarLinked": "Avatar linked successfully",
+      "linkError": "Failed to link document"
     },
     "validation": {
       "clientNameRequired": "Client name is required",
@@ -973,6 +985,7 @@
       "reportsToCycle": "This would create a circular reporting chain",
       "createError": "Failed to create user",
       "deleteError": "Failed to delete user",
+      "updateFailed": "Failed to update user",
       "reportsTo": "Reports to",
       "noManager": "No manager",
       "reportsToHelp": "A manager can see the tickets, devices and projects of the people who report to them, when their contact group is limited to their own records.",
@@ -1162,7 +1175,8 @@
     },
     "card": {
       "unread": "Unread",
-      "noMessage": "No message"
+      "noMessage": "No message",
+      "priority": "Priority: {{priority}}"
     },
     "unreadCount_few": "{{count}} unread notifications",
     "unreadCount_many": "{{count}} unread notifications",
@@ -1416,6 +1430,36 @@
     "roles": {
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "unauthorized": "Unauthorized",
+      "billingPermissionDenied": "Unauthorized to access billing data",
+      "invalidInput": "Invalid request.",
+      "invalidPolicy": "Invalid auto-pay policy settings.",
+      "profileAccessDenied": "You do not have access to that billing profile.",
+      "unavailable": "AlgaPay is currently unavailable for this account.",
+      "remote": "We could not complete your AlgaPay request. Please try again.",
+      "failed": "We could not complete your payment request. Please try again.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "profileNotFound": "Billing profile not found.",
+      "directMandateActive": "This billing profile uses a direct auto-pay mandate. Keep using existing direct payment controls.",
+      "directMandateInUse": "This billing profile uses a direct auto-pay mandate.",
+      "connectionNotReadyForPayer": "AlgaPay connection is not ready for payer self-service.",
+      "noPaymentMethods": "No online payment methods are enabled on this AlgaPay connection.",
+      "autopayNotEnabled": "AlgaPay auto-pay is not enabled for this merchant connection.",
+      "invalidSessionUrl": "AlgaPay returned an invalid hosted payer session URL.",
+      "connectionNotReady": "AlgaPay connection is not ready.",
+      "authorizationMissing": "No AlgaPay authorization exists for this billing profile.",
+      "invoiceNotFound": "Invoice not found.",
+      "invoiceProfileNotFound": "Billing profile not found for invoice.",
+      "invoiceProfileAccessDenied": "You do not have access to the billing profile for this invoice.",
+      "invoiceNotApprovable": "Invoice is not eligible for automatic payment approval.",
+      "invoiceNoBalance": "Invoice has no positive collectible balance.",
+      "invoiceNotDelegated": "Invoice is not actively delegated to AlgaPay.",
+      "invoiceAuthorizationRequired": "An active AlgaPay auto-pay authorization is required to approve this invoice.",
+      "invoiceCurrencyMismatch": "Invoice currency does not match the auto-pay authorization currency.",
+      "capNotApplicable": "This invoice does not exceed the billing profile auto-pay approval cap."
     }
   },
   "reports": {
