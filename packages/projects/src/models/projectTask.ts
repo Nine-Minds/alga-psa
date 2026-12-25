@@ -11,7 +11,7 @@ import type {
 import { tenantDb } from '@alga-psa/db';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { billableTicketProjectsQuery } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
-import ProjectModel from './project';
+import { generateNextWbsCode, getPhaseById } from './projectStructure';
 
 function tenantScopedTable<Row extends object = Record<string, any>>(
   conn: Knex | Knex.Transaction,
@@ -32,13 +32,13 @@ const ProjectTaskModel = {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
-      const phase = await ProjectModel.getPhaseById(knexOrTrx, tenant, phaseId);
+      const phase = await getPhaseById(knexOrTrx, tenant, phaseId);
 
       if (!phase) {
         throw new Error('Phase not found');
       }
   
-      const newWbsCode = await ProjectModel.generateNextWbsCode(knexOrTrx, tenant, phase.wbs_code);
+      const newWbsCode = await generateNextWbsCode(knexOrTrx, tenant, phase.wbs_code);
   
       // If no order_key provided, generate one at the end
       let orderKey = taskData.order_key;
@@ -211,7 +211,7 @@ const ProjectTaskModel = {
 
       // Generate new WBS code for the task in its current phase
       const parentWbs = task.wbs_code.split('.').slice(0, -1).join('.');
-      const newWbsCode = await ProjectModel.generateNextWbsCode(knexOrTrx, tenant, parentWbs);
+      const newWbsCode = await generateNextWbsCode(knexOrTrx, tenant, parentWbs);
 
       const [updatedTask] = await tenantScopedTable<IProjectTask>(knexOrTrx, 'project_tasks', tenant)
         .where('task_id', taskId)
