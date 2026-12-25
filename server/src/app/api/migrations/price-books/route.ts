@@ -142,7 +142,7 @@ export async function POST(request: Request) {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));
       if (bytes !== declaredSize) throw new Error('AMP_UPLOAD_SIZE_MISMATCH');
       const csvModule = await import('@alga-psa/migration-connectors/csv');
-      const { convertPriceBookSpreadsheet, inferPriceBookMapping, streamSpreadsheet } = csvModule;
+      const { convertPriceBookSpreadsheet, decimalCommaMatters, inferPriceBookMapping, streamSpreadsheet } = csvModule;
       // A confirmed mapping (the operator's corrections) replaces the inferred one; inference is only the default.
       const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceSubscriptionsEnabled, format });
       if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
@@ -153,7 +153,12 @@ export async function POST(request: Request) {
       // The job currency (the upload form's picker) outranks the tenant default for blank currency cells.
       const defaultCurrency = (jobCurrency || (await resolveConfiguredTenantCurrency(knex, user.tenant))) ?? undefined;
       const rawSourceDigest = sourceDigest.digest('hex');
-      const { format: readAs } = await streamSpreadsheet(inputPath, format);
+      const sheet = await streamSpreadsheet(inputPath, format);
+      const identityFormat = {
+        chosenFormat: format,
+        readAs: sheet.format,
+        decimalCommaMatters: sheet.format?.decimalMark === 'comma' && await decimalCommaMatters(sheet, mapping),
+      };
 
       const marketplaceExtraction =
         marketplaceSubscriptionsEnabled && typeof csvModule.extractMarketplaceRowsFromSpreadsheet === 'function'
@@ -193,8 +198,7 @@ export async function POST(request: Request) {
           priceBookId: created.priceBook.price_book_id,
           mapping,
           resolvedImportCurrency: defaultCurrency ?? null,
-          chosenFormat: format,
-          readAs,
+          ...identityFormat,
         });
         const priorJob = await tenantDb(trx, user.tenant).table('migration_jobs')
           .where({ price_book_import_identity_sha256: idDigest })

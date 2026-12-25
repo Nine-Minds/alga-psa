@@ -4,6 +4,8 @@ import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
   AMP_ENTITY_REFERENCES,
   AMP_LIMITS,
   AMP_PRICE_ERROR_EXTENSION_KEY,
@@ -107,7 +109,9 @@ export const FULL_NAME_COLUMN = 'full_name';
 export const CLIENT_NAME_COLUMN = 'client_name';
 const SPECIAL_MAPPING_TARGETS: ReadonlySet<string> = new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]);
 /** Price book producers carry an unreadable price's text and reason into `extension_json` (catalog_prices only). */
-const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY]);
+const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([
+  AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY, AMP_COST_TEXT_EXTENSION_KEY, AMP_COST_ERROR_EXTENSION_KEY,
+]);
 
 /** Money column -> the currency column that supplies its minor-unit exponent. */
 export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {

@@ -6,7 +6,8 @@ import { priceBookImportIdentity } from '@/lib/migrations/priceBookImportIdentit
 const source = {
   sourceDigest: 'digest', priceBookId: 'book', mapping: { SKU: 'sku', Price: 'price' }, resolvedImportCurrency: 'EUR',
 };
-const identity = (readAs?: CsvFormat, chosenFormat?: Partial<CsvFormat>) => priceBookImportIdentity({ ...source, readAs, chosenFormat });
+const identity = (readAs?: CsvFormat, chosenFormat?: Partial<CsvFormat>, decimalCommaMatters = readAs?.decimalMark === 'comma') =>
+  priceBookImportIdentity({ ...source, readAs, chosenFormat, decimalCommaMatters });
 /** What the upload route stored before it knew file formats. */
 const earlier = createHash('sha256').update(JSON.stringify({
   sourceDigest: 'digest', priceBookId: 'book', mapping: [['Price', 'price'], ['SKU', 'sku']], resolvedImportCurrency: 'EUR',
@@ -29,9 +30,15 @@ describe('the identity of a price book upload', () => {
     expect(identity(readAs)).toBe(identity({ ...readAs }));
   });
 
+  const semicolons: CsvFormat = { encoding: 'utf-8', delimiter: ';', decimalMark: 'comma' };
+
+  it('finds the job of a semicolon file whose prices, such as 12.50, were always read correctly', () => {
+    expect(identity(semicolons, undefined, false)).toBe(earlier);
+  });
+
   it('follows a correction by the user, and is the same for one that changes nothing', () => {
-    const detected: CsvFormat = { encoding: 'utf-8', delimiter: ';', decimalMark: 'comma' };
-    expect(identity({ ...detected, decimalMark: 'point' }, { decimalMark: 'point' })).not.toBe(identity(detected));
-    expect(identity(detected, { decimalMark: 'comma' })).toBe(identity(detected));
+    expect(identity({ ...semicolons, decimalMark: 'point' }, { decimalMark: 'point' })).not.toBe(identity(semicolons));
+    expect(identity(semicolons, { decimalMark: 'comma' })).toBe(identity(semicolons));
+    expect(identity({ ...semicolons, delimiter: '\t', decimalMark: 'point' }, { delimiter: '\t' })).not.toBe(earlier);
   });
 });

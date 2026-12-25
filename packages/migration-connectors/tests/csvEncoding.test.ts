@@ -6,6 +6,7 @@ import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import {
   convertPriceBookSpreadsheet,
   convertSpreadsheets,
+  decimalCommaMatters,
   extractMarketplaceRowsFromSpreadsheet,
   inferPriceBookMapping,
   inferSpreadsheetMapping,
@@ -107,6 +108,9 @@ describe('numbers and dates of other regions', () => {
     expect(normalizeDateOnly('31.02.2026')).toBeUndefined();
     expect(normalizeTimestamp('24.12.2026 09:30')).toBe('2026-12-24T09:30:00Z');
     expect(normalizeTimestamp('24.12.2026')).toBe('2026-12-24T00:00:00Z');
+    expect(normalizeTimestamp('03.04.2026 2:30 PM')).toBe('2026-04-03T14:30:00Z');
+    expect(normalizeTimestamp('03.04.2026 14:30:00.250+02:00')).toBe('2026-04-03T12:30:00.250Z');
+    expect(normalizeTimestamp('03.04.2026 noon')).toBeUndefined();
   });
 });
 
@@ -194,5 +198,46 @@ describe('packages from such files', () => {
     expect(rows.map(({ wholesaleCost, wholesaleCostError, sellPrices }) => [wholesaleCost, wholesaleCostError, sellPrices[0].amountText])).toEqual([
       ['1299.500000', null, '12.5'], [null, 'ambiguous', '12'],
     ]);
+  });
+
+  it('says on the row which cost a new item goes without', async () => {
+    const path = await saved('SKU;Name;Cost;Price EUR;Price USD\nA-1;Router;1.234;1500,00;1600\nA-2;Kabel;12 €;5;6\nA-3;Seil;1,50;5;6\nA-4;Haken;0.999;;\n');
+    const { outputPath } = await convertPriceBookSpreadsheet({
+      outputPath: join(dir, 'book-costs.amp'), namespace: 't', sourceSystem: 't', path, defaultCurrency: 'EUR',
+      mapping: { SKU: 'sku', Name: 'name', Cost: 'cost', 'Price EUR': 'price:EUR', 'Price USD': 'price:USD' },
+    }, dir);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect([...reader.rows('products')].map((row: any) => row.cost_minor)).toEqual([null, null, 150, null]);
+      expect([...reader.rows('catalog_prices')].map((row: any) => [row.source_record_id, JSON.parse(row.extension_json ?? '{}')])).toEqual([
+        ['row-2-EUR', { __cost_text: '1.234', __cost_error: 'ambiguous' }], ['row-2-USD', {}],
+        ['row-3-EUR', { __cost_text: '12 €', __cost_error: 'invalid' }], ['row-3-USD', {}],
+        ['row-4-EUR', {}], ['row-4-USD', {}],
+        ['row-5-NO_PRICE', { __price_error: 'price_missing', __cost_text: '0.999', __cost_error: 'precision' }],
+      ]);
+    } finally { reader.close(); }
+  });
+
+  it('says why a suggested retail price is left out, and counts the rows with data for the offer', async () => {
+    const mapping = { Name: 'name', MSRP: 'suggested_retail' };
+    const read = async (content: string) => (await extractMarketplaceRowsFromSpreadsheet(await saved(content), mapping, { defaultCurrency: 'EUR' })).rows
+      .map(({ sourceRow, dataRow, suggestedRetail, suggestedRetailError }) => [sourceRow, dataRow, suggestedRetail, suggestedRetailError]);
+    expect(await read('Name;MSRP\nSeat;1.234\n\nDesk;12,50\nLamp;\n')).toEqual([
+      [2, 1, null, 'ambiguous'], [4, 2, '12.500000', null], [5, 3, null, null],
+    ]);
+    expect(await read('Name,MSRP\nSeat,"12,50"\n')).toEqual([[2, 1, null, 'invalid']]);
+  });
+
+  it.each([
+    ['12.50', false], ['€ 12.50', false], ['1200', false], ['0.125', false], ['', false], ['on request', false],
+    ['12,50', true], ['1.234', true], ['1.234.567', true], ['$1.234', true], ['1,234.50', true],
+  ])('knows whether %j says something else with a decimal comma', async (price, matters) => {
+    const sheet = await streamSpreadsheet(await saved(`SKU;Price;Note\nA-1;5;1,5\nA-2;${price};1.234\n`));
+    expect(await decimalCommaMatters(sheet, { SKU: 'sku', Price: 'price' })).toBe(matters);
+  });
+
+  it('knows that a cost date with points used to be refused', async () => {
+    const sheet = await streamSpreadsheet(await saved('SKU;Wholesale;From\nA-1;5;24.12.2026\n'));
+    expect(await decimalCommaMatters(sheet, { SKU: 'sku', Wholesale: 'wholesale_cost', From: 'cost_effective_date' })).toBe(true);
   });
 });

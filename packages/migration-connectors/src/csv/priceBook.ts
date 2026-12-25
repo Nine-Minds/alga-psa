@@ -1,5 +1,10 @@
-import { readCsvDecimal, type CsvDecimalMark } from '@alga-psa/core/csvValues';
-import { AMP_PRICE_ERROR_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
+import { readCsvDecimal, readDayFirstDate, type CsvDecimalMark } from '@alga-psa/core/csvValues';
+import {
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
+  AMP_PRICE_ERROR_EXTENSION_KEY,
+  AMP_PRICE_TEXT_EXTENSION_KEY,
+} from '@alga-psa/migration-spec';
 import type { CsvConversionDiagnostic, EntityRowsInput, StreamingEntityRowsInput } from './engine';
 import {
   describePriceBookMonetaryDestinations,
@@ -47,6 +52,8 @@ export interface MarketplaceSpreadsheetSellPriceCell {
 
 export interface MarketplaceSpreadsheetRow {
   sourceRow: number;
+  /** Counts the rows with data, from 1. An offer without a usable code or name is known by it, so it must not change. */
+  dataRow: number;
   itemRef: string | null;
   sku: string | null;
   name: string | null;
@@ -65,6 +72,7 @@ export interface MarketplaceSpreadsheetRow {
   wholesaleCurrencyError: string | null;
   suggestedRetail: string | null;
   suggestedRetailRaw: string | null;
+  suggestedRetailError: string | null;
   suggestedRetailCurrency: string | null;
   sellPrices: MarketplaceSpreadsheetSellPriceCell[];
 }
@@ -189,17 +197,25 @@ export function expandPriceBookSheet(
     const kind: ItemKind = explicitKind ?? (sku ? 'product' : 'service');
     const sourceId = `row-${n}`;
     const itemRecordCreated = !itemRef && Boolean(name);
+    let refusedCost: { text: string; reason: string } | undefined;
 
     if (itemRecordCreated) {
       if (kind === 'product') {
+        const cost = cell('cost');
+        const costCurrencyText = cell('cost_currency');
+        const costCurrency = costCurrencyText ? normalizeCurrencyCode(costCurrencyText) : defaultCurrency;
+        if (cost && costCurrency) {
+          const parsed = parseMoneyToMinorUnits(cost, costCurrency, options.decimalMark);
+          if ('reason' in parsed) refusedCost = { text: cost, reason: parsed.reason };
+        }
         pushRow(products, {
           [SOURCE_ID]: sourceId,
           name,
           sku,
           category_name: cell('category'),
           unit_of_measure: cell('unit_of_measure'),
-          cost_minor: cell('cost'),
-          cost_currency: cell('cost_currency'),
+          cost_minor: cost,
+          cost_currency: costCurrencyText,
           description: cell('description'),
           is_active: cell('is_active'),
         }, n);
@@ -301,7 +317,7 @@ export function expandPriceBookSheet(
       warn(n, 'CSV_MISSING_REQUIRED', 'the row has no price and creates no item; it was skipped.');
     }
 
-    for (const priceCell of cells) {
+    for (const [index, priceCell] of cells.entries()) {
       let error = priceCell.error;
       let amount: string | undefined;
       if (priceCell.currency) {
@@ -327,6 +343,9 @@ export function expandPriceBookSheet(
         rate_minor: amount,
         [AMP_PRICE_TEXT_EXTENSION_KEY]: error ? priceCell.text : undefined,
         [AMP_PRICE_ERROR_EXTENSION_KEY]: error,
+        // The preview shows price rows, so the first one of the item carries what is wrong with its cost.
+        [AMP_COST_TEXT_EXTENSION_KEY]: index === 0 ? refusedCost?.text : undefined,
+        [AMP_COST_ERROR_EXTENSION_KEY]: index === 0 ? refusedCost?.reason : undefined,
       }, n);
     }
   });
@@ -334,6 +353,8 @@ export function expandPriceBookSheet(
   const priceExtensions = {
     [AMP_PRICE_TEXT_EXTENSION_KEY]: AMP_PRICE_TEXT_EXTENSION_KEY,
     [AMP_PRICE_ERROR_EXTENSION_KEY]: AMP_PRICE_ERROR_EXTENSION_KEY,
+    [AMP_COST_TEXT_EXTENSION_KEY]: AMP_COST_TEXT_EXTENSION_KEY,
+    [AMP_COST_ERROR_EXTENSION_KEY]: AMP_COST_ERROR_EXTENSION_KEY,
   };
   return [
     ...toInput('products', label, products, defaultCurrency),
@@ -391,6 +412,29 @@ export async function* streamPriceBookInputs(
   }
 }
 
+const MONEY_TARGETS = new Set(['price', 'cost', 'wholesale_cost', 'suggested_retail']);
+
+/**
+ * Whether a price book with decimal commas says something else than it did when every file was read with a decimal
+ * point. Prices such as 12.50 always came out right.
+ */
+export async function decimalCommaMatters(sheet: StreamingSheet, mapping: Record<string, string>): Promise<boolean> {
+  const targets = Object.entries(mapping);
+  const amounts = targets.filter(([, target]) => MONEY_TARGETS.has(target) || priceColumnCurrency(target) !== null).map(([header]) => header);
+  const dates = targets.filter(([, target]) => target === 'cost_effective_date').map(([header]) => header);
+  const readsOtherwise = (cell: string): boolean => {
+    const text = withoutCurrencySign(cell);
+    const number = readCsvDecimal(text, 'comma');
+    return number.ok ? number.canonical !== text : number.reason === 'ambiguous' || text.includes(',');
+  };
+  for await (const row of sheet.rows) {
+    if (amounts.some((header) => readsOtherwise(row[header] ?? '')) || dates.some((header) => readDayFirstDate(row[header] ?? ''))) return true;
+  }
+  return false;
+}
+
+const withoutCurrencySign = (text: string): string => text.trim().replace(/^(?:[$€£¥]|US\$|CA\$|A\$)\s*/i, '');
+
 const EXACT_DECIMAL_PATTERN = /^([+-]?)(\d+)(?:\.(\d+))?$/;
 
 /**
@@ -404,7 +448,7 @@ function parseExactNonNegativeDecimal6(
 ): { ok: true; decimal: string } | { ok: false; reason: string } {
   const trimmed = raw.trim();
   if (!trimmed) return { ok: false, reason: 'empty' };
-  const number = readCsvDecimal(trimmed.replace(/^(?:[$€£¥]|US\$|CA\$|A\$)\s*/i, ''), decimalMark);
+  const number = readCsvDecimal(withoutCurrencySign(trimmed), decimalMark);
   if (number.ok === false) return number;
   const match = EXACT_DECIMAL_PATTERN.exec(decimalMark === 'point' ? ungroupThousands(number.canonical) : number.canonical);
   if (!match) return { ok: false, reason: 'invalid' };
@@ -493,10 +537,12 @@ export function extractMarketplacePriceBookRows(
     const suggestedRetailRaw = cell('suggested_retail');
     const suggestedRetailCurrencyRaw = cell('suggested_retail_currency') ?? rowCurrencyRaw;
     let suggestedRetail: string | null = null;
+    let suggestedRetailError: string | null = null;
     let suggestedRetailCurrency: string | null = null;
     if (suggestedRetailRaw !== null) {
       const parsed = parseExactNonNegativeDecimal6(suggestedRetailRaw, options.decimalMark);
       if (parsed.ok) suggestedRetail = parsed.decimal;
+      else suggestedRetailError = 'reason' in parsed ? parsed.reason : 'invalid';
       if (suggestedRetailCurrencyRaw) {
         suggestedRetailCurrency = normalizeCurrencyCode(suggestedRetailCurrencyRaw) ?? null;
       } else if (options.defaultCurrency) {
@@ -548,6 +594,7 @@ export function extractMarketplacePriceBookRows(
 
     rows.push({
       sourceRow,
+      dataRow: index + 1,
       itemRef: cell('item_ref'),
       sku: cell('sku'),
       name: cell('name'),
@@ -566,6 +613,7 @@ export function extractMarketplacePriceBookRows(
       wholesaleCurrencyError,
       suggestedRetail,
       suggestedRetailRaw,
+      suggestedRetailError,
       suggestedRetailCurrency,
       sellPrices,
     });

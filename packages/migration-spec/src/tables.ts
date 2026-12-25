@@ -398,6 +398,13 @@ export const AMP_PRICE_TEXT_EXTENSION_KEY = '__price_text';
 export const AMP_PRICE_ERROR_EXTENSION_KEY = '__price_error';
 
 /**
+ * The same for the cost of the item on that row. The item is still created, without a cost, and the price preview names
+ * the cell. `__cost_error` is a reason of an amount, never of a currency.
+ */
+export const AMP_COST_TEXT_EXTENSION_KEY = '__cost_text';
+export const AMP_COST_ERROR_EXTENSION_KEY = '__cost_error';
+
+/**
  * Reserved `extension_json` key holding a contract's billing frequency as the
  * source wrote it. `billing_frequency` then carries the supported cadence, or
  * null when the source cadence has no equivalent.

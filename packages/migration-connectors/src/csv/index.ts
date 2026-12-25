@@ -37,7 +37,7 @@ export type {
   PriceBookMonetaryDestination,
   PriceBookMonetaryDestinationKind,
 } from './mapping';
-export { expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
+export { decimalCommaMatters, expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
 export type {
   PriceBookExpandOptions,
   MarketplaceSpreadsheetExtraction,
