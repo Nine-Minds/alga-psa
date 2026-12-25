@@ -594,15 +594,6 @@ const CHARGE_TAG_META: Record<RecurringChargeTypeKey, {
   },
 };
 
-// Full names for the charge-tag tooltips (terse codes show in the column).
-const CHARGE_TAG_FULL_NAME: Record<RecurringChargeTypeKey, string> = {
-  Fixed: 'Fixed fee',
-  Hourly: 'Time & materials',
-  Usage: 'Usage-based',
-  Bucket: 'Bucket / retainer',
-  PrepaidBlock: 'Prepaid block',
-};
-
 const isRecurringChargeTypeKey = (value: unknown): value is RecurringChargeTypeKey =>
   value === 'Fixed' || value === 'Hourly' || value === 'Usage' || value === 'Bucket' || value === 'PrepaidBlock';
 
@@ -1445,12 +1436,20 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       .map((type) => ({ type, count: counts.get(type) ?? 0 }));
   };
 
+  const chargeTagFullNames: Record<RecurringChargeTypeKey, string> = {
+    Fixed: t('automaticInvoices.chargeTagNames.fixed', { defaultValue: 'Fixed fee' }),
+    Hourly: t('automaticInvoices.chargeTagNames.hourly', { defaultValue: 'Time & materials' }),
+    Usage: t('automaticInvoices.chargeTagNames.usage', { defaultValue: 'Usage-based' }),
+    Bucket: t('automaticInvoices.chargeTagNames.bucket', { defaultValue: 'Bucket / retainer' }),
+    PrepaidBlock: t('automaticInvoices.chargeTagNames.prepaidBlock', { defaultValue: 'Prepaid block' }),
+  };
+
   const renderChargeTag = (type: RecurringChargeTypeKey, count: number) => {
     const meta = CHARGE_TAG_META[type];
     return (
       <span
         key={type}
-        title={CHARGE_TAG_FULL_NAME[type]}
+        title={chargeTagFullNames[type]}
         className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wide ${meta.className}`}
       >
         {t(meta.labelKey, { defaultValue: meta.default })}{count > 1 ? ` ×${count}` : ''}
@@ -1692,7 +1691,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   }) => {
     const period = resolveFailurePeriod(failure);
     const clientName = period?.clientName?.trim();
-    return clientName || failure.billingCycleId || failure.executionIdentityKey || 'Recurring invoice window';
+    return clientName || failure.billingCycleId || failure.executionIdentityKey || t('automaticInvoices.labels.recurringInvoiceWindow', {
+      defaultValue: 'Recurring invoice window',
+    });
   };
 
   const navigateToUsage = (clientId: string | null, status: IUsageServicePeriodStatus) => {
@@ -2256,7 +2257,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           return;
         }
         setErrors({
-          preview: localizeRecurringFailure(t, runResult.failures[0]) || 'Failed to generate invoice from preview',
+          preview: localizeRecurringFailure(t, runResult.failures[0]) || t('automaticInvoices.dialogs.preview.generateError', {
+            defaultValue: 'Failed to generate invoice from preview',
+          }),
         });
         return;
       }
@@ -2273,7 +2276,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       onGenerateSuccess();
     } catch (err) {
       setErrors({
-        preview: err instanceof Error ? err.message : 'Failed to generate invoice from preview',
+        preview: err instanceof Error ? err.message : t('automaticInvoices.dialogs.preview.generateError', {
+          defaultValue: 'Failed to generate invoice from preview',
+        }),
       });
     } finally {
       setIsGeneratingFromPreview(false);
@@ -2737,14 +2742,18 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                               </div>
                               <div className="text-muted-foreground">{gap.detail}</div>
                               <div>
-                                {t('automaticInvoices.materializationGap.labels.servicePeriod', {
-                                  defaultValue: 'Service period',
-                                })}: {gap.servicePeriodStart} to {gap.servicePeriodEnd}
+                                {t('automaticInvoices.materializationGap.servicePeriodRange', {
+                                  start: gap.servicePeriodStart,
+                                  end: gap.servicePeriodEnd,
+                                  defaultValue: 'Service period: {{start}} to {{end}}',
+                                })}
                               </div>
                               <div>
-                                {t('automaticInvoices.materializationGap.labels.invoiceWindow', {
-                                  defaultValue: 'Invoice window',
-                                })}: {gap.invoiceWindowStart} to {gap.invoiceWindowEnd}
+                                {t('automaticInvoices.materializationGap.invoiceWindowRange', {
+                                  start: gap.invoiceWindowStart,
+                                  end: gap.invoiceWindowEnd,
+                                  defaultValue: 'Invoice window: {{start}} to {{end}}',
+                                })}
                               </div>
                               <div className="break-all text-xs text-muted-foreground">
                                 {t('automaticInvoices.materializationGap.labels.scheduleKey', {
@@ -3815,26 +3824,38 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                             <ul className="list-disc pl-5">
                               {evidenceStatuses.map((status) => {
                                 const label = status.status === 'already_invoiced'
-                                  ? `${status.service_name ?? status.service_id}: already recorded and invoiced for ${status.service_period_start} to ${status.service_period_end} — no further usage to report`
+                                  ? t('automaticInvoices.dialogs.preview.usageAlreadyInvoiced', {
+                                    service: status.service_name ?? status.service_id, periodStart: status.service_period_start, periodEnd: status.service_period_end,
+                                    defaultValue: '{{service}}: already recorded and invoiced for {{periodStart}} to {{periodEnd}} — no further usage to report',
+                                  })
                                   : status.status === 'explicit_zero'
-                                    ? `${status.service_name ?? status.service_id}: reported zero for ${status.service_period_start} to ${status.service_period_end}`
+                                    ? t('automaticInvoices.dialogs.preview.usageReportedZero', {
+                                      service: status.service_name ?? status.service_id, periodStart: status.service_period_start, periodEnd: status.service_period_end,
+                                      defaultValue: '{{service}}: reported zero for {{periodStart}} to {{periodEnd}}',
+                                    })
                                     : status.status === 'minimum_raised_zero'
-                                      ? `${status.service_name ?? status.service_id}: reported zero for ${status.service_period_start} to ${status.service_period_end} — the ${status.minimum_usage} minimum applies`
+                                      ? t('automaticInvoices.dialogs.preview.usageMinimumApplies', {
+                                        service: status.service_name ?? status.service_id, periodStart: status.service_period_start, periodEnd: status.service_period_end, minimum: status.minimum_usage,
+                                        defaultValue: '{{service}}: reported zero for {{periodStart}} to {{periodEnd}} — the {{minimum}} minimum applies',
+                                      })
                                       : status.status === 'attribution_excluded'
                                         ? t('automaticInvoices.dialogs.preview.usageAttributionExcluded', {
                                           service: status.service_name ?? status.service_id,
                                           periodStart: status.service_period_start,
                                           periodEnd: status.service_period_end,
-                                          defaultValue: `${status.service_name ?? status.service_id}: usage recorded for ${status.service_period_start} to ${status.service_period_end} is excluded until its contract-line attribution is resolved — resolve the attribution instead of recording more usage`,
+                                          defaultValue: '{{service}}: usage recorded for {{periodStart}} to {{periodEnd}} is excluded until its contract-line attribution is resolved — resolve the attribution instead of recording more usage',
                                         })
                                         : status.status === 'calculation_error'
                                           ? t('automaticInvoices.dialogs.preview.usageCalculationError', {
                                             service: status.service_name ?? status.service_id,
                                             periodStart: status.service_period_start,
                                             periodEnd: status.service_period_end,
-                                            defaultValue: `${status.service_name ?? status.service_id}: recorded usage for ${status.service_period_start} to ${status.service_period_end} could not be priced — fix the service pricing instead of recording more usage`,
+                                            defaultValue: '{{service}}: recorded usage for {{periodStart}} to {{periodEnd}} could not be priced — fix the service pricing instead of recording more usage',
                                           })
-                                          : `${status.service_name ?? status.service_id}: ${status.status} for ${status.service_period_start} to ${status.service_period_end}`;
+                                          : t('automaticInvoices.dialogs.preview.usageOtherStatus', {
+                                            service: status.service_name ?? status.service_id, status: status.status, periodStart: status.service_period_start, periodEnd: status.service_period_end,
+                                            defaultValue: '{{service}}: {{status}} for {{periodStart}} to {{periodEnd}}',
+                                          });
                                 return <li key={`${status.client_contract_line_id}:${status.service_id}`}>{label}</li>;
                               })}
                             </ul>

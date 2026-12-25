@@ -91,7 +91,9 @@
       "views": {
         "month": "Mois",
         "week": "Semaine",
-        "day": "Jour"
+        "day": "Jour",
+        "agenda": "Agenda",
+        "work_week": "Semaine de travail"
       }
     },
     "event": {
@@ -418,7 +420,8 @@
         "saveSuccess": "Heures des utilisateurs enregistrées",
         "saveError": "Échec de l'enregistrement des heures utilisateur",
         "deleteSuccess": "Disponibilité de l'utilisateur supprimée",
-        "deleteError": "Échec de la suppression de la disponibilité de l'utilisateur"
+        "deleteError": "Échec de la suppression de la disponibilité de l'utilisateur",
+        "loadError": "Échec du chargement des heures utilisateur"
       },
       "deleteDialog": {
         "title": "Supprimer la disponibilité de l'utilisateur",

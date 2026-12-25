@@ -297,6 +297,15 @@
       "customTypeSearchPlaceholder": "Benutzerdefinierten E-Mail-Typ suchen oder eingeben...",
       "customTypeEmpty": "Keine passenden benutzerdefinierten E-Mail-Typen.",
       "customTypeUseValue": "\"{{value}}\" verwenden"
+    },
+    "validation": {
+      "enterEmail": "Geben Sie eine E-Mail-Adresse ein.",
+      "enterValidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "enterCustomLabel": "Geben Sie eine eigene E-Mail-Bezeichnung ein.",
+      "useTypePicker": "Verwenden Sie für diese Bezeichnung die Standard-Typauswahl.",
+      "matchesPrimary": "Die zusätzliche E-Mail-Adresse darf nicht mit der primären E-Mail-Adresse übereinstimmen.",
+      "duplicate": "Zusätzliche E-Mail-Adressen müssen eindeutig sein.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {

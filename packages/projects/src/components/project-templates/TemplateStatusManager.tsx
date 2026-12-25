@@ -120,7 +120,7 @@ export function TemplateStatusManager({
   );
   const unusedStatuses = localAvailableStatuses.filter((s) => !usedStatusIds.has(s.status_id));
   const selectedScopeLabel = selectedTemplatePhaseId
-    ? phases.find((phase) => phase.template_phase_id === selectedTemplatePhaseId)?.phase_name || 'Phase'
+    ? phases.find((phase) => phase.template_phase_id === selectedTemplatePhaseId)?.phase_name || t('tasks.phase', 'Phase')
     : t('settings.statuses.scope_project_defaults');
 
   const handleAddStatus = async () => {
@@ -137,7 +137,7 @@ export function TemplateStatusManager({
       setSelectedStatusId('');
       toast.success(t('templates.statuses.added'));
     } catch (error) {
-      handleError(error, 'Failed to add status column');
+      handleError(error, t('templates.statuses.add_failed', 'Failed to add status column'));
     } finally {
       setIsAdding(false);
     }
@@ -147,7 +147,7 @@ export function TemplateStatusManager({
     const mapping = sortedMappings.find(m => m.template_status_mapping_id === mappingId);
     setRemoveConfirmation({
       id: mappingId,
-      name: mapping?.status_name || mapping?.custom_status_name || 'Status',
+      name: mapping?.status_name || mapping?.custom_status_name || t('templates.editor.statusFallback', 'Status'),
       taskCount: taskCountByMapping[mappingId] || 0,
     });
   };
@@ -159,7 +159,7 @@ export function TemplateStatusManager({
       onStatusRemoved(removeConfirmation.id, moveToMappingId);
       toast.success(t('templates.statuses.removed'));
     } catch (error) {
-      handleError(error, 'Failed to remove status column');
+      handleError(error, t('templates.statuses.remove_failed', 'Failed to remove status column'));
     } finally {
       setRemoveConfirmation(null);
     }
@@ -173,7 +173,7 @@ export function TemplateStatusManager({
     try {
       unwrapTemplateActionResult(await reorderTemplateStatusMappings(templateId, orderedIds, selectedTemplatePhaseId));
     } catch (error) {
-      handleError(error, 'Failed to reorder status columns');
+      handleError(error, t('templates.statuses.reorder_failed', 'Failed to reorder status columns'));
     }
   };
 
@@ -185,7 +185,7 @@ export function TemplateStatusManager({
       copiedMappings.forEach((mapping) => onStatusAdded(mapping));
       toast.success(t('templates.statuses.copied_to_phase'));
     } catch (error) {
-      handleError(error, 'Failed to copy template defaults');
+      handleError(error, t('templates.statuses.copy_failed', 'Failed to copy template defaults'));
     }
   };
 
@@ -197,7 +197,7 @@ export function TemplateStatusManager({
       onPhaseStatusesRemoved?.(selectedTemplatePhaseId);
       toast.success(t('templates.statuses.reverted'));
     } catch (error) {
-      handleError(error, 'Failed to revert phase statuses');
+      handleError(error, t('templates.statuses.revert_failed', 'Failed to revert phase statuses'));
     } finally {
       setResetToDefaultsConfirmation(false);
     }
@@ -226,7 +226,7 @@ export function TemplateStatusManager({
       onStatusAdded(newMapping);
       toast.success(t('templates.statuses.added'));
     } catch (error) {
-      handleError(error, 'Failed to add status column');
+      handleError(error, t('templates.statuses.add_failed', 'Failed to add status column'));
     } finally {
       setIsAdding(false);
     }
@@ -275,7 +275,7 @@ export function TemplateStatusManager({
           .filter(m => m.template_status_mapping_id !== removeConfirmation?.id)
           .map(m => ({
             id: m.template_status_mapping_id,
-            name: m.status_name || m.custom_status_name || 'Status',
+            name: m.status_name || m.custom_status_name || t('templates.editor.statusFallback', 'Status'),
           }))}
         onCancel={() => setRemoveConfirmation(null)}
         onConfirm={handleRemoveStatus}
@@ -348,7 +348,7 @@ export function TemplateStatusManager({
             <StatusColumnsEditor
               items={sortedMappings.map((mapping) => ({
                 id: mapping.template_status_mapping_id,
-                name: mapping.status_name || mapping.custom_status_name || 'Status',
+                name: mapping.status_name || mapping.custom_status_name || t('templates.editor.statusFallback', 'Status'),
                 isClosed: localAvailableStatuses.find((s) => s.status_id === mapping.status_id)?.is_closed,
                 color: mapping.color || null,
               }))}

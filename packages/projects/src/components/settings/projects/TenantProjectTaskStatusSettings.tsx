@@ -425,7 +425,7 @@ export function TenantProjectTaskStatusSettings() {
                       disabled={index === 0}
                       variant="ghost"
                       size="icon"
-                      tooltipText="Move up"
+                      tooltipText={t('settings.statuses.move_up', 'Move up')}
                       id={`move-up-${status.status_id}`}
                     >
                       <ChevronUp className="w-4 h-4" />
@@ -435,7 +435,7 @@ export function TenantProjectTaskStatusSettings() {
                       disabled={index === statuses.length - 1}
                       variant="ghost"
                       size="icon"
-                      tooltipText="Move down"
+                      tooltipText={t('settings.statuses.move_down', 'Move down')}
                       id={`move-down-${status.status_id}`}
                     >
                       <ChevronDown className="w-4 h-4" />
@@ -707,7 +707,7 @@ export function TenantProjectTaskStatusSettings() {
                         <div className="p-3 overflow-y-auto max-h-[calc(65vh-50px)]">
                           {Object.entries(iconCategories).map(([category, icons]) => (
                             <div key={category} className="mb-3">
-                              <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{category}</h4>
+                              <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
                               <div className="grid grid-cols-9 gap-1">
                                 {icons.map((iconName) => {
                                   const IconComponent = getProjectStatusIconComponent(iconName);

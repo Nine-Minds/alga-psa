@@ -472,7 +472,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                 <div className="mb-3">
                   <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
                     {servicesAvailableToAdd.map(service => {
-                      const serviceTypeName = service.service_type_name || 'N/A';
+                      const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' });
                       return (
                         <div
                           key={service.service_id}

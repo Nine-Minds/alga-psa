@@ -56,7 +56,10 @@
     "hint": "Hover a key to preview, click to rebind. Toggle modifier layers above to see prefixed shortcuts.",
     "modified": "Modified",
     "notSet": "Not set",
-    "modHint": "mod resolves to {{modKey}} on this device"
+    "modHint": "mod resolves to {{modKey}} on this device",
+    "layers": {
+      "plain": "Plain"
+    }
   },
   "help": {
     "title": "Keyboard shortcuts",
@@ -432,5 +435,10 @@
       "playPrompt": "Play macro: press register"
     },
     "visualRowRange": "Visual row range"
+  },
+  "profiles": {
+    "default": "Default",
+    "vim": "Vim-style",
+    "emacs": "Emacs-style"
   }
 }

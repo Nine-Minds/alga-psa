@@ -30,6 +30,7 @@ import {
 import { AssetDetailDrawerClient } from '@alga-psa/assets/components/AssetDetailDrawerClient';
 import { ClientStockPoolsSection } from '@alga-psa/inventory/components/ClientStockPoolsSection';
 import { useAssetStatusRegistry } from '@alga-psa/assets/components/shared/useAssetStatusOptions';
+import { assetTypeLabel } from '@alga-psa/assets/components/shared/useAssetTypeOptions';
 import {
   ASSET_DRAWER_TABS,
   type AssetDrawerTab,
@@ -46,6 +47,7 @@ interface ClientAssetsProps {
 
 const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: tAssets } = useTranslation('msp/assets');
   // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
@@ -298,7 +300,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       render: (value: string, record: Asset) => (
         <div className="min-w-0">
           <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{value}</span>
-          <AssetIdentityMeta asset={record} />
+          <AssetIdentityMeta asset={record} typeLabel={assetTypeLabel(tAssets, record.asset_type, assetTypeEntries)} />
         </div>
       )
     },

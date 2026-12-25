@@ -412,6 +412,12 @@
           "validateDeletion": "Verwijderen kon niet worden gecontroleerd. Probeer het opnieuw.",
           "delete": "Het belastingtarief kon niet worden verwijderd."
         }
+      },
+      "validation": {
+        "codeRequired": "Regiocode is verplicht",
+        "codeMax": "Regiocode mag maximaal 10 tekens bevatten",
+        "nameRequired": "Regionaam is verplicht",
+        "nameMax": "Regionaam mag maximaal 100 tekens bevatten"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Kan belastingschijf niet maken.",
         "update": "Kan de belastingschijf niet updaten.",
         "delete": "Kan de belastingschijf niet verwijderen."
+      },
+      "validation": {
+        "rateMin": "Tarief moet 0 of hoger zijn",
+        "rateMax": "Tarief mag niet hoger zijn dan 100%",
+        "minAmountMin": "Minimumbedrag moet 0 of hoger zijn",
+        "maxAboveMin": "Maximumbedrag moet hoger zijn dan het minimumbedrag"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Kan belastingcomponent niet maken.",
         "update": "Kan de belastingcomponent niet bijwerken.",
         "delete": "Kan belastingcomponent niet verwijderen."
+      },
+      "validation": {
+        "rateMin": "Tarief moet 0 of hoger zijn",
+        "rateMax": "Tarief mag niet hoger zijn dan 100%",
+        "nameRequired": "Naam is verplicht",
+        "nameMax": "Naam mag maximaal 100 tekens bevatten",
+        "sequenceMin": "Volgorde moet minimaal 1 zijn"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Kan tax holiday niet maken.",
         "update": "Kan tax holiday niet updaten.",
         "delete": "Kan tax holiday niet verwijderen."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum is verplicht",
+        "endDateRequired": "Einddatum is verplicht",
+        "descriptionMax": "Beschrijving mag maximaal 255 tekens bevatten",
+        "endAfterStart": "De einddatum moet na de startdatum liggen"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Kan product niet maken",
       "update": "Kan product niet updaten"
+    },
+    "inventory": {
+      "settingsFailed": "Kan voorraadinstellingen niet bijwerken",
+      "trackingEnabled": "Voorraadbeheer ingeschakeld",
+      "trackingFailed": "Kan voorraadbeheer niet bijwerken",
+      "serializationFailed": "Kan serialisatie niet bijwerken",
+      "kitFailed": "Kan kitmarkering niet bijwerken",
+      "createdWithError": "Product aangemaakt, maar: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Aanbiedingen van leveranciers",
+      "preferred": "Voorkeur"
     }
   },
   "clientTaxSettings": {
@@ -1413,7 +1450,9 @@
       "missingFieldNamed": "Er ontbreekt een verplicht veld van het belastingtarief: {{field}}.",
       "capInvalid": "Het belastingplafond moet een niet-negatief, exact weer te geven geheel getal in kleinste valuta-eenheden zijn.",
       "capCurrencyRequired": "Kies een valuta voordat u een belastingplafond instelt of wijzigt.",
-      "currencyInvalid": "Kies een ondersteunde valuta voor het tarief."
+      "currencyInvalid": "Kies een ondersteunde valuta voor het tarief.",
+      "defaultMutationBlocked": "Dit belastingtarief is de standaard van de tenant en zou door deze wijzigingen ongeldig worden. Kies eerst een andere standaard en bewerk daarna dit tarief.",
+      "defaultDeleteBlocked": "Dit belastingtarief is de standaard van de tenant. Kies een andere standaard in de facturatie-instellingen voordat u het verwijdert."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configureer minstens één actief belastingtarief voordat u standaardbelastinginstellingen aanmaakt.",
@@ -1426,11 +1465,13 @@
       "duplicate": "Er bestaat al een belastingrecord met deze gegevens.",
       "notAllowed": "Een van de belastingwaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht belastingveld.",
-      "missingFieldNamed": "Er ontbreekt een verplicht belastingveld: {{field}}."
+      "missingFieldNamed": "Er ontbreekt een verplicht belastingveld: {{field}}.",
+      "backfillPreviewRequired": "Het standaardbelastingtarief uit het voorbeeld is vereist. Laad het voorbeeld opnieuw en probeer het opnieuw."
     },
     "taxRegion": {
       "duplicateCode": "Er bestaat al een belastingregio met de code ‘{{code}}’.",
-      "notFoundCode": "Belastingregio met de code ‘{{code}}’ niet gevonden."
+      "notFoundCode": "Belastingregio met de code ‘{{code}}’ niet gevonden.",
+      "defaultRegionBlocked": "Deze regio bevat het standaardbelastingtarief van de tenant. Kies een andere standaard voordat u de regio deactiveert."
     }
   },
   "toast": {
@@ -1910,7 +1951,11 @@
         "monthly": "Maandelijkse omzetwijziging ({{currency}}): {{amount}}",
         "title": "Gevolgen voor contracten",
         "unreviewed": "Nog niet beoordeeld",
-        "willChange": "Wordt gewijzigd"
+        "willChange": "Wordt gewijzigd",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / uur (tarief per gebruikerstype)",
+        "tierRate": "{{min}}–{{max}} eenheden: {{rate}} / eenheid (ingestelde staffel)",
+        "alreadyInvoiced": "Al gefactureerd: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Product",
@@ -2020,7 +2065,17 @@
         "chooseAuthority": "Selecteer leidend bronsysteem",
         "authorityConflictMessage": "Een of meer rijen delen een leveranciersaanbieding-ID met een bestaande API- of afschriftkostenwaarneming. Kies vóór het toepassen welke bron leidend is; alle concurrerende waarnemingen blijven bewaard voor reconciliatie.",
         "defaultAuthorityLabel": "Beleid voor gezaghebbende bron toepassen op conflicterende rijen",
-        "rowsTitle": "Voorbeeld inkoopkosten en referentie leveranciersaanbiedingen ({{count}} rijen)"
+        "rowsTitle_one": "Voorbeeld inkoopkosten en referentie leveranciersaanbiedingen ({{count}} rij)",
+        "rowsTitle_other": "Voorbeeld inkoopkosten en referentie leveranciersaanbiedingen ({{count}} rijen)",
+        "authorityOptions": {
+          "providerApi": "Provider-API is leidend",
+          "csvImport": "CSV-import is leidend",
+          "statement": "Afschrift is leidend",
+          "manual": "Handmatig is leidend",
+          "providerApiRetainCsv": "Provider-API is leidend (CSV bewaren voor reconciliatie)",
+          "csvImportRetainApi": "CSV-import is leidend (API bewaren voor reconciliatie)",
+          "manualCost": "Handmatige kosten zijn leidend"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2166,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Provider-API",
+      "csv_import": "CSV-import",
+      "statement": "Afschrift",
+      "manual": "Handmatig"
+    },
     "errors": {
       "notEnabled": "Marketplace-kern is niet ingeschakeld voor dit account.",
       "permissionDenied": "Toestemming geweigerd voor marketplace-configuratie."
@@ -2159,7 +2220,11 @@
         "nextBoundary": "Volgende serviceperiodegrens"
       },
       "authority": {
-        "inheritOffer": "Van aanbieding"
+        "inheritOffer": "Van aanbieding",
+        "providerApi": "Provider-API",
+        "csvImport": "CSV-/XLSX-import",
+        "statement": "Factureringsafschrift",
+        "manual": "Handmatige kosten"
       },
       "dialog": {
         "versionTitle": "Nieuwe versie voor {{name}}",
@@ -2190,6 +2255,10 @@
       "archive": {
         "title": "Prijsbeleid archiveren",
         "message": "\"{{name}}\" archiveren? Bestaande historische prijsbeslissingen blijven bewaard."
+      },
+      "status": {
+        "active": "Actief",
+        "archived": "Gearchiveerd"
       }
     },
     "product": {
@@ -2210,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Voer een niet-negatieve eenheidskost in.",
+        "loadFailed": "Kan marketplace-configuratie van het product niet laden.",
         "noteRequired": "Geef een toewijzingsnotitie op met uitleg over de handmatige inkoopkosten.",
         "publishBlocked": "Cataloguspublicatie geblokkeerd door een beoordelingsconflict."
       },
@@ -2270,7 +2340,32 @@
         "effectiveDate": "Geldig vanaf",
         "note": "Toewijzingsnotitie (verplicht)",
         "notePlaceholder": "bijv. Offerte per e-mail distributeur ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Ontbreekt",
+        "authority_conflict": "Autoriteitsconflict",
+        "currency_conflict": "Valutaconflict"
+      },
+      "previewStatus": {
+        "ready": "Gereed",
+        "already_applied": "Al toegepast",
+        "noop_no_policy": "Geen wijziging (geen beleid)",
+        "blocked": "Geblokkeerd"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Ontbrekende kosten",
+      "unit_mismatch": "Afwijkende eenheid",
+      "currency_mismatch": "Afwijkende valuta",
+      "invalid_margin": "Ongeldige marge",
+      "ambiguous_authority": "Dubbelzinnige autoriteit",
+      "competing_price_book": "Concurrerende prijslijst",
+      "pending_manual_revision": "Handmatige herziening in behandeling",
+      "concurrent_policy_edit": "Gelijktijdige beleidswijziging",
+      "billed_period_protected": "Gefactureerde periode beschermd",
+      "shared_template_conflict": "Conflict met gedeelde sjabloon",
+      "unauthorized_auto_apply": "Niet-geautoriseerde automatische herprijzing",
+      "ineligible_target": "Doel komt niet in aanmerking"
     }
   }
 }

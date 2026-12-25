@@ -122,7 +122,7 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: 'Failed to validate team deletion.',
+        message: t('teams.messages.error.validateDeletion', { defaultValue: 'Failed to validate team deletion.' }),
         dependencies: [],
         alternatives: []
       });
@@ -262,7 +262,7 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
         isOpen={!!teamToDelete}
         onClose={resetDeleteState}
         onConfirmDelete={confirmDelete}
-        entityName={teamToDelete?.team_name || 'this team'}
+        entityName={teamToDelete?.team_name || t('teams.thisTeam', { defaultValue: 'this team' })}
         validationResult={deleteValidation}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}

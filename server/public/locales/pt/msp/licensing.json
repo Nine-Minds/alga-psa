@@ -870,7 +870,15 @@
       "target": "Registro",
       "technician": "Técnico",
       "unavailable": "Não está mais disponível",
-      "userProfile": "Perfil do usuário"
+      "userProfile": "Perfil do usuário",
+      "fields": {
+        "board_name": "Nome do quadro",
+        "description": "Descrição",
+        "enable_live_ticket_timer": "Cronômetro de tickets ao vivo",
+        "first_name": "Nome",
+        "last_name": "Sobrenome",
+        "timezone": "Fuso horário"
+      }
     },
     "policy": {
       "access": "Acesso",
@@ -929,7 +937,21 @@
       "viewOnly": "Somente visualização",
       "visibility": "Visibilidade dos tickets",
       "whyTitle": "Por que alguém não consegue ver isto?",
-      "readOnly": "Você pode ver esta configuração, mas não alterá-la."
+      "readOnly": "Você pode ver esta configuração, mas não alterá-la.",
+      "reasons": {
+        "relationship_not_active": "A relação não está ativa.",
+        "workspace_unavailable": "Um dos espaços de trabalho não está disponível.",
+        "no_staff_assignment": "Esta pessoa não está atribuída ao cliente.",
+        "no_customer_grant": "O cliente não compartilhou este quadro.",
+        "grant_dormant_escalation_only": "O cliente compartilha apenas os tickets individuais que escala; o compartilhamento de quadros está inativo.",
+        "home_permission_denied": "Esta pessoa não tem a permissão de tickets no seu espaço de trabalho."
+      },
+      "layers": {
+        "lifecycle": "Relação",
+        "staff": "Atribuição",
+        "grant": "Acesso concedido pelo cliente",
+        "home": "Suas permissões"
+      }
     },
     "sharedTasks": {
       "link": "Tarefas compartilhadas",

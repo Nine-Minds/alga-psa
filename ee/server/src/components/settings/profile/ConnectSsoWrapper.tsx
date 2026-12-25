@@ -16,14 +16,14 @@ interface ProviderOption {
   configured: boolean;
 }
 
-function getErrorMessage(err: unknown): string {
+function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) {
     return err.message;
   }
   if (typeof err === "string") {
     return err;
   }
-  return "An unexpected error occurred while loading SSO settings";
+  return fallback;
 }
 
 export default function ConnectSsoWrapper() {
@@ -78,7 +78,9 @@ export default function ConnectSsoWrapper() {
         }
 
         if (!accountsResult.success) {
-          setError(accountsResult.error ?? "Unable to load your linked SSO accounts. Please try again.");
+          setError(accountsResult.error ?? t('pages.errors.ssoAccountsLoadFailed', {
+            defaultValue: 'Unable to load your linked SSO accounts. Please try again.',
+          }));
           return;
         }
 
@@ -100,7 +102,9 @@ export default function ConnectSsoWrapper() {
         if (!isMountedRef.current) {
           return;
         }
-        setError(getErrorMessage(err));
+        setError(getErrorMessage(err, t('pages.errors.ssoSettingsLoadFailed', {
+          defaultValue: 'An unexpected error occurred while loading SSO settings',
+        })));
       } finally {
         if (isMountedRef.current) {
           setLoading(false);

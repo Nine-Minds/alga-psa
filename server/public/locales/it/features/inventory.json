@@ -911,7 +911,8 @@
       "component": "Componente",
       "componentPlaceholder": "Seleziona un prodotto…",
       "sku": "SKU",
-      "unit": "Unità"
+      "unit": "Unità",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Impossibile caricare i componenti",
     "loadKitsFailed": "Impossibile caricare i kit",

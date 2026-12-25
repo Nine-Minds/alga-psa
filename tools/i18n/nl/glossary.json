@@ -2218,6 +2218,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "filters: {{total}}",
       "Modern dashboard",
       "Single sign-on",
       "Open status",
@@ -2627,7 +2629,23 @@
       "Salesbuildr",
       "SHA-256",
       "Imports",
-      "Exports"
+      "Exports",
+      "Filter",
+      "product",
+      "SKU: {{sku}}",
+      "Pool",
+      "Provider",
+      "Team: {{name}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "{{count}} item",
+      "{{count}} items",
+      "tenant:",
+      "Polling",
+      "Database",
+      "Conflict: {{reason}}",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "account",

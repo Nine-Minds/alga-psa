@@ -98,6 +98,18 @@ export interface AlgaPayInvoiceDelegationSummary {
 
 const KEY_PREFIX = 'msp/invoicing:algapay.delegation';
 
+// The renewal check reuses one code for several refusals, so its keys follow the message.
+const RENEWAL_REFUSAL_KEYS: Record<string, string> = {
+  'Cannot renew AlgaPay collection authority when the payment request is already paid.': 'renewalPaid',
+  'Cannot renew AlgaPay collection authority when the payment request is already withdrawn.': 'renewalWithdrawn',
+  'Cannot renew AlgaPay collection authority before initial publication completes.': 'renewalAwaitingPublish',
+  'Cannot renew AlgaPay collection authority while an active collection attempt reservation is in progress.': 'renewalActiveAttempt',
+  'Cannot renew AlgaPay collection authority until the outside payment discrepancy has been reconciled.': 'renewalOutsidePayment',
+  'Cannot renew AlgaPay collection authority until local and remote balances are reconciled.': 'renewalBalancesUnreconciled',
+  'Cannot renew AlgaPay collection authority while local invoice changes are still pending sync.': 'renewalChangesPending',
+  'Cannot renew AlgaPay collection authority while pending balance differs from the effective AlgaPay balance.': 'renewalBalanceDiffers',
+};
+
 const invoiceIdSchema = z.string().uuid();
 const withdrawInputSchema = z
   .object({
@@ -325,7 +337,7 @@ export const getAlgaPayInvoiceDelegationStatusAction = withAuth(
 
     const parsedId = invoiceIdSchema.safeParse(invoiceId);
     if (!parsedId.success) {
-      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInvoice`);
     }
 
     const { knex } = await createTenantKnex();
@@ -365,7 +377,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
 
     const parsed = withdrawInputSchema.safeParse(input);
     if (!parsed.success) {
-      return actionError('Provide a reason to withdraw this invoice from AlgaPay.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Provide a reason to withdraw this invoice from AlgaPay.', `${KEY_PREFIX}.withdrawReasonRequired`);
     }
 
     const { invoiceId, reason } = parsed.data;
@@ -592,7 +604,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, invoiceId, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },
@@ -618,7 +630,8 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
     if (!parsed.success) {
       return actionError(
         `Invalid renewal request. Standard collection authority may be renewed for 1 to ${ALGAPAY_DEFAULT_AUTHORITY_HOURS} hours.`,
-        `${KEY_PREFIX}.invalidInput`,
+        `${KEY_PREFIX}.renewalHoursInvalid`,
+        { hours: ALGAPAY_DEFAULT_AUTHORITY_HOURS },
       );
     }
 
@@ -700,9 +713,10 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
         openCommands,
       });
       if (!check.allowed) {
+        const renewalKey = check.message ? RENEWAL_REFUSAL_KEYS[check.message] : 'renewalBlocked';
         errorResult = actionError(
           check.message ?? 'AlgaPay collection authority cannot be renewed right now.',
-          `${KEY_PREFIX}.${check.code ?? 'renewalBlocked'}`,
+          renewalKey && `${KEY_PREFIX}.${renewalKey}`,
         );
         return;
       }
@@ -772,7 +786,7 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, invoiceId, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },
@@ -796,7 +810,7 @@ export const refreshAlgaPayInvoiceDelegationStatusAction = withAuth(
 
     const parsedId = invoiceIdSchema.safeParse(invoiceId);
     if (!parsedId.success) {
-      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInvoice`);
     }
 
     const { knex } = await createTenantKnex();
@@ -867,7 +881,7 @@ export const refreshAlgaPayInvoiceDelegationStatusAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, parsedId.data, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },
@@ -893,7 +907,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
     if (!parsed.success) {
       return actionError(
         'Provide a brief resolution note before marking this discrepancy reconciled.',
-        `${KEY_PREFIX}.invalidInput`,
+        `${KEY_PREFIX}.resolutionNoteRequired`,
       );
     }
 
@@ -1212,7 +1226,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
 
     const summary = await loadDelegationSummary(knex, tenant, invoiceId, user);
     if (!summary) {
-      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.notDelegated`);
+      return actionError('AlgaPay delegation could not be loaded.', `${KEY_PREFIX}.loadFailed`);
     }
     return { summary };
   },

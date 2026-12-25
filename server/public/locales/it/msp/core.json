@@ -137,7 +137,9 @@
     "collapseSection": "Comprimi {{section}}",
     "expandSection": "Espandi {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Basato su"
+    "poweredBy": "Basato su",
+    "version": "Versione {{version}}",
+    "poweredByVersion": "Con tecnologia AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -292,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Chiedi all’IA informazioni su questo workflow",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick ask per la guida sul workflow"
+      "shortcutHint": "Apri \"Domanda rapida\" per la guida sul workflow"
     },
     "stopwatch": {
       "untitled": "Senza titolo",
@@ -382,7 +384,8 @@
       "opportunity": "Nuova opportunità",
       "project": "Aggiungi nuovo progetto",
       "service": "Aggiungi nuovo servizio"
-    }
+    },
+    "contactFallbackName": "Contatto"
   },
   "rightSidebar": {
     "title": "Chat",

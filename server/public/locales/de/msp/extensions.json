@@ -75,7 +75,12 @@
       "edit": "Bearbeiten",
       "runNow": "Jetzt ausführen",
       "delete": "Löschen",
-      "confirmDelete": "Diesen Zeitplan löschen?"
+      "confirmDelete": "Diesen Zeitplan löschen?",
+      "statuses": {
+        "success": "Erfolgreich",
+        "error": "Fehler",
+        "skipped": "Übersprungen"
+      }
     },
     "secrets": {
       "title": "Geheime Werte",
@@ -86,7 +91,8 @@
       "valuePlaceholder": "Geheimniswert eingeben",
       "storedHint": "Gespeichertes Geheimnis vorhanden. Geben Sie einen neuen Wert ein, um es zu rotieren."
     },
-    "selectOption": "Option auswählen"
+    "selectOption": "Option auswählen",
+    "generalCategory": "Allgemein"
   },
   "communityEdition": {
     "listUnavailable": "Erweiterungen sind in dieser Edition nicht verfügbar",
@@ -198,7 +204,9 @@
     "removeTitle": "Erweiterung entfernen",
     "removeMessage": "Sind Sie sicher, dass Sie diese Erweiterung entfernen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
     "confirmRemove": "Entfernen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "versionsLoadFailed": "Versionen konnten nicht geladen werden",
+    "loadDetailsFailed": "Erweiterungsdetails konnten nicht geladen werden"
   },
   "detailsModal": {
     "description": "Beschreibung",
@@ -373,12 +381,52 @@
     "reprovisionFailed": "Neubereitstellung fehlgeschlagen",
     "manifestReadFailed": "Manifestdatei konnte nicht gelesen werden",
     "invalidBundleExtension": "Datei muss mit \".tar.zst\" enden: {{filename}}",
-    "bundleTooLarge": "Dieses Paket ist {{size}} groß. Das aktuelle Limit beträgt {{limit}} pro Paket."
+    "bundleTooLarge": "Dieses Paket ist {{size}} groß. Das aktuelle Limit beträgt {{limit}} pro Paket.",
+    "loadSchedulesFailed": "Zeitpläne der Erweiterung konnten nicht geladen werden"
   },
   "debug": {
     "scopeToOneInstall": "Auf eine Installation einschränken",
     "overrideTenantContext": "Mandantenkontext überschreiben",
-    "matchRequestId": "x-request-id / context.request_id abgleichen"
+    "matchRequestId": "x-request-id / context.request_id abgleichen",
+    "title": "Debug-Konsole für Erweiterungen",
+    "description": "Live-Ausgabe von stdout/stderr und strukturierte Protokolle, die vom Runner für diese Erweiterung gestreamt werden. Verwenden Sie die folgenden Filter, um nach Mandant, Installation oder einem bestimmten Anfrageablauf einzugrenzen.",
+    "extensionId": "Erweiterungs-ID",
+    "installIdLabel": "Installations-ID (optional, clientseitiger Filter)",
+    "tenantIdLabel": "Mandanten-ID (optional, Administratorüberschreibung)",
+    "requestIdLabel": "Anfrage-ID (optional, clientseitiger Filter)",
+    "stop": "Beenden",
+    "clear": "Leeren",
+    "empty": "Noch keine Debug-Ereignisse. Starten Sie den Stream und rufen Sie Ihre Erweiterung auf.",
+    "emptyHelp": "Stellen Sie sicher, dass der Debug-Stream des Runners aktiviert ist und Ihre Erweiterung über die bereitgestellten Logging-APIs (alga.log) oder bei Fehlern über stderr protokolliert.",
+    "event": {
+      "truncated": "[gekürzt]",
+      "request": "Anfrage:",
+      "tenant": "Mandant:",
+      "install": "Installation:"
+    },
+    "help": {
+      "title": "So verwenden Sie diese Konsole",
+      "runner": "Starten Sie den Erweiterungs-Runner mit aktiviertem Debug-Stream und konfiguriertem Service-Token, damit `/api/ext-debug/stream` ihn abonnieren kann. Wenn oben ein Verbindungsfehler angezeigt wird, prüfen Sie, ob `RUNNER_BASE_URL` (oder der konfigurierte Runner-Endpunkt) von diesem Server aus erreichbar ist.",
+      "logging": "Verwenden Sie die Logging-Hilfsfunktionen für Erweiterungen (z. B. `alga.log`), statt Geheimnisse auszugeben; Protokolle erscheinen in dieser Ansicht, sofern dies zulässig ist.",
+      "requestFlow": "Um einen bestimmten Anfrageablauf zu verfolgen, kopieren Sie die Anfrage-ID (z. B. `x-request-id` oder `context.request_id`) in den Filter „Anfrage-ID“ und starten Sie den Stream neu.",
+      "scope": "Diese Konsole zeigt nur Protokolle für den Mandantenkontext des Aufrufers, wie er auf dem Server durchgesetzt wird; ein mandantenübergreifender Zugriff ist über diese Oberfläche nicht möglich."
+    },
+    "sseFallback": "SSE-Verbindung fehlgeschlagen. Es wird in den Polling-Modus gewechselt. Klicken Sie auf „Stream starten“, um mit Polling fortzufahren.",
+    "openFailed": "Debug-Stream konnte nicht geöffnet werden: {{error}}",
+    "sseUnavailable": "SSE nicht verfügbar - Polling wird verwendet",
+    "selectMode": "Verbindungsmodus auswählen",
+    "sseUnavailableOption": "SSE (nicht verfügbar)",
+    "polling": "Polling",
+    "connecting": "Verbindung wird hergestellt…",
+    "startStream": "Stream starten",
+    "showLogs": "Protokolle",
+    "autoScroll": "automatisch scrollen",
+    "status": {
+      "polling": "Polling läuft",
+      "connected": "verbunden",
+      "connecting": "Verbindung wird hergestellt",
+      "idle": "inaktiv"
+    }
   },
   "permissions": {
     "severity": {

@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: geregistreerd verbruik voor {{periodStart}} tot {{periodEnd}} kon niet worden geprijsd — corrigeer de serviceprijzen in plaats van meer verbruik te registreren",
         "recordScopedUsage": "Verbruik registreren: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} tot {{periodEnd}} — geregistreerd verbruik kon niet worden geprijsd. Controleer de prijsconfiguratie van deze service.",
-        "reportedPeriodTotalsHeading": "Doorgegeven periodeaantallen"
+        "reportedPeriodTotalsHeading": "Doorgegeven periodeaantallen",
+        "usageAlreadyInvoiced": "{{service}}: al geregistreerd en gefactureerd voor {{periodStart}} tot {{periodEnd}} — geen verder gebruik te melden",
+        "usageReportedZero": "{{service}}: nul gemeld voor {{periodStart}} tot {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: nul gemeld voor {{periodStart}} tot {{periodEnd}} — het minimum van {{minimum}} is van toepassing",
+        "usageOtherStatus": "{{service}}: {{status}} voor {{periodStart}} tot {{periodEnd}}"
       },
       "poOverage": {
         "title": "Overschrijdingen van inkooporderlimieten",
@@ -243,8 +247,6 @@
       "title": "Reparatie tijdens de terugkerende serviceperiode vereist",
       "description": "In deze client-cadansvensters ontbreken aanhoudende terugkerende serviceperioden, waardoor ze worden geblokkeerd voor werk dat klaar is om te worden gefactureerd totdat het canonieke schema is hersteld.",
       "labels": {
-        "servicePeriod": "Serviceperiode",
-        "invoiceWindow": "Factuurvenster",
         "scheduleKey": "Schema sleutel"
       },
       "reviewLink": "Bekijk serviceperioden",
@@ -255,7 +257,9 @@
       "fixAllNoop": "Alle factureringsplanningen zijn al bijgewerkt. Alles wat hieronder nog staat, moet afzonderlijk worden gecontroleerd.",
       "fixAllError": "Kan serviceperioden niet opnieuw opbouwen. Probeer het opnieuw.",
       "fixAllDenied": "U heeft geen toestemming om serviceperioden opnieuw op te bouwen.",
-      "fixAllManualReview": "{{count}} uur- of gebruiksperiode(s) moeten afzonderlijk worden beoordeeld."
+      "fixAllManualReview": "{{count}} uur- of gebruiksperiode(s) moeten afzonderlijk worden beoordeeld.",
+      "servicePeriodRange": "Serviceperiode: {{start}} t/m {{end}}",
+      "invoiceWindowRange": "Factuurvenster: {{start}} t/m {{end}}"
     },
     "errors": {
       "title": "Er zijn fouten opgetreden bij het finaliseren van facturen:",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Facturatieprofiel — {{client}}, factuur {{index}}",
       "automatic": "Het profiel gebruiken dat aan het geselecteerde werk is toegewezen"
+    },
+    "chargeTagNames": {
+      "fixed": "Vaste vergoeding",
+      "hourly": "Tijd en materialen",
+      "usage": "Op gebruik gebaseerd",
+      "bucket": "Urenbundel / retainer",
+      "prepaidBlock": "Prepaid blok"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Periode voor terugkerende facturen"
     }
   },
   "manualInvoices": {
@@ -443,7 +457,12 @@
       "BILLING_PROFILE_NOT_FOUND": "Het geselecteerde facturatieprofiel is niet beschikbaar voor deze klant. Vernieuw de pagina en probeer het opnieuw.",
       "sessionExpired": "Uw sessie is verlopen. Uw wijzigingen staan hier nog, maar zijn niet opgeslagen. Meld u opnieuw aan in een nieuw tabblad en probeer daarna opnieuw op te slaan.",
       "saveRefreshFailed": "Uw wijzigingen zijn opgeslagen, maar de factuurpagina kon niet volledig worden vernieuwd. Herlaad de pagina om de opgeslagen factuur te bekijken.",
-      "BILLING_PROFILE_MISMATCH": "Het geselecteerde facturatieprofiel zou kostenposten uitsluiten. Aantal: {{count}}. Kies het facturatieprofiel dat aan dit werk is toegewezen of selecteer de regels van elk profiel afzonderlijk."
+      "BILLING_PROFILE_MISMATCH": "Het geselecteerde facturatieprofiel zou kostenposten uitsluiten. Aantal: {{count}}. Kies het facturatieprofiel dat aan dit werk is toegewezen of selecteer de regels van elk profiel afzonderlijk.",
+      "LOCATION_NOT_FOUND": "De geselecteerde locatie hoort niet bij de klant van deze factuur.",
+      "TAX_RATE_NOT_FOUND": "De geselecteerde belastingbehandeling is niet gevonden voor deze tenant.",
+      "STALE_ADJUSTMENT_REVISION": "Deze factuur is gewijzigd sinds deze is geladen. Laad de factuur opnieuw voordat u uw aanpassingen opslaat.",
+      "TAX_RATE_COVERAGE_GAP": "Geen actief belastingtarief dekt {{startDate}} tot en met {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "Geen actief belastingtarief dekt {{startDate}} tot en met {{endDate}} voor regio {{region}}"
     },
     "warnings": {
       "noBillingEmail": "Deze klant heeft geen factuur-e-mailadres. De factuur kan worden gegenereerd, maar kan pas per e-mail worden verzonden of online worden betaald als u een factuurcontact, een factuur-e-mailadres van de klant of een e-mailadres op de factuur- of standaardlocatie instelt."
@@ -490,7 +509,8 @@
         "increase": "{{description}} — {{units}} extra {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — tegoed voor {{units}} minder {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Serviceaanpassing"
+      "sourceDescriptionFallback": "Serviceaanpassing",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, afgerond per eenheid)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: configureer de kortingskoppeling voordat u {{description}} exporteert.",
@@ -749,7 +769,9 @@
       "invoice_linkage_repair": "Hersteld na correctie van factuurkoppeling",
       "admin_correction": "Administratief gecorrigeerd",
       "initial_materialization": "Gegenereerd op basis van broncadans",
-      "backfill_materialization": "Gegenereerd tijdens het aanvullen"
+      "backfill_materialization": "Gegenereerd tijdens het aanvullen",
+      "hourly_usage_arrears_repair": "Omgezet naar facturering achteraf (uur- en verbruiksregels worden achteraf gefactureerd)",
+      "stranded_advance_catch_up": "Inhaalperiode voor tijd die is geregistreerd nadat een voorschotfactuur is verstuurd"
     },
     "governanceActions": {
       "view": "weergave",
@@ -892,7 +914,9 @@
         "reverseDraft": "omgekeerde diepgang",
         "sendEmail": "stuur een e-mail",
         "unfinalize": "factuur ongedaan maken"
-      }
+      },
+      "unknown": "Er is een onbekende fout opgetreden.",
+      "voidFailed": "Kan factuur niet annuleren."
     },
     "applyCreditDialog": {
       "title": "Tegoed toepassen"
@@ -952,7 +976,9 @@
       "acceptTaxRefused": "De belasting is niet gewijzigd. Controleer de factuur in {{provider}} en probeer het opnieuw.",
       "acceptTaxRefusedPayments": "De belasting is niet gewijzigd: er is een betaling geregistreerd op deze factuur.",
       "acceptTaxRefusedCredit": "De belasting is niet gewijzigd: er is tegoed toegepast op deze factuur.",
-      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is."
+      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is.",
+      "driftReexportFailed": "Opnieuw exporteren mislukt.",
+      "driftAcceptFailed": "Accepteren mislukt."
     },
     "paymentLink": {
       "copy": "Betaallink kopiëren",
@@ -969,7 +995,11 @@
         "online-payments-off": "Online betalingen zijn niet ingeschakeld voor dit account, dus er is geen betaallink.",
         "no-public-origin": "Er is geen openbaar webadres ingesteld voor het klantenportaal, dus er kan geen betaallink worden gemaakt.",
         "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw.",
-        "algapay-provisioning-pending": "De AlgaPay-betaallink wordt nog voorbereid. Probeer het zo meteen opnieuw."
+        "algapay-provisioning-pending": "De AlgaPay-betaallink wordt nog voorbereid. Probeer het zo meteen opnieuw.",
+        "algapay-payment-pending": "Er wordt momenteel een betaling voor deze factuur verwerkt, dus er is geen nieuwe betaallink beschikbaar.",
+        "algapay-authority-expired": "De AlgaPay-machtiging voor deze factuur is verlopen. Stem de factuur af en verleng de machtiging voordat u een betaallink deelt.",
+        "algapay-withdrawal-pending": "De intrekking van de AlgaPay-incasso voor deze factuur is in behandeling, dus er is geen actieve betaallink beschikbaar.",
+        "algapay-reconciliation-required": "Het saldo van deze AlgaPay-factuur moet worden afgestemd voordat een betaallink kan worden gedeeld."
       },
       "retry": "Opnieuw proberen"
     },
@@ -1011,7 +1041,60 @@
       "payoutsLabel": "Gekoppelde uitbetalingen:",
       "byActor": "Door:",
       "evidenceDueBy": "Bewijs vereist:",
-      "refundQueued": "AlgaPay-terugbetalingsverzoek ingediend."
+      "refundQueued": "AlgaPay-terugbetalingsverzoek ingediend.",
+      "states": {
+        "provisioning": "Wordt ingericht",
+        "active": "Actief",
+        "partiallyPaid": "Gedeeltelijk betaald",
+        "collectionInProgress": "Incasso bezig",
+        "paid": "Betaald",
+        "authorityExpired": "Machtiging verlopen",
+        "withdrawn": "Ingetrokken"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Externe betaling geregistreerd terwijl een AlgaPay-incassopoging actief was",
+        "overpayment": "Externe betaling was hoger dan het openstaande factuursaldo",
+        "authorityExpired": "Externe betaling geregistreerd nadat de AlgaPay-incassomachtiging was verlopen",
+        "connectionUnavailable": "Externe betaling geregistreerd terwijl de AlgaPay-verbinding niet beschikbaar was",
+        "alreadySettled": "Factuur was al voldaan of werd al geïnd in AlgaPay",
+        "amendBelowPaid": "Lokaal saldo is lager geworden dan het bedrag dat AlgaPay al heeft geïnd",
+        "other": "Het lokale saldo en het AlgaPay-saldo moeten handmatig worden afgestemd"
+      },
+      "payoutStatuses": {
+        "pending": "In behandeling",
+        "inTransit": "Onderweg",
+        "paid": "Uitbetaald",
+        "failed": "Mislukt",
+        "canceled": "Geannuleerd"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Netto {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "Bezig",
+        "succeeded": "Geslaagd",
+        "sent": "Verzonden",
+        "delivered": "Afgeleverd",
+        "delayed": "Vertraagd",
+        "bounced": "Niet bezorgd",
+        "reserved": "Gereserveerd",
+        "confirmed": "Bevestigd",
+        "released": "Vrijgegeven",
+        "expired": "Verlopen",
+        "processing": "In verwerking",
+        "settled": "Verrekend",
+        "returned": "Teruggestort",
+        "refunded": "Terugbetaald",
+        "open": "Open",
+        "opened": "Geopend",
+        "won": "Gewonnen",
+        "lost": "Verloren",
+        "resolved": "Opgelost"
+      },
+      "feeKinds": {
+        "processing": "Verwerkingskosten",
+        "return": "Kosten voor terugstorting",
+        "dispute": "Geschilkosten",
+        "payout": "Uitbetalingskosten"
+      }
     },
     "acceptTaxDialog": {
       "title": "Belasting van {{provider}} accepteren",
@@ -1532,7 +1615,8 @@
           "customer": "Klant",
           "tenant": "Tenant",
           "work-tag": "Werklabel",
-          "asset": "Asset"
+          "asset": "Asset",
+          "sales-order": "Verkooporder"
         }
       },
       "noFieldsMatch": "Geen velden gevonden.",
@@ -1843,7 +1927,10 @@
         "widthLower": "breedte",
         "heightLower": "hoogte"
       },
-      "flexItemHint": "Bij stapelrichting {{direction}} bepalen deze instellingen hoe het item de beschikbare {{axis}} deelt met andere items op hetzelfde niveau.",
+      "flexItemHint": {
+        "row": "In deze horizontale stapel bepalen deze instellingen hoe het item de beschikbare breedte deelt met andere items op hetzelfde niveau.",
+        "column": "In deze verticale stapel bepalen deze instellingen hoe het item de beschikbare hoogte deelt met andere items op hetzelfde niveau."
+      },
       "flexBehavior": "Gedrag voor {{axis}}",
       "flexBehaviorAria": "Gedrag voor {{axis}}: {{preset}}",
       "flexCustomNotice": "Dit item heeft aangepaste flexwaarden. Kies een preset om dit te vereenvoudigen, of pas de geavanceerde waarden hieronder aan.",
@@ -1881,6 +1968,13 @@
         "reflowsPrefix": "Past de indeling aan van",
         "reflowsSuffix": "om extra witruimte te verwijderen.",
         "notInSection": "Dit mediablok bevindt zich niet in een sectie."
+      },
+      "gridPreset": {
+        "single": "1 kolom",
+        "two-equal": "2 gelijke kolommen",
+        "sidebar-main": "Zijbalk + hoofdgedeelte",
+        "main-sidebar": "Hoofdgedeelte + zijbalk",
+        "three-equal": "3 gelijke kolommen"
       }
     },
     "pageSetup": {
@@ -1930,7 +2024,25 @@
           "fitWithScale": "Passend ({{percent}}%)"
         },
         "pageCaption": "Pagina {{page}} van {{total}}",
-        "frameTitle": "Factuurvoorbeeld"
+        "frameTitle": "Factuurvoorbeeld",
+        "errors": {
+          "mapInvoice": "Kan factuurgegevens niet toewijzen voor het voorbeeld.",
+          "loadInvoice": "Kan factuurgegevens niet laden.",
+          "shape": "Vormgeven van gegevens mislukt.",
+          "render": "Renderen mislukt.",
+          "verification": "Verificatie mislukt.",
+          "pipeline": "Preview-pipeline is mislukt.",
+          "shaping": "Vormgeven van gegevens mislukt."
+        },
+        "severities": {
+          "error": "Fout"
+        },
+        "statuses": {
+          "idle": "Wacht",
+          "running": "Bezig",
+          "success": "Geslaagd",
+          "error": "Fout"
+        }
       },
       "tabs": {
         "design": "Ontwerp",
@@ -2034,6 +2146,17 @@
       "container": {
         "label": "Box-container",
         "description": "Gestileerde container voor het groeperen van inhoud (randen, achtergronden)."
+      },
+      "richText": {
+        "label": "Opgemaakte tekst",
+        "description": "Voorwaarden of tekst als gestructureerde opgemaakte tekst (links, vet, alinea's)."
+      },
+      "barcode": {
+        "label": "Streepjescode / QR-code",
+        "description": "Een scanbare QR-code of Code 128-streepjescode op basis van een waarde."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2144,7 +2267,8 @@
               "options": {
                 "flex": "Stapel (flex)",
                 "grid": "Raster"
-              }
+              },
+              "label": "Modus"
             }
           }
         },
@@ -2188,6 +2312,9 @@
             },
             "containerPadding": {
               "label": "Opvulling"
+            },
+            "backgroundColor": {
+              "label": "Achtergrond"
             }
           }
         },
@@ -2199,7 +2326,8 @@
                 "light": "Licht",
                 "strong": "Sterk",
                 "none": "Geen"
-              }
+              },
+              "label": "Randstijl"
             }
           }
         },
@@ -2212,22 +2340,64 @@
                 "number": "Getal",
                 "currency": "Valuta",
                 "date": "Datum"
-              }
+              },
+              "label": "Formaat"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Onderstrepen",
                 "box": "Vak",
                 "none": "Geen"
-              }
+              },
+              "label": "Randstijl"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Factuurnr."
+            },
+            "bindingKey": {
+              "label": "Bindingssleutel"
+            },
+            "emptyValue": {
+              "label": "Lege waarde"
+            },
+            "placeholder": {
+              "label": "Tijdelijke tekst in de ontwerper"
             }
           }
         },
         "field-layout": {
-          "title": "Veldlay-out"
+          "title": "Veldlay-out",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Uitlijning label / waarde",
+              "options": {
+                "space-between": "Ruimte tussen",
+                "flex-start": "Start",
+                "center": "Midden",
+                "flex-end": "Einde",
+                "space-around": "Ruimte rondom",
+                "space-evenly": "Gelijkmatig verdelen"
+              },
+              "tooltips": {
+                "space-between": "Label en waarde naar tegenoverliggende randen duwen",
+                "flex-start": "Label en waarde samen aan het begin houden",
+                "center": "Label en waarde samen centreren",
+                "flex-end": "Label en waarde samen aan het einde zetten",
+                "space-around": "Label en waarde verdelen met ruimte rondom elk",
+                "space-evenly": "Label en waarde gelijkmatig verdelen"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Tekstinhoud"
+          "title": "Tekstinhoud",
+          "fields": {
+            "text": {
+              "label": "Tekst",
+              "placeholder": "Voer tekst of {{binding.path}} in"
+            }
+          }
         },
         "label-style": {
           "title": "Labeltekst",
@@ -2239,11 +2409,65 @@
                 "medium": "Gemiddeld",
                 "normal": "Normaal"
               }
+            },
+            "text": {
+              "label": "Tekst",
+              "placeholder": "Label"
+            },
+            "labelFontWeight": {
+              "label": "Dikte",
+              "options": {
+                "default": "Standaard",
+                "400": "Normaal (400)",
+                "500": "Gemiddeld (500)",
+                "600": "Halfvet (600)",
+                "700": "Vet (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Grootte"
+            },
+            "labelColor": {
+              "label": "Kleur"
+            },
+            "labelFontFamily": {
+              "label": "Lettertypefamilie"
+            },
+            "labelLineHeight": {
+              "label": "Regelhoogte"
+            },
+            "labelFontStyle": {
+              "label": "Stijl",
+              "options": {
+                "default": "Standaard",
+                "normal": "Normaal",
+                "italic": "Cursief"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Tekstuitlijning",
+              "options": {
+                "default": "Standaard",
+                "left": "Links",
+                "center": "Midden",
+                "right": "Rechts"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Totalenrij"
+          "title": "Totalenrij",
+          "fields": {
+            "label": {
+              "label": "Label"
+            },
+            "bindingKey": {
+              "label": "Bindingssleutel"
+            },
+            "notes": {
+              "label": "Notities bij de berekening"
+            }
+          }
         },
         "action-button": {
           "title": "Knop",
@@ -2252,12 +2476,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "E-mail"
-              }
+              },
+              "label": "Actietype"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Knop"
+            },
+            "actionValue": {
+              "label": "Actiewaarde"
             }
           }
         },
         "signature": {
-          "title": "Handtekeningblok"
+          "title": "Handtekeningblok",
+          "fields": {
+            "signerLabel": {
+              "label": "Label voor ondertekenaar",
+              "placeholder": "Bevoegde handtekening"
+            },
+            "includeDate": {
+              "label": "Datum van ondertekening opnemen"
+            }
+          }
         },
         "table": {
           "title": "Tabel"
@@ -2270,6 +2511,9 @@
             },
             "att-1": {
               "label": "Contract.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Achtergrond"
             }
           }
         },
@@ -2288,7 +2532,8 @@
                 "400": "Normaal (400)",
                 "500": "Gemiddeld (500)",
                 "600": "Halfvet (600)",
-                "700": "Vet (700)"
+                "700": "Vet (700)",
+                "default": "Standaard"
               }
             },
             "lineHeight": {
@@ -2307,7 +2552,8 @@
               "label": "Stijl",
               "options": {
                 "normal": "Normaal",
-                "italic": "Cursief"
+                "italic": "Cursief",
+                "default": "Standaard"
               }
             },
             "color": {
@@ -2327,7 +2573,8 @@
                 "400": "Normaal (400)",
                 "500": "Gemiddeld (500)",
                 "600": "Halfvet (600)",
-                "700": "Vet (700)"
+                "700": "Vet (700)",
+                "default": "Standaard"
               }
             },
             "lineHeight": {
@@ -2346,7 +2593,8 @@
               "label": "Stijl",
               "options": {
                 "normal": "Normaal",
-                "italic": "Cursief"
+                "italic": "Cursief",
+                "default": "Standaard"
               }
             },
             "color": {
@@ -2364,6 +2612,9 @@
               "label": "Bij elkaar houden op één pagina"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Rijen met bundelonderdelen"
         }
       }
     },
@@ -2555,6 +2806,326 @@
       "tenant_brandText": {
         "label": "Bedrijfsnaam zonder logo",
         "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "Eenmalig subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "Eenmalige btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "Eenmalig totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "Eenmalig subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "Eenmalige btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "Eenmalig totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Terugkerend subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Terugkerende btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Terugkerend totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Terugkerend subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Terugkerende btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Terugkerend totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Optioneel subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Optionele btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Optioneel totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Subtotaal producten",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Btw op producten",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Totaal producten",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Subtotaal diensten",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Btw op diensten",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Totaal diensten",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notities",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notities",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Betaalmethode",
+        "description": "Hoe de klant deze factuur betaalt, volgens het factureringsprofiel op het moment van genereren."
+      },
+      "quote_subtotal": {
+        "label": "Subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Btw",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_total": {
+        "label": "Totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Totaal",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "PO-nummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "PO-nummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Geaccepteerd op",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Naam van persoon die accepteerde",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Klantnotities",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Offertedatum",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Geldig tot",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Totaal kortingen",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Offertenummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Reikwijdte",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Algemene voorwaarden",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Algemene voorwaarden (opgemaakt)",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_title": {
+        "label": "Titel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "quote_version": {
+        "label": "Versie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Valutacode",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Verwachte verzenddatum",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Orderdatum",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Ordernummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Factureringstijdstip van regel",
+        "description": "Factureringstijdstip van de regel, indien beschikbaar."
+      },
+      "item_description": {
+        "label": "Omschrijving van regel",
+        "description": "Omschrijving van de regel."
+      },
+      "item_quantity": {
+        "label": "Hoeveelheid van regel",
+        "description": "Hoeveelheid van de regel."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Einde serviceperiode van regel",
+        "description": "Einddatum van de terugkerende serviceperiode van de regel, indien beschikbaar."
+      },
+      "item_servicePeriodStart": {
+        "label": "Start serviceperiode van regel",
+        "description": "Startdatum van de terugkerende serviceperiode van de regel, indien beschikbaar."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Tekst van serviceperiode van regel",
+        "description": "Terugkerende serviceperiode van de regel als datumbereik; leeg voor eenmalige regels."
+      },
+      "item_total": {
+        "label": "Totaal van regel",
+        "description": "Totaal van de regel."
+      },
+      "item_unitPrice": {
+        "label": "Stukprijs van regel",
+        "description": "Stukprijs van de regel."
+      },
+      "item_unit_price": {
+        "label": "Stukprijs van regel",
+        "description": "Stukprijs van de regel."
+      },
+      "item_billing_frequency": {
+        "label": "Factureringsfrequentie van regel",
+        "description": "Frequentie van de terugkerende facturering."
+      },
+      "item_catalog_description": {
+        "label": "Catalogusomschrijving van regel",
+        "description": "Omschrijving van het catalogusitem op het moment van de offerte."
+      },
+      "item_is_optional": {
+        "label": "Regel is optioneel",
+        "description": "Geeft aan of de regel een optionele aanvulling is."
+      },
+      "item_is_recurring": {
+        "label": "Regel is terugkerend",
+        "description": "Geeft aan of de regel terugkerend is."
+      },
+      "item_is_selected": {
+        "label": "Regel is geselecteerd",
+        "description": "Geeft aan of een optionele regel is geselecteerd (inbegrepen)."
+      },
+      "item_net_amount": {
+        "label": "Nettobedrag van regel",
+        "description": "Totaal van de offerteregel inclusief btw."
+      },
+      "item_optional_label": {
+        "label": "Aanduiding optionele regel",
+        "description": "Vertaalde aanduiding \"Optioneel\" voor een optionele regel; leeg als de regel niet optioneel is."
+      },
+      "item_service_name": {
+        "label": "Servicenaam van regel",
+        "description": "Naam van het product of de dienst."
+      },
+      "item_tax_amount": {
+        "label": "Btw-bedrag van regel",
+        "description": "Btw-bedrag van de offerteregel."
+      },
+      "item_total_price": {
+        "label": "Totaalprijs van regel",
+        "description": "Totaal van de offerteregel."
+      },
+      "item_allocated_serials": {
+        "label": "Toegewezen serienummers van regel",
+        "description": "Serienummers die momenteel aan deze regel zijn toegewezen."
+      },
+      "item_allocated_serials_display": {
+        "label": "Toegewezen serienummers van regel (lijst)",
+        "description": "Door komma's gescheiden serienummers die momenteel aan deze regel zijn toegewezen."
+      },
+      "item_amount": {
+        "label": "Bedrag van regel",
+        "description": "Regelbedrag (hoeveelheid × stukprijs)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Geleverde hoeveelheid van regel",
+        "description": "Tot nu toe geleverde hoeveelheid."
+      },
+      "item_quantity_ordered": {
+        "label": "Bestelde hoeveelheid van regel",
+        "description": "Bestelde hoeveelheid."
+      },
+      "item_service_sku": {
+        "label": "SKU van regel",
+        "description": "SKU van het product."
+      },
+      "item_sku": {
+        "label": "SKU van regel",
+        "description": "SKU van het product of de assettag van de klant."
+      },
+      "item_owner": {
+        "label": "Eigenaar van artikel",
+        "description": "Van wie het artikel is: MSP of klant."
+      },
+      "item_serial": {
+        "label": "Serienummer van artikel",
+        "description": "Serienummer (volledig voor voorraadeenheden van de MSP, alleen het einde voor assets van de klant)."
+      },
+      "item_taskName": {
+        "label": "Taaknaam van artikel",
+        "description": "De projecttaak waarvoor het artikel is klaargezet."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Opgemaakte ticketbeschrijving",
+        "description": "Gestructureerde ticketbeschrijving voor opgemaakte tekstelementen op klantenwerkbladen van een volledige pagina."
       }
     },
     "canvas": {
@@ -2575,7 +3146,15 @@
       "insertionMarker": "Het volgende blok dat u toevoegt, komt hier",
       "emptyContainer": "Leeg — selecteer het en voeg blokken toe vanuit het linkerpaneel",
       "localeChip": "Vertaalde labels worden getoond in {{language}} (Voorvertoningstaal)",
-      "badgeDragHint": "Sleep om dit blok te verplaatsen"
+      "badgeDragHint": "Sleep om dit blok te verplaatsen",
+      "emptyText": "Tekst",
+      "discounts": "Kortingen",
+      "placeholderContent": "Tijdelijke inhoud",
+      "optionalValue": "Optioneel",
+      "sampleValue": "Voorbeeldwaarde",
+      "sampleYes": "Ja",
+      "sampleNo": "Nee",
+      "layoutNotEvaluated": "De huidige lay-out kan niet worden geëvalueerd."
     },
     "dragOverlay": {
       "component": "Component"
@@ -2765,7 +3344,17 @@
       "operations": {
         "advancedPredicate": "Geavanceerd predicaat",
         "groupBy": "Groeperen op {{field}}",
-        "readOnly": "In V1 alleen-lezen behouden"
+        "readOnly": "In V1 alleen-lezen behouden",
+        "unnamedField": "veld",
+        "allRows": "rijen"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sortering",
+        "group": "Groep",
+        "aggregate": "Aggregatie",
+        "computedField": "Berekend veld",
+        "totalsCompose": "Totalen"
       },
       "source": {
         "title": "Brongegevens",
@@ -2773,7 +3362,9 @@
         "sampleScenario": "Voorbeeldscenario",
         "selectInvoice": "Factuur selecteren",
         "collection": "Bronverzameling",
-        "outputBindingId": "ID van uitvoerbinding"
+        "outputBindingId": "ID van uitvoerbinding",
+        "previewDataOption": "{{path}} (voorbeeldgegevens)",
+        "currentOption": "{{path}} (huidig)"
       },
       "metadata": {
         "title": "Bronmetagegevens",
@@ -2828,6 +3419,16 @@
         "emptyConfigure": "Configureer de bron, uitvoerbinding en bewerkingen om een voorbeeld van getransformeerde rijen te bekijken.",
         "emptyNoData": "Kies voorbeeldgegevens om de getransformeerde uitvoer te bekijken.",
         "previewFailed": "Voorbeeld van transformaties is mislukt."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} element]",
+        "items_other": "[{{count}} elementen]"
+      },
+      "issues": {
+        "missingSource": "Kies een bronverzameling voordat u transformaties maakt.",
+        "missingOutput": "Stel een ID van de uitvoerbinding in voordat u transformaties bekijkt of opslaat.",
+        "missingOperations": "Voeg ten minste één transformatiebewerking toe voordat u de keten opslaat.",
+        "invalidSequence": "Bewerking \"{{id}}\" ({{type}}) kan niet worden uitgevoerd na gegroepeerde uitvoer."
       }
     },
     "tableEditor": {
@@ -2901,6 +3502,11 @@
         },
         "entryAmount": {
           "hint": "Gefactureerd bedrag voor de registratie"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Itemnaam + catalogusomschrijving",
+          "header": "Beschrijving",
+          "hint": "Itemnaam boven de catalogusomschrijving; lege regels vervallen"
         }
       },
       "sourceBinding": {
@@ -3004,7 +3610,14 @@
       "remove": "{{row}} verwijderen",
       "label": "Label",
       "emphasize": "Benadrukken (stijl van eindtotaal)",
-      "hideWhenZero": "Verbergen bij nul"
+      "hideWhenZero": "Verbergen bij nul",
+      "presets": {
+        "subtotal": "Subtotaal",
+        "tax": "Belasting",
+        "total": "Totaal",
+        "discountTotal": "Kortingen",
+        "grossSubtotal": "Subtotaal vóór kortingen"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3134,7 +3747,14 @@
       "productManufacturerBarcode": "Streepjescode van de fabrikant",
       "productVendor": "Leverancier",
       "productCategory": "Productcategorie",
-      "productUnitOfMeasure": "Maateenheid"
+      "productUnitOfMeasure": "Maateenheid",
+      "assetName": "Assetnaam",
+      "assetManufacturer": "Fabrikant van asset",
+      "assetModel": "Assetmodel",
+      "assetOs": "Besturingssysteem",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Opslag"
     }
   },
   "errors": {
@@ -3215,7 +3835,9 @@
       "paymentsRecordedIntegration": "Deze factuur heeft betalingen uit uw boekhoudsysteem ({{sources}}). Verwijder of bewerk ze daar, dan draait de volgende synchronisatie ze hier terug, of draai ze alleen in AlgaPSA terug.",
       "paymentsRecordedGateway": "Deze factuur heeft betalingen die via een betaalaanbieder zijn geïnd ({{sources}}). Betaal ze daar terug voordat u de factuur ongeldig maakt.",
       "paymentsRecordedMixed": "Draai de betalingen op deze factuur ({{sources}}) terug voordat u deze ongeldig maakt.",
-      "creditNoteCreditApplied": "Op deze creditnota is krediet toegepast. Maak de kredietverwerking ongedaan voordat u deze ongeldig maakt."
+      "creditNoteCreditApplied": "Op deze creditnota is krediet toegepast. Maak de kredietverwerking ongedaan voordat u deze ongeldig maakt.",
+      "activeAttemptReservation": "Voor deze factuur loopt een AlgaPay-incassopoging. Wacht tot de poging is voltooid en afgestemd voordat u de factuur ongeldig maakt.",
+      "remoteAlreadySettled": "Deze factuur is al voldaan in AlgaPay. Stem de betaling af voordat u de factuur ongeldig maakt."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweigerd: voor het terugdraaien van factuurbetalingen is de machtiging voor factuurbetalingen vereist.",
@@ -3251,6 +3873,9 @@
     "blocked": {
       "exported": "Deze factuur is gesynchroniseerd met een boekhoudsysteem. Maak haar ongeldig of geef een apart krediet uit in plaats van de regels te bewerken.",
       "exporting": "Er wordt een boekhoudingsexport voor deze factuur voorbereid. Wacht tot deze is voltooid voordat u de factuur wijzigt."
+    },
+    "errors": {
+      "load": "Kan aanpassingsgegevens niet laden."
     }
   },
   "recordPayment": {
@@ -3299,7 +3924,8 @@
       "manual": "Vastgelegd in AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Betaalaanbieder"
+      "gateway": "Betaalaanbieder",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Reden"
@@ -3324,5 +3950,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Er zijn betalingen van {{amount}} geregistreerd voor deze factuur.",
     "overpaidWarning": "Het totaal van het concept is lager dan het reeds betaalde bedrag ({{paid}}). Bij het definitief maken is deze factuur te veel betaald."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "permissionDenied": "Toestemming geweigerd: leesrechten voor facturen vereist.",
+      "invalidInvoice": "Ongeldige factuur-ID.",
+      "withdrawReasonRequired": "Geef een reden op om deze factuur uit AlgaPay in te trekken.",
+      "renewalHoursInvalid": "Ongeldig verlengingsverzoek. De standaard-incassomachtiging kan met 1 tot {{hours}} uur worden verlengd.",
+      "resolutionNoteRequired": "Voer een korte oplossingsnotitie in voordat u dit verschil als afgestemd markeert.",
+      "clientScopeDenied": "Toestemming geweigerd: u hebt geen toegang tot deze klant.",
+      "withdrawPermissionDenied": "Toestemming geweigerd: algapay:withdraw is vereist om de incasso uit AlgaPay in te trekken.",
+      "notFound": "Factuur niet gevonden.",
+      "notDelegated": "Deze factuur is niet aan AlgaPay gedelegeerd.",
+      "loadFailed": "De AlgaPay-delegatie kon niet worden geladen.",
+      "alreadyWithdrawn": "Deze factuur is al uit AlgaPay ingetrokken.",
+      "alreadyPaid": "Deze factuur is al voldaan in AlgaPay en kan niet worden ingetrokken.",
+      "activeAttemptReservation": "Er loopt een AlgaPay-incassopoging. Wacht tot de poging is voltooid en afgestemd voordat u de factuur intrekt.",
+      "renewPermissionDenied": "Toestemming geweigerd: bijwerkrechten voor facturen of algapay:withdraw zijn vereist om de machtiging te verlengen.",
+      "reconcilePermissionDenied": "Toestemming geweigerd: bijwerkrechten voor facturen of algapay:withdraw zijn vereist om verschillen als afgestemd te markeren.",
+      "connectionUnavailable": "De AlgaPay-verbinding is niet beschikbaar of offline. Herstel de verbinding voordat u de machtiging verlengt.",
+      "syncRequired": "De status van de AlgaPay-verbinding moet volledig zijn gesynchroniseerd en afgestemd voordat de machtiging kan worden verlengd.",
+      "renewalBlocked": "De AlgaPay-incassomachtiging kan momenteel niet worden verlengd.",
+      "renewalPaid": "De AlgaPay-incassomachtiging kan niet worden verlengd omdat het betalingsverzoek al is betaald.",
+      "renewalWithdrawn": "De AlgaPay-incassomachtiging kan niet worden verlengd omdat het betalingsverzoek al is ingetrokken.",
+      "renewalAwaitingPublish": "De AlgaPay-incassomachtiging kan niet worden verlengd voordat de eerste publicatie is voltooid.",
+      "renewalActiveAttempt": "De AlgaPay-incassomachtiging kan niet worden verlengd zolang er een incassopoging loopt.",
+      "renewalOutsidePayment": "De AlgaPay-incassomachtiging kan niet worden verlengd totdat het verschil door de externe betaling is afgestemd.",
+      "renewalBalancesUnreconciled": "De AlgaPay-incassomachtiging kan niet worden verlengd totdat de lokale en externe saldi zijn afgestemd.",
+      "renewalChangesPending": "De AlgaPay-incassomachtiging kan niet worden verlengd zolang lokale factuurwijzigingen nog moeten worden gesynchroniseerd.",
+      "renewalBalanceDiffers": "De AlgaPay-incassomachtiging kan niet worden verlengd zolang het openstaande saldo afwijkt van het geldende AlgaPay-saldo."
+    }
   }
 }

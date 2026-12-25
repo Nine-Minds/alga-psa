@@ -123,7 +123,12 @@
       "adjustment": "Ajuste",
       "prorated": "Proporcional",
       "proratedDays": "Proporcional · {{coveredDays}}/{{periodDays}} dias"
-    }
+    },
+    "creditAppliedAmount": "Crédito aplicado: {{amount}}",
+    "sending": "Enviando...",
+    "preparing": "Preparando...",
+    "productBadge": "Produto",
+    "sendEmailShort": "Enviar e-mail"
   },
   "invoices": {
     "locations": {
@@ -287,7 +292,10 @@
       "tax": "Imposto",
       "termsAndConditions": "Termos e condições",
       "total": "Total",
-      "validUntil": "Válido até"
+      "validUntil": "Válido até",
+      "loadFailed": "Falha ao carregar os detalhes da cotação. Talvez você não tenha acesso a esta cotação.",
+      "acceptFailed": "Falha ao aceitar a cotação. Tente novamente.",
+      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Entrar no portal do cliente",
         "signInHint": "Já tem uma conta no portal do cliente?"
       }
+    },
+    "document": {
+      "notAvailable": "N / D",
+      "invalidDate": "Data inválida"
     }
   },
   "quoteForm": {
@@ -612,5 +624,11 @@
       "creditCard": "Cartão de crédito"
     },
     "tenantDefault": "Padrão do inquilino ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data inválida",
+    "unknownStart": "Início desconhecido",
+    "unknownEnd": "Fim desconhecido"
   }
 }

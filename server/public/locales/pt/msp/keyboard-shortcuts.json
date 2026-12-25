@@ -56,7 +56,10 @@
     "hint": "Passe o mouse sobre uma tecla para visualizar e clique para religar. Alterne as camadas modificadoras acima para ver os atalhos prefixados.",
     "modified": "Modificado",
     "notSet": "Não definido",
-    "modHint": "mod resolve para {{modKey}} neste dispositivo"
+    "modHint": "mod resolve para {{modKey}} neste dispositivo",
+    "layers": {
+      "plain": "Sem modificadores"
+    }
   },
   "help": {
     "title": "Atalhos de teclado",
@@ -127,7 +130,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Pergunte rapidamente à IA",
+        "label": "Pergunta rápida à IA",
         "description": "Inicie um prompt rápido do assistente de IA."
       }
     },
@@ -432,5 +435,10 @@
       "recordPrompt": "Gravar macro: pressione um registrador",
       "playPrompt": "Executar macro: pressione um registrador"
     }
+  },
+  "profiles": {
+    "default": "Padrão",
+    "vim": "Estilo Vim",
+    "emacs": "Estilo Emacs"
   }
 }

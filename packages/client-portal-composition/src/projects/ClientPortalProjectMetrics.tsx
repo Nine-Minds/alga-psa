@@ -52,7 +52,7 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
           <div className="mr-4">
             <DonutChart
               percentage={metrics?.taskCompletionPercentage || 0}
-              tooltipContent="Shows the percentage of completed tasks across the entire project"
+              tooltipContent={t('taskCompletionHelp', 'Shows the percentage of completed tasks across the entire project')}
             />
           </div>
           <div>
