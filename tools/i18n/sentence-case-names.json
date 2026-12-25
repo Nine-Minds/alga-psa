@@ -828,6 +828,11 @@
     },
     "msp/integrations": {
       "integrations.accounting.adjustmentMappings.desktopItemHelp": "*",
+      "integrations.accounting.modules.xero.itemsServices.description": "*",
+      "integrations.accounting.modules.xero.itemsServices.helpText": "*",
+      "integrations.accounting.modules.xeroCsv.itemsServices.helpText": "*",
+      "integrations.accounting.modules.xeroCsv.taxCodes.description": "*",
+      "integrations.accounting.modules.xeroCsv.taxCodes.helpText": "*",
       "integrations.csv.taxImport.qbo.help.csvRequirement": "*",
       "integrations.csv.taxImport.qbo.help.steps.s1": "*",
       "integrations.csv.taxImport.qbo.help.steps.s2": "*",

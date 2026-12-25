@@ -2774,7 +2774,7 @@
       },
       "error": {
         "summary": "El error capturado por este bloque intentar/capturar.",
-        "onlyInCatch": "(solo disponible en bloques Capturar)",
+        "onlyInCatch": "(solo disponible en bloques capturar)",
         "object": "El objeto de error capturado."
       },
       "forEach": {

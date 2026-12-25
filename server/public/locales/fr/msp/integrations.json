@@ -241,7 +241,7 @@
             "addTitle": "Ajouter un mappage d’article Xero",
             "editTitle": "Modifier le mappage d’article Xero",
             "externalField": "Code d’article Xero",
-            "helpText": "Saisissez le code d’article Xero (disponible dans Produits et services).",
+            "helpText": "Saisissez le code d’article Xero (disponible dans Products and Services).",
             "deleteTitle": "Supprimer le mappage d’article"
           },
           "discounts": {
@@ -255,12 +255,12 @@
             "deleteTitle": "Supprimer le mappage de remise"
           },
           "taxCodes": {
-            "description": "Associez les régions fiscales Alga aux types de taxe Xero. Le type de taxe apparaît dans la colonne « TaxType » de l’export CSV. Vous trouverez les types de taxe dans Xero sous Paramètres → Taux de taxe.",
+            "description": "Associez les régions fiscales Alga aux types de taxe Xero. Le type de taxe apparaît dans la colonne « TaxType » de l’export CSV. Vous trouverez les types de taxe dans Xero sous Settings → Tax Rates.",
             "addButton": "Ajouter un mappage de code fiscal",
             "externalColumn": "Type de taxe Xero",
             "addTitle": "Ajouter un mappage de type de taxe Xero",
             "editTitle": "Modifier le mappage de type de taxe Xero",
-            "helpText": "Saisissez le code du type de taxe Xero (par exemple, OUTPUT2, ZERORATEDINPUT, TAX001). Vous trouverez ces codes sous Paramètres → Taux de taxe dans Xero.",
+            "helpText": "Saisissez le code du type de taxe Xero (par exemple, OUTPUT2, ZERORATEDINPUT, TAX001). Vous trouverez ces codes sous Settings → Tax Rates dans Xero.",
             "deleteTitle": "Supprimer le mappage de code fiscal"
           }
         },
@@ -304,13 +304,13 @@
         },
         "xero": {
           "itemsServices": {
-            "description": "Associez chaque service Alga à une cible Xero. « Article Xero » transmet le code d’article (ItemCode) de votre catalogue Produits et services. « Compte de produits Xero » s’adresse aux organisations qui facturent sans articles : les lignes sont transmises avec le code de compte (AccountCode) uniquement. Les codes d’article et les codes de compte sont des concepts distincts dans Xero : une valeur comme 200 peut exister dans les deux catalogues. Choisissez donc explicitement le type de cible. Les catégories de suivi peuvent être référencées dans les métadonnées JSON sous `tracking`.",
+            "description": "Associez chaque service Alga à une cible Xero. « Article Xero » transmet le code d’article (ItemCode) de votre catalogue Products and Services. « Compte de produits Xero » s’adresse aux organisations qui facturent sans articles : les lignes sont transmises avec le code de compte (AccountCode) uniquement. Les codes d’article et les codes de compte sont des concepts distincts dans Xero : une valeur comme 200 peut exister dans les deux catalogues. Choisissez donc explicitement le type de cible. Les catégories de suivi peuvent être référencées dans les métadonnées JSON sous `tracking`.",
             "addButton": "Ajouter un mappage de service",
             "externalColumn": "Cible Xero",
             "addTitle": "Ajouter un mappage de service Xero live",
             "editTitle": "Modifier le mappage de service Xero live",
             "externalField": "Article ou compte Xero",
-            "helpText": "Le code d’article et le code de compte sont des concepts distincts dans Xero : un article provient de Produits et services, tandis qu’un compte de produits provient du plan comptable. Choisissez d’abord le type de cible, puis sélectionnez l’enregistrement. Les métadonnées JSON facultatives peuvent inclure {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} ; les mappages d’articles peuvent aussi définir {\"accountCode\":\"200\"}.",
+            "helpText": "Le code d’article et le code de compte sont des concepts distincts dans Xero : un article provient de Products and Services, tandis qu’un compte de produits provient du plan comptable. Choisissez d’abord le type de cible, puis sélectionnez l’enregistrement. Les métadonnées JSON facultatives peuvent inclure {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} ; les mappages d’articles peuvent aussi définir {\"accountCode\":\"200\"}.",
             "deleteTitle": "Supprimer le mappage de service",
             "invalidNotice": "Ce mappage ne correspond plus à un enregistrement utilisable dans l’organisation Xero connectée. Sélectionnez un article Xero valide ou basculez explicitement le mappage vers un compte de produits Xero : la conversion ne sera pas automatique."
           },
