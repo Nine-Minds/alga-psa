@@ -198,15 +198,17 @@ function ChipListInput({
           {values.map((value, idx) => (
             <Badge key={`${value}-${idx}`} variant="secondary" size="sm" className="gap-1">
               <span>{value}</span>
-              <button
+              <Button
                 id={`${idPrefix}-remove-${idx}`}
                 type="button"
+                variant="ghost"
+                size="icon"
                 aria-label={removeLabel(value)}
                 onClick={() => onRemove(value)}
-                className="ml-0.5 inline-flex items-center rounded-sm opacity-75 hover:opacity-100"
+                className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
-              </button>
+              </Button>
             </Badge>
           ))}
         </div>
@@ -935,9 +937,11 @@ export function EntraSharedDirectoryEditorDialog({
                                       · {groupKindLabel(resolved.kind)}
                                     </span>
                                   ) : null}
-                                  <button
+                                  <Button
                                     id={`entra-shared-row-group-remove-${row.rowKey}-${groupIdx}`}
                                     type="button"
+                                    variant="ghost"
+                                    size="icon"
                                     aria-label={t(
                                       'integrations.entra.sharedDirectory.actions.removeValue',
                                       { value: label }
@@ -948,10 +952,10 @@ export function EntraSharedDirectoryEditorDialog({
                                         groupIds: current.groupIds.filter((id) => id !== groupId),
                                       }))
                                     }
-                                    className="ml-0.5 inline-flex items-center rounded-sm opacity-75 hover:opacity-100"
+                                    className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" />
-                                  </button>
+                                  </Button>
                                 </Badge>
                               );
                             })}
