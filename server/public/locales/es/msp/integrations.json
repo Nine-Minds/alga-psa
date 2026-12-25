@@ -241,7 +241,7 @@
             "addTitle": "Agregar asignación de artículo de Xero",
             "editTitle": "Editar asignación de artículo de Xero",
             "externalField": "Código del artículo de Xero",
-            "helpText": "Ingrese el código del artículo de Xero (disponible en Productos y servicios).",
+            "helpText": "Ingrese el código del artículo de Xero (disponible en Products and Services).",
             "deleteTitle": "Eliminar asignación de artículo"
           },
           "discounts": {
@@ -255,12 +255,12 @@
             "deleteTitle": "Eliminar asignación de descuento"
           },
           "taxCodes": {
-            "description": "Asigne las regiones fiscales de Alga a los tipos de impuesto de Xero. El tipo de impuesto aparece en la columna \"TaxType\" de la exportación CSV. Busque los tipos de impuesto en Xero, en Configuración → Tasas de impuesto.",
+            "description": "Asigne las regiones fiscales de Alga a los tipos de impuesto de Xero. El tipo de impuesto aparece en la columna \"TaxType\" de la exportación CSV. Busque los tipos de impuesto en Xero, en Settings → Tax Rates.",
             "addButton": "Agregar asignación de código fiscal",
             "externalColumn": "Tipo de impuesto de Xero",
             "addTitle": "Agregar asignación de tipo de impuesto de Xero",
             "editTitle": "Editar asignación de tipo de impuesto de Xero",
-            "helpText": "Ingrese el código del tipo de impuesto de Xero (p. ej., OUTPUT2, ZERORATEDINPUT, TAX001). Puede encontrar estos códigos en Configuración → Tasas de impuesto en Xero.",
+            "helpText": "Ingrese el código del tipo de impuesto de Xero (p. ej., OUTPUT2, ZERORATEDINPUT, TAX001). Puede encontrar estos códigos en Settings → Tax Rates en Xero.",
             "deleteTitle": "Eliminar asignación de código fiscal"
           }
         },
@@ -304,15 +304,15 @@
         },
         "xero": {
           "itemsServices": {
-            "description": "Asigne cada servicio de Alga a un destino de Xero. \"Artículo de Xero\" envía el código del artículo (ItemCode) de su catálogo de Productos y servicios. \"Cuenta de ingresos de Xero\" es para organizaciones que facturan sin artículos: las líneas se envían solo con el código de cuenta (AccountCode). Los códigos de artículo y los códigos de cuenta son conceptos distintos en Xero: un valor como 200 puede existir en ambos catálogos, por lo que debe seleccionar explícitamente el tipo de destino. Las categorías de seguimiento se pueden incluir en el JSON de metadatos como `tracking`.",
+            "description": "Asigne cada servicio de Alga a un destino de Xero. \"Artículo de Xero\" envía el código del artículo (ItemCode) de su catálogo de Products and Services. \"Cuenta de ingresos de Xero\" es para organizaciones que facturan sin artículos: las líneas se envían solo con el código de cuenta (AccountCode). Los códigos de artículo y los códigos de cuenta son conceptos distintos en Xero: un valor como 200 puede existir en ambos catálogos, por lo que debe seleccionar explícitamente el tipo de destino. Las categorías de seguimiento se pueden incluir en el JSON de metadatos como `tracking`.",
             "addButton": "Agregar asignación de servicio",
             "externalColumn": "Destino de Xero",
             "addTitle": "Agregar asignación de servicio de Xero en vivo",
             "editTitle": "Editar asignación de servicio de Xero en vivo",
             "externalField": "Artículo o cuenta de Xero",
-            "helpText": "El código de artículo y el código de cuenta de Xero son conceptos distintos: un artículo proviene de Productos y servicios, mientras que una cuenta de ingresos proviene del catálogo de cuentas. Primero seleccione el tipo de destino y luego el registro. El JSON de metadatos opcional puede incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; las asignaciones de artículos también pueden establecer {\"accountCode\":\"200\"}.",
+            "helpText": "El código de artículo y el código de cuenta de Xero son conceptos distintos: un artículo proviene de Products and Services, mientras que una cuenta de ingresos proviene del plan de cuentas. Primero seleccione el tipo de destino y luego el registro. El JSON de metadatos opcional puede incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; las asignaciones de artículos también pueden establecer {\"accountCode\":\"200\"}.",
             "deleteTitle": "Eliminar asignación de servicio",
-            "invalidNotice": "Esta asignación ya no corresponde a un registro utilizable en la organización de Xero conectada. Seleccione un artículo válido de Xero o cámbielo explícitamente a una cuenta de ingresos de Xero; no se convertirá automáticamente."
+            "invalidNotice": "Esta asignación ya no corresponde a un registro utilizable en la organización de Xero conectada. Seleccione un artículo válido de Xero o cambie explícitamente la asignación a una cuenta de ingresos de Xero; no se convertirá automáticamente."
           },
           "discounts": {
             "description": "Seleccione dónde se registrarán los descuentos automáticos de contratos en Xero. Las líneas de descuento no tienen un servicio de Alga asociado, por lo que necesitan su propio artículo o cuenta de ingresos de Xero.",
