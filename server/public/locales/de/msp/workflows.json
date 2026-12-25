@@ -2213,7 +2213,7 @@
         },
         "error": {
           "detail": "Abgefangener Fehler",
-          "documentation": "Zugriff auf den in einem try/catch-Block abgefangenen Fehler"
+          "documentation": "Zugriff auf den in einem Try/Catch-Block abgefangenen Fehler"
         },
         "forEachItem": {
           "detail": "forEach-Element",
@@ -2331,13 +2331,13 @@
       "notStartsWith": {
         "params": {
           "text": "Zu prüfender Text",
-          "prefix": "Anfang, der nicht vorkommen darf"
+          "prefix": "Unzulässiger Anfang"
         }
       },
       "notEndsWith": {
         "params": {
           "text": "Zu prüfender Text",
-          "suffix": "Ende, das nicht vorkommen darf"
+          "suffix": "Unzulässiges Ende"
         }
       },
       "lower": {
@@ -2423,7 +2423,7 @@
       "trim": {
         "description": "Entfernt führende und nachgestellte Leerraumzeichen",
         "params": {
-          "str": "Zeichenfolge, deren Leerraumzeichen entfernt werden"
+          "str": "Zeichenfolge, deren führende und nachgestellte Leerraumzeichen entfernt werden"
         }
       },
       "pad": {
@@ -2769,12 +2769,12 @@
       },
       "meta": {
         "state": "Aktueller Workflow-Status",
-        "traceId": "Trace-Kennung",
+        "traceId": "Trace-ID",
         "summary": "Workflow-Metadaten."
       },
       "error": {
-        "summary": "Der von diesem try/catch abgefangene Fehler.",
-        "onlyInCatch": "(nur in catch-Blöcken verfügbar)",
+        "summary": "Der von diesem Try/Catch abgefangene Fehler.",
+        "onlyInCatch": "(nur in Catch-Blöcken verfügbar)",
         "object": "Das abgefangene Fehlerobjekt."
       },
       "forEach": {
