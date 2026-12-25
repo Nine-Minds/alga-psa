@@ -662,10 +662,50 @@ export class AutopayService {
     provider: ReturnType<typeof createStripePaymentProvider>,
     isResolvedCheckout: (candidate: Stripe.PaymentIntent) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
-    if (attempt.payment_intent_id) {
-      return provider.observeReservedAutopayIntent(reservation, attempt.payment_intent_id);
-    }
+    let intent = attempt.payment_intent_id
+      ? await provider.observeReservedAutopayIntent(reservation, attempt.payment_intent_id)
+      : await this.readReservedIntentHistory(attempt, reservation, provider, isResolvedCheckout);
+    if (intent === undefined || (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id)) return undefined;
 
+    const history: Array<{
+      event_data: { payment_intent_ids: string[]; succeeded_intent_id?: string };
+      event_id: string;
+      processed: boolean;
+      same_reservation: boolean;
+    }> = await this.autopayObservationRows(attempt).select(
+      'event_id', 'event_data', 'processed', this.knex.raw(
+        "event_data->'reservation' = ?::jsonb as same_reservation", [JSON.stringify(reservation)],
+      ),
+    );
+    if (history.some((row) => !row.same_reservation)) return undefined;
+    const ids = new Set<string>(history.flatMap((row) => row.event_data.payment_intent_ids));
+    if (ids.size > 1 || (intent && ids.size && !ids.has(intent.id))) return undefined;
+    if (!intent && ids.size === 1) {
+      const pending = history.filter((row) => !row.processed);
+      if (pending.some((row) => !row.event_data.payment_intent_ids.length)) return undefined;
+      if (pending.length) {
+        // A live worker's key-share lock keeps the remaining pages in play.
+        // An abandoned receipt still carries its committed identity.
+        const abandoned = await this.autopayObservationRows(attempt)
+          .whereIn('event_id', pending.map((row) => row.event_id)).forUpdate().skipLocked().pluck('event_id');
+        if (abandoned.length !== pending.length) return undefined;
+      }
+      const [observedId] = ids;
+      intent = await provider.observeReservedAutopayIntent(reservation, observedId);
+      if (intent?.id !== observedId) return undefined;
+    }
+    if (intent && intent.status !== 'succeeded' && history.some((row) => row.event_data.succeeded_intent_id)) return undefined;
+    if (intent && (intent.status === 'canceled' || intent.status === 'requires_payment_method') &&
+        history.some((row) => !row.processed && !row.event_data.payment_intent_ids.length)) return undefined;
+    return intent;
+  }
+
+  private async readReservedIntentHistory(
+    attempt: any,
+    reservation: AutopaySubmissionReservation,
+    provider: ReturnType<typeof createStripePaymentProvider>,
+    isResolvedCheckout: (candidate: Stripe.PaymentIntent) => Promise<boolean>,
+  ): Promise<Stripe.PaymentIntent | null | undefined> {
     const event = { provider_type: 'stripe', external_event_id: `psa:autopay-read:${randomUUID()}`, event_type: AUTOPAY_HISTORY_READ } as const;
     const owner = { tenant: this.tenantId, invoice_id: attempt.invoice_id };
     const paymentIntentIds = new Set<string>();
@@ -685,53 +725,51 @@ export class AutopayService {
 
     const receipt = this.autopayObservationRows(attempt).where(event).where({ processed: false, processing_status: 'processing' });
     let writePending = false;
+    let storedOnReceipt = false;
     let intent: Stripe.PaymentIntent | null | undefined;
+    const completed = { processed: true, processing_status: 'completed', processed_at: this.knex.fn.now() };
     try {
-      intent = await provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidate) => {
-        writePending = true;
-        const matches = await this.matchesRecoveredIntent(attempt, candidate, reservation);
-        if (matches) {
-          paymentIntentIds.add(candidate.id);
-          if (candidate.status === 'succeeded') succeededIntent = candidate.id;
-          if (await receipt.clone().update({ event_data: data() }) !== 1) {
-            throw new Error('Stripe autopay observation receipt no longer exists');
+      intent = await this.knex.transaction(async (trx) => {
+        // Keep ownership during pagination while allowing non-key writes on
+        // separate connections to commit before the next page is requested.
+        if (!await receipt.clone().transacting(trx).forKeyShare().first('event_id')) return undefined;
+        return provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidate) => {
+          writePending = true;
+          const matches = await this.matchesRecoveredIntent(attempt, candidate, reservation);
+          if (matches) {
+            paymentIntentIds.add(candidate.id);
+            if (candidate.status === 'succeeded') succeededIntent = candidate.id;
+            try {
+              if (await receipt.clone().update({ event_data: data() }) !== 1) {
+                throw new Error('Stripe autopay observation receipt no longer exists');
+              }
+              storedOnReceipt = true;
+            } catch (error) {
+              // An update can fail independently of insert. Preserve the exact
+              // candidates while this reader still owns the original receipt.
+              await this.table('payment_webhook_events').insert({
+                ...event, ...owner, ...completed, event_data: data(),
+                external_event_id: `psa:autopay-read:${randomUUID()}`,
+              });
+              writePending = false;
+              throw error;
+            }
           }
-        }
-        writePending = false;
-        return matches;
+          writePending = false;
+          return matches;
+        });
       });
     } finally {
-      // A failed write or interrupted worker leaves the pre-read receipt in
-      // place. A later empty list cannot clear another read's uncertainty.
+      // When both writes fail, retain the pre-read receipt as an uncertainty
+      // fence. If the fallback landed, its committed row survives cleanup.
       if (!writePending) {
-        if (paymentIntentIds.size) {
-          await receipt.clone().update({ processed: true, processing_status: 'completed', processed_at: this.knex.fn.now() });
+        if (storedOnReceipt) {
+          await receipt.clone().update(completed);
         } else {
           await receipt.clone().delete();
         }
       }
     }
-    if (intent === undefined) return undefined;
-
-    const history: Array<{
-      event_data: { payment_intent_ids: string[]; succeeded_intent_id?: string };
-      processed: boolean;
-      same_reservation: boolean;
-    }> = await this.autopayObservationRows(attempt).select(
-      'event_data', 'processed', this.knex.raw(
-        "event_data->'reservation' = ?::jsonb as same_reservation", [JSON.stringify(reservation)],
-      ),
-    );
-    if (history.some((row) => !row.same_reservation)) return undefined;
-    const ids = new Set<string>(history.flatMap((row) => row.event_data.payment_intent_ids));
-    if (ids.size > 1 || (intent && ids.size && !ids.has(intent.id))) return undefined;
-    if (!intent && ids.size === 1) {
-      if (history.some((row) => !row.processed)) return undefined;
-      const [observedId] = ids;
-      intent = await provider.observeReservedAutopayIntent(reservation, observedId);
-      if (intent?.id !== observedId) return undefined;
-    }
-    if (intent && intent.status !== 'succeeded' && history.some((row) => row.event_data.succeeded_intent_id)) return undefined;
     return intent;
   }
 

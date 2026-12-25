@@ -5495,6 +5495,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
             expect(starting_after).toBe(observed.id);
             continuationEvidence = (await receipts().first())?.event_data;
             vi.setSystemTime(new Date(Date.parse(reservation.reservedAt) + 73 * 3_600_000));
+            retrieve.mockResolvedValue(succeeded);
             concurrentResult = await (await worker()).reconcileAttempt(attemptId, true);
             throw new Error('Stripe continuation unavailable');
           });
@@ -5504,6 +5505,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           attempt_id: attemptId, reservation, payment_intent_ids: [observed.id],
         });
         expect(concurrentResult).toMatchObject({ status: 'unresolved' });
+        expect(retrieve).not.toHaveBeenCalled();
         expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
 
         featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
@@ -5515,6 +5517,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         expect(directPayment.reserveLink).not.toHaveBeenCalled();
         await expectCheckoutLedger(tenant, invoiceId, []);
 
+        // Losing the worker after the page commit releases its ownership
+        // lock without acknowledging the receipt.
+        await receipts().update({ processed: false, processing_status: 'processing', processed_at: null });
         retrieve.mockResolvedValue(succeeded);
         expect(await (await worker()).reconcileAttempt(attemptId, true)).toEqual({ status: 'succeeded' });
         expect(retrieve).toHaveBeenLastCalledWith(observed.id);
@@ -5561,20 +5566,26 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           tenant, invoice_id: invoiceId, event_type: 'psa.autopay.history_read',
         }).first();
         expect(receipt).toMatchObject({
-          processed: !failWrite,
-          event_data: { payment_intent_ids: failWrite ? [] : [intent.id, 'pi_autopay_conflict'] },
+          processed: true,
+          event_data: { payment_intent_ids: failWrite ? [intent.id] : [intent.id, 'pi_autopay_conflict'] },
         });
         featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
         vi.setSystemTime(new Date(Date.parse(reservation.reservedAt) + 73 * 3_600_000));
         expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved' });
-        expect(retrieve).not.toHaveBeenCalled();
+        if (failWrite) {
+          expect(retrieve).toHaveBeenCalledExactlyOnceWith(intent.id);
+        } else {
+          expect(retrieve).not.toHaveBeenCalled();
+        }
         expect(await attempt()).toMatchObject({ status: 'processing', payment_intent_id: null });
         expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
         if (failWrite) {
-          list.mockResolvedValueOnce({ has_more: false, data: [{ ...intent, status: 'canceled' }] });
-          expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'failed' });
-          expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'failed' });
-          expect(await attempt()).toMatchObject({ status: 'failed', payment_intent_id: intent.id });
+          list.mockResolvedValueOnce({ has_more: false, data: [{ ...intent, id: 'pi_autopay_other', status: 'canceled' }] });
+          expect(await (await worker()).reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved' });
+          expect(await attempt()).toMatchObject({ status: 'processing', payment_intent_id: null });
+          expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+          await expectCheckoutLedger(tenant, invoiceId, []);
+          await expect((await worker()).createRetryAttempt(attemptId, new Date().toISOString())).rejects.toThrow(/unresolved/);
         }
         expect(directPayment.charge).toHaveBeenCalledTimes(1);
         expect(directPayment.reserveLink).not.toHaveBeenCalled();
