@@ -2353,7 +2353,7 @@
       "truncate": {
         "params": {
           "text": "Texte à raccourcir",
-          "length": "Nombre maximal de caractères, terminaison incluse",
+          "length": "Nombre maximal de caractères, fin ajoutée comprise",
           "ending": "Ajouté lorsque le texte est tronqué ; « ... » par défaut"
         }
       },
@@ -2435,11 +2435,11 @@
         }
       },
       "split": {
-        "description": "Divise une chaîne en un tableau de sous-chaînes",
+        "description": "Fractionne une chaîne en un tableau de sous-chaînes",
         "params": {
-          "str": "La chaîne à diviser",
+          "str": "La chaîne à fractionner",
           "separator": "Le motif de séparation",
-          "limit": "Nombre maximal de divisions"
+          "limit": "Nombre maximal de fractionnements"
         }
       },
       "join": {
@@ -2498,7 +2498,7 @@
         }
       },
       "power": {
-        "description": "Renvoie base élevé à la puissance exponent",
+        "description": "Renvoie base à la puissance exponent",
         "params": {
           "base": "Le nombre de base",
           "exponent": "L’exposant"
@@ -2630,7 +2630,7 @@
       "not": {
         "description": "Renvoie la négation logique d’une valeur",
         "params": {
-          "value": "La valeur à inverser logiquement"
+          "value": "La valeur à inverser"
         }
       },
       "exists": {
@@ -2729,7 +2729,7 @@
         }
       },
       "decodeUrl": {
-        "description": "Décode une chaîne au format URL",
+        "description": "Décode une chaîne encodée au format URL",
         "params": {
           "str": "Chaîne à décoder"
         }
@@ -2741,7 +2741,7 @@
         }
       },
       "base64decode": {
-        "description": "Décode une chaîne en Base64",
+        "description": "Décode une chaîne encodée en Base64",
         "params": {
           "str": "Chaîne Base64 à décoder"
         }
@@ -2790,7 +2790,7 @@
         },
         "or": {
           "summary": "Opérateur OU logique.",
-          "usage": "`a or b` renvoie `true` si au moins l’un de `a` ou `b` est évalué comme vrai."
+          "usage": "`a or b` renvoie `true` si `a` ou `b` est évalué comme vrai."
         },
         "not": {
           "summary": "Opérateur NON logique.",
@@ -2802,8 +2802,8 @@
         }
       },
       "literals": {
-        "true": "Littéral booléen représentant la valeur vraie.",
-        "false": "Littéral booléen représentant la valeur fausse.",
+        "true": "Littéral booléen représentant la valeur « vrai ».",
+        "false": "Littéral booléen représentant la valeur « faux ».",
         "null": "Littéral null représentant l’absence de valeur."
       }
     },
