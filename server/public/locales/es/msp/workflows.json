@@ -2201,7 +2201,7 @@
         },
         "event": {
           "detail": "Evento entrante",
-          "documentation": "Acceda al evento entrante del disparador (use event.payload para la carga útil de origen)"
+          "documentation": "Acceda al evento disparador entrante (use event.payload para la carga útil de origen)"
         },
         "vars": {
           "detail": "Variables del flujo de trabajo",
@@ -2213,7 +2213,7 @@
         },
         "error": {
           "detail": "Error capturado",
-          "documentation": "Acceda al error capturado en un bloque try/catch"
+          "documentation": "Acceda al error capturado en un bloque intentar/capturar"
         },
         "forEachItem": {
           "detail": "Elemento de forEach",
@@ -2514,7 +2514,7 @@
         "description": "Devuelve un número aleatorio entre 0 y 1"
       },
       "formatNumber": {
-        "description": "Da formato a un número mediante una cadena de patrón de formato",
+        "description": "Da formato a un número mediante un patrón de formato",
         "params": {
           "number": "El número al que se dará formato",
           "picture": "Patrón de formato",
@@ -2729,7 +2729,7 @@
         }
       },
       "decodeUrl": {
-        "description": "Decodifica una cadena en formato URL",
+        "description": "Decodifica una cadena codificada en formato URL",
         "params": {
           "str": "Cadena que se decodificará"
         }
@@ -2741,7 +2741,7 @@
         }
       },
       "base64decode": {
-        "description": "Decodifica una cadena en Base64",
+        "description": "Decodifica una cadena codificada en Base64",
         "params": {
           "str": "Cadena Base64 que se decodificará"
         }
@@ -2760,7 +2760,7 @@
         "useEvent": "Use `event.payload` en su lugar."
       },
       "event": {
-        "summary": "Evento entrante del disparador.",
+        "summary": "Evento disparador entrante.",
         "usage": "La carga útil de origen se encuentra en `event.payload`."
       },
       "vars": {
@@ -2773,9 +2773,9 @@
         "summary": "Metadatos del flujo de trabajo."
       },
       "error": {
-        "summary": "El error capturado por este bloque try/catch.",
-        "onlyInCatch": "(solo disponible en bloques catch)",
-        "object": "El objeto del error capturado."
+        "summary": "El error capturado por este bloque intentar/capturar.",
+        "onlyInCatch": "(solo disponible en bloques Capturar)",
+        "object": "El objeto de error capturado."
       },
       "forEach": {
         "item": "Elemento actual del bucle forEach.",
