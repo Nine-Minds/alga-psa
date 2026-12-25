@@ -10,9 +10,12 @@ import { SideMenuSkeleton, sideMenu } from './sideMenu';
 
 const root = path.resolve(__dirname, '../../../..');
 const MENUS = {
-  msp: ['Sidebar', 'SidebarMenuItem', 'SidebarSubMenuItem', 'SidebarBottomMenuItem', 'SidebarCollapsedFlyout'].map(
-    (name) => `server/src/components/layout/${name}.tsx`,
-  ),
+  msp: [
+    ...['Sidebar', 'SidebarMenuItem', 'SidebarSubMenuItem', 'SidebarBottomMenuItem', 'SidebarCollapsedFlyout'].map(
+      (name) => `server/src/components/layout/${name}.tsx`,
+    ),
+    'packages/ui/src/components/extensions/DynamicNavigationSlot.tsx',
+  ],
   portal: ['ClientPortalSidebar', 'ClientPortalExtensionsNav', 'ClientPortalSupportContact'].map(
     (name) => `packages/client-portal/src/components/layout/${name}.tsx`,
   ),

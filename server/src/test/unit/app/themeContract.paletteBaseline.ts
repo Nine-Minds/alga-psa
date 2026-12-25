@@ -664,7 +664,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/ui/src/components/bento/signals.tsx', 9],
   ['packages/ui/src/components/designer/DesignerPalette.tsx', 3],
   ['packages/ui/src/components/designer/DesignerPaletteItem.tsx', 9],
-  ['packages/ui/src/components/extensions/DynamicNavigationSlot.tsx', 2],
   ['packages/ui/src/components/settings/admin/TenantTelemetrySettings.tsx', 13],
   ['packages/ui/src/components/settings/dialogs/StatusImportDialog.tsx', 5],
   ['packages/ui/src/components/settings/extensions/InstallerPanel.tsx', 2],

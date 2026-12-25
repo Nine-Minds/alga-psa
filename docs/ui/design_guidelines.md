@@ -28,8 +28,8 @@ values are CSS variables in `server/src/app/globals.css`, the names are listed i
 `packages/ui/src/lib/uiSizes.ts`, and Tailwind and the class merger both read that
 list. A live sample of both sets is at `/msp/test/ui-kit`, "Sizes and spacing".
 
-**Two sets.** `data-ui-density` picks one: `compact` for the MSP app, `comfortable`
-for everything else. The attribute works on `<html>` and on any element inside it.
+**Two sets.** `data-ui-density` picks one: `compact` for the MSP pages whose gaps are
+reworked and for the menus, `comfortable` for everything else. The attribute works on `<html>` and on any element inside it.
 
 | Surface | Set |
 |---|---|
