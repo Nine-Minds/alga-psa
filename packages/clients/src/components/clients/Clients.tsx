@@ -1403,7 +1403,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         />
 
         {/* Actions row */}
-        <div className="flex justify-end items-center mb-page-head gap-toolbar">
+        <div className="flex flex-wrap justify-end items-center mb-page-head gap-toolbar">
           <div className="flex gap-toolbar">
             <Button
               id="create-client-button"

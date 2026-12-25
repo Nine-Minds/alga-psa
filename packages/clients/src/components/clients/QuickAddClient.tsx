@@ -669,7 +669,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
 
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex flex-wrap justify-end gap-toolbar">
       <Button
         id="cancel-dialog-btn"
         type="button"

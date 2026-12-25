@@ -577,7 +577,7 @@ const MultiUserPicker = ({
         variant="outline"
         onClick={toggleDropdown}
         disabled={disabled}
-        className={`inline-flex items-center justify-between min-h-control h-auto w-full py-[3px] ${compactDisplay ? 'min-w-[150px]' : ''}`}
+        className={`inline-flex items-center justify-between h-auto min-h-control w-full py-[3px] ${compactDisplay ? 'min-w-[150px]' : ''}`}
       >
         {renderTriggerContent()}
         <ChevronDown className="w-4 h-4 text-gray-500 ml-2 flex-shrink-0" />

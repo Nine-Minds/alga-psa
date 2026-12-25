@@ -11,8 +11,12 @@ import { SettingsField, SettingsSection } from './SettingsSection';
 
 afterEach(cleanup);
 
+/** The named height: fixed on a field, a minimum on a button, whose label may wrap. */
 const heightOf = (element: HTMLElement) =>
-  element.className.split(/\s+/).filter((name) => /^h-/.test(name));
+  element.className
+    .split(/\s+/)
+    .filter((name) => /^(min-)?h-/.test(name) && name !== 'h-fit')
+    .map((name) => name.replace(/^min-/, ''));
 
 describe('shared control sizes', () => {
   it('gives a button, a field and a dropdown of one size the same named height', () => {
@@ -45,6 +49,21 @@ describe('shared control sizes', () => {
   it('still lets a screen override a button height', () => {
     render(<Button id="b" className="h-8">Save</Button>);
     expect(heightOf(screen.getByRole('button', { name: 'Save' }))).toEqual(['h-8']);
+  });
+
+  it('lets every button with a label grow when the label wraps', () => {
+    for (const [size, name] of [['default', 'control'], ['sm', 'control-sm'], ['xs', 'control-xs'], ['lg', 'control-lg']] as const) {
+      render(<Button id={`grow-${size}`} size={size}>Save</Button>);
+      const classes = document.getElementById(`grow-${size}`)!.className.split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(['h-fit', `min-h-${name}`]));
+    }
+  });
+
+  it('drops the minimum when a caller sets a height or a minimum', () => {
+    expect(cn('h-fit min-h-control', 'h-6')).toBe('h-6');
+    expect(cn('h-fit min-h-control', 'size-6')).toBe('size-6');
+    expect(cn('h-fit min-h-control', 'min-h-[44px]')).toBe('h-fit min-h-[44px]');
+    expect(cn('h-fit min-h-control', 'h-auto min-h-control')).toBe('h-auto min-h-control');
   });
 });
 

@@ -29,12 +29,14 @@ const buttonVariants = cva(
         dashed: 'bg-[rgb(var(--color-primary-500)/0.12)] text-[rgb(var(--color-text-900))] border-2 border-dashed border-[rgb(var(--color-primary-500)/0.45)] hover:bg-[rgb(var(--color-primary-500)/0.20)] hover:border-[rgb(var(--color-primary-500)/0.65)]',
         icon: 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]',
       },
+      // The step is a minimum: a label that wraps makes the button taller instead of being cut.
+      // `h-fit` and not `h-auto`, which a flex row would stretch to its tallest item.
       size: {
-        default: 'h-control py-2 px-control-x',
+        default: 'h-fit min-h-control py-1 px-control-x',
         icon: 'h-4 w-4 p-0',
-        xs: 'h-control-xs px-2 text-xs',
-        sm: 'h-control-sm px-control-x-sm rounded-md',
-        lg: 'h-control-lg px-[calc(var(--ui-space-control-x)*2)] rounded-md',
+        xs: 'h-fit min-h-control-xs py-0.5 px-2 text-xs',
+        sm: 'h-fit min-h-control-sm py-1 px-control-x-sm rounded-md',
+        lg: 'h-fit min-h-control-lg py-1 px-[calc(var(--ui-space-control-x)*2)] rounded-md',
       },
       tooltip: {
         true: 'group',

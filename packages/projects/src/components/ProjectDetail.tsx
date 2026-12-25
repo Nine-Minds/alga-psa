@@ -4550,7 +4550,7 @@ export default function ProjectDetail({
                             disabled={isAddingTask || !selectedPhase}
                             tooltipText={t('common:actions.add', 'Add')}
                             tooltip={true}
-                            className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
+                            className="!w-5 !h-5 !min-h-0 !p-0 !min-w-0 flex-shrink-0"
                           >
                             <Plus className="w-3 h-3 text-white" />
                           </Button>

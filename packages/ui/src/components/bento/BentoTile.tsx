@@ -96,7 +96,7 @@ export function BentoShelfChip({
   return (
     <section
       id={id}
-      className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-1 h-8 text-xs font-medium text-[rgb(var(--color-text-600))] [&_button]:h-6 [&_button]:min-w-6 [&_button]:px-1"
+      className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-1 h-8 text-xs font-medium text-[rgb(var(--color-text-600))] [&_button]:h-6 [&_button]:min-h-0 [&_button]:min-w-6 [&_button]:px-1"
     >
       <button
         id={`${id}-open`}

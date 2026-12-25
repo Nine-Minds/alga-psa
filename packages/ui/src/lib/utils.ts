@@ -5,13 +5,20 @@ import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES } from './uiSizes';
 const HEIGHT_NAMES = Object.keys(UI_HEIGHTS);
 
 /** The stock merger does not know our names: without this `h-control h-8` keeps both classes. */
-export const uiTwMerge = extendTailwindMerge({
+export const uiTwMerge = extendTailwindMerge<'min-h-step'>({
   extend: {
     theme: { spacing: [...UI_SPACES], padding: Object.keys(UI_PADDINGS) },
     classGroups: {
       h: [{ h: HEIGHT_NAMES }],
-      'min-h': [{ 'min-h': HEIGHT_NAMES }],
+      'min-h-step': [{ 'min-h': HEIGHT_NAMES }],
       w: [{ w: HEIGHT_NAMES }],
+    },
+    // A button's height is a named minimum. A caller's own height (`h-6`) replaces it.
+    conflictingClassGroups: {
+      h: ['min-h-step'],
+      size: ['min-h-step'],
+      'min-h': ['min-h-step'],
+      'min-h-step': ['min-h'],
     },
   },
 });

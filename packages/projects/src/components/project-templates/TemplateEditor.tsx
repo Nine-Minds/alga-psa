@@ -1723,7 +1723,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 disabled={!selectedPhase}
                                 tooltipText={t('projectPhases.addTask', 'Add task')}
                                 tooltip={true}
-                                className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
+                                className="!w-5 !h-5 !min-h-0 !p-0 !min-w-0 flex-shrink-0"
                               >
                                 <Plus className="w-3 h-3 text-white" />
                               </Button>
@@ -2008,7 +2008,7 @@ function TemplateStatusColumn({
                 size="sm"
                 onClick={() => onAddTask(statusMapping.template_status_mapping_id)}
                 tooltipText={t('projectPhases.addTask', 'Add task')}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
+                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 !p-0 !min-w-0' : '!w-6 !h-6 !min-h-0 !p-0 !min-w-0'}
               >
                 <Plus className={zoomLevel <= 30 ? 'w-3 h-3 text-white' : 'w-4 h-4 text-white'} />
               </Button>
