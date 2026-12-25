@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from '../lib/i18n/client';
 import { SmilePlus } from 'lucide-react';
 import { Tooltip } from './Tooltip';
@@ -31,16 +32,17 @@ interface ReactionDisplayProps {
 }
 
 function buildTooltipContent(
+  t: TFunction,
   reaction: IAggregatedReaction,
   userNames?: Record<string, string>
 ): string {
   const names = reaction.userIds
-    .map((uid) => userNames?.[uid] || 'Someone')
+    .map((uid) => userNames?.[uid] || t('reactions.someone', 'Someone'))
     .slice(0, 5);
   const remaining = reaction.userIds.length - names.length;
-  let text = names.join(', ');
-  if (remaining > 0) text += ` and ${remaining} more`;
-  return text;
+  const text = names.join(', ');
+  if (remaining === 0) return text;
+  return t('reactions.namesAndMore', { defaultValue: '{{names}} and {{count}} more', names: text, count: remaining });
 }
 
 export function ReactionDisplay({
@@ -76,7 +78,7 @@ export function ReactionDisplay({
       {reactions.map((reaction) => (
         <Tooltip
           key={reaction.emoji}
-          content={buildTooltipContent(reaction, userNames)}
+          content={buildTooltipContent(t, reaction, userNames)}
         >
           <button
             type="button"
@@ -103,7 +105,7 @@ export function ReactionDisplay({
           type="button"
           id={`${id}-add-reaction-button`}
           className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-600))] transition-colors"
-          aria-label="Add reaction"
+          aria-label={t('reactions.addReaction', 'Add reaction')}
         >
           <SmilePlus size={16} />
         </button>

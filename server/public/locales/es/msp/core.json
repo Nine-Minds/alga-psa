@@ -137,7 +137,9 @@
     "collapseSection": "Contraer {{section}}",
     "expandSection": "Expandir {{section}}",
     "appLogoAlt": "Logotipo de {{appName}}",
-    "poweredBy": "Con tecnología de"
+    "poweredBy": "Con tecnología de",
+    "version": "Versión {{version}}",
+    "poweredByVersion": "Con tecnología de AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -292,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "Preguntar a la IA sobre este flujo de trabajo",
       "title": "Preguntar a la IA",
-      "shortcutHint": "Abrir Quick ask para obtener ayuda sobre el flujo de trabajo"
+      "shortcutHint": "Abrir «Consulta rápida» para obtener ayuda sobre el flujo de trabajo"
     },
     "stopwatch": {
       "untitled": "Sin título",
@@ -382,7 +384,8 @@
       "opportunity": "Nueva oportunidad",
       "project": "Agregar proyecto",
       "service": "Agregar servicio"
-    }
+    },
+    "contactFallbackName": "Contacto"
   },
   "rightSidebar": {
     "title": "Chat",

@@ -244,7 +244,7 @@ export function ContractBasicsStep({
                 {t('wizardBasics.template.preview.billingCadenceLabel', { defaultValue: 'Billing cadence:' })}
               </span>{' '}
               {selectedTemplate.billing_frequency
-                ? selectedTemplate.billing_frequency.replace(/_/g, ' ')
+                ? formatBillingFrequency(selectedTemplate.billing_frequency)
                 : t('wizardBasics.template.preview.notSpecified', { defaultValue: 'Not specified' })}
             </p>
             {selectedTemplate.currency_code && (

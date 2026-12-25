@@ -136,14 +136,16 @@
       "unassigned": "Sin asignar",
       "unknownAgent": "Agente desconocido",
       "untitled": "Sin título",
-      "thisScheduleEntry": "esta entrada del calendario"
+      "thisScheduleEntry": "esta entrada del calendario",
+      "untitledEvent": "Evento sin título"
     },
     "tooltip": {
       "privateEvent": "Ocupado\nInicio: {{start}}\nFin: {{end}}",
       "eventDetails": "{{title}}\nAsignado a: {{assigned}}\nInicio: {{start}}\nFin: {{end}}"
     },
     "errors": {
-      "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo."
+      "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo.",
+      "deleteUnavailable": "La acción de eliminar no está disponible."
     }
   },
   "badges": {

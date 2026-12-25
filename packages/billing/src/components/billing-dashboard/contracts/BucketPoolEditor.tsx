@@ -71,7 +71,9 @@ export function BucketPoolEditor({
       setPools(result);
       setError(null);
     } else {
-      setError((result as { message?: string } | null)?.message ?? 'Unable to load bucket pools');
+      setError((result as { message?: string } | null)?.message ?? t('bucketPools.errors.loadFailed', {
+        defaultValue: 'Unable to load bucket pools',
+      }));
     }
     setLoading(false);
   };
@@ -95,7 +97,9 @@ export function BucketPoolEditor({
   const defaultSchedule = schedules.find((schedule) => schedule.is_default) ?? schedules[0];
 
   const handleError = (result: BucketPoolActionError): void => {
-    setError((result as { message?: string }).message ?? 'An error occurred');
+    setError((result as { message?: string }).message ?? t('bucketPools.errors.generic', {
+      defaultValue: 'An error occurred',
+    }));
   };
 
   const handleCreatePool = async (draft: {

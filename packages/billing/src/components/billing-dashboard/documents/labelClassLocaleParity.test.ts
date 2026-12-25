@@ -10,9 +10,7 @@ import { LABEL_CLASSES, LABEL_HIDEABLE_FIELDS } from '@alga-psa/types';
 // contracts without its locale keys therefore shows English inside a translated screen.
 
 const LOCALES_DIR = path.resolve(__dirname, '../../../../../../server/public/locales');
-const LOCALES = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'];
-
-const PRODUCT_FIELDS = LABEL_HIDEABLE_FIELDS.filter((field) => field.startsWith('product'));
+const LOCALES = ['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'];
 
 const loadDocumentTemplates = (locale: string): Record<string, Record<string, string>> =>
   JSON.parse(readFileSync(path.join(LOCALES_DIR, locale, 'msp/invoicing.json'), 'utf8')).documentTemplates;
@@ -25,10 +23,9 @@ describe('documentTemplates label copy covers every label class', () => {
     }
   });
 
-  it.each(LOCALES)('%s names every product label field', (locale) => {
+  it.each(LOCALES)('%s names every label field', (locale) => {
     const { labelFields } = loadDocumentTemplates(locale);
-    expect(PRODUCT_FIELDS.length).toBe(7);
-    for (const field of PRODUCT_FIELDS) {
+    for (const field of LABEL_HIDEABLE_FIELDS) {
       expect(labelFields?.[field], `${locale}:labelFields.${field}`).toBeTruthy();
     }
   });

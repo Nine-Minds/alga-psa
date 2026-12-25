@@ -696,7 +696,10 @@
         "defaultConfigType": "Padrão",
         "standard": "Padrão",
         "custom": "Personalizado",
-        "unreviewed": "Não revisto"
+        "unreviewed": "Não revisto",
+        "fixed": "Fixo",
+        "hourly": "Por hora",
+        "usage": "Por uso"
       },
       "billingMethod": {
         "fixed": "Preço fixo",

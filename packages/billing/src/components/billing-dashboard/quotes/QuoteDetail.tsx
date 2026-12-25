@@ -3,6 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { quoteActivityTypeLabel } from './quoteActivityTypeLabel';
+import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -112,6 +115,7 @@ function renderQuoteDetailRow(
   item: NonNullable<IQuote['quote_items']>[number],
   formatCurrencyFn: (amount: number, currencyCode: string) => string,
   t: (key: string, options?: Record<string, unknown>) => string,
+  formatBillingFrequency: (frequency: string) => string,
   availability?: ProductAvailability | null,
 ) {
   const showClientSelection = quote.status === 'accepted' && item.is_optional;
@@ -129,7 +133,7 @@ function renderQuoteDetailRow(
           {item.service_sku ? ` • ${item.service_sku}` : ''}
           {item.phase ? ` • ${t('msp/quotes:quoteDetail.labels.phase', { defaultValue: 'Phase: {{phase}}', phase: item.phase })}` : ''}
           {item.is_optional ? ` • ${t('quoteDetail.labels.optional', { defaultValue: 'Optional' })}` : ''}
-          {item.is_recurring ? ` • ${t('quoteDetail.labels.recurring', { defaultValue: 'Recurring' })}${item.billing_frequency ? ` (${item.billing_frequency})` : ''}` : ''}
+          {item.is_recurring ? ` • ${t('quoteDetail.labels.recurring', { defaultValue: 'Recurring' })}${item.billing_frequency ? ` (${formatBillingFrequency(item.billing_frequency)})` : ''}` : ''}
         </div>
         {item.service_item_kind === 'product' ? renderAvailabilityChip(availability, t) : null}
         {showClientSelection ? (
@@ -140,7 +144,7 @@ function renderQuoteDetailRow(
           </div>
         ) : null}
       </td>
-      <td className="px-3 py-3 align-top text-muted-foreground">{item.billing_method || '—'}</td>
+      <td className="px-3 py-3 align-top text-muted-foreground">{quoteBillingMethodLabel(item.billing_method, t) ?? '—'}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">{item.quantity}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">
         {formatCurrencyFn(item.unit_price, quote.currency_code || 'USD')}
@@ -171,6 +175,7 @@ function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
 const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'quotes', onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
+  const formatBillingFrequency = useFormatBillingFrequency();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
   useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)), {
@@ -704,7 +709,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
       setQuoteSenders(result.senders);
       setQuoteEffectiveSenderAddress(result.effectiveSenderAddress);
       setQuoteSenderId(DEFAULT_SENDER_SELECTION);
-    }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Could not load sender addresses.'));
+    }).catch((reason) => setError(reason instanceof Error ? reason.message : t('quoteForm.errors.loadSenders', {
+      defaultValue: 'Could not load sender addresses.',
+    })));
   }, [isSendDialogOpen]);
 
   const handleReviseQuote = async () => {
@@ -1290,7 +1297,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border bg-background">
-                            {group.items.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, item.service_id ? productAvailability.get(item.service_id) : null))}
+                            {group.items.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
                           </tbody>
                         </table>
                       </div>
@@ -1311,7 +1318,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">
-                    {quoteItems.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, item.service_id ? productAvailability.get(item.service_id) : null))}
+                    {quoteItems.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
                   </tbody>
                 </table>
               </div>
@@ -1370,9 +1377,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                     <div className="text-xs text-muted-foreground">{activity.created_at ? formatDate(activity.created_at) : '—'}</div>
                   </div>
                   <div className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
-                    {activity.activity_type === 'viewed_via_email_link'
-                      ? t('quoteDetail.activity.viewedViaEmailLink.type', { defaultValue: 'Viewed via email link' })
-                      : activity.activity_type.replace(/_/g, ' ')}
+                    {quoteActivityTypeLabel(activity.activity_type, t)}
                   </div>
                 </div>
               ))}
@@ -1492,7 +1497,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                           <div className="font-medium text-foreground">{item.description}</div>
                           <div className="text-sm text-muted-foreground">
-                            {item.billing_method || t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
                           </div>
                           {conversionPreview.existing_sales_order ? (
                             <div className="text-sm text-muted-foreground">
@@ -1519,7 +1524,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                       <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {item.billing_method || t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                          {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
                         </div>
                       </div>
                     ))}
@@ -1559,7 +1564,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div className="text-sm text-muted-foreground">
                           {item.is_discount
                             ? t('quoteConversion.summary.discount', { defaultValue: 'Discount' })
-                            : (item.billing_method || t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
                         </div>
                       </div>
                     ))}

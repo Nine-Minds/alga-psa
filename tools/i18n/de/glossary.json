@@ -2371,6 +2371,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
       "true",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
@@ -2690,7 +2691,21 @@
       "Salesbuildr",
       "Region: {{region}}",
       "{{kilobytes}} KB",
-      "SHA-256"
+      "SHA-256",
+      "SKU: {{sku}}",
+      "Pool",
+      "Link",
+      "{{label}} (optional)",
+      "Stream",
+      "Go-live",
+      "Team: {{name}}",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Polling",
+      "Desktop/Laptop",
+      "Malware/Virus",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "api",

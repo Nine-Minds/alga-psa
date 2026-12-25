@@ -696,7 +696,10 @@
         "defaultConfigType": "Domyślny",
         "standard": "Standardowa",
         "custom": "Niestandardowa",
-        "unreviewed": "Niezweryfikowana"
+        "unreviewed": "Niezweryfikowana",
+        "fixed": "Stała",
+        "hourly": "Godzinowa",
+        "usage": "Według zużycia"
       },
       "billingMethod": {
         "fixed": "Stała cena",
