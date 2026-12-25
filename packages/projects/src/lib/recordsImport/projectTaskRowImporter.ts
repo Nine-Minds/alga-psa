@@ -1,13 +1,10 @@
 import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
-import { registerAfterCommit } from '@alga-psa/db';
-import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import type { RecordsImportRowContext, RecordsImportRowImporter } from '@alga-psa/shared/lib/recordsImport/definition';
 import { TAGS_NOT_PERMITTED, TAGS_NOT_SAVED, isPermissionDenied } from '@alga-psa/shared/lib/recordsImport/rowAccess';
 import { RecordsImportRowError, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
+import { createProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { associateCopiedTaskDescriptionImages } from '@alga-psa/shared/lib/taskDescriptionUploadSession';
 import { writeTagCell } from '@alga-psa/tags/lib/tagWriteCore';
-import type { IProjectTask } from '@alga-psa/types';
-import { buildProjectTaskAssignedPayload, buildProjectTaskCreatedPayload } from '@alga-psa/workflow-streams';
 import ProjectTaskModel from '../../models/projectTask';
 import type { ProjectTaskImportFileRow, ProjectTaskImportOptions } from './fields';
 import { describeProjectTaskRowError, failRow, taskMessage } from './projectTaskImportMessages';
@@ -40,42 +37,6 @@ async function addAgents({ trx, tenant }: RecordsImportRowContext, taskId: strin
   ];
 }
 
-/** After the commit, so that whoever reads the task finds it, and a failed row announces nothing. */
-function announce(
-  { trx, tenant, user }: RecordsImportRowContext, { projectId, notifyAssignees }: ProjectTaskImportOptions, task: IProjectTask, status: string,
-): void {
-  const occurredAt = task.created_at instanceof Date ? task.created_at : new Date();
-  const ctx = { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } };
-  registerAfterCommit(trx, () => publishWorkflowEvent({
-    eventType: 'PROJECT_TASK_CREATED',
-    ctx,
-    payload: buildProjectTaskCreatedPayload({
-      projectId,
-      taskId: task.task_id,
-      title: task.task_name,
-      dueDate: task.due_date,
-      status,
-      createdByUserId: user.user_id,
-      createdAt: occurredAt,
-    }),
-  }), `PROJECT_TASK_CREATED task=${task.task_id}`);
-  const assignedToId = task.assigned_to;
-  if (!notifyAssignees || !assignedToId) return;
-  registerAfterCommit(trx, () => publishWorkflowEvent({
-    eventType: 'PROJECT_TASK_ASSIGNED',
-    ctx,
-    payload: buildProjectTaskAssignedPayload({
-      projectId,
-      taskId: task.task_id,
-      assignedToId,
-      assignedToType: 'user',
-      assignedByUserId: user.user_id,
-      assignedByName: user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : undefined,
-      assignedAt: occurredAt,
-    }),
-  }), `PROJECT_TASK_ASSIGNED task=${task.task_id}`);
-}
-
 /** Tasks have nothing to recognise an existing one by, so every row creates one. */
 export function createProjectTaskRowImporter(options: ProjectTaskImportOptions): RecordsImportRowImporter {
   return {
@@ -96,7 +57,7 @@ export function createProjectTaskRowImporter(options: ProjectTaskImportOptions):
       const status = await resolveStatus(context, options, phase, row);
 
       const description = row.description?.trim() || null;
-      const task = await ProjectTaskModel.addTask(trx, tenant, phase.phase_id, {
+      const data = {
         task_name: name,
         description,
         description_rich_text: null,
@@ -107,6 +68,9 @@ export function createProjectTaskRowImporter(options: ProjectTaskImportOptions):
         service_id: row.service_id || null,
         task_type_key: row.task_type?.trim() || 'task',
         project_status_mapping_id: status.mappingId,
+      };
+      const task = await createProjectTask(trx, tenant, { userId: user.user_id }, { phaseId: phase.phase_id, data }, {
+        assignment: options.notifyAssignees ? 'publish' : 'none',
       });
       await associateCopiedTaskDescriptionImages(trx, tenant, user, task.task_id, { description });
 
@@ -114,7 +78,6 @@ export function createProjectTaskRowImporter(options: ProjectTaskImportOptions):
         ...(row.tags?.length ? await writeTags(context, task.task_id, row.tags) : []),
         ...(row.assigned_to ? await addAgents(context, task.task_id, agentIds) : []),
       ];
-      announce(context, options, task, status.name);
       return { outcome: 'created', message: taskMessage('created', 'Task created'), warnings, recordId: task.task_id };
     },
     describeError: describeProjectTaskRowError,

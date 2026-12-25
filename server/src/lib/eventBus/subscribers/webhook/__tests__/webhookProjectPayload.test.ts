@@ -4,6 +4,9 @@ const tagMappingState = vi.hoisted(() => ({
   getByEntityMock: vi.fn(),
 }));
 
+const workspace = vi.hoisted(() => ({ coManaged: false }));
+vi.mock('@alga-psa/co-managed/coManagedWorkspace', () => ({ isCoManagedWorkspace: async () => workspace.coManaged }));
+
 vi.mock('@alga-psa/tags/models/tagMapping', () => ({
   default: {
     getByEntity: (...args: unknown[]) => tagMappingState.getByEntityMock(...args),
@@ -72,12 +75,31 @@ function makeTaskRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function makeCommentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    task_comment_id: 'comment-1',
+    thread_id: 'thread-1',
+    parent_comment_id: null,
+    user_id: 'user-1',
+    actor_display_name: null,
+    markdown_content: 'Looks **good**',
+    created_at: new Date('2026-05-15T12:00:00.000Z'),
+    updated_at: null,
+    collaboration_audience: null,
+    is_internal: false,
+    first_name: 'Alice',
+    last_name: 'Agent',
+    ...overrides,
+  };
+}
+
 function createQueryResult(result: unknown) {
   const chainable: any = {
     leftJoin: () => chainable,
     join: () => chainable,
     select: () => chainable,
     where: () => chainable,
+    whereNull: () => chainable,
     orderByRaw: () => chainable,
     first: async () => (Array.isArray(result) ? result[0] : result),
     then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
@@ -92,6 +114,7 @@ function createFakeKnex(options: {
   statusRows?: Record<string, unknown>;
   phaseRows?: unknown[];
   taskCountRows?: unknown[];
+  commentRow?: Record<string, unknown> | null;
 } = {}) {
   const calls = {
     projects: 0,
@@ -117,6 +140,9 @@ function createFakeKnex(options: {
     if (table === 'project_phases as pp') {
       calls.phases += 1;
       return createQueryResult(options.phaseRows ?? []);
+    }
+    if (table === 'project_task_comments as c') {
+      return createQueryResult(options.commentRow === undefined ? makeCommentRow() : options.commentRow);
     }
     throw new Error(`Unexpected table ${String(table)}`);
   };
@@ -147,6 +173,7 @@ const TASK_EVENT: ProjectWebhookSourceEvent = {
 describe('webhookProjectPayload', () => {
   beforeEach(() => {
     clearProjectWebhookPayloadCache();
+    workspace.coManaged = false;
     tagMappingState.getByEntityMock.mockReset();
     process.env.NEXTAUTH_URL = 'https://psa.example.test/';
   });
@@ -340,8 +367,8 @@ describe('webhookProjectPayload', () => {
       knex,
     );
 
-    expect(payload.previous_status_name).toBe('In Progress');
-    expect(payload.previous_status_id).toBeNull();
+    expect(payload?.previous_status_name).toBe('In Progress');
+    expect(payload?.previous_status_id).toBeNull();
   });
 
   it('reconciles task tags with changes.tags.new on PROJECT_TASK_UPDATED', async () => {
@@ -367,10 +394,110 @@ describe('webhookProjectPayload', () => {
       knex,
     );
 
-    expect(payload.tags).toEqual(['old', 'new']);
-    expect(payload.changes?.tags).toEqual({
+    expect(payload?.tags).toEqual(['old', 'new']);
+    expect(payload?.changes?.tags).toEqual({
       previous: ['old'],
       new: ['old', 'new'],
+    });
+  });
+
+  it('describes a deleted task from the event, without reading the row', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex, calls } = createFakeKnex();
+
+    const payload = await buildProjectTaskWebhookPayload(
+      {
+        ...TASK_EVENT,
+        eventType: 'PROJECT_TASK_DELETED',
+        payload: {
+          ...TASK_EVENT.payload,
+          task: {
+            taskId: TASK_ID, taskName: 'Draft plan', description: null, wbsCode: '1.1', projectId: PROJECT_ID, projectName: 'Migration project',
+            clientId: 'client-1', clientName: 'Acme', phaseId: 'phase-1', phaseName: 'Planning', statusId: 'task-status-done', statusName: 'Done',
+            isClosed: true, assignedTo: 'user-1', assignedToName: 'Alice Agent', assignedTeamId: null, estimatedHours: 8, actualHours: 2,
+            startDate: null, dueDate: '2026-05-20T00:00:00.000Z', priorityId: null, priorityName: null,
+          },
+        },
+      },
+      knex,
+    );
+
+    expect(payload).toMatchObject({
+      project_id: PROJECT_ID, task_id: TASK_ID, task_name: 'Draft plan', status_name: 'Done', is_closed: true, assigned_to_name: 'Alice Agent',
+      due_date: '2026-05-20T00:00:00.000Z', url: `https://psa.example.test/msp/projects/${PROJECT_ID}`,
+    });
+    expect(calls.tasks).toBe(0);
+  });
+
+  it('names who lost an unassigned task, whatever the row says now', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex } = createFakeKnex();
+
+    const payload = await buildProjectTaskWebhookPayload(
+      {
+        ...TASK_EVENT,
+        eventType: 'PROJECT_TASK_UNASSIGNED',
+        payload: { ...TASK_EVENT.payload, previousAssignedToId: 'user-1', previousAssignedToType: 'user' },
+      },
+      knex,
+    );
+
+    expect(payload).toMatchObject({ assigned_to: null, assigned_to_name: null, previous_assigned_to: 'user-1' });
+  });
+
+  describe('task comments', () => {
+    const commentEvent = (eventType: ProjectWebhookSourceEvent['eventType'], extra: Record<string, unknown> = {}): ProjectWebhookSourceEvent => ({
+      ...TASK_EVENT,
+      eventType,
+      payload: { ...TASK_EVENT.payload, taskCommentId: 'comment-1', ...extra },
+    });
+
+    beforeEach(() => tagMappingState.getByEntityMock.mockResolvedValue([]));
+
+    it('carries the task and the comment text', async () => {
+      const { knex } = createFakeKnex();
+      const payload = await buildProjectTaskWebhookPayload(commentEvent('PROJECT_TASK_COMMENT_CREATED'), knex);
+      expect(payload).toMatchObject({
+        task_id: TASK_ID,
+        task_name: 'Draft plan',
+        comment_id: 'comment-1',
+        comment: {
+          comment_id: 'comment-1', thread_id: 'thread-1', parent_comment_id: null, author_user_id: 'user-1', author_name: 'Alice Agent',
+          text: 'Looks **good**', created_at: '2026-05-15T12:00:00.000Z', updated_at: null,
+        },
+      });
+    });
+
+    it('carries only ids once the comment is deleted', async () => {
+      const { knex } = createFakeKnex({ commentRow: null });
+      const payload = await buildProjectTaskWebhookPayload(
+        commentEvent('PROJECT_TASK_COMMENT_DELETED', { threadId: 'thread-1', parentCommentId: 'comment-0' }), knex);
+      expect(payload?.comment).toEqual({ comment_id: 'comment-1', thread_id: 'thread-1', parent_comment_id: 'comment-0' });
+    });
+
+    it('delivers nothing for a comment that is already gone', async () => {
+      const { knex } = createFakeKnex({ commentRow: null });
+      expect(await buildProjectTaskWebhookPayload(commentEvent('PROJECT_TASK_COMMENT_UPDATED'), knex)).toBeNull();
+    });
+
+    it('holds back every comment of a co-managed workspace whose thread is not explicitly shared', async () => {
+      workspace.coManaged = true;
+      for (const thread of [
+        { collaboration_audience: 'organization_private', is_internal: true },
+        { collaboration_audience: null, is_internal: false },
+        // Contradicts itself, so it counts as private.
+        { collaboration_audience: 'requester', is_internal: true },
+      ]) {
+        const { knex } = createFakeKnex({ commentRow: makeCommentRow(thread) });
+        expect(await buildProjectTaskWebhookPayload(commentEvent('PROJECT_TASK_COMMENT_CREATED'), knex)).toBeNull();
+      }
+      const { knex } = createFakeKnex({ commentRow: makeCommentRow({ collaboration_audience: 'shared_it', is_internal: true }) });
+      expect(await buildProjectTaskWebhookPayload(commentEvent('PROJECT_TASK_COMMENT_CREATED'), knex)).not.toBeNull();
+
+      for (const [audience, delivered] of [['organization_private', false], [undefined, false], ['requester', true]] as const) {
+        const deleted = await buildProjectTaskWebhookPayload(commentEvent('PROJECT_TASK_COMMENT_DELETED', { collaborationAudience: audience }), knex);
+        expect(deleted !== null, String(audience)).toBe(delivered);
+      }
     });
   });
 });

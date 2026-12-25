@@ -34,6 +34,11 @@ export const WEBHOOK_PROJECT_EVENT_TYPES = [
   'PROJECT_TASK_STATUS_CHANGED',
   'PROJECT_TASK_ASSIGNED',
   'PROJECT_TASK_COMPLETED',
+  'PROJECT_TASK_UNASSIGNED',
+  'PROJECT_TASK_DELETED',
+  'PROJECT_TASK_COMMENT_CREATED',
+  'PROJECT_TASK_COMMENT_UPDATED',
+  'PROJECT_TASK_COMMENT_DELETED',
 ] as const satisfies readonly ProjectWebhookInternalEvent[];
 
 let isRegistered = false;
@@ -98,6 +103,9 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
     const basePayload = taskEvent
       ? await buildProjectTaskWebhookPayload(internalEvent, knex)
       : await buildProjectWebhookPayload(internalEvent, knex);
+    if (!basePayload) {
+      return;
+    }
 
     let phasesPromise: Promise<ProjectWebhookPayload['phases']> | null = null;
     let taskCountsPromise: Promise<ProjectWebhookPayload['task_counts']> | null = null;
@@ -180,7 +188,7 @@ export async function handleProjectEvent(event: unknown): Promise<void> {
           !taskEvent && wantsFieldFor(subscriber, 'task_counts') ? taskCounts ?? undefined : undefined,
         );
         const subscriberPayload = subscriber.payloadMode === 'ids_only'
-          ? buildIdsOnlyPayload(publicEventType, { ...basePayload })
+          ? buildIdsOnlyPayload(publicEventType, { ...basePayload }, internalEvent.payload.taskCommentId)
           : applyPayloadAllowlist(
             entity,
             payloadWithOptIns,
@@ -213,6 +221,7 @@ type ProjectEventPayloadShape = {
   projectId: string;
   projectTaskId?: string;
   taskId?: string;
+  taskCommentId?: string;
   occurredAt?: string;
   changes?: unknown;
   [key: string]: unknown;

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { algaMappingConflictTarget } from '../externalMappings/algaMappingConflictTarget';
 
 export interface TenantExternalEntityMapping {
   id: string;
@@ -83,6 +84,7 @@ export async function writeEntityMapping(
   const existingExternalMapping = await db.table<TenantExternalEntityMapping>('tenant_external_entity_mappings')
     .where({
       integration_type: webhookSlug,
+      alga_entity_type: entityType,
       external_entity_id: externalId,
     })
     .modify((query) => {
@@ -112,7 +114,7 @@ export async function writeEntityMapping(
       last_synced_at: knex.fn.now(),
       metadata: options.metadata ?? null,
     })
-    .onConflict(['tenant', 'integration_type', 'alga_entity_type', 'alga_entity_id'])
+    .onConflict(algaMappingConflictTarget(knex))
     .merge({
       external_entity_id: externalId,
       external_realm_id: externalRealmId,

@@ -118,6 +118,8 @@
     "./lib/tickets/standardCategoryFilterOptions.js": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",
     "./lib/projects/projectCompletion": "./dist/lib/projects/projectCompletion.js",
+    "./lib/projects/projectTaskChanges": "./dist/lib/projects/projectTaskChanges.js",
+    "./lib/projects/projectTaskWriteCore": "./dist/lib/projects/projectTaskWriteCore.js",
     "./lib/ticketStatusClock.js": "./dist/lib/ticketStatusClock.js",
     "./lib/email/normalizeEmailHtml": "./dist/lib/email/normalizeEmailHtml.js",
     "./lib/email/sanitizeEmailHtml": "./dist/lib/email/sanitizeEmailHtml.js",

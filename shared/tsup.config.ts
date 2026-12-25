@@ -161,6 +161,8 @@ export default defineConfig({
     'lib/quoteTerms': 'lib/quoteTerms.ts',
     'lib/ticketStatusClock': 'lib/ticketStatusClock.ts',
     'lib/projects/projectCompletion': 'lib/projects/projectCompletion.ts',
+    'lib/projects/projectTaskChanges': 'lib/projects/projectTaskChanges.ts',
+    'lib/projects/projectTaskWriteCore': 'lib/projects/projectTaskWriteCore.ts',
     'lib/ticketActivity/index': 'lib/ticketActivity/index.ts',
     'lib/ticketActivity/types': 'lib/ticketActivity/types.ts',
     'lib/ticketActivity/writeTicketActivity': 'lib/ticketActivity/writeTicketActivity.ts',

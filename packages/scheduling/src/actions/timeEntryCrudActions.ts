@@ -2,7 +2,7 @@
 
 import { delegateToTimeSource } from '../lib/timeSource';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 // Bucket usage MUST go through the shared canonical service. This package used
 // to carry a local fork (src/services/bucketUsageService.ts) that kept querying
 // the dropped `client_contract_lines` table and caused a prod outage on
@@ -506,7 +506,8 @@ async function logPreparedStopwatchEntries(
     }
   }
 
-  const persisted = await db.transaction(async (trx) => {
+  // withTransaction, not db.transaction: it sends the events the write core queues for after the commit.
+  const persisted = await withTransaction(db, async (trx) => {
     const logged = await logSession(trx, tenant, user, sessionId, {
       entries: prepared.map(({ validatedTimeEntry: entry }) => ({
         work_item_id: entry.work_item_id,
@@ -568,7 +569,7 @@ export const saveTimeEntry = withAuth(async (
       const target = await tenantScopedDb.table('time_entries').where({ entry_id: validatedTimeEntry.entry_id }).first('user_id', 'billing_mode');
       if (target) assertSeatOwnOperationalEntry(target, user.user_id);
     }
-    const persisted = await db.transaction(async (trx) =>
+    const persisted = await withTransaction(db, async (trx) =>
       persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
     );
 
