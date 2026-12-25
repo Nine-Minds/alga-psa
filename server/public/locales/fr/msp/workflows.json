@@ -2192,6 +2192,631 @@
       "nodePath": "Quelle étape a échoué",
       "at": "Quand l'échec s'est produit (ISO 8601)",
       "details": "Détails supplémentaires de l'action en échec"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Données d’entrée du workflow",
+          "documentation": "Accéder à la charge utile du workflow (données du déclencheur)"
+        },
+        "event": {
+          "detail": "Événement entrant",
+          "documentation": "Accéder à l’événement déclencheur entrant (utilisez event.payload pour la charge utile source)"
+        },
+        "vars": {
+          "detail": "Variables du workflow",
+          "documentation": "Accéder aux variables définies par les étapes précédentes"
+        },
+        "meta": {
+          "detail": "Métadonnées du workflow",
+          "documentation": "Accéder aux métadonnées du workflow (state, traceId, etc.)"
+        },
+        "error": {
+          "detail": "Erreur interceptée",
+          "documentation": "Accéder à l’erreur interceptée dans un bloc try/catch"
+        },
+        "forEachItem": {
+          "detail": "Élément de forEach",
+          "documentation": "Élément courant de l’itération forEach"
+        },
+        "forEachIndex": {
+          "detail": "Indice de forEach",
+          "documentation": "Indice courant de l’itération forEach"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Booléen vrai"
+        },
+        "false": {
+          "detail": "Booléen faux"
+        },
+        "null": {
+          "detail": "Valeur nulle"
+        },
+        "and": {
+          "detail": "ET logique",
+          "documentation": "Opérateur ET logique : `a and b` renvoie true si les deux valeurs sont évaluées comme vraies"
+        },
+        "or": {
+          "detail": "OU logique",
+          "documentation": "Opérateur OU logique : `a or b` renvoie true si au moins une des deux valeurs est évaluée comme vraie"
+        },
+        "not": {
+          "detail": "NON logique",
+          "documentation": "Opérateur NON logique : `not a` renvoie true si a est évalué comme faux"
+        },
+        "in": {
+          "detail": "Test d’appartenance",
+          "documentation": "Opérateur d’appartenance : `a in b` renvoie true si a est contenu dans le tableau b"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Condition ternaire",
+          "documentation": "Expression conditionnelle : condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Fonction utilitaire de coalescence des valeurs nulles",
+          "documentation": "Renvoyer la première valeur qui n’est ni null ni undefined via une fonction utilitaire autorisée à l’exécution"
+        },
+        "append": {
+          "detail": "Ajouter des valeurs à une liste",
+          "documentation": "Ajouter une valeur ou une liste à une liste existante via une fonction utilitaire d’exécution"
+        },
+        "stringTemplate": {
+          "detail": "Concaténation de chaînes",
+          "documentation": "Concaténer des chaînes et des valeurs"
+        },
+        "arrayIndex": {
+          "detail": "Accéder à un élément de tableau",
+          "documentation": "Accéder à un élément de tableau par son indice"
+        },
+        "arrayFilter": {
+          "detail": "Filtrer un tableau avec une expression",
+          "documentation": "Filtrer un tableau à l’aide d’une expression de prédicat"
+        },
+        "objectConstruct": {
+          "detail": "Construire un objet",
+          "documentation": "Créer un nouvel objet littéral"
+        },
+        "dateNow": {
+          "detail": "Horodatage actuel",
+          "documentation": "Obtenir la date et l’heure actuelles sous forme de chaîne ISO via une fonction utilitaire d’exécution"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Valeur à convertir"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Texte dans lequel rechercher",
+          "part": "Texte à rechercher"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Texte dans lequel rechercher",
+          "part": "Texte à rechercher"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Texte dans lequel rechercher",
+          "part": "Texte à rechercher"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Texte à vérifier",
+          "prefix": "Début attendu"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Texte à vérifier",
+          "suffix": "Fin attendue"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Texte à vérifier",
+          "part": "Texte qui ne doit pas apparaître"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Texte à vérifier",
+          "prefix": "Début qui ne doit pas apparaître"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Texte à vérifier",
+          "suffix": "Fin qui ne doit pas apparaître"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Texte à convertir"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Texte à convertir"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Texte à raccourcir",
+          "length": "Nombre maximal de caractères, terminaison incluse",
+          "ending": "Ajouté lorsque le texte est tronqué ; « ... » par défaut"
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Texte source",
+          "start": "Premier caractère, à partir de 0 ; une valeur négative compte depuis la fin",
+          "length": "Nombre de caractères ; le reste du texte si ce paramètre est omis"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Liste à compléter",
+          "value": "Valeur ou liste de valeurs à ajouter"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Première valeur candidate",
+          "value2": "Valeur de repli",
+          "rest": "Autres valeurs de repli"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Valeur à mesurer"
+        }
+      },
+      "string": {
+        "description": "Convertit une valeur en chaîne",
+        "params": {
+          "value": "La valeur à convertir"
+        }
+      },
+      "length": {
+        "description": "Renvoie la longueur d’une chaîne",
+        "params": {
+          "str": "La chaîne à mesurer"
+        }
+      },
+      "substringBefore": {
+        "description": "Renvoie la sous-chaîne précédant la première occurrence de chars",
+        "params": {
+          "str": "La chaîne source",
+          "chars": "Le délimiteur à rechercher"
+        }
+      },
+      "substringAfter": {
+        "description": "Renvoie la sous-chaîne suivant la première occurrence de chars",
+        "params": {
+          "str": "La chaîne source",
+          "chars": "Le délimiteur à rechercher"
+        }
+      },
+      "uppercase": {
+        "description": "Convertit une chaîne en majuscules",
+        "params": {
+          "str": "La chaîne à convertir"
+        }
+      },
+      "lowercase": {
+        "description": "Convertit une chaîne en minuscules",
+        "params": {
+          "str": "La chaîne à convertir"
+        }
+      },
+      "trim": {
+        "description": "Supprime les caractères d’espacement en début et en fin de chaîne",
+        "params": {
+          "str": "La chaîne dont supprimer les caractères d’espacement"
+        }
+      },
+      "pad": {
+        "description": "Complète une chaîne jusqu’à la largeur indiquée",
+        "params": {
+          "str": "La chaîne à compléter",
+          "width": "Largeur cible (négative pour compléter à gauche)",
+          "char": "Caractère de remplissage (par défaut : espace)"
+        }
+      },
+      "split": {
+        "description": "Divise une chaîne en un tableau de sous-chaînes",
+        "params": {
+          "str": "La chaîne à diviser",
+          "separator": "Le motif de séparation",
+          "limit": "Nombre maximal de divisions"
+        }
+      },
+      "join": {
+        "description": "Joint les éléments d’un tableau en une chaîne",
+        "params": {
+          "array": "Le tableau à joindre",
+          "separator": "Séparateur entre les éléments (par défaut : vide)"
+        }
+      },
+      "replace": {
+        "description": "Remplace les occurrences de pattern par replacement",
+        "params": {
+          "str": "La chaîne source",
+          "pattern": "Le motif à rechercher",
+          "replacement": "Le texte de remplacement",
+          "limit": "Nombre maximal de remplacements"
+        }
+      },
+      "match": {
+        "description": "Renvoie un tableau des correspondances du motif",
+        "params": {
+          "str": "La chaîne dans laquelle rechercher",
+          "pattern": "Le motif d’expression régulière",
+          "limit": "Nombre maximal de correspondances"
+        }
+      },
+      "number": {
+        "description": "Convertit une valeur en nombre",
+        "params": {
+          "value": "La valeur à convertir"
+        }
+      },
+      "abs": {
+        "description": "Renvoie la valeur absolue",
+        "params": {
+          "number": "Le nombre"
+        }
+      },
+      "floor": {
+        "description": "Arrondit à l’entier inférieur le plus proche",
+        "params": {
+          "number": "Le nombre à arrondir"
+        }
+      },
+      "ceil": {
+        "description": "Arrondit à l’entier supérieur le plus proche",
+        "params": {
+          "number": "Le nombre à arrondir"
+        }
+      },
+      "round": {
+        "description": "Arrondit à la précision indiquée",
+        "params": {
+          "number": "Le nombre à arrondir",
+          "precision": "Nombre de décimales (par défaut : 0)"
+        }
+      },
+      "power": {
+        "description": "Renvoie base élevé à la puissance exponent",
+        "params": {
+          "base": "Le nombre de base",
+          "exponent": "L’exposant"
+        }
+      },
+      "sqrt": {
+        "description": "Renvoie la racine carrée",
+        "params": {
+          "number": "Le nombre"
+        }
+      },
+      "random": {
+        "description": "Renvoie un nombre aléatoire entre 0 et 1"
+      },
+      "formatNumber": {
+        "description": "Met en forme un nombre à l’aide d’une chaîne de format",
+        "params": {
+          "number": "Le nombre à mettre en forme",
+          "picture": "Motif de format",
+          "options": "Options de mise en forme"
+        }
+      },
+      "count": {
+        "description": "Renvoie le nombre d’éléments d’un tableau",
+        "params": {
+          "array": "Le tableau dont compter les éléments"
+        }
+      },
+      "sum": {
+        "description": "Renvoie la somme des éléments numériques d’un tableau",
+        "params": {
+          "array": "Tableau de nombres"
+        }
+      },
+      "max": {
+        "description": "Renvoie la valeur maximale d’un tableau",
+        "params": {
+          "array": "Tableau de nombres"
+        }
+      },
+      "min": {
+        "description": "Renvoie la valeur minimale d’un tableau",
+        "params": {
+          "array": "Tableau de nombres"
+        }
+      },
+      "average": {
+        "description": "Renvoie la moyenne des éléments numériques d’un tableau",
+        "params": {
+          "array": "Tableau de nombres"
+        }
+      },
+      "reverse": {
+        "description": "Inverse l’ordre des éléments d’un tableau",
+        "params": {
+          "array": "Le tableau à inverser"
+        }
+      },
+      "shuffle": {
+        "description": "Mélange aléatoirement les éléments d’un tableau",
+        "params": {
+          "array": "Le tableau à mélanger"
+        }
+      },
+      "sort": {
+        "description": "Trie les éléments d’un tableau",
+        "params": {
+          "array": "Le tableau à trier",
+          "function": "Fonction de comparaison"
+        }
+      },
+      "distinct": {
+        "description": "Renvoie les valeurs uniques d’un tableau",
+        "params": {
+          "array": "Le tableau dont supprimer les doublons"
+        }
+      },
+      "zip": {
+        "description": "Regroupe les éléments de même indice de plusieurs tableaux",
+        "params": {
+          "arrays": "Tableaux à regrouper"
+        }
+      },
+      "keys": {
+        "description": "Renvoie un tableau des clés d’un objet",
+        "params": {
+          "object": "L’objet"
+        }
+      },
+      "lookup": {
+        "description": "Renvoie la valeur associée à une clé dans un objet",
+        "params": {
+          "object": "L’objet dans lequel rechercher",
+          "key": "La clé à rechercher"
+        }
+      },
+      "spread": {
+        "description": "Convertit un objet en tableau de paires clé-valeur",
+        "params": {
+          "object": "L’objet à décomposer"
+        }
+      },
+      "merge": {
+        "description": "Fusionne un tableau d’objets en un seul objet",
+        "params": {
+          "array": "Tableau d’objets à fusionner"
+        }
+      },
+      "sift": {
+        "description": "Filtre les propriétés d’un objet à l’aide d’une fonction de prédicat",
+        "params": {
+          "object": "L’objet à filtrer",
+          "function": "Fonction de prédicat"
+        }
+      },
+      "each": {
+        "description": "Applique une fonction à chaque paire clé-valeur",
+        "params": {
+          "object": "L’objet à parcourir",
+          "function": "Fonction à appliquer"
+        }
+      },
+      "boolean": {
+        "description": "Convertit une valeur en booléen",
+        "params": {
+          "value": "La valeur à convertir"
+        }
+      },
+      "not": {
+        "description": "Renvoie la négation logique d’une valeur",
+        "params": {
+          "value": "La valeur à inverser logiquement"
+        }
+      },
+      "exists": {
+        "description": "Renvoie true si la valeur existe (différente de undefined)",
+        "params": {
+          "value": "La valeur à vérifier"
+        }
+      },
+      "now": {
+        "description": "Renvoie l’horodatage actuel en millisecondes ou mis en forme",
+        "params": {
+          "picture": "Motif de format",
+          "timezone": "Fuseau horaire"
+        }
+      },
+      "millis": {
+        "description": "Renvoie l’horodatage actuel en millisecondes"
+      },
+      "fromMillis": {
+        "description": "Convertit des millisecondes en chaîne de date mise en forme",
+        "params": {
+          "millis": "Horodatage en millisecondes",
+          "picture": "Motif de format",
+          "timezone": "Fuseau horaire"
+        }
+      },
+      "toMillis": {
+        "description": "Analyse une chaîne de date et la convertit en millisecondes",
+        "params": {
+          "timestamp": "Chaîne de date à analyser",
+          "picture": "Motif de format"
+        }
+      },
+      "map": {
+        "description": "Applique une fonction à chaque élément et renvoie un nouveau tableau",
+        "params": {
+          "array": "Le tableau à transformer",
+          "function": "Fonction à appliquer"
+        }
+      },
+      "filter": {
+        "description": "Filtre les éléments d’un tableau à l’aide d’une fonction de prédicat",
+        "params": {
+          "array": "Le tableau à filtrer",
+          "function": "Fonction de prédicat"
+        }
+      },
+      "reduce": {
+        "description": "Réduit un tableau à une seule valeur",
+        "params": {
+          "array": "Le tableau à réduire",
+          "function": "Fonction de réduction",
+          "init": "Valeur initiale"
+        }
+      },
+      "single": {
+        "description": "Renvoie l’unique élément correspondant ou lève une erreur",
+        "params": {
+          "array": "Le tableau dans lequel rechercher",
+          "function": "Fonction de prédicat"
+        }
+      },
+      "type": {
+        "description": "Renvoie le type d’une valeur sous forme de chaîne",
+        "params": {
+          "value": "La valeur à vérifier"
+        }
+      },
+      "assert": {
+        "description": "Lève une erreur si la condition est fausse",
+        "params": {
+          "condition": "Condition à vérifier",
+          "message": "Message d’erreur"
+        }
+      },
+      "error": {
+        "description": "Lève une erreur avec le message indiqué",
+        "params": {
+          "message": "Message d’erreur"
+        }
+      },
+      "eval": {
+        "description": "Évalue une chaîne contenant une expression JSONata",
+        "params": {
+          "expr": "Expression à évaluer",
+          "context": "Contexte d’évaluation"
+        }
+      },
+      "uuid": {
+        "description": "Génère un UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Encode une chaîne au format URL",
+        "params": {
+          "str": "Chaîne à encoder"
+        }
+      },
+      "decodeUrl": {
+        "description": "Décode une chaîne au format URL",
+        "params": {
+          "str": "Chaîne à décoder"
+        }
+      },
+      "base64encode": {
+        "description": "Encode une chaîne en Base64",
+        "params": {
+          "str": "Chaîne à encoder"
+        }
+      },
+      "base64decode": {
+        "description": "Décode une chaîne en Base64",
+        "params": {
+          "str": "Chaîne Base64 à décoder"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Exemples :",
+      "optional": "(facultatif)",
+      "returns": "Renvoie :",
+      "parameters": "Paramètres :",
+      "properties": "Propriétés :",
+      "payload": {
+        "summary": "Données d’entrée du workflow (charge utile du déclencheur).",
+        "usage": "Accédez aux champs avec la notation pointée : `payload.fieldName`",
+        "unavailable": "**payload** n’est pas disponible dans ce contexte.",
+        "useEvent": "Utilisez plutôt `event.payload`."
+      },
+      "event": {
+        "summary": "Événement déclencheur entrant.",
+        "usage": "La charge utile source se trouve dans `event.payload`."
+      },
+      "vars": {
+        "summary": "Variables du workflow définies par les étapes précédentes.",
+        "usage": "Chaque étape avec `saveAs` crée une variable accessible ici."
+      },
+      "meta": {
+        "state": "État actuel du workflow",
+        "traceId": "Identifiant de trace",
+        "summary": "Métadonnées du workflow."
+      },
+      "error": {
+        "summary": "L’erreur interceptée par ce bloc try/catch.",
+        "onlyInCatch": "(disponible uniquement dans les blocs catch)",
+        "object": "L’objet de l’erreur interceptée."
+      },
+      "forEach": {
+        "item": "Élément courant de la boucle forEach.",
+        "index": "Indice courant de la boucle forEach (à partir de 0)."
+      },
+      "items": "Éléments :",
+      "values": "Valeurs :",
+      "operators": {
+        "and": {
+          "summary": "Opérateur ET logique.",
+          "usage": "`a and b` renvoie `true` si `a` et `b` sont tous deux évalués comme vrais."
+        },
+        "or": {
+          "summary": "Opérateur OU logique.",
+          "usage": "`a or b` renvoie `true` si au moins l’un de `a` ou `b` est évalué comme vrai."
+        },
+        "not": {
+          "summary": "Opérateur NON logique.",
+          "usage": "`not a` renvoie `true` si `a` est évalué comme faux."
+        },
+        "in": {
+          "summary": "Opérateur d’appartenance.",
+          "usage": "`a in b` renvoie `true` si `a` est contenu dans le tableau `b`."
+        }
+      },
+      "literals": {
+        "true": "Littéral booléen représentant la valeur vraie.",
+        "false": "Littéral booléen représentant la valeur fausse.",
+        "null": "Littéral null représentant l’absence de valeur."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Délimiteur fermant inattendu « {{bracket}} »",
+      "mismatchedBrackets": "Délimiteurs non concordants : « {{expected}} » attendu, mais « {{found}} » trouvé",
+      "unclosedBracket": "Délimiteur non fermé « {{bracket}} »",
+      "unterminatedString": "Chaîne littérale non terminée",
+      "unknownFunction": "Fonction inconnue « {{name}} »",
+      "unknownFunctionSuggestion": "Fonction inconnue « {{name}} ». Vouliez-vous dire « {{suggestion}} » ?",
+      "unexpectedCharacter": "Caractère inattendu « {{character}} »",
+      "unknownIdentifierSuggestion": "Identifiant inconnu « {{name}} ». Vouliez-vous dire « {{suggestion}} » ?",
+      "pathNotFound": "Chemin « {{path}} » introuvable dans le schéma"
     }
   },
   "sourceDataTree": {
