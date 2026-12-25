@@ -384,6 +384,7 @@ export const inlineText = (text: string) => [{ type: 'text', text, styles: {} }]
 /** Test the ticket side of the staging contract without depending on a server picker. */
 export function createStagingFixture() {
   let files: readonly File[] = [];
+  let editsLocked = false;
   const listeners = new Set<() => void>();
   const update = (next: readonly File[]) => {
     files = next;
@@ -395,8 +396,12 @@ export function createStagingFixture() {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
+    lockEdits: () => {
+      editsLocked = true;
+      return () => { editsLocked = false; };
+    },
     clear: () => update([]),
-    add: (file: File) => update([...files, file]),
+    add: (file: File) => { if (!editsLocked) update([...files, file]); },
   };
 }
 

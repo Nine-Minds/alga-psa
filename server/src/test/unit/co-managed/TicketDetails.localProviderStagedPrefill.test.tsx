@@ -121,6 +121,61 @@ describe.each(['entry', 'grid'] as const)('%s through the local co-managed provi
     },
   );
 
+  it('checks staged ownership against the displayed audience after choosing a closed status', async () => {
+    const composer = await mount();
+    fireEvent.change(composer.audience, { target: { value: 'shared_it' } });
+    pasteText(composer.editor(), 'Original note');
+    const status = composer.control(layout === 'entry' ? 'status-after-posting-select' : 'composer-status-after-posting-select');
+    fireEvent.change(status, { target: { value: 'status-closed' } });
+    expect(composer.audience).toHaveValue('organization_private');
+    composer.stage();
+
+    act(() => {
+      expect.soft(composerHandleRef.current!.prefill({ content: paragraph('Replacement') }, { replace: true }))
+        .toEqual({ ok: false, reason: 'unsupported-attachments' });
+    });
+    expect.soft(composer.audience).toHaveValue('organization_private');
+    expect.soft(composer.editor()).toHaveTextContent('Original note');
+    expect(status).toHaveValue('status-closed');
+    expect(screen.queryByText('selected.txt')).toBeInTheDocument();
+  });
+
+  it.each(['prefilled', 'ordinary'] as const)('owns picker edits for a pending %s native send', async (draftType) => {
+    const composer = await mount();
+    fireEvent.change(composer.audience, { target: { value: 'requester' } });
+    if (draftType === 'prefilled') {
+      act(() => {
+        expect(composerHandleRef.current!.prefill({ content: paragraph('Prefilled note') })).toEqual({ ok: true });
+      });
+    } else {
+      pasteText(composer.editor(), 'Ordinary note');
+    }
+
+    let finish!: () => void;
+    actions.nativeWrite.mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ comment_id: 'native' });
+    }));
+    const picker = document.getElementById('co-shared-comment-files')!;
+    fireEvent.click(composer.send());
+    await waitFor(() => expect(finish).toBeDefined());
+    if (draftType === 'prefilled') expect(picker).toBeDisabled();
+    else expect(picker).toBeEnabled();
+
+    // Also exercise a change event from a file dialog opened before Send.
+    composer.stage();
+    if (draftType === 'prefilled') expect(screen.queryByText('selected.txt')).toBeNull();
+    await act(async () => { finish(); });
+    await waitFor(() => expect(composer.editor()).toBeNull());
+    expect(picker).toBeEnabled();
+    if (draftType === 'prefilled') {
+      expect(screen.queryByText('selected.txt')).toBeNull();
+      composer.stage();
+    }
+    expect(screen.getByText('selected.txt')).toBeInTheDocument();
+    expect(actions.nativeWrite).toHaveBeenCalledTimes(1);
+    expect(actions.begin).not.toHaveBeenCalled();
+  });
+
   it.each(['explicit', 'inherited'] as const)('sends retained Shared IT file bytes with an %s audience after a failed attempt', async (selection) => {
     const nativeWrite = actions.nativeWrite;
     const composer = await mount();
@@ -138,7 +193,10 @@ describe.each(['entry', 'grid'] as const)('%s through the local co-managed provi
     actions.begin.mockImplementation(async (_resource, request) => ({ ok: true, draft: {
       storeTenant: resource.tenant, operationId: request.operationId, status: 'draft', uploadedAttachmentIds: [],
     } }));
-    actions.upload.mockResolvedValueOnce({ ok: false, code: 'unknownOutcome' }).mockResolvedValueOnce({ ok: true });
+    let finishUpload!: () => void;
+    actions.upload.mockResolvedValueOnce({ ok: false, code: 'unknownOutcome' }).mockImplementationOnce(() => new Promise((resolve) => {
+      finishUpload = () => resolve({ ok: true });
+    }));
     actions.publish.mockImplementation(async () => {
       actions.load.mockResolvedValue({ items: [{ storeTenant: resource.tenant, commentId: 'saved', threadId: 'thread',
         audience: 'shared_it', createdAt: '2026-12-24T12:00:00.000Z', note: 'Shared replacement' }], nextBefore: null,
@@ -147,9 +205,16 @@ describe.each(['entry', 'grid'] as const)('%s through the local co-managed provi
     });
     await act(async () => { fireEvent.click(composer.send()); });
     await screen.findByText('coManaged.conversation.drafts.unsent');
+    await waitFor(() => expect(document.getElementById('co-shared-comment-files')).toBeEnabled());
     expect(composer.editor()).toHaveTextContent('Shared replacement');
     expect(actions.publish).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.click(composer.send()); });
+    fireEvent.click(composer.send());
+    await waitFor(() => expect(finishUpload).toBeDefined());
+    const remove = document.querySelector('[id^="co-shared-comment-file-remove-"]')!;
+    expect(remove).toBeDisabled();
+    fireEvent.click(remove);
+    expect(screen.getByText('selected.txt')).toBeInTheDocument();
+    await act(async () => { finishUpload(); });
     await waitFor(() => expect(composer.editor()).toBeNull());
     expect(actions.begin).toHaveBeenCalledTimes(2);
     const request = actions.begin.mock.calls[1][1];

@@ -366,6 +366,8 @@ export interface StagedCommentAttachments {
   subscribe(listener: () => void): () => void;
   /** Each staged entry keeps its identity until removed. */
   getSnapshot(): readonly unknown[];
+  /** Freeze picker edits until the returned release callback is called. Writers may still clear delivered files. */
+  lockEdits(): () => void;
   clear(): void;
 }
 

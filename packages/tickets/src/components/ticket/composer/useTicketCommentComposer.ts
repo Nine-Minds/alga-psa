@@ -166,6 +166,7 @@ const noFiles: readonly unknown[] = [];
 const emptyStaging: StagedCommentAttachments = {
   subscribe: () => () => {},
   getSnapshot: () => noFiles,
+  lockEdits: () => () => {},
   clear: () => {},
 };
 
@@ -294,10 +295,13 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
     if (pendingOperation.current) return;
     const operation = { phase, committing: false };
     pendingOperation.current = operation;
+    let releaseStaging: (() => void) | undefined;
     try {
+      if (phase === 'submitting' && current.current.prefill) releaseStaging = stagedAttachments.lockEdits();
       return await run((cleanup) => completeOperation(operation, cleanup));
     } finally {
       if (!operation.committing && pendingOperation.current === operation) pendingOperation.current = null;
+      releaseStaging?.();
     }
   };
   // Release the operation only after the render that clears the published or discarded draft.
@@ -501,6 +505,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const audienceMissing = destinationFor(snapshot) == null;
   const handleAudienceChange = (next: ComposerAudience | null) => {
     const previous = read();
+    if (previous.prefill && draft.pendingOperation.current?.phase === 'submitting') return;
     if (previous.prefill && previous.audience !== next && matchesVisibility(previous.prefill.visibility, audienceIsInternal(next))) {
       draft.stagedAttachments.clear();
     }
@@ -535,7 +540,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     return resolvePrefillDestination({
       prefill, resolution, wasOpen, portalSubmit, audienceSelectable,
       destinations: audienceSelectable ? getOfferedAudiences(configuredAudiences, resolution || keepsStatus || Boolean(timeLogAvailable && preceding.timeLog)) : ['requester'],
-      audience: preceding.audience === undefined ? defaultAudience : preceding.audience,
+      audience: audienceSelectable ? chooseAudience(preceding, audiencesFor(preceding)) : null,
       internal: preceding.isInternal ?? initialInternal,
       seedVisibility,
       previouslyRequiredPicker: preceding.prefill?.requiresAudiencePicker === true,
