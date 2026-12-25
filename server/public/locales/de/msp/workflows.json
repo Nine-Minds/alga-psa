@@ -1033,6 +1033,30 @@
         "label": "Verknüpfungs-Namespaces auflisten",
         "description": "Von diesem Mandanten verwendete Workflow-Entitätsverknüpfungs-Namespaces auflisten."
       },
+      "assets.get_maintenance": {
+        "label": "Asset-Wartung abrufen",
+        "description": "Wartungsplan und Vorgang über Plan, Vorgang oder verknüpftes Ticket finden."
+      },
+      "assets.create_maintenance_ticket": {
+        "label": "Asset-Wartungsticket erstellen",
+        "description": "Ein Ticket für einen offenen Wartungsvorgang erstellen und verknüpfen."
+      },
+      "assets.complete_maintenance": {
+        "label": "Asset-Wartung abschließen",
+        "description": "Wartung dokumentieren und den nächsten Vorgang öffnen."
+      },
+      "assets.skip_maintenance": {
+        "label": "Asset-Wartung überspringen",
+        "description": "Einen Vorgang mit Begründung überspringen und den nächsten öffnen."
+      },
+      "assets.set_maintenance_paused": {
+        "label": "Asset-Wartung pausieren oder fortsetzen",
+        "description": "Einen Wartungsplan pausieren oder fortsetzen."
+      },
+      "assets.find": {
+        "label": "Assets suchen",
+        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
+      },
       "ai": {
         "infer": {
           "label": "Strukturierte Ausgabe ableiten",
@@ -1086,30 +1110,6 @@
           "label": "Verknüpfungs-Namespaces auflisten",
           "description": "Namespaces für Workflow-Entitätsverknüpfungen auflisten, die von diesem Mandanten verwendet werden."
         }
-      },
-      "assets.get_maintenance": {
-        "label": "Asset-Wartung abrufen",
-        "description": "Wartungsplan und Vorgang über Plan, Vorgang oder verknüpftes Ticket finden."
-      },
-      "assets.create_maintenance_ticket": {
-        "label": "Asset-Wartungsticket erstellen",
-        "description": "Ein Ticket für einen offenen Wartungsvorgang erstellen und verknüpfen."
-      },
-      "assets.complete_maintenance": {
-        "label": "Asset-Wartung abschließen",
-        "description": "Wartung dokumentieren und den nächsten Vorgang öffnen."
-      },
-      "assets.skip_maintenance": {
-        "label": "Asset-Wartung überspringen",
-        "description": "Einen Vorgang mit Begründung überspringen und den nächsten öffnen."
-      },
-      "assets.set_maintenance_paused": {
-        "label": "Asset-Wartung pausieren oder fortsetzen",
-        "description": "Einen Wartungsplan pausieren oder fortsetzen."
-      },
-      "assets.find": {
-        "label": "Assets suchen",
-        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
       }
     },
     "validation": {
@@ -2192,6 +2192,631 @@
       "nodePath": "Welcher Schritt fehlgeschlagen ist",
       "at": "Wann der Fehler auftrat (ISO 8601)",
       "details": "Weitere Details der fehlgeschlagenen Aktion"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Workflow-Eingabedaten",
+          "documentation": "Zugriff auf die Workflow-Nutzdaten (Auslöserdaten)"
+        },
+        "event": {
+          "detail": "Eingehendes Ereignis",
+          "documentation": "Zugriff auf das eingehende Auslöserereignis (verwenden Sie event.payload für die Quellnutzdaten)"
+        },
+        "vars": {
+          "detail": "Workflow-Variablen",
+          "documentation": "Zugriff auf Variablen, die in vorherigen Schritten gesetzt wurden"
+        },
+        "meta": {
+          "detail": "Workflow-Metadaten",
+          "documentation": "Zugriff auf Workflow-Metadaten (state, traceId usw.)"
+        },
+        "error": {
+          "detail": "Abgefangener Fehler",
+          "documentation": "Zugriff auf den in einem try/catch-Block abgefangenen Fehler"
+        },
+        "forEachItem": {
+          "detail": "forEach-Element",
+          "documentation": "Aktuelles Element der forEach-Iteration"
+        },
+        "forEachIndex": {
+          "detail": "forEach-Index",
+          "documentation": "Aktueller Index der forEach-Iteration"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Boolescher Wert true"
+        },
+        "false": {
+          "detail": "Boolescher Wert false"
+        },
+        "null": {
+          "detail": "Nullwert"
+        },
+        "and": {
+          "detail": "Logisches UND",
+          "documentation": "Logischer UND-Operator: `a and b` gibt true zurück, wenn beide Werte als wahr gelten"
+        },
+        "or": {
+          "detail": "Logisches ODER",
+          "documentation": "Logischer ODER-Operator: `a or b` gibt true zurück, wenn mindestens einer der Werte als wahr gilt"
+        },
+        "not": {
+          "detail": "Logisches NICHT",
+          "documentation": "Logischer NICHT-Operator: `not a` gibt true zurück, wenn a als falsch gilt"
+        },
+        "in": {
+          "detail": "Zugehörigkeitsprüfung",
+          "documentation": "Zugehörigkeitsoperator: `a in b` gibt true zurück, wenn a im Array b enthalten ist"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Ternärer Bedingungsausdruck",
+          "documentation": "Bedingter Ausdruck: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Hilfsfunktion für Nullwert-Ersatz",
+          "documentation": "Gibt über eine zur Laufzeit zugelassene Hilfsfunktion den ersten Wert zurück, der weder null noch undefined ist"
+        },
+        "append": {
+          "detail": "Wert(e) an Liste anhängen",
+          "documentation": "Hängt über eine Laufzeit-Hilfsfunktion einen Wert oder eine Liste an eine bestehende Liste an"
+        },
+        "stringTemplate": {
+          "detail": "Zeichenfolgenverkettung",
+          "documentation": "Zeichenfolgen und Werte verketten"
+        },
+        "arrayIndex": {
+          "detail": "Auf Array-Element zugreifen",
+          "documentation": "Über den Index auf ein Element eines Arrays zugreifen"
+        },
+        "arrayFilter": {
+          "detail": "Array mit einem Ausdruck filtern",
+          "documentation": "Array anhand eines Prädikatsausdrucks filtern"
+        },
+        "objectConstruct": {
+          "detail": "Objekt erstellen",
+          "documentation": "Neues Objektliteral erstellen"
+        },
+        "dateNow": {
+          "detail": "Aktueller Zeitstempel",
+          "documentation": "Aktuelles Datum und aktuelle Uhrzeit über eine Laufzeit-Hilfsfunktion als ISO-Zeichenfolge abrufen"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Zu durchsuchender Text",
+          "part": "Gesuchter Text"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Zu durchsuchender Text",
+          "part": "Gesuchter Text"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Zu durchsuchender Text",
+          "part": "Gesuchter Text"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "prefix": "Erwarteter Anfang"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "suffix": "Erwartetes Ende"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "part": "Text, der nicht vorkommen darf"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "prefix": "Anfang, der nicht vorkommen darf"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Zu prüfender Text",
+          "suffix": "Ende, das nicht vorkommen darf"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Zu konvertierender Text"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Zu konvertierender Text"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Zu kürzender Text",
+          "length": "Maximale Zeichenanzahl einschließlich Endung",
+          "ending": "Wird beim Kürzen des Textes angehängt; Standard: \"...\""
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Quelltext",
+          "start": "Erstes Zeichen, ab 0; negative Werte zählen vom Ende",
+          "length": "Anzahl der Zeichen; bei fehlender Angabe der restliche Text"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Liste, an die angehängt wird",
+          "value": "Anzuhängender Wert oder anzuhängende Werteliste"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Erster zu prüfender Wert",
+          "value2": "Ersatzwert",
+          "rest": "Weitere Ersatzwerte"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Wert, dessen Länge ermittelt wird"
+        }
+      },
+      "string": {
+        "description": "Konvertiert einen Wert in eine Zeichenfolge",
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "length": {
+        "description": "Gibt die Länge einer Zeichenfolge zurück",
+        "params": {
+          "str": "Zeichenfolge, deren Länge ermittelt wird"
+        }
+      },
+      "substringBefore": {
+        "description": "Gibt die Teilzeichenfolge vor dem ersten Vorkommen von chars zurück",
+        "params": {
+          "str": "Quellzeichenfolge",
+          "chars": "Gesuchtes Trennzeichen"
+        }
+      },
+      "substringAfter": {
+        "description": "Gibt die Teilzeichenfolge nach dem ersten Vorkommen von chars zurück",
+        "params": {
+          "str": "Quellzeichenfolge",
+          "chars": "Gesuchtes Trennzeichen"
+        }
+      },
+      "uppercase": {
+        "description": "Wandelt eine Zeichenfolge in Großbuchstaben um",
+        "params": {
+          "str": "Zu konvertierende Zeichenfolge"
+        }
+      },
+      "lowercase": {
+        "description": "Wandelt eine Zeichenfolge in Kleinbuchstaben um",
+        "params": {
+          "str": "Zu konvertierende Zeichenfolge"
+        }
+      },
+      "trim": {
+        "description": "Entfernt führende und nachgestellte Leerraumzeichen",
+        "params": {
+          "str": "Zeichenfolge, deren Leerraumzeichen entfernt werden"
+        }
+      },
+      "pad": {
+        "description": "Füllt eine Zeichenfolge auf die angegebene Breite auf",
+        "params": {
+          "str": "Aufzufüllende Zeichenfolge",
+          "width": "Zielbreite (negativ zum Auffüllen von links)",
+          "char": "Füllzeichen (Standard: Leerzeichen)"
+        }
+      },
+      "split": {
+        "description": "Teilt eine Zeichenfolge in ein Array aus Teilzeichenfolgen auf",
+        "params": {
+          "str": "Aufzuteilende Zeichenfolge",
+          "separator": "Trennmuster",
+          "limit": "Maximale Anzahl der Aufteilungen"
+        }
+      },
+      "join": {
+        "description": "Verbindet Array-Elemente zu einer Zeichenfolge",
+        "params": {
+          "array": "Array, dessen Elemente verbunden werden",
+          "separator": "Trennzeichen zwischen Elementen (Standard: leer)"
+        }
+      },
+      "replace": {
+        "description": "Ersetzt Vorkommen von pattern durch replacement",
+        "params": {
+          "str": "Quellzeichenfolge",
+          "pattern": "Gesuchtes Muster",
+          "replacement": "Ersatztext",
+          "limit": "Maximale Anzahl der Ersetzungen"
+        }
+      },
+      "match": {
+        "description": "Gibt ein Array der Treffer für das Muster zurück",
+        "params": {
+          "str": "Zu durchsuchende Zeichenfolge",
+          "pattern": "Muster des regulären Ausdrucks",
+          "limit": "Maximale Anzahl der Treffer"
+        }
+      },
+      "number": {
+        "description": "Konvertiert einen Wert in eine Zahl",
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "abs": {
+        "description": "Gibt den Absolutwert zurück",
+        "params": {
+          "number": "Die Zahl"
+        }
+      },
+      "floor": {
+        "description": "Rundet auf die nächste ganze Zahl ab",
+        "params": {
+          "number": "Zu rundende Zahl"
+        }
+      },
+      "ceil": {
+        "description": "Rundet auf die nächste ganze Zahl auf",
+        "params": {
+          "number": "Zu rundende Zahl"
+        }
+      },
+      "round": {
+        "description": "Rundet auf die angegebene Genauigkeit",
+        "params": {
+          "number": "Zu rundende Zahl",
+          "precision": "Nachkommastellen (Standard: 0)"
+        }
+      },
+      "power": {
+        "description": "Gibt base hoch exponent zurück",
+        "params": {
+          "base": "Die Basiszahl",
+          "exponent": "Der Exponent"
+        }
+      },
+      "sqrt": {
+        "description": "Gibt die Quadratwurzel zurück",
+        "params": {
+          "number": "Die Zahl"
+        }
+      },
+      "random": {
+        "description": "Gibt eine Zufallszahl zwischen 0 und 1 zurück"
+      },
+      "formatNumber": {
+        "description": "Formatiert eine Zahl anhand einer Formatzeichenfolge",
+        "params": {
+          "number": "Zu formatierende Zahl",
+          "picture": "Formatmuster",
+          "options": "Formatierungsoptionen"
+        }
+      },
+      "count": {
+        "description": "Gibt die Anzahl der Elemente eines Arrays zurück",
+        "params": {
+          "array": "Array, dessen Elemente gezählt werden"
+        }
+      },
+      "sum": {
+        "description": "Gibt die Summe der numerischen Array-Elemente zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "max": {
+        "description": "Gibt den größten Wert eines Arrays zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "min": {
+        "description": "Gibt den kleinsten Wert eines Arrays zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "average": {
+        "description": "Gibt den Durchschnitt der numerischen Array-Elemente zurück",
+        "params": {
+          "array": "Array mit Zahlen"
+        }
+      },
+      "reverse": {
+        "description": "Kehrt die Reihenfolge der Array-Elemente um",
+        "params": {
+          "array": "Array, dessen Reihenfolge umgekehrt wird"
+        }
+      },
+      "shuffle": {
+        "description": "Ordnet Array-Elemente zufällig neu an",
+        "params": {
+          "array": "Array, dessen Elemente zufällig neu angeordnet werden"
+        }
+      },
+      "sort": {
+        "description": "Sortiert Array-Elemente",
+        "params": {
+          "array": "Zu sortierendes Array",
+          "function": "Vergleichsfunktion"
+        }
+      },
+      "distinct": {
+        "description": "Gibt die Werte eines Arrays ohne Duplikate zurück",
+        "params": {
+          "array": "Array, dessen Duplikate entfernt werden"
+        }
+      },
+      "zip": {
+        "description": "Führt mehrere Arrays elementweise zusammen",
+        "params": {
+          "arrays": "Elementweise zusammenzuführende Arrays"
+        }
+      },
+      "keys": {
+        "description": "Gibt ein Array mit Objektschlüsseln zurück",
+        "params": {
+          "object": "Das Objekt"
+        }
+      },
+      "lookup": {
+        "description": "Gibt den Wert zu einem Schlüssel in einem Objekt zurück",
+        "params": {
+          "object": "Zu durchsuchendes Objekt",
+          "key": "Gesuchter Schlüssel"
+        }
+      },
+      "spread": {
+        "description": "Konvertiert ein Objekt in ein Array aus Schlüssel-Wert-Paaren",
+        "params": {
+          "object": "In Schlüssel-Wert-Paare aufzuteilendes Objekt"
+        }
+      },
+      "merge": {
+        "description": "Führt ein Array aus Objekten zu einem einzigen Objekt zusammen",
+        "params": {
+          "array": "Array mit zusammenzuführenden Objekten"
+        }
+      },
+      "sift": {
+        "description": "Filtert Objekteigenschaften anhand einer Prädikatsfunktion",
+        "params": {
+          "object": "Zu filterndes Objekt",
+          "function": "Prädikatsfunktion"
+        }
+      },
+      "each": {
+        "description": "Wendet eine Funktion auf jedes Schlüssel-Wert-Paar an",
+        "params": {
+          "object": "Zu durchlaufendes Objekt",
+          "function": "Anzuwendende Funktion"
+        }
+      },
+      "boolean": {
+        "description": "Konvertiert einen Wert in einen booleschen Wert",
+        "params": {
+          "value": "Zu konvertierender Wert"
+        }
+      },
+      "not": {
+        "description": "Gibt die logische Negation eines Werts zurück",
+        "params": {
+          "value": "Zu negierender Wert"
+        }
+      },
+      "exists": {
+        "description": "Gibt true zurück, wenn der Wert vorhanden ist (nicht undefined)",
+        "params": {
+          "value": "Zu prüfender Wert"
+        }
+      },
+      "now": {
+        "description": "Gibt den aktuellen Zeitstempel in Millisekunden oder formatiert zurück",
+        "params": {
+          "picture": "Formatmuster",
+          "timezone": "Zeitzone"
+        }
+      },
+      "millis": {
+        "description": "Gibt den aktuellen Zeitstempel in Millisekunden zurück"
+      },
+      "fromMillis": {
+        "description": "Konvertiert Millisekunden in eine formatierte Datumszeichenfolge",
+        "params": {
+          "millis": "Zeitstempel in Millisekunden",
+          "picture": "Formatmuster",
+          "timezone": "Zeitzone"
+        }
+      },
+      "toMillis": {
+        "description": "Wandelt eine Datumszeichenfolge in Millisekunden um",
+        "params": {
+          "timestamp": "Zu verarbeitende Datumszeichenfolge",
+          "picture": "Formatmuster"
+        }
+      },
+      "map": {
+        "description": "Wendet eine Funktion auf jedes Element an und gibt ein neues Array zurück",
+        "params": {
+          "array": "Array, auf dessen Elemente die Funktion angewendet wird",
+          "function": "Anzuwendende Funktion"
+        }
+      },
+      "filter": {
+        "description": "Filtert Array-Elemente anhand einer Prädikatsfunktion",
+        "params": {
+          "array": "Zu filterndes Array",
+          "function": "Prädikatsfunktion"
+        }
+      },
+      "reduce": {
+        "description": "Reduziert ein Array auf einen einzelnen Wert",
+        "params": {
+          "array": "Zu reduzierendes Array",
+          "function": "Reduktionsfunktion",
+          "init": "Anfangswert"
+        }
+      },
+      "single": {
+        "description": "Gibt das einzige passende Element zurück oder löst einen Fehler aus",
+        "params": {
+          "array": "Zu durchsuchendes Array",
+          "function": "Prädikatsfunktion"
+        }
+      },
+      "type": {
+        "description": "Gibt den Typ eines Werts als Zeichenfolge zurück",
+        "params": {
+          "value": "Zu prüfender Wert"
+        }
+      },
+      "assert": {
+        "description": "Löst einen Fehler aus, wenn condition falsch ist",
+        "params": {
+          "condition": "Zu prüfende Bedingung",
+          "message": "Fehlermeldung"
+        }
+      },
+      "error": {
+        "description": "Löst einen Fehler mit der angegebenen Meldung aus",
+        "params": {
+          "message": "Fehlermeldung"
+        }
+      },
+      "eval": {
+        "description": "Wertet eine Zeichenfolge mit einem JSONata-Ausdruck aus",
+        "params": {
+          "expr": "Auszuwertender Ausdruck",
+          "context": "Auswertungskontext"
+        }
+      },
+      "uuid": {
+        "description": "Generiert eine UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Kodiert eine Zeichenfolge für URLs",
+        "params": {
+          "str": "Zu kodierende Zeichenfolge"
+        }
+      },
+      "decodeUrl": {
+        "description": "Dekodiert eine URL-kodierte Zeichenfolge",
+        "params": {
+          "str": "Zu dekodierende Zeichenfolge"
+        }
+      },
+      "base64encode": {
+        "description": "Kodiert eine Zeichenfolge mit Base64",
+        "params": {
+          "str": "Zu kodierende Zeichenfolge"
+        }
+      },
+      "base64decode": {
+        "description": "Dekodiert eine Base64-Zeichenfolge",
+        "params": {
+          "str": "Zu dekodierende Base64-Zeichenfolge"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Beispiele:",
+      "optional": "(optional)",
+      "returns": "Rückgabewert:",
+      "parameters": "Parameter:",
+      "properties": "Eigenschaften:",
+      "payload": {
+        "summary": "Workflow-Eingabedaten (Auslöser-Nutzdaten).",
+        "usage": "Greifen Sie über die Punktnotation auf Felder zu: `payload.fieldName`",
+        "unavailable": "**payload** ist in diesem Kontext nicht verfügbar.",
+        "useEvent": "Verwenden Sie stattdessen `event.payload`."
+      },
+      "event": {
+        "summary": "Eingehendes Auslöserereignis.",
+        "usage": "Die Quellnutzdaten befinden sich unter `event.payload`."
+      },
+      "vars": {
+        "summary": "Workflow-Variablen, die in vorherigen Schritten gesetzt wurden.",
+        "usage": "Jeder Schritt mit `saveAs` erstellt eine Variable, auf die Sie hier zugreifen können."
+      },
+      "meta": {
+        "state": "Aktueller Workflow-Status",
+        "traceId": "Trace-Kennung",
+        "summary": "Workflow-Metadaten."
+      },
+      "error": {
+        "summary": "Der von diesem try/catch abgefangene Fehler.",
+        "onlyInCatch": "(nur in catch-Blöcken verfügbar)",
+        "object": "Das abgefangene Fehlerobjekt."
+      },
+      "forEach": {
+        "item": "Aktuelles Element der forEach-Schleife.",
+        "index": "Aktueller Index der forEach-Schleife (beginnend bei 0)."
+      },
+      "items": "Elemente:",
+      "values": "Werte:",
+      "operators": {
+        "and": {
+          "summary": "Logischer UND-Operator.",
+          "usage": "`a and b` gibt `true` zurück, wenn sowohl `a` als auch `b` als wahr gelten."
+        },
+        "or": {
+          "summary": "Logischer ODER-Operator.",
+          "usage": "`a or b` gibt `true` zurück, wenn mindestens einer der Werte `a` oder `b` als wahr gilt."
+        },
+        "not": {
+          "summary": "Logischer NICHT-Operator.",
+          "usage": "`not a` gibt `true` zurück, wenn `a` als falsch gilt."
+        },
+        "in": {
+          "summary": "Zugehörigkeitsoperator.",
+          "usage": "`a in b` gibt `true` zurück, wenn `a` im Array `b` enthalten ist."
+        }
+      },
+      "literals": {
+        "true": "Boolesches Literal für den Wahrheitswert wahr.",
+        "false": "Boolesches Literal für den Wahrheitswert falsch.",
+        "null": "Null-Literal, das das Fehlen eines Werts darstellt."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Unerwartete schließende Klammer '{{bracket}}'",
+      "mismatchedBrackets": "Nicht übereinstimmende Klammern: '{{expected}}' erwartet, aber '{{found}}' gefunden",
+      "unclosedBracket": "Nicht geschlossene Klammer '{{bracket}}'",
+      "unterminatedString": "Nicht abgeschlossenes Zeichenfolgenliteral",
+      "unknownFunction": "Unbekannte Funktion '{{name}}'",
+      "unknownFunctionSuggestion": "Unbekannte Funktion '{{name}}'. Meinten Sie '{{suggestion}}'?",
+      "unexpectedCharacter": "Unerwartetes Zeichen '{{character}}'",
+      "unknownIdentifierSuggestion": "Unbekannter Bezeichner '{{name}}'. Meinten Sie '{{suggestion}}'?",
+      "pathNotFound": "Pfad '{{path}}' nicht im Schema gefunden"
     }
   },
   "sourceDataTree": {
