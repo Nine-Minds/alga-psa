@@ -2868,7 +2868,8 @@
         "extensions": "Extensiones instaladas y sus datos",
         "monitoring_alerts": "Alertas de supervisión y reglas de alerta",
         "marketplace_renewals": "Reglas de plazos de renovación del marketplace",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Precios pendientes de importaciones de libros de precios sin terminar"
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -3709,7 +3710,30 @@
         "invoice_layout_blocks": "Bloques de diseños de facturas",
         "invoice_layout_rules": "Reglas de diseños de facturas",
         "quote_layouts": "Diseños de cotizaciones",
-        "quote_layout_assignments": "Diseños de cotizaciones predeterminados"
+        "quote_layout_assignments": "Diseños de cotizaciones predeterminados",
+        "contract_buckets": "Bolsas de horas de contratos",
+        "contract_bucket_services": "Servicios que consumen bolsas de horas",
+        "prepaid_block_terms": "Configuración de bloques prepagados",
+        "prepaid_block_issuances": "Compras de bloques prepagados",
+        "contract_service_defaults": "Valores predeterminados de servicios de la línea de contrato",
+        "unit_pricing_revisions": "Cambios de cantidad y precio por unidad",
+        "assignment_unit_pricing_revisions": "Cambios de cantidad y precio por unidad para un cliente",
+        "unit_pricing_revision_history": "Historial de cambios de unidades",
+        "unit_adjustments": "Ajustes de unidades dentro de un período",
+        "unit_adjustment_segments": "Tramos de los ajustes dentro de un período",
+        "service_rate_tiers": "Tramos de tarifas de servicios",
+        "usage_period_totals": "Totales de consumo por período",
+        "usage_measurement_revisions": "Cambios en la medición del consumo",
+        "bucket_usage": "Uso de bolsas de horas",
+        "discounts": "Descuentos",
+        "contract_line_discounts": "Descuentos de líneas de contrato",
+        "contract_discount_assignments": "Descuentos de contratos",
+        "tax_holidays": "Exenciones temporales de impuestos",
+        "tax_thresholds": "Umbrales de impuestos",
+        "tax_composites": "Partes de tasas de impuesto compuestas",
+        "external_tax_imports": "Registros de impuestos externos importados",
+        "billing_profile_contacts": "Contactos de perfiles de facturación",
+        "portal_billing_profile_access": "Acceso del portal a perfiles de facturación"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3771,6 +3795,7 @@
         "AMP_23_REQUIRED": "Esta tabla requiere AMP 2.3.0 o una versión posterior.",
         "AMP_27_REQUIRED": "Esta tabla requiere AMP 2.7.0 o una versión posterior.",
         "AMP_28_REQUIRED": "Esta tabla requiere AMP 2.8.0 o una versión posterior.",
+        "AMP_29_REQUIRED": "Esta tabla requiere AMP 2.9.0 o una versión posterior.",
         "CONTRACT_DATE_INVALID": "Utilice fechas de contrato válidas con el formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "El contrato finaliza antes de su fecha de inicio.",
         "TIME_ENTRY_DURATION_INVALID": "La duración de la entrada de tiempo debe ser un número entero de minutos entre 0 y 2147483647.",
@@ -4179,6 +4204,14 @@
         "soldInvoiced": "Del cual, facturado",
         "materialsBilled": "Materiales facturados",
         "materialsUnbilled": "Materiales sin facturar"
+      },
+      "contractUsage": {
+        "title": "Horas incluidas y prepagadas, consumo y descuentos, iguales a los del paquete",
+        "buckets": "Horas de bolsa en todos los períodos: {{used}} utilizadas, {{overage}} de exceso, {{rolledOver}} trasladadas.",
+        "bucketsOff": "Períodos de bolsa que no coincidían con sus registros de tiempo y consumo en el espacio de trabajo exportado: {{number}}. Los períodos pasados se quedan tal como se copiaron. El período actual se vuelve a calcular cada noche a partir de sus registros.",
+        "prepaid": "Horas prepagadas: {{purchased}} compradas, {{remaining}} restantes. Bloques pendientes de compra: {{scheduled}}.",
+        "usage": "Totales de consumo: {{recorded}} sin facturar, {{billed}} facturados.",
+        "discounts": "Descuentos: {{number}}."
       },
       "adjustments": {
         "title": "Cambiado para encajar en este espacio de trabajo",

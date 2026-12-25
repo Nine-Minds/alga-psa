@@ -2868,7 +2868,8 @@
         "extensions": "Extensions installées et leurs données",
         "monitoring_alerts": "Alertes de supervision et règles d’alerte",
         "marketplace_renewals": "Règles de délai de renouvellement du marketplace",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Prix en attente dans des importations de grilles tarifaires inachevées"
       },
       "uncarriedDetails": {
         "notes": "notes de la fiche",
@@ -3709,7 +3710,30 @@
         "invoice_layout_blocks": "Blocs des mises en page de factures",
         "invoice_layout_rules": "Règles des mises en page de factures",
         "quote_layouts": "Mises en page des devis",
-        "quote_layout_assignments": "Mises en page par défaut des devis"
+        "quote_layout_assignments": "Mises en page par défaut des devis",
+        "contract_buckets": "Forfaits d’heures des contrats",
+        "contract_bucket_services": "Services imputés aux forfaits d’heures",
+        "prepaid_block_terms": "Paramètres des blocs prépayés",
+        "prepaid_block_issuances": "Achats de blocs prépayés",
+        "contract_service_defaults": "Valeurs par défaut des services de la ligne de contrat",
+        "unit_pricing_revisions": "Modifications de quantité et de prix unitaire",
+        "assignment_unit_pricing_revisions": "Modifications de quantité et de prix unitaire pour un client",
+        "unit_pricing_revision_history": "Historique des modifications d’unités",
+        "unit_adjustments": "Ajustements d’unités en cours de période",
+        "unit_adjustment_segments": "Étapes des ajustements en cours de période",
+        "service_rate_tiers": "Paliers tarifaires des services",
+        "usage_period_totals": "Totaux de consommation par période",
+        "usage_measurement_revisions": "Modifications de la mesure de consommation",
+        "bucket_usage": "Utilisation des forfaits d’heures",
+        "discounts": "Remises",
+        "contract_line_discounts": "Remises sur les lignes de contrat",
+        "contract_discount_assignments": "Remises sur les contrats",
+        "tax_holidays": "Exonérations temporaires de taxe",
+        "tax_thresholds": "Seuils de taxe",
+        "tax_composites": "Éléments des taux de taxe composés",
+        "external_tax_imports": "Enregistrements de taxes externes importés",
+        "billing_profile_contacts": "Contacts des profils de facturation",
+        "portal_billing_profile_access": "Accès du portail aux profils de facturation"
       },
       "states": {
         "uploaded": "Téléversée",
@@ -3771,6 +3795,7 @@
         "AMP_23_REQUIRED": "Cette table nécessite AMP 2.3.0 ou une version ultérieure.",
         "AMP_27_REQUIRED": "Cette table nécessite AMP 2.7.0 ou une version ultérieure.",
         "AMP_28_REQUIRED": "Cette table nécessite AMP 2.8.0 ou une version ultérieure.",
+        "AMP_29_REQUIRED": "Cette table nécessite AMP 2.9.0 ou une version ultérieure.",
         "CONTRACT_DATE_INVALID": "Utilisez des dates de contrat valides au format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Le contrat se termine avant sa date de début.",
         "TIME_ENTRY_DURATION_INVALID": "La durée de l’entrée de temps doit être un nombre entier de minutes compris entre 0 et 2147483647.",
@@ -4179,6 +4204,14 @@
         "soldInvoiced": "Dont facturé",
         "materialsBilled": "Matériel facturé",
         "materialsUnbilled": "Matériel non facturé"
+      },
+      "contractUsage": {
+        "title": "Heures incluses et prépayées, consommation et remises, égales à celles du paquet",
+        "buckets": "Heures de forfait sur toutes les périodes : {{used}} utilisées, {{overage}} en dépassement, {{rolledOver}} reportées.",
+        "bucketsOff": "Périodes de forfait qui ne correspondaient pas à leurs saisies de temps et de consommation dans l’espace de travail exporté : {{number}}. Les périodes passées restent telles qu’elles ont été copiées. La période en cours est recalculée chaque nuit à partir de ses saisies.",
+        "prepaid": "Heures prépayées : {{purchased}} achetées, {{remaining}} restantes. Blocs en attente d’achat : {{scheduled}}.",
+        "usage": "Totaux de consommation : {{recorded}} non facturés, {{billed}} facturés.",
+        "discounts": "Remises : {{number}}."
       },
       "adjustments": {
         "title": "Modifié pour s’adapter à cet espace de travail",

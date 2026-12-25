@@ -257,6 +257,7 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           )}
           <Money report={report} />
           <Commerce report={report} />
+          <ContractUsage report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -573,6 +574,34 @@ const Commerce = ({ report }: { report: TenantImportReport }): React.JSX.Element
           ['materialsUnbilled', t('importExport.tenantImport.commerce.materialsUnbilled', { defaultValue: 'Materials not billed' })],
         ]} />
       )}
+    </Section>
+  );
+};
+
+/** Hours, usage and discounts of contracts. A bucket period its own entries do not explain is copied and said. */
+const ContractUsage = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.contractUsage) return null;
+  const { buckets, prepaid, usage, discounts } = report.contractUsage;
+  const count = (value: string | number) => formatMigrationCount(Number(value), i18n.language);
+  const hours = (minutes: string) => formatMigrationCount(Math.round(Number(minutes) / 0.6) / 100, i18n.language);
+  const some = (...values: Array<string | number>) => values.some(value => Number(value) !== 0);
+  const lines = [
+    some(buckets.used, buckets.overage, buckets.rolledOver) && t('importExport.tenantImport.contractUsage.buckets', { defaultValue: 'Bucket hours in all periods: {{used}} used, {{overage}} overage, {{rolledOver}} rolled over.',
+      used: hours(buckets.used), overage: hours(buckets.overage), rolledOver: hours(buckets.rolledOver) }),
+    some(buckets.periodsOffHistory) && t('importExport.tenantImport.contractUsage.bucketsOff', {
+      defaultValue: 'Bucket periods that did not match their time and usage entries in the exported workspace: {{number}}. Past periods stay as they were copied. The current period is recalculated from its entries every night.',
+      number: count(buckets.periodsOffHistory) }),
+    some(prepaid.purchased, prepaid.remaining, prepaid.scheduled) && t('importExport.tenantImport.contractUsage.prepaid', { defaultValue: 'Prepaid hours: {{purchased}} purchased, {{remaining}} left. Blocks waiting to be purchased: {{scheduled}}.',
+      purchased: hours(prepaid.purchased), remaining: hours(prepaid.remaining), scheduled: count(prepaid.scheduled) }),
+    some(usage.recorded, usage.billed) && t('importExport.tenantImport.contractUsage.usage', { defaultValue: 'Usage totals: {{recorded}} not billed yet, {{billed}} billed.',
+      recorded: count(usage.recorded), billed: count(usage.billed) }),
+    some(discounts) && t('importExport.tenantImport.contractUsage.discounts', { defaultValue: 'Discounts: {{number}}.', number: count(discounts) }),
+  ].filter(line => line !== false);
+  if (!lines.length) return null;
+  return (
+    <Section title={t('importExport.tenantImport.contractUsage.title', { defaultValue: 'Included and prepaid hours, usage and discounts, equal to the package' })}>
+      {lines.map(line => <p key={line} className="text-sm">{line}</p>)}
     </Section>
   );
 };

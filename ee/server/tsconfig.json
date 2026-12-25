@@ -7,6 +7,12 @@
       "@/*": [
         "ee/server/src/*"
       ],
+      "@alga-psa/emulator-host": [
+        "packages/emulators/host/src/index.ts"
+      ],
+      "@alga-psa/emulator-stripe": [
+        "packages/emulators/stripe/src/index.ts"
+      ],
       "@ee": [
         "ee/server/src"
       ],

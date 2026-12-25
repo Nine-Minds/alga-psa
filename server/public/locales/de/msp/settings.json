@@ -2868,7 +2868,8 @@
         "extensions": "Installierte Erweiterungen und ihre Daten",
         "monitoring_alerts": "Überwachungswarnungen und Warnregeln",
         "marketplace_renewals": "Regeln für Marketplace-Verlängerungsfristen",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Preise aus nicht abgeschlossenen Preisbuchimporten"
       },
       "uncarriedDetails": {
         "notes": "Notizen",
@@ -3709,7 +3710,30 @@
         "invoice_layout_blocks": "Blöcke der Rechnungslayouts",
         "invoice_layout_rules": "Regeln der Rechnungslayouts",
         "quote_layouts": "Angebotslayouts",
-        "quote_layout_assignments": "Standardlayouts für Angebote"
+        "quote_layout_assignments": "Standardlayouts für Angebote",
+        "contract_buckets": "Stundenkontingente von Verträgen",
+        "contract_bucket_services": "Dienste, die Stundenkontingente nutzen",
+        "prepaid_block_terms": "Einstellungen für Prepaid-Blöcke",
+        "prepaid_block_issuances": "Käufe von Prepaid-Blöcken",
+        "contract_service_defaults": "Dienststandards der Vertragsposition",
+        "unit_pricing_revisions": "Änderungen von Stückzahl und Stückpreis",
+        "assignment_unit_pricing_revisions": "Änderungen von Stückzahl und Stückpreis für einen Kunden",
+        "unit_pricing_revision_history": "Verlauf der Stückzahländerungen",
+        "unit_adjustments": "Anpassungen innerhalb eines Zeitraums",
+        "unit_adjustment_segments": "Schritte der Anpassungen innerhalb eines Zeitraums",
+        "service_rate_tiers": "Staffelpreise für Dienste",
+        "usage_period_totals": "Verbrauchssummen je Zeitraum",
+        "usage_measurement_revisions": "Änderungen der Verbrauchsmessung",
+        "bucket_usage": "Kontingentverbrauch",
+        "discounts": "Rabatte",
+        "contract_line_discounts": "Rabatte für Vertragspositionen",
+        "contract_discount_assignments": "Rabatte für Verträge",
+        "tax_holidays": "Steuerbefreiungszeiträume",
+        "tax_thresholds": "Steuerschwellenwerte",
+        "tax_composites": "Bestandteile zusammengesetzter Steuersätze",
+        "external_tax_imports": "Importierte externe Steuerdatensätze",
+        "billing_profile_contacts": "Kontakte von Abrechnungsprofilen",
+        "portal_billing_profile_access": "Portalzugriff auf Abrechnungsprofile"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3771,6 +3795,7 @@
         "AMP_23_REQUIRED": "Diese Tabelle erfordert AMP 2.3.0 oder höher.",
         "AMP_27_REQUIRED": "Diese Tabelle erfordert AMP 2.7.0 oder höher.",
         "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
+        "AMP_29_REQUIRED": "Diese Tabelle erfordert AMP 2.9.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -4179,6 +4204,14 @@
         "soldInvoiced": "Davon in Rechnung gestellt",
         "materialsBilled": "Abgerechnetes Material",
         "materialsUnbilled": "Nicht abgerechnetes Material"
+      },
+      "contractUsage": {
+        "title": "Inklusiv- und Prepaid-Stunden, Verbrauch und Rabatte, identisch mit dem Paket",
+        "buckets": "Kontingentstunden in allen Zeiträumen: {{used}} genutzt, {{overage}} Überschreitung, {{rolledOver}} übertragen.",
+        "bucketsOff": "Kontingentzeiträume, die im exportierten Arbeitsbereich nicht zu ihren Zeit- und Verbrauchseinträgen passten: {{number}}. Vergangene Zeiträume bleiben so, wie sie übernommen wurden. Der aktuelle Zeitraum wird jede Nacht aus seinen Einträgen neu berechnet.",
+        "prepaid": "Vorausbezahlte Stunden: {{purchased}} gekauft, {{remaining}} übrig. Anstehende Blockkäufe: {{scheduled}}.",
+        "usage": "Verbrauchssummen: {{recorded}} noch nicht abgerechnet, {{billed}} abgerechnet.",
+        "discounts": "Rabatte: {{number}}."
       },
       "adjustments": {
         "title": "An diesen Arbeitsbereich angepasst",

@@ -2868,7 +2868,8 @@
         "extensions": "Extensões instaladas e seus dados",
         "monitoring_alerts": "Alertas de monitoramento e regras de alerta",
         "marketplace_renewals": "Regras de prazo de renovação do marketplace",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "price_list_drafts": "Preços pendentes em importações de tabelas de preços não concluídas"
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -3709,7 +3710,30 @@
         "invoice_layout_blocks": "Blocos de layouts de faturas",
         "invoice_layout_rules": "Regras de layouts de faturas",
         "quote_layouts": "Layouts de orçamentos",
-        "quote_layout_assignments": "Layouts padrão de orçamentos"
+        "quote_layout_assignments": "Layouts padrão de orçamentos",
+        "contract_buckets": "Pacotes de horas de contratos",
+        "contract_bucket_services": "Serviços que usam pacotes de horas",
+        "prepaid_block_terms": "Configurações de blocos pré-pagos",
+        "prepaid_block_issuances": "Compras de blocos pré-pagos",
+        "contract_service_defaults": "Padrões de serviços da linha de contrato",
+        "unit_pricing_revisions": "Alterações de quantidade e preço por unidade",
+        "assignment_unit_pricing_revisions": "Alterações de quantidade e preço por unidade para um cliente",
+        "unit_pricing_revision_history": "Histórico de alterações de unidades",
+        "unit_adjustments": "Ajustes de unidades no meio do período",
+        "unit_adjustment_segments": "Etapas dos ajustes no meio do período",
+        "service_rate_tiers": "Faixas de tarifas de serviços",
+        "usage_period_totals": "Totais de consumo por período",
+        "usage_measurement_revisions": "Alterações na medição do consumo",
+        "bucket_usage": "Uso de pacotes de horas",
+        "discounts": "Descontos",
+        "contract_line_discounts": "Descontos de linhas de contrato",
+        "contract_discount_assignments": "Descontos de contratos",
+        "tax_holidays": "Isenções temporárias de imposto",
+        "tax_thresholds": "Limites de imposto",
+        "tax_composites": "Partes de alíquotas compostas",
+        "external_tax_imports": "Registros de impostos externos importados",
+        "billing_profile_contacts": "Contatos dos perfis de faturamento",
+        "portal_billing_profile_access": "Acesso do portal a perfis de faturamento"
       },
       "states": {
         "uploaded": "Enviado",
@@ -3771,6 +3795,7 @@
         "AMP_23_REQUIRED": "Esta tabela requer AMP 2.3.0 ou posterior.",
         "AMP_27_REQUIRED": "Esta tabela requer AMP 2.7.0 ou posterior.",
         "AMP_28_REQUIRED": "Esta tabela requer AMP 2.8.0 ou posterior.",
+        "AMP_29_REQUIRED": "Esta tabela requer AMP 2.9.0 ou posterior.",
         "CONTRACT_DATE_INVALID": "Use datas de contrato válidas no formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "O contrato termina antes da data de início.",
         "TIME_ENTRY_DURATION_INVALID": "A duração do lançamento de horas deve ser um número inteiro de minutos entre 0 e 2147483647.",
@@ -4179,6 +4204,14 @@
         "soldInvoiced": "Dos quais, faturados",
         "materialsBilled": "Materiais faturados",
         "materialsUnbilled": "Materiais não faturados"
+      },
+      "contractUsage": {
+        "title": "Horas incluídas e pré-pagas, consumo e descontos, iguais aos do pacote",
+        "buckets": "Horas de pacote em todos os períodos: {{used}} usadas, {{overage}} excedentes, {{rolledOver}} transferidas.",
+        "bucketsOff": "Períodos de pacotes que não correspondiam aos seus registros de tempo e consumo no espaço de trabalho exportado: {{number}}. Os períodos anteriores permanecem como foram copiados. O período atual é recalculado todas as noites a partir dos seus registros.",
+        "prepaid": "Horas pré-pagas: {{purchased}} compradas, {{remaining}} restantes. Blocos aguardando compra: {{scheduled}}.",
+        "usage": "Totais de consumo: {{recorded}} ainda não faturados, {{billed}} faturados.",
+        "discounts": "Descontos: {{number}}."
       },
       "adjustments": {
         "title": "Alterado para se ajustar a este espaço de trabalho",
