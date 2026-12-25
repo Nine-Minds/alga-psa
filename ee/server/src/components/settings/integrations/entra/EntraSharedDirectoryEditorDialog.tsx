@@ -638,7 +638,7 @@ export function EntraSharedDirectoryEditorDialog({
           disabled={saving || previewing || reloading || rows.length === 0}
         >
           {saving
-            ? t('integrations.entra.sharedDirectory.actions.saving')
+            ? t('common:actions.saving')
             : t('integrations.entra.sharedDirectory.actions.saveDirectoryMappings')}
         </Button>
       </div>
