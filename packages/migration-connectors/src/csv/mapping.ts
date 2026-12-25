@@ -1,6 +1,6 @@
-import { AMP_TABLE_COLUMNS, type AmpEntityType } from '@alga-psa/migration-spec';
+import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { mapGermanColumns, type GermanColumnMeaning } from '@alga-psa/core/germanColumnNames';
-import { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, MONEY_COLUMN_CURRENCY } from './mappingTargets';
+import { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, MONEY_COLUMN_CURRENCY, spreadsheetMappingTargets } from './mappingTargets';
 
 const MONEY_COLUMNS: ReadonlySet<string> = new Set(Object.keys(MONEY_COLUMN_CURRENCY));
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
@@ -291,16 +291,16 @@ export async function inferSpreadsheetMapping(path: string, entityType: AmpEntit
 }
 
 export function inferSpreadsheetMappingFromHeaders(headers: readonly string[], entityType: AmpEntityType): Record<string, string> {
-  const allowed = new Set(AMP_TABLE_COLUMNS[entityType]);
+  // The same fields a mapping is checked against, so that a proposal is never refused for its fields.
+  const allowed = new Set(spreadsheetMappingTargets(entityType).map((target) => target.value));
   const aliases = ENTITY_ALIASES[entityType] ?? {};
-  const specials = entityType === 'contacts' ? new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]) : new Set<string>();
   const targets = mapGermanColumns(headers, GERMAN_COLUMNS[entityType] ?? {}, (header) => {
     const normalized = normalizeHeader(header);
     // `*_minor` headers are ambiguous in a spreadsheet (cells hold decimal
     // major units), so money columns resolve only through explicit aliases.
     const exact = allowed.has(normalized) && !MONEY_COLUMNS.has(normalized) ? normalized : undefined;
     const target = exact ?? aliases[normalized];
-    return target && (allowed.has(target) || specials.has(target)) ? target : null;
+    return target && allowed.has(target) ? target : null;
   });
   return Object.fromEntries(headers.flatMap((header, index) => {
     const target = targets[index];

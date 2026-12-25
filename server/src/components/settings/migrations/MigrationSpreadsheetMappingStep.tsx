@@ -26,10 +26,10 @@ export interface SpreadsheetColumns {
   defaultCurrency?: string;
 }
 
-/** True when every required field has a column, so that the import may start. */
+/** True when the server will accept the mapping: every field exists and every required one has a column. */
 export function isSpreadsheetMappingComplete(entityType: SpreadsheetEntityType, mapping: Record<string, string>): boolean {
-  const { allOf, anyOf } = validateSpreadsheetMapping(entityType, mapping).missingRequired;
-  return allOf.length === 0 && anyOf.length === 0;
+  const { invalidTargets, missingRequired } = validateSpreadsheetMapping(entityType, mapping);
+  return invalidTargets.length === 0 && missingRequired.allOf.length === 0 && missingRequired.anyOf.length === 0;
 }
 
 const MAX_AMOUNTS_SHOWN = 3;

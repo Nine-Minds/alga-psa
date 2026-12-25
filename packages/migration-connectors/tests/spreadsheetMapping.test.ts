@@ -155,6 +155,19 @@ it('converts a file with no known column by the mapping the user made, and keeps
   expect(extraFields).toEqual([expect.objectContaining({ field_name: 'Größe', value_json: '"klein"' })]);
 });
 
+it('keeps a column named after a field the converter fills itself as an extra field', async () => {
+  const path = await write('ids.csv', 'package_record_id,Extension JSON,External Identifier Namespace,Name\nr-1,{},old-psa,Acme\n');
+  for (const entityType of ['organizations', 'contacts', 'products'] as const) {
+    const { mapping } = await inspectEntitySpreadsheet(path, entityType);
+    expect(Object.keys(mapping)).toEqual(['Name']);
+    expect(validateSpreadsheetMapping(entityType, mapping).invalidTargets).toEqual([]);
+  }
+  const { rows, extraFields } = await convert('organizations', path, (await inspectEntitySpreadsheet(path, 'organizations')).mapping);
+  expect(rows).toEqual([expect.objectContaining({ name: 'Acme' })]);
+  expect(extraFields.map((field) => field.field_name).sort())
+    .toEqual(['Extension JSON', 'External Identifier Namespace', 'package_record_id']);
+});
+
 it('reads a German date in the warranty column', async () => {
   const path = await write('geraete.csv', windows('Gerätename;Garantie bis;Kaufdatum\nPC-1;31.12.2026;01.02.2024\nPC-2;unbekannt;\n'));
   const { rows } = await convert('assets', path, infer(['Gerätename', 'Garantie bis', 'Kaufdatum'], 'assets'));

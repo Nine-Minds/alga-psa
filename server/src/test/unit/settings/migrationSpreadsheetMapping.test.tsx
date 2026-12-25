@@ -149,6 +149,14 @@ describe('matching the columns of a spreadsheet', () => {
     expect(el('amp-upload-submit-button')).toBeDisabled();
   });
 
+  it('does not start with a field the server would refuse', async () => {
+    server({ headers: ['package_record_id', 'Name'], sampleRows: [], mapping: { package_record_id: 'package_record_id', Name: 'name' } });
+    await openStep('organizations');
+    expect(el('amp-upload-submit-button')).toBeDisabled();
+    select('amp-spreadsheet-mapping-select-0', '__ignore__');
+    expect(el('amp-upload-submit-button')).toBeEnabled();
+  });
+
   it('shows why a file cannot be read and stays on the form', async () => {
     server({ error: 'AMP_CSV_EMPTY' }, false);
     await choose('contacts');

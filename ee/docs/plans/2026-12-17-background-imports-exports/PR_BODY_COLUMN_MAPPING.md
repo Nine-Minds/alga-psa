@@ -40,8 +40,9 @@ Snipe-IT work as before.
 ## What changed
 
 - **Mapping rules.** `@alga-psa/migration-connectors/spreadsheetMapping` is a pure module: the fields of each record type, the
-  required ones, the money columns, `validateSpreadsheetMapping` and `readMoneyCell`. The dialog, the job endpoint and the converter
-  use it, so they cannot disagree. The constants moved there from `engine.ts`.
+  required ones, the money columns, `validateSpreadsheetMapping` and `readMoneyCell`. The proposal, the dialog, the job endpoint and the
+  converter all use it, so a proposed field is always one the endpoint accepts. The constants moved there from `engine.ts`. A column
+  named like a field the converter fills itself, such as `package_record_id`, used to fail the file. It is now kept as an extra field.
 - **German names.** `@alga-psa/core/germanColumnNames` holds one list of meanings. Each import says which field holds a meaning. A
   German name fills only a field that no English name took, and a field goes to one column. "Name" next to "Vorname" is the last name.
   The project tasks window also accepts a part of an English field name, such as "Start" or "Desc". That part must now begin a word:
@@ -56,7 +57,8 @@ Snipe-IT work as before.
   to convert the file reads the mapping from the job. Without one, the column names decide, as before.
 - **Dates.** A warranty end such as `31.12.2026` used to refuse the whole file. It is now read like the purchase date. Real Excel
   date cells, typed or computed by a formula, now fill both fields; they used to be left out. A date computed by a formula in any other
-  column is now kept as a plain UTC date too, not as text in the server's time zone.
+  column is now kept as a plain UTC date too, not as text in the server's time zone. `scheduled_at` and `published_at` are read like
+  the other timestamps; a value that is not a date is left out with a note instead of refusing the file.
 - **Retry of an Excel file.** After a conversion the job carries the name of its package, `people.xlsx.amp`. A later attempt, for example
   after a staging failure, then read the workbook as CSV and failed. It now reads it as Excel.
 - **Dialog.** `MigrationSpreadsheetMappingStep` uses the shared `SpreadsheetColumnMappingStep`. All texts are in every language.
