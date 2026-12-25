@@ -2645,7 +2645,9 @@
       "Polling",
       "Database",
       "Conflict: {{reason}}",
-      "Afrikaans"
+      "Afrikaans",
+      "Parameters:",
+      "Items:"
     ],
     "caseInsensitive": [
       "account",
