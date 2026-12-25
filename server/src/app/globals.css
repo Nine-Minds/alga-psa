@@ -106,8 +106,8 @@
    rule behind each distance and the way to use them are in
    docs/ui/design_guidelines.md, "Sizes and spacing". `data-ui-density` stands on
    <html> (packages/ui/src/lib/uiDensity.ts decides which set a page gets), so
-   menus and pickers in a portal get the page's set too. A dialog, a drawer and
-   the top bar carry their own attribute. */
+   menus and pickers in a portal get the page's set too. A dialog, a drawer, the
+   MSP top bar and both side menus carry their own attribute. */
 :root,
 [data-ui-density="comfortable"] {
     --ui-control-height-xs: 1.75rem;

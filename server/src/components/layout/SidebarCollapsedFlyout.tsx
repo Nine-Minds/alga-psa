@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as Popover from '@radix-ui/react-popover';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import type { MenuItem } from '@/config/menuConfig';
 import SidebarSubMenuItem from './SidebarSubMenuItem';
 
@@ -142,7 +143,7 @@ const SidebarCollapsedFlyout: React.FC<SidebarCollapsedFlyoutProps> = ({
           onPointerLeave={closeAfterHoverDelay}
         >
           <p className="px-4 pb-1 text-xs uppercase tracking-wide text-subMenu-text/60">{label}</p>
-          <ul className="space-y-1">
+          <ul className={sideMenu.list}>
             {subItems.map((subItem) => (
               <li key={subItem.name}>
                 <SidebarSubMenuItem

@@ -268,7 +268,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/client-portal/src/components/documents/ClientDocumentsPage.tsx', 6],
   ['packages/client-portal/src/components/kb/ClientKBArticleView.tsx', 5],
   ['packages/client-portal/src/components/kb/ClientKBPage.tsx', 7],
-  ['packages/client-portal/src/components/layout/ClientPortalExtensionsNav.tsx', 2],
   ['packages/client-portal/src/components/layout/ClientPortalUserMenu.tsx', 1],
   ['packages/client-portal/src/components/notifications/ClientNotificationCard.tsx', 10],
   ['packages/client-portal/src/components/notifications/ClientNotificationsList.tsx', 11],

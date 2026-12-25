@@ -823,6 +823,8 @@ data on a screen. The rules and values are in
 - Compact controls are 32 px, comfortable ones 36 px. Touch screens get 40 px in both.
 - Settings sections put the title and description at the left and the controls at the
   right.
+- The side menus of the MSP app and the client portal have identical paddings (operator,
+  2026-12-24). Both read `packages/ui/src/components/sideMenu.tsx`.
 - A shared `Card` part has the same padding and title gap on every screen, and a screen
   cannot override them. This card removed five such overrides: the error and loading cards
   in `ClientDashboard`, the error card in `ClientDevicesPage`, and the tile headers in

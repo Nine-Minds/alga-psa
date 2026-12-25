@@ -34,9 +34,9 @@ for everything else. The attribute works on `<html>` and on any element inside i
 | Surface | Set |
 |---|---|
 | Ticket list, ticket page, client list, billing settings | `compact` |
-| Top bar and sidebar of the MSP app | `compact` |
+| Top bar of the MSP app, side menu of the MSP app and of the client portal | `compact` |
 | Other MSP pages, until their own gaps are reworked | `comfortable` |
-| Client portal, sign-in, quote, payment, survey and share pages, Teams | `comfortable` |
+| Client portal pages and top bar, sign-in, quote, payment, survey and share pages, Teams | `comfortable` |
 | Dialogs and drawers | `comfortable`, unless the content is reworked: `<Dialog density="compact">` |
 | Extension iframes | neither, they have their own styles |
 
@@ -96,7 +96,12 @@ factor: find the relation in this table and use its step.
 
 The top bar and side menu values were set on 2026-12-24. The search
 field and the collapsed menu follow the same entry height, and the logo row is as tall as
-the top bar. The client portal has its own shell and doesn't use these two.
+the top bar of the MSP app. The client portal keeps its own top bar.
+
+**Side menus.** The MSP app and the client portal have the same side menu measures: entry
+height and padding, icon gap, section labels and dividers, logo row, footer, collapse
+button and loading rows. Both take them from `sideMenu` in
+`packages/ui/src/components/sideMenu.tsx`. Change a measure there, never in one menu.
 
 A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,
 `px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box.

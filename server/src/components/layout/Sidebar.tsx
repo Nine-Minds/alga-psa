@@ -5,6 +5,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
+import { SIDE_MENU_DENSITY, sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
@@ -212,7 +213,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         >
           {menuItem}
           {item.subItems && openSubmenu === item.name && (
-            <ul className="ml-4 mt-2 space-y-1">
+            <ul className={`ml-4 mt-2 ${sideMenu.list}`}>
               {item.subItems.map((subItem: MenuItem): React.JSX.Element => (
                 <li key={subItem.name}>
                   <SidebarSubMenuItem
@@ -315,16 +316,16 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       ref={railRef}
-      data-ui-density="compact"
+      data-ui-density={SIDE_MENU_DENSITY}
       data-automation-id={sidebarAutomationId}
       className={`bg-sidebar-bg text-sidebar-text h-screen flex flex-col relative ${
         disableTransition ? '' : 'transition-all duration-300 ease-in-out'
-      } ${sidebarOpen ? 'w-64' : 'w-16'}`}
+      } ${sideMenu.width(sidebarOpen)}`}
       style={{ width: sidebarOpen ? '16rem' : '4rem' }}
     >
       <a
         href="/msp/dashboard"
-        className="flex-none h-[calc(var(--ui-topbar-height)-1px)] px-4 flex items-center space-x-2 hover:bg-sidebar-text/10 cursor-pointer"
+        className={`${sideMenu.brandRow} hover:bg-sidebar-text/10 cursor-pointer`}
         aria-label={t('sidebar.goToDashboard', { defaultValue: 'Go to dashboard' })}
         id="logo-home-link"
       >
@@ -334,7 +335,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <img
             src={tenantWideLogoUrl}
             alt={brandDisplayName}
-            className="h-[calc(var(--ui-topbar-height)-9px)] w-auto max-w-full object-contain object-left"
+            className={sideMenu.wideLogo}
             onError={() => setFailedWideLogoUrl(tenantWideLogoUrl)}
             data-automation-id="sidebar-wide-logo"
           />
@@ -431,7 +432,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      <nav className={`${isSubMode ? 'mt-0' : 'mt-1'} flex-grow min-h-0 overflow-y-auto overscroll-contain sidebar-nav`}>
+      <nav className={`${isSubMode ? 'mt-0' : sideMenu.navTop} ${sideMenu.nav}`}>
         <div
           className={`transition-all duration-200 ease-out ${
             isTransitioning
@@ -442,17 +443,17 @@ const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
         {sectionsToRender.map((section, sectionIndex) => (
-          <div key={section.id ?? (section.title || `nav-section-${sectionIndex}`)} className="px-2">
+          <div key={section.id ?? (section.title || `nav-section-${sectionIndex}`)} className={sideMenu.section}>
             {sidebarOpen && section.title ? (
-              <p className={`text-xs uppercase tracking-wide text-sidebar-text/60 px-2 mb-2 ${sectionIndex === 0 ? 'mt-0' : 'mt-6'}`} aria-label={section.title}>
+              <p className={sideMenu.sectionLabel(sectionIndex === 0)} aria-label={section.title}>
                 {section.title}
               </p>
             ) : (
               !sidebarOpen && section.title ? (
-                <div className={`h-px bg-sidebar-text/20 ${sectionIndex === 0 ? 'mt-0 mb-3' : 'my-3'}`} aria-hidden="true" />
+                <div className={sideMenu.sectionDivider(sectionIndex === 0)} aria-hidden="true" />
               ) : null
             )}
-            <ul className="space-y-1">
+            <ul className={sideMenu.list}>
               {section.items.map((item) => renderMenuItem(item))}
             </ul>
           </div>
@@ -477,14 +478,14 @@ const Sidebar: React.FC<SidebarProps> = ({
               : 'opacity-100 translate-x-0'
           }`}
         >
-          <ul className="space-y-1">
+          <ul className={sideMenu.list}>
             {translatedBottomMenuItems.map((item) => renderMenuItem(item, 'bottom-menu'))}
           </ul>
         </div>
       )}
 
       {/* Version info */}
-      <div className="px-4 py-3 border-t border-sidebar-text/20">
+      <div className={`${sideMenu.footerText} ${sideMenu.footer}`}>
         <div className="flex items-center justify-between">
           <a
             id="app-version-link"
@@ -541,7 +542,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         collapsedLabel={t('sidebar.expandSidebar', { defaultValue: 'Expand sidebar' })}
         expandedLabel={t('sidebar.collapseSidebar', { defaultValue: 'Collapse sidebar' })}
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="absolute -right-3 top-[calc(var(--ui-topbar-height)-13px)] z-10"
+        className={sideMenu.collapseToggle}
       />
     </aside>
   );
