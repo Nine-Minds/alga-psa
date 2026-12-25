@@ -461,6 +461,7 @@
     "removeAgentFailed": "Falha ao remover agente",
     "saveCommentFailed": "Falha ao salvar as alterações nos comentários",
     "updateDescriptionFailed": "Falha ao atualizar a descrição",
+    "updateDescriptionAuthRequired": "Você deve estar logado para atualizar a descrição",
     "prepareTimeEntryFailed": "Ocorreu um erro ao preparar a entrada de tempo. Por favor, tente novamente.",
     "updateContactFailed": "Falha ao atualizar contato",
     "updateClientFailed": "Falha ao atualizar o cliente",
