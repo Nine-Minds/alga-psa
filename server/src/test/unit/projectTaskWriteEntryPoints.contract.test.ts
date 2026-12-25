@@ -26,6 +26,7 @@ const ENTRY_POINTS: Record<string, string[]> = {
   'packages/projects/src/models/project.ts': ['deleteProjectTasks', 'updateProjectTask', 'remapProjectTaskStatuses'],
   'packages/projects/src/actions/projectTaskStatusActions.ts': ['remapProjectTaskStatuses'],
   'packages/projects/src/services/applyProjectTemplate.ts': ['createProjectTask'],
+  'packages/projects/src/lib/recordsImport/projectTaskRowImporter.ts': ['createProjectTask'],
   'packages/projects/src/actions/inboundActions.ts': ['createProjectTask', 'moveProjectTaskStatus'],
   'packages/user-activities/src/actions/activityStatusActions.ts': ['moveProjectTaskStatus', 'updateProjectTask'],
   'packages/scheduling/src/lib/timeEntryWriteCore.ts': ['applySystemTaskPatch'],
@@ -42,9 +43,14 @@ const ENTRY_POINTS: Record<string, string[]> = {
 /** These reach the core through ProjectTaskModel, which only delegates to it. */
 const MODEL_ENTRY_POINTS: Record<string, string> = {
   'packages/projects/src/actions/projectTaskActions.ts': 'ProjectTaskModel.updateTask(',
-  'packages/projects/src/actions/phaseTaskImportActions.ts': 'ProjectTaskModel.addTask(',
   'server/src/lib/co-managed/editProjectTask.ts': 'ProjectTaskModel.updateTask(',
 };
+
+const TASK_EVENTS = 'shared/lib/projects/projectTaskEvents.ts';
+/** A caller of the core that also publishes one of these announces its change twice. */
+const PUBLISHES_TASK_CHANGE = /eventType:\s*['"`]PROJECT_TASK_(?:CREATED|UPDATED|DELETED|ASSIGNED|UNASSIGNED|STATUS_CHANGED|COMPLETED)['"`]/;
+/** Tags live in their own tables, so the core never sees them change. */
+const OTHER_PUBLISHERS = new Set(['packages/tags/src/actions/tagActions.ts']);
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', 'out', '.next', '.nx', 'migrations', 'seeds', '__tests__', 'test', 'tests', 'test-utils', 'test-data']);
 
@@ -121,6 +127,19 @@ describe('project task writes', () => {
       }
     }
     expect(offenders, `write project_tasks through ${CORE}`).toEqual([]);
+  });
+
+  it('are announced by the core alone', { timeout: 120_000 }, () => {
+    expect(read(TASK_EVENTS)).toMatch(PUBLISHES_TASK_CHANGE);
+    const offenders: string[] = [];
+    for (const root of ['packages', 'server/src', 'shared', 'ee', 'services']) {
+      for (const file of sourceFiles(path.join(repoRoot, root))) {
+        const relative = path.relative(repoRoot, file).split(path.sep).join('/');
+        if (relative === TASK_EVENTS || OTHER_PUBLISHERS.has(relative)) continue;
+        if (PUBLISHES_TASK_CHANGE.test(readFileSync(file, 'utf8'))) offenders.push(relative);
+      }
+    }
+    expect(offenders, `leave the event to ${CORE}`).toEqual([]);
   });
 
   it('run in a transaction that sends their events', { timeout: 120_000 }, () => {
