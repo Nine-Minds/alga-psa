@@ -26,38 +26,27 @@ structure use those tokens.
 Control heights, button padding and the gaps between things are named steps. The
 values are CSS variables in `server/src/app/globals.css`, the names are listed in
 `packages/ui/src/lib/uiSizes.ts`, and Tailwind and the class merger both read that
-list. A live sample of both sets is at `/msp/test/ui-kit`, "Sizes and spacing".
+list. A live sample is at `/msp/test/ui-kit`, "Sizes and spacing".
 
-**Two sets.** `data-ui-density` picks one: `compact` for the MSP pages whose gaps are
-reworked and for the menus, `comfortable` for everything else. The attribute works on `<html>` and on any element inside it.
+**One set.** The MSP app, the client portal and the public pages (sign-in, quote, payment,
+survey and share links) read the same values. No page, dialog or app picks other sizes.
+Only a touch screen (`pointer: coarse`) gets larger controls. Extension iframes have their
+own styles.
 
-| Surface | Set |
-|---|---|
-| Ticket list, ticket page, client list, billing settings | `compact` |
-| Top bar of the MSP app, side menu of the MSP app (with the panel that opens beside the collapsed menu) and of the client portal | `compact` |
-| Other MSP pages, until their own gaps are reworked | `comfortable` |
-| Client portal pages and top bar, sign-in, quote, payment, survey and share pages, Teams | `comfortable` |
-| Dialogs and drawers | `comfortable`, unless the content is reworked: `<Dialog density="compact">` |
-| Extension iframes | neither, they have their own styles |
+**Control sizes** in px:
 
-`packages/ui/src/lib/uiDensity.ts` holds the list of compact pages. A page joins it in
-the change that reworks its gaps, not before: smaller controls in unchanged gaps look
-emptier, not tighter.
-
-**Control sizes** in px. On a touch screen (`pointer: coarse`) both sets use the last
-column.
-
-| Size | Classes | Compact | Comfortable | Touch |
-|---|---|---|---|---|
-| Default: buttons, fields, selects, pickers | `h-control` | 32 | 36 | 40 |
-| `sm` | `h-control-sm` | 32 | 36 | 40 |
-| `xs` | `h-control-xs` | 24 | 28 | 32 |
-| `lg` | `h-control-lg` | 40 | 44 | 44 |
-| Button side padding | `px-control-x` | 12 | 16 | same |
+| Size | Classes | Pointer | Touch |
+|---|---|---|---|
+| Default: buttons, fields, selects, pickers | `h-control` | 32 | 40 |
+| `sm` | `h-control-sm` | 32 | 40 |
+| `xs` | `h-control-xs` | 24 | 32 |
+| `lg` | `h-control-lg` | 40 | 44 |
+| Button side padding | `px-control-x` | 12 | 12 |
 
 **A screen picks a step, never a number.** Use the control's `size` prop. Don't set
 `h-*`, `min-h-*`, `p-*` or `text-*` on a shared control to change its size. If no step
-fits, change the shared control or add a step.
+fits, change the shared control or add a step. A field or a read-only value drawn by hand
+beside shared controls takes `h-control` and no vertical padding.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
@@ -68,39 +57,44 @@ moves a button to the next line before its label breaks.
 The closer two things belong together, the closer they stand. Nothing is scaled by a
 factor: find the relation in this table and use its step.
 
-| Relation | Step | Compact | Comfortable |
-|---|---|---|---|
-| Page content to the edge of the window | `page-edge` | 12 | 24 |
-| Top bar to the first row | `page-top` | 8 | 24 |
-| First row (title, actions) to what it heads | `page-head` | 8 | 24 |
-| Any other row to what it heads, such as tabs to their content | `head` | 8 | 16 |
-| Block to block: sections, cards, tiles | `block` | 12 | 24 |
-| Group label to the card under it | `group-label` | 4 | 8 |
-| Control to control in a toolbar | `toolbar` | 8 | 8 |
-| Card padding, sides / top and bottom | `p-card` (`card-x`, `card-y`) | 16 / 12 | 24 / 24 |
-| Card heading to the first field | `card-head` | 8 | 24 |
-| Title to its description | `title` | 2 | 6 |
-| Tile padding, sides / top and bottom | `p-tile` (`tile-x`, `tile-y`) | 16 / 12 | 16 / 16 |
-| Tile heading to its content | `tile-head` | 6 | 8 |
-| Text to a dividing line | `line` | 6 | 12 |
-| Fact line to fact line | `fact` | 4 | 6 |
-| Field to field | `field` | 12 | 16 |
-| Label to its field | `label` | 4 | 4 |
-| Field to its help text | `help` | 4 | 8 |
-| Dialog padding, sides / top and bottom | `dialog-x`, `dialog-y` | 16 / 12 | 24 / 24 |
-| List row, above and below its text | `list-row` | 8 | 12 |
-| Comment author to the text | `comment-name` | 4 | 8 |
-| Comment to comment | `comment` | 12 | 20 |
-| Top bar height | `min-h-topbar` | 49 (55 allowed) | 65 |
-| Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 | 44 |
+| Relation | Step | Distance |
+|---|---|---|
+| Page content to the edge of the window | `page-edge` | 12 |
+| Top bar to the first row | `page-top` | 8 |
+| First row (title, actions) to what it heads | `page-head` | 8 |
+| Any other row to what it heads, such as tabs to their content | `head` | 8 |
+| Block to block: sections, cards, tiles | `block` | 12 |
+| Group label to the card under it | `group-label` | 4 |
+| Control to control in a toolbar | `toolbar` | 8 |
+| Card padding, sides / top and bottom | `p-card` (`card-x`, `card-y`) | 16 / 12 |
+| Card heading to the first field | `card-head` | 8 |
+| Title to its description | `title` | 2 |
+| Tile padding, sides / top and bottom | `p-tile` (`tile-x`, `tile-y`) | 16 / 12 |
+| Tile heading to its content | `tile-head` | 6 |
+| Text to a dividing line | `line` | 6 |
+| Fact line to fact line | `fact` | 4 |
+| Field to field | `field` | 12 |
+| Label to its field | `label` | 4 |
+| Field to its help text | `help` | 4 |
+| Dialog padding, sides / top and bottom | `dialog-x`, `dialog-y` | 16 / 12 |
+| List row, above and below its text | `list-row` | 8 |
+| Comment author to the text | `comment-name` | 4 |
+| Comment to comment | `comment` | 12 |
+| Top bar height | `min-h-topbar` | 49 (55 allowed) |
+| Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
 
-The top bar and side menu values were set on 2026-12-24. The search
-field and the collapsed menu follow the same entry height, and the logo row is as tall as
-the top bar of the MSP app. The client portal keeps its own top bar.
+The top bar and side menu values were set on 2026-12-24. The MSP app and the client portal
+have the same top bar height, and the logo row is as tall as the bar beside it. The search
+field and the collapsed menu follow the entry height.
+
+**Page edge.** The shell gives it: `DefaultLayout` and `AlgaDeskMspShell` around every page of
+the main menu, `ClientPortalLayout` in the portal. A page adds no edge of its own. Pages that
+replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
+themselves, with `px-page-edge pt-page-top pb-page-edge`.
 
 **Side menus.** The MSP app and the client portal have the same side menu measures: entry
-height and padding, icon gap, section labels and dividers, logo row, footer, collapse
-button and loading rows. Both take them from `sideMenu` in
+height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
+row, footer, collapse button and loading rows. Both take them from `sideMenu` in
 `packages/ui/src/components/sideMenu.tsx`. Change a measure there, never in one menu.
 
 A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,

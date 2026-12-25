@@ -813,14 +813,19 @@ data on a screen. The rules and values are in
 
 | Card | Scope | Status |
 |---|---|---|
-| 1 | Named sizes and spacing steps, shared controls read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
+| 1 | Named sizes and spacing steps for the whole product, shared controls and both shells read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
 | 2–5 | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
 ### Chosen values
 
-- Spacing follows how closely two things belong together. In the compact set that is 4
-  inside a pair, 8 from a row to what it heads, 12 between fields and between blocks.
-- Compact controls are 32 px, comfortable ones 36 px. Touch screens get 40 px in both.
+- Spacing follows how closely two things belong together: 4 inside a pair, 8 from a row to
+  what it heads, 12 between fields and between blocks.
+- Controls are 32 px, on touch screens 40 px.
+- One set of sizes for the MSP app, the client portal and the public pages (operator,
+  2026-12-25). An earlier version had a second, roomier set and a list of pages that joined the
+  tighter one; both are gone.
+- When a screen's own size disagrees with the shared one, the shared one wins and the
+  screen's override is deleted.
 - Settings sections put the title and description at the left and the controls at the
   right.
 - The side menus of the MSP app and the client portal have identical paddings (operator,
@@ -829,20 +834,18 @@ data on a screen. The rules and values are in
   cannot override them. This card removed five such overrides: the error and loading cards
   in `ClientDashboard`, the error card in `ClientDevicesPage`, and the tile headers in
   `AccountingIntegrationsSetup` and `TelephonyIntegrationSettings`.
-- The compact set is scoped to the reworked pages. Applied everywhere, it would put
-  smaller controls into the old gaps and make those pages look emptier. The list is in
-  `packages/ui/src/lib/uiDensity.ts`.
 
 ### Visible mismatches left
 
 | What | Where |
 |---|---|
-| MSP pages outside the five keep their own gaps and the comfortable set | Every other `/msp` page |
-| About 360 buttons set their own height | Across the packages |
+| Pages outside the five have the shared controls, cards and page edge, but keep the gaps they set themselves. Pages that add their own `p-6` stand 36 px from the menu | Every other page of the MSP app, the client portal and the public pages, until its card |
+| Drawer padding is 24 px | `Drawer`: the screens inside are laid out for it |
+| About 340 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. The ones taller than 32 px beside a field are gone |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
 | About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
-| Fields fixed at 38 px with `h-[38px]` | `MspClientTickets`, `MspContactTickets`, client portal `TicketList`, `ClientContactsList`, `OverallInteractionsFeed`, `ContractReports`, `WorkflowEventList`, `SlaPolicyForm`, `TicketSelect` |
-| Raw `<button>` and `<input>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
+| Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
+| Loading placeholders of 36 to 40 px stand in for 32 px fields | `h-9` and `h-10` skeletons in the screens |
 | The heading stands above the content, not beside it | Cost rates tab: its tables need the width |
 | Old section layout | Price books and pricing policies tabs in billing settings |
 | Own control sizes | Extension iframes |

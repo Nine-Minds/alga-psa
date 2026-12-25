@@ -300,7 +300,6 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Root cause (wrong layer):** there was no shared name for a size or a gap. A screen could only
   write a number, and changing the density meant editing every screen.
 - **Where:** `packages/ui/src/lib/uiSizes.ts` (names), `server/src/app/globals.css` (values),
-  `packages/ui/src/lib/uiDensity.ts` (which page gets which set),
   `packages/ui/src/components/SettingsSection.tsx` (settings layout).
 - **Gate:** friction. Frequency is saturated and the rules are settled
   (`docs/ui/design_guidelines.md#sizes-and-spacing`).
@@ -313,7 +312,10 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     shared size therefore wins over a caller's number. Those joins stay as they are: moving them to
     `cn` would revive about 100 overrides that have no effect today.
   - Card and tile padding is one shorthand (`p-card`, `p-tile`), so a caller's `pt-0` still wins.
-- **Axis-2 (how to land):** **staged-migration.** Shared controls first, then screens. A page gets
-  the compact set in the change that reworks its gaps.
+  - One set of values. A second, roomier set for pages not reworked yet was built and removed: it
+    needed a list of pages, a prop on `Dialog` and an attribute on every shell part, and it kept
+    two looks alive.
+- **Axis-2 (how to land):** **staged-migration.** Shared controls and shells first, for every page
+  at once, then each page's own gaps.
 - **Status:** landed in card 1 of the UI tightening series with five screens. What is left is under
   "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
