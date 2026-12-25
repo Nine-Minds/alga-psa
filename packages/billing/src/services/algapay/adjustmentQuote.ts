@@ -1130,7 +1130,14 @@ export async function quoteAlgaPayAdjustment(
     if (![ids.invoiceId, ids.paymentId, ids.connectionId].every(id => uuid.test(id)) || !ids.allocationId?.trim()) {
       throw new AdjustmentQuoteError('ineligible_settlement', 'Choose a valid AlgaPay invoice, payment and allocation.');
     }
-    const quote = async (trx: Knex.Transaction) => calculateAdjustmentQuote(await loadQuoteState(trx, tenant, ids), request);
+    const canonicalIds: AdjustmentQuoteSourceIds = {
+      invoiceId: ids.invoiceId.toLowerCase(),
+      paymentId: ids.paymentId.toLowerCase(),
+      connectionId: ids.connectionId.toLowerCase(),
+      allocationId: ids.allocationId,
+    };
+    const quote = async (trx: Knex.Transaction) =>
+      calculateAdjustmentQuote(await loadQuoteState(trx, tenant, canonicalIds), request);
     if (connection.isTransaction) return await quote(connection as Knex.Transaction);
     return await connection.transaction(quote, { isolationLevel: 'repeatable read', readOnly: true });
   } catch (error) {

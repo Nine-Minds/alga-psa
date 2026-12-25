@@ -21,6 +21,12 @@ const date = new Date('2026-12-20T12:00:00Z');
 const currency = 'USD';
 type FixtureSettlement = AdjustmentQuoteSourceIds & { transactionId: string; remotePaymentId: string; refundId: string };
 
+function uuidWithLetter() {
+  let id = randomUUID();
+  while (!/[a-f]/.test(id)) id = randomUUID();
+  return id;
+}
+
 function success(result: AdjustmentQuoteResult) {
   expect(result.kind, JSON.stringify(result)).toBe('quoted');
   if (result.kind !== 'quoted') throw new Error('Expected a quote');
@@ -42,11 +48,11 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
   afterAll(async () => { await conn?.destroy(); });
 
   async function fixture(
-    paid: number | 'snapshot' | 'draft snapshot' = 50000, taxed = false, connectionId = randomUUID(), existingTenant?: string, delegation = randomUUID(),
+    paid: number | 'snapshot' | 'draft snapshot' = 50000, taxed = false, connectionId = uuidWithLetter(), existingTenant?: string, delegation = randomUUID(),
   ) {
     const tenant = existingTenant ?? await createTenant(trx, 'Adjustment quote fixture');
     const db = tenantDb(trx, tenant);
-    const invoiceId = randomUUID();
+    const invoiceId = uuidWithLetter();
     const clientId = await createClient(trx, tenant, `Adjustment quote client ${invoiceId}`);
     const [{ billing_profile_id: profile }] = await db.table('client_billing_profiles').insert({
       tenant, client_id: clientId, name: 'Original profile',
@@ -85,9 +91,9 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     });
 
     async function settle(amount: number, kind = 'payment', original?: FixtureSettlement): Promise<FixtureSettlement> {
-      const paymentId = randomUUID();
+      const paymentId = uuidWithLetter();
       const transactionId = randomUUID();
-      const allocationId = randomUUID();
+      const allocationId = uuidWithLetter();
       const remotePaymentId = original?.remotePaymentId ?? randomUUID();
       const refundId = randomUUID();
       await db.table('invoice_payments').insert({ tenant,
@@ -397,6 +403,33 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const f = await fixture();
     await f.db.table('invoices').where({ invoice_id: f.ids.invoiceId }).update(change);
     expect(await f.quote(request('refund', 1000, 1000, f.itemId))).toMatchObject({ code: 'ineligible_invoice' });
+  });
+
+  it.each([
+    { fields: ['invoiceId'] },
+    { fields: ['paymentId'] },
+    { fields: ['connectionId'] },
+    { fields: ['paymentId', 'connectionId'] },
+    { fields: ['invoiceId', 'paymentId', 'connectionId'] },
+  ] as const)('returns the identical quote and version for uppercase $fields', async ({ fields }) => {
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    const baseline = success(await f.quote(req));
+    const source = { ...f.ids };
+    for (const field of fields) source[field] = f.ids[field].toUpperCase();
+    expect(success(await f.quote(req, source))).toStrictEqual(baseline);
+  });
+
+  it('rejects different local UUIDs and a case change to the opaque allocation ID', async () => {
+    const f = await fixture();
+    const req = request('credit', 1000, 0, f.itemId);
+    success(await f.quote(req));
+    const unavailable = { kind: 'unavailable', code: 'ineligible_settlement' };
+    expect(await f.quote(req, { ...f.ids, paymentId: randomUUID() })).toMatchObject(unavailable);
+    expect(await f.quote(req, { ...f.ids, connectionId: randomUUID() })).toMatchObject(unavailable);
+    expect(await f.quote(req, { ...f.ids, allocationId: f.ids.allocationId.toUpperCase() })).toMatchObject(unavailable);
+    expect(await f.quote(req, { ...f.ids, invoiceId: randomUUID() }))
+      .toMatchObject({ kind: 'unavailable', code: 'ineligible_invoice' });
   });
 
   it('rejects pending ACH, foreign identifiers and unresolved corrections', async () => {
