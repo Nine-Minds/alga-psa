@@ -158,7 +158,7 @@ async function ticketCount() {
 }
 
 async function clearAlertsAndTickets() {
-  for (const name of ['comments', 'comment_threads', 'asset_associations', 'rmm_webhook_events', 'rmm_alerts', 'tickets']) {
+  for (const name of ['comments', 'comment_threads', 'asset_associations', 'rmm_webhook_events', 'rmm_alerts', 'ticket_audit_logs', 'tickets']) {
     await table(name).where({ tenant: tenantId }).del().catch(() => undefined);
   }
 }
