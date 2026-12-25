@@ -8,7 +8,7 @@ import {
   seedProjectTask,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
-} from '../helpers/projectTaskEventWorld';
+} from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 const session = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any, allowed: true }));
 const events = vi.hoisted(() => [] as RecordedTaskEvent[]);

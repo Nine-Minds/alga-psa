@@ -10,7 +10,7 @@ import {
   seedTaskTimeEntry,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
-} from '../helpers/projectTaskEventWorld';
+} from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 const events = vi.hoisted(() => [] as RecordedTaskEvent[]);
 const recorder = vi.hoisted(() => () => ({

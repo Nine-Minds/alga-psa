@@ -10,8 +10,8 @@ import {
   seedTaskTimeEntry,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
-} from '../../../../../server/src/test/helpers/projectTaskEventWorld';
-import { grantPermissions } from '../../../../../server/src/test/integration/stopwatch/stopwatchTestSeed';
+  grantPermissions,
+} from '../../../../lib/projects/__tests__/projectTaskEventWorld';
 
 const state = vi.hoisted(() => ({
   db: null as Knex | null, tenantId: '', actorUserId: '', failAudit: false,

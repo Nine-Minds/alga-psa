@@ -11,7 +11,7 @@ import {
   seedProjectTask,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
-} from '../helpers/projectTaskEventWorld';
+} from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 import { grantPermissions } from './stopwatch/stopwatchTestSeed';
 
 const session = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any }));

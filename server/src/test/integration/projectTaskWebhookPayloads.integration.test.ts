@@ -7,7 +7,7 @@ import {
   seedProjectTask,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
-} from '../helpers/projectTaskEventWorld';
+} from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 const events = vi.hoisted(() => [] as RecordedTaskEvent[]);
 vi.mock('@alga-psa/event-bus/publishers', () => ({

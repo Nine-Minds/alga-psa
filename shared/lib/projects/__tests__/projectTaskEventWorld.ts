@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { tenantDb } from '@alga-psa/db';
 
 /** A tenant with one project, two phases, three task statuses and a few people, for the project task event suites. */
 export interface ProjectTaskEventWorld {
@@ -95,4 +96,49 @@ export async function seedTaskTimeEntry(db: Knex, world: ProjectTaskEventWorld, 
     start_time: start, end_time: new Date(start.getTime() + 30 * 60_000), work_date: '2026-12-01', work_timezone: 'UTC',
     billable_duration: 30, approval_status: 'DRAFT', created_at: start, updated_at: start,
   });
+}
+
+export async function grantPermissions(
+  connection: Knex,
+  tenant: string,
+  userId: string,
+  perms: Array<{ resource: string; action: string }>,
+) {
+  const scopedDb = tenantDb(connection, tenant);
+  const roleId = uuidv4();
+  await scopedDb.table('roles').insert({
+    tenant,
+    role_id: roleId,
+    role_name: `Test role ${uuidv4().slice(0, 8)}`,
+    description: 'Test role for integration tests',
+    msp: true,
+    client: false,
+    created_at: connection.fn.now(),
+    updated_at: connection.fn.now(),
+  });
+  for (const perm of perms) {
+    const existing = await scopedDb.table('permissions')
+      .where({ resource: perm.resource, action: perm.action })
+      .first('permission_id');
+    const permissionId = existing?.permission_id ?? uuidv4();
+    if (!existing) {
+      await scopedDb.table('permissions').insert({
+        tenant,
+        permission_id: permissionId,
+        resource: perm.resource,
+        action: perm.action,
+        msp: true,
+        client: false,
+        created_at: connection.fn.now(),
+      });
+    }
+    await scopedDb.table('role_permissions')
+      .insert({ tenant, role_id: roleId, permission_id: permissionId, created_at: connection.fn.now() })
+      .onConflict(['tenant', 'role_id', 'permission_id'])
+      .ignore();
+  }
+  await scopedDb.table('user_roles')
+    .insert({ tenant, user_id: userId, role_id: roleId, created_at: connection.fn.now() })
+    .onConflict(['tenant', 'user_id', 'role_id'])
+    .ignore();
 }
