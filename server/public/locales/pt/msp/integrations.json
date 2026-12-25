@@ -173,6 +173,189 @@
           "taxCodes": "Códigos fiscais",
           "paymentTerms": "Condições de pagamento",
           "discounts": "Descontos"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Adicionar mapeamento de cliente",
+            "externalColumn": "Cliente do QuickBooks",
+            "addTitle": "Adicionar mapeamento de cliente do QuickBooks",
+            "editTitle": "Editar mapeamento de cliente do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de cliente"
+          },
+          "itemsServices": {
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de item do QuickBooks",
+            "editTitle": "Editar mapeamento de item do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "discounts": {
+            "description": "Escolha o item do QuickBooks em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de desconto do QuickBooks",
+            "editTitle": "Editar mapeamento de desconto do QuickBooks",
+            "externalField": "Nome do item do QuickBooks",
+            "helpText": "Informe o nome do item do QuickBooks a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          },
+          "taxCodes": {
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Código fiscal do QuickBooks",
+            "addTitle": "Adicionar mapeamento de código fiscal do QuickBooks",
+            "editTitle": "Editar mapeamento de código fiscal do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "paymentTerms": {
+            "addButton": "Adicionar mapeamento de condição de pagamento",
+            "externalColumn": "Condição de pagamento do QuickBooks",
+            "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks",
+            "editTitle": "Editar mapeamento de condição de pagamento do QuickBooks",
+            "deleteTitle": "Excluir mapeamento de condição de pagamento"
+          }
+        },
+        "alga": {
+          "client": "Cliente do Alga",
+          "service": "Serviço do Alga",
+          "discount": "Desconto do Alga",
+          "taxRegion": "Região fiscal do Alga",
+          "paymentTerm": "Condição de pagamento do Alga",
+          "automaticDiscounts": "Descontos automáticos de contrato",
+          "product": "[Produto] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Mapeie os clientes do Alga para os nomes de contatos do Xero. O nome do contato aparece na coluna \"ContactName\" da exportação CSV.",
+            "addButton": "Adicionar mapeamento de cliente",
+            "externalColumn": "Contato do Xero",
+            "addTitle": "Adicionar mapeamento de contato do Xero",
+            "editTitle": "Editar mapeamento de contato do Xero",
+            "externalField": "Nome do contato do Xero",
+            "helpText": "Informe o nome exato do contato como aparece no Xero.",
+            "deleteTitle": "Excluir mapeamento de cliente"
+          },
+          "itemsServices": {
+            "description": "Mapeie os serviços do Alga para os códigos de itens de estoque do Xero. O código do item aparece na coluna \"InventoryItemCode\" da exportação CSV.",
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do Xero",
+            "addTitle": "Adicionar mapeamento de item do Xero",
+            "editTitle": "Editar mapeamento de item do Xero",
+            "externalField": "Código do item do Xero",
+            "helpText": "Informe o código do item do Xero (encontrado em Produtos e serviços).",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "discounts": {
+            "description": "Escolha o código do item do Xero em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do Xero",
+            "addTitle": "Adicionar mapeamento de desconto do Xero",
+            "editTitle": "Editar mapeamento de desconto do Xero",
+            "externalField": "Código do item do Xero",
+            "helpText": "Informe o código do item do Xero a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto do Xero. O tipo de imposto aparece na coluna \"TaxType\" da exportação CSV. Encontre os tipos de imposto no Xero em Configurações → Alíquotas de impostos.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Tipo de imposto do Xero",
+            "addTitle": "Adicionar mapeamento de tipo de imposto do Xero",
+            "editTitle": "Editar mapeamento de tipo de imposto do Xero",
+            "helpText": "Informe o código do tipo de imposto do Xero (por exemplo, OUTPUT2, ZERORATEDINPUT, TAX001). Encontre esses códigos em Configurações → Alíquotas de impostos no Xero.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Mapeie os serviços do Alga para os itens do QuickBooks. Os itens são carregados em tempo real da empresa conectada no QuickBooks.",
+            "addButton": "Adicionar mapeamento de item",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de item do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de item do QuickBooks em tempo real",
+            "helpText": "Escolha o item do QuickBooks a ser usado na exportação deste serviço.",
+            "deleteTitle": "Excluir mapeamento de item"
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os códigos fiscais da empresa conectada no QuickBooks.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Código fiscal do QuickBooks",
+            "addTitle": "Adicionar mapeamento fiscal do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento fiscal do QuickBooks em tempo real",
+            "helpText": "Selecione o código fiscal do QuickBooks a ser exportado para esta região fiscal do Alga.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "paymentTerms": {
+            "description": "Mapeie as condições de pagamento do Alga para as condições de pagamento da empresa conectada no QuickBooks.",
+            "addButton": "Adicionar mapeamento de condição de pagamento",
+            "externalColumn": "Condição de pagamento do QuickBooks",
+            "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de condição de pagamento do QuickBooks em tempo real",
+            "helpText": "Selecione a condição de pagamento do QuickBooks que corresponde a esta condição de pagamento do Alga.",
+            "deleteTitle": "Excluir mapeamento de condição de pagamento"
+          },
+          "discounts": {
+            "description": "Escolha o item do QuickBooks em que os descontos automáticos de contrato serão lançados. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item próprio.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Item do QuickBooks",
+            "addTitle": "Adicionar mapeamento de desconto do QuickBooks em tempo real",
+            "editTitle": "Editar mapeamento de desconto do QuickBooks em tempo real",
+            "helpText": "Selecione o item do QuickBooks a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Mapeie cada serviço do Alga para um destino no Xero. \"Item do Xero\" envia o código do item (ItemCode) do seu catálogo de Produtos e serviços. \"Conta de receita do Xero\" é para organizações que emitem faturas sem itens: as linhas são enviadas apenas com o código da conta (AccountCode). Códigos de item e códigos de conta são conceitos distintos no Xero — um valor como 200 pode existir em ambos os catálogos, por isso escolha o tipo de destino explicitamente. As categorias de rastreamento podem ser referenciadas no JSON de metadados como `tracking`.",
+            "addButton": "Adicionar mapeamento de serviço",
+            "externalColumn": "Destino no Xero",
+            "addTitle": "Adicionar mapeamento de serviço do Xero em tempo real",
+            "editTitle": "Editar mapeamento de serviço do Xero em tempo real",
+            "externalField": "Item ou conta do Xero",
+            "helpText": "Código de item e código de conta são conceitos distintos no Xero: um item vem de Produtos e serviços, enquanto uma conta de receita vem do plano de contas. Escolha primeiro o tipo de destino e depois selecione o registro. O JSON opcional de metadados pode incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; os mapeamentos de itens também podem definir {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Excluir mapeamento de serviço",
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada no Xero. Escolha um item válido do Xero ou altere explicitamente o destino para uma conta de receita do Xero — a conversão não será automática."
+          },
+          "discounts": {
+            "description": "Escolha onde os descontos automáticos de contrato serão lançados no Xero. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item ou de uma conta de receita própria no Xero.",
+            "addButton": "Adicionar mapeamento de desconto",
+            "externalColumn": "Destino no Xero",
+            "addTitle": "Adicionar mapeamento de desconto do Xero em tempo real",
+            "editTitle": "Editar mapeamento de desconto do Xero em tempo real",
+            "helpText": "Escolha o item ou a conta de receita do Xero a ser usado na exportação das linhas de desconto.",
+            "deleteTitle": "Excluir mapeamento de desconto",
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada no Xero. Escolha um item ou uma conta de receita válida do Xero."
+          },
+          "taxCodes": {
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto da organização padrão conectada no Xero.",
+            "addButton": "Adicionar mapeamento de código fiscal",
+            "externalColumn": "Tipo de imposto do Xero",
+            "addTitle": "Adicionar mapeamento fiscal do Xero em tempo real",
+            "editTitle": "Editar mapeamento fiscal do Xero em tempo real",
+            "helpText": "Selecione o tipo de imposto do Xero a ser exportado para esta região fiscal do Alga.",
+            "deleteTitle": "Excluir mapeamento de código fiscal"
+          },
+          "target": {
+            "label": "Mapear para",
+            "item": "Item do Xero",
+            "account": "Conta de receita do Xero",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Conta de receita · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Excluir mapeamento de {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Excluir mapeamento de {{algaName}}?",
+          "externalOnly": "Excluir mapeamento ↔ {{externalName}}?",
+          "unnamed": "Excluir mapeamento?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Excluir mapeamento de {{algaName}} ↔ {{externalName}}? Esta ação não pode ser desfeita.",
+          "algaOnly": "Excluir mapeamento de {{algaName}}? Esta ação não pode ser desfeita.",
+          "externalOnly": "Excluir mapeamento ↔ {{externalName}}? Esta ação não pode ser desfeita.",
+          "unnamed": "Excluir mapeamento? Esta ação não pode ser desfeita."
+        },
+        "deleteDiscountMessage": {
+          "named": "Excluir o mapeamento de desconto ↔ {{externalName}}? As faturas com descontos automáticos não serão exportadas até que um novo mapeamento seja adicionado.",
+          "unnamed": "Excluir o mapeamento de desconto? As faturas com descontos automáticos não serão exportadas até que um novo mapeamento seja adicionado."
         }
       },
       "adjustmentMappings": {

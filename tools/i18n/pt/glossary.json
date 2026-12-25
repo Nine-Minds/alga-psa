@@ -2777,7 +2777,8 @@
       "ACME Corp",
       "LAN/WAN",
       "tenant:",
-      "logs"
+      "logs",
+      "Item · {{name}}"
     ],
     "caseInsensitive": [
       "api",
