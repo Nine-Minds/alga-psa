@@ -15,9 +15,11 @@ import {
   confirmSingleMatches, decideRecord, getOpportunityConflict, listRecords, resolveOpportunityConflict, settingsChoices, validateSettings,
 } from '@alga-psa/ee-salesbuildr/lib/admin';
 import {
-  claimInbound, hasInbound, hasNewHints, hasWaitingOrder, ignoreInbound, listOrders, orderSummary, retryInbound, saveInboundHint, saveInboundSnapshot, updateInbound,
+  MAX_INBOUND_ATTEMPTS, claimInbound, hasInbound, hasNewHints, hasWaitingOrder, ignoreInbound, listOrders, orderOrigins, orderSummary, retryInbound,
+  retryStuckOpportunities, saveInboundHint, saveInboundSnapshot, stuckOpportunities, updateInbound,
 } from '@alga-psa/ee-salesbuildr/lib/inbound';
 import { countLinks, getLinks, insertLinks, lockLink } from '@alga-psa/ee-salesbuildr/lib/links';
+import { mayExistAlready } from '@alga-psa/ee-salesbuildr/lib/opportunityNamesakes';
 import {
   activateSalesbuildr, claimSalesbuildrRun, completeSalesbuildrSetup, deactivateSalesbuildr, finishSalesbuildrRun, getSalesbuildrIntegration,
   heartbeatSalesbuildrRun, listSalesbuildrScheduleStates, recordSalesbuildrWebhook, recordSalesbuildrWebhookRefused, releaseSalesbuildrRun, saveSalesbuildrConnection,
@@ -114,7 +116,7 @@ beforeAll(async () => {
       target_entity_id uuid, PRIMARY KEY (tenant, migration_record_outcome_id));
     CREATE TABLE opportunities (tenant uuid, opportunity_id uuid, opportunity_number text, client_id uuid, contact_id uuid, title text, expected_close_date date,
       status text DEFAULT 'open', stage text DEFAULT 'identified', mrr_cents bigint DEFAULT 0, nrr_cents bigint DEFAULT 0, hardware_cents bigint DEFAULT 0,
-      currency_code text DEFAULT 'USD', values_locked_by_quote boolean DEFAULT false, PRIMARY KEY (tenant, opportunity_id));
+      currency_code text DEFAULT 'USD', values_locked_by_quote boolean DEFAULT false, updated_at timestamptz DEFAULT now(), PRIMARY KEY (tenant, opportunity_id));
     CREATE TABLE boards (tenant uuid, board_id uuid, board_name text, is_inactive boolean, PRIMARY KEY (tenant, board_id));
     CREATE TABLE service_types (tenant uuid, id uuid, name text, is_active boolean DEFAULT true, PRIMARY KEY (tenant, id));
     CREATE TABLE default_billing_settings (tenant uuid PRIMARY KEY, default_currency_code text);
@@ -252,6 +254,22 @@ async function comingBack(clientId: string): Promise<void> {
   await db.transaction((trx) => resolveOpportunityConflict(trx, scope, { linkId: link.id, choices: { value: 'alga' }, seen: { value: value.seen } }, settings.opportunities.stageMap, userId));
   expect(await run()).toMatchObject({ status: 'completed', results: { opportunity: { conflicts: 0 } } });
   expect(remote.monthlyRevenue).toBe(20);
+
+  // A deal that AlgaPSA has closed is offered as the match, not created again.
+  const lostId = randomUUID();
+  await db('opportunities').insert({ tenant, opportunity_id: lostId, opportunity_number: 'OPP-2', client_id: clientId, title: 'Caucus race', status: 'lost' });
+  const again = core.seed('opportunity', { name: 'Caucus race', companyId: company }).id;
+  expect(await run()).toMatchObject({ status: 'completed' });
+  expect((await getLinks(db, scope, 'opportunity', [lostId])).get(lostId)).toMatchObject({ status: 'proposed', metadata: { candidates: [{ id: again }] } });
+  const newcomer = { externalId: again, clientId, name: 'Caucus race' };
+  expect(await db.transaction((trx) => mayExistAlready(trx, scope, newcomer))).toBe(true);
+  expect(await db.transaction((trx) => mayExistAlready(trx, scope, { ...newcomer, externalId: 'opp-other', name: 'Lobster quadrille' }))).toBe(false);
+
+  // One the web app gave up on is named on the screen and read again on request.
+  await updateInbound(db, scope, 'opportunity', again, { status: 'failed', attempts: MAX_INBOUND_ATTEMPTS });
+  expect(await stuckOpportunities(db, scope)).toEqual({ total: 1, names: ['Caucus race'] });
+  expect(await retryStuckOpportunities(db, scope)).toBe(1);
+  expect(await orderOrigins(db, scope)).toContainEqual({ externalId: polled.id, quoteId: null, companyId: company });
 
   // One Salesbuildr record is linked once, whoever asks.
   const born = core.seed('opportunity', { name: 'Croquet', companyId: company }).id;
