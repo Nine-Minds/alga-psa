@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -31,23 +32,20 @@ interface PilotSyncControlProps {
   onFieldSyncSaved?: () => void | Promise<void>;
 }
 
-function mappingLabel(mapping: EntraConfirmedMapping): string {
-  return (
-    mapping.clientName
-    || mapping.displayName
-    || mapping.primaryDomain
-    || mapping.entraTenantId
-  );
+function mappingSelectionKey(mapping: EntraConfirmedMapping): string {
+  return mapping.mappingId || `${mapping.managedTenantId}::${mapping.clientId}`;
+}
+
+function mappingLabel(mapping: EntraConfirmedMapping, unnamedFallback: string): string {
+  return mapping.clientName || mapping.displayName || mapping.primaryDomain || unnamedFallback;
 }
 
 /**
- * Preview one client, sync that one client, and only then offer the rest.
+ * Preview one client (or shared directory grouped by client), sync that one
+ * client, and only then offer the rest.
  *
- * The first real sync is the moment an MSP finds out whether the mapping was
- * right, and doing it across every client at once makes a mistake expensive and
- * slow to undo. The buttons sit under the preview because the preview is the
- * thing that earns the click; "Sync the remaining N" stays disabled until the
- * pilot client's run has actually completed — not merely been started.
+ * Supports multiple sibling client mappings sharing a single managed directory
+ * without select-value collisions while keeping single-client behavior intact.
  */
 export function PilotSyncControl({
   onPilotStarted,
@@ -59,13 +57,15 @@ export function PilotSyncControl({
   const { t } = useTranslation('msp/integrations');
   const [mappings, setMappings] = React.useState<EntraConfirmedMapping[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [selectedManagedTenantId, setSelectedManagedTenantId] = React.useState<string>('');
+  const [selectedMappingKey, setSelectedMappingKey] = React.useState<string>('');
   const [preflight, setPreflight] = React.useState<EntraPreflightResponse | null>(null);
   const [preflightBusy, setPreflightBusy] = React.useState(false);
   const [pilotBusy, setPilotBusy] = React.useState(false);
   const [remainingBusy, setRemainingBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+
+  const unnamedClientFallback = t('integrations.entra.pilot.unnamedClient');
 
   const loadMappings = React.useCallback(async () => {
     setLoading(true);
@@ -77,7 +77,12 @@ export function PilotSyncControl({
       }
       const rows = result.data?.mappings || [];
       setMappings(rows);
-      setSelectedManagedTenantId((current) => current || rows[0]?.managedTenantId || '');
+      setSelectedMappingKey((current) => {
+        if (current && rows.some((row) => mappingSelectionKey(row) === current)) {
+          return current;
+        }
+        return rows[0] ? mappingSelectionKey(rows[0]) : '';
+      });
     } finally {
       setLoading(false);
     }
@@ -87,7 +92,19 @@ export function PilotSyncControl({
     void loadMappings();
   }, [loadMappings]);
 
-  const selected = mappings.find((row) => row.managedTenantId === selectedManagedTenantId) || null;
+  const siblingCountByManagedTenant = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of mappings) {
+      counts.set(row.managedTenantId, (counts.get(row.managedTenantId) ?? 0) + 1);
+    }
+    return counts;
+  }, [mappings]);
+
+  const selected =
+    mappings.find((row) => mappingSelectionKey(row) === selectedMappingKey) || null;
+  const selectedIsSharedDirectory = Boolean(
+    selected && (siblingCountByManagedTenant.get(selected.managedTenantId) ?? 0) > 1
+  );
 
   // "Completed" means a real run finished for that client — a started run is a
   // promise, not evidence.
@@ -100,8 +117,10 @@ export function PilotSyncControl({
     setError(null);
     setMessage(null);
     try {
+      const isShared = (siblingCountByManagedTenant.get(selected.managedTenantId) ?? 0) > 1;
       const result = await runEntraPreflight({
         managedTenantId: selected.managedTenantId,
+        ...(isShared && selected.clientId ? { clientId: selected.clientId } : {}),
         ...(fieldSyncConfig ? { fieldSyncConfig } : {}),
       });
       if ('error' in result) {
@@ -112,7 +131,7 @@ export function PilotSyncControl({
     } finally {
       setPreflightBusy(false);
     }
-  }, [fieldSyncConfig, selected, t]);
+  }, [fieldSyncConfig, selected, siblingCountByManagedTenant, t]);
 
   const handlePilotSync = React.useCallback(async () => {
     if (!selected) return;
@@ -124,6 +143,7 @@ export function PilotSyncControl({
         scope: 'single-client',
         clientId: selected.clientId,
         managedTenantId: selected.managedTenantId,
+        ...(selected.mappingId ? { mappingId: selected.mappingId } : {}),
       });
       if ('error' in result) {
         setError(result.error || t('integrations.entra.pilot.errors.syncFailed'));
@@ -133,13 +153,17 @@ export function PilotSyncControl({
         setError(t('integrations.entra.console.errors.syncNotStarted'));
         return;
       }
-      setMessage(t('integrations.entra.pilot.started', { client: mappingLabel(selected) }));
+      setMessage(
+        t('integrations.entra.pilot.started', {
+          client: mappingLabel(selected, unnamedClientFallback),
+        })
+      );
       await onPilotStarted?.();
       await loadMappings();
     } finally {
       setPilotBusy(false);
     }
-  }, [loadMappings, onPilotStarted, selected, t]);
+  }, [loadMappings, onPilotStarted, selected, t, unnamedClientFallback]);
 
   const handleSyncRemaining = React.useCallback(async () => {
     setRemainingBusy(true);
@@ -155,9 +179,11 @@ export function PilotSyncControl({
         setError(t('integrations.entra.console.errors.syncNotStarted'));
         return;
       }
-      setMessage(t('integrations.entra.pilot.remainingStarted', {
-        count: remainingCount || approvedMappingCount,
-      }));
+      setMessage(
+        t('integrations.entra.pilot.remainingStarted', {
+          count: remainingCount || approvedMappingCount,
+        })
+      );
       await onPilotStarted?.();
       await loadMappings();
     } finally {
@@ -166,9 +192,7 @@ export function PilotSyncControl({
   }, [approvedMappingCount, loadMappings, onPilotStarted, remainingCount, t]);
 
   if (loading) {
-    return (
-      <div className="h-16 animate-pulse rounded-md bg-muted" id="entra-pilot-loading" />
-    );
+    return <div className="h-16 animate-pulse rounded-md bg-muted" id="entra-pilot-loading" />;
   }
 
   if (mappings.length === 0) {
@@ -189,10 +213,14 @@ export function PilotSyncControl({
               : t('integrations.entra.pilot.actions.createAndSync')}
           </Button>
           {message ? (
-            <p className="text-sm text-muted-foreground" id="entra-pilot-message">{message}</p>
+            <p className="text-sm text-muted-foreground" id="entra-pilot-message">
+              {message}
+            </p>
           ) : null}
           {error ? (
-            <p className="text-sm text-destructive" id="entra-pilot-error">{error}</p>
+            <p className="text-sm text-destructive" id="entra-pilot-error">
+              {error}
+            </p>
           ) : null}
         </div>
       );
@@ -205,42 +233,68 @@ export function PilotSyncControl({
   }
 
   const busy = preflightBusy || pilotBusy || remainingBusy;
-  const selectedLabel = selected ? mappingLabel(selected) : '';
+  const selectedLabel = selected ? mappingLabel(selected, unnamedClientFallback) : '';
 
   return (
     <div className="space-y-4" id="entra-pilot-control">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[16rem] flex-1">
-          <CustomSelect
-            id="entra-pilot-client"
-            label={t('integrations.entra.pilot.clientLabel')}
-            value={selectedManagedTenantId}
-            onValueChange={(value) => {
-              setSelectedManagedTenantId(value);
-              setPreflight(null);
-            }}
-            options={mappings.map((mapping) => ({
-              value: mapping.managedTenantId,
-              label: mappingLabel(mapping),
-            }))}
-            disabled={busy}
-          />
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[16rem] flex-1">
+            <CustomSelect
+              id="entra-pilot-client"
+              label={t('integrations.entra.pilot.clientLabel')}
+              value={selectedMappingKey}
+              onValueChange={(value) => {
+                setSelectedMappingKey(value);
+                setPreflight(null);
+              }}
+              options={mappings.map((mapping) => ({
+                value: mappingSelectionKey(mapping),
+                label: mappingLabel(mapping, unnamedClientFallback),
+              }))}
+              disabled={busy}
+            />
+          </div>
+          <Button
+            id="entra-pilot-preflight"
+            type="button"
+            variant="outline"
+            onClick={() => void handlePreflight()}
+            disabled={busy || !selected}
+          >
+            {preflightBusy
+              ? t('integrations.entra.pilot.actions.previewing')
+              : t('integrations.entra.pilot.actions.preview')}
+          </Button>
         </div>
-        <Button
-          id="entra-pilot-preflight"
-          type="button"
-          variant="outline"
-          onClick={() => void handlePreflight()}
-          disabled={busy || !selected}
-        >
-          {preflightBusy
-            ? t('integrations.entra.pilot.actions.previewing')
-            : t('integrations.entra.pilot.actions.preview')}
-        </Button>
+
+        {selected && (selected.primaryDomain || selected.displayName || selectedIsSharedDirectory) ? (
+          <div
+            className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+            id="entra-pilot-selected-context"
+          >
+            {selected.primaryDomain || selected.displayName ? (
+              <span>
+                {[selected.displayName, selected.primaryDomain].filter(Boolean).join(' · ')}
+              </span>
+            ) : null}
+            {selectedIsSharedDirectory ? (
+              <Badge variant="default-muted" size="sm">
+                {t('integrations.entra.pilot.sharedDirectoryContext', {
+                  count: siblingCountByManagedTenant.get(selected.managedTenantId) ?? 0,
+                })}
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {preflight ? (
-        <ContactPreflightReport report={preflight} />
+        <ContactPreflightReport
+          report={preflight}
+          onRecheck={() => void handlePreflight()}
+          rechecking={preflightBusy}
+        />
       ) : (
         <p className="text-sm text-muted-foreground" id="entra-pilot-preview-prompt">
           {t('integrations.entra.pilot.previewPrompt')}

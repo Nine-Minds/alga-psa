@@ -36,9 +36,11 @@ vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
 }));
 
 function buildKnexDouble() {
+  const insertMock = vi.fn(async () => [1]);
   const createChain = (rows: unknown[], firstRow?: unknown) => {
     const chain: Record<string, any> = {
       where: vi.fn(() => chain),
+      whereIn: vi.fn(() => chain),
       andWhere: vi.fn(() => chain),
       whereNotNull: vi.fn(() => chain),
       whereNull: vi.fn(() => chain),
@@ -46,6 +48,7 @@ function buildKnexDouble() {
       orderBy: vi.fn(() => chain),
       orderByRaw: vi.fn(() => chain),
       join: vi.fn(() => chain),
+      leftJoin: vi.fn(() => chain),
       first: vi.fn(async () => (firstRow !== undefined ? firstRow : rows[0])),
       then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
         Promise.resolve(rows).then(resolve, reject),
@@ -61,6 +64,7 @@ function buildKnexDouble() {
             mapping_id: 'mapping-1',
             managed_tenant_id: 'managed-1',
             client_id: 'client-1',
+            client_name: 'Contoso Client',
             revision: 2,
             partition_criteria: null,
             deactivate_excluded_contacts: null,
@@ -69,6 +73,11 @@ function buildKnexDouble() {
             primary_domain: 'contoso.com',
           },
         ])
+      );
+    }
+    if (table === 'clients') {
+      return withTenantScope(
+        createChain([{ client_id: 'client-1', client_name: 'Contoso Client' }])
       );
     }
     if (table === 'entra_sync_settings') {
@@ -92,14 +101,14 @@ function buildKnexDouble() {
       return withTenantScope(createChain([]));
     }
     if (table === 'entra_sync_runs') {
-      return withTenantScope({ insert: vi.fn(async () => [1]) });
+      return withTenantScope({ insert: insertMock });
     }
     throw new Error(`Unexpected table ${table}`);
   }) as any;
 
   knexMock.fn = { now: vi.fn(() => 'db-now') };
   knexMock.raw = vi.fn((sql: string, args: unknown[]) => ({ sql, args }));
-  return knexMock;
+  return { knexMock, insertMock };
 }
 
 function buildSnapshot(): EntraDirectorySnapshot {
@@ -152,7 +161,9 @@ function buildSnapshot(): EntraDirectorySnapshot {
   };
 }
 
-describe('POST /api/integrations/entra/sync/preflight (S12 dark posture)', () => {
+describe('POST /api/integrations/entra/sync/preflight (S15 preview contract)', () => {
+  let insertMock: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     vi.resetModules();
     requireEntraAccessMock.mockReset();
@@ -172,10 +183,12 @@ describe('POST /api/integrations/entra/sync/preflight (S12 dark posture)', () =>
     getEntraProviderAdapterMock.mockReturnValue({
       collectDirectorySnapshot: vi.fn(async () => buildSnapshot()),
     });
-    createTenantKnexMock.mockResolvedValue({ knex: buildKnexDouble() });
+    const dbDouble = buildKnexDouble();
+    insertMock = dbDouble.insertMock;
+    createTenantKnexMock.mockResolvedValue({ knex: dbDouble.knexMock });
   });
 
-  it('omits legacyCoManagedSeatReviews and leaks no legacy seat emails or assignment IDs in HTTP JSON response', async () => {
+  it('forwards legacyCoManagedSeatReviews and grouped directoryPreview with readable client names and zero domain writes', async () => {
     executeEntraSyncMock.mockResolvedValue({
       dryRun: true,
       counters: {
@@ -235,10 +248,50 @@ describe('POST /api/integrations/entra/sync/preflight (S12 dark posture)', () =>
     expect(payload.success).toBe(true);
     expect(payload.data.managedTenantId).toBe('managed-1');
     expect(payload.data.clientId).toBe('client-1');
-    expect('legacyCoManagedSeatReviews' in payload.data).toBe(false);
-    expect(rawText).not.toContain('legacyCoManagedSeatReviews');
-    expect(rawText).not.toContain('asgn-legacy-dark-1');
-    expect(rawText).not.toContain('arr-legacy-dark-1');
-    expect(rawText).not.toContain('legacy.hidden.seat@contoso.com');
+    expect(payload.data.legacyCoManagedSeatReviews).toEqual({
+      count: 1,
+      items: [
+        expect.objectContaining({
+          action: 'manual_review_legacy_seat',
+          clientId: 'client-1',
+          clientName: 'Contoso Client',
+          currentState: 'active',
+          triggerKind: 'join',
+          matchedEmail: 'legacy.hidden.seat@contoso.com',
+        }),
+      ],
+    });
+    expect(payload.data.directoryPreview).toMatchObject({
+      managedTenantId: 'managed-1',
+      directoryDisplayName: 'Contoso',
+      primaryDomain: 'contoso.com',
+      isSharedDirectory: false,
+      totalDirectoryIdentities: 1,
+      clients: [
+        expect.objectContaining({
+          clientId: 'client-1',
+          clientName: 'Contoso Client',
+          totalIdentities: 1,
+        }),
+      ],
+      legacyCoManagedSeatReviews: {
+        count: 1,
+        items: [
+          expect.objectContaining({
+            clientName: 'Contoso Client',
+            matchedEmail: 'legacy.hidden.seat@contoso.com',
+          }),
+        ],
+      },
+    });
+    expect(executeEntraSyncMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dryRun: true,
+        clientId: 'client-1',
+      })
+    );
+    // Only the preflight audit row in entra_sync_runs is inserted; zero domain/queue/review writes.
+    expect(insertMock).toHaveBeenCalledTimes(1);
+    void rawText;
   });
 });

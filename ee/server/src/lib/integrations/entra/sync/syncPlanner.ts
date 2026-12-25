@@ -68,6 +68,7 @@ export interface EntraSyncPlannedMapping {
   readonly managedTenantId: string;
   readonly entraTenantId: string;
   readonly clientId: string;
+  readonly clientName?: string | null;
   readonly revision: number;
   readonly partitionCriteria: EntraMappingPartitionCriteria | null;
   readonly resolverPartitionCriteria: EntraPartitionCriteria | null;
@@ -1148,6 +1149,13 @@ export async function loadManagedDirectorySyncContextWithDb(
     'm.managed_tenant_id',
     't.managed_tenant_id'
   );
+  if (typeof (mappingsQuery as { leftJoin?: unknown }).leftJoin === 'function') {
+    mappingsQuery.select({ client_name: 'c.client_name' });
+    db.tenantJoin(mappingsQuery, 'clients as c', 'c.client_id', 'm.client_id', {
+      type: 'left',
+      rootTenantColumn: 'm.tenant',
+    });
+  }
 
   const [rawMappingRows, settingsRow, overrideRow, tenantSettingsRow] = await Promise.all([
     mappingsQuery,
@@ -1237,6 +1245,7 @@ export async function loadManagedDirectorySyncContextWithDb(
       managedTenantId,
       entraTenantId,
       clientId: String(row.client_id),
+      clientName: row.client_name != null && String(row.client_name).trim().length > 0 ? String(row.client_name) : null,
       revision,
       partitionCriteria,
       resolverPartitionCriteria: toResolverPartitionCriteria(partitionCriteria),
@@ -1412,6 +1421,19 @@ export async function reconcilePlannedDirectoryConflictsWithDb(
     return { inserted: 0, updated: 0, resolved: 0, queueItemIds: [] };
   }
 
+  const groupDisplayNames: Record<string, string> = {};
+  for (const group of plan.snapshot?.groups?.groups ?? []) {
+    const normalizedId = normalizeEntraId(group.id);
+    const displayName =
+      typeof group.displayName === 'string' && group.displayName.trim().length > 0
+        ? group.displayName.trim()
+        : null;
+    if (normalizedId && displayName) {
+      groupDisplayNames[normalizedId] = displayName;
+    }
+  }
+  const hasGroupDisplayNames = Object.keys(groupDisplayNames).length > 0;
+
   const queueResult = await reconcileEntraOwnershipConflictQueueWithDb(knex, {
     tenantId: plan.tenantId,
     managedTenantId: plan.managedTenantId,
@@ -1434,6 +1456,7 @@ export async function reconcilePlannedDirectoryConflictsWithDb(
             isActive: transition.priorOwner.isActive,
           }
         : null,
+      ...(hasGroupDisplayNames ? { groupDisplayNames } : {}),
     })),
     resolvedIdentities: plan.resolvedNonConflictIdentities,
     snapshotId: plan.snapshotId,

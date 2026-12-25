@@ -787,7 +787,9 @@
         "pendingCreate": "I nuovi clienti approvati ({{count}}) verranno creati da questa sincronizzazione esplicita. Le sincronizzazioni pianificate non possono crearli.",
         "previewPrompt": "Visualizza in anteprima le modifiche per questo cliente prima di scrivere qualsiasi cosa.",
         "remainingStarted": "Sincronizzazione avviata per i restanti {{count}} client.",
-        "started": "Sincronizzazione avviata per {{client}}."
+        "started": "Sincronizzazione avviata per {{client}}.",
+        "unnamedClient": "Cliente mappato",
+        "sharedDirectoryContext": "Directory condivisa · {{count}} clienti"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +822,134 @@
         "showNames": "Mostra i nomi",
         "summary": "{{count}} identità controllate alle {{time}}. Non è stato modificato nulla.",
         "summaryNoTime": "{{count}} identità controllate. Non è stato modificato nulla.",
-        "title": "Cosa farebbe questa sincronizzazione"
+        "title": "Cosa farebbe questa sincronizzazione",
+        "unnamedPerson": "Utente directory",
+        "unnamedClient": "Cliente mappato",
+        "sharedDirectoryBadge": "Directory condivisa · {{count}} clienti",
+        "clientIdentityCount": "{{count}} identità",
+        "showDetails": "Mostra dettagli",
+        "hideDetails": "Nascondi dettagli",
+        "incompleteSnapshotNotice": "La lettura della directory è stata incompleta. Le decisioni di assegnazione interessate sono state rinviate e nessun contatto verrà disattivato per dati mancanti.",
+        "reasons": {
+          "noMatchingRule": "Non corrisponde alle regole del cliente",
+          "guestUser": "Account ospite",
+          "unlicensed": "Nessuna licenza Microsoft",
+          "excludedGroup": "Nel gruppo escluso",
+          "notInIncludeGroup": "Non nel gruppo richiesto",
+          "excludedPattern": "Corrisponde al modello di esclusione",
+          "accountDisabled": "Disabilitato in Entra",
+          "accountDeleted": "Eliminato in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "Tutti gli utenti idonei",
+          "group": "Gruppo: {{value}}",
+          "unnamedGroupOne": "Gruppo directory configurato",
+          "unnamedGroupMany": "{{count}} gruppi directory configurati",
+          "emailDomain": "Dominio e-mail: {{value}}",
+          "upnSuffix": "Suffisso UPN: {{value}}",
+          "department": "Reparto: {{value}}",
+          "companyName": "Azienda: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Accesso al portale di origine revocato",
+          "sourcePortalInviteRevokedOne": "1 invito al portale in sospeso revocato",
+          "sourcePortalInviteRevokedMany": "{{count}} inviti al portale in sospeso revocati",
+          "destPortalEnable": "Accesso al portale di destinazione abilitato",
+          "destPortalEnableWithRole": "Accesso al portale di destinazione abilitato ({{role}})",
+          "destPortalDeny": "Accesso al portale di destinazione negato",
+          "destPortalDenyMissingGroup": "Accesso al portale di destinazione negato (non in {{group}})",
+          "destPortalWorkflow": "Portale di destinazione gestito tramite flusso di lavoro",
+          "destPortalDisabled": "Provisioning del portale di destinazione disabilitato",
+          "destPortalUnknown": "Accesso al portale di destinazione valutato alla sincronizzazione",
+          "withdrawCoManagedInvitation": "Invito co-gestito in sospeso ritirato",
+          "revokeCoManagedSeat": "Postazione co-gestita attiva revocata",
+          "legacySeatReviewOne": "1 postazione co-gestita legacy non collegata segnalata per revisione manuale (invariata)",
+          "legacySeatReviewMany": "{{count}} postazioni co-gestite legacy non collegate segnalate per revisione manuale (invariate)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Ingressi e rientri",
+            "description": "Nuovi contatti creati, contatti esistenti collegati o contatti inattivi riattivati in questo cliente.",
+            "createdCount": "{{count}} nuovi",
+            "linkedCount": "{{count}} collegati",
+            "returnedCount": "{{count}} rientri",
+            "actionCreate": "Nuovo contatto",
+            "actionLink": "Collega esistente",
+            "actionReturn": "Contatto di rientro"
+          },
+          "updates": {
+            "label": "Aggiornamenti",
+            "description": "Già collegati a questo cliente con campi sincronizzati da aggiornare."
+          },
+          "transfers": {
+            "label": "Trasferimenti",
+            "description": "Utenti di directory che cambiano cliente. Di seguito sono mostrati entrambi i lati dello spostamento e le conseguenze su portale, inviti e postazioni co-gestite.",
+            "incomingCount": "{{count}} in entrata",
+            "outgoingCount": "{{count}} in uscita"
+          },
+          "exclusions": {
+            "label": "Esclusioni",
+            "description": "Contatti collegati in precedenza che non corrispondono più a questo cliente o sono esclusi dai filtri.",
+            "deactivatedCount": "{{count}} disattivati",
+            "retainedCount": "{{count}} mantenuti attivi"
+          },
+          "departures": {
+            "label": "Uscite",
+            "description": "Contatti collegati i cui account Microsoft sono disabilitati o eliminati."
+          },
+          "unchanged": {
+            "label": "Invariati",
+            "description": "Già collegati a questo cliente senza modifiche sincronizzate."
+          },
+          "ambiguous": {
+            "label": "Decisione richiesta",
+            "description": "Identità trattenute per revisione a causa di più contatti corrispondenti o regole cliente sovrapposte."
+          },
+          "ownershipConflictBadge": "Conflitto di proprietà",
+          "localAmbiguousBadge": "Più contatti corrispondenti",
+          "priorOwnerHeld": "La proprietà attuale per {{client}} rimane invariata."
+        },
+        "transfers": {
+          "sourceDeactivate": "Origine ({{client}}): il contatto verrà contrassegnato come inattivo.",
+          "sourceRetain": "Origine ({{client}}): il contatto rimarrà attivo secondo la politica del cliente.",
+          "destCreate": "Destinazione ({{client}}): verrà creato un nuovo contatto.",
+          "destLink": "Destinazione ({{client}}): verrà collegato un contatto esistente.",
+          "destAmbiguous": "Destinazione ({{client}}): trovati più contatti corrispondenti; trasferimento in attesa di decisione.",
+          "destBlocked": "Destinazione ({{client}}): trasferimento bloccato."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Disattivato per politica",
+          "retainedBadge": "Mantenuto attivo per revisione"
+        },
+        "departures": {
+          "disabledBadge": "Disabilitato in Entra",
+          "deletedBadge": "Eliminato in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Conflitti di proprietà ({{count}})",
+          "conflictsDescription": "Questi utenti corrispondono alle regole di più clienti. Nessun cambio di proprietà o nuovo accesso verrà applicato finché le regole non saranno univoche.",
+          "unassignedTitle": "Utenti non assegnati ({{count}})",
+          "deferredTitle": "Rinviati per dati di directory incompleti ({{count}})",
+          "deferredDescription": "Dati richiesti non disponibili durante la lettura. Gli utenti interessati sono rinviati senza dedurre uscite."
+        },
+        "accessConsequences": {
+          "title": "Conseguenze su postazioni e inviti co-gestiti",
+          "withdrawInvitations": "Inviti co-gestiti in sospeso da ritirare: {{count}}",
+          "revokeSeats": "Postazioni co-gestite attive da revocare: {{count}}",
+          "legacyReviews": "Postazioni co-gestite legacy non collegate segnalate per revisione manuale (invariate): {{count}}",
+          "stateInvited": "Invito in sospeso",
+          "stateActive": "Postazione attiva"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Appartenenza ai gruppi non disponibile",
+          "incomplete_directory_read": "Lettura incompleta della directory",
+          "incomplete_delta": "Sincronizzazione incrementale incompleta",
+          "incomplete_user_facts": "Dettagli utente incompleti",
+          "unavailable_attribute": "Attributo utente non disponibile",
+          "unknown_eligibility_group": "Gruppo di idoneità non disponibile",
+          "fresh_read_required": "Richiesta nuova lettura della directory",
+          "fallback": "Dati della directory incompleti"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +979,97 @@
         "success": {
           "dismissed": "{{identity}} ignorato. Non tornerà alla prossima sincronizzazione.",
           "resolvedExisting": "Elemento della coda {{queueItemId}} risolto sul contatto esistente {{contactNameId}}.",
-          "resolvedNew": "Elemento della coda {{queueItemId}} risolto creando il contatto {{contactNameId}}."
+          "resolvedNew": "Elemento della coda {{queueItemId}} risolto creando il contatto {{contactNameId}}.",
+          "resolvedExistingNamed": "{{identity}} collegato a {{contact}}.",
+          "resolvedNewNamed": "Creato un nuovo contatto per {{identity}}."
         },
-        "title": "Coda di corrispondenze ambigue"
+        "title": "Coda di corrispondenze ambigue",
+        "unnamedPerson": "Utente directory",
+        "unnamedClient": "Cliente mappato",
+        "selectedContactFallback": "contatto selezionato",
+        "scopedToNamedClient": "Le opzioni di contatto esistente sono limitate a {{client}}.",
+        "filters": {
+          "all": "Tutti ({{count}})",
+          "conflicts": "Conflitti di proprietà ({{count}})",
+          "access": "Accessi irrisolti ({{count}})",
+          "incomplete": "Riconciliazioni incomplete ({{count}})",
+          "matches": "Corrispondenze contatti ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Conflitti di proprietà ({{count}})",
+            "description": "Questi utenti corrispondono alle regole di più clienti. La proprietà esistente rimane invariata finché non vengono aggiornate regole o appartenenze."
+          },
+          "unresolvedAccess": {
+            "title": "Elementi di accesso irrisolti ({{count}})"
+          },
+          "incomplete": {
+            "title": "Riconciliazioni incomplete ({{count}})",
+            "description": "Azioni su portale e postazioni co-gestite ancora in sospeso o che richiedono attenzione."
+          },
+          "ambiguousMatches": {
+            "title": "Corrispondenze contatti ambigue ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Conflitto di proprietà",
+          "priorOwnerHeld": "La proprietà esistente per {{client}} rimane invariata.",
+          "competingClients": "Clienti in conflitto e regole corrispondenti",
+          "correction": "Modifica le regole di partizione sovrapposte o aggiorna i gruppi/attributi dell'utente, quindi esegui nuovamente anteprima e sincronizzazione. Questo elemento si risolverà automaticamente quando la proprietà sarà univoca."
+        },
+        "legacySeats": {
+          "badge": "Postazione co-gestita legacy",
+          "stateActive": "Postazione attiva",
+          "stateInvited": "Invito in sospeso",
+          "untouchedReason": "Lasciata invariata perché questa postazione legacy non ha un collegamento contatto verificato. La sincronizzazione Entra non revoca mai postazioni tramite e-mail.",
+          "correction": "Verifica questo utente nelle impostazioni IT co-gestito e collega la postazione a un contatto oppure revoca manualmente l'accesso."
+        },
+        "portalConflicts": {
+          "badge": "Conflitto identità portale",
+          "sources": {
+            "entraSync": "Sincronizzazione Entra",
+            "microsoftSignIn": "Accesso Microsoft"
+          },
+          "reasons": {
+            "emailConflict": "L'indirizzo e-mail è già utilizzato da un altro account.",
+            "oauthLinkConflict": "L'identità di accesso Microsoft è già collegata a un altro account.",
+            "contactConflict": "Più account portale sono collegati a questo contatto.",
+            "roleConflict": "Impossibile risolvere il ruolo predefinito del portale clienti.",
+            "signInConflict": "I dettagli di accesso Microsoft non corrispondono al contatto cliente collegato."
+          },
+          "correction": "Verifica l'account utente esistente e le impostazioni del portale clienti per risolvere il conflitto, poi sincronizza di nuovo o riprova l'accesso."
+        },
+        "retainedExclusion": {
+          "badge": "Contatto escluso mantenuto attivo",
+          "explanation": "Questo contatto non rientra più nell'ambito Entra del cliente, ma è rimasto attivo secondo la politica di esclusione.",
+          "correction": "Disattiva manualmente il contatto se non deve restare attivo, aggiorna le regole del cliente oppure ignora l'avviso."
+        },
+        "triggers": {
+          "transfer": "Trasferimento",
+          "departure": "Uscita",
+          "exclusion": "Esclusione",
+          "overlap": "Conflitto di proprietà",
+          "join": "Ingresso",
+          "return": "Rientro",
+          "sameOwner": "Aggiornamento"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Revisione manuale richiesta",
+          "statusInProgress": "In corso",
+          "statusRetrying": "Nuovo tentativo",
+          "statusPending": "In sospeso",
+          "phaseBlock": "Blocca vecchio accesso",
+          "phaseEnable": "Abilita nuovo accesso",
+          "attempts": "Tentativo {{count}} di {{max}}",
+          "waitingOnBlockPhase": "In attesa del completamento della revoca dell'accesso di origine prima di abilitare quello di destinazione.",
+          "nextActionManual": "Tentativi automatici esauriti. Esamina l'errore, risolvi il problema sottostante e avvia di nuovo la sincronizzazione.",
+          "nextActionAutomatic": "La riconciliazione verrà ritentata automaticamente al prossimo ciclo di sincronizzazione.",
+          "effects": {
+            "portalAccess": "Riconciliazione accesso portale clienti",
+            "coManagedSeat": "Riconciliazione postazione co-gestita",
+            "pendingLinkPromotion": "Promozione in sospeso del collegamento contatto"
+          }
+        }
       },
       "settings": {
         "actions": {
