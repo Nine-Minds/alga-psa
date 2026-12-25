@@ -1,8 +1,7 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-
-import deClients from '../../../../../server/public/locales/de/msp/clients.json';
-import enClients from '../../../../../server/public/locales/en/msp/clients.json';
 
 import {
   formatEntraRunStatusLabel,
@@ -10,6 +9,10 @@ import {
   resolveEntraClientSyncStartState,
   shouldShowEntraSyncAction,
 } from './clientDetailsEntraSyncAction';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const deClients = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../server/public/locales/de/msp/clients.json'), 'utf8'));
+const enClients = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../server/public/locales/en/msp/clients.json'), 'utf8'));
 
 const translate = (locale: unknown) => ((key: string, options: Record<string, string>) => {
   const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], locale);

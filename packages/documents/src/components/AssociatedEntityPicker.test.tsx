@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import AssociatedEntityPicker from './AssociatedEntityPicker';
-import deCommon from '../../../../server/public/locales/de/common.json';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const deCommon = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../server/public/locales/de/common.json'), 'utf8'));
 
 const locale = vi.hoisted(() => ({ current: null as unknown }));
 

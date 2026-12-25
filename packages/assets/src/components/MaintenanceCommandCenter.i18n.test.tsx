@@ -13,6 +13,7 @@ import { SWRConfig } from 'swr';
 const listMaintenanceOccurrences = vi.fn();
 
 const german = vi.hoisted(() => ({ current: { t: (key: string) => key as unknown, i18n: { language: 'de' } } }));
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { formatCalendarDateValue, formatDateValue } = await vi.importActual<any>('@alga-psa/ui/lib/i18n/formatDateValue');
   const { countryDateFormat } = await vi.importActual<any>('@alga-psa/core/i18n/countryDateFormat');

@@ -10,6 +10,7 @@ const listMaintenanceOccurrences = vi.fn();
 const listAssets = vi.fn();
 const setOccurrenceTicketAssignee = vi.fn();
 const toastError = vi.fn();
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('react-hot-toast', () => ({ default: { error: (...args: unknown[]) => toastError(...args) } }));
 
 vi.mock('next/link', () => ({
