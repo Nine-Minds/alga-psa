@@ -28,7 +28,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import type { IUser, IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
+import { isClientUserType, type IUser, type IProjectMaterial, type ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -1776,6 +1776,11 @@ export class ProjectService extends BaseService<IProject> {
       .limit(limit)
       .offset(offset)
       .orderBy('project_ticket_links.created_at', 'desc');
+
+    // Staff information: client portal callers never receive a ticket's contact group.
+    if (isClientUserType(context.user?.user_type)) {
+      for (const ticket of tickets) delete ticket.contact_group_id;
+    }
 
     return {
       data: tickets,

@@ -2852,7 +2852,9 @@ export class TicketService extends BaseService<ITicket> {
         });
       }
 
-      return this.withDescriptionHtml(ticket as ITicket);
+      const updated = this.withDescriptionHtml(ticket as ITicket);
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(updated);
+      return updated;
     });
   }
 

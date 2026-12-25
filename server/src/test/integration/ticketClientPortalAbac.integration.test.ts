@@ -942,7 +942,8 @@ describeDb('ticket client-portal ABAC (TicketService)', () => {
       const found = await service.search({ query: 'Ticket', include_closed: true } as any, portal);
       const read = await service.getById(fixture.ticketVisibleId, portal);
       expect(listed.data).toHaveLength(1);
-      for (const ticket of [...listed.data, ...(found as any[]), read]) {
+      const updated = await service.update(fixture.ticketVisibleId, { title: 'Visible Ticket' }, portal);
+      for (const ticket of [...listed.data, ...(found as any[]), read, updated]) {
         expect(Object.keys(ticket as object).filter((key) => key.startsWith('contact_group'))).toEqual([]);
       }
       expect((await service.list({ page: 1, limit: 10, filters } as any, portal)).data).toEqual([]);
