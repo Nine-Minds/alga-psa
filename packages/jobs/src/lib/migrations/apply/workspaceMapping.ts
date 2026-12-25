@@ -47,8 +47,6 @@ export const WORKSPACE_MAPPING = {
     shows_assignee: 'display_assigned_to',
     shows_state: 'display_status',
     shows_due_date: 'display_due_date',
-    shows_itil_impact: 'display_itil_impact',
-    shows_itil_urgency: 'display_itil_urgency',
   } },
   work_statuses: { table: 'statuses', key: 'status_id', columns: {
     name: 'name',

@@ -73,9 +73,7 @@
       "shows_subcategory": 0,
       "shows_assignee": 0,
       "shows_state": 0,
-      "shows_due_date": 0,
-      "shows_itil_impact": 0,
-      "shows_itil_urgency": 0
+      "shows_due_date": 0
     }
   ],
   "work_statuses": [

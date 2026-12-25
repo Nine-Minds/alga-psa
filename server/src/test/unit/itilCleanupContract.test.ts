@@ -122,10 +122,10 @@ describe('ITIL cleanup', () => {
     // surface that replaced the co-managed portable catalogue.
     expect(source('packages/tickets/src/services/boardLifecycle.ts')).not.toContain('display_itil_impact');
     expect(source('server/seeds/dev/85_itil_priorities.cjs')).not.toContain('display_itil_impact');
-    // The AMP package carries no ITIL column at all, so a restored board is a custom board with
-    // custom categories and priorities and the board field rules hold by construction.
+    // AMP 2.10 carries the live ITIL values (board types, priority levels, ticket impact and
+    // urgency) so a restored tenant keeps them, but never the two dead display columns.
     for (const file of ['packages/jobs/src/lib/migrations/apply/workspaceMapping.ts', 'packages/migration-spec/src/workspace.ts']) {
-      expect(source(file), file).not.toMatch(/display_itil|is_from_itil_standard|itil_priority_level|itil_impact|itil_urgency/);
+      expect(source(file), file).not.toMatch(/display_itil|shows_itil/);
     }
     // And they are gone from the row types.
     expect(source('packages/types/src/interfaces/board.interface.ts')).not.toContain('display_itil_impact');

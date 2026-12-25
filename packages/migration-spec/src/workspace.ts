@@ -61,8 +61,6 @@ export const AMP_WORKSPACE_FIELDS = {
     shows_assignee: { kind: 'flag' },
     shows_state: { kind: 'flag' },
     shows_due_date: { kind: 'flag' },
-    shows_itil_impact: { kind: 'flag' },
-    shows_itil_urgency: { kind: 'flag' },
   },
   work_statuses: {
     name: { kind: 'text', required: true },

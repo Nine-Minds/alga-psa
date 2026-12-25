@@ -769,7 +769,7 @@ Fields 2.10 added to workspace and billing entities:
 | Entity | AMP fields |
 | --- | --- |
 | `people` | `manager_package_record_id`, `phone_extension`, `date_of_birth`, `rate` |
-| `work_boards` | `default`, `inactive`, `position`, `default_assignee_package_record_id`, `default_team_package_record_id`, `default_priority_package_record_id`, `manager_package_record_id`, `policy_package_record_id`, `priority_model`, `category_model`, `client_visible`, `pinned`, `list_view`, `live_timer`, `reply_reopens`, `reply_reopen_hours`, `reply_reopen_state_package_record_id`, `reply_acknowledgements_ignored`, `shows_contact`, `shows_priority`, `shows_severity`, `shows_urgency`, `shows_impact`, `shows_category`, `shows_subcategory`, `shows_assignee`, `shows_state`, `shows_due_date`, `shows_itil_impact`, `shows_itil_urgency` |
+| `work_boards` | `default`, `inactive`, `position`, `default_assignee_package_record_id`, `default_team_package_record_id`, `default_priority_package_record_id`, `manager_package_record_id`, `policy_package_record_id`, `priority_model`, `category_model`, `client_visible`, `pinned`, `list_view`, `live_timer`, `reply_reopens`, `reply_reopen_hours`, `reply_reopen_state_package_record_id`, `reply_acknowledgements_ignored`, `shows_contact`, `shows_priority`, `shows_severity`, `shows_urgency`, `shows_impact`, `shows_category`, `shows_subcategory`, `shows_assignee`, `shows_state`, `shows_due_date` |
 | `work_statuses` | `icon`, `color`, `default`, `client_selectable` |
 | `work_priorities` | `itil_level`, `itil_standard` |
 | `work_categories` | `itil_standard`, `standard_name` |
