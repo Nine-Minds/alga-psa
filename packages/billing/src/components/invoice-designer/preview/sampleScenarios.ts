@@ -193,7 +193,7 @@ const bundleSampleItem = (
 export const INVOICE_PREVIEW_SAMPLE_SCENARIOS: InvoicePreviewSampleScenario[] = [
   enrichScenario({
     id: 'sample-simple-services',
-    label: 'Simple Services',
+    label: 'Simple services',
     description: 'Small services invoice with straightforward labor and monitoring items.',
     data: {
       ...createBaseInvoice(),
@@ -259,7 +259,7 @@ export const INVOICE_PREVIEW_SAMPLE_SCENARIOS: InvoicePreviewSampleScenario[] = 
   }),
   enrichScenario({
     id: 'sample-mixed-recurring',
-    label: 'Mixed Recurring + One-time',
+    label: 'Mixed recurring + one-time',
     description: 'Invoice with both recurring services and one-time project charges.',
     data: {
       ...createBaseInvoice(),
@@ -339,7 +339,7 @@ export const INVOICE_PREVIEW_SAMPLE_SCENARIOS: InvoicePreviewSampleScenario[] = 
   }),
   enrichScenario({
     id: 'sample-discount-credit',
-    label: 'Discount + Credit',
+    label: 'Discount + credit',
     description: 'Invoice with discount and credit-style adjustments.',
     data: {
       ...createBaseInvoice(),
@@ -393,7 +393,7 @@ export const INVOICE_PREVIEW_SAMPLE_SCENARIOS: InvoicePreviewSampleScenario[] = 
   }),
   enrichScenario({
     id: 'sample-ticket-time-detail',
-    label: 'Ticket Time Detail',
+    label: 'Ticket time detail',
     description: 'Ticket-backed billed time with per-ticket grouping, a mixed-rate ticket, and project-task time.',
     data: {
       ...createBaseInvoice(),
@@ -436,7 +436,7 @@ export const INVOICE_PREVIEW_SAMPLE_SCENARIOS: InvoicePreviewSampleScenario[] = 
   }),
   enrichScenario({
     id: 'sample-high-line-count',
-    label: 'High Line Count',
+    label: 'High line count',
     description: 'Large invoice to validate dense tables and totals rendering.',
     data: {
       ...createBaseInvoice(),
