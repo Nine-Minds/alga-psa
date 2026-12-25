@@ -618,6 +618,22 @@ describe('ordered quotes', () => {
     expect((await table('sales_order_lines').where({ so_id: row.result.so_id })).map((line) => Number(line.unit_price))).toEqual([15750]);
   });
 
+  it('takes the discount of an order off the amounts of its deal, in both systems', async () => {
+    const { deal, quoteId } = await wonderland();
+    core.patch('quote', quoteId, { discount: { name: 'Partner', type: 'percentage', amount: 0.1, finalAmount: 98, finalPercentage: 0.1 } });
+    core.orderQuote(quoteId);
+    await run();
+    const row = await orderOf(quoteId);
+    expect(row).toMatchObject({ status: 'imported', error: null, result: { warnings: [] } });
+    const imported = await table('quotes').where({ quote_id: row.result.quote_id }).first();
+    expect([Number(imported.subtotal), Number(imported.discount_total)]).toEqual([98000, 9800]);
+    expect(await opportunity(deal)).toMatchObject({ status: 'won', values_locked_by_quote: true, mrr_cents: 8100, hardware_cents: 48600, nrr_cents: 31500 });
+    await run();
+    expect(remoteOf(deal)).toMatchObject({ statusId: 'won', useQuoteTotals: false, monthlyRevenue: 81, onetimeRevenue: 801 });
+    await run();
+    expect(opportunityWrites()).toEqual([]);
+  });
+
   it.each(['cancelled', 'declined', 'expired', 'approved'])('imports nothing when the order is %s by the time it is read', async (status) => {
     const { client, quoteId } = await wonderland();
     await connectWebhook();
@@ -656,6 +672,15 @@ describe('ordered quotes', () => {
     await run();
     expect(await orderOf(quoteId)).toMatchObject({ status: 'ignored' });
     expect(await table('quotes').where({ client_id: client })).toEqual([]);
+
+    // Placed again, it comes in only when an admin says so.
+    await order(quoteId);
+    await drain();
+    await run();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'ignored' });
+    await call('retrySalesbuildrOrder', { externalId: quoteId });
+    await drain();
+    expect(await orderOf(quoteId)).toMatchObject({ status: 'imported' });
   });
 
   it('gives up on an order that keeps failing, though it is read again before every try', async () => {

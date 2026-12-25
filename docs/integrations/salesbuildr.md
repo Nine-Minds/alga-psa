@@ -105,6 +105,9 @@ the quote. The list names how many lines that is, and you can invoice them from 
   sides do not agree, the order is imported and marked for a check.
 - **A setup fee** becomes a one-time line of its own. Its name, and the text of a ticket
   opened for the order, are in the customer's language.
+- **An order in the list that was cancelled before its import** is marked as ignored. When
+  the client places it again, it is not imported by itself. Select **Import after all** in
+  the list to bring it in.
 - **Salesbuildr is told the result.** The next sync marks the quote there as imported or
   shows the reason.
 
@@ -165,6 +168,11 @@ not synced, and the record says so.
   opportunity stays open and is flagged with the reason.
 - When an accepted quote sets the amounts on one side, that side's amounts are used
   and nobody is asked. When quotes set them on both sides, the amounts are not synced.
+- Amounts from an accepted quote are after its discounts. An opportunity whose discounted
+  quote was accepted before AlgaPSA subtracted discounts keeps its old amount, which is too
+  high, and the sync would send it to Salesbuildr. Check those opportunities before you turn
+  the two-way sync on. The amounts are worked out again only when a quote on the opportunity
+  is accepted, linked or unlinked.
 - Amounts in different currencies are not synced.
 
 ### Change detection and conflicts
