@@ -1365,6 +1365,23 @@ describe('AMP migration pipeline integration', () => {
     ).toHaveLength(6);
   }, HOOK_TIMEOUT);
 
+  it('saves the umlauts of a Windows-1252 clients file with semicolons', async () => {
+    const fixture = await createFixture();
+    const inputPath = path.join(packageDir, `clients-${uuidv4()}.csv`);
+    const packagePath = path.join(packageDir, `clients-${uuidv4()}.amp`);
+    await fs.promises.writeFile(inputPath, Buffer.from('client_name;notes\nMüller & Söhne;Büro\n', 'latin1'));
+    const { diagnostics } = await convertSpreadsheets({
+      outputPath: packagePath, namespace: `windows-1252:${fixture.tenantId}`, sourceSystem: 'csv-upload',
+      files: [{ entityType: 'organizations', path: inputPath, mapping: await inferSpreadsheetMapping(inputPath, 'organizations') }],
+    }, packageDir);
+    expect(diagnostics).toContainEqual(expect.objectContaining({
+      code: 'CSV_FILE_FORMAT', params: expect.objectContaining({ encoding: 'windows-1252', delimiter: ';', decimalMark: 'comma' }),
+    }));
+    const jobId = await stageAndConfigure(fixture, packagePath);
+    expect(await new MigrationDomainApplier(db, fixture.tenantId).applyJob(jobId, fixture.ownerUserId)).toMatchObject({ created: 1, failed: 0 });
+    expect(await tenantTable(fixture.tenantId, 'clients').where('client_name', 'like', 'M%ller%').pluck('client_name')).toEqual(['Müller & Söhne']);
+  }, HOOK_TIMEOUT);
+
   it('imports two different no-id contacts sheets into one tenant without identity collision, and stays idempotent on re-upload', async () => {
     const fixture = await createFixture();
     const applier = new MigrationDomainApplier(db, fixture.tenantId);
@@ -2486,7 +2503,7 @@ describe('AMP migration pipeline integration', () => {
       const book = await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priceBookId }).first();
       expect(book.status).toBe('scheduled');
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
-      expect(report).toEqual([expect.objectContaining({ sourceRow: 1, result: 'updated', oldRateMinor: 1000, newRateMinor: 1550, currency: 'CAD' })]);
+      expect(report).toEqual([expect.objectContaining({ sourceRow: 2, result: 'updated', oldRateMinor: 1000, newRateMinor: 1550, currency: 'CAD' })]);
     }, HOOK_TIMEOUT);
 
     it('keeps a legacy service CAD primary across EUR-first and CAD publications, preview, and report', async () => {
@@ -2538,7 +2555,7 @@ describe('AMP migration pipeline integration', () => {
       expect((await loadCatalogAsOf(db, fixture.tenantId, nextDay, second.priceBookId)).find((row) => row.serviceId === serviceId))
         .toMatchObject({ currency: 'CAD', rateMinor: 1250, priceBookId: second.priceBookId });
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(second.migrationJobId);
-      expect(report).toEqual([expect.objectContaining({ sourceRow: 1, result: 'updated', oldRateMinor: 1000, newRateMinor: 1250, currency: 'CAD' })]);
+      expect(report).toEqual([expect.objectContaining({ sourceRow: 2, result: 'updated', oldRateMinor: 1000, newRateMinor: 1250, currency: 'CAD' })]);
     }, HOOK_TIMEOUT);
 
     it('does not treat default_rate as CAD legacy history after EUR is established primary', async () => {
@@ -2595,7 +2612,7 @@ describe('AMP migration pipeline integration', () => {
       expect(applied.failed).toBe(0);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report).toEqual([expect.objectContaining({
-        sourceRow: 1, result: 'unchanged', oldRateMinor: 1000, newRateMinor: 1000, currency: 'CAD',
+        sourceRow: 2, result: 'unchanged', oldRateMinor: 1000, newRateMinor: 1000, currency: 'CAD',
       })]);
     }, HOOK_TIMEOUT);
 
@@ -2638,11 +2655,11 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((r) => [r.sourceRow, r.outcome, r.code])).toEqual([
-        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
-        [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT'],
         [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
       ]);
-      expect(plan.rows[1].message).toMatch(/Rows 2, 3/);
+      expect(plan.rows[1].message).toMatch(/Rows 3, 4/);
       await apply(fixture, migrationJobId);
       expect(await countPrices(fixture)).toBe(2); // only the two seeded rows
     }, HOOK_TIMEOUT);
@@ -2657,8 +2674,8 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
-        [2, 'update', null],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT'],
+        [3, 'update', null],
       ]);
       expect(plan.rows[0].message).toMatch(/different service|points at/i);
       await apply(fixture, migrationJobId);
@@ -2679,16 +2696,16 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_IDENTIFIER_CONFLICT'],
-        [2, 'update', null],
+        [2, 'conflict', 'CATALOG_IDENTIFIER_CONFLICT'],
+        [3, 'update', null],
       ]);
       expect(plan.rows[0].message).toMatch(/item_ref columns disagree/i);
       await apply(fixture, migrationJobId);
       expect((await pricesOf(fixture, valid)).map((row: any) => Number(row.rate))).toEqual([1000, 1200]);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report.map((row) => [row.sourceRow, row.result.startsWith('blocked:') ? row.result : row.result])).toEqual([
-        [1, 'blocked:CATALOG_IDENTIFIER_CONFLICT'],
-        [2, 'updated'],
+        [2, 'blocked:CATALOG_IDENTIFIER_CONFLICT'],
+        [3, 'updated'],
       ]);
     }, HOOK_TIMEOUT);
 
@@ -2701,11 +2718,11 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
         [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'create', null],
+        [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'create', null],
       ]);
-      expect(plan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      expect(plan.rows[0].message).toMatch(/Rows 2, 3 propose the same new catalog item/);
       await apply(fixture, migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').whereRaw("lower(btrim(service_name)) = 'same named service'")).toHaveLength(0);
       const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'OK-S' }).first();
@@ -2886,18 +2903,18 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, duplicate.migrationJobId);
       const duplicatePlan = await planOf(fixture, duplicate.migrationJobId);
       expect(duplicatePlan.rows.map((row) => [row.sourceRow, row.currency, row.outcome, row.code])).toEqual([
-        [1, 'CAD', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [2, 'EUR', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'CAD', 'create', null],
+        [2, 'CAD', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'EUR', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'CAD', 'create', null],
       ]);
-      expect(duplicatePlan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      expect(duplicatePlan.rows[0].message).toMatch(/Rows 2, 3 propose the same new catalog item/);
       await apply(fixture, duplicate.migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'DUP-1' })).toHaveLength(0);
       const duplicateReport = await new MigrationReportService(db, fixture.tenantId).getPriceReport(duplicate.migrationJobId);
       expect(duplicateReport.map((row) => [row.sourceRow, row.result.startsWith('blocked:') ? row.result : 'not blocked', row.published])).toEqual([
-        [1, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
         [2, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
-        [3, 'not blocked', true],
+        [3, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [4, 'not blocked', true],
       ]);
       const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'OK-1' }).first();
       expect(valid).toBeDefined();
@@ -2931,11 +2948,11 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.itemName, row.outcome, row.code])).toEqual([
-        [1, 'Alpha Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [2, 'Beta Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'Gamma Valid Service', 'create', null],
+        [2, 'Alpha Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'Beta Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'Gamma Valid Service', 'create', null],
       ]);
-      expect(plan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      expect(plan.rows[0].message).toMatch(/Rows 2, 3 propose the same new catalog item/);
 
       await apply(fixture, migrationJobId);
       // Neither colliding service may be created during Apply.
@@ -2949,9 +2966,9 @@ describe('AMP migration pipeline integration', () => {
       ]);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report.map((row) => [row.sourceRow, row.result, row.published])).toEqual([
-        [1, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
         [2, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
-        [3, 'created', true],
+        [3, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [4, 'created', true],
       ]);
     }, HOOK_TIMEOUT);
 
@@ -2964,15 +2981,15 @@ describe('AMP migration pipeline integration', () => {
         { name: 'Missing price identifier', serviceTypeId: typeId });
       await preflight(fixture, migrationJobId);
       expect((await planOf(fixture, migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code, row.message])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_MISSING_IDENTIFIER', 'Add an item reference, SKU, or name so this price can be matched to a catalog item.'],
-        [2, 'update', null, null],
+        [2, 'invalid', 'CATALOG_PRICE_MISSING_IDENTIFIER', 'Add an item reference, SKU, or name so this price can be matched to a catalog item.'],
+        [3, 'update', null, null],
       ]);
       await apply(fixture, migrationJobId);
       const { getPriceBookImportReportCsv } = await import('../../lib/migrations/priceBookImportActions');
       sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
       try {
         const csv = await getPriceBookImportReportCsv(migrationJobId);
-        expect(csv).toContain('1,,service,,CAD,blocked:CATALOG_PRICE_MISSING_IDENTIFIER');
+        expect(csv).toContain('2,,service,,CAD,blocked:CATALOG_PRICE_MISSING_IDENTIFIER');
       } finally {
         sessionUser.value = null;
       }
@@ -2995,9 +3012,9 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
-        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
-        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT'],
+        [3, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [3, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
       ]);
       expect(plan.rows[0].message).toMatch(/SKU|name|different/i);
       expect(plan.rows[1].message).toMatch(/Multiple populated CSV columns/);
@@ -3023,9 +3040,9 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, inferred.migrationJobId);
       const inferredPlan = await planOf(fixture, inferred.migrationJobId);
       expect(inferredPlan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
-        [1, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
-        [2, 'create', null],
+        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [3, 'create', null],
       ]);
       expect(inferredPlan.rows[0].message).toContain('10.00 / 12.00');
       expect(inferredPlan.rows[1].message).toContain('10.00 / 12.00');
@@ -3158,8 +3175,8 @@ describe('AMP migration pipeline integration', () => {
       expect(preflightResult.state).toBe('ready');
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code, row.currency, row.newRateMinor])).toEqual([
-        [1, 'ambiguous', 'CATALOG_ITEM_AMBIGUOUS', null, null],
-        [2, 'conflict', 'CATALOG_ITEM_CONFLICT', null, null],
+        [2, 'ambiguous', 'CATALOG_ITEM_AMBIGUOUS', null, null],
+        [3, 'conflict', 'CATALOG_ITEM_CONFLICT', null, null],
       ]);
 
       expect(plan.rows[0].candidates).toHaveLength(2);
@@ -3429,10 +3446,10 @@ describe('AMP migration pipeline integration', () => {
       );
       await preflight(bare, dupBlank.migrationJobId);
       expect((await planOf(bare, dupBlank.migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code, row.currency])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
         [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
         [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
         [4, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
+        [5, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
       ]);
       await apply(bare, dupBlank.migrationJobId);
       expect(await tenantTable(bare.tenantId, 'service_catalog').where({ sku: 'DUP-BLANK-1' })).toHaveLength(0);
@@ -3448,8 +3465,8 @@ describe('AMP migration pipeline integration', () => {
       );
       await preflight(fixture, dupMixed.migrationJobId);
       expect((await planOf(fixture, dupMixed.migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
         [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
       ]);
       await apply(fixture, dupMixed.migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'DUP-MIX-1' })).toHaveLength(0);

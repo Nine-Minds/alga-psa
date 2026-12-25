@@ -13,8 +13,8 @@ import {
 
 /**
  * The Clients and Contacts import dialogs around a background import: start, progress, results, closing and coming
- * back, stopping, and a user without the right to update. Needs a job runner that delivers: pg-boss in the Community
- * web process, or Temporal with the built worker in Enterprise.
+ * back, stopping, and a user without the right to update. One case imports through Settings. Needs a job runner that
+ * delivers: pg-boss in the Community web process, or Temporal with the built worker in Enterprise.
  *
  * The last case compares the counts of a larger Clients import with its file; RECORDS_IMPORT_ROWS=20000 makes that file big.
  */
@@ -53,6 +53,7 @@ test.describe('records import dialogs', () => {
         permissions: [
           ...['client', 'contact'].flatMap((resource) => ['create', 'read', 'update'].map((action) => ({ resource, action }))),
           { resource: 'tag', action: 'create' }, { resource: 'tag', action: 'read' }, { resource: 'billing', action: 'update' },
+          { resource: 'import_export', action: 'read' }, { resource: 'import_export', action: 'manage' },
         ],
       }],
     });
@@ -196,6 +197,32 @@ test.describe('records import dialogs', () => {
       expect(await table(screen).where({ notes: 'Büro' }).pluck(screen === 'clients' ? 'client_name' : 'full_name')).toEqual([name]);
       await importAnother(page, screen);
     }
+  });
+
+  // Settings stops at a row with the wrong number of columns, so this file has none.
+  test('the same kind of clients file through Settings > Import/Export', async ({ page }) => {
+    test.setTimeout(600_000);
+    await signIn(page);
+    await page.goto(`${baseUrl}/msp/settings/import-export`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    const file = page.locator('#amp-package-file-input');
+    await expect(async () => {
+      if (!await file.isVisible()) await page.locator('#amp-upload-package-button').filter({ visible: true }).click();
+      await expect(file).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 120_000 });
+    await file.setInputFiles({ name: 'clients.csv', mimeType: 'text/csv', buffer: Buffer.from('client_name;notes\nMüller & Söhne;Büro\n', 'latin1') });
+    await page.locator('#amp-spreadsheet-entity').click();
+    await page.getByRole('option', { name: 'Organizations', exact: true }).click();
+    await page.locator('#amp-upload-submit-button').click();
+
+    await expect(page.getByTestId('amp-job-conversion-notes')).toContainText(
+      'text encoding Windows-1252, column separator ;', { timeout: 180_000 });
+    await shot(page, 'settings-windows-1252');
+    await page.locator('#amp-save-configuration-button').click();
+    await page.locator('#amp-run-preflight-button').click({ timeout: 60_000 });
+    await expect(page.locator('#amp-run-migration-button')).toBeEnabled({ timeout: 180_000 });
+    await page.locator('#amp-run-migration-button').click();
+    await expect.poll(() => table('clients').where('client_name', 'like', 'M%ller%').pluck('client_name'), { timeout: 180_000 })
+      .toEqual(['Müller & Söhne']);
   });
 
   test('a user without the right to update is refused in both dialogs, and sees nobody else\'s import', async ({ page }) => {
