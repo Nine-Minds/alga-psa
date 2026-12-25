@@ -324,7 +324,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/contacts/ContactDetailsView.tsx', 2],
   ['packages/clients/src/components/contacts/ContactEmailAddressesEditor.tsx', 6],
   ['packages/clients/src/components/contacts/ContactPhoneNumbersEditor.tsx', 5],
-  ['packages/clients/src/components/contacts/ContactPortalTab.tsx', 7],
+  ['packages/clients/src/components/contacts/ContactPortalTab.tsx', 6],
   ['packages/clients/src/components/contacts/Contacts.tsx', 12],
   ['packages/clients/src/components/contacts/ContactsImportDialog.tsx', 19],
   ['packages/clients/src/components/contacts/ContactsSkeleton.tsx', 25],
