@@ -180,7 +180,7 @@ const ONE_QUERY = 'One main-stream predicate covers the single query; the other 
 const HIDES_ONLY = 'Only hides or restricts rows another read returned; excluding named threads here could reveal them.';
 const LIFECYCLE = 'Deletion, export, reference checks and table metadata must handle every thread.';
 const WRITE_PATH = 'Read as part of a write (parent, existing row, lock or recheck). Named-thread refusal belongs to S4.';
-const INBOUND = 'Inbound email matching and dedupe, part of a write. Named threads carry no ticket email identity; quarantine is a later slice.';
+const INBOUND = 'Inbound email matching and dedupe, part of a write. A native match on a named thread is quarantined before any write.';
 const PROJECT_TASK = 'Project-task threads only: comment_threads_conversation_ticket_check keeps them out of conversations.';
 const FEEDS_GUARDED = 'Selects ids or bookkeeping only; what is shown or sent is read by a guarded function.';
 
@@ -271,8 +271,8 @@ const EXEMPT_READERS: Allowance[] = [
     HIDES_ONLY),
   allow('shared/lib/commentAudience.ts', 'documentVisible', 1, 0,
     HIDES_ONLY),
-  allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'addClientTicketComment', 2, 0,
-    WRITE_PATH),
+  allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'addClientTicketComment', 4, 0,
+    `${WRITE_PATH} Here the reply-parent read takes conversation_id to refuse a named thread.`),
   allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'deleteClientTicketComment', 1, 0,
     WRITE_PATH),
   allow('packages/client-portal/src/actions/client-portal-actions/client-tickets.ts', 'updateClientTicketComment', 1, 0,
@@ -349,8 +349,8 @@ const EXEMPT_READERS: Allowance[] = [
     INBOUND),
   allow('shared/services/email/processInboundEmailInApp.ts', 'isInternalCommentThread', 1, 0,
     INBOUND),
-  allow('shared/services/email/processInboundEmailInApp.ts', 'resolveReplyTargetFromComment', 2, 0,
-    INBOUND),
+  allow('shared/services/email/processInboundEmailInApp.ts', 'resolveReplyTargetFromComment', 3, 0,
+    `${INBOUND} Here reads conversation_id so a named match is quarantined.`),
   allow('shared/services/email/processInboundEmailInApp.ts', 'resolveReplyTargetFromCommentThread', 2, 0,
     INBOUND),
   allow('shared/services/email/processInboundEmailInApp.ts', 'resolveReplyTargetFromProviderThreadId', 1, 0,
