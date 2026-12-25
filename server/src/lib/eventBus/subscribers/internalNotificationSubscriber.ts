@@ -6,6 +6,7 @@ import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
 import { readTicketNotificationActor, resolveTicketNotificationActorName } from '../../notifications/ticketNotificationContext';
 
 import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
+import { isContactGroupOnlyChange } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getEventBus } from '../index';
 import {
@@ -1289,6 +1290,7 @@ async function handleProjectTaskAdditionalAgentAssigned(
 async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
   const { payload } = event;
   const { tenantId, ticketId, changes } = payload;
+  if (isContactGroupOnlyChange(changes)) return;
   const suppression = resolveTicketNotificationSuppression(payload);
 
   try {

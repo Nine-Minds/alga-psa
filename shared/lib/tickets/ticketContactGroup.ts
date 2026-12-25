@@ -55,6 +55,15 @@ async function assertGroupOfClient(
   if (!group) throw new TicketContactGroupError();
 }
 
+/**
+ * Sharing a ticket with a contact group notifies nobody, so an update that changed only the group
+ * sends no email and no in-app notification.
+ */
+export function isContactGroupOnlyChange(changes: Record<string, unknown> | null | undefined): boolean {
+  const fields = Object.keys(changes ?? {});
+  return fields.length === 1 && fields[0] === 'contact_group_id';
+}
+
 export async function resolveTicketContactGroupForCreate(
   conn: Knex | Knex.Transaction,
   tenant: string,

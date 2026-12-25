@@ -43,6 +43,7 @@ import {
   type ResolvedRecipient,
 } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
+import { isContactGroupOnlyChange } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { getAvailableHourBlockMinutes } from '@alga-psa/shared/billingClients/hourBlockService';
 import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { buildTenantPortalSlug } from '@shared/utils/tenantSlug';
@@ -1926,8 +1927,7 @@ async function handleTicketUpdated(event: TicketUpdatedEvent): Promise<void> {
 
   const { payload } = event;
   const { tenantId } = payload;
-  const changedFields = Object.keys(payload.changes ?? {});
-  if (changedFields.length === 1 && changedFields[0] === NOT_EMAILED_CHANGE_FIELD) return;
+  if (isContactGroupOnlyChange(payload.changes)) return;
   // Resolve userId from domain-specific field (updatedByUserId) or base field (actorUserId),
   // falling back to legacy userId for backward compatibility
   const updaterUserId = (payload as any).updatedByUserId || payload.actorUserId || (payload as any).userId;

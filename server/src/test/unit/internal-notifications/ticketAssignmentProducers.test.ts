@@ -266,6 +266,18 @@ describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
   });
 });
 
+it('notifies nobody in-app when only the contact group changed, and still announces a mixed update', async () => {
+  Object.assign(state.ticket, { assigned_to: 'lead', contact_name_id: 'requester' });
+  const updated = (changes: Record<string, unknown>) =>
+    deliverEvent({ eventType: 'TICKET_UPDATED', payload: { tenantId: 'tenant', ticketId: 'ticket', userId: 'actor', changes } });
+  const group = { contact_group_id: { old: null, new: 'group' } };
+  await updated(group);
+  expect(state.notify).not.toHaveBeenCalled();
+  await updated({ ...group, title: { old: 'a', new: 'b' } });
+  expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).toContain('ticket-updated');
+  expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).toContain('ticket-updated-client');
+});
+
 it('honors REST internal suppression across both domain events', async () => {
   await update('REST', { assigned_team_id: 'team', suppressContactNotifications: true, suppressInternalNotifications: true });
   expect(state.events.map(event => event.eventType).sort()).toEqual(['TICKET_ASSIGNED', 'TICKET_UPDATED']);
