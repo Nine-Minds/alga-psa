@@ -199,6 +199,7 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
   ['who wrote it in another tenant; the name shown travels', { historical_people: 'actor_tenant actor_user_id', work_activity: 'actor_contact_id actor_reference_id actor_type actor_user_id source',
     ticket_comments: 'actor_display_name actor_organization_name actor_reference_id deleted_at', work_messages: 'actor_display_name actor_organization_name actor_reference_id collaboration_revision deleted_at edited_at request_hash' }],
   ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind' }],
+  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency' }],
 ];
 /** Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, and which service account wrote a record. */
 const LEFT_BEHIND_ENTERPRISE: Readonly<Record<string, string>> = {
