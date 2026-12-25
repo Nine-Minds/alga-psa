@@ -404,7 +404,9 @@ export function CollaborativeEditor({
     };
     const reportRenewalFailure = (error: unknown) => {
       if (!active) return;
-      const message = error instanceof Error ? error.message : 'Unable to restore collaborative editing. Check your connection and document access, then reload the editor.';
+      const message = error instanceof Error ? error.message : t('editor.connection.restoreFailed', {
+        defaultValue: 'Unable to restore collaborative editing. Check your connection and document access, then reload the editor.',
+      });
       console.error('[CollaborativeEditor] Failed to restore document room connection:', error);
       setConnectionStatus('disconnected');
       onConnectionStatusChangeRef.current?.('disconnected');

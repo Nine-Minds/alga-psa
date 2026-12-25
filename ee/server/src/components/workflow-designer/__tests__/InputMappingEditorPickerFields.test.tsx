@@ -2,7 +2,10 @@
 
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import i18n from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import deWorkflows from '../../../../../../server/public/locales/de/msp/workflows.json';
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
@@ -1510,5 +1513,40 @@ describe('InputMappingEditor picker-backed fields', () => {
         'contact-keep'
       )
     );
+  });
+
+  it('shows value list errors in the user language', async () => {
+    i18n.addResourceBundle('de', 'msp/workflows', deWorkflows);
+    await i18n.changeLanguage('de');
+    try {
+      const onChange = vi.fn();
+      await act(async () => {
+        render(
+          <InputMappingEditor
+            value={{ scores: [] }}
+            onChange={onChange}
+            targetFields={[
+              { name: 'scores', type: 'array', constraints: { itemType: 'integer', maximum: 10, minItems: 2 } },
+            ]}
+            fieldOptions={[]}
+            stepId="step-list"
+            positionsHandlers={positionsHandlers}
+          />
+        );
+      });
+
+      const list = document.getElementById('mapping-step-list-scores-literal-list') as HTMLTextAreaElement;
+      const type = (text: string) => fireEvent.change(list, { target: { value: text } });
+
+      type('1, abc');
+      expect(screen.getByText('Element 2 ist keine gültige Zahl')).toBeInTheDocument();
+      type('1, 11');
+      expect(screen.getByText('Element 2 muss <= 10 sein')).toBeInTheDocument();
+      type('1');
+      expect(screen.getByText('Mindestens 2 Werte erforderlich')).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

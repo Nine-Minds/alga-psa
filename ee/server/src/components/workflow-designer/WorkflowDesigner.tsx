@@ -101,8 +101,6 @@ import {
   updateWorkflowDefinitionMetadataAction
 } from '@alga-psa/workflows/actions';
 import {
-  WORKFLOW_CAUGHT_ERROR_FIELDS,
-  WORKFLOW_CAUGHT_ERROR_SCHEMA,
   buildWorkflowDesignerActionCatalog,
   dateTriggerSourceDefinitions,
   getDateTriggerSourceByCatalogEvent,
@@ -185,6 +183,11 @@ import {
   type WorkflowEntityLookupSuggestion,
 } from './workflowEntityLookupSuggestions';
 import { ExpressionSyntaxHelp } from './expression-editor/ExpressionSyntaxHelp';
+import {
+  getWorkflowCaughtErrorFields,
+  getWorkflowCaughtErrorSchema,
+  getWorkflowMetaDescriptions,
+} from './expression-editor/workflowMetaDescriptions';
 import { resolveLocalJsonSchemaRef } from './jsonSchemaRefs';
 import { buildWorkflowReferenceFieldOptions } from './workflowReferenceOptions';
 import { shouldRenderWorkflowAiSchemaSection } from './workflowAiStepUtils';
@@ -942,7 +945,12 @@ const buildStepPathMap = (steps: Step[], prefix = 'root'): Record<string, string
   return map;
 };
 
-const buildPathBreadcrumbs = (steps: Step[], targetPath: string, t: TFunction): string[] => {
+const buildPathBreadcrumbs = (
+  steps: Step[],
+  targetPath: string,
+  stepLabel: (step: Step) => string,
+  t: TFunction,
+): string[] => {
   const crumbs: string[] = [];
   const regex = /steps\[(\d+)\](?:\.(then|else|try|catch|body))?/g;
   let match: RegExpExecArray | null;
@@ -950,11 +958,11 @@ const buildPathBreadcrumbs = (steps: Step[], targetPath: string, t: TFunction): 
   while ((match = regex.exec(targetPath)) !== null) {
     const index = Number(match[1]);
     const step = currentSteps[index];
-    const label = (step && 'name' in step ? (step as NodeStep).name : undefined) || step?.type || t('designer.validation.stepFallbackName', { defaultValue: 'Step {{index}}', index: index + 1 });
+    const label = (step && 'name' in step ? (step as NodeStep).name : undefined) || (step && stepLabel(step)) || t('designer.validation.stepFallbackName', { defaultValue: 'Step {{index}}', index: index + 1 });
     crumbs.push(label);
     const branch = match[2];
     if (branch && step) {
-      crumbs.push(branch.toUpperCase());
+      crumbs.push(t(`designer.blockSection.${branch}`, { defaultValue: branch.toUpperCase() }));
       if (step.type === 'control.if') {
         const ifStep = step as IfBlock;
         currentSteps = branch === 'then' ? ifStep.then : ifStep.else ?? [];
@@ -1156,8 +1164,10 @@ const syntaxHighlightJson = (json: string) => {
  */
 const buildExpressionContext = (
   payloadSchema: JsonSchema | null,
-  dataContext: DataContext | null
+  dataContext: DataContext | null,
+  t: TFunction
 ): ExpressionContext => {
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
   // Build vars schema from step outputs
   const varsProperties: Record<string, ExprJsonSchema> = {};
   if (dataContext?.steps) {
@@ -1174,15 +1184,15 @@ const buildExpressionContext = (
   const metaSchema: ExprJsonSchema = {
     type: 'object',
     properties: {
-      state: { type: 'string', description: 'Workflow state' },
-      traceId: { type: 'string', description: 'Trace ID' },
-      tags: { type: 'object', description: 'Workflow tags' },
+      state: { type: 'string', description: metaDescriptions.state },
+      traceId: { type: 'string', description: metaDescriptions.traceId },
+      tags: { type: 'object', description: metaDescriptions.tags },
     },
   };
 
   // Error schema (only relevant in catch blocks)
   const errorSchema: ExprJsonSchema | undefined = dataContext?.inCatchBlock
-    ? (WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as ExprJsonSchema)
+    ? (getWorkflowCaughtErrorSchema(t) as unknown as ExprJsonSchema)
     : undefined;
 
   return {
@@ -1503,6 +1513,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const [isDesignerSidebarResizing, setIsDesignerSidebarResizing] = useState(false);
 
   const nodeRegistryMap = useMemo(() => Object.fromEntries(nodeRegistry.map((node) => [node.id, node])), [nodeRegistry]);
+  const breadcrumbStepLabel = (step: Step) => getStepLabel(step, nodeRegistryMap, designerActionCatalog, t);
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
@@ -1741,16 +1752,18 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     return inferredSchemaRef ?? current;
   }, [activeDefinition?.payloadSchemaRef, inferredSchemaRef, payloadSchemaModeDraft]);
 
+  const metaDescriptions = useMemo(() => getWorkflowMetaDescriptions(t), [t]);
+
   const triggerMappingDataContext = useMemo(() => {
     const globals = {
       env: [] as SchemaField[],
       secrets: [] as SchemaField[],
       meta: [
-        { name: 'state', type: 'string', required: false, nullable: true, description: 'Workflow state' },
-        { name: 'traceId', type: 'string', required: false, nullable: true, description: 'Trace ID' },
-        { name: 'tags', type: 'object', required: false, nullable: true, description: 'Workflow tags' }
+        { name: 'state', type: 'string', required: false, nullable: true, description: metaDescriptions.state },
+        { name: 'traceId', type: 'string', required: false, nullable: true, description: metaDescriptions.traceId },
+        { name: 'tags', type: 'object', required: false, nullable: true, description: metaDescriptions.tags }
       ] as SchemaField[],
-      error: WORKFLOW_CAUGHT_ERROR_FIELDS.map((field) => ({
+      error: getWorkflowCaughtErrorFields(t).map((field) => ({
         name: field.name,
         type: field.type,
         required: field.alwaysPresent,
@@ -1765,7 +1778,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       steps: [],
       globals
     };
-  }, [triggerSourceSchema]);
+  }, [metaDescriptions, t, triggerSourceSchema]);
 
   const triggerMappingFieldOptions = useMemo(() => {
     const base = buildFieldOptions(triggerSourceSchema);
@@ -1790,13 +1803,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       metaSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Workflow state' },
-          traceId: { type: 'string', description: 'Trace ID' },
-          tags: { type: 'object', description: 'Workflow tags' }
+          state: { type: 'string', description: metaDescriptions.state },
+          traceId: { type: 'string', description: metaDescriptions.traceId },
+          tags: { type: 'object', description: metaDescriptions.tags }
         }
       }
     } as ExpressionContext;
-  }, [triggerSourceSchema]);
+  }, [metaDescriptions, triggerSourceSchema]);
 
   const activeWorkflowRecord = useMemo(
     () => definitions.find((definition) => definition.workflow_id === activeWorkflowId) ?? null,
@@ -4340,7 +4353,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       <div className="text-xs font-semibold text-destructive">{error.code}</div>
                       <div className="text-sm text-gray-800">{error.message}</div>
                       <div className="text-xs text-gray-500 mt-1">
-                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, t).join(' > ') || error.stepPath}
+                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, breadcrumbStepLabel, t).join(' > ') || error.stepPath}
                       </div>
                     </Card>
                   ))}
@@ -4369,7 +4382,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       <div className="text-xs font-semibold text-warning">{warning.code}</div>
                       <div className="text-sm text-gray-800">{warning.message}</div>
                       <div className="text-xs text-gray-500 mt-1">
-                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, t).join(' > ') || warning.stepPath}
+                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, breadcrumbStepLabel, t).join(' > ') || warning.stepPath}
                       </div>
                     </Card>
                   ))}
@@ -4503,11 +4516,12 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     const showTriggerSchemaDetails = contractSettingsExpanded;
                     const showEventConfiguration = currentTriggerSelection === 'event';
                     const dateTrigger = activeDefinition?.trigger?.type === 'date' ? activeDefinition.trigger : null;
-                    const eventCategoryOptions = buildWorkflowTriggerEventCategoryOptions(eventCatalogOptions, selectedEventName);
+                    const eventCategoryOptions = buildWorkflowTriggerEventCategoryOptions(eventCatalogOptions, selectedEventName, t);
                     const eventOptions = buildWorkflowTriggerEventOptions(
                       eventCatalogOptions,
                       selectedTriggerEventCategory,
-                      selectedEventName
+                      selectedEventName,
+                      t
                     );
                     const eventPickerDisabled =
                       !canManage ||
@@ -4944,7 +4958,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       return { value: ref, label: `${ref}${title}` };
                                     });
                                     if (current && !schemaRefs.includes(current)) {
-                                      return [{ value: current, label: `${current} (unknown)` }, ...base];
+                                      return [{ value: current, label: t('designer.schemaSettings.unknownSchema', { schema: current, defaultValue: '{{schema}} (unknown)' }) }, ...base];
                                     }
                                     return [{ value: '', label: t('designer.trigger.useCatalogSchemaDefault') }, ...base];
                                   })()}
@@ -5001,7 +5015,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                         ))}
                                       </ul>
                                       {mappingErrors.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">+{mappingErrors.length - 5} more</div>
+                                        <div className="mt-1 text-[11px] opacity-80">
+                                          {t('designer.trigger.moreIssues', { count: mappingErrors.length - 5, defaultValue: '+{{count}} more' })}
+                                        </div>
                                       )}
                                     </div>
                                   )}
@@ -5014,7 +5030,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                         ))}
                                       </ul>
                                       {mappingWarnings.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">+{mappingWarnings.length - 5} more</div>
+                                        <div className="mt-1 text-[11px] opacity-80">
+                                          {t('designer.trigger.moreIssues', { count: mappingWarnings.length - 5, defaultValue: '+{{count}} more' })}
+                                        </div>
                                       )}
                                     </div>
                                   )}
@@ -5272,7 +5290,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       return { value: ref, label: `${ref}${title}` };
                                     });
                                     if (current && !schemaRefs.includes(current)) {
-                                      return [{ value: current, label: `${current} (unknown)` }, ...base];
+                                      return [{ value: current, label: t('designer.schemaSettings.unknownSchema', { schema: current, defaultValue: '{{schema}} (unknown)' }) }, ...base];
                                     }
                                     return base;
                                   })()}
@@ -5427,9 +5445,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         </div>
                         {schemaPreviewExpanded && (
                           <div id="workflow-designer-schema-preview-content" className="mt-2 text-xs text-gray-600">
-                            {payloadSchemaStatus === 'loading' && 'Loading schema…'}
+                            {payloadSchemaStatus === 'loading' && t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}
                             {payloadSchemaStatus === 'error' && t('designer.schemaSettings.loadPreviewFailed')}
-                            {payloadSchemaStatus === 'idle' && 'Schema preview is available once loaded.'}
+                            {payloadSchemaStatus === 'idle' && t('designer.schemaSettings.previewWhenLoaded', { defaultValue: 'Schema preview is available once loaded.' })}
                             {payloadSchemaStatus === 'loaded' && payloadSchema && (() => {
                               // Follow $ref/definitions so payload.X.v1 schemas (which are emitted as
                               // { $ref, definitions } by zod-to-json-schema) show their fields here.
@@ -5447,7 +5465,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                     </span>
                                   ))}
                                   {keys.length > shown.length && (
-                                    <span className="text-gray-500">+{keys.length - shown.length} more</span>
+                                    <span className="text-gray-500">
+                                      {t('designer.schemaSettings.moreFields', { count: keys.length - shown.length, defaultValue: '+{{count}} more' })}
+                                    </span>
                                   )}
                                 </div>
                               );
@@ -7026,8 +7046,8 @@ export const StepConfigPanel: React.FC<{
 
   // Build data context for this step position
   const dataContext = useMemo(() =>
-    buildDataContext(definition, step.id, actionRegistry, payloadSchema),
-    [definition, step.id, actionRegistry, payloadSchema]
+    buildDataContext(definition, step.id, actionRegistry, payloadSchema, t),
+    [definition, step.id, actionRegistry, payloadSchema, t]
   );
 
   // For action.call steps, get the selected action
@@ -7138,8 +7158,8 @@ export const StepConfigPanel: React.FC<{
   const effectivePayloadSchema = dataContext.payloadSchema ?? payloadSchema;
 
   const enhancedFieldOptions = useMemo(() =>
-    buildWorkflowReferenceFieldOptions(effectivePayloadSchema, dataContext),
-    [effectivePayloadSchema, dataContext]
+    buildWorkflowReferenceFieldOptions(effectivePayloadSchema, dataContext, t),
+    [effectivePayloadSchema, dataContext, t]
   );
 
   const conditionFields = useMemo(
@@ -7151,8 +7171,8 @@ export const StepConfigPanel: React.FC<{
 
   // §20 - Expression context for Monaco editor autocomplete
   const expressionContext = useMemo(() =>
-    buildExpressionContext(effectivePayloadSchema, dataContext),
-    [effectivePayloadSchema, dataContext]
+    buildExpressionContext(effectivePayloadSchema, dataContext, t),
+    [effectivePayloadSchema, dataContext, t]
   );
 
   // §16.5 - Expression validation for this step
@@ -7193,8 +7213,8 @@ export const StepConfigPanel: React.FC<{
       };
     }
 
-    return validateWorkflowSaveAsPathShape(saveAs);
-  }, [saveAs, dataContext.steps]);
+    return validateWorkflowSaveAsPathShape(saveAs, t);
+  }, [saveAs, dataContext.steps, t]);
 
   const removeInvalidWaitConfigFields = useCallback((config: Record<string, unknown>): Record<string, unknown> => {
     const nextConfig = { ...config };
@@ -8732,18 +8752,62 @@ const SchemaFieldRow: React.FC<{
   const constraintLines: string[] = [];
   if (field.constraints) {
     if (field.constraints.enum) {
-      constraintLines.push(`Values: ${field.constraints.enum.slice(0, 5).map(v => JSON.stringify(v)).join(', ')}${field.constraints.enum.length > 5 ? '...' : ''}`);
+      const preview = field.constraints.enum.slice(0, 5).map(v => JSON.stringify(v)).join(', ');
+      const suffix = field.constraints.enum.length > 5 ? '...' : '';
+      constraintLines.push(t('schemaReference.constraints.values', {
+        defaultValue: 'Values: {{list}}{{suffix}}',
+        list: preview,
+        suffix,
+      }));
     }
-    if (field.constraints.minimum !== undefined) constraintLines.push(`Min: ${field.constraints.minimum}`);
-    if (field.constraints.maximum !== undefined) constraintLines.push(`Max: ${field.constraints.maximum}`);
-    if (field.constraints.minLength !== undefined) constraintLines.push(`Min length: ${field.constraints.minLength}`);
-    if (field.constraints.maxLength !== undefined) constraintLines.push(`Max length: ${field.constraints.maxLength}`);
-    if (field.constraints.pattern) constraintLines.push(`Pattern: ${field.constraints.pattern}`);
-    if (field.constraints.format) constraintLines.push(`Format: ${field.constraints.format}`);
-    if (field.constraints.examples) constraintLines.push(`Examples: ${field.constraints.examples.slice(0, 3).map(v => JSON.stringify(v)).join(', ')}`);
+    if (field.constraints.minimum !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.min', {
+        defaultValue: 'Min: {{value}}',
+        value: field.constraints.minimum,
+      }));
+    }
+    if (field.constraints.maximum !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.max', {
+        defaultValue: 'Max: {{value}}',
+        value: field.constraints.maximum,
+      }));
+    }
+    if (field.constraints.minLength !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.minLength', {
+        defaultValue: 'Min length: {{value}}',
+        value: field.constraints.minLength,
+      }));
+    }
+    if (field.constraints.maxLength !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.maxLength', {
+        defaultValue: 'Max length: {{value}}',
+        value: field.constraints.maxLength,
+      }));
+    }
+    if (field.constraints.pattern) {
+      constraintLines.push(t('schemaReference.constraints.pattern', {
+        defaultValue: 'Pattern: {{value}}',
+        value: field.constraints.pattern,
+      }));
+    }
+    if (field.constraints.format) {
+      constraintLines.push(t('schemaReference.constraints.format', {
+        defaultValue: 'Format: {{value}}',
+        value: field.constraints.format,
+      }));
+    }
+    if (field.constraints.examples) {
+      constraintLines.push(t('schemaReference.constraints.examples', {
+        defaultValue: 'Examples: {{list}}',
+        list: field.constraints.examples.slice(0, 3).map(v => JSON.stringify(v)).join(', '),
+      }));
+    }
   }
   if (field.defaultValue !== undefined) {
-    constraintLines.push(`Default: ${JSON.stringify(field.defaultValue)}`);
+    constraintLines.push(t('schemaReference.constraints.default', {
+      defaultValue: 'Default: {{value}}',
+      value: JSON.stringify(field.defaultValue),
+    }));
   }
 
   return (
@@ -8858,7 +8922,12 @@ const SchemaReferenceSection: React.FC<{
     navigator.clipboard.writeText(allPaths.join('\n'));
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
-    onCopyPath?.(`${allPaths.length} paths copied`);
+    // The paths are on the clipboard already; onCopyPath would overwrite them with this message.
+    toast.success(t('schemaReference.pathsCopied', {
+      count: allPaths.length,
+      defaultValue_one: '{{count}} path copied',
+      defaultValue_other: '{{count}} paths copied',
+    }), { duration: 1500 });
   };
 
   return (

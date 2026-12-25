@@ -480,8 +480,8 @@ const AppearanceSettings = () => {
                   }`}
                 >
                   <div className="grid grid-cols-2 gap-2">
-                    <ThemePairPreview swatch={pair.light} label={`${pair.label} light`} />
-                    <ThemePairPreview swatch={pair.dark} label={`${pair.label} dark`} />
+                    <ThemePairPreview swatch={pair.light} label={t('appearance.pairs.lightPreview', { defaultValue: '{{pair}} light', pair: t(pair.labelKey, { defaultValue: pair.label }) })} />
+                    <ThemePairPreview swatch={pair.dark} label={t('appearance.pairs.darkPreview', { defaultValue: '{{pair}} dark', pair: t(pair.labelKey, { defaultValue: pair.label }) })} />
                   </div>
                   <div className="mt-2 text-sm font-medium">{t(pair.labelKey, { defaultValue: pair.label })}</div>
                   <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -506,8 +506,8 @@ const AppearanceSettings = () => {
                 }`}
               >
                 <div className="grid grid-cols-2 gap-2">
-                  <ThemePairPreview swatch={customSwatch('light')} label="Custom light" />
-                  <ThemePairPreview swatch={customSwatch('dark')} label="Custom dark" />
+                  <ThemePairPreview swatch={customSwatch('light')} label={t('appearance.pairs.lightPreview', { defaultValue: '{{pair}} light', pair: t('appearance.pairs.custom.label', { defaultValue: 'Custom' }) })} />
+                  <ThemePairPreview swatch={customSwatch('dark')} label={t('appearance.pairs.darkPreview', { defaultValue: '{{pair}} dark', pair: t('appearance.pairs.custom.label', { defaultValue: 'Custom' }) })} />
                 </div>
                 <div className="mt-2 text-sm font-medium">
                   {t('appearance.pairs.custom.label', { defaultValue: 'Custom' })}

@@ -400,13 +400,14 @@ const normalizeSchemaType = (schema?: JsonSchema): string | undefined => {
   return schema.type;
 };
 
-const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
-  ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select user' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select user' },
-  clientid: { resource: 'client', fixedValueHint: 'Select client' },
+// No hint text here: each picker has a translated placeholder of its own.
+const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string }> = {
+  ticketid: { resource: 'ticket' },
+  actorcontactid: { resource: 'contact' },
+  contactid: { resource: 'contact' },
+  createdbyuserid: { resource: 'user' },
+  actoruserid: { resource: 'user' },
+  clientid: { resource: 'client' },
 };
 
 const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonSchema => {
@@ -476,7 +477,6 @@ const resolveRunDialogPickerField = (
     nullable: Array.isArray(schema.type) ? schema.type.includes('null') : false,
     editor: {
       kind: 'picker',
-      fixedValueHint: fallback.fixedValueHint,
       picker: {
         resource: fallback.resource,
       },
@@ -1128,7 +1128,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         ? t('runDialog.schema.selectedEventWarningPrefix', {
             defaultValue: 'Selected event ({{selectedEventType}}) may not match this workflow\'s trigger ({{triggerEventName}}). ',
             selectedEventType,
-            triggerEventName: triggerEventName ?? 'none',
+            triggerEventName: triggerEventName ?? t('runDialog.schema.noTriggerEvent', { defaultValue: 'none' }),
           })
         : '';
 
@@ -1316,7 +1316,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         reportPayloadIssues: true
       });
       if (!result?.runId) {
-        throw new Error('The server did not return a run id for the started run.');
+        throw new Error(t('runDialog.startFailure.missingRunId', {
+          defaultValue: 'The server did not return a run id for the started run.',
+        }));
       }
       if (result.payloadValidation) {
         // Say which fields to fix, and show each problem next to its field.
@@ -2260,8 +2262,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                                   {t('runDialog.schema.typeMismatchLine', {
                                     defaultValue: '{{field}}: event {{eventType}} vs workflow {{payloadType}}',
                                     field: item.field,
-                                    eventType: item.eventType ?? 'unknown',
-                                    payloadType: item.payloadType ?? 'unknown',
+                                    eventType: item.eventType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
+                                    payloadType: item.payloadType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
                                   })}
                                 </div>
                               ))}

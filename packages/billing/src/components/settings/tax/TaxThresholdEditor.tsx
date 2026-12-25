@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
 import {
@@ -42,10 +43,14 @@ import {
 } from '../../../actions/taxSettingsActions';
 
 // Zod schema for form validation
-const taxThresholdSchema = z.object({
-  min_amount: z.number().min(0, 'Min amount must be 0 or greater'),
+const buildTaxThresholdSchema = (t: TFunction) => z.object({
+  min_amount: z.number().min(0, t('tax.thresholds.validation.minAmountMin', {
+    defaultValue: 'Min amount must be 0 or greater',
+  })),
   max_amount: z.number().nullable().optional(),
-  rate: z.number().min(0, 'Rate must be 0 or greater').max(100, 'Rate cannot exceed 100%'),
+  rate: z.number().min(0, t('tax.thresholds.validation.rateMin', { defaultValue: 'Rate must be 0 or greater' })).max(100, t('tax.thresholds.validation.rateMax', {
+    defaultValue: 'Rate cannot exceed 100%',
+  })),
 }).refine(
   (data) => {
     if (data.max_amount !== null && data.max_amount !== undefined) {
@@ -54,12 +59,14 @@ const taxThresholdSchema = z.object({
     return true;
   },
   {
-    message: 'Max amount must be greater than min amount',
+    message: t('tax.thresholds.validation.maxAboveMin', {
+      defaultValue: 'Max amount must be greater than min amount',
+    }),
     path: ['max_amount'],
   }
 );
 
-type TaxThresholdFormData = z.infer<typeof taxThresholdSchema>;
+type TaxThresholdFormData = z.infer<ReturnType<typeof buildTaxThresholdSchema>>;
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -94,6 +101,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
     setCurrentPage(1);
   };
 
+  const taxThresholdSchema = useMemo(() => buildTaxThresholdSchema(t), [t]);
   const form = useForm<TaxThresholdFormData>({
     resolver: zodResolver(taxThresholdSchema),
     defaultValues: {

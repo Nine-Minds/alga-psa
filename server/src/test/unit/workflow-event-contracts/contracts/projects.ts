@@ -7,6 +7,7 @@ import {
   buildProjectTaskDependencyBlockedPayload,
   buildProjectTaskDependencyUnblockedPayload,
   buildProjectTaskStatusChangedPayload,
+  buildProjectTaskUnassignedPayload,
   buildProjectUpdatedPayload,
 } from '@alga-psa/workflow-streams';
 import type { EmitterContracts } from '../registryTypes';
@@ -20,6 +21,8 @@ import { IDS, NOW, project, projectTask } from '../fixtures';
 
 const ACTIONS = 'packages/projects/src/actions';
 const SERVICE = 'server/src/lib/api/services/ProjectService.ts';
+/** Every task write goes through projectTaskWriteCore, so its events have one emitter. */
+const TASK_EVENTS = 'shared/lib/projects/projectTaskEvents.ts';
 
 type ProjectEventType =
   | 'PROJECT_CREATED'
@@ -30,6 +33,7 @@ type ProjectEventType =
   | 'PROJECT_APPROVAL_REJECTED'
   | 'PROJECT_TASK_CREATED'
   | 'PROJECT_TASK_ASSIGNED'
+  | 'PROJECT_TASK_UNASSIGNED'
   | 'PROJECT_TASK_STATUS_CHANGED'
   | 'PROJECT_TASK_COMPLETED'
   | 'PROJECT_TASK_DEPENDENCY_BLOCKED'
@@ -65,6 +69,16 @@ const taskCreated = (withDue: boolean) =>
     status: 'To Do',
     createdByUserId: IDS.user,
     createdAt: new Date(NOW),
+  });
+
+const taskUnassigned = () =>
+  buildProjectTaskUnassignedPayload({
+    projectId: project.project_id,
+    taskId: projectTask.task_id,
+    previousAssignedToId: IDS.previousAssignee,
+    previousAssignedToType: 'user',
+    unassignedByUserId: IDS.user,
+    unassignedAt: new Date(NOW),
   });
 
 const taskStatusChanged = () =>
@@ -199,42 +213,33 @@ export const projectContracts = {
   PROJECT_TASK_CREATED: {
     status: 'covered',
     cases: [
-      { site: `${ACTIONS}/projectTaskActions.ts#addTaskToPhase`, build: () => taskCreated(true) },
-      { site: `${ACTIONS}/projectTaskActions.ts#duplicateTaskToPhase`, build: () => taskCreated(false) },
-      { site: `packages/projects/src/lib/recordsImport/projectTaskRowImporter.ts#announce`, build: () => taskCreated(true) },
-      { site: `${SERVICE}#createTask`, build: () => taskCreated(true) },
+      { site: `${TASK_EVENTS}#queueTaskCreated`, build: () => taskCreated(true) },
+      { site: `${TASK_EVENTS}#queueTaskCreated`, build: () => taskCreated(false) },
     ],
   },
 
   PROJECT_TASK_ASSIGNED: {
     status: 'covered',
     cases: [
-      { site: `${ACTIONS}/projectTaskActions.ts#updateTaskWithChecklist`, build: () => taskAssigned('user') },
-      { site: `${ACTIONS}/projectTaskActions.ts#addTaskToPhase`, build: () => taskAssigned('user', false) },
-      { site: `${ACTIONS}/projectTaskActions.ts#assignTeamToProjectTask`, build: () => taskAssigned('team') },
-      { site: `${ACTIONS}/projectTaskActions.ts#duplicateTaskToPhase`, build: () => taskAssigned('user') },
-      { site: `packages/projects/src/lib/recordsImport/projectTaskRowImporter.ts#announce`, build: () => taskAssigned('user') },
-      { site: `${SERVICE}#createTask`, build: () => taskAssigned('user') },
-      { site: `${SERVICE}#updateTask`, build: () => taskAssigned('user') },
+      { site: `${TASK_EVENTS}#queueAssigned`, build: () => taskAssigned('user') },
+      { site: `${TASK_EVENTS}#queueAssigned`, build: () => taskAssigned('team') },
+      { site: `${TASK_EVENTS}#queueAssigned`, build: () => taskAssigned('user', false) },
     ],
+  },
+
+  PROJECT_TASK_UNASSIGNED: {
+    status: 'covered',
+    cases: [{ site: `${TASK_EVENTS}#queueTaskChanged`, build: taskUnassigned }],
   },
 
   PROJECT_TASK_STATUS_CHANGED: {
     status: 'covered',
-    cases: [
-      { site: `${ACTIONS}/projectTaskActions.ts#updateTaskWithChecklist`, build: taskStatusChanged },
-      { site: `${ACTIONS}/projectTaskActions.ts#updateTaskStatus`, build: taskStatusChanged },
-      { site: `${SERVICE}#updateTask`, build: taskStatusChanged },
-    ],
+    cases: [{ site: `${TASK_EVENTS}#queueTaskChanged`, build: taskStatusChanged }],
   },
 
   PROJECT_TASK_COMPLETED: {
     status: 'covered',
-    cases: [
-      { site: `${ACTIONS}/projectTaskActions.ts#updateTaskWithChecklist`, build: taskCompleted },
-      { site: `${ACTIONS}/projectTaskActions.ts#updateTaskStatus`, build: taskCompleted },
-      { site: `${SERVICE}#updateTask`, build: taskCompleted },
-    ],
+    cases: [{ site: `${TASK_EVENTS}#queueTaskChanged`, build: taskCompleted }],
   },
 
   PROJECT_TASK_DEPENDENCY_BLOCKED: {

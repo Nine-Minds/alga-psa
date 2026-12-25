@@ -16,7 +16,8 @@
     "textColor": "Colore del testo",
     "preview": "Anteprima",
     "sampleTag": "Tag di esempio",
-    "resetToDefault": "Ripristina impostazioni predefinite"
+    "resetToDefault": "Ripristina impostazioni predefinite",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Nessun cliente"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} reazioni",
     "ariaYouReacted": ", hai reagito",
     "ariaSummary_few": "{{emoji}} {{count}} reazioni",
-    "ariaSummary_many": "{{emoji}} {{count}} reazioni"
+    "ariaSummary_many": "{{emoji}} {{count}} reazioni",
+    "someone": "Qualcuno",
+    "namesAndMore_one": "{{names}} e altri {{count}}",
+    "namesAndMore_other": "{{names}} e altri {{count}}",
+    "addReaction": "Aggiungi reazione"
   },
   "credits": {
     "expiresInDaysOn_one": "Scade tra {{count}} giorno, il {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Scade tra {{count}} giorni, il {{date}}",
     "expiresInDaysOn_many": "Scade tra {{count}} giorni, il {{date}}",
     "expiringForClient_few": "{{count}} crediti di {{clientName}} scadranno presto",
-    "expiringForClient_many": "{{count}} crediti di {{clientName}} scadranno presto"
+    "expiringForClient_many": "{{count}} crediti di {{clientName}} scadranno presto",
+    "expiringSoon": "In scadenza",
+    "expired": "Scaduto",
+    "noExpiration": "Nessuna scadenza",
+    "noExpirationDate": "Questo credito non ha una data di scadenza",
+    "expiredOn": "Scaduto il {{date}}",
+    "expiredOnUnknownDate": "Scaduto in data sconosciuta",
+    "expiresOn": "Scade il {{date}}",
+    "expiringTitle": "Crediti in scadenza",
+    "totalAmount": "Importo totale:",
+    "earliestExpiration": "Prima scadenza:",
+    "expiringBetween_one": "{{count}} credito scadrà tra il {{start}} e il {{end}}",
+    "expiringBetween_other": "{{count}} crediti scadranno tra il {{start}} e il {{end}}",
+    "viewCredits": "Visualizza crediti"
   },
   "staleAction": {
     "message": "Questa pagina non è aggiornata. Aggiornala per ripristinare gli aggiornamenti e le azioni."
@@ -140,7 +158,8 @@
     "closeDialog": "Chiudi finestra di dialogo",
     "insertField": "Inserisci campo",
     "clearSearch": "Cancella ricerca",
-    "exportCsv": "Esporta CSV"
+    "exportCsv": "Esporta CSV",
+    "dismiss": "Ignora"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -300,7 +319,20 @@
       "rateLimited_one": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuto e riprova.",
       "rateLimited_other": "Troppe richieste di reimpostazione per questo indirizzo. Questa volta non è stato inviato nulla. Attendi {{count}} minuti e riprova.",
       "whatsNext": "Cosa fare ora?",
-      "didntReceive": "Non hai ricevuto l'e-mail?"
+      "didntReceive": "Non hai ricevuto l'e-mail?",
+      "logoAlt": "Logo aziendale",
+      "title": "Controlla la tua email",
+      "subtitle": "Ti abbiamo inviato un link per reimpostare la password",
+      "linkNote": "Se esiste un account con l'indirizzo email {{email}}, riceverai a breve un link per reimpostare la password.",
+      "stepInbox": "Controlla la tua casella di posta",
+      "stepLink": "Fai clic sul link di reimpostazione nell'email",
+      "stepPassword": "Imposta la nuova password",
+      "hintSpam": "Controlla la cartella spam o posta indesiderata",
+      "hintAddress": "Assicurati di aver inserito l'email corretta",
+      "hintExpiry": "Il link scade tra 1 ora",
+      "sending": "Invio in corso...",
+      "requestAnother": "Richiedi un altro link",
+      "backToSignIn": "Torna all'accesso"
     },
     "sso": {
       "signInWithMicrosoft": "Accedi con Microsoft",
@@ -328,6 +360,16 @@
         "tooCommon": "La password è troppo comune. Scegliere una password più sicura",
         "sequentialCharacters": "La password non può contenere caratteri in sequenza"
       }
+    },
+    "handoff": {
+      "missingToken": "Token di accesso mancante o non valido. Prova ad accedere di nuovo.",
+      "networkIssue": "Si è verificato un problema di rete durante il completamento dell'accesso.",
+      "sessionFailed": "Impossibile creare una sessione su questo dominio. Prova ad accedere di nuovo.",
+      "tokenExpired": "Il token di accesso monouso non è più valido. Torna alla pagina di accesso e riprova.",
+      "failedTitle": "Impossibile completare l'accesso",
+      "redirectHint": "Verrai reindirizzato alla nostra pagina di accesso sicura per ricominciare.",
+      "preparing": "Preparazione della sessione sicura",
+      "preparingHint": "Un attimo di pazienza: di solito basta un secondo."
     }
   },
   "share": {
@@ -340,12 +382,18 @@
       "downloadFailed": "Download non riuscito",
       "linkNotAvailable": "Link non disponibile",
       "linkExpired": "Questo link di condivisione è scaduto.",
-      "downloadLimitReached": "Il limite di download è stato raggiunto."
+      "downloadLimitReached": "Il limite di download è stato raggiunto.",
+      "linkRevoked": "Questo link di condivisione è stato revocato.",
+      "linkInvalid": "Link di condivisione non valido",
+      "fileNotFound": "File non trovato"
     },
     "downloadStarted": "Download avviato con successo!",
     "enterPassword": "Inserisci password",
     "downloadsUsed": "{{used}} di {{max}} download utilizzati",
-    "expiresAt": "Scade il: {{date}}"
+    "expiresAt": "Scade il: {{date}}",
+    "loginRequired": "Questo file richiede l'autenticazione. Accedi per scaricarlo.",
+    "downloading": "Download in corso...",
+    "downloadFile": "Scarica file"
   },
   "tickets": {
     "responseSource": {
@@ -705,6 +753,7 @@
     "videoUnsupported": "Formato video ({{mimeType}}) non supportato per la riproduzione nel browser",
     "videoTagUnsupported": "Il tuo browser non supporta il tag video.",
     "unnamed": "Senza titolo",
+    "untitledDocument": "Documento senza titolo",
     "videoDownloadInfo": "Il video verrà scaricato e potrà essere riprodotto con il lettore predefinito del sistema.",
     "previewUnavailableNoId": "Anteprima non disponibile (nessun identificatore)",
     "previewLoadFailed": "Impossibile caricare l'anteprima",
@@ -731,7 +780,10 @@
       "bulkDeleteSuccess_few": "{{count}} documenti eliminati correttamente",
       "bulkDeleteSuccess_many": "{{count}} documenti eliminati correttamente",
       "moveDocumentsSuccess_few": "{{count}} documenti spostati in {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documenti spostati in {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documenti spostati in {{destination}}",
+      "deleteValidationFailed": "Impossibile convalidare l'eliminazione. Riprova.",
+      "openFailed": "Impossibile aprire il documento",
+      "visibilityToggleFailed": "Impossibile aggiornare la visibilità"
     },
     "empty": {
       "default": "Nessun documento trovato",
@@ -788,7 +840,8 @@
       "showAllFolders": "Mostra tutte le cartelle",
       "showEntityFolders": "Mostra cartelle dell'entità",
       "bulkMoveDescription_few": "Seleziona la cartella di destinazione per {{count}} documenti",
-      "bulkMoveDescription_many": "Seleziona la cartella di destinazione per {{count}} documenti"
+      "bulkMoveDescription_many": "Seleziona la cartella di destinazione per {{count}} documenti",
+      "createTitle": "Crea nuova cartella"
     },
     "filters": {
       "searchLabel": "Cerca documenti",
@@ -847,8 +900,11 @@
       },
       "clientVisibilityLabel": "Visibilità cliente",
       "entityOptions": {
-        "all": "Tutte le entità"
-      }
+        "all": "Tutte le entità",
+        "allTypes": "Tutti i tipi di entità"
+      },
+      "show": "Mostra filtri",
+      "collapse": "Comprimi filtri"
     },
     "selector": {
       "title": "Seleziona documenti",
@@ -958,6 +1014,27 @@
     "downloadAsPdf": "Scarica come PDF",
     "downloadAsMarkdown": "Scarica come Markdown",
     "move": "Sposta",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Attività di progetto",
+      "client": "Cliente",
+      "contact": "Contatto",
+      "asset": "Asset",
+      "contract": "Contratto",
+      "product": "Prodotto",
+      "quote": "Preventivo",
+      "opportunity": "Opportunità",
+      "invoice": "Fattura",
+      "salesOrder": "Ordine di vendita",
+      "document": "Documento",
+      "user": "Utente",
+      "tenant": "Tenant",
+      "team": "Team",
+      "interaction": "Interazione",
+      "project": "Progetto",
+      "scheduleEntry": "Voce del calendario",
+      "kbArticle": "Articolo della base di conoscenza"
+    },
     "associatedEntityPicker": {
       "allEntities": "Tutte le entità",
       "loadingClients": "Caricamento clienti...",
@@ -969,7 +1046,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Seleziona {{entityType}}",
       "entitySearchPlaceholder": "Cerca {{entityType}}...",
-      "noEntities": "Nessun risultato per {{entityType}}"
+      "noEntities": "Nessun risultato per {{entityType}}",
+      "entityNouns": {
+        "client": "cliente",
+        "contact": "contatto",
+        "ticket": "ticket",
+        "asset": "asset",
+        "projectTask": "attività di progetto",
+        "contract": "contratto",
+        "quote": "preventivo",
+        "opportunity": "opportunità",
+        "product": "prodotto"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documenti",
@@ -1000,7 +1088,20 @@
       "deleteMessage": "Sei sicuro di voler eliminare \"{{name}}\"? Questa azione non può essere annullata. I preventivi che usano già questa immagine continueranno a mostrarla.",
       "use": "Usa come immagine del prodotto",
       "setFailed": "Impossibile impostare l'immagine del prodotto"
-    }
+    },
+    "page": {
+      "noCurrentUser": "Nessun utente corrente trovato",
+      "initializeFailed": "Inizializzazione non riuscita",
+      "defaultFolders": "Cartelle predefinite",
+      "configureDefaultFolders": "Configura cartelle predefinite"
+    },
+    "card": {
+      "userWithId": "Utente {{id}}...",
+      "unknownUser": "Utente sconosciuto",
+      "type": "Tipo: {{type}}",
+      "size": "Dimensione: {{size}} KB"
+    },
+    "offlineManualSave": "Offline — salvataggio manuale"
   },
   "surveys": {
     "common": {
@@ -1443,7 +1544,17 @@
       "messages": "Messaggi",
       "projects": "Progetti",
       "system": "Sistema",
-      "appointments": "Appuntamenti"
+      "appointments": "Appuntamenti",
+      "assets": "Asset",
+      "inventory": "Inventario",
+      "opportunities": "Opportunità",
+      "quotes": "Preventivi",
+      "sla": "SLA",
+      "schedule": "Pianificazione",
+      "workflow": "Workflow",
+      "co-managed": "Cogestione",
+      "prepaid-alerts": "Avvisi prepagati",
+      "rmm-alerts": "Avvisi RMM"
     },
     "theme": {
       "light": "Chiaro",
@@ -1459,7 +1570,10 @@
     "noResults": "Nessun risultato trovato",
     "searchPlaceholder": "Cerca...",
     "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
-    "selected": "Selezionato"
+    "selected": "Selezionato",
+    "selectedOption": "{{label}} selezionato",
+    "useCustomValue": "Usa \"{{value}}\"",
+    "addNew": "Aggiungi nuovo"
   },
   "pickers": {
     "addNewClient": "Aggiungi nuovo cliente",
@@ -1490,7 +1604,28 @@
     "boards": "Bacheche",
     "inactiveSuffix": "(Inattiva)",
     "searchClients": "Cerca clienti...",
-    "noClientsFound": "Nessun cliente trovato."
+    "noClientsFound": "Nessun cliente trovato.",
+    "hasActiveContract": "Ha un contratto attivo",
+    "selectClient": "Seleziona cliente",
+    "activeClients": "Clienti attivi",
+    "inactiveClients": "Clienti inattivi",
+    "allClients": "Tutti i clienti",
+    "allClientTypes": "Tutti i tipi",
+    "companies": "Aziende",
+    "individuals": "Persone fisiche",
+    "clientType": "Tipo",
+    "selectContact": "Seleziona contatto",
+    "none": "Nessuno",
+    "searchContacts": "Cerca contatti...",
+    "contacts": "Contatti",
+    "noContactsFound": "Nessun contatto trovato",
+    "selectUsers": "Seleziona utenti...",
+    "teams": "Team",
+    "team": "Team",
+    "unknownLead": "Responsabile sconosciuto",
+    "teamMembersAndLead_one": "{{count}} membro · Responsabile: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} membri · Responsabile: {{lead}}",
+    "clearAll": "Cancella tutto"
   },
   "serviceTypeSelect": {
     "placeholder": "Seleziona un tipo di servizio...",
@@ -1559,6 +1694,10 @@
       "templateNotFoundDetail": "Il modello che stai cercando non esiste o è stato eliminato.",
       "teamLeadAccessDetail": "Per approvare i fogli di presenza dei membri del tuo team, devi essere un team lead.",
       "teamsTabEnableHint": "Chiedi a un amministratore PSA di abilitare l'integrazione Teams per questo tenant prima di riaprire la scheda.",
+      "ssoSettingsLoadFailed": "Si è verificato un errore imprevisto durante il caricamento delle impostazioni SSO",
+      "ssoAccountsLoadFailed": "Impossibile caricare i tuoi account SSO collegati. Riprova.",
+      "teamsProOnly": "L’integrazione con Microsoft Teams è disponibile solo in Pro.",
+      "withMessage": "Errore: {{message}}",
       "teamsSetupNotFinished": "Configurazione Teams non completata",
       "teamsSetupNotFinishedHint": "Chiedi a un amministratore PSA di completare la configurazione Teams e poi riapri la scheda personale.",
       "teamsTabAdminHint": "Chiedi a un amministratore PSA di completare la configurazione Teams e poi riapri la scheda."
@@ -1580,7 +1719,8 @@
       "editAsset": "Modifica asset",
       "slaSettings": "Impostazioni SLA",
       "documentEditor": "Editor documenti",
-      "accountManagement": "Gestione account"
+      "accountManagement": "Gestione account",
+      "activityFeedFor": "Feed attività di {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Connesso come {{name}}",
@@ -1649,10 +1789,18 @@
       "finished": "Configurazione completata. Puoi chiudere questa finestra.",
       "notFinished": "La configurazione non è stata completata. Torna ad AlgaPSA per controllare l'errore.",
       "returnLink": "Torna ad AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Esamina l'attività delle email in uscita e risolvi i problemi di consegna delle notifiche."
     }
   },
   "feedback": {
-    "providePlaceholder": "Per favore fornisci un feedback"
+    "providePlaceholder": "Per favore fornisci un feedback",
+    "sent": "Grazie per il tuo feedback. Il messaggio è stato inviato.",
+    "sendFailed": "Errore durante l'invio del feedback. Riprova.",
+    "thumbUp": "Pollice in su",
+    "thumbDown": "Pollice in giù",
+    "send": "Invia"
   },
   "presence": {
     "noOneElseEditing": "Nessun altro sta modificando",
@@ -1661,7 +1809,8 @@
       "remoteValue": "Valore remoto:",
       "keepYours": "Mantieni il tuo",
       "takeTheirs": "Usa quello remoto"
-    }
+    },
+    "unnamedUser": "Utente"
   },
   "labels": {
     "printColumns": "Colonne di stampa",
@@ -1778,7 +1927,8 @@
       "range_few": "{{first}}–{{last}} di {{count}} elementi",
       "range_many": "{{first}}–{{last}} di {{count}} elementi",
       "perPage": "{{count}} per pagina"
-    }
+    },
+    "resizeColumn": "Ridimensiona la colonna {{column}}"
   },
   "richTextEditorSkeleton": {
     "loading": "Caricamento editor…"
@@ -1927,7 +2077,9 @@
     "errors": {
       "providerRequired": "useTags deve essere usato all’interno di un TagProvider"
     },
-    "empty": "Nessun tag trovato"
+    "empty": "Nessun tag trovato",
+    "moreCount_one": "+{{count}} altri",
+    "moreCount_other": "+{{count}} altri"
   },
   "statusDialog": {
     "nameRequired": "Il nome dello stato è obbligatorio",
@@ -1980,7 +2132,8 @@
       "noUsername": "nessun nome utente",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "menzione"
-    }
+    },
+    "placeholder": "Inizia a scrivere..."
   },
   "emailPreferences": {
     "loading": "Caricamento delle preferenze email…",
@@ -2522,5 +2675,9 @@
     "workflowEvents": "Torna agli eventi",
     "deadLetter": "Torna ai messaggi non recapitabili",
     "tasks": "Torna alle attività"
+  },
+  "treeSelect": {
+    "includeCategory": "Includi categoria",
+    "excludeCategory": "Escludi categoria"
   }
 }

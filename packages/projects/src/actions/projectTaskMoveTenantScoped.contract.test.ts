@@ -9,9 +9,9 @@ const section = source.slice(
 );
 
 describe('project task move tenant-scoped query contract', () => {
-  it('uses structural tenant scoping for phase move task and ticket-link roots', () => {
+  it('uses structural tenant scoping for the task reads and leaves the writes to the core', () => {
     expect(section).toContain("tenantScopedTable(trx, 'project_tasks', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'project_ticket_links', tenant)");
+    expect(section).toContain('moveProjectTaskToPhase(trx, tenant,');
     expect(section).not.toContain(".where({ task_id: beforeTaskId, tenant })");
     expect(section).not.toContain(".where({ task_id: afterTaskId, tenant })");
     expect(section).not.toContain('project_status_mapping_id: finalStatusMappingId,\n                        tenant');

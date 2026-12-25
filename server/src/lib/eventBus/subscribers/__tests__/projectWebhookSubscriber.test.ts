@@ -344,4 +344,33 @@ describe('projectWebhookSubscriber', () => {
     expect(tagState.getByEntityMock).not.toHaveBeenCalled();
     expect(queueState.enqueueMock.mock.calls.map((c) => c[0].webhookId)).toEqual(['tag-match']);
   });
+
+  it('delivers comment events with the comment id and nothing for a payload that is held back', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
+      { webhookId: 'full', eventFilter: { entity_ids: ['task-1'] }, payloadFields: { project: ['comment'] } },
+    ]);
+    const [handler] = Array.from(eventBusState.handlers.get('PROJECT_TASK_COMMENT_CREATED')!);
+    const event = {
+      id: 'event-comment-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_TASK_COMMENT_CREATED',
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1', taskCommentId: 'comment-1' },
+    };
+    const comment = { comment_id: 'comment-1', text: 'Looks good' };
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue({ project_id: 'project-1', task_id: 'task-1', comment_id: 'comment-1', comment });
+
+    await handler(event);
+
+    expect(webhookModelState.listForEventTypeMock).toHaveBeenCalledWith(TENANT, 'project.task.comment.added');
+    expect(queueState.enqueueMock.mock.calls.map(([job]) => job.payload)).toEqual([
+      { task_id: 'task-1', comment_id: 'comment-1' },
+      { project_id: 'project-1', task_id: 'task-1', comment },
+    ]);
+
+    queueState.enqueueMock.mockClear();
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue(null);
+    await handler(event);
+    expect(queueState.enqueueMock).not.toHaveBeenCalled();
+  });
 });

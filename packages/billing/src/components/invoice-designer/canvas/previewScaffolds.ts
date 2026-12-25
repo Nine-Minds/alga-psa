@@ -10,6 +10,8 @@ import {
 
 type NodeMetadata = Record<string, unknown>;
 
+export type DesignerTranslator = (key: string, options?: Record<string, unknown>) => string;
+
 export type EditorPreviewScaffold = {
   text: string;
   isPlaceholder: boolean;
@@ -25,7 +27,7 @@ const normalizeHintText = (value: string): string =>
     .trim()
     .toLowerCase();
 
-const coercePreviewValue = (value: unknown): string => {
+const coercePreviewValue = (value: unknown, t?: DesignerTranslator): string => {
   if (typeof value === 'string') {
     return value.trim();
   }
@@ -33,14 +35,16 @@ const coercePreviewValue = (value: unknown): string => {
     return Number.isFinite(value) ? String(value) : '';
   }
   if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
+    return value
+      ? t?.('designer.canvas.sampleYes', { defaultValue: 'Yes' }) ?? 'Yes'
+      : t?.('designer.canvas.sampleNo', { defaultValue: 'No' }) ?? 'No';
   }
   if (value && typeof value === 'object') {
     const asRecord = value as Record<string, unknown>;
     const nested =
-      coercePreviewValue(asRecord.value) ||
-      coercePreviewValue(asRecord.text) ||
-      coercePreviewValue(asRecord.label);
+      coercePreviewValue(asRecord.value, t) ||
+      coercePreviewValue(asRecord.text, t) ||
+      coercePreviewValue(asRecord.label, t);
     if (nested.length > 0) {
       return nested;
     }
@@ -48,7 +52,7 @@ const coercePreviewValue = (value: unknown): string => {
   return '';
 };
 
-const resolveSampleValue = (metadata: NodeMetadata): string => {
+const resolveSampleValue = (metadata: NodeMetadata, t?: DesignerTranslator): string => {
   const candidates = [
     metadata.previewValue,
     metadata.sampleValue,
@@ -60,7 +64,7 @@ const resolveSampleValue = (metadata: NodeMetadata): string => {
     metadata.example,
   ];
   for (const candidate of candidates) {
-    const resolved = coercePreviewValue(candidate);
+    const resolved = coercePreviewValue(candidate, t);
     if (resolved.length > 0) {
       return resolved;
     }
@@ -89,6 +93,7 @@ const inferContextualValueScaffold = (input: {
   format: string;
   currencyCode: string;
   dateFormat?: CountryDateFormat;
+  t?: DesignerTranslator;
 }): string => {
   const contextHaystack = normalizeHintText(`${input.bindingKey} ${input.labelHint}`);
   if (
@@ -112,7 +117,7 @@ const inferContextualValueScaffold = (input: {
     return dateScaffoldHint(input.dateFormat);
   }
   if (hasAnyKeyword(contextHaystack, [/\bpo\b/, /\bpo number\b/, /\bpurchase order\b/, /\bpurchaseorder\b/])) {
-    return 'Optional';
+    return input.t?.('designer.canvas.optionalValue', { defaultValue: 'Optional' }) ?? 'Optional';
   }
   if (input.format === 'date') {
     return dateScaffoldHint(input.dateFormat);
@@ -123,24 +128,7 @@ const inferContextualValueScaffold = (input: {
   if (input.placeholderHint.length > 0) {
     return input.placeholderHint;
   }
-  return 'Sample value';
-};
-
-const inferContextualLabelScaffold = (labelHint: string): string => {
-  const lowered = normalizeHintText(labelHint);
-  if (hasAnyKeyword(lowered, [/\binvoice (number|no|id)\b/, /\binvoice #\b/, /\binv #\b/])) {
-    return 'Invoice #';
-  }
-  if (hasAnyKeyword(lowered, [/\b(issue|invoice) date\b/, /\bissued\b/])) {
-    return 'Issue Date';
-  }
-  if (hasAnyKeyword(lowered, [/\bdue date\b/, /\bduedate\b/])) {
-    return 'Due Date';
-  }
-  if (hasAnyKeyword(lowered, [/\bpo\b/, /\bpo number\b/, /\bpurchase order\b/, /\bpurchaseorder\b/])) {
-    return 'PO Number';
-  }
-  return 'Label';
+  return input.t?.('designer.canvas.sampleValue', { defaultValue: 'Sample value' }) ?? 'Sample value';
 };
 
 const resolveFieldLabelHint = (metadata: NodeMetadata): string =>
@@ -150,10 +138,11 @@ const resolveFieldLabelHint = (metadata: NodeMetadata): string =>
 export const resolveFieldPreviewScaffold = (
   node: DesignerNode,
   currencyCode: string = 'USD',
-  dateFormat?: CountryDateFormat
+  dateFormat?: CountryDateFormat,
+  t?: DesignerTranslator
 ): EditorPreviewScaffold => {
   const metadata = getNodeMetadata(node) as NodeMetadata;
-  const sampleValue = resolveSampleValue(metadata);
+  const sampleValue = resolveSampleValue(metadata, t);
   if (sampleValue.length > 0) {
     return {
       text: sampleValue,
@@ -176,12 +165,13 @@ export const resolveFieldPreviewScaffold = (
       format,
       currencyCode,
       dateFormat,
+      t,
     }),
     isPlaceholder: true,
   };
 };
 
-export const resolveLabelPreviewScaffold = (node: DesignerNode): EditorPreviewScaffold => {
+export const resolveLabelPreviewScaffold = (node: DesignerNode, t?: DesignerTranslator): EditorPreviewScaffold => {
   const explicitLabel = resolveLabelText(node, { includeNameFallback: false }).text;
   if (explicitLabel.length > 0) {
     return {
@@ -190,7 +180,7 @@ export const resolveLabelPreviewScaffold = (node: DesignerNode): EditorPreviewSc
     };
   }
   return {
-    text: inferContextualLabelScaffold(resolveLabelText(node, { includeNameFallback: false }).text),
+    text: t?.('designer.schema.panels.label-style.fields.text.placeholder', { defaultValue: 'Label' }) ?? 'Label',
     isPlaceholder: true,
   };
 };

@@ -15,6 +15,7 @@ import type {
 } from '../../lib/integrations/marketplace';
 export type { MarketplaceSpreadsheetMonetaryDestination };
 import { formatDecimalMoney } from './marketplaceFormatting';
+import { costSourceLabel } from './marketplaceLabels';
 
 export interface MarketplacePriceBookPreviewRowView {
   sourceRow: number;
@@ -261,7 +262,7 @@ export default function MarketplacePriceBookPreviewPanel({
                 <Badge variant={row.requiresAuthorityChoice ? 'warning' : 'info'}>
                   {t('priceBooks.import.marketplace.competingBadge', {
                     defaultValue: 'Competing: {{sources}}',
-                    sources: row.competingSources.join(' vs '),
+                    sources: row.competingSources.map((source) => costSourceLabel(t, source)).join(', '),
                   })}
                 </Badge>
                 {onSelectRowAuthority && (
@@ -276,10 +277,30 @@ export default function MarketplacePriceBookPreviewPanel({
                       defaultValue: 'Select governing source',
                     })}
                     options={[
-                      { value: 'provider_api', label: 'Provider API governs' },
-                      { value: 'csv_import', label: 'CSV import governs' },
-                      { value: 'statement', label: 'Statement governs' },
-                      { value: 'manual', label: 'Manual governs' },
+                      {
+                        value: 'provider_api',
+                        label: t('priceBooks.import.marketplace.authorityOptions.providerApi', {
+                          defaultValue: 'Provider API governs',
+                        }),
+                      },
+                      {
+                        value: 'csv_import',
+                        label: t('priceBooks.import.marketplace.authorityOptions.csvImport', {
+                          defaultValue: 'CSV import governs',
+                        }),
+                      },
+                      {
+                        value: 'statement',
+                        label: t('priceBooks.import.marketplace.authorityOptions.statement', {
+                          defaultValue: 'Statement governs',
+                        }),
+                      },
+                      {
+                        value: 'manual',
+                        label: t('priceBooks.import.marketplace.authorityOptions.manual', {
+                          defaultValue: 'Manual governs',
+                        }),
+                      },
                     ]}
                   />
                 )}
@@ -292,7 +313,7 @@ export default function MarketplacePriceBookPreviewPanel({
               </Badge>
             ) : (
               <Badge variant="success">
-                {row.selectedAuthorityPolicy ?? 'csv_import'}
+                {costSourceLabel(t, row.selectedAuthorityPolicy ?? 'csv_import')}
               </Badge>
             )}
           </div>
@@ -332,10 +353,30 @@ export default function MarketplacePriceBookPreviewPanel({
                     defaultValue: 'Select governing source',
                   })}
                   options={[
-                    { value: 'provider_api', label: 'Provider API governs (retain CSV for reconciliation)' },
-                    { value: 'csv_import', label: 'CSV import governs (retain API for reconciliation)' },
-                    { value: 'statement', label: 'Statement governs' },
-                    { value: 'manual', label: 'Manual cost governs' },
+                    {
+                      value: 'provider_api',
+                      label: t('priceBooks.import.marketplace.authorityOptions.providerApiRetainCsv', {
+                        defaultValue: 'Provider API governs (retain CSV for reconciliation)',
+                      }),
+                    },
+                    {
+                      value: 'csv_import',
+                      label: t('priceBooks.import.marketplace.authorityOptions.csvImportRetainApi', {
+                        defaultValue: 'CSV import governs (retain API for reconciliation)',
+                      }),
+                    },
+                    {
+                      value: 'statement',
+                      label: t('priceBooks.import.marketplace.authorityOptions.statement', {
+                        defaultValue: 'Statement governs',
+                      }),
+                    },
+                    {
+                      value: 'manual',
+                      label: t('priceBooks.import.marketplace.authorityOptions.manualCost', {
+                        defaultValue: 'Manual cost governs',
+                      }),
+                    },
                   ]}
                 />
               </div>
@@ -347,8 +388,9 @@ export default function MarketplacePriceBookPreviewPanel({
       <div className="space-y-1">
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t('priceBooks.import.marketplace.rowsTitle', {
-            defaultValue: 'Supplier offer wholesale & reference preview ({{count}} rows)',
             count: preview.summary.wholesaleRows,
+            defaultValue: 'Supplier offer wholesale & reference preview ({{count}} rows)',
+            defaultValue_one: 'Supplier offer wholesale & reference preview ({{count}} row)',
           })}
         </h3>
         <DataTable

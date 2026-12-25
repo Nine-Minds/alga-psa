@@ -123,7 +123,12 @@
       "adjustment": "Adjustment",
       "prorated": "Prorated",
       "proratedDays": "Prorated · {{coveredDays}}/{{periodDays}} days"
-    }
+    },
+    "creditAppliedAmount": "Credit applied: {{amount}}",
+    "sending": "Sending...",
+    "preparing": "Preparing...",
+    "productBadge": "Product",
+    "sendEmailShort": "Send email"
   },
   "invoices": {
     "locations": {
@@ -287,7 +292,10 @@
       "tax": "Tax",
       "termsAndConditions": "Terms & conditions",
       "total": "Total",
-      "validUntil": "Valid until"
+      "validUntil": "Valid until",
+      "loadFailed": "Failed to load quote details. You may not have access to this quote.",
+      "acceptFailed": "Failed to accept the quote. Please try again.",
+      "rejectFailed": "Failed to reject the quote. Please try again."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Sign in to the client portal",
         "signInHint": "Already have a client portal account?"
       }
+    },
+    "document": {
+      "notAvailable": "N/A",
+      "invalidDate": "Invalid date"
     }
   },
   "quoteForm": {
@@ -612,5 +624,11 @@
       "creditCard": "Credit card"
     },
     "tenantDefault": "Tenant default ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/A",
+    "invalidDate": "Invalid date",
+    "unknownStart": "Unknown start",
+    "unknownEnd": "Unknown end"
   }
 }

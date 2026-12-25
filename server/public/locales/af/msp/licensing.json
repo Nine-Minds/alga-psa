@@ -870,7 +870,15 @@
       "target": "Rekord",
       "technician": "Tegnikus",
       "unavailable": "Nie meer beskikbaar nie",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beskrywing",
+        "enable_live_ticket_timer": "Regstreekse tydhouer vir ondersteuningskaartjies",
+        "first_name": "Voornaam",
+        "last_name": "Van",
+        "timezone": "Tydsone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -929,7 +937,21 @@
       "viewOnly": "Slegs bekyk",
       "visibility": "Sigbaarheid van ondersteuningskaartjies",
       "whyTitle": "Waarom kan iemand dit nie sien nie?",
-      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie."
+      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie.",
+      "reasons": {
+        "relationship_not_active": "Die verhouding is nie aktief nie.",
+        "workspace_unavailable": "Een van die werkruimtes is nie beskikbaar nie.",
+        "no_staff_assignment": "Hierdie persoon is nie aan die kliënt toegewys nie.",
+        "no_customer_grant": "Die kliënt het nie hierdie bord gedeel nie.",
+        "grant_dormant_escalation_only": "Die kliënt deel slegs individuele ondersteuningskaartjies wat hulle eskaleer. Bordtoegang is tans sonder uitwerking.",
+        "home_permission_denied": "Hierdie persoon het nie die nodige toestemming vir ondersteuningskaartjies in u werkruimte nie."
+      },
+      "layers": {
+        "lifecycle": "Verhouding",
+        "staff": "Toewysing",
+        "grant": "Toegang deur kliënt verleen",
+        "home": "U toestemmings"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde take",

@@ -540,7 +540,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
                     <span>{t('kits.fields.sku', { defaultValue: 'SKU' })}: <span className="font-mono">{detail.sku || t('common.emptyValue', { defaultValue: '—' })}</span></span>
-                    <span>{t('kits.fields.unit', { defaultValue: 'Unit' })}: {detail.unit_of_measure || 'Kit'}</span>
+                    <span>{t('kits.fields.unit', { defaultValue: 'Unit' })}: {detail.unit_of_measure || t('kits.fields.defaultUnit', { defaultValue: 'Kit' })}</span>
                     <span>{t('kits.usage.usedOnSalesOrders', { defaultValue: 'Used on sales orders' })}: {detail.sales_order_count}</span>
                   </div>
                 </div>

@@ -239,7 +239,7 @@ const Contracts: React.FC = () => {
   const handleTerminateContract = async (clientContractId?: string) => {
     try {
       if (!clientContractId) {
-        throw new Error('Missing client contract identifier');
+        throw new Error(t('contractsList.toasts.failedToTerminateContract', { defaultValue: 'Failed to terminate contract' }));
       }
       const result = await updateClientContractForBilling(clientContractId, { is_active: false });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -258,7 +258,7 @@ const Contracts: React.FC = () => {
   const handleRestoreContract = async (clientContractId?: string) => {
     try {
       if (!clientContractId) {
-        throw new Error('Missing client contract identifier');
+        throw new Error(t('contractsList.toasts.failedToRestoreContract', { defaultValue: 'Failed to restore contract' }));
       }
       const result = await updateClientContractForBilling(clientContractId, { is_active: true });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -277,7 +277,7 @@ const Contracts: React.FC = () => {
   const handleSetToActive = async (clientContractId?: string) => {
     try {
       if (!clientContractId) {
-        throw new Error('Missing client contract identifier');
+        throw new Error(t('contractsList.toasts.failedToActivateContract', { defaultValue: 'Failed to activate contract' }));
       }
       const result = await activateClientContractForBilling(clientContractId);
       if (isActionMessageError(result) || isActionPermissionError(result)) {

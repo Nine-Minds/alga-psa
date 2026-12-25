@@ -30,7 +30,8 @@
     "expiration": "Expiração",
     "source": "Origem",
     "actions": "Ações",
-    "validFrom": "Válido a partir de {{date}}"
+    "validFrom": "Válido a partir de {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Pendente",
@@ -131,7 +132,8 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor das horas restantes: {{value}}",
-    "validFrom": "Válido a partir de {{date}}"
+    "validFrom": "Válido a partir de {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "Não foi possível expirar o bloco de horas.",

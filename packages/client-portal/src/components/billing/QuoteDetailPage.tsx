@@ -75,7 +75,9 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         setClientLocations(Array.isArray(locations) ? locations : []);
       } catch (err) {
         console.error('Error loading quote:', err);
-        setError('Failed to load quote details. You may not have access to this quote.');
+        setError(t('quotes.detail.loadFailed', {
+          defaultValue: 'Failed to load quote details. You may not have access to this quote.',
+        }));
       } finally {
         setIsLoading(false);
       }
@@ -182,7 +184,9 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
       setConfirmAction(null);
     } catch (err) {
       console.error('Error accepting quote:', err);
-      setDecisionError('Failed to accept the quote. Please try again.');
+      setDecisionError(t('quotes.detail.acceptFailed', {
+        defaultValue: 'Failed to accept the quote. Please try again.',
+      }));
     } finally {
       setIsSubmittingDecision(false);
     }
@@ -192,7 +196,9 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     if (!quote || quote.status !== 'sent') return;
 
     if (!rejectionReason.trim()) {
-      setDecisionError('Please add a short comment before rejecting this quote.');
+      setDecisionError(t('quotes.detail.rejectCommentRequired', {
+        defaultValue: 'Please add a short comment before rejecting this quote.',
+      }));
       setConfirmAction(null);
       return;
     }
@@ -212,7 +218,9 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
       setConfirmAction(null);
     } catch (err) {
       console.error('Error rejecting quote:', err);
-      setDecisionError('Failed to reject the quote. Please try again.');
+      setDecisionError(t('quotes.detail.rejectFailed', {
+        defaultValue: 'Failed to reject the quote. Please try again.',
+      }));
     } finally {
       setIsSubmittingDecision(false);
     }

@@ -797,7 +797,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
               id="rule-test-subject"
               value={sampleSubject}
               onChange={(e) => setSampleSubject(e.target.value)}
-              placeholder="Critical alert (Acme Corp) - EDR detection"
+              placeholder={t('inboundRules.tester.subjectPlaceholder', { defaultValue: 'Critical alert (Acme Corp) - EDR detection' })}
             />
           </div>
           <div>

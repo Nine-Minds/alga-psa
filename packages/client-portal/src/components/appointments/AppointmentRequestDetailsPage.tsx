@@ -10,7 +10,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { format } from 'date-fns';
 import { fromZonedTime } from 'date-fns-tz';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -186,16 +185,16 @@ export function AppointmentRequestDetailsPage() {
   const formatRequestedDateTime = (dateValue: unknown, timeValue: unknown, tz?: string | null) => {
     const dateStr = normalizeDateValue(dateValue);
     const timeStr = normalizeTimeValue(timeValue);
-    if (!dateStr || !timeStr) return 'N/A';
+    if (!dateStr || !timeStr) return t('notAvailable', { defaultValue: 'N/A' });
     try {
       const dt = fromZonedTime(`${dateStr}T${timeStr}:00`, tz || 'UTC');
-      if (isNaN(dt.getTime())) return 'N/A';
+      if (isNaN(dt.getTime())) return t('notAvailable', { defaultValue: 'N/A' });
       return formatDate(dt, {
         weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
         hour: '2-digit', minute: '2-digit'
       });
     } catch {
-      return 'N/A';
+      return t('notAvailable', { defaultValue: 'N/A' });
     }
   };
 
@@ -369,7 +368,7 @@ export function AppointmentRequestDetailsPage() {
                     if (!isNaN(date.getTime())) {
                       return (
                         <div className="text-xs text-gray-500">
-                          {t('details.created', 'Requested')}: {format(date, 'MMM d, yyyy h:mm a')}
+                          {t('details.created', 'Requested')}: {formatDate(date, { dateStyle: 'medium', timeStyle: 'short' })}
                         </div>
                       );
                     }
@@ -382,7 +381,11 @@ export function AppointmentRequestDetailsPage() {
                     if (!isNaN(date.getTime())) {
                       return (
                         <div className="text-xs text-gray-500 mt-1">
-                          {t('details.approved', 'Approved')}: {format(date, 'MMM d, yyyy h:mm a')} by {approverName}
+                          {t('details.approvedBy', {
+                            date: formatDate(date, { dateStyle: 'medium', timeStyle: 'short' }),
+                            name: approverName,
+                            defaultValue: 'Approved: {{date}} by {{name}}',
+                          })}
                         </div>
                       );
                     }

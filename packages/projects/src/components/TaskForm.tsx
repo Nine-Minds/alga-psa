@@ -448,7 +448,7 @@ export default function TaskForm({
         project_id: phase.project_id,
         phase_id: phase.phase_id,
         bill_under_project: true,
-        status_name: ticket.status_name || 'New',
+        status_name: ticket.status_name || t('taskTicketLinks.defaultNewStatus', 'New'),
         is_closed: ticket.is_closed ?? ticket.closed_at != null
       };
       // Use the ref to inject the link into TaskTicketLinks' internal state,

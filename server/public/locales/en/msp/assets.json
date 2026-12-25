@@ -254,13 +254,6 @@
       "agent": "Agent: {{value}}",
       "sourceId": "Source ID: {{value}}"
     },
-    "types": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network device",
-      "mobile_device": "Mobile device",
-      "printer": "Printer"
-    },
     "columns": {
       "select": "select",
       "name": "name",
@@ -1032,13 +1025,6 @@
       "type": "Type",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Workstation",
-      "server": "Server",
-      "network_device": "Network device",
-      "mobile_device": "Mobile device",
-      "printer": "Printer"
-    },
     "relationshipTypes": {
       "affected": "Affected",
       "related": "Related"
@@ -1293,7 +1279,8 @@
       "taniumCriticality": "Tanium criticality"
     },
     "values": {
-      "never": "Never"
+      "never": "Never",
+      "unknown": "Unknown"
     },
     "empty": {
       "title": "RMM vitals",
@@ -1429,10 +1416,14 @@
       "noneScheduled": "None scheduled"
     },
     "actions": {
-      "scheduleMaintenance": "Schedule maintenance"
+      "scheduleMaintenance": "Schedule maintenance",
+      "pause": "Pause maintenance plan",
+      "reactivate": "Reactivate maintenance plan"
     },
     "errors": {
-      "deleteFailed": "Failed to delete maintenance schedule"
+      "deleteFailed": "Failed to delete maintenance schedule",
+      "noOpenOccurrence": "No open maintenance occurrence found for this schedule",
+      "completeFailed": "Failed to complete maintenance"
     },
     "table": {
       "scheduleName": "Schedule name",
@@ -1567,6 +1558,11 @@
       "overdue": "{{count}}d overdue",
       "dueToday": "due today",
       "inDays": "in {{count}}d"
+    },
+    "statuses": {
+      "completed": "Completed",
+      "skipped": "Skipped",
+      "cancelled": "Cancelled"
     },
     "actions": {
       "cancel": "Cancel",
@@ -1713,7 +1709,13 @@
     "errors": {
       "performedDateRequired": "A performed date is required.",
       "completeFailed": "Failed to complete maintenance."
-    }
+    },
+    "nextDue": "Next due advances from this completion date to {{date}}.",
+    "nextDueUnavailable": "Next due advances from this completion date to an unavailable date.",
+    "complete": "Complete",
+    "performedDate": "Performed date",
+    "checklist": "Checklist",
+    "notes": "Notes"
   },
   "relatedAssetsTab": {
     "title": "Related assets ({{count}})",
@@ -1865,7 +1867,30 @@
     },
     "activeAlerts": "Active alerts",
     "acknowledge": "Acknowledge",
-    "createTicket": "Create ticket"
+    "createTicket": "Create ticket",
+    "loading": "Loading alerts...",
+    "empty": "No active alerts",
+    "acknowledged": "Acknowledged",
+    "ticketCreated": "Ticket created",
+    "severities": {
+      "critical": "Critical",
+      "major": "Major",
+      "moderate": "Moderate",
+      "minor": "Minor",
+      "none": "None"
+    },
+    "activityTypes": {
+      "condition": "Condition alert",
+      "deviceOffline": "Device offline",
+      "monitor": "Monitor alert",
+      "dattoAlert": "Datto alert",
+      "tacticalRmmAlert": "Tactical RMM alert",
+      "levelAlert": "Alert from Level.io",
+      "endpointOffline": "Endpoint offline",
+      "rebootRequired": "Reboot required",
+      "missingCriticalUpdates": "Missing critical updates",
+      "criticalVulnerabilities": "Critical vulnerabilities"
+    }
   },
   "actions": {
     "print": "Print",
@@ -1965,7 +1990,8 @@
     "owner": "Owner",
     "ownerMsp": "MSP",
     "physicalLocation": "Physical location",
-    "inCustody": "In custody"
+    "inCustody": "In custody",
+    "diskFree": "{{free}} GB free of {{total}} GB"
   },
   "assetTimeline": {
     "title": "Timeline",

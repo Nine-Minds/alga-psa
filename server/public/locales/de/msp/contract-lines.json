@@ -696,7 +696,10 @@
         "defaultConfigType": "Standard",
         "standard": "Standard",
         "custom": "Individuell",
-        "unreviewed": "Nicht geprüft"
+        "unreviewed": "Nicht geprüft",
+        "fixed": "Festpreis",
+        "hourly": "Stündlich",
+        "usage": "Nutzungsbasiert"
       },
       "billingMethod": {
         "fixed": "Festpreis",

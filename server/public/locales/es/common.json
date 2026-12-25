@@ -16,7 +16,8 @@
     "textColor": "Color del texto",
     "preview": "Vista previa",
     "sampleTag": "Etiqueta de ejemplo",
-    "resetToDefault": "Restablecer valores predeterminados"
+    "resetToDefault": "Restablecer valores predeterminados",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Sin cliente"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} reacciones",
     "ariaYouReacted": ", has reaccionado",
     "ariaSummary_few": "{{emoji}} {{count}} reacciones",
-    "ariaSummary_many": "{{emoji}} {{count}} reacciones"
+    "ariaSummary_many": "{{emoji}} {{count}} reacciones",
+    "someone": "Alguien",
+    "namesAndMore_one": "{{names}} y {{count}} más",
+    "namesAndMore_other": "{{names}} y {{count}} más",
+    "addReaction": "Agregar reacción"
   },
   "credits": {
     "expiresInDaysOn_one": "Vence en {{count}} día, el {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Vence en {{count}} días, el {{date}}",
     "expiresInDaysOn_many": "Vence en {{count}} días, el {{date}}",
     "expiringForClient_few": "{{count}} créditos de {{clientName}} vencerán pronto",
-    "expiringForClient_many": "{{count}} créditos de {{clientName}} vencerán pronto"
+    "expiringForClient_many": "{{count}} créditos de {{clientName}} vencerán pronto",
+    "expiringSoon": "Vence pronto",
+    "expired": "Vencido",
+    "noExpiration": "Sin vencimiento",
+    "noExpirationDate": "Este crédito no tiene fecha de vencimiento",
+    "expiredOn": "Venció el {{date}}",
+    "expiredOnUnknownDate": "Venció en una fecha desconocida",
+    "expiresOn": "Vence el {{date}}",
+    "expiringTitle": "Créditos próximos a vencer",
+    "totalAmount": "Monto total:",
+    "earliestExpiration": "Primer vencimiento:",
+    "expiringBetween_one": "{{count}} crédito vencerá entre el {{start}} y el {{end}}",
+    "expiringBetween_other": "{{count}} créditos vencerán entre el {{start}} y el {{end}}",
+    "viewCredits": "Ver créditos"
   },
   "staleAction": {
     "message": "Esta página está desactualizada. Actualízala para restaurar las actualizaciones y las acciones."
@@ -140,7 +158,8 @@
     "closeDialog": "Cerrar diálogo",
     "insertField": "Insertar campo",
     "clearSearch": "Borrar búsqueda",
-    "exportCsv": "Exportar CSV"
+    "exportCsv": "Exportar CSV",
+    "dismiss": "Descartar"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -231,7 +250,20 @@
       "rateLimited_one": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minuto e inténtelo de nuevo.",
       "rateLimited_other": "Demasiadas solicitudes de restablecimiento para esta dirección. Esta vez no se envió nada. Espere {{count}} minutos e inténtelo de nuevo.",
       "whatsNext": "¿Qué sigue?",
-      "didntReceive": "¿No recibió el correo?"
+      "didntReceive": "¿No recibió el correo?",
+      "logoAlt": "Logotipo de la empresa",
+      "title": "Revise su correo electrónico",
+      "subtitle": "Le enviamos un enlace para restablecer la contraseña",
+      "linkNote": "Si existe una cuenta con la dirección de correo electrónico {{email}}, recibirá en breve un enlace para restablecer la contraseña.",
+      "stepInbox": "Revise su bandeja de entrada",
+      "stepLink": "Haga clic en el enlace de restablecimiento del correo",
+      "stepPassword": "Defina su nueva contraseña",
+      "hintSpam": "Revise su carpeta de spam o correo no deseado",
+      "hintAddress": "Asegúrese de haber ingresado el correo electrónico correcto",
+      "hintExpiry": "El enlace vence en 1 hora",
+      "sending": "Enviando...",
+      "requestAnother": "Solicitar otro enlace",
+      "backToSignIn": "Volver a iniciar sesión"
     },
     "sso": {
       "signInWithMicrosoft": "Iniciar sesión con Microsoft",
@@ -259,6 +291,16 @@
         "tooCommon": "La contraseña es demasiado común. Elija una contraseña más segura",
         "sequentialCharacters": "La contraseña no puede contener caracteres secuenciales"
       }
+    },
+    "handoff": {
+      "missingToken": "El token de inicio de sesión falta o no es válido. Intente iniciar sesión de nuevo.",
+      "networkIssue": "Se produjo un problema de red al finalizar su inicio de sesión.",
+      "sessionFailed": "No pudimos crear una sesión en este dominio. Intente iniciar sesión de nuevo.",
+      "tokenExpired": "El token de acceso de un solo uso ya no es válido. Vuelva a la página de inicio de sesión e inténtelo de nuevo.",
+      "failedTitle": "No pudimos finalizar su inicio de sesión",
+      "redirectHint": "Se le redirigirá a nuestra página segura de inicio de sesión para reiniciar el proceso.",
+      "preparing": "Preparando su sesión segura",
+      "preparingHint": "Espere un momento: normalmente tarda solo un segundo."
     }
   },
   "share": {
@@ -271,12 +313,18 @@
       "downloadFailed": "La descarga falló",
       "linkNotAvailable": "Enlace no disponible",
       "linkExpired": "Este enlace compartido ha caducado.",
-      "downloadLimitReached": "Se alcanzó el límite de descargas."
+      "downloadLimitReached": "Se alcanzó el límite de descargas.",
+      "linkRevoked": "Este enlace compartido se ha revocado.",
+      "linkInvalid": "Enlace compartido no válido",
+      "fileNotFound": "No se encontró el archivo"
     },
     "downloadStarted": "¡Descarga iniciada con éxito!",
     "enterPassword": "Introducir contraseña",
     "downloadsUsed": "{{used}} de {{max}} descargas utilizadas",
-    "expiresAt": "Caduca: {{date}}"
+    "expiresAt": "Caduca: {{date}}",
+    "loginRequired": "Este archivo requiere autenticación. Inicie sesión para descargarlo.",
+    "downloading": "Descargando...",
+    "downloadFile": "Descargar archivo"
   },
   "tickets": {
     "responseSource": {
@@ -705,6 +753,7 @@
     "videoUnsupported": "Formato de video ({{mimeType}}) no compatible para la reproducción en el navegador",
     "videoTagUnsupported": "Su navegador no admite la etiqueta de video.",
     "unnamed": "Sin título",
+    "untitledDocument": "Documento sin título",
     "videoDownloadInfo": "El video se descargará y podrá reproducirse con el reproductor predeterminado de su sistema.",
     "previewUnavailableNoId": "Vista previa no disponible (sin identificador)",
     "previewLoadFailed": "No se pudo cargar la vista previa",
@@ -731,7 +780,10 @@
       "bulkDeleteSuccess_few": "Se eliminaron correctamente {{count}} documentos",
       "bulkDeleteSuccess_many": "Se eliminaron correctamente {{count}} documentos",
       "moveDocumentsSuccess_few": "Se movieron {{count}} documentos a {{destination}}",
-      "moveDocumentsSuccess_many": "Se movieron {{count}} documentos a {{destination}}"
+      "moveDocumentsSuccess_many": "Se movieron {{count}} documentos a {{destination}}",
+      "deleteValidationFailed": "No se pudo validar la eliminación. Inténtelo de nuevo.",
+      "openFailed": "No se pudo abrir el documento",
+      "visibilityToggleFailed": "No se pudo actualizar la visibilidad"
     },
     "empty": {
       "default": "No se encontraron documentos",
@@ -788,7 +840,8 @@
       "showAllFolders": "Mostrar todas las carpetas",
       "showEntityFolders": "Mostrar carpetas de la entidad",
       "bulkMoveDescription_few": "Seleccione la carpeta de destino para {{count}} documentos",
-      "bulkMoveDescription_many": "Seleccione la carpeta de destino para {{count}} documentos"
+      "bulkMoveDescription_many": "Seleccione la carpeta de destino para {{count}} documentos",
+      "createTitle": "Crear nueva carpeta"
     },
     "filters": {
       "searchLabel": "Buscar documentos",
@@ -847,8 +900,11 @@
       },
       "clientVisibilityLabel": "Visibilidad para el cliente",
       "entityOptions": {
-        "all": "Todas las entidades"
-      }
+        "all": "Todas las entidades",
+        "allTypes": "Todos los tipos de entidad"
+      },
+      "show": "Mostrar filtros",
+      "collapse": "Contraer filtros"
     },
     "selector": {
       "title": "Seleccionar documentos",
@@ -958,6 +1014,27 @@
     "downloadAsPdf": "Descargar como PDF",
     "downloadAsMarkdown": "Descargar como Markdown",
     "move": "Mover",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tarea del proyecto",
+      "client": "Cliente",
+      "contact": "Contacto",
+      "asset": "Activo",
+      "contract": "Contrato",
+      "product": "Producto",
+      "quote": "Cotización",
+      "opportunity": "Oportunidad",
+      "invoice": "Factura",
+      "salesOrder": "Orden de venta",
+      "document": "Documento",
+      "user": "Usuario",
+      "tenant": "Inquilino",
+      "team": "Equipo",
+      "interaction": "Interacción",
+      "project": "Proyecto",
+      "scheduleEntry": "Entrada del calendario",
+      "kbArticle": "Artículo de la base de conocimientos"
+    },
     "associatedEntityPicker": {
       "allEntities": "Todas las entidades",
       "loadingClients": "Cargando clientes...",
@@ -969,7 +1046,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Seleccionar {{entityType}}",
       "entitySearchPlaceholder": "Buscar {{entityType}}...",
-      "noEntities": "No se encontraron {{entityType}}"
+      "noEntities": "Sin resultados para {{entityType}}",
+      "entityNouns": {
+        "client": "cliente",
+        "contact": "contacto",
+        "ticket": "ticket",
+        "asset": "activo",
+        "projectTask": "tarea del proyecto",
+        "contract": "contrato",
+        "quote": "cotización",
+        "opportunity": "oportunidad",
+        "product": "producto"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documentos",
@@ -1000,7 +1088,20 @@
       "deleteMessage": "¿Seguro que desea eliminar \"{{name}}\"? Esta acción no se puede deshacer. Las cotizaciones que ya usan esta imagen la seguirán mostrando.",
       "use": "Usar como imagen del producto",
       "setFailed": "No se pudo establecer la imagen del producto"
-    }
+    },
+    "page": {
+      "noCurrentUser": "No se encontró ningún usuario actual",
+      "initializeFailed": "No se pudo inicializar",
+      "defaultFolders": "Carpetas predeterminadas",
+      "configureDefaultFolders": "Configurar carpetas predeterminadas"
+    },
+    "card": {
+      "userWithId": "Usuario {{id}}...",
+      "unknownUser": "Usuario desconocido",
+      "type": "Tipo: {{type}}",
+      "size": "Tamaño: {{size}} KB"
+    },
+    "offlineManualSave": "Sin conexión: guardado manual"
   },
   "surveys": {
     "common": {
@@ -1443,7 +1544,17 @@
       "messages": "Mensajes",
       "projects": "Proyectos",
       "system": "Sistema",
-      "appointments": "Citas"
+      "appointments": "Citas",
+      "assets": "Activos",
+      "inventory": "Inventario",
+      "opportunities": "Oportunidades",
+      "quotes": "Cotizaciones",
+      "sla": "SLA",
+      "schedule": "Calendario",
+      "workflow": "Flujo de trabajo",
+      "co-managed": "Cogestión",
+      "prepaid-alerts": "Alertas de prepago",
+      "rmm-alerts": "Alertas de RMM"
     },
     "theme": {
       "light": "Claro",
@@ -1459,7 +1570,10 @@
     "noResults": "No se encontraron resultados",
     "searchPlaceholder": "Buscar...",
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar",
-    "selected": "Seleccionado"
+    "selected": "Seleccionado",
+    "selectedOption": "{{label}} seleccionado",
+    "useCustomValue": "Usar \"{{value}}\"",
+    "addNew": "Agregar nuevo"
   },
   "pickers": {
     "addNewClient": "Agregar nuevo cliente",
@@ -1490,7 +1604,28 @@
     "boards": "Tableros",
     "inactiveSuffix": "(Inactivo)",
     "searchClients": "Buscar clientes...",
-    "noClientsFound": "No se encontraron clientes."
+    "noClientsFound": "No se encontraron clientes.",
+    "hasActiveContract": "Tiene un contrato activo",
+    "selectClient": "Seleccionar cliente",
+    "activeClients": "Clientes activos",
+    "inactiveClients": "Clientes inactivos",
+    "allClients": "Todos los clientes",
+    "allClientTypes": "Todos los tipos",
+    "companies": "Empresas",
+    "individuals": "Individuos",
+    "clientType": "Tipo",
+    "selectContact": "Seleccionar contacto",
+    "none": "Ninguno",
+    "searchContacts": "Buscar contactos...",
+    "contacts": "Contactos",
+    "noContactsFound": "No se encontraron contactos",
+    "selectUsers": "Seleccionar usuarios...",
+    "teams": "Equipos",
+    "team": "Equipo",
+    "unknownLead": "Responsable desconocido",
+    "teamMembersAndLead_one": "{{count}} miembro · Responsable: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} miembros · Responsable: {{lead}}",
+    "clearAll": "Borrar todo"
   },
   "serviceTypeSelect": {
     "placeholder": "Seleccione un tipo de servicio...",
@@ -1559,6 +1694,10 @@
       "templateNotFoundDetail": "La plantilla que busca no existe o ha sido eliminada.",
       "teamLeadAccessDetail": "Para aprobar hojas de tiempo de los miembros de su equipo, debe ser líder de equipo.",
       "teamsTabEnableHint": "Pida a un administrador de PSA que habilite la integración de Teams para este tenant antes de volver a abrir la pestaña.",
+      "ssoSettingsLoadFailed": "Se produjo un error inesperado al cargar la configuración de SSO",
+      "ssoAccountsLoadFailed": "No se pudieron cargar sus cuentas de SSO vinculadas. Inténtelo de nuevo.",
+      "teamsProOnly": "La integración con Microsoft Teams solo está disponible en Pro.",
+      "withMessage": "Error: {{message}}",
       "teamsSetupNotFinished": "Configuración de Teams sin finalizar",
       "teamsSetupNotFinishedHint": "Pida a un administrador de PSA que finalice la configuración de Teams y luego vuelva a abrir la pestaña personal.",
       "teamsTabAdminHint": "Pida a un administrador de PSA que finalice la configuración de Teams y luego vuelva a abrir la pestaña."
@@ -1580,7 +1719,8 @@
       "editAsset": "Editar activo",
       "slaSettings": "Configuración de SLA",
       "documentEditor": "Editor de documentos",
-      "accountManagement": "Gestión de cuenta"
+      "accountManagement": "Gestión de cuenta",
+      "activityFeedFor": "Actividad de {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Conectado como {{name}}",
@@ -1649,10 +1789,18 @@
       "finished": "La configuración ha finalizado. Puede cerrar esta ventana.",
       "notFinished": "La configuración no se completó. Vuelva a AlgaPSA para revisar el error.",
       "returnLink": "Volver a AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Revise la actividad de correo electrónico saliente y solucione problemas de entrega de notificaciones."
     }
   },
   "feedback": {
-    "providePlaceholder": "Por favor, proporcione comentarios"
+    "providePlaceholder": "Por favor, proporcione comentarios",
+    "sent": "Gracias por sus comentarios. Su mensaje se envió.",
+    "sendFailed": "Error al enviar los comentarios. Inténtelo de nuevo.",
+    "thumbUp": "Pulgar hacia arriba",
+    "thumbDown": "Pulgar hacia abajo",
+    "send": "Enviar"
   },
   "presence": {
     "noOneElseEditing": "Nadie más está editando",
@@ -1661,7 +1809,8 @@
       "remoteValue": "Valor remoto:",
       "keepYours": "Conservar el tuyo",
       "takeTheirs": "Usar el remoto"
-    }
+    },
+    "unnamedUser": "Usuario"
   },
   "labels": {
     "printColumns": "Columnas de impresión",
@@ -1778,7 +1927,8 @@
       "range_few": "{{first}}–{{last}} de {{count}} elementos",
       "range_many": "{{first}}–{{last}} de {{count}} elementos",
       "perPage": "{{count}} por página"
-    }
+    },
+    "resizeColumn": "Cambiar el ancho de la columna {{column}}"
   },
   "richTextEditorSkeleton": {
     "loading": "Cargando editor…"
@@ -1927,7 +2077,9 @@
     "errors": {
       "providerRequired": "useTags debe usarse dentro de un TagProvider"
     },
-    "empty": "No se encontraron etiquetas"
+    "empty": "No se encontraron etiquetas",
+    "moreCount_one": "+{{count}} más",
+    "moreCount_other": "+{{count}} más"
   },
   "statusDialog": {
     "nameRequired": "El nombre del estado es obligatorio",
@@ -1980,7 +2132,8 @@
       "noUsername": "sin nombre de usuario",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "mención"
-    }
+    },
+    "placeholder": "Empiece a escribir..."
   },
   "emailPreferences": {
     "loading": "Cargando preferencias de correo…",
@@ -2522,5 +2675,9 @@
     "workflowEvents": "Volver a eventos",
     "deadLetter": "Volver a mensajes fallidos",
     "tasks": "Volver a las tareas"
+  },
+  "treeSelect": {
+    "includeCategory": "Incluir categoría",
+    "excludeCategory": "Excluir categoría"
   }
 }
