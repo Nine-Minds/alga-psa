@@ -25,7 +25,7 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
 }));
 
 const TABLES = ['tickets', 'ticket_comments', 'conversation_threads', 'conversation_files', 'ticket_reactions',
-  'documents', 'document_links', 'document_text', 'files', 'exclusions'] as const;
+  'documents', 'document_links', 'document_text', 'files', 'attachments', 'exclusions'] as const;
 type Package = Record<(typeof TABLES)[number], Record<string, unknown>[]>;
 type Fixture = { comment: string; thread: string; document: string; file: string; reaction: string; coManagedFile: string };
 
@@ -117,6 +117,9 @@ describe.each(['coManaged', 'tenantOwner'])('%s export of a ticket with a named 
     expect(pkg.ticket_reactions).toHaveLength(1);
     expect(ids(pkg.documents)).toEqual([main.document]);
     expect(pkg.files).toHaveLength(1);
+    // The bytes that travel: the document's file and the co-managed file shared on the comment.
+    expect(pkg.attachments.map(row => row.package_record_id).sort())
+      .toEqual([`conversation-file:${main.coManagedFile}`, `file-content:${main.file}`]);
   });
 
   it('carries nothing of the named conversation', () => {
