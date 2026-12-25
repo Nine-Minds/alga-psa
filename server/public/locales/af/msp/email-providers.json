@@ -1237,6 +1237,7 @@
     "reasons": {
       "unauthorized_thread_header_sender": "Die afsender mag nie op hierdie ondersteuningskaartjie antwoord nie.",
       "reply_outside_sender_audience": "Die antwoord kom van iemand wat nie onder die ontvangers van die kennisgewing was nie.",
+      "reply_to_named_conversation": "Antwoord op 'n benoemde gesprek",
       "co_managed_token_refused": "Gesamentlike bestuur – antwoordskakel geweier",
       "co_managed_token_unserved": "Gesamentlike bestuur – gesprek word nie hier aanvaar nie",
       "co_managed_sender_unauthenticated": "Gesamentlike bestuur – afsender nie geverifieer nie"

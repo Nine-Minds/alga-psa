@@ -833,10 +833,21 @@ export const addClientTicketComment = withAuth(async (
       }
 
       if (parentCommentId) {
-        const parent = await tenantDb(trx, tenant).table('comments')
-          .where({ comment_id: parentCommentId, ticket_id: ticketId, is_internal: false, publish_state: 'published' })
-          .whereNull('deleted_at').forUpdate().first();
-        if (!parent) throw expectedClientTicketActionError('Parent comment not found');
+        const scopedDb = tenantDb(trx, tenant);
+        const parentQuery = scopedDb.table('comments')
+          .where({
+            'comments.comment_id': parentCommentId,
+            'comments.ticket_id': ticketId,
+            'comments.is_internal': false,
+            'comments.publish_state': 'published',
+          })
+          .whereNull('comments.deleted_at');
+        scopedDb.tenantJoin(parentQuery, 'comment_threads as thread', 'comments.thread_id', 'thread.thread_id', { type: 'left' });
+        // Lock the parent comment only, never its thread.
+        const parent = await parentQuery.forUpdate('comments')
+          .first('comments.comment_id', 'thread.conversation_id as conversation_id');
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.conversation_id) throw expectedClientTicketActionError('Parent comment not found');
       }
       const commentId = await Comment.insert(trx, tenant, {
         ticket_id: ticketId,
