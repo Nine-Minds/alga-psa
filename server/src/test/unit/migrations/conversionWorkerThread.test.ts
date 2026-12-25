@@ -26,6 +26,9 @@ import {
   hostHeapFlagMb,
   runConversionTask,
 } from '@alga-psa/jobs/lib/migrations/conversionWorker';
+import { inferSpreadsheetMappingFromHeaders } from '@alga-psa/migration-connectors/csv';
+import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { generateConnectWiseExport } from '../../../../../packages/migration-connectors/scripts/benchmarkConversion';
 
 /** Enough rows that conversion takes long enough to watch, and no more. */
@@ -88,6 +91,66 @@ describe('migration conversion in a worker thread', () => {
       diagnostics: [{ code: 'csv_column_count', file: 'clients.csv', row: 3, found: 1, expected: 2 }],
     });
   }, 60_000);
+
+  describe('column mapping of a spreadsheet', () => {
+    /** Runs one spreadsheet through the thread and reads back what it wrote. */
+    async function convertRows(name: string, contents: string, entityType: string, mapping?: Record<string, string>) {
+      const workDir = directory;
+      // The notes name the source file, so two runs to compare read it from one path.
+      const inputPath = join(workDir, name);
+      const outputPath = join(await mkdtemp(join(workDir, 'mapping-')), 'out.amp');
+      await writeFile(inputPath, Buffer.from(contents, 'latin1'));
+      const result = await runConversionTask({
+        kind: 'spreadsheet', inputPath, outputPath, workDir, namespace: 'mapping-test', entityType,
+        sourceSystem: 'csv-upload', defaultCurrency: 'EUR', ...(mapping ? { mapping } : {}),
+      });
+      expect(result.validation?.valid).toBe(true);
+      const reader = new AmpSqliteReader(outputPath);
+      try {
+        return {
+          rows: reader.allRows(entityType as AmpEntityType),
+          extraFields: reader.allRows('custom_field_values'),
+          rowCounts: result.validation?.rowCounts,
+          notes: result.conversionDiagnostics,
+          noteCount: result.conversionDiagnosticCount,
+        };
+      } finally {
+        reader.close();
+      }
+    }
+
+    it('uses the mapping the user confirmed when no column name is known', async () => {
+      const file = 'Spalte 1;Spalte 2;Spalte 3\nRouter;12,50;EUR\n';
+      await expect(convertRows('preise.csv', file, 'products')).rejects.toMatchObject({ code: 'spreadsheet_unrecognized' });
+
+      const mapping = { 'Spalte 1': 'name', 'Spalte 2': 'price_minor', 'Spalte 3': 'price_currency' };
+      const { rows } = await convertRows('preise.csv', file, 'products', mapping);
+      expect(rows).toEqual([expect.objectContaining({ name: 'Router', price_minor: 1250, price_currency: 'EUR' })]);
+    }, 60_000);
+
+    it.each([
+      {
+        entityType: 'products',
+        // The last row has no name and the third an unusable price, so that notes are compared too.
+        file: 'SKU,Name,Price,Cost,Currency\nR-1,Router,12.50,9.99,EUR\nR-2,Switch,1250.00,,USD\nR-3,Lamp,on request,1,EUR\nR-4,,5,1,EUR\n',
+        names: ['Router', 'Switch', 'Lamp'],
+      },
+      {
+        entityType: 'contacts',
+        file: 'First Name,Last Name,Email,Phone,Company\nAnna,Weber,anna@example.com,123,Adler\nBen,Koch,,456,Adler\n',
+        names: ['Anna'],
+      },
+    ] as const)('gives the same $entityType with the proposed mapping as with none', async ({ entityType, file, names }) => {
+      const mapping = inferSpreadsheetMappingFromHeaders(file.split('\n')[0].split(','), entityType);
+      expect(Object.keys(mapping)).toEqual(file.split('\n')[0].split(','));
+
+      const byHeaders = await convertRows('known.csv', file, entityType);
+      const byMapping = await convertRows('known.csv', file, entityType, mapping);
+      expect(byMapping).toEqual(byHeaders);
+      expect(byHeaders.rows.map((row) => row.name ?? row.first_name)).toEqual(names);
+      expect(byHeaders.noteCount).toBeGreaterThan(0);
+    }, 60_000);
+  });
 
   it('finds its entry from this working directory and can load the connectors there', async () => {
     expect(conversionWorkerEntry()).toMatch(/packages\/migration-connectors\/worker\/conversionWorker\.mjs$/);

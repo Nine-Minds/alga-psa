@@ -161,3 +161,26 @@ it('reads a German date in the warranty column', async () => {
   expect(rows[0]).toMatchObject({ name: 'PC-1', warranty_ends_on: '2026-12-31', purchase_date: '2024-02-01' });
   expect(rows[1].warranty_ends_on ?? null).toBeNull();
 });
+
+it('keeps the date cells of a German workbook by the mapping it proposes', async () => {
+  const day = (year: number, month: number, date: number) => new Date(Date.UTC(year, month - 1, date));
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Geräte');
+  sheet.addRow(['Asset Name', 'Seriennummer', 'Kaufdatum', 'Garantie bis', 'Geprüft']);
+  sheet.addRow(['PC-1', 'SN-1', day(2024, 2, 1), day(2026, 12, 31), day(2025, 5, 6)]);
+  // A warranty end is often computed from the purchase date.
+  const computed = { formula: 'EDATE(C3,36)', result: day(2027, 3, 15) };
+  sheet.addRow(['PC-2', 'SN-2', day(2024, 3, 15), computed, computed]);
+  for (const cell of ['D3', 'E3']) sheet.getCell(cell).numFmt = 'dd.mm.yyyy';
+  const path = join(workDir, 'geraete.xlsx');
+  await workbook.xlsx.writeFile(path);
+
+  const { mapping } = await inspectEntitySpreadsheet(path, 'assets');
+  expect(mapping).toEqual({ 'Asset Name': 'name', Seriennummer: 'serial_number', Kaufdatum: 'purchase_date', 'Garantie bis': 'warranty_ends_on' });
+  const { rows, extraFields } = await convert('assets', path, mapping);
+  expect(rows).toEqual([
+    expect.objectContaining({ name: 'PC-1', purchase_date: '2024-02-01', warranty_ends_on: '2026-12-31' }),
+    expect.objectContaining({ name: 'PC-2', purchase_date: '2024-03-15', warranty_ends_on: '2027-03-15' }),
+  ]);
+  expect(extraFields.map((field) => field.value_json)).toEqual(['"2025-05-06T00:00:00Z"', '"2027-03-15T00:00:00Z"']);
+});

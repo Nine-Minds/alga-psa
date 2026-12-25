@@ -457,7 +457,8 @@ async function conversionFor(
   outputPath: string,
 ): Promise<ConversionTask> {
   if (sourceType === 'generic') {
-    const extension = job.source_file_name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv';
+    // After an earlier attempt that got past the conversion, the job is named after its package: `people.xlsx.amp`.
+    const extension = /\.xlsx(\.amp)*$/i.test(job.source_file_name) ? 'xlsx' : 'csv';
     const [downloaded] = await downloadMigrationSources([{ fileId: fileIds[0], name: `source.${extension}` }], directory);
     // The namespace derives from the source bytes, so the same spreadsheet
     // uploaded twice keeps its identities — including across a retry, which is

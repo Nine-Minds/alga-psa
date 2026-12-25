@@ -592,6 +592,23 @@ describe('migration_prepare', () => {
     expect(tasks[2]).not.toHaveProperty('mapping');
   });
 
+  it('still reads a workbook as one when the attempt after the conversion failed', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.xlsx',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: { Firma: 'client_name' },
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    for (const name of ['people.xlsx', 'people.xlsx.amp', 'people.xlsx.amp.amp']) {
+      // A finished conversion leaves the name of its package on the job.
+      Object.assign(hoisted.job, { state: 'failed', source_file_name: name });
+      await runPrepare();
+    }
+    expect(hoisted.runConversionTask.mock.calls.map(([task]) => task.inputPath.split('/').at(-1)))
+      .toEqual(['source.xlsx', 'source.xlsx', 'source.xlsx']);
+  });
+
   it('converts an uploaded Snipe-IT feed set with tenant defaultCurrency and uploads Snipe-IT.amp', async () => {
     const SNIPE_IDS = [
       '77777777-7777-4777-8777-777777777771',

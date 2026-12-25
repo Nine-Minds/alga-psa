@@ -537,7 +537,8 @@ function createRowConsumer(
           }
           record[target] = normalized;
         } else if (DATE_COLUMNS.includes(target)) {
-          const normalized = normalizeDateOnly(transformed);
+          // An Excel date cell arrives as midnight UTC.
+          const normalized = normalizeDateOnly(transformed.replace(/T00:00:00Z$/, ''));
           if (normalized === undefined) {
             warn(
               'CSV_INVALID_DATE',

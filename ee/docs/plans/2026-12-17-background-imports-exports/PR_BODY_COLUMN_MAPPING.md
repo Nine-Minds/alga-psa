@@ -22,7 +22,8 @@ Snipe-IT work as before.
 - German *values* are not translated: "Ja" and "Nein" in a yes/no column are not understood, so a column "Aktiv" is not matched.
 - The contacts window has one field for the whole name. With separate columns Vorname and Nachname nothing is chosen for it. Such
   files fit the import in Settings, which has both fields.
-- Real Excel date cells in the purchase and warranty columns are still left out with a note. Dates written as text work.
+- A purchase or warranty date that is not a plain day, such as "unbekannt" or a date with a time of day, is left out with a note.
+  Unlike for amounts, the step does not show this in advance.
 - The new automated browser tests are written but **were not run**. See the end.
 
 **What needs a decision.** The record types **Locations** and **Ticket comments** in Settings cannot be imported from a single
@@ -42,7 +43,11 @@ name or number.
 - **Storage.** `migration_jobs.column_mapping` is a new nullable `jsonb` column. `POST /api/migrations/jobs` accepts `columnMapping` for
   a single spreadsheet, checks every field and the required ones, and answers `AMP_SPREADSHEET_MAPPING_INVALID` otherwise. Each attempt
   to convert the file reads the mapping from the job. Without one, the column names decide, as before.
-- **Dates.** A warranty end such as `31.12.2026` used to refuse the whole file. It is now read like the purchase date.
+- **Dates.** A warranty end such as `31.12.2026` used to refuse the whole file. It is now read like the purchase date. Real Excel
+  date cells, typed or computed by a formula, now fill both fields; they used to be left out. A date computed by a formula in any other
+  column is now kept as a plain UTC date too, not as text in the server's time zone.
+- **Retry of an Excel file.** After a conversion the job carries the name of its package, `people.xlsx.amp`. A later attempt, for example
+  after a staging failure, then read the workbook as CSV and failed. It now reads it as Excel.
 - **Dialog.** `MigrationSpreadsheetMappingStep` uses the shared `SpreadsheetColumnMappingStep`. All texts are in every language.
 
 Worth knowing for a review:
@@ -56,12 +61,15 @@ Worth knowing for a review:
 
 ## What was checked
 
-- Tests of the converter, of the four import windows, and of the endpoint, the retry and the dialog in Settings. Type checks, translation
-  checks and the migration lint.
-- All Community migrations ran on an empty PostgreSQL database and created the column.
+- Tests of the converter, of the four import windows, and of the endpoint, the retry and the dialog in Settings. In the real worker
+  thread: a file without known names converts by the chosen mapping and is refused without one, and a file whose names are all known gives
+  the same records and notes with the proposed mapping as with none.
+  Type checks, translation checks and the migration lint.
+- All Community migrations ran on an empty PostgreSQL database and created the column. The migration also ran forward and back on a
+  distributed Citus table.
 - In a running Community app, one load in a headless browser: a Windows-1252 file with semicolons was read, its columns were shown with
   correct umlauts and could be assigned by hand.
 
 **Not run.** `settings-spreadsheet-mapping.playwright.test.ts` (a CSV and an Excel file with German headers, from the choice of the file to
 the saved records) and the changed Settings case of `records-import-dialogs.playwright.test.ts`. An import with a chosen mapping has
-therefore not been followed to its end in a running app. The migration was not run on Citus.
+therefore not been followed to its end in a running app.
