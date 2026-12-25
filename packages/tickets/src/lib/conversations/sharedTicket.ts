@@ -6,7 +6,7 @@ import { tenantDb } from '@alga-psa/db';
  *
  * The definition is co-managed's (`loadCoManagedGrantFacts` + `effectiveCoManagedGrant` over a live
  * relationship): an unrevoked escalation grant in either visibility mode, or a board scope while the
- * relationship is in `board_scope`. `@alga-psa/co-managed` depends on this package, so the three
+ * relationship is in `board_scope`. The co-managed package depends on this one, so the three
  * tables are read here; `ticketConversationsEngine.integration.test.ts` checks the two agree.
  *
  * With `sponsorTenant`, only a share with that tenant counts. Errors propagate: the caller treats
