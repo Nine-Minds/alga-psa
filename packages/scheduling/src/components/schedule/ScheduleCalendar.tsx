@@ -944,8 +944,9 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
         await fetchEvents();
       }
 
-      setShowEntryPopup(false);
-      setSelectedEvent(null);
+      // Saving dismisses the entry like Cancel does, including its URL
+      // selection; otherwise a reload reopens the editor over the calendar.
+      handleEntryPopupClose();
     } catch (error) {
       console.error('Error saving schedule entry:', error);
       alert(t('calendar.errors.saveUnexpected', {

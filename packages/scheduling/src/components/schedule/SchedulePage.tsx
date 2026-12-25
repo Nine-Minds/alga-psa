@@ -38,14 +38,20 @@ export default function SchedulePage() {
   const [highlightedRequestId, setHighlightedRequestId] = useState<string | null>(null);
   const [headerActionsSlot, setHeaderActionsSlot] = useState<HTMLDivElement | null>(null);
 
+  const entrySelectionUrl = (selection: ScheduleEntryUrlSelection | null) => {
+    const query = writeScheduleEntryUrl(new URLSearchParams(searchParams?.toString() ?? ''), selection).toString();
+    return `${pathname}${query ? `?${query}` : ''}`;
+  };
+
+  // The selection is client state, so commit it to the address bar at once.
+  // A router navigation only does so after a server round trip, and a reload
+  // in that gap would restore the entry the user just closed.
   const changeEntrySelection = (selection: ScheduleEntryUrlSelection | null) => {
-    const next = writeScheduleEntryUrl(new URLSearchParams(searchParams?.toString() ?? ''), selection);
-    const query = next.toString();
-    router[selection ? 'push' : 'replace'](`${pathname}${query ? `?${query}` : ''}`, { scroll: false });
+    window.history[selection ? 'pushState' : 'replaceState'](null, '', entrySelectionUrl(selection));
   };
 
   useEffect(() => {
-    if (hasEntrySelectionParams && !entrySelection) changeEntrySelection(null);
+    if (hasEntrySelectionParams && !entrySelection) router.replace(entrySelectionUrl(null), { scroll: false });
   }, [hasEntrySelectionParams, entrySelection]);
 
   const fetchPendingCount = async () => {

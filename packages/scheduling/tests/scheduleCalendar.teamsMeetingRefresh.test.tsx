@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ScheduleCalendar from '../src/components/schedule/ScheduleCalendar';
+import SchedulePage from '../src/components/schedule/SchedulePage';
 import { parseScheduleEntryUrl, writeScheduleEntryUrl } from '../src/lib/scheduleEntryUrl';
 
 /**
@@ -80,6 +81,8 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
   getMyCalendarShares: vi.fn(async () => ({ success: true, data: [] })),
   setMyCalendarShares: vi.fn(async () => ({ success: true, data: [] })),
   getShareableTeams: vi.fn(async () => ({ success: true, data: [] })),
+  getAppointmentRequests: vi.fn(async () => ({ success: true, data: [] })),
+  getAvailabilitySettingsAccess: vi.fn(async () => ({ success: true, data: {} })),
   getShareableUsers,
   createGroupCalendar: vi.fn(),
   updateGroupCalendar: vi.fn(),
@@ -365,6 +368,26 @@ vi.mock('../src/components/schedule/TechnicianSidebar', () => ({
 vi.mock('../src/components/schedule/WeeklyScheduleEvent', () => ({
   default: () => null,
 }));
+vi.mock('../src/components/schedule/AppointmentRequestsPanel', () => ({ default: () => null }));
+vi.mock('../src/components/schedule/AvailabilitySettings', () => ({ default: () => null }));
+
+// Like Next.js, search params follow native history calls.
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const listeners = new Set<() => void>();
+  for (const method of ['pushState', 'replaceState'] as const) {
+    const original = window.history[method].bind(window.history);
+    window.history[method] = (...args) => { original(...args); listeners.forEach(notify => notify()); };
+  }
+  const subscribe = (notify: () => void) => { listeners.add(notify); return () => { listeners.delete(notify); }; };
+  // A router navigation commits its URL only after a server round trip.
+  const router = { push: vi.fn(), replace: vi.fn() };
+  return {
+    useRouter: () => router,
+    usePathname: () => '/msp/schedule',
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
+  };
+});
 
 const JOIN_URL = 'https://teams.example.test/join/abc';
 
@@ -928,6 +951,32 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     await waitFor(() => expect(window.location.search).toContain(`entryId=${entryId}`));
     await screen.findByDisplayValue('History appointment');
     unmount();
+  });
+
+  it('clears the URL selection after a save so a reload does not reopen the entry', async () => {
+    const entryId = '00000000-0000-4000-8000-000000000306';
+    serverEvents = [baseEntry({ entry_id: entryId })];
+    getScheduleEntryById.mockResolvedValue(baseEntry({ entry_id: entryId }));
+
+    // The real page owns the URL; its search params follow native history.
+    window.history.replaceState(null, '', '/msp/schedule?tab=mine');
+    const first = render(<SchedulePage />);
+    await screen.findByTestId(`calendar-event-${entryId}`);
+    openEntry(entryId);
+    await screen.findByDisplayValue('Kickoff');
+    expect(window.location.search).toContain(`entryId=${entryId}`);
+
+    clickSave();
+    await waitFor(() => expect(document.getElementById('save-entry-btn')).toBeNull());
+    expect(updateScheduleEntry).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe('?tab=mine');
+
+    first.unmount();
+    render(<SchedulePage />);
+    await screen.findByTestId(`calendar-event-${entryId}`);
+    await act(async () => {});
+    expect(document.getElementById('save-entry-btn')).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 
   it('uses generic unavailable behavior when a linked record no longer resolves', async () => {
