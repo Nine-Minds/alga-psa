@@ -73,6 +73,19 @@ describe('read-only full-transfer preflight', () => {
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'TRANSFER_FIELDS_MISSING', fields: expect.arrayContaining(['tenant', 'contract_id', 'contract_name']) }));
   });
 
+  it('counts the clocks that arrive paused, and asks an older package for none of what 2.10 added', async () => {
+    const record = (package_record_id: string, more = {}) => ({ package_record_id, source_record_id: package_record_id, external_identifier_namespace: 'alga:source', ...more });
+    const ticket = (id: string, more = {}) => record(id, { organization_package_record_id: 'o', title: id, ...more });
+    const organizations = [record('o', { name: 'Acme' })], service_policies = [record('p', { name: 'Gold' })];
+    const { db } = database();
+    const running = await pkg({}, { organizations, service_policies, tickets: [ticket('running', { policy_package_record_id: 'p' }), ticket('finished', { policy_package_record_id: 'p', sla_resolution_at: '2026-11-03T10:00:00Z' }), ticket('none')] });
+    expect((await preflightWorkspaceTransfer(db, running, randomUUID())).unfinishedClocks).toBe(1);
+    const older = await preflightWorkspaceTransfer(db, await pkg({ format_version: '2.9.0' }, { organizations, tickets: [ticket('none')] }), randomUUID());
+    expect(older.unfinishedClocks).toBe(0);
+    expect(older.issues.map(({ code }) => code)).not.toContain('TRANSFER_PACKAGE_INVALID');
+    expect(JSON.stringify(older.issues)).not.toMatch(/tag_links|attribute_definitions|requires AMP 2\.10/);
+  });
+
   it('refuses an unrelated existing target but recognizes a server-admitted same-package resume', async () => {
     const target = randomUUID();
     const path = await pkg();

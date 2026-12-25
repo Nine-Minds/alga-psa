@@ -6,7 +6,7 @@ import { tenantTableMetadata } from '../../../../../packages/db/src/lib/tenantTa
 import { WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { pricingTables } from '@alga-psa/jobs/lib/migrations/workspacePricing';
 import { REMAINDERS, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RETIRED_AREAS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
 import reviewed from './fixtures/tablesNotDeclaredByTransfer.json';
 
 // Read, not imported: server must not depend on the Temporal worker, which depends on it.
@@ -62,5 +62,11 @@ describe('a tenant transfer accounts for every tenant table', () => {
       expect(Object.values(details).flat().filter(column => mapped.has(column) && !REMAINDERS[`${table}.${column}`]), entity).toEqual([]);
       expect(Object.keys(details).filter(detail => !Object.hasOwn(UNCARRIED_DETAIL_LABELS, detail)), entity).toEqual([]);
     }
+  });
+
+  it('gives each area that stays behind for good a reason of its own', () => {
+    expect(Object.keys(STAY_BEHIND_REASONS).sort()).toEqual(['email_senders', 'extensions', 'monitoring_alerts', 'report_runs', 'webhooks']);
+    expect(Object.keys(STAY_BEHIND_REASONS).filter(area => !Object.hasOwn(ACCEPTABLE_AREAS, area))).toEqual([]);
+    expect(new Set(Object.values(STAY_BEHIND_REASONS)).size).toBe(5);
   });
 });
