@@ -113,9 +113,9 @@ test.describe('opening balances import dialog', () => {
     const good = ['CABLE,,Main,5,,,1.50', ',Name of RADIO,Main,,SN-1,,20', 'CABLE,,Closing soon,3,,,'];
     await preview(page, [...good, 'NOPE,,Main,1,,,', 'CABLE,,Shelf 0,5,,,', 'CABLE,,Shelf 0,9,,,'], 'stock.csv');
     await expect(page.locator('#import-errors')).toContainText('Rows that cannot be imported: 3');
-    await expect(page.locator('#import-errors')).toContainText('Row 4: Product not found');
-    await expect(page.locator('#import-errors')).toContainText('Row 5: Same product and location as row 6');
-    await expect(page.locator('#import-errors')).toContainText('Row 6: Same product and location as row 5');
+    await expect(page.locator('#import-errors')).toContainText('Row 5: Product not found');
+    await expect(page.locator('#import-errors')).toContainText('Row 6: Same product and location as row 7');
+    await expect(page.locator('#import-errors')).toContainText('Row 7: Same product and location as row 6');
     await expect(importButton(page)).toBeDisabled();
     await page.locator('#import-skip-invalid').click();
     await expect(importButton(page)).toHaveText('Import 3 rows');
