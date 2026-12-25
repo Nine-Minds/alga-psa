@@ -290,7 +290,13 @@ async function cleanupEntraReferencesBeforeClientDelete(
   }
 }
 
-export const updateClient = withAuth(async (user, { tenant }, clientId: string, updateData: Partial<Omit<IClient, 'account_manager_full_name'>>): Promise<IClient | ClientUpdateActionError> => {
+export const updateClient = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  updateData: Partial<Omit<IClient, 'account_manager_full_name'>>,
+  options?: { preserveOmittedBilling: boolean },
+): Promise<IClient | ClientUpdateActionError> => {
   try {
     await assertMspOrClientPortalOwnClientPermission(
       user,
@@ -364,16 +370,11 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
         }
       });
 
-      // Explicitly set fields to null if they're not in updateData but should be cleared.
-      // Absence only means "cleared" for a subject who was shown these columns: a subject without billing
-      // permission reads the client without them (clientBillingProjection), so saving that row back must
-      // leave them untouched.
-      const billingColumnsWereVisible = !isClientPortalUpdate && await canReadClientBilling(user, trx);
-      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_contact_id')) {
-        updateObject.billing_contact_id = null;
-      }
-      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_email')) {
-        updateObject.billing_email = null;
+      // Legacy full-form saves clear omitted, visible billing fields. Partial
+      // saves leave omitted columns out of the SQL update.
+      if (!options?.preserveOmittedBilling && !isClientPortalUpdate && await canReadClientBilling(user, trx)) {
+        if (!Object.hasOwn(permittedUpdateData, 'billing_contact_id')) updateObject.billing_contact_id = null;
+        if (!Object.hasOwn(permittedUpdateData, 'billing_email')) updateObject.billing_email = null;
       }
 
       if (permittedUpdateData.hasOwnProperty('account_manager_id')) {

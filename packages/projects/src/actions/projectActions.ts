@@ -1132,9 +1132,7 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
     const fields = [...redactedFields, ...update.redactedFields];
     const current = await tenantScopedTable(trx, 'clients', tenant)
       .where({ client_id: clientId })
-      .first<Pick<IClient, 'properties' | 'billing_contact_id' | 'billing_email'>>(
-        'properties', 'billing_contact_id', 'billing_email',
-      );
+      .first<Pick<IClient, 'properties'>>('properties');
     if (!current) return null;
 
     const restricted = findRestrictedClientPatchField(updateData, current, fields);
@@ -1166,7 +1164,7 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
       }
       if (Object.keys(properties).length) safePatch.properties = properties;
     }
-    return { kind: 'patch', billingFields: current, safePatch } as const;
+    return { kind: 'patch', safePatch } as const;
   }).catch((error: unknown) => {
     if (error instanceof QuickViewAccessDenied) return error;
     throw error;
@@ -1178,16 +1176,9 @@ export const updateProjectClientQuickView = withOptionalAuth(async (
 
   const { safePatch } = authorized;
   for (const field of CLIENT_QUICK_VIEW_READ_ONLY_FIELDS) delete safePatch[field];
-  // updateClient historically treats omitted billing values as clears. This boundary
-  // supplies the stored values so omitted or redacted billing fields stay unchanged.
-  if (!Object.prototype.hasOwnProperty.call(safePatch, 'billing_contact_id')) {
-    safePatch.billing_contact_id = authorized.billingFields.billing_contact_id ?? null;
-  }
-  if (!Object.prototype.hasOwnProperty.call(safePatch, 'billing_email')) {
-    safePatch.billing_email = authorized.billingFields.billing_email ?? null;
-  }
-
-  const updateResult = await updateClient(clientId, safePatch as Partial<Omit<IClient, 'account_manager_full_name'>>);
+  const updateResult = await updateClient(
+    clientId, safePatch as Partial<Omit<IClient, 'account_manager_full_name'>>, { preserveOmittedBilling: true },
+  );
   if (!updateResult || typeof updateResult !== 'object' || !('client_id' in updateResult)) {
     return updateResult as ActionMessageError | ActionPermissionError | null;
   }
