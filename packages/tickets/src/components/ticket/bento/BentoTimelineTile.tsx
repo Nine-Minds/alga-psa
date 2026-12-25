@@ -395,7 +395,7 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator, f
         ? t('bento.timeline.fieldChanged', '{{actor}} changed {{field}}: {{from}} → {{to}}', { actor, field: fieldName, from, to })
         : t('bento.timeline.fieldSet', '{{actor}} set {{field}} to {{to}}', { actor, field: fieldName, to }),
       cleared: () => t('bento.timeline.fieldCleared', '{{actor}} cleared {{field}}', { actor, field: fieldName }),
-      plain: () => t('bento.timeline.fieldChangedPlain', 'changed {{field}}', { field: fieldName }),
+      plain: () => t('bento.timeline.fieldChangedPlain', '{{actor}} changed {{field}}', { actor, field: fieldName }),
     });
   });
   const eventName = eventLabel(activity.event_type, t);

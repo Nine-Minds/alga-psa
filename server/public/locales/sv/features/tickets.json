@@ -2415,7 +2415,7 @@
       "watcherRemoved": "{{actor}} tog bort {{watcher}} från bevakningslistan",
       "watcherFallback": "en bevakare",
       "descriptionEdited": "{{actor}} redigerade beskrivningen",
-      "fieldChangedPlain": "ändrade {{field}}",
+      "fieldChangedPlain": "{{actor}} ändrade {{field}}",
       "bundleJoined": "{{actor}} lade till det här ärendet i gruppen under {{master}}",
       "bundleLeft": "{{actor}} tog bort det här ärendet från gruppen (låg under {{master}})",
       "bundlePromoted": "{{actor}} gjorde det här ärendet till gruppens huvudärende (låg under {{master}})",

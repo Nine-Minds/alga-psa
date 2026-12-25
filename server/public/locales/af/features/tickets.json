@@ -2553,7 +2553,7 @@
       "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
       "watcherFallback": "'n dopgehouer",
       "descriptionEdited": "{{actor}} het die beskrywing gewysig",
-      "fieldChangedPlain": "het {{field}} gewysig",
+      "fieldChangedPlain": "{{actor}} het {{field}} gewysig",
       "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
       "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
       "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",

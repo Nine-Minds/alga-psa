@@ -2563,7 +2563,7 @@
       "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących",
       "watcherFallback": "obserwujący",
       "descriptionEdited": "{{actor}} edytował(a) opis",
-      "fieldChangedPlain": "zmieniono {{field}}",
+      "fieldChangedPlain": "{{actor}} zmienił {{field}}",
       "bundleJoined": "{{actor}} dodał(a) to zgłoszenie do pakietu pod {{master}}",
       "bundleLeft": "{{actor}} usunął(-ęła) to zgłoszenie z pakietu (było pod {{master}})",
       "bundlePromoted": "{{actor}} ustawił(a) to zgłoszenie jako główne w pakiecie (było pod {{master}})",

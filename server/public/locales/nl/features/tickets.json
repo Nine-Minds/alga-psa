@@ -2553,7 +2553,7 @@
       "watcherRemoved": "{{actor}} heeft {{watcher}} van de volglijst verwijderd",
       "watcherFallback": "een volger",
       "descriptionEdited": "{{actor}} heeft de beschrijving bewerkt",
-      "fieldChangedPlain": "{{field}} gewijzigd",
+      "fieldChangedPlain": "{{actor}} heeft {{field}} gewijzigd",
       "bundleJoined": "{{actor}} heeft dit ticket aan de bundel toegevoegd onder {{master}}",
       "bundleLeft": "{{actor}} heeft dit ticket uit de bundel verwijderd (stond onder {{master}})",
       "bundlePromoted": "{{actor}} heeft van dit ticket het hoofdticket van de bundel gemaakt (stond onder {{master}})",

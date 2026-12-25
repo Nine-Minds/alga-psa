@@ -82,7 +82,7 @@ describe('describeSystemEntry field wording', () => {
       entry('TICKET_UPDATED', { contact_name_id: { old: null, new: UUID }, location_id: { old: null, new: UUID } }),
       t,
     );
-    expect(text).toBe('changed contact, changed location');
+    expect(text).toBe('Dana Smith changed contact, Dana Smith changed location');
     expect(text).not.toContain(UUID);
   });
 

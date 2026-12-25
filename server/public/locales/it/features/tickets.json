@@ -2553,7 +2553,7 @@
       "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
       "watcherFallback": "un osservatore",
       "descriptionEdited": "{{actor}} ha modificato la descrizione",
-      "fieldChangedPlain": "ha modificato {{field}}",
+      "fieldChangedPlain": "{{actor}} ha modificato {{field}}",
       "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
       "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
       "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",

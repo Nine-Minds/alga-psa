@@ -2415,7 +2415,7 @@
       "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt",
       "watcherFallback": "ein Beobachter",
       "descriptionEdited": "{{actor}} hat die Beschreibung bearbeitet",
-      "fieldChangedPlain": "{{field}} geändert",
+      "fieldChangedPlain": "{{actor}} hat {{field}} geändert",
       "bundleJoined": "{{actor}} hat dieses Ticket dem Bündel unter {{master}} hinzugefügt",
       "bundleLeft": "{{actor}} hat dieses Ticket aus dem Bündel entfernt (war unter {{master}})",
       "bundlePromoted": "{{actor}} hat dieses Ticket zum Bündel-Hauptticket gemacht (war unter {{master}})",
