@@ -265,7 +265,7 @@ export default function ChecklistRuleMatchers({
                   id={`${rowId}-values`}
                   multiple
                   value={values}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] h-control px-2"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
                   onChange={(event) =>
                     setValue(Array.from(event.target.selectedOptions, (option) => option.value))
                   }

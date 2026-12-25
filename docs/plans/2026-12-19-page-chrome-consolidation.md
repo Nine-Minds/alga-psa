@@ -843,6 +843,7 @@ data on a screen. The rules and values are in
 | Drawer padding is 24 px | `Drawer`: the screens inside are laid out for it |
 | About 340 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. The ones taller than 32 px beside a field are gone |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
+| 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
 | About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
 | Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
 | Loading placeholders of 36 to 40 px stand in for 32 px fields | `h-9` and `h-10` skeletons in the screens |

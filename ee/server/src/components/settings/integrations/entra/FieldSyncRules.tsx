@@ -324,7 +324,7 @@ export function FieldSyncRules({
                 disabled={saving || previewBusy}
               />
             </div>
-            {/* size default, not sm: h-10 matches the picker's height so the two
+            {/* size default, not sm: it has the picker's height, so the two
                 controls in this row are the same object, not two objects that
                 happen to share a bottom edge. */}
             <Button
