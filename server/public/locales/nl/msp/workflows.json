@@ -2253,7 +2253,7 @@
       },
       "snippets": {
         "conditional": {
-          "detail": "Ternaire voorwaarde",
+          "detail": "Ternaire expressie",
           "documentation": "Voorwaardelijke expressie: condition ? trueValue : falseValue"
         },
         "coalesce": {
@@ -2353,7 +2353,7 @@
       "truncate": {
         "params": {
           "text": "In te korten tekst",
-          "length": "Maximumaantal tekens, inclusief afsluiting",
+          "length": "Maximumaantal tekens, inclusief het toegevoegde einde",
           "ending": "Wordt toegevoegd als de tekst wordt ingekort; standaard \"...\""
         }
       },
@@ -2379,7 +2379,7 @@
       },
       "len": {
         "params": {
-          "value": "Te meten waarde"
+          "value": "Waarde waarvan de lengte wordt bepaald"
         }
       },
       "string": {
@@ -2391,7 +2391,7 @@
       "length": {
         "description": "Geeft de lengte van een tekenreeks terug",
         "params": {
-          "str": "De te meten tekenreeks"
+          "str": "De tekenreeks waarvan de lengte wordt bepaald"
         }
       },
       "substringBefore": {
@@ -2445,7 +2445,7 @@
       "join": {
         "description": "Voegt arrayelementen samen tot een tekenreeks",
         "params": {
-          "array": "De samen te voegen array",
+          "array": "De array waarvan de elementen worden samengevoegd",
           "separator": "Scheidingsteken tussen elementen (standaard: leeg)"
         }
       },
@@ -2687,7 +2687,7 @@
         }
       },
       "single": {
-        "description": "Geeft het enige overeenkomende element terug of werpt een fout op",
+        "description": "Geeft het enige overeenkomende element terug of genereert een fout",
         "params": {
           "array": "De te doorzoeken array",
           "function": "Predicaatfunctie"
@@ -2700,14 +2700,14 @@
         }
       },
       "assert": {
-        "description": "Werpt een fout op als de voorwaarde onwaar is",
+        "description": "Genereert een fout als de voorwaarde onwaar is",
         "params": {
           "condition": "Te controleren voorwaarde",
           "message": "Foutmelding"
         }
       },
       "error": {
-        "description": "Werpt een fout op met de opgegeven melding",
+        "description": "Genereert een fout met de opgegeven melding",
         "params": {
           "message": "Foutmelding"
         }
