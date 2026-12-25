@@ -110,6 +110,11 @@ export function contactGroupFilterLabel(option: WhereContactGroupOption): string
   return option.client_name ? `${option.client_name} · ${option.name}` : option.name;
 }
 
+/** How one contact group reads in a filter chip: the group first, because a long chip is cut at the end. */
+export function contactGroupChipLabel(option: WhereContactGroupOption): string {
+  return option.client_name ? `${option.name} · ${option.client_name}` : option.name;
+}
+
 export interface WhereTagSelection {
   mode: WhereTagMode;
   /** Tag definition ids, or location ids — whichever the path's value column holds. */

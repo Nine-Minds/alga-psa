@@ -52,7 +52,7 @@ import { TagFilter } from '@alga-psa/ui/components/tags/TagFilter';
 import { WhereTagFilter } from './WhereTagFilter';
 import {
   WHERE_FILTERS,
-  contactGroupFilterLabel,
+  contactGroupChipLabel,
   getSingleClientScope,
   getWhereTagSelection,
   setWhereTagSelection,
@@ -763,7 +763,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     [whereLocationOptions],
   );
   const whereContactGroupLabelById = useMemo(
-    () => new Map(whereContactGroupOptions.map((option) => [option.group_id, contactGroupFilterLabel(option)])),
+    () => new Map(whereContactGroupOptions.map((option) => [option.group_id, contactGroupChipLabel(option)])),
     [whereContactGroupOptions],
   );
   const [tagsVersion, setTagsVersion] = useState(0); // Used to force re-render when tags are fetched

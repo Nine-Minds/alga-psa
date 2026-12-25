@@ -11,6 +11,7 @@ import {
   flipWhereMode,
   getSingleClientScope,
   whereFiltersFor,
+  contactGroupChipLabel,
   contactGroupFilterLabel,
 } from './ticketWhereFilters';
 
@@ -198,5 +199,10 @@ describe('ticket where contact group filter', () => {
   it('prefixes the client only when the options span clients', () => {
     expect(contactGroupFilterLabel({ group_id: 'g1', name: 'Approvers', client_name: 'Acme' })).toBe('Acme · Approvers');
     expect(contactGroupFilterLabel({ group_id: 'g1', name: 'Approvers', client_name: null })).toBe('Approvers');
+  });
+
+  it('puts the group before the client in a chip, so a cut-off chip still names the group', () => {
+    expect(contactGroupChipLabel({ group_id: 'g1', name: 'Approvers', client_name: 'Acme' })).toBe('Approvers · Acme');
+    expect(contactGroupChipLabel({ group_id: 'g1', name: 'Approvers', client_name: null })).toBe('Approvers');
   });
 });

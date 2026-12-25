@@ -206,7 +206,7 @@ export function ListFilterChips({ chips, clearLabel, onClear }: {
           key={chip.key}
           className="chip-primary inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--color-primary-100))] py-1 pl-2.5 pr-1.5 text-xs font-medium"
         >
-          <span className="max-w-[220px] truncate">{chip.label}</span>
+          <span className="max-w-[220px] truncate" title={chip.label}>{chip.label}</span>
           <button
             type="button"
             id={chip.removeId}
