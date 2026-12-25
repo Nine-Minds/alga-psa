@@ -870,7 +870,15 @@
       "target": "Record",
       "technician": "Technician",
       "unavailable": "No longer available",
-      "userProfile": "User profile"
+      "userProfile": "User profile",
+      "fields": {
+        "board_name": "Board name",
+        "description": "Description",
+        "enable_live_ticket_timer": "Live ticket timer",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "timezone": "Time zone"
+      }
     },
     "policy": {
       "access": "Access",
@@ -929,7 +937,21 @@
       "viewOnly": "View only",
       "visibility": "Ticket visibility",
       "whyTitle": "Why can't someone see this?",
-      "readOnly": "You can view this configuration but not change it."
+      "readOnly": "You can view this configuration but not change it.",
+      "reasons": {
+        "relationship_not_active": "The relationship is not active.",
+        "workspace_unavailable": "One of the workspaces is unavailable.",
+        "no_staff_assignment": "This person is not assigned to the customer.",
+        "no_customer_grant": "The customer has not shared this board.",
+        "grant_dormant_escalation_only": "The customer only shares individual tickets they escalate; board sharing is dormant.",
+        "home_permission_denied": "This person lacks the ticket permission in your workspace."
+      },
+      "layers": {
+        "lifecycle": "Relationship",
+        "staff": "Assignment",
+        "grant": "Customer grant",
+        "home": "Your permissions"
+      }
     },
     "sharedTasks": {
       "link": "Shared tasks",

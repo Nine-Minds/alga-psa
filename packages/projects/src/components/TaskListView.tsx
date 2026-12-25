@@ -91,6 +91,7 @@ const taskTypeIcons: Record<string, React.ComponentType<any>> = {
 // Click-to-edit hours cell: shows hours (stored value is in minutes); on click
 // becomes a number input, committing on blur/Enter and cancelling on Escape.
 function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onCommit: (minutes: number | null) => void }) {
+  const { t } = useTranslation('features/projects');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const display = minutes != null ? (minutes / 60).toFixed(1) : '-';
@@ -118,7 +119,7 @@ function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onComm
         type="button"
         onClick={(e) => { e.stopPropagation(); begin(); }}
         className="text-[13px] text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-primary-700))] cursor-text text-left w-full"
-        title="Click to edit"
+        title={t('taskList.clickToEdit', 'Click to edit')}
       >
         {display}
       </button>
@@ -1339,7 +1340,7 @@ export default function TaskListView({
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${label} column`}
+                            aria-label={t('common:dataTable.resizeColumn', { defaultValue: 'Resize {{column}} column', column: label })}
                             onPointerDown={(e) => handleResizeStart(e, col)}
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); handleResizeReset(col.key); }}

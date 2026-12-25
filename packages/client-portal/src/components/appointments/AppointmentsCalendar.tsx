@@ -147,7 +147,13 @@ export function AppointmentsCalendar({
         statusColor(apt.status),
       ].join(' ')}
       title={apt.service_name}
-      aria-label={`${apt.service_name}${dt ? ` at ${formatDate(dt, { hour: 'numeric', minute: '2-digit' })}` : ''}`}
+      aria-label={dt
+        ? t('calendar.eventAtTime', {
+            name: apt.service_name,
+            time: formatDate(dt, { hour: 'numeric', minute: '2-digit' }),
+            defaultValue: '{{name}} at {{time}}',
+          })
+        : apt.service_name}
     >
       {dt
         ? `${formatDate(dt, { hour: 'numeric', minute: '2-digit' })} · `

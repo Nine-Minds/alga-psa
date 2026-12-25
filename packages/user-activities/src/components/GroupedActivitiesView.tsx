@@ -101,40 +101,22 @@ function DroppableContainer({
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
-export function getActivityTypeLabel(type: ActivityType, t?: TFn): string {
-  if (t) {
-    switch (type) {
-      case ActivityType.SCHEDULE:
-        return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
-      case ActivityType.PROJECT_TASK:
-        return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
-      case ActivityType.TICKET:
-        return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
-      case ActivityType.WORKFLOW_TASK:
-        return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
-      case ActivityType.TIME_ENTRY:
-        return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
-      case ActivityType.NOTIFICATION:
-        return t('table.activityTypes.notification', { defaultValue: 'Notification' });
-      default:
-        return t('table.activityTypes.activity', { defaultValue: 'Activity' });
-    }
-  }
+export function getActivityTypeLabel(type: ActivityType, t: TFn): string {
   switch (type) {
     case ActivityType.SCHEDULE:
-      return 'Schedule';
+      return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
     case ActivityType.PROJECT_TASK:
-      return 'Project task';
+      return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
     case ActivityType.TICKET:
-      return 'Ticket';
+      return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
     case ActivityType.WORKFLOW_TASK:
-      return 'Workflow task';
+      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
     case ActivityType.TIME_ENTRY:
-      return 'Time entry';
+      return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
     case ActivityType.NOTIFICATION:
-      return 'Notification';
+      return t('table.activityTypes.notification', { defaultValue: 'Notification' });
     default:
-      return 'Activity';
+      return t('table.activityTypes.activity', { defaultValue: 'Activity' });
   }
 }
 

@@ -6,7 +6,8 @@ import type {
   ForEachBlock,
   TryCatchBlock,
 } from '@alga-psa/workflows/runtime/client';
-import { WORKFLOW_CAUGHT_ERROR_FIELDS, WORKFLOW_CAUGHT_ERROR_SCHEMA } from '@alga-psa/workflows/authoring';
+import type { TFunction } from 'i18next';
+import { WORKFLOW_CAUGHT_ERROR_SCHEMA } from '@alga-psa/workflows/authoring';
 import {
   isWorkflowAiInferAction,
   resolveWorkflowAiSchemaFromConfig,
@@ -14,6 +15,12 @@ import {
   resolveComposeTextOutputSchemaFromConfig,
 } from '@alga-psa/workflows/authoring';
 
+import {
+  englishText,
+  getWorkflowCaughtErrorFields,
+  getWorkflowCaughtErrorSchema,
+  getWorkflowMetaDescriptions,
+} from './expression-editor/workflowMetaDescriptions';
 import { resolveLocalJsonSchemaRef } from './jsonSchemaRefs';
 
 export type ActionRegistryItem = {
@@ -123,9 +130,6 @@ const metaGlobalSchema: JsonSchema = {
 };
 
 const errorGlobalSchema = WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as JsonSchema;
-
-/** Label for the caught error in step-result lists (shown as the source of vars.<captureErrorAs>). */
-export const CAUGHT_ERROR_STEP_NAME = 'Error caught by this Try/Catch';
 
 const resolveSchema = (schema: JsonSchema, root?: JsonSchema, seenRefs = new Set<string>()): JsonSchema => {
   const rootSchema = root ?? schema;
@@ -311,13 +315,14 @@ const inferSchemaFromLiteralValue = (
 
 const createObjectTransformOutputSchema = (
   properties: Record<string, JsonSchema>,
+  description: string,
   additionalProperties?: boolean
 ): JsonSchema => ({
   type: 'object',
   properties: {
     object: {
       type: 'object',
-      description: 'Transformed object output',
+      description,
       properties,
       ...(additionalProperties === undefined ? {} : { additionalProperties })
     }
@@ -382,8 +387,12 @@ export const buildDataContext = (
   definition: WorkflowDefinition,
   currentStepId: string,
   actionRegistry: ActionRegistryItem[],
-  payloadSchema: JsonSchema | null
+  payloadSchema: JsonSchema | null,
+  t: TFunction = englishText
 ): DataContext => {
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
+  const caughtErrorSchema = getWorkflowCaughtErrorSchema(t) as unknown as JsonSchema;
+  const transformedObjectDescription = t('designer.dataContext.transformedObject', { defaultValue: 'Transformed object output' });
   const workingPayloadSchema = payloadSchema ? cloneSchema(payloadSchema) : null;
 
   const context: DataContext = {
@@ -391,14 +400,14 @@ export const buildDataContext = (
     payloadSchema: workingPayloadSchema,
     steps: [],
     globals: {
-      env: [{ name: 'env', type: 'object', required: false, nullable: false, description: 'Environment variables' }],
-      secrets: [{ name: 'secrets', type: 'object', required: false, nullable: false, description: 'Workflow secrets' }],
+      env: [{ name: 'env', type: 'object', required: false, nullable: false, description: t('designer.dataContext.environmentVariables', { defaultValue: 'Environment variables' }) }],
+      secrets: [{ name: 'secrets', type: 'object', required: false, nullable: false, description: t('designer.dataContext.workflowSecrets', { defaultValue: 'Workflow secrets' }) }],
       meta: [
-        { name: 'state', type: 'string', required: false, nullable: true, description: 'Workflow state' },
-        { name: 'traceId', type: 'string', required: false, nullable: true, description: 'Trace ID' },
-        { name: 'tags', type: 'object', required: false, nullable: true, description: 'Workflow tags' }
+        { name: 'state', type: 'string', required: false, nullable: true, description: metaDescriptions.state },
+        { name: 'traceId', type: 'string', required: false, nullable: true, description: metaDescriptions.traceId },
+        { name: 'tags', type: 'object', required: false, nullable: true, description: metaDescriptions.tags }
       ],
-      error: WORKFLOW_CAUGHT_ERROR_FIELDS.map((field) => ({
+      error: getWorkflowCaughtErrorFields(t).map((field) => ({
         name: field.name,
         type: field.type,
         required: field.alwaysPresent,
@@ -436,8 +445,9 @@ export const buildDataContext = (
     if (!rootName) return;
 
     const nodeStep = step as NodeStep;
-    const defaultName = step.type === 'transform.assign' ? 'Set variables' : step.type;
-    const stepName = nodeStep.name || defaultName;
+    const stepName = nodeStep.name || t(`designer.palette.nodes.${step.type}.label`, {
+      defaultValue: step.type === 'transform.assign' ? 'Set variables' : step.type,
+    });
 
     const existing = assignedVars.get(rootName) ?? {
       lastStepId: step.id,
@@ -572,7 +582,7 @@ export const buildDataContext = (
       });
 
       return Object.keys(properties).length > 0
-        ? createObjectTransformOutputSchema(properties, false)
+        ? createObjectTransformOutputSchema(properties, transformedObjectDescription, false)
         : fallbackOutputSchema;
     }
 
@@ -594,7 +604,7 @@ export const buildDataContext = (
         ])
       );
 
-      return createObjectTransformOutputSchema(properties, !sourceObjectSchema);
+      return createObjectTransformOutputSchema(properties, transformedObjectDescription, !sourceObjectSchema);
     }
 
     if (actionId === 'transform.rename_fields') {
@@ -623,7 +633,7 @@ export const buildDataContext = (
       });
 
       return Object.keys(properties).length > 0
-        ? createObjectTransformOutputSchema(properties, !sourceObjectSchema)
+        ? createObjectTransformOutputSchema(properties, transformedObjectDescription, !sourceObjectSchema)
         : fallbackOutputSchema;
     }
 
@@ -771,10 +781,10 @@ export const buildDataContext = (
         const captureEntry = captureAs
           ? {
               stepId: `${tryCatchBlock.id}:caught-error`,
-              stepName: CAUGHT_ERROR_STEP_NAME,
+              stepName: t('designer.dataContext.caughtErrorStep', { defaultValue: 'Error caught by this try/catch' }),
               saveAs: captureAs,
-              outputSchema: errorGlobalSchema,
-              fields: extractSchemaFields(errorGlobalSchema, errorGlobalSchema),
+              outputSchema: caughtErrorSchema,
+              fields: extractSchemaFields(caughtErrorSchema, caughtErrorSchema),
             }
           : null;
         if (captureEntry) context.steps.unshift(captureEntry);

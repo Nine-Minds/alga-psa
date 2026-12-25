@@ -16,7 +16,8 @@
     "textColor": "Couleur du texte",
     "preview": "Aperçu",
     "sampleTag": "Exemple d’étiquette",
-    "resetToDefault": "Rétablir les valeurs par défaut"
+    "resetToDefault": "Rétablir les valeurs par défaut",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Aucun client"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} réactions",
     "ariaYouReacted": ", vous avez réagi",
     "ariaSummary_few": "{{emoji}} {{count}} réactions",
-    "ariaSummary_many": "{{emoji}} {{count}} réactions"
+    "ariaSummary_many": "{{emoji}} {{count}} réactions",
+    "someone": "Quelqu'un",
+    "namesAndMore_one": "{{names}} et {{count}} de plus",
+    "namesAndMore_other": "{{names}} et {{count}} de plus",
+    "addReaction": "Ajouter une réaction"
   },
   "credits": {
     "expiresInDaysOn_one": "Expire dans {{count}} jour, le {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Expire dans {{count}} jours, le {{date}}",
     "expiresInDaysOn_many": "Expire dans {{count}} jours, le {{date}}",
     "expiringForClient_few": "{{count}} crédits pour {{clientName}} expireront bientôt",
-    "expiringForClient_many": "{{count}} crédits pour {{clientName}} expireront bientôt"
+    "expiringForClient_many": "{{count}} crédits pour {{clientName}} expireront bientôt",
+    "expiringSoon": "Expire bientôt",
+    "expired": "Expiré",
+    "noExpiration": "Aucune expiration",
+    "noExpirationDate": "Ce crédit n’a pas de date d’expiration",
+    "expiredOn": "Expiré le {{date}}",
+    "expiredOnUnknownDate": "Expiré à une date inconnue",
+    "expiresOn": "Expire le {{date}}",
+    "expiringTitle": "Crédits expirant bientôt",
+    "totalAmount": "Montant total :",
+    "earliestExpiration": "Première expiration :",
+    "expiringBetween_one": "{{count}} crédit expirera entre le {{start}} et le {{end}}",
+    "expiringBetween_other": "{{count}} crédits expireront entre le {{start}} et le {{end}}",
+    "viewCredits": "Voir les crédits"
   },
   "staleAction": {
     "message": "Cette page n’est plus à jour. Actualisez-la pour rétablir les mises à jour et les actions."
@@ -140,7 +158,8 @@
     "closeDialog": "Fermer la boîte de dialogue",
     "insertField": "Insérer un champ",
     "clearSearch": "Effacer la recherche",
-    "exportCsv": "Exporter en CSV"
+    "exportCsv": "Exporter en CSV",
+    "dismiss": "Ignorer"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -586,6 +605,7 @@
     "videoUnsupported": "Format vidéo ({{mimeType}}) non pris en charge pour la lecture dans le navigateur",
     "videoTagUnsupported": "Votre navigateur ne prend pas en charge la balise vidéo.",
     "unnamed": "Sans titre",
+    "untitledDocument": "Document sans titre",
     "videoDownloadInfo": "La vidéo sera téléchargée et pourra être lue avec le lecteur vidéo par défaut de votre système.",
     "previewUnavailableNoId": "Aperçu indisponible (aucun identifiant)",
     "previewLoadFailed": "Échec du chargement de l'aperçu",
@@ -612,7 +632,10 @@
       "bulkDeleteSuccess_few": "{{count}} documents ont été supprimés avec succès",
       "bulkDeleteSuccess_many": "{{count}} documents ont été supprimés avec succès",
       "moveDocumentsSuccess_few": "{{count}} documents ont été déplacés vers {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}",
+      "deleteValidationFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
+      "openFailed": "Impossible d’ouvrir le document",
+      "visibilityToggleFailed": "Échec de la mise à jour de la visibilité"
     },
     "empty": {
       "default": "Aucun document trouvé",
@@ -669,7 +692,8 @@
       "showAllFolders": "Afficher tous les dossiers",
       "showEntityFolders": "Afficher les dossiers de l'entité",
       "bulkMoveDescription_few": "Sélectionnez le dossier de destination pour {{count}} documents",
-      "bulkMoveDescription_many": "Sélectionnez le dossier de destination pour {{count}} documents"
+      "bulkMoveDescription_many": "Sélectionnez le dossier de destination pour {{count}} documents",
+      "createTitle": "Créer un nouveau dossier"
     },
     "filters": {
       "searchLabel": "Rechercher des documents",
@@ -728,8 +752,11 @@
       },
       "clientVisibilityLabel": "Visibilité pour le client",
       "entityOptions": {
-        "all": "Toutes les entités"
-      }
+        "all": "Toutes les entités",
+        "allTypes": "Tous les types d’entité"
+      },
+      "show": "Afficher les filtres",
+      "collapse": "Réduire les filtres"
     },
     "selector": {
       "title": "Sélectionner des documents",
@@ -839,6 +866,27 @@
     "downloadAsPdf": "Télécharger en PDF",
     "downloadAsMarkdown": "Télécharger en Markdown",
     "move": "Déplacer",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tâche de projet",
+      "client": "Client",
+      "contact": "Contact",
+      "asset": "Actif",
+      "contract": "Contrat",
+      "product": "Produit",
+      "quote": "Devis",
+      "opportunity": "Opportunité",
+      "invoice": "Facture",
+      "salesOrder": "Commande client",
+      "document": "Document",
+      "user": "Utilisateur",
+      "tenant": "Locataire",
+      "team": "Équipe",
+      "interaction": "Interaction",
+      "project": "Projet",
+      "scheduleEntry": "Entrée de planning",
+      "kbArticle": "Article de la base de connaissances"
+    },
     "associatedEntityPicker": {
       "allEntities": "Toutes les entités",
       "loadingClients": "Chargement des clients...",
@@ -850,7 +898,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Sélectionner {{entityType}}",
       "entitySearchPlaceholder": "Rechercher {{entityType}}...",
-      "noEntities": "Aucun {{entityType}} trouvé"
+      "noEntities": "Aucun résultat pour {{entityType}}",
+      "entityNouns": {
+        "client": "client",
+        "contact": "contact",
+        "ticket": "ticket",
+        "asset": "actif",
+        "projectTask": "tâche de projet",
+        "contract": "contrat",
+        "quote": "devis",
+        "opportunity": "opportunité",
+        "product": "produit"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documents",
@@ -881,7 +940,20 @@
       "deleteMessage": "Voulez-vous vraiment supprimer \"{{name}}\" ? Cette action est irréversible. Les devis qui utilisent déjà cette image continueront de l’afficher.",
       "use": "Utiliser comme image du produit",
       "setFailed": "Impossible de définir l’image du produit"
-    }
+    },
+    "page": {
+      "noCurrentUser": "Aucun utilisateur actuel trouvé",
+      "initializeFailed": "Échec de l’initialisation",
+      "defaultFolders": "Dossiers par défaut",
+      "configureDefaultFolders": "Configurer les dossiers par défaut"
+    },
+    "card": {
+      "userWithId": "Utilisateur {{id}}...",
+      "unknownUser": "Utilisateur inconnu",
+      "type": "Type : {{type}}",
+      "size": "Taille : {{size}} Ko"
+    },
+    "offlineManualSave": "Hors ligne — enregistrement manuel"
   },
   "fields": {
     "notes": "Notes",
@@ -941,7 +1013,20 @@
       "rateLimited_one": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
       "rateLimited_other": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer.",
       "whatsNext": "Et maintenant ?",
-      "didntReceive": "Vous n'avez pas reçu l'e-mail ?"
+      "didntReceive": "Vous n'avez pas reçu l'e-mail ?",
+      "logoAlt": "Logo de l'entreprise",
+      "title": "Consultez votre boîte de réception",
+      "subtitle": "Nous vous avons envoyé un lien de réinitialisation du mot de passe",
+      "linkNote": "Si un compte existe avec l’adresse e-mail {{email}}, vous recevrez sous peu un lien de réinitialisation du mot de passe.",
+      "stepInbox": "Consultez votre boîte de réception",
+      "stepLink": "Cliquez sur le lien de réinitialisation dans l’e-mail",
+      "stepPassword": "Définissez votre nouveau mot de passe",
+      "hintSpam": "Vérifiez votre dossier de courrier indésirable",
+      "hintAddress": "Assurez-vous d’avoir saisi la bonne adresse e-mail",
+      "hintExpiry": "Le lien expire dans 1 heure",
+      "sending": "Envoi...",
+      "requestAnother": "Demander un autre lien",
+      "backToSignIn": "Retour à la connexion"
     },
     "sso": {
       "signInWithMicrosoft": "Se connecter avec Microsoft",
@@ -969,6 +1054,16 @@
         "tooCommon": "Le mot de passe est trop courant. Veuillez en choisir un plus robuste",
         "sequentialCharacters": "Le mot de passe ne peut pas contenir de caractères qui se suivent"
       }
+    },
+    "handoff": {
+      "missingToken": "Le jeton de connexion est manquant ou non valide. Veuillez vous reconnecter.",
+      "networkIssue": "Un problème réseau est survenu lors de la finalisation de votre connexion.",
+      "sessionFailed": "Impossible de créer une session sur ce domaine. Veuillez vous reconnecter.",
+      "tokenExpired": "Le jeton d’accès à usage unique n’est plus valide. Veuillez revenir à la page de connexion et réessayer.",
+      "failedTitle": "Impossible de finaliser votre connexion",
+      "redirectHint": "Vous allez être redirigé vers notre page de connexion sécurisée pour recommencer.",
+      "preparing": "Préparation de votre session sécurisée",
+      "preparingHint": "Un instant, cela ne prend généralement qu’une seconde."
     }
   },
   "share": {
@@ -981,12 +1076,18 @@
       "downloadFailed": "Échec du téléchargement",
       "linkNotAvailable": "Lien indisponible",
       "linkExpired": "Ce lien de partage a expiré.",
-      "downloadLimitReached": "La limite de téléchargements a été atteinte."
+      "downloadLimitReached": "La limite de téléchargements a été atteinte.",
+      "linkRevoked": "Ce lien de partage a été révoqué.",
+      "linkInvalid": "Lien de partage invalide",
+      "fileNotFound": "Fichier introuvable"
     },
     "downloadStarted": "Téléchargement démarré avec succès !",
     "enterPassword": "Saisir le mot de passe",
     "downloadsUsed": "{{used}} téléchargements sur {{max}} utilisés",
-    "expiresAt": "Expire le : {{date}}"
+    "expiresAt": "Expire le : {{date}}",
+    "loginRequired": "Ce fichier nécessite une authentification. Veuillez vous connecter pour le télécharger.",
+    "downloading": "Téléchargement...",
+    "downloadFile": "Télécharger le fichier"
   },
   "tickets": {
     "responseSource": {
@@ -1443,7 +1544,17 @@
       "messages": "Messages",
       "projects": "Projets",
       "system": "Système",
-      "appointments": "Rendez-vous"
+      "appointments": "Rendez-vous",
+      "assets": "Actifs",
+      "inventory": "Inventaire",
+      "opportunities": "Opportunités",
+      "quotes": "Devis",
+      "sla": "SLA",
+      "schedule": "Planning",
+      "workflow": "Workflow",
+      "co-managed": "Cogestion",
+      "prepaid-alerts": "Alertes de prépaiement",
+      "rmm-alerts": "Alertes RMM"
     },
     "theme": {
       "light": "Clair",
@@ -1459,7 +1570,10 @@
     "noResults": "Aucun résultat trouvé",
     "searchPlaceholder": "Rechercher...",
     "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner",
-    "selected": "Sélectionné"
+    "selected": "Sélectionné",
+    "selectedOption": "{{label}} sélectionné",
+    "useCustomValue": "Utiliser \"{{value}}\"",
+    "addNew": "Ajouter un nouveau"
   },
   "pickers": {
     "addNewClient": "Ajouter un nouveau client",
@@ -1490,7 +1604,28 @@
     "boards": "Tableaux",
     "inactiveSuffix": "(Inactif)",
     "searchClients": "Rechercher des clients...",
-    "noClientsFound": "Aucun client trouvé."
+    "noClientsFound": "Aucun client trouvé.",
+    "hasActiveContract": "A un contrat actif",
+    "selectClient": "Sélectionner un client",
+    "activeClients": "Clients actifs",
+    "inactiveClients": "Clients inactifs",
+    "allClients": "Tous les clients",
+    "allClientTypes": "Tous les types",
+    "companies": "Entreprises",
+    "individuals": "Particuliers",
+    "clientType": "Type",
+    "selectContact": "Sélectionner un contact",
+    "none": "Aucun",
+    "searchContacts": "Rechercher des contacts...",
+    "contacts": "Contacts",
+    "noContactsFound": "Aucun contact trouvé",
+    "selectUsers": "Sélectionner des utilisateurs...",
+    "teams": "Équipes",
+    "team": "Équipe",
+    "unknownLead": "Responsable inconnu",
+    "teamMembersAndLead_one": "{{count}} membre · Responsable : {{lead}}",
+    "teamMembersAndLead_other": "{{count}} membres · Responsable : {{lead}}",
+    "clearAll": "Tout effacer"
   },
   "serviceTypeSelect": {
     "placeholder": "Sélectionner un type de service...",
@@ -1559,6 +1694,10 @@
       "templateNotFoundDetail": "Le modèle que vous recherchez n'existe pas ou a été supprimé.",
       "teamLeadAccessDetail": "Pour approuver les feuilles de temps des membres de votre équipe, vous devez être chef d'équipe.",
       "teamsTabEnableHint": "Demandez à un administrateur PSA d'activer l'intégration Teams pour ce tenant avant de rouvrir l'onglet.",
+      "ssoSettingsLoadFailed": "Une erreur inattendue s’est produite lors du chargement des paramètres SSO",
+      "ssoAccountsLoadFailed": "Impossible de charger vos comptes SSO liés. Veuillez réessayer.",
+      "teamsProOnly": "L’intégration Microsoft Teams est uniquement disponible dans Pro.",
+      "withMessage": "Erreur : {{message}}",
       "teamsSetupNotFinished": "Configuration Teams non terminée",
       "teamsSetupNotFinishedHint": "Demandez à un administrateur PSA de finaliser la configuration Teams, puis rouvrez l'onglet personnel.",
       "teamsTabAdminHint": "Demandez à un administrateur PSA de finaliser la configuration Teams, puis rouvrez l'onglet."
@@ -1580,7 +1719,8 @@
       "editAsset": "Modifier l'actif",
       "slaSettings": "Paramètres SLA",
       "documentEditor": "Éditeur de document",
-      "accountManagement": "Gestion du compte"
+      "accountManagement": "Gestion du compte",
+      "activityFeedFor": "Fil d’activité de {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Connecté en tant que {{name}}",
@@ -1649,10 +1789,18 @@
       "finished": "Configuration terminée. Vous pouvez fermer cette fenêtre.",
       "notFinished": "La configuration n’a pas abouti. Revenez dans AlgaPSA pour consulter l’erreur.",
       "returnLink": "Revenir dans AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Consultez l'activité des e-mails sortants et dépannez la livraison des notifications."
     }
   },
   "feedback": {
-    "providePlaceholder": "Veuillez fournir un commentaire"
+    "providePlaceholder": "Veuillez fournir un commentaire",
+    "sent": "Merci pour vos commentaires. Votre message a été envoyé.",
+    "sendFailed": "Erreur lors de l’envoi des commentaires. Veuillez réessayer.",
+    "thumbUp": "Pouce vers le haut",
+    "thumbDown": "Pouce vers le bas",
+    "send": "Envoyer"
   },
   "presence": {
     "noOneElseEditing": "Personne d’autre ne modifie",
@@ -1661,7 +1809,8 @@
       "remoteValue": "Valeur distante :",
       "keepYours": "Conserver la vôtre",
       "takeTheirs": "Utiliser la distante"
-    }
+    },
+    "unnamedUser": "Utilisateur"
   },
   "labels": {
     "printColumns": "Colonnes à imprimer",
@@ -1778,7 +1927,8 @@
       "range_few": "{{first}}–{{last}} sur {{count}} éléments",
       "range_many": "{{first}}–{{last}} sur {{count}} éléments",
       "perPage": "{{count}} par page"
-    }
+    },
+    "resizeColumn": "Redimensionner la colonne {{column}}"
   },
   "richTextEditorSkeleton": {
     "loading": "Chargement de l'éditeur…"
@@ -1927,7 +2077,9 @@
     "errors": {
       "providerRequired": "useTags doit être utilisé au sein d’un TagProvider"
     },
-    "empty": "Aucune étiquette trouvée"
+    "empty": "Aucune étiquette trouvée",
+    "moreCount_one": "+{{count}} de plus",
+    "moreCount_other": "+{{count}} de plus"
   },
   "statusDialog": {
     "nameRequired": "Le nom du statut est obligatoire",
@@ -1980,7 +2132,8 @@
       "noUsername": "aucun nom d’utilisateur",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "mention"
-    }
+    },
+    "placeholder": "Commencez à écrire..."
   },
   "emailPreferences": {
     "loading": "Chargement des préférences e-mail…",
@@ -2522,5 +2675,9 @@
     "workflowEvents": "Retour aux événements",
     "deadLetter": "Retour aux messages en échec",
     "tasks": "Retour aux tâches"
+  },
+  "treeSelect": {
+    "includeCategory": "Inclure la catégorie",
+    "excludeCategory": "Exclure la catégorie"
   }
 }

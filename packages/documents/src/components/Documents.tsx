@@ -68,6 +68,9 @@ import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
 
+// Stored as the document's name when the field is left blank, so it is not translated.
+const UNTITLED_DOCUMENT_NAME = 'Untitled Document';
+
 const DEFAULT_BLOCKS: PartialBlock[] = [{
   type: "paragraph",
   props: {
@@ -785,7 +788,7 @@ const Documents = ({
     setDocumentFolderPath(folderPath);
     setShowDocumentFolderModal(false);
 
-    const initialName = newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document');
+    const initialName = newDocumentName.trim() || UNTITLED_DOCUMENT_NAME;
     const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
 
     try {
@@ -1068,7 +1071,7 @@ const Documents = ({
 
       // For new documents or when the name changed, update the document name
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const result = await syncCollabSnapshot(selectedDocument.document_id);
@@ -1135,7 +1138,7 @@ const Documents = ({
       const wasCreatingNew = isCreatingNew;
 
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const content = fallbackEditorRef.current?.getJSON()
@@ -1311,7 +1314,7 @@ const Documents = ({
         await handleDocumentClickRef.current(result as IDocument);
       } catch (err) {
         if (!cancelled) {
-          handleError(err, 'Failed to open document');
+          handleError(err, tDoc('messages.openFailed', 'Failed to open document'));
         }
       } finally {
         if (!cancelled) {
@@ -1584,7 +1587,7 @@ const Documents = ({
           <Input
             id={`${id}-document-name`}
             type="text"
-            placeholder={tDoc('untitledDocument', 'Untitled Document')}
+            placeholder={tDoc('untitledDocument', 'Untitled document')}
             value={isCreatingNew ? newDocumentName : documentName}
             onChange={(e) => {
               if (isCreatingNew || isEditModeInDrawer) {

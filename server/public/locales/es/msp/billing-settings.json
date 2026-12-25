@@ -412,6 +412,12 @@
           "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo.",
           "delete": "No se pudo eliminar la tasa de impuesto."
         }
+      },
+      "validation": {
+        "codeRequired": "El código de región es obligatorio",
+        "codeMax": "El código de región admite un máximo de 10 caracteres",
+        "nameRequired": "El nombre de la región es obligatorio",
+        "nameMax": "El nombre de la región admite un máximo de 100 caracteres"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "No se pudo crear el tramo impositivo.",
         "update": "No se pudo actualizar el tramo impositivo.",
         "delete": "No se pudo eliminar el tramo impositivo."
+      },
+      "validation": {
+        "rateMin": "La tasa debe ser 0 o mayor",
+        "rateMax": "La tasa no puede superar el 100 %",
+        "minAmountMin": "El importe mínimo debe ser 0 o mayor",
+        "maxAboveMin": "El importe máximo debe ser mayor que el importe mínimo"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "No se pudo crear el componente de impuestos.",
         "update": "No se pudo actualizar el componente de impuestos.",
         "delete": "No se pudo eliminar el componente de impuestos."
+      },
+      "validation": {
+        "rateMin": "La tasa debe ser 0 o mayor",
+        "rateMax": "La tasa no puede superar el 100 %",
+        "nameRequired": "El nombre es obligatorio",
+        "nameMax": "El nombre admite un máximo de 100 caracteres",
+        "sequenceMin": "La secuencia debe ser al menos 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "No se pudo crear la exención fiscal.",
         "update": "No se pudo actualizar la moratoria fiscal.",
         "delete": "No se pudo eliminar la moratoria fiscal."
+      },
+      "validation": {
+        "startDateRequired": "La fecha de inicio es obligatoria",
+        "endDateRequired": "La fecha de finalización es obligatoria",
+        "descriptionMax": "La descripción admite un máximo de 255 caracteres",
+        "endAfterStart": "La fecha de finalización debe ser posterior a la fecha de inicio"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "No se pudo crear el producto",
       "update": "No se pudo actualizar el producto"
+    },
+    "inventory": {
+      "settingsFailed": "No se pudo actualizar la configuración de inventario",
+      "trackingEnabled": "Control de inventario activado",
+      "trackingFailed": "No se pudo actualizar el control de inventario",
+      "serializationFailed": "No se pudo actualizar la serialización",
+      "kitFailed": "No se pudo actualizar el indicador de kit",
+      "createdWithError": "Producto creado, pero: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Ofertas de proveedores",
+      "preferred": "Preferido"
     }
   },
   "clientTaxSettings": {
@@ -1413,7 +1450,9 @@
       "missingFieldNamed": "Falta un campo obligatorio de la tasa de impuesto: {{field}}.",
       "capInvalid": "El límite debe ser un entero no negativo representable con precisión en unidades mínimas.",
       "capCurrencyRequired": "Seleccione una moneda antes de establecer o cambiar un límite de impuesto.",
-      "currencyInvalid": "Seleccione una moneda admitida para la tasa."
+      "currencyInvalid": "Seleccione una moneda admitida para la tasa.",
+      "defaultMutationBlocked": "Esta tasa de impuesto es la predeterminada del inquilino y estos cambios la invalidarían. Elija primero otra predeterminada y luego edite esta tasa.",
+      "defaultDeleteBlocked": "Esta tasa de impuesto es la predeterminada del inquilino. Elija otra predeterminada en la configuración de facturación antes de eliminarla."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure al menos una tasa de impuesto activa antes de crear los ajustes fiscales predeterminados.",
@@ -1426,11 +1465,13 @@
       "duplicate": "Ya existe un registro fiscal con esos datos.",
       "notAllowed": "Uno de los valores fiscales no está permitido. Revise el formulario e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio de impuestos.",
-      "missingFieldNamed": "Falta un campo obligatorio de impuestos: {{field}}."
+      "missingFieldNamed": "Falta un campo obligatorio de impuestos: {{field}}.",
+      "backfillPreviewRequired": "Se requiere la tasa de impuesto predeterminada de la vista previa. Vuelva a cargar la vista previa e inténtelo de nuevo."
     },
     "taxRegion": {
       "duplicateCode": "Ya existe una región fiscal con el código «{{code}}».",
-      "notFoundCode": "No se encontró la región fiscal con el código «{{code}}»."
+      "notFoundCode": "No se encontró la región fiscal con el código «{{code}}».",
+      "defaultRegionBlocked": "Esta región contiene la tasa de impuesto predeterminada del inquilino. Elija otra predeterminada antes de desactivar la región."
     }
   },
   "toast": {
@@ -1910,7 +1951,11 @@
         "monthly": "Cambio de ingresos mensuales ({{currency}}): {{amount}}",
         "title": "Impacto en los contratos",
         "unreviewed": "Aún sin revisar",
-        "willChange": "Cambiará"
+        "willChange": "Cambiará",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / hora (tarifa por tipo de usuario)",
+        "tierRate": "{{min}}–{{max}} unidades: {{rate}} / unidad (nivel configurado)",
+        "alreadyInvoiced": "Ya facturado: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Producto",
@@ -2020,7 +2065,17 @@
         "chooseAuthority": "Seleccionar fuente predominante",
         "authorityConflictMessage": "Una o más filas comparten identidad de oferta de proveedor con una observación de coste existente de API o extracto. Elija qué fuente prevalece antes de aplicar; todas las observaciones en conflicto se conservan para conciliación.",
         "defaultAuthorityLabel": "Aplicar política de fuente de autoridad a las filas en conflicto",
-        "rowsTitle": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} filas)"
+        "rowsTitle_one": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} fila)",
+        "rowsTitle_other": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} filas)",
+        "authorityOptions": {
+          "providerApi": "Predomina la API del proveedor",
+          "csvImport": "Predomina la importación CSV",
+          "statement": "Predomina el extracto",
+          "manual": "Predomina el valor manual",
+          "providerApiRetainCsv": "Predomina la API del proveedor (conservar CSV para la conciliación)",
+          "csvImportRetainApi": "Predomina la importación CSV (conservar API para la conciliación)",
+          "manualCost": "Predomina el coste manual"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2166,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API del proveedor",
+      "csv_import": "Importación CSV",
+      "statement": "Extracto",
+      "manual": "Manual"
+    },
     "errors": {
       "notEnabled": "El núcleo del mercado no está habilitado para esta cuenta.",
       "permissionDenied": "Permiso denegado para la configuración del mercado."
@@ -2159,7 +2220,11 @@
         "nextBoundary": "Siguiente límite del período de servicio"
       },
       "authority": {
-        "inheritOffer": "Según la oferta"
+        "inheritOffer": "Según la oferta",
+        "providerApi": "API del proveedor",
+        "csvImport": "Importación CSV / XLSX",
+        "statement": "Extracto de facturación",
+        "manual": "Coste manual"
       },
       "dialog": {
         "versionTitle": "Nueva versión para {{name}}",
@@ -2190,6 +2255,10 @@
       "archive": {
         "title": "Archivar política de precios",
         "message": "¿Archivar \"{{name}}\"? Se conservarán las decisiones históricas de precios existentes."
+      },
+      "status": {
+        "active": "Activa",
+        "archived": "Archivada"
       }
     },
     "product": {
@@ -2210,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Introduzca un coste unitario no negativo.",
+        "loadFailed": "No se pudo cargar la configuración del marketplace del producto.",
         "noteRequired": "Proporcione una nota de atribución que explique el coste mayorista manual.",
         "publishBlocked": "Publicación en catálogo bloqueada por un conflicto de revisión."
       },
@@ -2270,7 +2340,32 @@
         "effectiveDate": "Vigente desde",
         "note": "Nota de atribución (obligatoria)",
         "notePlaceholder": "p. ej., Cotización por correo del distribuidor ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Ausente",
+        "authority_conflict": "Conflicto de autoridad",
+        "currency_conflict": "Conflicto de moneda"
+      },
+      "previewStatus": {
+        "ready": "Listo",
+        "already_applied": "Ya aplicado",
+        "noop_no_policy": "Sin cambios (sin política)",
+        "blocked": "Bloqueado"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coste ausente",
+      "unit_mismatch": "Unidad no coincidente",
+      "currency_mismatch": "Moneda no coincidente",
+      "invalid_margin": "Margen no válido",
+      "ambiguous_authority": "Autoridad ambigua",
+      "competing_price_book": "Lista de precios en conflicto",
+      "pending_manual_revision": "Revisión manual pendiente",
+      "concurrent_policy_edit": "Edición simultánea de la política",
+      "billed_period_protected": "Período facturado protegido",
+      "shared_template_conflict": "Conflicto con plantilla compartida",
+      "unauthorized_auto_apply": "Actualización automática de precios no autorizada",
+      "ineligible_target": "Destino no elegible"
     }
   }
 }

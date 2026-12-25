@@ -318,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Goedkeuring deur bestuurder teruggetrek",
-      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}"
+      "error": "Die goedkeuring kon nie teruggetrek word nie: {{error}}",
+      "unknownError": "Onbekende fout",
+      "confirmNamed": "Is u seker u wil die goedkeuring van {{name}} se tydstaat terugtrek?",
+      "confirm": "Is u seker u wil die goedkeuring van hierdie tydstaat terugtrek?"
     },
     "bulk": {
       "actionBar": {
@@ -600,5 +603,16 @@
     "reflectionLabel": "Tydstaatbestuur",
     "delegationDisabledPrefix": "Tydinskrywing namens ander gebruikers is tans gedeaktiveer. Aktiveer die funksievlag",
     "delegationDisabledSuffix": "om ander gebruikers se tydstate te wysig."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Die tydinskrywing kon nie gestoor word nie. Probeer weer.",
+    "deleteFailed": "Die tydinskrywing kon nie geskrap word nie. Probeer weer.",
+    "addTitle": "Voeg nuwe tydinskrywing vir {{name}} by",
+    "editTitle": "Wysig tydinskrywing vir {{name}}",
+    "viewTitle": "Wys tydinskrywing vir {{name}}",
+    "deleteConfirm": "Is u seker u wil hierdie tydinskrywing skrap?",
+    "discardTitle": "Verwerp wysigings",
+    "discardConfirm": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil dit verwerp?",
+    "discard": "Verwerp"
   }
 }

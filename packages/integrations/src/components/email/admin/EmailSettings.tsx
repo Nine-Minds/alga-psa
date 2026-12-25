@@ -128,7 +128,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
       setMicrosoftMailboxes(result.mailboxes);
     } catch (err) {
       console.error('Failed to load Microsoft outbound mailboxes:', err);
-      setMicrosoftMailboxError('Failed to load Microsoft 365 mailboxes');
+      setMicrosoftMailboxError(t('email.microsoft.mailbox.loadFailed', { defaultValue: 'Failed to load Microsoft 365 mailboxes' }));
     }
   };
 
@@ -513,7 +513,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
                 variant="outline"
                 onClick={() => verifyDomain(domain.domain)}
               >
-                Verify
+                {t('common.actions.verify', { defaultValue: 'Verify' })}
               </Button>
             )}
           </div>

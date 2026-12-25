@@ -12,6 +12,7 @@ import {
   FileJson,
   Info,
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -234,10 +235,12 @@ const SchemaReferenceSection: React.FC<{
     navigator.clipboard.writeText(allPaths.join('\n'));
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
-    onCopyPath?.(t('schemaReference.pathsCopied', {
-      defaultValue: '{{count}} paths copied',
+    // The paths are on the clipboard already; onCopyPath would overwrite them with this message.
+    toast.success(t('schemaReference.pathsCopied', {
       count: allPaths.length,
-    }));
+      defaultValue_one: '{{count}} path copied',
+      defaultValue_other: '{{count}} paths copied',
+    }), { duration: 1500 });
   };
 
   return (

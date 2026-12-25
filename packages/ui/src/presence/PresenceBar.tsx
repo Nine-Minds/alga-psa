@@ -18,14 +18,14 @@ interface PresenceBarProps {
   className?: string;
 }
 
-function parseName(name: string) {
+function parseName(name: string, unnamed: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) {
-    return { firstName: 'User', lastName: '' };
+    return { firstName: unnamed, lastName: '' };
   }
 
   return {
-    firstName: parts[0] || 'User',
+    firstName: parts[0] || unnamed,
     lastName: parts.slice(1).join(' '),
   };
 }
@@ -61,7 +61,7 @@ export function PresenceBar({
         </span>
       ) : (
         dedupedUsers.map((user) => {
-          const { firstName, lastName } = parseName(user.name);
+          const { firstName, lastName } = parseName(user.name, t('presence.unnamedUser', 'User'));
 
           return (
             <div

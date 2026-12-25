@@ -338,7 +338,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       // (locked sheet, no period). Field errors never reach here; they render inline.
       handleError(
         error,
-        error instanceof TimeEntrySaveRejectedError ? undefined : 'Failed to save time entry. Please try again.',
+        error instanceof TimeEntrySaveRejectedError ? undefined : t('timeEntryDialog.saveFailed', { defaultValue: 'Failed to save time entry. Please try again.' }),
       );
     } finally {
       setIsSaving(false);
@@ -392,7 +392,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
       onClose();
     } catch (error) {
-      handleError(error, 'Failed to delete time entry. Please try again.');
+      handleError(error, t('timeEntryDialog.deleteFailed', { defaultValue: 'Failed to delete time entry. Please try again.' }));
     } finally {
       setDeleteConfirmation({ isOpen: false, index: null });
     }
@@ -453,9 +453,11 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   }, [entries, handleSaveAll, handleSaveEntry, isEditable, isMultiDay, onClose]);
 
   const hasExistingEntry = Boolean(existingEntries && existingEntries.length > 0);
-  const title = hasExistingEntry
-    ? `${isEditable ? 'Edit' : 'View'} time entry for ${workItem.name}`
-    : `Add new time entry for ${workItem.name}`;
+  const title = !hasExistingEntry
+    ? t('timeEntryDialog.addTitle', { defaultValue: 'Add new time entry for {{name}}', name: workItem.name })
+    : isEditable
+      ? t('timeEntryDialog.editTitle', { defaultValue: 'Edit time entry for {{name}}', name: workItem.name })
+      : t('timeEntryDialog.viewTitle', { defaultValue: 'View time entry for {{name}}', name: workItem.name });
   // LEVERAGE: pattern payment-warning-banner — this duplicates the project-billing warning presentation because scheduling cannot import billing UI; extract through the cross-feature composition layer if another consumer appears.
   const [paymentWarningEmphasis, paymentWarningRest] = splitPaymentWarning(t(
     'workItemPicker.paymentWarning',
@@ -663,10 +665,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
               await deleteTimeEntryAtIndex(deleteConfirmation.index);
             }
           }}
-          title="Delete time entry"
-          message="Are you sure you want to delete this time entry?"
-          confirmLabel="Delete"
-          cancelLabel="Cancel"
+          title={t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
+          message={t('timeEntryDialog.deleteConfirm', { defaultValue: 'Are you sure you want to delete this time entry?' })}
+          confirmLabel={t('common:actions.delete', { defaultValue: 'Delete' })}
+          cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
         />
       )}
 
@@ -679,10 +681,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             onClose();
             setCloseConfirmation(false);
           }}
-          title="Discard changes"
-          message="You have unsaved changes. Are you sure you want to discard them?"
-          confirmLabel="Discard"
-          cancelLabel="Keep editing"
+          title={t('timeEntryDialog.discardTitle', { defaultValue: 'Discard changes' })}
+          message={t('timeEntryDialog.discardConfirm', { defaultValue: 'You have unsaved changes. Are you sure you want to discard them?' })}
+          confirmLabel={t('timeEntryDialog.discard', { defaultValue: 'Discard' })}
+          cancelLabel={t('common:unsavedChangesGuard.keepEditing', { defaultValue: 'Keep editing' })}
         />
       )}
     </>

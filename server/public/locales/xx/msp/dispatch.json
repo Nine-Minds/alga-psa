@@ -136,14 +136,16 @@
       "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧",
       "unknownAgent": "⟦Ŭƞķƞȯẇƞ ȧɠḗƞŧ⟧",
       "untitled": "⟦Ŭƞŧīŧŀḗḓ⟧",
-      "thisScheduleEntry": "⟦ŧħīş şƈħḗḓŭŀḗ ḗƞŧřẏ⟧"
+      "thisScheduleEntry": "⟦ŧħīş şƈħḗḓŭŀḗ ḗƞŧřẏ⟧",
+      "untitledEvent": "⟦Ŭƞŧīŧŀḗḓ ḗṽḗƞŧ⟧"
     },
     "tooltip": {
       "privateEvent": "⟦Ɓŭşẏ\nŞŧȧřŧ: {{start}}\nḖƞḓ: {{end}}⟧",
       "eventDetails": "⟦{{title}}\nȦşşīɠƞḗḓ ŧȯ: {{assigned}}\nŞŧȧřŧ: {{start}}\nḖƞḓ: {{end}}⟧"
     },
     "errors": {
-      "validateDeletion": "⟦Ƒȧīŀḗḓ ŧȯ ṽȧŀīḓȧŧḗ ḓḗŀḗŧīȯƞ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧"
+      "validateDeletion": "⟦Ƒȧīŀḗḓ ŧȯ ṽȧŀīḓȧŧḗ ḓḗŀḗŧīȯƞ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
+      "deleteUnavailable": "⟦Ḓḗŀḗŧḗ ȧƈŧīȯƞ īş ŭƞȧṽȧīŀȧƀŀḗ.⟧"
     }
   },
   "badges": {

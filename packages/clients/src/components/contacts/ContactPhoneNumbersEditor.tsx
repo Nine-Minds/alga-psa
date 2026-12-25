@@ -107,7 +107,7 @@ export function compactContactPhoneNumbers(
  */
 export type PhoneValidationTranslator = (key: string, options?: Record<string, unknown>) => string;
 
-const englishPhoneFallback: PhoneValidationTranslator = (_key, options) => {
+export const englishPhoneFallback: PhoneValidationTranslator = (_key, options) => {
   const { defaultValue = '', ...params } = (options ?? {}) as Record<string, unknown>;
   return String(defaultValue).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
     String(params[name] ?? '')

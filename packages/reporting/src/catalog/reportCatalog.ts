@@ -273,7 +273,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     titleKey: 'reportsPage.reportCatalog.clientServiceSummary.title',
     titleDefault: 'Client service summary',
     descriptionKey: 'reportsPage.reportCatalog.clientServiceSummary.description',
-    descriptionDefault: 'A printable summary of tickets, service levels, hours, projects and satisfaction for one client.',
+    descriptionDefault: 'One client, one period: tickets, service levels, hours, prepaid balance, projects and satisfaction — printable for a review meeting.',
     category: 'operations',
     icon: 'file-bar-chart',
     products: ['psa'],

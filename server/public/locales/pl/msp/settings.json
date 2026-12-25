@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} niezapisana zmiana",
     "unsavedChanges_other": "{{count}} niezapisanych zmian",
     "unsavedChanges_few": "{{count}} niezapisane zmiany",
-    "unsavedChanges_many": "{{count}} niezapisanych zmian"
+    "unsavedChanges_many": "{{count}} niezapisanych zmian",
+    "loadError": "Nie udało się wczytać konfiguracji eskalacji",
+    "saveSuccess": "Zaktualizowano menedżerów eskalacji",
+    "saveError": "Nie udało się zapisać menedżerów eskalacji",
+    "columns": {
+      "board": "Tablica",
+      "levelManager": "Menedżer poziomu {{level}}"
+    },
+    "noManager": "Brak",
+    "title": "Menedżerowie eskalacji",
+    "description": "Skonfiguruj menedżerów eskalacji dla każdej tablicy. Gdy zgłoszenie osiągnie próg eskalacji, przypisany menedżer zostanie dodany do zgłoszenia i powiadomiony w aplikacji oraz e-mailem.",
+    "levels": {
+      "title": "Poziomy eskalacji:",
+      "label": "Poziom {{level}}:",
+      "trigger": "Zwykle uruchamiany po upływie {{percent}}% czasu SLA",
+      "triggerBreach": "Zwykle uruchamiany po upływie {{percent}}% czasu SLA (przekroczenie)",
+      "thresholdsHint": "Progi eskalacji można skonfigurować dla każdego priorytetu w celach poszczególnych polityk SLA."
+    },
+    "noBoards": "Nie znaleziono tablic. Najpierw utwórz tablicę, aby skonfigurować menedżerów eskalacji.",
+    "refresh": "Odśwież"
   },
   "page": {
     "title": "Ustawienia administratora"
@@ -308,7 +327,9 @@
         "revokeInvitation": "Nie udało się odwołać zaproszenia",
         "invitationNotFound": "Nie znaleziono zaproszenia lub zostało już użyte",
         "createContact": "Nie udało się utworzyć kontaktu: {{reason}}",
-        "unknown": "Nieznany błąd"
+        "unknown": "Nieznany błąd",
+        "validateDeletion": "Nie udało się sprawdzić możliwości usunięcia",
+        "deleteUser": "Nie udało się usunąć użytkownika"
       }
     },
     "invitations": {
@@ -358,6 +379,10 @@
         "close": "Zamknij",
         "unavailable": "Nie można sprawdzić efektywnego dostępu do tego zgłoszenia w tej edycji lub konfiguracji."
       }
+    },
+    "list": {
+      "unnamedClient": "Klient bez nazwy",
+      "thisUser": "ten użytkownik"
     }
   },
   "userDetails": {
@@ -448,7 +473,8 @@
         "invalidWorkSchedule": "Godziny pracy muszą być prawidłowymi przedziałami kończącymi się po rozpoczęciu."
       }
     },
-    "loading": "Ładowanie szczegółów użytkownika..."
+    "loading": "Ładowanie szczegółów użytkownika...",
+    "errorWithMessage": "Błąd: {{message}}"
   },
   "teams": {
     "title": "Zarządzanie zespołami",
@@ -516,9 +542,11 @@
         "deleteFailed": "Nie udało się usunąć zespołu",
         "updateName": "Nie udało się zaktualizować nazwy zespołu",
         "updateDescription": "Nie udało się zaktualizować opisu zespołu",
-        "saveChanges": "Nie udało się zapisać zmian. Spróbuj ponownie."
+        "saveChanges": "Nie udało się zapisać zmian. Spróbuj ponownie.",
+        "validateDeletion": "Nie udało się sprawdzić możliwości usunięcia zespołu."
       }
-    }
+    },
+    "thisTeam": "ten zespół"
   },
   "ticketing": {
     "title": "Ustawienia zgłoszeń",
@@ -690,7 +718,8 @@
           "label": "Polityka SLA",
           "placeholder": "Wybierz politykę SLA",
           "help": "Polityka SLA stosowana do zgłoszeń na tej tablicy",
-          "none": "Brak"
+          "none": "Brak",
+          "defaultOption": "{{name}} (domyślna)"
         },
         "ticketStatusSetup": {
           "label": "Konfiguracja statusów zgłoszeń",
@@ -796,7 +825,11 @@
         "urgencyDescription": "Poziomy pilności określają, jak szybko problem wymaga rozwiązania",
         "priorityDescription": "Priorytet jest obliczany na podstawie wpływu i pilności",
         "categories": {
-          "serviceRequest": "Wniosek o usługę"
+          "serviceRequest": "Wniosek o usługę",
+          "hardware": "Sprzęt",
+          "software": "Oprogramowanie",
+          "network": "Sieć",
+          "security": "Bezpieczeństwo"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -827,6 +860,38 @@
             "low": "Niski (4)",
             "planning": "Planowanie (5)"
           }
+        },
+        "subcategories": {
+          "server": "Serwer",
+          "desktopLaptop": "Komputer stacjonarny/laptop",
+          "networkEquipment": "Urządzenia sieciowe",
+          "printer": "Drukarka",
+          "storage": "Pamięć masowa",
+          "mobileDevice": "Urządzenie mobilne",
+          "operatingSystem": "System operacyjny",
+          "businessApplication": "Aplikacja biznesowa",
+          "database": "Baza danych",
+          "emailCollaboration": "E-mail/współpraca",
+          "securitySoftware": "Oprogramowanie zabezpieczające",
+          "customApplication": "Aplikacja niestandardowa",
+          "connectivity": "Łączność",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Dostęp do internetu",
+          "lanWan": "LAN/WAN",
+          "firewall": "Zapora sieciowa",
+          "malwareVirus": "Złośliwe oprogramowanie/wirus",
+          "unauthorizedAccess": "Nieautoryzowany dostęp",
+          "dataBreach": "Naruszenie danych",
+          "phishingSpam": "Phishing/spam",
+          "policyViolation": "Naruszenie zasad",
+          "accountLockout": "Blokada konta",
+          "accessRequest": "Prośba o dostęp",
+          "newUserSetup": "Konfiguracja nowego użytkownika",
+          "softwareInstallation": "Instalacja oprogramowania",
+          "equipmentRequest": "Wniosek o sprzęt",
+          "informationRequest": "Prośba o informację",
+          "changeRequest": "Wniosek o zmianę"
         }
       },
       "messages": {
@@ -856,7 +921,9 @@
           "updateStatusFailed": "Nie udało się zaktualizować statusu tablicy",
           "updateDefaultFailed": "Nie udało się zaktualizować domyślnej tablicy",
           "hasEmailSenderRoute": "Nie można usunąć tablicy: ma własną trasę nadawcy wiadomości wychodzących. Najpierw usuń nadawcę zgłoszeń w edytorze tablicy.",
-          "referencedByAutomations": "Nie można usunąć tablicy: nadal wskazują na nią inne ustawienia. Najpierw przekieruj je na inną tablicę lub usuń."
+          "referencedByAutomations": "Nie można usunąć tablicy: nadal wskazują na nią inne ustawienia. Najpierw przekieruj je na inną tablicę lub usuń.",
+          "loadSendersFailed": "Nie udało się wczytać nadawców zgłoszeń.",
+          "cannotDelete": "Nie można usunąć tablicy"
         }
       },
       "closeRules": {
@@ -1406,7 +1473,8 @@
           "skipItem": "Pomiń ten element",
           "importDifferentName": "Importuj z inną nazwą:",
           "importDifferentOrder": "Importuj z kolejnością {{order}}",
-          "resolve": "Importuj z rozwiązaniami"
+          "resolve": "Importuj z rozwiązaniami",
+          "summary": "Konflikt: {{reason}}"
         }
       },
       "messages": {
@@ -1460,7 +1528,11 @@
           "skipped": "Pominięto {{count}} statusów ({{reason}})",
           "importFailed": "Nie udało się zaimportować statusów",
           "defaultRequired": "Jeden status musi pozostać domyślny — ustaw jako domyślny inny status.",
-          "closedCannotBeDefault": "Status zamknięty nie może być domyślny dla nowych interakcji."
+          "closedCannotBeDefault": "Status zamknięty nie może być domyślny dla nowych interakcji.",
+          "updateFailed": "Nie udało się zaktualizować statusu",
+          "updateDefaultFailed": "Nie udało się zaktualizować domyślnego statusu",
+          "deleteFailed": "Nie udało się usunąć statusu",
+          "skippedNames": "Pominięto: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1605,7 +1677,8 @@
       "warnings": {
         "expectSquare": "Ten obraz jest znacznie szerszy niż wyższy. To miejsce wypełnia przestrzenie kwadratowe — prawdopodobnie chodzi o miejsce na szerokie logo.",
         "expectWide": "Ten obraz jest niemal kwadratowy. Miejsce na szerokie logo oczekuje logo poziomego — znak kwadratowy należy do miejsca powyżej."
-      }
+      },
+      "saveFailed": "Nie udało się zapisać ustawień brandingu"
     },
     "dashboardPreview": {
       "title": "Twój portal klienta",
@@ -1640,7 +1713,8 @@
       "upcomingShort": "Nadchodzące",
       "upcomingVisits": "Nadchodzące wizyty",
       "welcomeBack": "Witaj ponownie",
-      "workspaceSection": "Obszar roboczy"
+      "workspaceSection": "Obszar roboczy",
+      "clientName": "Twój klient"
     },
     "signInPreview": {
       "portalTitle": "Portal klienta",
@@ -1673,7 +1747,9 @@
         "passwordPlaceholder": "Wprowadź hasło",
         "forgotPassword": "Nie pamiętasz hasła?",
         "mspStaffLogin": "Pracownik MSP? Zaloguj się tutaj →"
-      }
+      },
+      "clientLogoAlt": "Logo klienta",
+      "logoAlt": "Logotyp"
     },
     "domain": {
       "title": "Domena niestandardowa",
@@ -1821,7 +1897,9 @@
       "custom": {
         "label": "Własny",
         "description": "Twoje własne kolory, edytowane poniżej."
-      }
+      },
+      "lightPreview": "{{pair}} – jasny",
+      "darkPreview": "{{pair}} – ciemny"
     },
     "custom": {
       "title": "Motyw własny",
@@ -1934,6 +2012,11 @@
     "help": {
       "defaultLanguage": "Stosowany wszędzie, chyba że nadpisany przez osobistą preferencję użytkownika lub język skonfigurowany dla konkretnego klienta.",
       "availableLanguages": "Wybierz, spośród których języków mogą wybierać użytkownicy."
+    },
+    "messages": {
+      "defaultUpdated": "Domyślny język organizacji zmieniono na {{language}}",
+      "updateFailed": "Nie udało się zaktualizować ustawień języka organizacji",
+      "availableUpdateFailed": "Nie udało się zaktualizować dostępnych języków"
     }
   },
   "notifications": {
@@ -2077,7 +2160,8 @@
         "it": "Włoski",
         "pl": "Polski",
         "pt": "Portugalski",
-        "sv": "Szwedzki"
+        "sv": "Szwedzki",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -4768,31 +4852,119 @@
         "refresh": "Odśwież",
         "retry": "Ponów"
       },
-      "affectedBindingsLabel": "{{count}} powiązań objętych zmianą",
+      "addSourceDialog": {
+        "titleFor": "Dodaj źródło — {{connection}}",
+        "adding": "Dodawanie..."
+      },
+      "affectedBindingsLabel_few": "{{count}} powiązania objęte zmianą",
+      "affectedBindingsLabel_many": "{{count}} powiązań objętych zmianą",
+      "affectedBindingsLabel_one": "{{count}} powiązanie objęte zmianą",
+      "affectedBindingsLabel_other": "{{count}} powiązania objętego zmianą",
       "badges": {
         "fresh": "Aktualne",
-        "stale": "Nieaktualne"
+        "stale": "Nieaktualne",
+        "failure": "Błąd"
+      },
+      "bindingCount_few": "{{count}} powiązania",
+      "bindingCount_many": "{{count}} powiązań",
+      "bindingCount_one": "{{count}} powiązanie",
+      "bindingCount_other": "{{count}} powiązania",
+      "connectionStatus": {
+        "active": "Aktywne",
+        "disabled": "Wyłączone",
+        "error": "Błąd",
+        "pending_setup": "Oczekuje na konfigurację"
+      },
+      "coverageStatus": {
+        "complete": "Pełne",
+        "none": "Brak",
+        "partial": "Częściowe",
+        "unknown": "Nieznane"
+      },
+      "dateBasis": {
+        "source_effective": "Data obowiązywania ze źródła",
+        "first_observed": "Pierwsza obserwacja"
       },
       "description": "Konfiguruj czytniki dystrybucji i zużycia z referencjami sekretów organizacji, monitoruj pokrycie i aktualność, ponawiaj nieudane strony i przeglądaj obserwacje.",
       "emptyConnections": "Dla tego obszaru roboczego nie skonfigurowano połączeń marketplace.",
+      "entityFamilies": {
+        "offer": "Oferta",
+        "subscription_term": "Okres subskrypcji",
+        "pool": "Pula",
+        "assignment": "Przypisanie",
+        "statement": "Zestawienie"
+      },
       "errors": {
         "inspectFailed": "Nie udało się sprawdzić szczegółów źródła marketplace.",
-        "loadFailed": "Nie udało się wczytać stanu synchronizacji marketplace."
+        "loadFailed": "Nie udało się wczytać stanu synchronizacji marketplace.",
+        "createConnectionFailed": "Nie udało się utworzyć połączenia marketplace.",
+        "updateStatusFailed": "Nie udało się zaktualizować statusu połączenia.",
+        "addSourceFailed": "Nie udało się dodać strumienia źródłowego.",
+        "retryFailed": "Ponowienie nie powiodło się."
+      },
+      "examplePlaceholder": "np. {{example}}",
+      "failedPages_few": "{{count}} nieudane/przerwane strony",
+      "failedPages_many": "{{count}} nieudanych/przerwanych stron",
+      "failedPages_one": "{{count}} nieudana/przerwana strona",
+      "failedPages_other": "{{count}} nieudanej/przerwanej strony",
+      "feedModes": {
+        "snapshot": "Migawka",
+        "delta": "Zmiany"
       },
       "inspection": {
         "affectedBindings": "Powiązania umów objęte zmianą",
+        "bindingColumns": {
+          "authority": "Źródło nadrzędne",
+          "client": "Klient",
+          "contract": "Umowa",
+          "link": "Link",
+          "product": "Produkt"
+        },
         "loading": "Ładowanie historii przebiegów, stron roboczych i obserwacji...",
         "noObservations": "Brak zapisanych obserwacji dla tego źródła.",
         "noRuns": "Brak zarejestrowanych przebiegów pobierania dla tego źródła.",
         "noStagedPages": "Brak zapisanych stron roboczych dla wybranego przebiegu.",
+        "observationColumns": {
+          "subject": "Pozycja",
+          "measure": "Miara",
+          "quantity": "Ilość / jednostka",
+          "unitAmount": "Kwota jednostkowa",
+          "status": "Status",
+          "effective": "Obowiązuje / zaobserwowano"
+        },
         "observations": "Obserwacje w zakresie",
+        "observedAt": "Zaobserwowano: {{time}}",
+        "openContract": "Otwórz umowę",
+        "pages": {
+          "page": "Strona",
+          "status": "Status",
+          "completeness": "Kompletność",
+          "window": "Przedział czasu",
+          "records": "Rekordy",
+          "abortReason": "Powód przerwania / błędu",
+          "action": "Akcja",
+          "counts": "Zaakceptowano: {{accepted}} / usunięte duplikaty: {{deduplicated}} / odrzucono: {{rejected}}",
+          "retry": "Ponów stronę"
+        },
+        "rejections": {
+          "evidence": "Odniesienie do danych źródłowych",
+          "family": "Rodzina",
+          "field": "Pole",
+          "reason": "Powód"
+        },
         "rowRejections": "Odrzucenia na poziomie wiersza",
         "runHistory": "Historia przebiegów pobierania",
+        "runSummary_few": "{{count}} strony · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "runSummary_many": "{{count}} stron · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "runSummary_one": "{{count}} strona · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
+        "runSummary_other": "{{count}} strony · zaakceptowano: {{accepted}} · odrzucono: {{rejected}}",
         "stagedPages": "Strony robocze",
         "title": "Inspekcja przebiegu źródła"
       },
       "lastSync": "Ostatnia udana synchronizacja: {{time}}",
       "loading": "Ładowanie stanu synchronizacji źródeł marketplace...",
+      "never": "Nigdy",
+      "noPeriodCovered": "Nie objęto jeszcze żadnego okresu",
       "noProviders": {
         "description": "Nowe połączenia będzie można utworzyć po zarejestrowaniu adaptera dostawcy zakupów lub zużycia w rejestrze Enterprise. Istniejące połączenia i dane historyczne pozostają dostępne poniżej.",
         "title": "Nie zarejestrowano jeszcze żadnych adapterów dostawców marketplace"
@@ -4805,16 +4977,66 @@
         "retryCompleted": "Ponowienie zakończone statusem „{{status}}” (zaakceptowano {{accepted}} rekordów).",
         "sourceCreated": "Strumień źródłowy dodany do połączenia."
       },
-      "openIssuesLabel": "{{count}} otwartych problemów",
+      "openIssuesLabel_few": "{{count}} otwarte problemy",
+      "openIssuesLabel_many": "{{count}} otwartych problemów",
+      "openIssuesLabel_one": "{{count}} otwarty problem",
+      "openIssuesLabel_other": "{{count}} otwartego problemu",
+      "pageStatus": {
+        "staged": "Robocza",
+        "committed": "Zatwierdzona",
+        "aborted": "Przerwana"
+      },
       "proFeature": {
         "description": "Stan synchronizacji źródeł marketplace i kanały subskrypcji wymagają Alga PSA Pro.",
         "title": "Funkcja Enterprise Edition"
       },
       "providerUnregistered": "Adapter niezaładowany",
+      "quantityAuthority": {
+        "cost_only": "Tylko koszt",
+        "contracted": "Według umowy",
+        "procured": "Zakupione",
+        "assigned": "Przypisane"
+      },
       "readOnlyNotice": "Masz dostęp tylko do odczytu stanu synchronizacji marketplace. Skontaktuj się z administratorem z uprawnieniami edycji ustawień, aby skonfigurować połączenia lub ponowić przebiegi.",
+      "readerKinds": {
+        "procurement": "Zakupy",
+        "consumption": "Zużycie"
+      },
+      "rejectedRows_few": "{{count}} odrzucone wiersze",
+      "rejectedRows_many": "{{count}} odrzuconych wierszy",
+      "rejectedRows_one": "{{count}} odrzucony wiersz",
+      "rejectedRows_other": "{{count}} odrzuconego wiersza",
+      "runStatus": {
+        "running": "W toku",
+        "completed": "Zakończony",
+        "failed_retryable": "Nieudany (można ponowić)",
+        "failed_auth": "Nieudany (uwierzytelnianie)",
+        "failed_validation": "Nieudany (walidacja)",
+        "failed_conflict": "Nieudany (konflikt)",
+        "interrupted": "Przerwany"
+      },
       "secretRefsLabel": "Referencje sekretów: {{slots}}",
       "setupDialog": {
-        "title": "Dodaj połączenie marketplace"
+        "title": "Dodaj połączenie marketplace",
+        "create": "Utwórz połączenie",
+        "provider": "Dostawca",
+        "connectionName": "Nazwa połączenia",
+        "connectionNamePlaceholder": "np. Kanał głównego dystrybutora",
+        "secretRefsNotice": "Tylko nazwy referencji sekretów w obrębie organizacji — nigdy nie wklejaj jawnych kluczy API ani haseł.",
+        "optionalField": "{{label}} (opcjonalnie)",
+        "initialStream": "Opcjonalny początkowy strumień źródłowy"
+      },
+      "sourceFields": {
+        "stream": "Strumień",
+        "accountScope": "Zakres konta",
+        "providerNamespace": "Przestrzeń nazw dostawcy"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Połączenie nieaktywne",
+        "source_inactive": "Źródło nieaktywne",
+        "never_completed_authoritatively": "Nigdy w pełni nie zsynchronizowano",
+        "stale_window_exceeded": "Nie zsynchronizowano w dozwolonym czasie",
+        "explicit_stale_observation": "Oznaczone przez dostawcę jako nieaktualne"
       },
       "summary": {
         "activeConnections": "Aktywne połączenia",
@@ -4832,7 +5054,15 @@
         "lastSync": "Ostatnia udana synchronizacja",
         "source": "Źródło / strumień"
       },
-      "title": "Stan synchronizacji źródeł marketplace"
+      "title": "Stan synchronizacji źródeł marketplace",
+      "valueStatus": {
+        "present": "Obecne",
+        "explicitZero": "Jawne zero",
+        "missing": "Brak",
+        "unsupported": "Nieobsługiwane",
+        "stale": "Nieaktualne",
+        "removed": "Usunięte"
+      }
     }
   },
   "orgChart": {
@@ -5135,7 +5365,9 @@
         "percentRange": "Wartość musi mieścić się w zakresie od 0 do 200",
         "policyNameRequired": "Nazwa polityki jest wymagana",
         "targetRequired": "Co najmniej jeden priorytet powinien mieć cel czasu odpowiedzi lub rozwiązania"
-      }
+      },
+      "editTitle": "Edytuj politykę SLA",
+      "createTitle": "Utwórz politykę SLA"
     },
     "policyList": {
       "actions": {
@@ -5282,7 +5514,14 @@
         "addHoliday": "Nie udało się dodać dnia wolnego",
         "deleteHoliday": "Nie udało się usunąć dnia wolnego"
       }
-    }
+    },
+    "loading": {
+      "policies": "Wczytywanie polityk SLA...",
+      "businessHours": "Wczytywanie godzin pracy...",
+      "pauseRules": "Wczytywanie ustawień wstrzymywania...",
+      "escalation": "Wczytywanie ustawień eskalacji..."
+    },
+    "subtitle": "Skonfiguruj polityki umów o poziomie usług, godziny pracy i reguły wstrzymywania"
   },
   "clientPortalLanguage": {
     "title": "Język portalu klienta",
@@ -5400,7 +5639,12 @@
     "description": "Pozwól agentom AI logować się do AlgaPSA i działać z nadanymi im rolami.",
     "errors": {
       "load": "Nie udało się załadować ustawień MCP.",
-      "update": "Nie udało się zaktualizować ustawień MCP."
+      "update": "Nie udało się zaktualizować ustawień MCP.",
+      "notAvailable": "Ustawienia MCP nie są tutaj dostępne. Serwer MCP może być wyłączony.",
+      "sessionExpired": "Twoja sesja wygasła. Zaloguj się ponownie.",
+      "status": "Coś poszło nie tak ({{status}}).",
+      "popupBlocked": "Zablokowano wyskakujące okno — zezwól na wyskakujące okna w tej witrynie i spróbuj ponownie.",
+      "connectFailed": "Nie udało się połączyć."
     },
     "status": {
       "active": "Aktywny",
@@ -5438,7 +5682,8 @@
         "audienceWhy": "Tokeny wystawione przez dostawcę dla innych aplikacji nie będą tu akceptowane.",
         "subjectClaimHelp": "Pozostaw puste, chyba że dostawca zaleca inaczej.",
         "issuer": "Wystawca",
-        "jwksUri": "Adres URL kluczy podpisujących"
+        "jwksUri": "Adres URL kluczy podpisujących",
+        "subjectClaimPlaceholder": "azp (domyślnie)"
       },
       "actions": {
         "add": "Dodaj dostawcę"
@@ -5991,7 +6236,8 @@
     },
     "errors": {
       "saveFailed": "Nie udało się zapisać ustawień"
-    }
+    },
+    "updateFailed": "Nie udało się zaktualizować domyślnego języka portalu klienta"
   },
   "enums": {
     "locale": {

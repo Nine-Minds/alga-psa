@@ -59,10 +59,10 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
     try {
       const result = unwrapAssetActionResult(await listMaintenanceOccurrences({ asset_id: assetId, status: ['open'], limit: 100 }));
       const occurrence = result.occurrences.find((item) => item.schedule_id === schedule.schedule_id);
-      if (!occurrence) throw new Error('No open maintenance occurrence found for this schedule');
+      if (!occurrence) throw new Error(t('maintenanceSchedulesTab.errors.noOpenOccurrence', { defaultValue: 'No open maintenance occurrence found for this schedule' }));
       setCompletionTarget({ schedule, occurrence });
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Failed to complete maintenance');
+      alert(error instanceof Error ? error.message : t('maintenanceSchedulesTab.errors.completeFailed', { defaultValue: 'Failed to complete maintenance' }));
     }
   };
 
@@ -174,8 +174,8 @@ export const MaintenanceSchedulesTab: React.FC<MaintenanceSchedulesTabProps> = (
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            {schedule.is_active && <Button id={`complete-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={() => handleComplete(schedule)} className="h-8 w-8 p-0" title="Complete maintenance"><CheckCircle2 size={16} /></Button>}
-                            <Button id={`pause-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={async () => { await unwrapAssetActionResult(await setSchedulePaused(schedule.schedule_id, schedule.is_active)); mutate(); mutateSchedules(); }} className="h-8 w-8 p-0" title={schedule.is_active ? 'Pause maintenance plan' : 'Reactivate maintenance plan'}><Pause size={16} /></Button>
+                            {schedule.is_active && <Button id={`complete-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={() => handleComplete(schedule)} className="h-8 w-8 p-0" title={t('maintenanceCommandCenter.actions.complete', { defaultValue: 'Complete maintenance' })}><CheckCircle2 size={16} /></Button>}
+                            <Button id={`pause-maintenance-schedule-${schedule.schedule_id}`} variant="ghost" size="xs" onClick={async () => { await unwrapAssetActionResult(await setSchedulePaused(schedule.schedule_id, schedule.is_active)); mutate(); mutateSchedules(); }} className="h-8 w-8 p-0" title={schedule.is_active ? t('maintenanceSchedulesTab.actions.pause', { defaultValue: 'Pause maintenance plan' }) : t('maintenanceSchedulesTab.actions.reactivate', { defaultValue: 'Reactivate maintenance plan' })}><Pause size={16} /></Button>
                             <Button
                               id={`edit-maintenance-schedule-${schedule.schedule_id}`}
                               variant="ghost"

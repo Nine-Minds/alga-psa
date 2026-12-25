@@ -100,7 +100,9 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
       } catch (error) {
         if (!cancelled) {
           if (isAuthenticationFailure(error)) setAuthenticationExpired(true);
-          else setLoadError(error instanceof Error ? error.message : 'Failed to load adjustment data.');
+          else setLoadError(error instanceof Error ? error.message : t('draftInvoiceAdjustments.errors.load', {
+            defaultValue: 'Failed to load adjustment data.',
+          }));
         }
       } finally {
         if (!cancelled) setIsLoading(false);

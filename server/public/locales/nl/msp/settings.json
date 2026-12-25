@@ -3,7 +3,26 @@
     "unsavedChanges_one": "{{count}} niet-opgeslagen wijziging",
     "unsavedChanges_other": "{{count}} niet-opgeslagen wijzigingen",
     "unsavedChanges_few": "{{count}} niet-opgeslagen wijzigingen",
-    "unsavedChanges_many": "{{count}} niet-opgeslagen wijzigingen"
+    "unsavedChanges_many": "{{count}} niet-opgeslagen wijzigingen",
+    "loadError": "Kan de escalatieconfiguraties niet laden",
+    "saveSuccess": "Escalatiebeheerders bijgewerkt",
+    "saveError": "Kan de escalatiebeheerders niet opslaan",
+    "columns": {
+      "board": "Bord",
+      "levelManager": "Beheerder niveau {{level}}"
+    },
+    "noManager": "Geen",
+    "title": "Escalatiebeheerders",
+    "description": "Stel escalatiebeheerders in voor elk bord. Wanneer een ticket een escalatiedrempel bereikt, wordt de toegewezen beheerder aan het ticket toegevoegd en via een in-appmelding en e-mail op de hoogte gebracht.",
+    "levels": {
+      "title": "Escalatieniveaus:",
+      "label": "Niveau {{level}}:",
+      "trigger": "Wordt doorgaans geactiveerd wanneer {{percent}}% van de SLA-tijd is verstreken",
+      "triggerBreach": "Wordt doorgaans geactiveerd wanneer {{percent}}% van de SLA-tijd is verstreken (overschrijding)",
+      "thresholdsHint": "Escalatiedrempels kunnen per prioriteit worden ingesteld in de doelen van elk SLA-beleid."
+    },
+    "noBoards": "Geen borden gevonden. Maak eerst een bord om escalatiebeheerders in te stellen.",
+    "refresh": "Vernieuwen"
   },
   "page": {
     "title": "Beheerdersinstellingen"
@@ -306,7 +325,9 @@
         "revokeInvitation": "Uitnodiging intrekken mislukt",
         "invitationNotFound": "Uitnodiging niet gevonden of al gebruikt",
         "createContact": "Contactpersoon kon niet worden aangemaakt: {{reason}}",
-        "unknown": "Onbekende fout"
+        "unknown": "Onbekende fout",
+        "validateDeletion": "Kan niet controleren of verwijderen mogelijk is",
+        "deleteUser": "Gebruiker kon niet worden verwijderd"
       }
     },
     "invitations": {
@@ -352,6 +373,10 @@
         "close": "Sluiten",
         "unavailable": "Effectieve toegang kan voor dit ticket in deze editie of configuratie niet worden gecontroleerd."
       }
+    },
+    "list": {
+      "unnamedClient": "Naamloze klant",
+      "thisUser": "deze gebruiker"
     }
   },
   "userDetails": {
@@ -442,7 +467,8 @@
         "invalidWorkSchedule": "Werktijden moeten geldige tijdvakken zijn die eindigen na de starttijd."
       }
     },
-    "loading": "Gebruikersdetails laden..."
+    "loading": "Gebruikersdetails laden...",
+    "errorWithMessage": "Fout: {{message}}"
   },
   "teams": {
     "title": "Teambeheer",
@@ -510,9 +536,11 @@
         "deleteFailed": "Kan team niet verwijderen",
         "updateName": "Kan teamnaam niet bijwerken",
         "updateDescription": "Kan teambeschrijving niet bijwerken",
-        "saveChanges": "Kan wijzigingen niet opslaan. Probeer het opnieuw."
+        "saveChanges": "Kan wijzigingen niet opslaan. Probeer het opnieuw.",
+        "validateDeletion": "Kan niet controleren of het team kan worden verwijderd."
       }
-    }
+    },
+    "thisTeam": "dit team"
   },
   "ticketing": {
     "title": "Ticketinstellingen",
@@ -684,7 +712,8 @@
           "label": "SLA-beleid",
           "placeholder": "Selecteer SLA-beleid",
           "help": "Het SLA-beleid dat op tickets op dit bord wordt toegepast",
-          "none": "Geen"
+          "none": "Geen",
+          "defaultOption": "{{name}} (standaard)"
         },
         "ticketStatusSetup": {
           "label": "Ticketstatus-configuratie",
@@ -790,7 +819,11 @@
         "urgencyDescription": "Urgentieniveaus definiëren hoe snel het probleem moet worden opgelost",
         "priorityDescription": "Prioriteit wordt berekend op basis van impact en urgentie",
         "categories": {
-          "serviceRequest": "Serviceaanvraag"
+          "serviceRequest": "Serviceaanvraag",
+          "hardware": "Hardware",
+          "software": "Software",
+          "network": "Netwerk",
+          "security": "Beveiliging"
         },
         "priorityMatrix": {
           "urgencyHeaderLine1": {
@@ -821,6 +854,38 @@
             "low": "Laag (4)",
             "planning": "Planning (5)"
           }
+        },
+        "subcategories": {
+          "server": "Server",
+          "desktopLaptop": "Desktop/laptop",
+          "networkEquipment": "Netwerkapparatuur",
+          "printer": "Printer",
+          "storage": "Opslag",
+          "mobileDevice": "Mobiel apparaat",
+          "operatingSystem": "Besturingssysteem",
+          "businessApplication": "Bedrijfsapplicatie",
+          "database": "Database",
+          "emailCollaboration": "E-mail/samenwerking",
+          "securitySoftware": "Beveiligingssoftware",
+          "customApplication": "Maatwerkapplicatie",
+          "connectivity": "Connectiviteit",
+          "vpn": "VPN",
+          "wiFi": "Wi-Fi",
+          "internetAccess": "Internettoegang",
+          "lanWan": "LAN/WAN",
+          "firewall": "Firewall",
+          "malwareVirus": "Malware/virus",
+          "unauthorizedAccess": "Ongeautoriseerde toegang",
+          "dataBreach": "Datalek",
+          "phishingSpam": "Phishing/spam",
+          "policyViolation": "Beleidsovertreding",
+          "accountLockout": "Accountvergrendeling",
+          "accessRequest": "Toegangsverzoek",
+          "newUserSetup": "Nieuwe gebruiker instellen",
+          "softwareInstallation": "Software-installatie",
+          "equipmentRequest": "Apparatuuraanvraag",
+          "informationRequest": "Informatieverzoek",
+          "changeRequest": "Wijzigingsverzoek"
         }
       },
       "messages": {
@@ -850,7 +915,9 @@
           "updateStatusFailed": "Bordstatus kon niet worden bijgewerkt",
           "updateDefaultFailed": "Standaardbord kon niet worden bijgewerkt",
           "hasEmailSenderRoute": "Dit bord kan niet worden verwijderd: het heeft een eigen route voor uitgaande e-mailafzenders. Verwijder eerst de ticketafzender in de bordeditor.",
-          "referencedByAutomations": "Dit bord kan niet worden verwijderd: er verwijzen nog andere instellingen naar. Richt deze eerst op een ander bord of verwijder ze."
+          "referencedByAutomations": "Dit bord kan niet worden verwijderd: er verwijzen nog andere instellingen naar. Richt deze eerst op een ander bord of verwijder ze.",
+          "loadSendersFailed": "Kan de ticketafzenders niet laden.",
+          "cannotDelete": "Kan bord niet verwijderen"
         }
       },
       "closeRules": {
@@ -1400,7 +1467,8 @@
           "skipItem": "Dit item overslaan",
           "importDifferentName": "Importeren met andere naam:",
           "importDifferentOrder": "Importeren met volgorde {{order}}",
-          "resolve": "Importeren met oplossingen"
+          "resolve": "Importeren met oplossingen",
+          "summary": "Conflict: {{reason}}"
         }
       },
       "messages": {
@@ -1454,7 +1522,11 @@
           "skipped": "{{count}} statussen overgeslagen ({{reason}})",
           "importFailed": "Kan statussen niet importeren",
           "defaultRequired": "Eén status moet de standaard blijven — stel in plaats daarvan een andere status als standaard in.",
-          "closedCannotBeDefault": "Een afgesloten status kan niet de standaard voor nieuwe interacties zijn."
+          "closedCannotBeDefault": "Een afgesloten status kan niet de standaard voor nieuwe interacties zijn.",
+          "updateFailed": "Status kon niet worden bijgewerkt",
+          "updateDefaultFailed": "Kan de standaardstatus niet bijwerken",
+          "deleteFailed": "Kan status niet verwijderen",
+          "skippedNames": "Overgeslagen: {{names}}"
         }
       },
       "defaultLabels": {
@@ -1595,7 +1667,8 @@
       "warnings": {
         "expectSquare": "Die afbeelding is veel breder dan hoog. Deze plek vult vierkante ruimtes — u bedoelt waarschijnlijk de plek voor het brede logo.",
         "expectWide": "Die afbeelding is bijna vierkant. De plek voor het brede logo verwacht een liggend logo — een vierkant merkteken hoort in de plek hierboven."
-      }
+      },
+      "saveFailed": "Kan de huisstijlinstellingen niet opslaan"
     },
     "dashboardPreview": {
       "title": "Uw klantenportaal",
@@ -1630,7 +1703,8 @@
       "upcomingShort": "Aankomend",
       "upcomingVisits": "Aankomende bezoeken",
       "welcomeBack": "Welkom terug",
-      "workspaceSection": "Werkruimte"
+      "workspaceSection": "Werkruimte",
+      "clientName": "Uw klant"
     },
     "signInPreview": {
       "portalTitle": "Klantenportaal",
@@ -1663,7 +1737,9 @@
         "passwordPlaceholder": "Voer uw wachtwoord in",
         "forgotPassword": "Wachtwoord vergeten?",
         "mspStaffLogin": "MSP-medewerker? Log hier in →"
-      }
+      },
+      "clientLogoAlt": "Bedrijfslogo",
+      "logoAlt": "Logo"
     },
     "domain": {
       "title": "Aangepast domein",
@@ -1811,7 +1887,9 @@
       "custom": {
         "label": "Aangepast",
         "description": "Uw eigen kleuren, hieronder bewerkt."
-      }
+      },
+      "lightPreview": "{{pair}} licht",
+      "darkPreview": "{{pair}} donker"
     },
     "custom": {
       "title": "Eigen thema",
@@ -1924,6 +2002,11 @@
     "help": {
       "defaultLanguage": "Overal toegepast, tenzij overschreven door de persoonlijke voorkeur van een gebruiker of de ingestelde taal van een specifieke klant.",
       "availableLanguages": "Selecteer uit welke talen gebruikers kunnen kiezen."
+    },
+    "messages": {
+      "defaultUpdated": "Standaardtaal van de organisatie gewijzigd in {{language}}",
+      "updateFailed": "Kan de taalinstellingen van de organisatie niet bijwerken",
+      "availableUpdateFailed": "Kan de beschikbare talen niet bijwerken"
     }
   },
   "notifications": {
@@ -2067,7 +2150,8 @@
         "it": "Italiaans",
         "pl": "Pools",
         "pt": "Portugees",
-        "sv": "Zweeds"
+        "sv": "Zweeds",
+        "af": "Afrikaans"
       }
     },
     "emailBranding": {
@@ -4750,31 +4834,111 @@
         "refresh": "Vernieuwen",
         "retry": "Opnieuw proberen"
       },
-      "affectedBindingsLabel": "{{count}} betrokken koppelingen",
+      "addSourceDialog": {
+        "titleFor": "Bron toevoegen — {{connection}}",
+        "adding": "Toevoegen..."
+      },
+      "affectedBindingsLabel_one": "{{count}} betrokken koppeling",
+      "affectedBindingsLabel_other": "{{count}} betrokken koppelingen",
       "badges": {
         "fresh": "Actueel",
-        "stale": "Verouderd"
+        "stale": "Verouderd",
+        "failure": "Fout"
+      },
+      "bindingCount_one": "{{count}} koppeling",
+      "bindingCount_other": "{{count}} koppelingen",
+      "connectionStatus": {
+        "active": "Actief",
+        "disabled": "Uitgeschakeld",
+        "error": "Fout",
+        "pending_setup": "Configuratie in behandeling"
+      },
+      "coverageStatus": {
+        "complete": "Volledig",
+        "none": "Geen",
+        "partial": "Gedeeltelijk",
+        "unknown": "Onbekend"
+      },
+      "dateBasis": {
+        "source_effective": "Ingangsdatum volgens bron",
+        "first_observed": "Eerste waarneming"
       },
       "description": "Configureer distributie- en verbruikslezers met tenant-gebonden geheimverwijzingen, bewaak dekking en veroudering, herhaal mislukte pagina’s en inspecteer waarnemingen.",
       "emptyConnections": "Er zijn geen marketplace-verbindingen geconfigureerd voor deze werkruimte.",
+      "entityFamilies": {
+        "offer": "Aanbieding",
+        "subscription_term": "Abonnementslooptijd",
+        "pool": "Pool",
+        "assignment": "Toewijzing",
+        "statement": "Afschrift"
+      },
       "errors": {
         "inspectFailed": "Kon details van de marketplace-bron niet inspecteren.",
-        "loadFailed": "Kon synchronisatiestatus van marketplace niet laden."
+        "loadFailed": "Kon synchronisatiestatus van marketplace niet laden.",
+        "createConnectionFailed": "Kan marketplace-verbinding niet aanmaken.",
+        "updateStatusFailed": "Kan verbindingsstatus niet bijwerken.",
+        "addSourceFailed": "Kan bronstroom niet toevoegen.",
+        "retryFailed": "Opnieuw proberen mislukt."
+      },
+      "examplePlaceholder": "bijv. {{example}}",
+      "failedPages_one": "{{count}} mislukte/afgebroken pagina",
+      "failedPages_other": "{{count}} mislukte/afgebroken pagina’s",
+      "feedModes": {
+        "snapshot": "Momentopname",
+        "delta": "Wijzigingen"
       },
       "inspection": {
         "affectedBindings": "Betrokken contractkoppelingen",
+        "bindingColumns": {
+          "authority": "Autoriteit",
+          "client": "Klant",
+          "contract": "Contract",
+          "link": "Koppeling",
+          "product": "Product"
+        },
         "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
         "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
         "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
         "noStagedPages": "Geen klaargezette pagina’s vastgelegd voor de geselecteerde uitvoering.",
+        "observationColumns": {
+          "subject": "Object",
+          "measure": "Meetgrootheid",
+          "quantity": "Hoeveelheid / eenheid",
+          "unitAmount": "Bedrag per eenheid",
+          "status": "Status",
+          "effective": "Van kracht / waargenomen"
+        },
         "observations": "Waarnemingen binnen bereik",
+        "observedAt": "Waargenomen: {{time}}",
+        "openContract": "Contract openen",
+        "pages": {
+          "page": "Pagina",
+          "status": "Status",
+          "completeness": "Volledigheid",
+          "window": "Venster",
+          "records": "Records",
+          "abortReason": "Reden van afbreken / fout",
+          "action": "Actie",
+          "counts": "{{accepted}} geaccepteerd / {{deduplicated}} ontdubbeld / {{rejected}} afgewezen",
+          "retry": "Pagina opnieuw proberen"
+        },
+        "rejections": {
+          "evidence": "Bewijsreferentie",
+          "family": "Familie",
+          "field": "Veld",
+          "reason": "Reden"
+        },
         "rowRejections": "Afwijzingen op rijniveau",
         "runHistory": "Geschiedenis van opname-uitvoeringen",
+        "runSummary_one": "{{count}} pagina · {{accepted}} geaccepteerd · {{rejected}} afgewezen",
+        "runSummary_other": "{{count}} pagina’s · {{accepted}} geaccepteerd · {{rejected}} afgewezen",
         "stagedPages": "Klaargezette pagina’s",
         "title": "Inspectie van bronuitvoering"
       },
       "lastSync": "Laatste geslaagde synchronisatie: {{time}}",
       "loading": "Synchronisatiestatus van marketplace-bronnen laden...",
+      "never": "Nooit",
+      "noPeriodCovered": "Nog geen periode gedekt",
       "noProviders": {
         "description": "Nieuwe verbindingen kunnen worden gemaakt zodra een inkoop- of verbruiksadapter is geregistreerd in het Enterprise-providerregister. Bestaande verbindingen en historisch bewijs blijven hieronder inzichtelijk.",
         "title": "Er zijn nog geen marketplace-provideradapters geregistreerd"
@@ -4787,16 +4951,62 @@
         "retryCompleted": "Opnieuw proberen voltooid met status \"{{status}}\" ({{accepted}} records geaccepteerd).",
         "sourceCreated": "Bronstroom toegevoegd aan verbinding."
       },
-      "openIssuesLabel": "{{count}} openstaande problemen",
+      "openIssuesLabel_one": "{{count}} openstaand probleem",
+      "openIssuesLabel_other": "{{count}} openstaande problemen",
+      "pageStatus": {
+        "staged": "Klaargezet",
+        "committed": "Vastgelegd",
+        "aborted": "Afgebroken"
+      },
       "proFeature": {
         "description": "Marketplace-bronsynchronisatie en abonnementsfeeds vereisen Alga PSA Pro.",
         "title": "Enterprise Edition-functie"
       },
       "providerUnregistered": "Adapter niet geladen",
+      "quantityAuthority": {
+        "cost_only": "Alleen kosten",
+        "contracted": "Contractueel",
+        "procured": "Ingekocht",
+        "assigned": "Toegewezen"
+      },
       "readOnlyNotice": "U heeft alleen-lezen toegang tot de marketplace-synchronisatiestatus. Neem contact op met een beheerder met rechten voor instellingen om verbindingen te configureren of uitvoeringen te herhalen.",
+      "readerKinds": {
+        "procurement": "Inkoop",
+        "consumption": "Verbruik"
+      },
+      "rejectedRows_one": "{{count}} afgewezen rij",
+      "rejectedRows_other": "{{count}} afgewezen rijen",
+      "runStatus": {
+        "running": "Wordt uitgevoerd",
+        "completed": "Voltooid",
+        "failed_retryable": "Mislukt (opnieuw te proberen)",
+        "failed_auth": "Mislukt (authenticatie)",
+        "failed_validation": "Mislukt (validatie)",
+        "failed_conflict": "Mislukt (conflict)",
+        "interrupted": "Onderbroken"
+      },
       "secretRefsLabel": "Geheimverwijzingen: {{slots}}",
       "setupDialog": {
-        "title": "Marketplace-verbinding toevoegen"
+        "title": "Marketplace-verbinding toevoegen",
+        "create": "Verbinding aanmaken",
+        "provider": "Provider",
+        "connectionName": "Naam van verbinding",
+        "connectionNamePlaceholder": "bijv. Feed van hoofddistributeur",
+        "secretRefsNotice": "Alleen namen van geheimverwijzingen binnen uw tenant — plak nooit onbewerkte API-sleutels of wachtwoorden.",
+        "optionalField": "{{label}} (optioneel)",
+        "initialStream": "Optionele eerste bronstroom"
+      },
+      "sourceFields": {
+        "stream": "Stroom",
+        "accountScope": "Accountbereik",
+        "providerNamespace": "Naamruimte van provider"
+      },
+      "stalenessReasons": {
+        "connection_inactive": "Verbinding inactief",
+        "source_inactive": "Bron inactief",
+        "never_completed_authoritatively": "Nooit volledig gesynchroniseerd",
+        "stale_window_exceeded": "Niet binnen de toegestane tijd gesynchroniseerd",
+        "explicit_stale_observation": "Door de provider als verouderd gemarkeerd"
       },
       "summary": {
         "activeConnections": "Actieve verbindingen",
@@ -4814,7 +5024,15 @@
         "lastSync": "Laatste geslaagde synchronisatie",
         "source": "Bron / stroom"
       },
-      "title": "Synchronisatiestatus van marketplace-bronnen"
+      "title": "Synchronisatiestatus van marketplace-bronnen",
+      "valueStatus": {
+        "present": "Aanwezig",
+        "explicitZero": "Expliciet nul",
+        "missing": "Ontbreekt",
+        "unsupported": "Niet ondersteund",
+        "stale": "Verouderd",
+        "removed": "Verwijderd"
+      }
     }
   },
   "orgChart": {
@@ -5113,7 +5331,9 @@
         "percentRange": "Moet tussen 0 en 200 liggen",
         "policyNameRequired": "De naam van het SLA-beleid is vereist",
         "targetRequired": "Ten minste één prioriteit moet een doel voor de reactie- of oplossingstijd hebben"
-      }
+      },
+      "editTitle": "SLA-beleid bewerken",
+      "createTitle": "SLA-beleid maken"
     },
     "policyList": {
       "actions": {
@@ -5260,7 +5480,14 @@
         "addHoliday": "De feestdag kon niet worden toegevoegd",
         "deleteHoliday": "De feestdag kon niet worden verwijderd"
       }
-    }
+    },
+    "loading": {
+      "policies": "SLA-beleid laden...",
+      "businessHours": "Kantooruren laden...",
+      "pauseRules": "Pauze-instellingen laden...",
+      "escalation": "Escalatie-instellingen laden..."
+    },
+    "subtitle": "Configureer beleid voor serviceniveauovereenkomsten, kantooruren en pauzeregels"
   },
   "clientPortalLanguage": {
     "title": "Klantportaaltaal",
@@ -5378,7 +5605,12 @@
     "description": "Laat AI-agenten zich aanmelden bij AlgaPSA en handelen met de rollen die u hun toekent.",
     "errors": {
       "load": "Kan MCP-instellingen niet laden.",
-      "update": "Kan MCP-instellingen niet bijwerken."
+      "update": "Kan MCP-instellingen niet bijwerken.",
+      "notAvailable": "MCP-instellingen zijn hier niet beschikbaar. Mogelijk is de MCP-server uitgeschakeld.",
+      "sessionExpired": "Uw sessie is verlopen. Meld u opnieuw aan.",
+      "status": "Er is iets misgegaan ({{status}}).",
+      "popupBlocked": "Pop-up geblokkeerd — sta pop-ups toe voor deze site en probeer het opnieuw.",
+      "connectFailed": "Verbinden mislukt."
     },
     "status": {
       "active": "Actief",
@@ -5416,7 +5648,8 @@
         "audienceWhy": "Tokens die uw provider voor andere apps heeft uitgegeven, worden hier niet geaccepteerd.",
         "subjectClaimHelp": "Laat leeg, tenzij uw provider anders aangeeft.",
         "issuer": "Uitgever",
-        "jwksUri": "URL van ondertekeningssleutels"
+        "jwksUri": "URL van ondertekeningssleutels",
+        "subjectClaimPlaceholder": "azp (standaard)"
       },
       "actions": {
         "add": "Provider toevoegen"
@@ -5969,7 +6202,8 @@
     },
     "errors": {
       "saveFailed": "Instellingen opslaan mislukt"
-    }
+    },
+    "updateFailed": "Kan de standaardtaal van het klantenportaal niet bijwerken"
   },
   "enums": {
     "locale": {
