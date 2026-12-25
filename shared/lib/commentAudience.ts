@@ -501,11 +501,14 @@ export function mainStreamCommentSql(db: Knex | Knex.Transaction, commentAlias: 
 /**
  * For a row that only names its comment (`comment_id`): an attachment or a reaction. True unless
  * that comment is in a named thread; a row naming no comment passes. `rowAlias` needs `tenant`
- * and `comment_id`, and must not be `ms_r` or `ms_t`.
+ * and `comment_id`, and must not be `ms_r` or `ms_t`. One join, not a NOT EXISTS inside another:
+ * Citus refuses to plan the nested form.
  */
 export function mainStreamCommentRefCondition(rowAlias: string): string {
-  return `NOT EXISTS (SELECT 1 FROM comments ms_r WHERE ms_r.tenant = ${rowAlias}.tenant`
-    + ` AND ms_r.comment_id = ${rowAlias}.comment_id AND NOT (${mainStreamCommentCondition('ms_r')}))`;
+  return 'NOT EXISTS (SELECT 1 FROM comments ms_r'
+    + ' JOIN comment_threads ms_t ON ms_t.tenant = ms_r.tenant AND ms_t.thread_id = ms_r.thread_id'
+    + ` WHERE ms_r.tenant = ${rowAlias}.tenant AND ms_r.comment_id = ${rowAlias}.comment_id`
+    + ` AND NOT (${mainStreamThreadCondition('ms_t')}))`;
 }
 
 export function mainStreamCommentRefSql(db: Knex | Knex.Transaction, rowAlias: string): Knex.Raw {

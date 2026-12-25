@@ -1,4 +1,4 @@
-import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
+import { mainStreamCommentSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import {
   readNotificationGate,
   type NotificationGate,
@@ -3208,12 +3208,14 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     if (payload.comment?.id) {
       const scopedDb = tenantDb(db, tenantId);
       const commentAuthorQuery = scopedDb.table('comments as cm')
-        .select({ main_stream: mainStreamCommentSql(db, 'cm'), comment_user_id: 'cm.user_id', comment_author_type: 'cm.author_type', comment_metadata: 'cm.metadata', comment_contact_id: 'cu.contact_id', comment_user_email: 'cu.email', comment_contact_email: 'cc.email' });
+        .select({ main_stream: mainStreamThreadSql(db, 'ct'), comment_user_id: 'cm.user_id', comment_author_type: 'cm.author_type', comment_metadata: 'cm.metadata', comment_contact_id: 'cu.contact_id', comment_user_email: 'cu.email', comment_contact_email: 'cc.email' });
       scopedDb.tenantJoin(commentAuthorQuery, 'users as cu', 'cm.user_id', 'cu.user_id', { type: 'left' });
       scopedDb.tenantJoin(commentAuthorQuery, 'contacts as cc', 'cu.contact_id', 'cc.contact_name_id', {
         type: 'left',
         rootTenantColumn: 'cu.tenant',
       });
+      // Joined, not an anti-join in the select list: Citus cannot plan that beside the joins above.
+      scopedDb.tenantJoin(commentAuthorQuery, 'comment_threads as ct', 'cm.thread_id', 'ct.thread_id', { type: 'left' });
 
       const commentAuthor = await commentAuthorQuery
         .where({ 'cm.comment_id': payload.comment.id })
