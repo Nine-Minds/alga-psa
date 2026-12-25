@@ -248,3 +248,23 @@ it('keeps an open ordinary draft on its original visibility when the host prefer
   rerender({ initialInternal: true });
   expect(result.current.isInternal).toBe(false);
 });
+
+it('blocks a retained ordinary draft until the replacement editor mounts', () => {
+  const editorRef: { current: PrefillEditor | null } = { current: null };
+  const { result } = renderHook(() => {
+    const composer = useTicketCommentComposer({
+      configuredAudiences: null,
+      audienceSelectable: false,
+      allowEmailRecipients: false,
+    });
+    return {
+      draft: composer.draft,
+      canSubmit: useComposerPrefill({ composer, editorRef, readOnly: false, hasContent: true }).canSubmit,
+    };
+  });
+
+  act(() => { result.current.draft.update({ restoreOnMount: true }); });
+  expect(result.current.canSubmit()).toBe(false);
+  editorRef.current = { isEditable: true, document: [], replaceBlocks: vi.fn() };
+  expect(result.current.canSubmit()).toBe(true);
+});

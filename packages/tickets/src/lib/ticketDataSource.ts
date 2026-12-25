@@ -364,6 +364,7 @@ export type TicketRefreshMode = 'soft' | 'reload';
 /** Files held beside the editor by the data source's comment picker. */
 export interface StagedCommentAttachments {
   subscribe(listener: () => void): () => void;
+  /** Each staged entry keeps its identity until removed. */
   getSnapshot(): readonly unknown[];
   clear(): void;
 }

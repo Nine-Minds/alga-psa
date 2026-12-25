@@ -89,8 +89,14 @@ interface DraftOperation {
 }
 type CompleteDraftOperation = (cleanup: () => void) => void;
 
+interface DraftDestination {
+  audience: ComposerAudience | null;
+  isInternal: boolean;
+}
+
 interface DraftRecord {
   generation: number;
+  restoreOnMount: boolean;
   blocks?: PartialBlock[];
   writeContent: PartialBlock[];
   hasContent: boolean;
@@ -111,7 +117,7 @@ interface DraftRecord {
 
 function emptyDraft(generation: number): DraftRecord {
   return {
-    generation, writeContent: DEFAULT_BLOCK, hasContent: false, hasEditorChanges: false,
+    generation, restoreOnMount: false, writeContent: DEFAULT_BLOCK, hasContent: false, hasEditorChanges: false,
     prefill: null, isOpen: false, placement: 'top', isResolution: false, isSchedule: false,
     statusAfterPostingId: NO_STATUS_CHANGE, recipients: emptyCommentEmailRecipientsDraft(), recipientsExpanded: false,
   };
@@ -134,6 +140,33 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
   const [snapshot, setSnapshot] = useState(() => emptyDraft(0));
   const current = useRef(snapshot);
   const stagedFiles = useSyncExternalStore(stagedAttachments.subscribe, stagedAttachments.getSnapshot, emptyStaging.getSnapshot);
+  const stagedDestinations = useMemo(() => new Map<unknown, DraftDestination | null>(), [stagedAttachments]);
+
+  const trackStagedDestinations = useCallback((readDestination: () => DraftDestination | null) => {
+    if (stagedAttachments === emptyStaging) return;
+    const reconcile = (destination: DraftDestination | null) => {
+      const files = new Set(stagedAttachments.getSnapshot());
+      for (const entry of stagedDestinations.keys()) {
+        if (!files.has(entry)) stagedDestinations.delete(entry);
+      }
+      for (const entry of files) {
+        if (!stagedDestinations.has(entry)) stagedDestinations.set(entry, destination);
+      }
+    };
+    // An entry already present on first mount has no known selection. Keep any
+    // ownership recorded by the previous layout.
+    reconcile(null);
+    return stagedAttachments.subscribe(() => reconcile(readDestination()));
+  }, [stagedAttachments, stagedDestinations]);
+
+  const clearStagingForDestination = (destination: DraftDestination) => {
+    const mismatched = stagedAttachments.getSnapshot().some((entry) => {
+      const staged = stagedDestinations.get(entry);
+      return !staged || staged.audience !== destination.audience || staged.isInternal !== destination.isInternal;
+    });
+    if (mismatched) stagedAttachments.clear();
+  };
+
   const read = useCallback(() => current.current, []);
   const update = useCallback((changes: Partial<DraftRecord>) => {
     if (Object.entries(changes).every(([key, value]) => Object.is(current.current[key as keyof DraftRecord], value))) return;
@@ -152,6 +185,7 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
   const clearContent = useCallback(() => {
     update({
       generation: current.current.generation + 1,
+      restoreOnMount: false,
       blocks: undefined, writeContent: DEFAULT_BLOCK, prefill: null, hasContent: false, hasEditorChanges: false,
     });
   }, [update]);
@@ -226,6 +260,7 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
 
   return {
     snapshot, read, update, reset, clearContent, trackEditorChange, stagedAttachments, stagedFiles,
+    trackStagedDestinations, clearStagingForDestination,
     pendingOperation, getPrefillOperation, beginUploadOperation, beginSnippetOperation, runDraftOperation, completeDiscard,
   };
 }
@@ -316,13 +351,32 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
   const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   // Paired status and time writes travel on the native comment path.
-  const needsNativeAudience = isResolution || showStatusAfterPostingSuppression || Boolean(timeLog?.isActive);
-  const offeredAudiences = getOfferedAudiences(configuredAudiences, needsNativeAudience);
+  const timeLogActive = Boolean(timeLog?.isActive);
+  const audiencesFor = useCallback((draft: DraftRecord) => getOfferedAudiences(
+    configuredAudiences,
+    draft.isResolution || Boolean(statusAfterPostingOptions?.some((option) => option.value === draft.statusAfterPostingId)) || timeLogActive,
+  ), [configuredAudiences, statusAfterPostingOptions, timeLogActive]);
+  const chooseAudience = useCallback((draft: DraftRecord, offered: readonly ComposerAudience[]) => {
+    const audience = draft.audience === undefined ? defaultAudience : draft.audience;
+    return audience != null && offered.includes(audience)
+      && matchesVisibility(draft.prefill?.visibility, audienceIsInternal(audience))
+      ? audience
+      : draft.prefill ? null : defaultAudienceAmong(offered, preferredAudience);
+  }, [defaultAudience, preferredAudience]);
+  const offeredAudiences = audiencesFor(snapshot);
   const visibility = snapshot.prefill?.visibility;
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
-    && matchesVisibility(visibility, audienceIsInternal(composerAudience))
-    ? composerAudience
-    : snapshot.prefill ? null : defaultAudienceAmong(offeredAudiences, preferredAudience);
+  const chosenAudience = chooseAudience(snapshot, offeredAudiences);
+  const { trackStagedDestinations } = draft;
+  useLayoutEffect(() => trackStagedDestinations(() => {
+    // The picker notifies synchronously. Read the live draft so a selection
+    // changed earlier in the same turn is already reflected here.
+    const current = read();
+    if (!audienceSelectable) {
+      return { audience: null, isInternal: portalSubmit ? false : current.isInternal ?? initialVisibility };
+    }
+    const audience = chooseAudience(current, audiencesFor(current));
+    return audience == null ? null : { audience, isInternal: audienceIsInternal(audience) };
+  }), [trackStagedDestinations, read, audienceSelectable, portalSubmit, initialVisibility, chooseAudience, audiencesFor]);
   useEffect(() => {
     if (audienceSelectable && chosenAudience != null) setIsInternal(audienceIsInternal(chosenAudience));
   }, [audienceSelectable, chosenAudience]);
@@ -446,12 +500,13 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     return { writeContent, hasDraft };
   };
 
-  const shouldBlockPrefilledSubmit = (editor: PrefillEditor | null, committedContent?: PartialBlock[]) => {
+  const shouldBlockSubmit = (editor: PrefillEditor | null, committedContent?: PartialBlock[]) => {
     const pending = read();
-    return pending.generation !== snapshot.generation || (pending.prefill != null && (
+    if (pending.generation !== snapshot.generation || (pending.restoreOnMount && !editor?.isEditable)) return true;
+    return pending.prefill != null && (
       !editor?.isEditable || pending !== snapshot || !pending.hasContent
       || (committedContent !== undefined && pending.writeContent !== committedContent)
-    ));
+    );
   };
 
   const buildSubmitArgs = (): ComposerSubmitArgs => {
@@ -502,7 +557,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     emailRecipients,
     draft,
     prefilledInitialContent: snapshot.prefill ? snapshot.blocks : undefined,
-    preservePrefilledDescendants, clearPrefill: draft.clearContent, preparePrefillDestination, applyPrefill, shouldBlockPrefilledSubmit,
+    preservePrefilledDescendants, clearPrefill: draft.clearContent, preparePrefillDestination, applyPrefill, shouldBlockSubmit,
     pendingOperation: draft.pendingOperation, getPrefillOperation: draft.getPrefillOperation,
     beginUploadOperation: draft.beginUploadOperation, beginSnippetOperation: draft.beginSnippetOperation,
     runDraftOperation: draft.runDraftOperation, completeDiscard: draft.completeDiscard,
@@ -715,7 +770,7 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
           replacingEditorContent.current = false;
         }
       }
-      if (hasFiles && (destination.audience !== c.chosenAudience || destination.isInternal !== c.isInternal)) staged.clear();
+      if (hasFiles) c.draft.clearStagingForDestination(destination);
       const { writeContent, hasDraft } = c.applyPrefill(destination, content);
       latest.current.hasContent = hasDraft;
       changed?.(writeContent, hasDraft);
@@ -731,7 +786,7 @@ export function useComposerPrefill({ composer, readOnly, hasContent, resolutionO
     const editor = editorRef.current;
     return !latest.current.readOnly && current.canSubmitInCurrentSurface()
       && !current.audienceMissing && !current.pendingOperation.current
-      && editor?.isEditable !== false && !composer.shouldBlockPrefilledSubmit(editor, committedContent);
+      && editor?.isEditable !== false && !composer.shouldBlockSubmit(editor, committedContent);
   };
 
   return { handle, onEditorContentChange, canSubmit };

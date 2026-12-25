@@ -1084,7 +1084,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         // The next surface mounts from the same draft and rejects callbacks from the old editor.
         const current = commentDraft.read();
         if (current.prefill || commentDraft.stagedFiles.length > 0 || commentDraft.pendingOperation.current) {
-            commentDraft.update({ generation: current.generation + 1 });
+            commentDraft.update({ generation: current.generation + 1, restoreOnMount: true });
         } else {
             commentDraft.reset();
             setCommentUploadSessionKey(commentUploadSessionKey + 1);

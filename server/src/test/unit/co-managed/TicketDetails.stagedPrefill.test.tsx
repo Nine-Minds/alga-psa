@@ -20,29 +20,63 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s with the co-managed 
     composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
   const requester = { content: paragraph('Requester replacement'), visibility: 'client' } as const;
 
-  it.each([false, true])('isolates a separately staged private file (text: %s)', async (withText) => {
-    const staging = createAttachmentStaging(() => 'staged-file');
+  it.each([false, true].flatMap((withText) => [false, true].map((changeAudience) => ({ withText, changeAudience }))))(
+    'isolates a staged private file (text: $withText, select Requester first: $changeAudience)',
+    async ({ withText, changeAudience }) => {
+      const staging = createAttachmentStaging(() => 'staged-file');
+      const composer = setup(layout, undefined, true, { staging, renderSibling: renderPicker(staging) });
+      const filesAtWrite = vi.fn(() => staging.getSnapshot().map((entry) => entry.file));
+      composer.writeComment.mockImplementation(async () => {
+        filesAtWrite();
+        return true;
+      });
+      await composer.open();
+      fireEvent.change(audienceControl(composer), { target: { value: 'organization_private' } });
+      if (withText) pasteText(composer.editor(), 'Original private note');
+      const file = new File(['private'], 'private.txt', { type: 'text/plain' });
+      fireEvent.change(document.getElementById('co-shared-comment-files')!, { target: { files: [file] } });
+      const handle = composerHandleRef.current!;
+      expect(handle.hasContent()).toBe(true);
+      expect(composer.dismissIsGuarded()).toBe(true);
+      if (changeAudience) fireEvent.change(audienceControl(composer), { target: { value: 'requester' } });
+      act(() => { expect(handle.prefill(requester)).toEqual({ ok: false, reason: 'dirty' }); });
+      expect(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
+      expect(audienceControl(composer)).toHaveValue(changeAudience ? 'requester' : 'organization_private');
+      act(() => { expect(handle.prefill(requester, { replace: true })).toEqual({ ok: true }); });
+      expect.soft(staging.getSnapshot()).toEqual([]);
+      expect(audienceControl(composer)).toHaveValue('requester');
+      await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledTimes(1);
+      expect(composer.writeComment.mock.calls[0][6]).toBe('requester');
+      expect(filesAtWrite).toHaveReturnedWith([]);
+    },
+  );
+
+  it('keeps a freshly selected Requester file through a same-destination replacement', async () => {
+    const staging = createAttachmentStaging(() => 'selected-file');
     const composer = setup(layout, undefined, true, { staging, renderSibling: renderPicker(staging) });
-    composer.writeComment.mockImplementation(async () => {
-      expect(staging.getSnapshot()).toEqual([]);
-      return true;
+    const chooseFile = (file: File) => fireEvent.change(document.getElementById('co-shared-comment-files')!, {
+      target: { files: [file] },
     });
     await composer.open();
     fireEvent.change(audienceControl(composer), { target: { value: 'organization_private' } });
-    if (withText) pasteText(composer.editor(), 'Original private note');
-    const file = new File(['private'], 'private.txt', { type: 'text/plain' });
-    fireEvent.change(document.getElementById('co-shared-comment-files')!, { target: { files: [file] } });
-    const handle = composerHandleRef.current!;
-    expect.soft(handle.hasContent()).toBe(true);
-    expect.soft(composer.dismissIsGuarded()).toBe(true);
-    act(() => { expect.soft(handle.prefill(requester)).toEqual({ ok: false, reason: 'dirty' }); });
-    expect.soft(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
-    expect.soft(audienceControl(composer)).toHaveValue('organization_private');
-    act(() => { expect.soft(handle.prefill(requester, { replace: true })).toEqual({ ok: true }); });
-    expect.soft(staging.getSnapshot()).toEqual([]);
-    expect.soft(audienceControl(composer)).toHaveValue('requester');
+    chooseFile(new File(['private'], 'private.txt'));
+    fireEvent.change(audienceControl(composer), { target: { value: 'requester' } });
+    fireEvent.click(document.getElementById('co-shared-comment-file-remove-selected-file')!);
+    const requesterFile = new File(['public'], 'public.txt');
+    chooseFile(requesterFile);
+
+    const filesAtWrite = vi.fn(() => staging.getSnapshot().map((entry) => entry.file));
+    composer.writeComment.mockImplementation(async () => {
+      filesAtWrite();
+      return true;
+    });
+    act(() => {
+      expect(composerHandleRef.current!.prefill(requester, { replace: true })).toEqual({ ok: true });
+    });
     await act(async () => { fireEvent.click(composer.send()); });
-    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    expect(composer.writeComment.mock.calls[0][6]).toBe('requester');
+    expect(filesAtWrite).toHaveReturnedWith([requesterFile]);
   });
 
   it('keeps ordinary staged files through a failed Send and clears them on cancel or success', async () => {

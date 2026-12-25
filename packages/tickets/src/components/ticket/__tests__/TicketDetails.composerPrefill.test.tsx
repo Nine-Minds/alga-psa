@@ -1516,3 +1516,48 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
     expect(composer.writeComment.mock.calls[0][0]).not.toContain('Private response for Private ticket');
   });
 });
+
+describe.each(['entry', 'grid'] as const)('ordinary comment sent from %s before switching layouts', (layout) => {
+  it.each(['false', 'rejected', 'saved'] as const)('keeps the editor and write content synchronized after %s', async (outcome) => {
+    const composer = setup(layout, undefined, true, { withHandle: false });
+    const pending = defer<boolean>();
+    composer.writeComment.mockReturnValueOnce(pending.promise);
+    const body = 'Ordinary draft entered before switching layouts';
+    await composer.open();
+    pasteText(composer.editor(), body);
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    const original = composer.writeComment.mock.calls[0];
+
+    const next = layout === 'entry' ? 'grid' : 'entry';
+    await composer.switchTo(next);
+    const send = () => composer.control(next === 'entry' ? 'add-comment-btn' : 'composer-send');
+    await waitFor(() => expect(composer.editor()).toBeInTheDocument());
+    expect.soft(composer.editor()).toHaveTextContent(body);
+    expect.soft(composer.dismissIsGuarded()).toBe(true);
+    await act(async () => { fireEvent.click(send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      if (outcome === 'rejected') pending.reject(new Error('Write rejected'));
+      else pending.resolve(outcome === 'saved');
+    });
+    if (outcome !== 'saved') {
+      expect.soft(composer.editor()).toHaveTextContent(body);
+      expect(JSON.stringify(composer.draftContent())).toBe(original[0]);
+      expect(composer.dismissIsGuarded()).toBe(true);
+      await act(async () => { fireEvent.click(send()); });
+      expect(composer.writeComment.mock.calls).toEqual([original, original]);
+    } else {
+      expect(composer.writeComment.mock.calls).toEqual([original]);
+    }
+
+    await waitFor(() => expect(composer.editor()).toBeNull());
+    expect(hasAuthoredEditorContent(composer.draftContent())).toBe(false);
+    expect(composer.dismissIsGuarded()).toBe(false);
+    await composer.switchTo(layout);
+    await composer.open();
+    expect(composer.editor()).not.toHaveTextContent(body);
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+});
