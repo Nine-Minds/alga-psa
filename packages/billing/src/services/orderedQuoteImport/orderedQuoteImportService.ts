@@ -90,7 +90,7 @@ export async function importOrderedQuote(
     throw new Error('importOrderedQuote commits step by step and cannot run inside a transaction');
   }
   const order = parseOrder(input);
-  await requirePermissions(context, [['billing', 'create'], ['billing', 'update']]);
+  await requirePermissions(context, IMPORT_PERMISSIONS);
 
   const existing = await findImport(knex, tenant, order.source);
   if (existing) return repeatImport(context, order, existing);
@@ -125,7 +125,38 @@ function parseOrder(input: OrderedQuoteImportInput): ParsedOrderedQuote {
 const mayCreateSerialized = (order: ParsedOrderedQuote): boolean =>
   order.options.create_missing_products && order.lines.some((line) => line.product?.serialized);
 
-async function requirePermissions(context: OrderedQuoteImportContext, required: Array<[string, string]>): Promise<void> {
+type RequiredPermission = [resource: string, action: string];
+
+const IMPORT_PERMISSIONS: readonly RequiredPermission[] = [['billing', 'create'], ['billing', 'update']];
+
+/** What an order's options and references touch; only whether each one is set counts. */
+interface PermissionUses {
+  create_missing_products?: unknown;
+  ticket_id?: unknown;
+  new_ticket?: unknown;
+  project_id?: unknown;
+  opportunity?: unknown;
+  createsSerialized?: boolean;
+}
+
+function optionPermissions(uses: PermissionUses): RequiredPermission[] {
+  const required: RequiredPermission[] = [];
+  if (uses.create_missing_products) required.push(['service', 'create']);
+  if (uses.createsSerialized) required.push(['inventory', 'create']);
+  if (uses.ticket_id) required.push(['ticket', 'update']);
+  if (uses.new_ticket) required.push(['ticket', 'create']);
+  if (uses.project_id) required.push(['project', 'update']);
+  if (uses.opportunity) required.push(['opportunities', 'update']);
+  return required;
+}
+
+/**
+ * Every role permission an import checks. A caller that keeps its options for later orders asks
+ * here whether a user could run them, instead of finding out when an order is refused.
+ */
+export const orderedQuotePermissions = (uses: PermissionUses): RequiredPermission[] => [...IMPORT_PERMISSIONS, ...optionPermissions(uses)];
+
+async function requirePermissions(context: OrderedQuoteImportContext, required: readonly RequiredPermission[]): Promise<void> {
   for (const [resource, action] of required) {
     if (!(await context.authorizer.hasPermission(resource, action))) {
       throw new OrderedQuoteImportError('forbidden', `Permission denied: ${resource}:${action} is required for this import`);
@@ -141,14 +172,7 @@ async function authorizeOptions(
   createsSerialized: boolean,
 ): Promise<void> {
   const { authorizer, knex } = context;
-  const required: Array<[string, string]> = [];
-  if (options.create_missing_products) required.push(['service', 'create']);
-  if (createsSerialized) required.push(['inventory', 'create']);
-  if (options.ticket_id) required.push(['ticket', 'update']);
-  if (options.new_ticket) required.push(['ticket', 'create']);
-  if (options.project_id) required.push(['project', 'update']);
-  if (opportunityId) required.push(['opportunities', 'update']);
-  await requirePermissions(context, required);
+  await requirePermissions(context, optionPermissions({ ...options, opportunity: opportunityId, createsSerialized }));
 
   // A record the user may not see is reported as missing, not as forbidden.
   if (options.ticket_id && !(await authorizer.canUpdateTicket(knex, options.ticket_id))) {
