@@ -2112,7 +2112,7 @@
           },
           "sample-ticket-time-detail": {
             "label": "Szczegóły czasu zgłoszeń",
-            "description": "Zafakturowany czas pracy nad zgłoszeniami pogrupowany według zgłoszeń, w tym zgłoszenie z różnymi stawkami oraz czas pracy nad zadaniami projektu."
+            "description": "Zafakturowany czas pracy nad zgłoszeniami pogrupowany według zgłoszeń (w tym jedno z różnymi stawkami) oraz czas pracy nad zadaniami projektu."
           },
           "sample-high-line-count": {
             "label": "Duża liczba pozycji",
@@ -2120,15 +2120,15 @@
           },
           "sample-managed-services-bundles": {
             "label": "Pakiety usług zarządzanych",
-            "description": "Stałe pakiety z wierszami składników: liczba stanowisk, zmiana +/- względem poprzedniego okresu oraz pakiet łączący opłaty za stanowiska z kwotami przypisanymi do składników."
+            "description": "Pakiety o stałej cenie z wierszami składników: liczba stanowisk, zmiana +/- względem poprzedniego okresu oraz pakiet łączący opłaty za stanowiska z kwotami przypisanymi do składników."
           },
           "sample-simple-quote": {
             "label": "Prosta oferta",
             "description": "Niewielka oferta usług z prostymi pozycjami cyklicznymi."
           },
           "sample-phased-quote": {
-            "label": "Projekt etapowy",
-            "description": "Oferta projektu podzielonego na etapy, z opcjonalnymi dodatkami i rabatami."
+            "label": "Projekt podzielony na fazy",
+            "description": "Oferta projektu podzielonego na fazy, z opcjonalnymi dodatkami i rabatami."
           },
           "sample-large-quote": {
             "label": "Duże przedsiębiorstwo",
