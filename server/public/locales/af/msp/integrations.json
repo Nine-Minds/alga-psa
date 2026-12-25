@@ -304,15 +304,15 @@
         },
         "xero": {
           "itemsServices": {
-            "description": "Karteer elke Alga-diens na ’n Xero-teiken. “Xero-item” stuur die itemkode (ItemCode) uit u “Products and Services”-katalogus. “Xero-inkomsterekening” is vir organisasies wat sonder items faktureer: reëls word slegs met die rekeningkode (AccountCode) gestuur. Itemkodes en rekeningkodes is verskillende begrippe in Xero — ’n waarde soos 200 kan in albei katalogusse voorkom, dus moet u die teikentipe uitdruklik kies. Daar kan in die metadata-JSON na nasporingskategorieë as `tracking` verwys word.",
+            "description": "Karteer elke Alga-diens na ’n Xero-teiken. “Xero-item” stuur die itemkode (ItemCode) uit u “Products and Services”-katalogus. “Xero-inkomsterekening” is vir organisasies wat sonder items faktureer: reëls word slegs met die rekeningkode (AccountCode) gestuur. Itemkodes en rekeningkodes is verskillende begrippe in Xero — ’n waarde soos 200 kan in albei katalogusse voorkom, dus moet u die teikentipe uitdruklik kies. Nasporingskategorieë kan in die metadata-JSON as `tracking` aangedui word.",
             "addButton": "Voeg dienskartering by",
             "externalColumn": "Xero-teiken",
             "addTitle": "Voeg regstreekse Xero-dienskartering by",
             "editTitle": "Wysig regstreekse Xero-dienskartering",
             "externalField": "Xero-item of -rekening",
-            "helpText": "Xero-itemkodes en -rekeningkodes is verskillende begrippe: ’n item kom uit “Products and Services”, terwyl ’n inkomsterekening uit die rekeningkaart kom. Kies eers die teikentipe en dan die rekord. Opsionele metadata-JSON kan {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} insluit; itemkarterings kan ook {\"accountCode\":\"200\"} instel.",
+            "helpText": "Xero-itemkodes en -rekeningkodes is verskillende begrippe: ’n item kom uit “Products and Services”, terwyl ’n inkomsterekening uit die lys van grootboekrekeninge kom. Kies eers die teikentipe en dan die rekord. Opsionele metadata-JSON kan {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} insluit; itemkarterings kan ook {\"accountCode\":\"200\"} instel.",
             "deleteTitle": "Skrap dienskartering",
-            "invalidNotice": "Hierdie kartering stem nie meer met ’n bruikbare rekord in die gekoppelde Xero-organisasie ooreen nie. Kies ’n geldige Xero-item, of verander dit uitdruklik na ’n Xero-inkomsterekening — dit sal nie outomaties omgeskakel word nie."
+            "invalidNotice": "Hierdie kartering stem nie meer met ’n bruikbare rekord in die gekoppelde Xero-organisasie ooreen nie. Kies ’n geldige Xero-item, of verander die kartering uitdruklik na ’n Xero-inkomsterekening — dit sal nie outomaties omgeskakel word nie."
           },
           "discounts": {
             "description": "Kies waar outomatiese kontrakafslag in Xero geboek word. Afslagreëls het geen Alga-diens nie en benodig dus hul eie Xero-item of -inkomsterekening.",
