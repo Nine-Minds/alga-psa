@@ -2306,7 +2306,7 @@
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",
-      "fieldCleared": "{{field}} entfernt",
+      "fieldCleared": "{{actor}} hat {{field}} entfernt",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2379,7 +2379,7 @@
       "someone": "Jemand",
       "ticketUpdated": "Ticket aktualisiert",
       "fieldChanged": "{{actor}} hat {{field}} geändert: {{from}} → {{to}}",
-      "fieldSet": "{{field}} auf {{to}} gesetzt",
+      "fieldSet": "{{actor}} hat {{field}} auf {{to}} gesetzt",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} hat den Master-Status des Bundles geändert (untergeordnete Tickets nicht aktualisiert)",
       "bundleStatusClosed": "{{actor}} hat den Bundle-Master und {{count}} untergeordnete Tickets geschlossen",

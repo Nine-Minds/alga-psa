@@ -2306,7 +2306,7 @@
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",
-      "fieldCleared": "rensade {{field}}",
+      "fieldCleared": "{{actor}} rensade {{field}}",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2379,7 +2379,7 @@
       "someone": "Någon",
       "ticketUpdated": "Ärendet har uppdaterats",
       "fieldChanged": "{{actor}} ändrade {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} sattes till {{to}}",
+      "fieldSet": "{{actor}} satte {{field}} till {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} ändrade gruppens huvudärendestatus (underärenden uppdaterades inte)",
       "bundleStatusClosed": "{{actor}} stängde gruppens huvudärende och dess underärenden ({{count}})",

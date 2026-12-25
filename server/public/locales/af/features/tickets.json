@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",
-      "fieldCleared": "{{field}} leeggemaak",
+      "fieldCleared": "{{actor}} het {{field}} leeggemaak",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2517,7 +2517,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ondersteuningskaartjie bygewerk",
       "fieldChanged": "{{actor}} het {{field}} verander: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingestel op {{to}}",
+      "fieldSet": "{{actor}} het {{field}} op {{to}} gestel",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} het die hoofondersteuningskaartjie se status verander (ondergeskikte ondersteuningskaartjies nie bygewerk nie)",
       "bundleStatusClosed": "{{actor}} het die hoofondersteuningskaartjie en die ondergeskikte ondersteuningskaartjies ({{count}}) gesluit.",

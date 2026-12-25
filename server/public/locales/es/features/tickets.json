@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Respuestas, tiempo y cambios del sistema en un solo lugar",
-      "fieldCleared": "borró {{field}}",
+      "fieldCleared": "{{actor}} borró {{field}}",
       "field": {
         "title": "título",
         "status": "estado",
@@ -2517,7 +2517,7 @@
       "someone": "Alguien",
       "ticketUpdated": "Ticket actualizado",
       "fieldChanged": "{{actor}} cambió {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} establecido en {{to}}",
+      "fieldSet": "{{actor}} estableció {{field}} en {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} cambió el estado del maestro del paquete (tickets hijos no actualizados)",
       "bundleStatusClosed": "{{actor}} cerró el maestro del paquete y {{count}} tickets hijos",

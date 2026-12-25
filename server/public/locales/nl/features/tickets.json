@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Reacties, tijd en systeemwijzigingen op één plek",
-      "fieldCleared": "{{field}} gewist",
+      "fieldCleared": "{{actor}} heeft {{field}} gewist",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2517,7 +2517,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ticket bijgewerkt",
       "fieldChanged": "{{actor}} heeft {{field}} gewijzigd: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingesteld op {{to}}",
+      "fieldSet": "{{actor}} heeft {{field}} ingesteld op {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} heeft de masterstatus van de bundel gewijzigd (kindtickets niet bijgewerkt)",
       "bundleStatusClosed": "{{actor}} heeft de bundelmaster en {{count}} kindtickets gesloten",

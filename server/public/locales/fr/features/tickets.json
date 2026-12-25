@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Réponses, temps et changements système au même endroit",
-      "fieldCleared": "a effacé {{field}}",
+      "fieldCleared": "{{actor}} a effacé {{field}}",
       "field": {
         "title": "titre",
         "status": "statut",
@@ -2517,7 +2517,7 @@
       "someone": "Quelqu'un",
       "ticketUpdated": "Ticket mis à jour",
       "fieldChanged": "{{actor}} a modifié {{field}} : {{from}} → {{to}}",
-      "fieldSet": "{{field}} défini sur {{to}}",
+      "fieldSet": "{{actor}} a défini {{field}} sur {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} a modifié le statut du maître du lot (tickets enfants non mis à jour)",
       "bundleStatusClosed": "{{actor}} a fermé le maître du lot et {{count}} tickets enfants",

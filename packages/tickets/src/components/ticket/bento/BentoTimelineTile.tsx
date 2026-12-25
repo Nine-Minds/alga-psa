@@ -393,8 +393,8 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator, f
     return foldFieldChangeText(text, {
       value: ({ from, to }) => from != null
         ? t('bento.timeline.fieldChanged', '{{actor}} changed {{field}}: {{from}} → {{to}}', { actor, field: fieldName, from, to })
-        : t('bento.timeline.fieldSet', '{{field}} set to {{to}}', { field: fieldName, to }),
-      cleared: () => t('bento.timeline.fieldCleared', 'cleared {{field}}', { field: fieldName }),
+        : t('bento.timeline.fieldSet', '{{actor}} set {{field}} to {{to}}', { actor, field: fieldName, to }),
+      cleared: () => t('bento.timeline.fieldCleared', '{{actor}} cleared {{field}}', { actor, field: fieldName }),
       plain: () => t('bento.timeline.fieldChangedPlain', 'changed {{field}}', { field: fieldName }),
     });
   });

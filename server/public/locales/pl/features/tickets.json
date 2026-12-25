@@ -2454,7 +2454,7 @@
     },
     "timeline": {
       "subtitle": "Odpowiedzi, czas i zmiany systemowe w jednym miejscu",
-      "fieldCleared": "wyczyszczono {{field}}",
+      "fieldCleared": "{{actor}} wyczyścił {{field}}",
       "field": {
         "title": "tytuł",
         "status": "status",
@@ -2527,7 +2527,7 @@
       "someone": "Ktoś",
       "ticketUpdated": "Zaktualizowano zgłoszenie",
       "fieldChanged": "{{actor}} zmienił {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ustawiono na {{to}}",
+      "fieldSet": "{{actor}} ustawił {{field}} na {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} zmienił status zgłoszenia nadrzędnego w pakiecie (zgłoszenia podrzędne nie zostały zaktualizowane)",
       "bundleStatusClosed": "{{actor}} zamknął zgłoszenie nadrzędne w pakiecie oraz {{count}} zgłoszeń podrzędnych",

@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",
-      "fieldCleared": "rimosso {{field}}",
+      "fieldCleared": "{{actor}} ha rimosso {{field}}",
       "field": {
         "title": "titolo",
         "status": "stato",
@@ -2517,7 +2517,7 @@
       "someone": "Qualcuno",
       "ticketUpdated": "Ticket aggiornato",
       "fieldChanged": "{{actor}} ha modificato {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} impostato su {{to}}",
+      "fieldSet": "{{actor}} ha impostato {{field}} su {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} ha modificato lo stato del master del bundle (ticket figli non aggiornati)",
       "bundleStatusClosed": "{{actor}} ha chiuso il master del bundle e {{count}} ticket figli",

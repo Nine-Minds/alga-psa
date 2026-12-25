@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",
-      "fieldCleared": "cleared {{field}}",
+      "fieldCleared": "{{actor}} cleared {{field}}",
       "field": {
         "title": "title",
         "status": "status",
@@ -2517,7 +2517,7 @@
       "someone": "Someone",
       "ticketUpdated": "Ticket updated",
       "fieldChanged": "{{actor}} changed {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} set to {{to}}",
+      "fieldSet": "{{actor}} set {{field}} to {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} changed the bundle master status (children not updated)",
       "bundleStatusClosed": "{{actor}} closed the bundle master and {{count}} child ticket(s)",

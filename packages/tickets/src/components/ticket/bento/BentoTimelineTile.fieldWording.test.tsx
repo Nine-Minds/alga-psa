@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 
 import type { TicketTimelineEntry } from '@alga-psa/shared/lib/ticketActivity';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describeSystemEntry } from './BentoTimelineTile';
 
 const t = (_key: string, fallback: string, vars?: Record<string, unknown>) =>
@@ -69,10 +71,10 @@ describe('describeSystemEntry field wording', () => {
   it('shows the resolved contact name and says cleared only when emptied', () => {
     expect(
       describeSystemEntry(entry('TICKET_UPDATED', { contact_name_id: { old: null, new: UUID, newLabel: 'Sam Lee' } }), t),
-    ).toBe('contact set to Sam Lee');
+    ).toBe('Dana Smith set contact to Sam Lee');
     expect(
       describeSystemEntry(entry('TICKET_UPDATED', { contact_name_id: { old: UUID, new: null, oldLabel: 'Sam Lee' } }), t),
-    ).toBe('cleared contact');
+    ).toBe('Dana Smith cleared contact');
   });
 
   it('reads "changed" when a value has no safe text, and never prints an id', () => {
@@ -90,9 +92,49 @@ describe('describeSystemEntry field wording', () => {
     ).toBe('Dana Smith edited the description');
     expect(
       describeSystemEntry(entry('TICKET_UPDATED', { location_id: { old: null, new: UUID, newLabel: 'Main Office' } }), t),
-    ).toBe('location set to Main Office');
+    ).toBe('Dana Smith set location to Main Office');
     expect(
       describeSystemEntry(entry('TICKET_UPDATED', { itil_impact: { old: 2, new: 3 }, itil_urgency: { old: null, new: 1 } }), t),
-    ).toBe('Dana Smith changed ITIL impact: 2 → 3, ITIL urgency set to 1');
+    ).toBe('Dana Smith changed ITIL impact: 2 → 3, Dana Smith set ITIL urgency to 1');
+  });
+});
+
+describe('describeSystemEntry names the actor on set and cleared entries', () => {
+  it('names the actor when a location is cleared', () => {
+    const text = describeSystemEntry(
+      entry('TICKET_UPDATED', { location_id: { old: UUID, new: null, oldLabel: 'Main Office' } }),
+      t,
+    );
+    expect(text).toContain('Dana Smith');
+    expect(text).not.toContain(UUID);
+  });
+
+  it('names the actor when a location is set from empty', () => {
+    const text = describeSystemEntry(
+      entry('TICKET_UPDATED', { location_id: { old: null, new: UUID, newLabel: 'Main Office' } }),
+      t,
+    );
+    expect(text).toContain('Dana Smith');
+    expect(text).not.toContain(UUID);
+  });
+});
+
+describe('bento timeline set/cleared locale strings', () => {
+  const root = path.resolve(__dirname, '../../../../../../server/public/locales');
+  const langs = readdirSync(root).filter((l) => {
+    try { readFileSync(path.join(root, l, 'features/tickets.json')); return true; } catch { return false; }
+  });
+
+  it('covers every locale including xx and yy', () => {
+    expect(langs).toEqual(expect.arrayContaining(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy']));
+  });
+
+  it.each(['fieldSet', 'fieldCleared'])('%s carries {{actor}} in every locale', (key) => {
+    for (const lang of langs) {
+      const json = JSON.parse(readFileSync(path.join(root, lang, 'features/tickets.json'), 'utf8'));
+      const value = json?.bento?.timeline?.[key];
+      expect(typeof value, `${lang}:${key}`).toBe('string');
+      expect(value, `${lang}:${key}`).toContain('{{actor}}');
+    }
   });
 });
