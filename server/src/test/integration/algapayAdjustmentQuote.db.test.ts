@@ -148,7 +148,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       return commandId;
     }
     const quote = (request: AdjustmentQuoteRequest, source = ids) => quoteAlgaPayAdjustment(trx, tenant, source, request);
-    return { tenant, db, ids, quote, command, settle, payment, itemId, secondItemId, clientId, profile, delegation };
+    return { tenant, db, ids, quote, command, settle, payment, snapshotPayment, itemId, secondItemId, clientId, profile, delegation };
   }
 
   async function addInvoiceOnConnection(f: Awaited<ReturnType<typeof fixture>>) {
@@ -301,9 +301,8 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
 
   async function recordResolution(
     f: Awaited<ReturnType<typeof fixture>>, outcome: 'won' | 'lost', disputeId = 'resolved-dispute',
-    winIds = { transactionId: 'dispute-win', allocationId: 'win-allocation' },
+    winIds = { transactionId: 'dispute-win', allocationId: 'win-allocation' }, amount = 5000,
   ) {
-    const amount = 5000;
     const lost = outcome === 'lost' ? await f.settle(amount, 'dispute_lost', f.ids) : null;
     const transactionId = lost?.transactionId ?? winIds.transactionId;
     const allocationId = lost?.allocationId ?? winIds.allocationId;
@@ -865,7 +864,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const quote = () => f.quote(request('credit', 1000, 0, f.itemId));
     const before = success(await quote());
     expect(before.capacity.payment.remaining).toBe(payment ? 50000 : 46000);
-    expect(before.capacity.invoice.remaining).toBe(payment || kind === 'cash' ? 50000 : 46000);
+    expect(before.capacity.invoice.remaining).toBe(kind === 'legacy' ? 46000 : 50000);
     const row = await f.db.table('transactions').where({
       invoice_id: f.ids.invoiceId, type: payment ? 'payment' : 'payment_reversal',
     }).first();
@@ -940,7 +939,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const beforeB = success(await quote(b));
     expect(beforeA.capacity.payment.remaining).toBe(50000);
     expect(beforeB.capacity.payment.remaining).toBe(50000 - reversed);
-    expect(beforeB.capacity.invoice.remaining).toBe(50000 - reversed);
+    expect(beforeB.capacity.invoice.remaining).toBe(kind === 'refund' ? 50000 - reversed : 50000);
     const claim = (owner: typeof a) => billing.clone().update({ metadata: { ...metadata, [field]: owner.ids[identity] } });
     await claim(a);
     expectUnresolvedEvidence(await quote(a));
@@ -1155,7 +1154,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const beforeB = success(await quote(b));
     expect(beforeA.capacity.payment.remaining).toBe(50000);
     expect(beforeB.capacity.payment.remaining).toBe(50000 - amount);
-    expect(beforeB.capacity.invoice.remaining).toBe(50000 - amount);
+    expect(beforeB.capacity.invoice.remaining).toBe(50000);
     const claims = [
       { algapay_original_transaction_id: a.ids.transactionId }, { algapay_payment_id: a.ids.remotePaymentId },
       { algapay_original_payment_id: a.ids.paymentId },
@@ -3615,6 +3614,7 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
     const result = success(await f.quote(exact));
     expect(result).toEqual(beforeResolution);
     expect(result.capacity.payment).toMatchObject({ reversed: 12000, legacyPending: 4500, remaining: 33500 });
+    expect(result.capacity.invoice).toMatchObject({ reversed: 3000, legacyPending: 4500, remaining: 42500 });
     expect(result.current).toMatchObject({ netPaid: 38000, amountDue: 12000 });
     expect(await f.quote(request('credit', 33501, 0, f.itemId))).toMatchObject({ code: 'capacity_exceeded' });
     await f.db.table('algapay_disputes').where({ dispute_id: 'lost' })
@@ -4414,6 +4414,65 @@ describeDb('AlgaPay adjustment quote (T006)', () => {
       },
     });
     expect(await f.quote(req)).toMatchObject({ code: 'unresolved_evidence' });
+  });
+
+  it.each(['return', 'two returns', 'dispute loss', 'posted return', 'posted dispute loss'] as const)(
+    'quotes the full invoice on a replacement after a %s', async history => {
+      // Posted histories run the reversal and the replacement through the real
+      // posting code, including the delegation state that a return leaves behind.
+      const posted = history.startsWith('posted');
+      const f = await fixture(posted ? 'snapshot' : 50000);
+      const replace = () => posted ? f.snapshotPayment() : f.payment(50000);
+      const returned = [f.ids];
+      if (history === 'two returns') {
+        await f.settle(50000, 'payment_return', f.ids);
+        returned.push(await f.payment(50000));
+        await f.settle(50000, 'payment_return', returned[1] as FixtureSettlement);
+      } else if (history === 'dispute loss') {
+        await recordResolution(f, 'lost', undefined, undefined, 50000);
+      } else if (history === 'return') {
+        await f.settle(50000, 'payment_return', f.ids);
+      } else {
+        await snapshotReversal(f, history === 'posted return' ? 'return' : 'dispute', 50000);
+      }
+      const replacement = await replace();
+
+      for (const [mode, cash] of [['credit', 0], ['refund', 50000], ['split', 30000]] as const) {
+        const result = await f.quote(request(mode, 50000, cash, f.itemId), replacement);
+        expect.soft(result, mode).toMatchObject({ kind: 'quoted', quote: { capacity: {
+          payment: { remaining: 50000 }, allocation: { remaining: 50000 },
+          invoice: { reversed: 0, remaining: 50000 }, maximumGross: 50000,
+        } } });
+      }
+      // The invoice cap is open, so only the returned source can refuse this.
+      for (const source of returned) {
+        expect.soft(await f.quote(request('credit', 1, 0, f.itemId), source)).toMatchObject({ code: 'capacity_exceeded' });
+      }
+    },
+  );
+
+  it('keeps invoice capacity after a partial return', async () => {
+    const f = await fixture();
+    await f.settle(4000, 'payment_return', f.ids);
+
+    const { capacity } = success(await f.quote(request('credit', 46000, 0, f.itemId)));
+    expect(capacity.payment).toMatchObject({ reversed: 4000, remaining: 46000 });
+    expect(capacity.maximumGross).toBe(46000);
+    expect(capacity.invoice).toMatchObject({ reversed: 0, remaining: 50000 });
+  });
+
+  it('counts an unlinked refund but not a return against a replacement settlement', async () => {
+    const f = await fixture();
+    const refund = await f.settle(10000, 'refund', f.ids);
+    await f.command(10000, 'succeeded', { remote_transaction_id: refund.transactionId });
+    await f.settle(40000, 'payment_return', f.ids);
+    const replacement = await f.payment(50000);
+
+    const { capacity } = success(await f.quote(request('credit', 40000, 0, f.itemId), replacement));
+    expect(capacity.payment.remaining).toBe(50000);
+    expect(capacity.invoice).toMatchObject({ reversed: 10000, remaining: 40000 });
+    expect(capacity.maximumGross).toBe(40000);
+    expect(await f.quote(request('credit', 40001, 0, f.itemId), replacement)).toMatchObject({ code: 'capacity_exceeded' });
   });
 
   it('uses effective policy and stable versions and only reads financial state', async () => {

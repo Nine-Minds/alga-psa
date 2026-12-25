@@ -433,7 +433,7 @@ function readPendingRefunds(
       aliases.push(alias('transaction', outcome.transaction_id));
       aliases.push(...outcomeRefundIds.map(reference => alias('refund', reference)));
     }
-    const commitment: SettlementCommitment = { id: commandAlias, source, kind: 'legacy_command', amount, repayment: false };
+    const commitment: SettlementCommitment = { id: commandAlias, source, kind: 'legacy_command', amount, restoresReceivable: false };
     const entry: RefundGroup = {
       commitment, aliases, outcome, commandRefundId: remoteRefund, entitlements: entitlement ? [entitlement] : [],
     };

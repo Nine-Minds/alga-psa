@@ -68,7 +68,8 @@ export interface SettlementCommitment {
   source: SettlementSource;
   kind: 'reversal' | 'issued_credit' | 'reservation' | 'legacy_command';
   amount: number;
-  repayment: boolean;
+  /** Restores the receivable and leaves the sale price intact. */
+  restoresReceivable: boolean;
 }
 
 export interface AdjustmentQuoteState {
@@ -101,9 +102,9 @@ export function calculateSettlementCapacity(state: AdjustmentQuoteState, mode: A
   const payment = commitments.filter(row => row.source.connectionId === source.connectionId
     && row.source.transactionId === source.transactionId);
   const allocation = payment.filter(row => row.source.allocationId === source.allocationId);
-  // Repayment restores the receivable. Only its original settlement headroom
-  // is spent, so a replacement settlement can still correct the sale.
-  const invoice = commitments.filter(row => row.source.invoiceId === source.invoiceId && !row.repayment);
+  // Repayments, returns and lost disputes spend only their original settlement's
+  // headroom, so a replacement settlement can still correct the sale.
+  const invoice = commitments.filter(row => row.source.invoiceId === source.invoiceId && !row.restoresReceivable);
   const invoiceCapacity = capacity(state.invoiceGross, invoice);
   const paymentCapacity = capacity(source.settled, payment);
   const allocationCapacity = capacity(source.allocated, allocation);

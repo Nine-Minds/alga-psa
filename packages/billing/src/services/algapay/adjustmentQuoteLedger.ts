@@ -170,7 +170,7 @@ export async function readAdjustmentCommitments(
       // A failed attempt alone never releases its entitlement. A replacement
       // inherits the same reservation and original components exactly once.
       commitments.push({
-        id: success?.effect_id ?? leg.leg_id, source, amount, repayment: mode === 'repayment',
+        id: success?.effect_id ?? leg.leg_id, source, amount, restoresReceivable: mode === 'repayment',
         kind: cash ? 'reversal' : issuance ? 'issued_credit' : 'reservation',
       });
     }
@@ -215,8 +215,10 @@ export async function readAdjustmentCommitments(
   }
   for (const reversal of reversals.values()) {
     if (!linkedReversals.has(reversal.paymentId)) {
+      // An unlinked refund stays a price correction against the invoice.
       commitments.push({
-        id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal', repayment: false,
+        id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal',
+        restoresReceivable: reversal.kind === 'payment_return' || reversal.kind === 'dispute_lost',
       });
     }
   }
