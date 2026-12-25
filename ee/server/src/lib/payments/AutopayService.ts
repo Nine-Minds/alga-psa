@@ -232,7 +232,7 @@ export class AutopayService {
     return this.executeAttemptInternal(attemptId);
   }
 
-  private async executeAttemptInternal(attemptId: string, replay?: AutopaySubmissionReservation): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: AutopayCancellationReason; retryAt?: string | null; hard?: boolean; processingStartedAt?: string; recoveryPending?: true }> {
+  private async executeAttemptInternal(attemptId: string, replay?: AutopaySubmissionReservation, postedCheckout: Stripe.PaymentIntent[] = []): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: AutopayCancellationReason; retryAt?: string | null; hard?: boolean; processingStartedAt?: string; recoveryPending?: true }> {
     let attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
     if (!['scheduled', 'processing'].includes(attempt.status)) return this.outcomeForExistingAttempt(attemptId, attempt);
@@ -377,7 +377,8 @@ export class AutopayService {
 
       if (replay) {
         return lockedEnrollment.authorization_epoch === replay.authorizedAt
-          && Number(current.amount) === replay.request.amount ? 'claimed' : 'changed';
+          && Number(current.amount) === replay.request.amount
+          && await guarded.checkoutEvidenceStillPosted(current.invoice_id, postedCheckout) ? 'claimed' : 'changed';
       }
       // A legacy worker sees the cleared preflight marker and will only
       // reconcile. New workers use the immutable reservation and its deadline.
@@ -578,10 +579,15 @@ export class AutopayService {
       ...(attempt.submission_pending != null && { recoveryPending: true }),
     } as const;
     const provider = createStripePaymentProvider(this.tenantId);
+    const postedCheckout: Stripe.PaymentIntent[] = [];
     let intent;
     try {
       intent = reservation
-        ? await provider.observeReservedAutopayIntent(reservation, attempt.payment_intent_id)
+        ? await provider.observeReservedAutopayIntent(reservation, attempt.payment_intent_id, async (candidate) => {
+            if (!await this.checkoutEvidenceStillPosted(attempt.invoice_id, [candidate])) return false;
+            postedCheckout.push(candidate);
+            return true;
+          })
         : attempt.payment_intent_id
           ? await provider.retrieveAttemptPaymentIntent(attemptId, attempt.payment_intent_id)
           : await provider.retrieveAttemptPaymentIntent(attemptId);
@@ -595,7 +601,7 @@ export class AutopayService {
       const age = Date.now() - Date.parse(reservation.reservedAt);
       if (age >= 0 && age < AUTOPAY_REPLAY_WINDOW_MS) {
         try {
-          const result = await this.executeAttemptInternal(attemptId, reservation);
+          const result = await this.executeAttemptInternal(attemptId, reservation, postedCheckout);
           return result.status === 'processing' ? unresolved : result;
         } catch {
           logger.warn('[AutopayService] Reserved Stripe autopay could not resume', { attemptId });
@@ -603,7 +609,7 @@ export class AutopayService {
         }
       }
       if (noIntentFound && age >= 72 * 60 * 60 * 1000) {
-        return this.releaseAbsentSubmission(attempt, reservation, unresolved);
+        return this.releaseAbsentSubmission(attempt, reservation, postedCheckout, unresolved);
       }
       return unresolved;
     }
@@ -645,7 +651,32 @@ export class AutopayService {
       && (intent.status !== 'succeeded' || intent.amount_received === Number(attempt.amount));
   }
 
-  private async releaseAbsentSubmission(attempt: any, reservation: AutopaySubmissionReservation, unresolved: object) {
+  private postedCheckoutPayments(invoiceId: string, currency: string) {
+    const link = this.table('invoice_payment_links as checkout')
+      .where({ 'checkout.invoice_id': invoiceId, 'checkout.provider_type': 'stripe',
+        'checkout.status': 'completed', 'checkout.currency': currency.toUpperCase() })
+      .whereNull('checkout.credit_recovery_checkout')
+      .whereRaw("checkout.metadata->>'expire_state' = 'confirmed'")
+      .whereRaw("checkout.metadata->>'payment_intent' = payment.reference_number")
+      .select('checkout.link_id');
+    const autopay = this.table('invoice_autopay_attempts as autopay')
+      .whereRaw('autopay.payment_intent_id = payment.reference_number').select('autopay.attempt_id');
+    return this.table('invoice_payments as payment').where({
+      'payment.invoice_id': invoiceId, 'payment.payment_method': 'stripe', 'payment.status': 'completed',
+    }).where('payment.amount', '>', 0).whereExists(link).whereNotExists(autopay);
+  }
+
+  private async checkoutEvidenceStillPosted(invoiceId: string, intents: Stripe.PaymentIntent[]) {
+    for (const intent of intents) {
+      if (!Number.isSafeInteger(intent.amount_received) || intent.amount_received <= 0) return false;
+      if (!await this.postedCheckoutPayments(invoiceId, intent.currency)
+        .where({ 'payment.reference_number': intent.id, 'payment.amount': intent.amount_received })
+        .first('payment.payment_id')) return false;
+    }
+    return true;
+  }
+
+  private async releaseAbsentSubmission(attempt: any, reservation: AutopaySubmissionReservation, postedCheckout: Stripe.PaymentIntent[], unresolved: object) {
     const released = await this.knex.transaction(async (trx) => {
       const guarded = new AutopayService(this.tenantId, trx);
       const invoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first();
@@ -654,11 +685,24 @@ export class AutopayService {
         invoice_id: attempt.invoice_id, idempotency_key: attempt.idempotency_key, amount: attempt.amount,
       }).whereRaw("submission_reservation->>'reservedAt' = ?", [reservation.reservedAt]);
       if (!invoice || !await claim.clone().forUpdate().first()) return false;
-      // A newer payment or Checkout receipt takes precedence over a negative observation.
-      const payments = await guarded.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
-      if (computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0),
-        totalPaid: Number(payments?.total ?? 0) }) !== Number(attempt.amount)) return false;
+      if (invoice.client_id !== reservation.request.clientId ||
+          String(invoice.currency_code ?? 'USD').toUpperCase() !== reservation.request.currency.toUpperCase()) return false;
       if (await listOutstandingInvoicePaymentLinks(trx, this.tenantId, attempt.invoice_id).first('link.link_id')) return false;
+      if (!await guarded.checkoutEvidenceStillPosted(attempt.invoice_id, postedCheckout)) return false;
+
+      const payments = await guarded.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
+      const balanceDue = computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0),
+        totalPaid: Number(payments?.total ?? 0) });
+      // A posted Checkout may reduce the balance while this attempt owns
+      // collection. Only independently settled Checkout explains this change.
+      const reduction = Number(attempt.amount) - balanceDue;
+      if (reduction < 0) return false;
+      if (reduction > 0) {
+        const checkout = await guarded.postedCheckoutPayments(attempt.invoice_id, reservation.request.currency)
+          .where('payment.payment_date', '>=', new Date(reservation.reservedAt))
+          .sum('payment.amount as total').first();
+        if (Number(checkout?.total ?? 0) !== reduction) return false;
+      }
       return (await claim.update({
         status: 'cancelled', failure_code: 'no_intent_found', processed_at: trx.fn.now(), updated_at: trx.fn.now(),
       })) === 1;

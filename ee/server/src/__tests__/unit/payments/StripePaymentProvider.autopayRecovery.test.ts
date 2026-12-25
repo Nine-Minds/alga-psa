@@ -41,20 +41,44 @@ describe('Stripe autopay recovery evidence', () => {
   it('keeps missing attempt metadata on a possible charge inconclusive', async () => {
     const { provider, reservation, list } = fixture();
     list.mockResolvedValue({ has_more: false, data: [{
-      id: 'pi_without_metadata', status: 'succeeded', amount: 45_000, currency: 'usd', metadata: {},
+      id: 'pi_without_metadata', customer: reservation.request.customerId, status: 'succeeded',
+      amount: 45_000, currency: 'usd', metadata: {},
     }] });
     expect(await provider.observeReservedAutopayIntent(reservation, null)).toBeUndefined();
   });
 
   it('rejects competing matches and retrieves a bound intent by ID', async () => {
     const { provider, reservation, list, retrieve } = fixture();
-    const intent = { id: 'pi_original', metadata: { autopay_attempt_id: 'attempt' } };
-    list.mockResolvedValue({ has_more: false, data: [intent, { ...intent, id: 'pi_conflicting' }] });
+    const intent = { id: 'pi_original', customer: reservation.request.customerId, status: 'succeeded',
+      amount: 45_000, currency: 'usd', metadata: { autopay_attempt_id: 'attempt' } };
+    list.mockResolvedValueOnce({ has_more: true, data: [intent] })
+      .mockResolvedValueOnce({ has_more: false, data: [{ ...intent, id: 'pi_conflicting' }] });
     expect(await provider.observeReservedAutopayIntent(reservation, null)).toBeUndefined();
     retrieve.mockResolvedValueOnce(intent);
     expect(await provider.observeReservedAutopayIntent(reservation, intent.id)).toEqual(intent);
     expect(retrieve).toHaveBeenCalledExactlyOnceWith(intent.id);
   });
+
+  it.each(['repeated cursor', 'missing completion marker', 'provider error'])(
+    'does not return absence or accept the first page when the next page has %s',
+    async (problem) => {
+      const { provider, reservation, list } = fixture();
+      const intent = { id: 'pi_original', customer: reservation.request.customerId, status: 'succeeded',
+        amount: 45_000, currency: 'usd', metadata: { autopay_attempt_id: 'attempt' } };
+      list.mockResolvedValueOnce({ has_more: true, data: [intent] });
+      if (problem === 'provider error') {
+        list.mockRejectedValueOnce(new Error('Stripe page unavailable'));
+        await expect(provider.observeReservedAutopayIntent(reservation, null)).rejects.toThrow('Stripe page unavailable');
+      } else {
+        list.mockResolvedValueOnce(problem === 'repeated cursor'
+          ? { has_more: true, data: [intent] }
+          : { data: [] });
+        expect(await provider.observeReservedAutopayIntent(reservation, null)).toBeUndefined();
+      }
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(list.mock.calls[1][0]).toMatchObject({ starting_after: 'pi_original' });
+    },
+  );
 
   it('checks the deadline immediately before sending the bounded same-key submission', async () => {
     const { provider, reservation, create } = fixture();

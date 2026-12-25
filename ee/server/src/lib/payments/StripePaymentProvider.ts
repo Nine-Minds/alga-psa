@@ -289,38 +289,56 @@ export class StripePaymentProvider implements PaymentProvider {
   async observeReservedAutopayIntent(
     reservation: AutopaySubmissionReservation,
     intentId: string | null,
+    isPostedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
     if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
     const stripe = await this.getStripe();
     if (intentId) return stripe.paymentIntents.retrieve(intentId);
 
-    // Stripe Search can lag. Query the original customer on the original
-    // account and require a complete list response for absence. An incomplete
-    // page may conceal a duplicate or a conflicting intent.
+    // Stripe Search can lag. Exhaust the original customer's submission window
+    // so a later page can supply the matching intent or contradict the result.
     const reservedAt = Date.parse(reservation.reservedAt);
     if (!Number.isFinite(reservedAt)) return undefined;
     const day = 24 * 60 * 60 * 1000;
-    const list = await stripe.paymentIntents.list({
-      customer: reservation.request.customerId,
-      created: { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) },
-      limit: 100,
-    });
-    if (list.has_more !== false) return undefined;
-    const { attemptId, invoiceId, amount, currency } = reservation.request;
-    const matches = list.data.filter((intent) => intent.metadata.autopay_attempt_id === attemptId);
-    if (matches.length > 1) return undefined;
+    const created = { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) };
+    const { attemptId, invoiceId, amount, currency, customerId } = reservation.request;
+    const seen = new Set<string>();
+    let match: Stripe.PaymentIntent | null = null;
+    let cursor: string | undefined;
+    for (;;) {
+      const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
+        customer: customerId, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
+      });
+      if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean' ||
+          (page.has_more && !page.data.length)) return undefined;
+      for (const intent of page.data) {
+        if (!intent?.id?.startsWith('pi_') || seen.has(intent.id)) return undefined;
+        const customer = typeof intent.customer === 'string' ? intent.customer : intent.customer?.id;
+        if (customer !== customerId ||
+            !intent.status || !Number.isSafeInteger(intent.amount) || !/^[a-z]{3}$/i.test(intent.currency) ||
+            (intent.created !== undefined && (!Number.isSafeInteger(intent.created) ||
+              intent.created < created.gte || intent.created > created.lte))) return undefined;
+        seen.add(intent.id);
+        const metadata = intent.metadata ?? {};
+        if (metadata.autopay_attempt_id === attemptId) {
+          if (match) return undefined;
+          match = intent;
+          continue;
+        }
 
-    // An active intent for this invoice, or an unattributed intent for the
-    // same amount, may be the original submission with incomplete metadata.
-    const ambiguous = list.data.some((intent) => {
-      if (intent.metadata.autopay_attempt_id === attemptId) return false;
-      const attributedInvoice = intent.metadata.invoice_id;
-      if (attributedInvoice === invoiceId && !intent.metadata.autopay_attempt_id) return true;
-      if (intent.status === 'canceled' || intent.status === 'requires_payment_method') return false;
-      return attributedInvoice === invoiceId || (!attributedInvoice
-        && intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase());
-    });
-    return ambiguous ? undefined : matches[0] ?? null;
+        const attributedInvoice = metadata.invoice_id;
+        const terminalFailure = intent.status === 'canceled' || intent.status === 'requires_payment_method';
+        const ambiguous = (attributedInvoice === invoiceId && (!metadata.autopay_attempt_id || !terminalFailure))
+          || (!attributedInvoice && !terminalFailure &&
+            intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase());
+        if (ambiguous && (metadata.autopay_attempt_id || intent.status !== 'succeeded' ||
+            intent.currency.toUpperCase() !== currency.toUpperCase() ||
+            (metadata.tenant_id !== undefined && metadata.tenant_id !== this.tenantId) ||
+            !await isPostedCheckout?.(intent))) return undefined;
+      }
+      if (!page.has_more) return match;
+      cursor = page.data.at(-1)!.id;
+    }
   }
 
   async updateSavedPaymentMethodMetadata(externalId: string, metadata: Record<string, string>): Promise<Record<string, string>> {
