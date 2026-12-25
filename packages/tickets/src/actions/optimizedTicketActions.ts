@@ -3724,6 +3724,11 @@ export async function updateTicketInTransaction(
       // The entry's time is the stamp this update wrote, so it matches "Last Updated".
       occurredAt: toIsoTimestamp(updatedTicket.updated_at, occurredAt),
       details: notificationSuppressionDetails,
+      // Both statuses are already loaded above; do not look them up again.
+      statusClosure: {
+        wasClosed: oldStatus ? Boolean(oldStatus.is_closed) : null,
+        isClosed: newStatus ? Boolean(newStatus.is_closed) : null,
+      },
     });
 
     // Publish response state changes from explicit edits and the automatic

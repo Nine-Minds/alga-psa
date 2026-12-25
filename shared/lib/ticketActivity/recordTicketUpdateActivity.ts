@@ -38,6 +38,17 @@ export interface RecordTicketUpdateActivityInput extends TicketActivityContext {
   before: Record<string, unknown> | null | undefined;
   /** The columns the write set. Only curated fields that really changed count. */
   patch: Record<string, unknown>;
+  /**
+   * Whether the old and new statuses are closed, when the caller has already loaded them. Saves
+   * the two status lookups the event type would otherwise need (the UI save keeps its query budget).
+   */
+  statusClosure?: StatusClosure;
+}
+
+/** Closed flags of a status change's old and new statuses; null when unknown. */
+export interface StatusClosure {
+  wasClosed: boolean | null;
+  isClosed: boolean | null;
 }
 
 async function isClosedStatus(
@@ -56,14 +67,17 @@ export async function pickTicketUpdateEventType(
   tenant: string,
   changes: TicketActivityChanges,
   patch: Record<string, unknown>,
+  statusClosure?: StatusClosure,
 ): Promise<string> {
   const changedKeys = Object.keys(changes);
   const statusChange = changes.status_id;
   if (statusChange) {
-    const [wasClosed, isClosed] = await Promise.all([
-      isClosedStatus(trx, tenant, statusChange.old),
-      isClosedStatus(trx, tenant, statusChange.new),
-    ]);
+    const [wasClosed, isClosed] = statusClosure
+      ? [statusClosure.wasClosed, statusClosure.isClosed]
+      : await Promise.all([
+        isClosedStatus(trx, tenant, statusChange.old),
+        isClosedStatus(trx, tenant, statusChange.new),
+      ]);
     if (isClosed && !wasClosed) return TICKET_ACTIVITY_EVENT.CLOSED;
     if (wasClosed && isClosed === false) return TICKET_ACTIVITY_EVENT.REOPENED;
   }
@@ -99,7 +113,7 @@ export async function recordTicketUpdateActivity(
   const changes = await buildCuratedTicketDiffWithLabels(trx, input.tenant, input.before, input.patch);
   if (!hasCuratedChanges(changes)) return null;
 
-  const eventType = await pickTicketUpdateEventType(trx, input.tenant, changes, input.patch);
+  const eventType = await pickTicketUpdateEventType(trx, input.tenant, changes, input.patch, input.statusClosure);
   return writeTicketActivity(trx, {
     tenant: input.tenant,
     ticketId: input.ticketId,

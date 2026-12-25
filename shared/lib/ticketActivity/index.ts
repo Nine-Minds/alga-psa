@@ -32,7 +32,7 @@ export type {
 
 export { writeTicketActivity } from './writeTicketActivity';
 export { recordTicketUpdateActivity, pickTicketUpdateEventType } from './recordTicketUpdateActivity';
-export type { RecordTicketUpdateActivityInput, TicketActivityContext } from './recordTicketUpdateActivity';
+export type { RecordTicketUpdateActivityInput, StatusClosure, TicketActivityContext } from './recordTicketUpdateActivity';
 export { recordBundleMembershipChanges } from './recordBundleMembership';
 export type { BundleMembershipMove } from './recordBundleMembership';
 export { applyTicketPatch } from './applyTicketPatch';
