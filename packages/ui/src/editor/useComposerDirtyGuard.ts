@@ -4,6 +4,11 @@ import { hasEditorContent } from './hasEditorContent';
 import { useRegisterDismissGuard } from '../components/DismissGuard';
 import { useRegisterUnsavedChanges } from '../context/UnsavedChangesContext';
 
+export function useRegisterComposerDirty(open: boolean, hasContent: boolean, unsavedKey: string) {
+  useRegisterDismissGuard(open && hasContent);
+  useRegisterUnsavedChanges(unsavedKey, open && hasContent);
+}
+
 export interface ComposerDirtyGuard {
   /** Whether the editor currently holds text a reader would be upset to lose. */
   hasContent: boolean;
@@ -21,8 +26,7 @@ export interface ComposerDirtyGuard {
  */
 export function useComposerDirtyGuard(open: boolean, unsavedKey: string): ComposerDirtyGuard {
   const [hasContent, setHasContent] = useState(false);
-  useRegisterDismissGuard(open && hasContent);
-  useRegisterUnsavedChanges(unsavedKey, open && hasContent);
+  useRegisterComposerDirty(open, hasContent, unsavedKey);
   const trackContent = useCallback((content: PartialBlock[] | null | undefined, knownContent = hasEditorContent(content)) => {
     setHasContent(knownContent);
   }, []);

@@ -333,7 +333,7 @@ describe.each(hosts)('$name composer prefill', (host) => {
       ? expect.objectContaining({ id: 'middle', content: [], children: [editedText] })
       : editedText;
     const expectedContent = [expect.objectContaining({
-      id: 'parent',
+      id: 'ticket-prefill-parent',
       content: [],
       children: [expectedChild],
     })];
@@ -424,7 +424,7 @@ describe.each(hosts)('$name composer prefill', (host) => {
       { type: 'paragraph', id: 'parent', content: '', children: stringDraft('  Nested\nline  ') },
     ];
     const expectedContent = [
-      { ...richBlocks[0], ticketComposerPrefill: true },
+      { ...richBlocks[0], id: 'ticket-prefill-' },
       { type: 'paragraph', content: [{
         type: 'link', href: 'https://example.com', content: [{ type: 'text', text: 'Reference', styles: {} }],
       }] },

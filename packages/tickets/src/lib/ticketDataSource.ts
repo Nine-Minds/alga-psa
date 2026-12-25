@@ -361,7 +361,15 @@ export const NO_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.freez
  */
 export type TicketRefreshMode = 'soft' | 'reload';
 
+/** Files held beside the editor by the data source's comment picker. */
+export interface StagedCommentAttachments {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): readonly unknown[];
+  clear(): void;
+}
+
 export interface TicketScreenBehavior {
+  stagedCommentAttachments?: StagedCommentAttachments;
   /**
    * Overrides how the screen refreshes. Absent (native default) means the
    * previous behaviour exactly: `router.refresh()` for `soft`,

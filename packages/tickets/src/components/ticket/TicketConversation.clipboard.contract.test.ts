@@ -14,7 +14,8 @@ describe('TicketConversation clipboard upload wiring', () => {
 
     expect(source).toContain('const handleSubmitComment = async () =>');
     expect(source).toContain("import { useTicketRichTextUploadSession } from './useTicketRichTextUploadSession';");
-    expect(source).toContain('const composeUploadSession = useTicketRichTextUploadSession({');
+    expect(source).toContain('const localUploadSession = useTicketRichTextUploadSession({');
+    expect(source).toContain('const composeUploadSession = commentDraft?.uploads ?? localUploadSession;');
     // Both sessions track draft uploads so cancelling withdraws server-owned
     // attachment drafts for new comments and for reply/edit uploads alike.
     const sessionBlocks = source.match(/useTicketRichTextUploadSession\(\{[\s\S]*?\n  \}\);/g) ?? [];

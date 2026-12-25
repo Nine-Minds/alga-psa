@@ -1,320 +1,13 @@
-import React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
-import type { IComment, ITicket } from '@alga-psa/types';
-import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
-import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
-import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
-import { UnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
-import type { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
-import { composeTicketDataSource } from '../../../lib/ticketDataSource';
-import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
-import TicketDetails from '../TicketDetails';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { PartialBlock } from '@blocknote/core';
+import { SuggestionMenu } from '@blocknote/core/extensions';
+import type { CannedResponseMergeContext, IComment } from '@alga-psa/types';
+import { emptyMergeContext } from '../../../lib/cannedResponses/mergeFields';
 import type { ComposerAudience } from '../CommentAudienceControl';
-import { TicketDataSourceProvider } from '../TicketDataSourceContext';
-import type { TicketComposerHandle } from '../composer/useTicketCommentComposer';
-import { entryLayoutBootstrap } from './entryLayoutBootstrap';
-
-const { composerHandleRef, reportDraft, handleEnabled } = vi.hoisted(() => ({
-  composerHandleRef: { current: null as TicketComposerHandle | null },
-  reportDraft: vi.fn<(content: PartialBlock[]) => void>(),
-  handleEnabled: { current: true },
-}));
-let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
-
-// Supply the optional handle at the composer boundary while retaining all of
-// TicketDetails' content state and submit wiring.
-vi.mock('../TicketConversation', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../TicketConversation')>();
-  return {
-    ...actual,
-    default: (props: React.ComponentProps<typeof actual.default>) => (
-      <actual.default {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
-        reportDraft(content);
-        props.onNewCommentContentChange(content);
-      }} />
-    ),
-  };
-});
-vi.mock('../bento/BentoTimelineTile', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../bento/BentoTimelineTile')>();
-  return {
-    ...actual,
-    BentoTimelineTile: (props: React.ComponentProps<typeof actual.BentoTimelineTile>) => (
-      <actual.BentoTimelineTile {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
-        reportDraft(content);
-        props.onNewCommentContentChange(content);
-      }} />
-    ),
-  };
-});
-vi.mock('next/dynamic', () => ({
-  default: (loader: () => Promise<React.ComponentType>) => React.lazy(async () => ({ default: await loader() })),
-}));
-vi.mock('@alga-psa/ui/editor', async () => {
-  const editor = await import('@alga-psa/ui/editor/TextEditor');
-  const viewer = await import('@alga-psa/ui/editor/RichTextViewer');
-  const TextEditor = editor.default;
-  return {
-    TextEditor: (props: React.ComponentProps<typeof TextEditor>) => {
-      const commentEditor = React.useRef<BlockNoteEditor<any, any, any> | null>(null);
-      const editorRef = props.editorRef ?? commentEditor;
-      getEditor = () => editorRef.current;
-      return <TextEditor {...props} editorRef={editorRef} />;
-    },
-    DEFAULT_BLOCK: editor.DEFAULT_BLOCK,
-    RichTextViewer: viewer.default,
-  };
-});
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/msp/tickets/ticket-1',
-}));
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: { user: { id: 'user-1' } } }),
-}));
-vi.mock('@alga-psa/ui', () => ({
-  useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), replaceDrawer: vi.fn() }),
-}));
-vi.mock('@alga-psa/ui/context', () => ({
-  useSchedulingCallbacks: () => ({}),
-  useStopwatch: () => ({ session: null, refresh: vi.fn() }),
-  useQuickAddClient: () => ({ renderQuickAddContact: () => null, renderQuickAddInteraction: () => null }),
-}));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: string) => typeof fallback === 'string' ? fallback : key,
-  }),
-  useFormatters: () => ({
-    formatDate: String,
-    formatDateTime: String,
-    formatRelativeTime: String,
-  }),
-}));
-vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
-  useDocumentsCrossFeature: () => ({ getDocumentByTicketId: vi.fn(async () => []), deleteDocument: vi.fn() }),
-}));
-vi.mock('@alga-psa/tags/context', () => ({ useTags: () => ({ tags: [] }) }));
-vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/tags/actions', () => ({ isTagActionError: () => false }));
-vi.mock('@alga-psa/teams/actions', () => ({ isTeamActionError: () => false }));
-vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: vi.fn(async () => null),
-  searchUsersForMentions: vi.fn(async () => []),
-}));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id, value, onValueChange, options, placeholder }: {
-    id: string;
-    value: string;
-    onValueChange: (value: string) => void;
-    options: { value: string; label: string }[];
-    placeholder: string;
-  }) => (
-    <select id={id} value={value} onChange={(event) => onValueChange(event.currentTarget.value)}>
-      <option value="">{placeholder}</option>
-      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
-  ),
-}));
-vi.mock('../../templates/useTicketTemplatePermissions', () => ({
-  useTicketTemplatePermissions: () => ({ read: false, create: false, loaded: true }),
-}));
-vi.mock('../../cannedResponses/useCannedResponseSnippets', () => ({
-  useCannedResponseSnippets: () => undefined,
-}));
-vi.mock('../../../actions/comment-actions/commentReactionActions', () => ({
-  getCommentsReactionsBatch: vi.fn(async () => ({ reactions: {}, userNames: {} })),
-  toggleCommentReaction: vi.fn(),
-}));
-vi.mock('../TicketInfo', () => ({ default: () => null }));
-vi.mock('../TicketProperties', () => ({ default: () => null }));
-vi.mock('../TicketActivityTimeline', () => ({ TicketActivityTimeline: () => null }));
-vi.mock('../TicketDocumentsSection', () => ({ default: () => null }));
-vi.mock('../TicketEmailNotifications', () => ({ default: () => null }));
-vi.mock('../TicketOriginBadge', () => ({ default: () => null }));
-vi.mock('../TicketNavigation', () => ({ default: () => null }));
-vi.mock('../bento/BentoHero', () => ({ BentoHero: () => null }));
-
-const ticket = {
-  ticket_id: 'ticket-1',
-  ticket_number: 'T-001',
-  title: 'Test ticket',
-  tenant: 'tenant-1',
-  board_id: 'board-1',
-  status_id: 'status-open',
-  url: null,
-  client_id: null,
-  contact_name_id: null,
-  category_id: null,
-  subcategory_id: null,
-  entered_by: 'user-1',
-  updated_by: null,
-  closed_by: null,
-  assigned_to: null,
-  entered_at: '2026-11-09T00:00:00Z',
-  updated_at: '2026-11-09T00:00:00Z',
-  closed_at: null,
-  attributes: null,
-} satisfies ITicket;
-const board = { board_id: 'board-1', board_name: 'Board' };
-const paragraph = (content: string): PartialBlock[] => [{ type: 'paragraph', content }];
-type DiscardAttachments = NonNullable<Parameters<typeof useRichTextUploadSession>[0]['discardCommentAttachmentDraftsAction']>;
-
-function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComment, multipleAudiences = false, options: {
-  native?: boolean;
-  oldestFirst?: boolean;
-  platform?: 'mac' | 'other';
-  withHandle?: boolean;
-} = {}) {
-  const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
-  let savedComment = initialComment;
-  const updateComment = vi.fn(async (_commentId: string, changes: Partial<IComment>) => {
-    savedComment = { ...savedComment!, ...changes };
-  });
-  const updateTicket = vi.fn(async () => {});
-  const onSaved = vi.fn<() => unknown>();
-  const checkTicketClosure = vi.fn(async () => ({ wouldClose: true, allowed: true, failures: [], canOverride: false }));
-  const writeReply = vi.fn<typeof nativeTicketDataSource.comments.createComment>(async () => 'saved-reply');
-  const discardAttachments = vi.fn<DiscardAttachments>(
-    async ({ documentIds }) => ({ deletedDocumentIds: documentIds, failures: [] }),
-  );
-  const onComposerCancel = vi.fn();
-  const uploadAttachment = vi.fn(async () => ({
-    success: true,
-    document: { document_id: 'attachment-document', file_id: 'attachment-file', document_name: 'original.txt' },
-  }));
-  const dataSource = composeTicketDataSource(nativeTicketDataSource, {
-    conversation: { audiences: options.native ? undefined : multipleAudiences ? ['requester', 'organization_private'] : ['requester'] },
-    screen: { onComposerCancel },
-    capabilities: {
-      checklist: false, externalLinks: false, documents: false, credentials: false,
-      timeEntry: false, billing: false, scheduling: false, sla: false, materials: false,
-    },
-    comments: {
-      findCommentsByTicketId: vi.fn(async () => initialComment ? [initialComment] : []),
-      findCommentById: vi.fn(async () => savedComment ?? null),
-      updateComment,
-      createComment: writeReply,
-      // Exercise per-document failures supported by the upload session. The native action infers an empty failure list.
-      discardCommentAttachmentDrafts: discardAttachments as unknown as typeof nativeTicketDataSource.comments.discardCommentAttachmentDrafts,
-    },
-    viewer: {
-      getCurrentUserPermissions: vi.fn(async () => []),
-      getTicketingDisplaySettings: vi.fn(async () => ({})),
-    },
-    resources: { getTeams: vi.fn(async () => []) },
-    tags: { findTagsByEntityId: vi.fn(async () => []) },
-    activity: { getTicketTimelineEntries: vi.fn(async () => []) },
-    tiles: { getTicketInteractions: vi.fn(async () => []) },
-    closeRules: { checkTicketClosure },
-    bundles: {
-      previewBundleStatusPropagationAction: vi.fn(async () => ({
-        mode: 'sync_updates' as const,
-        masterTicketId: 'ticket-1',
-        newStatusId: 'status-closed',
-        crossesBoundary: null,
-        affectedChildren: [],
-        unaffectedChildren: [],
-      })),
-    },
-  });
-  const readOnlySource = composeTicketDataSource(dataSource, { screen: { readOnly: true } });
-  const dismissRegistry = { current: null as ReturnType<typeof useDismissGuard>['registry'] | null };
-  function DismissGuardHarness({ children }: { children: React.ReactNode }) {
-    const { registry } = useDismissGuard({ id: 'ticket-test-drawer', isOpen: true, onClose: vi.fn() });
-    dismissRegistry.current = registry;
-    return <DismissGuardProvider value={registry}>{children}</DismissGuardProvider>;
-  }
-  const renderScreen = (readOnly: boolean) => {
-    const screenView = (
-      <KeyboardShortcutsProvider platform={options.platform ?? 'other'}>
-        <TicketDataSourceProvider dataSource={readOnly ? readOnlySource : dataSource}>
-          <TicketDetails
-            bootstrap={layout === 'entry' ? entryLayoutBootstrap : {
-              ...entryLayoutBootstrap,
-              layoutPreference: { layout, timelineOrder: options.oldestFirst ? 'asc' : 'desc' },
-            }}
-            initialTicket={ticket}
-            initialBoard={board}
-            initialComments={initialComment ? [initialComment] : []}
-            statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
-            onAddComment={writeComment}
-            onTicketUpdate={updateTicket}
-            onSaved={onSaved}
-            uploadTicketAttachmentAction={uploadAttachment}
-          />
-        </TicketDataSourceProvider>
-      </KeyboardShortcutsProvider>
-    );
-    return multipleAudiences ? (
-      <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:co-managed': true }}>
-        <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider>
-      </FeatureFlagBootstrapProvider>
-    ) : options.native ? <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider> : screenView;
-  };
-  handleEnabled.current = options.withHandle ?? true;
-  const view = render(renderScreen(false));
-  const prefix = layout === 'entry' ? 'ticket-details-conversation' : 'ticket-details-bento-timeline-tile';
-  const control = (suffix: string) => document.getElementById(`${prefix}-${suffix}`)!;
-  const editor = () => view.container.querySelector<HTMLElement>('.block-note-editor')!;
-  return {
-    writeComment,
-    writeReply,
-    discardAttachments,
-    uploadAttachment,
-    onComposerCancel,
-    updateComment,
-    updateTicket,
-    onSaved,
-    checkTicketClosure,
-    control,
-    editor,
-    unmount: view.unmount,
-    setReadOnly: (readOnly: boolean) => view.rerender(renderScreen(readOnly)),
-    dismissIsGuarded: () => dismissRegistry.current?.hasDirty(),
-    send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
-    async open() {
-      const openButton = layout === 'entry' ? 'show-comment-editor-btn' : 'add-comment-btn';
-      await waitFor(() => expect(control(openButton)).toBeInTheDocument());
-      fireEvent.click(control(openButton));
-      await waitFor(() => expect(editor()).toBeInTheDocument());
-    },
-    async prefill(content: PartialBlock[], replace = false, resolution = true) {
-      await waitFor(() => expect(composerHandleRef.current).not.toBeNull());
-      act(() => {
-        expect(composerHandleRef.current!.prefill({ content, audience: 'requester', resolution }, { replace })).toEqual({ ok: true });
-      });
-      await waitFor(() => expect(editor()).toBeInTheDocument());
-    },
-    async submit(path: string) {
-      expect(control('audience-select')).toHaveValue('requester');
-      const closeStatus = control('status-after-posting-select');
-      fireEvent.change(closeStatus, { target: { value: 'status-closed' } });
-      expect(closeStatus).toHaveValue('status-closed');
-      expect(control('add-comment-btn')).toBeEnabled();
-
-      await act(async () => {
-        if (path === 'Add Comment') {
-          fireEvent.click(control('add-comment-btn'));
-        } else {
-          expect(fireEvent.keyDown(editor(), { key: 'Enter', code: 'Enter', ctrlKey: true })).toBe(false);
-        }
-      });
-    },
-  };
-}
-
-beforeEach(() => {
-  reportDraft.mockReset();
-  vi.stubGlobal('matchMedia', vi.fn(() => ({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })));
-});
-afterEach(() => vi.unstubAllGlobals());
+import { snapshotConversationContent } from '../../../../../co-managed/src/conversationContent';
+import { createAttachmentStaging } from '../../../../../../server/src/lib/co-managed/attachmentStaging';
+import { cannedEnabled, composerHandleRef, getEditor, inlineText, loadMergeContext, paragraph, reportDraft, setup, ticket } from './ticketDetailsComposerFixture';
 
 describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via %s', (path) => {
   it.each([
@@ -412,7 +105,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s layout nested prefil
     );
     expect(JSON.parse(composer.writeComment.mock.calls[0][0])).toEqual([
       expect.objectContaining({
-        id: 'parent',
+        id: 'ticket-prefill-parent',
         content: [],
         children: [expect.objectContaining({
           id: 'child',
@@ -430,7 +123,7 @@ const closeStatusWrite = {
 };
 const closeStatusCheck = ['ticket-1', 'status-closed', null, { resolutionComment: true }] as const;
 
-const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
+
 
 describe.each(['entry', 'grid'] as const)('TicketDetails %s native prefill destinations', (layout) => {
   it.each(['organization_private', 'shared_it'] as const)('refuses %s for closed and open public composers', async (audience) => {
@@ -1085,7 +778,7 @@ describe.each([
     composer.writeComment.mockResolvedValueOnce(false);
     await act(async () => { fireEvent.click(composer.send()); });
     const expectedContent = [
-      expect.objectContaining({ ticketComposerPrefill: true, content: inlineText('First line'), children: [] }),
+      expect.objectContaining({ id: expect.stringMatching(/^ticket-prefill-/), content: inlineText('First line'), children: [] }),
       expect.objectContaining({
         content: inlineText('Second line'),
         children: [expect.objectContaining({ id: 'child', content: inlineText('Edited nested text') })],
@@ -1526,7 +1219,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
         const nested = depth === 'shallow' ? child : expect.objectContaining({
           id: 'middle', type: 'paragraph', content: [], children: [child],
         });
-        return [expect.objectContaining({ id: 'parent', type: 'paragraph', content: [], children: [nested] })];
+        return [expect.objectContaining({ id: 'ticket-prefill-parent', type: 'paragraph', content: [], children: [nested] })];
       };
       act(() => {
         editor.updateBlock('child', { content: 'Edited nested text' });
@@ -1604,5 +1297,277 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s saved prefill round 
       ]);
       await waitFor(() => expect(commentBody().getAllByText('Original nested text')).toHaveLength(1));
     });
+  });
+});
+
+describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions', (layout) => {
+  beforeEach(installRangeGeometry);
+
+  const audienceControl = (composer: ReturnType<typeof setup>) =>
+    composer.control(layout === 'entry' ? 'audience-select' : 'composer-audience');
+  const requester = { content: paragraph('Requester replacement'), visibility: 'client' } as const;
+
+  it.each((['organization_private', 'shared_it'] as const).flatMap((audience) =>
+    [null, ...submitShortcuts].map((shortcut) => ({ audience, shortcut }))),
+  )('routes client-only prefill to Requester from $audience via $shortcut', async ({ audience, shortcut }) => {
+    const composer = setup(layout, undefined, true, {
+      audiences: ['requester', 'shared_it', 'organization_private'], platform: shortcut?.metaKey ? 'mac' : 'other',
+    });
+    const replace = shortcut !== null;
+    await composer.open();
+    fireEvent.change(audienceControl(composer), { target: { value: audience } });
+    if (replace) pasteText(composer.editor(), 'Original note');
+    act(() => { expect(composerHandleRef.current!.prefill(requester, { replace })).toEqual({ ok: true }); });
+    expect.soft(audienceControl(composer)).toHaveValue('requester');
+    await act(async () => {
+      if (shortcut) fireEvent.keyDown(composer.editor(), shortcut);
+      else fireEvent.click(composer.send());
+    });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('Requester replacement'), false, false, false, null, undefined, 'requester', undefined, undefined,
+    );
+  });
+
+  it('refuses a client-only prefill when Requester is unavailable', async () => {
+    const composer = setup(layout, undefined, true, { audiences: ['organization_private', 'shared_it'] });
+    await composer.open();
+    const handle = composerHandleRef.current!;
+    expect(handle.prefill(requester, { replace: true })).toEqual({ ok: false, reason: 'unavailable-audience' });
+    expect(audienceControl(composer)).toHaveValue('organization_private');
+    expect(handle.hasContent()).toBe(false);
+  });
+
+  it.each([false, true])('isolates a separately staged private file (text: %s)', async (withText) => {
+    const staging = createAttachmentStaging(() => 'staged-file');
+    const composer = setup(layout, undefined, true, { staging });
+    composer.writeComment.mockImplementation(async () => {
+      expect(staging.getSnapshot()).toEqual([]);
+      return true;
+    });
+    await composer.open();
+    fireEvent.change(audienceControl(composer), { target: { value: 'organization_private' } });
+    if (withText) pasteText(composer.editor(), 'Original private note');
+    const file = new File(['private'], 'private.txt', { type: 'text/plain' });
+    fireEvent.change(document.getElementById('co-shared-comment-files')!, { target: { files: [file] } });
+    const handle = composerHandleRef.current!;
+    expect.soft(handle.hasContent()).toBe(true);
+    expect.soft(composer.dismissIsGuarded()).toBe(true);
+    act(() => { expect.soft(handle.prefill(requester)).toEqual({ ok: false, reason: 'dirty' }); });
+    expect.soft(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
+    expect.soft(audienceControl(composer)).toHaveValue('organization_private');
+    act(() => { expect.soft(handle.prefill(requester, { replace: true })).toEqual({ ok: true }); });
+    expect.soft(staging.getSnapshot()).toEqual([]);
+    expect.soft(audienceControl(composer)).toHaveValue('requester');
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps ordinary staged files through a failed Send and clears them on cancel or success', async () => {
+    const staging = createAttachmentStaging(() => 'shared-file');
+    const composer = setup(layout, undefined, true, { staging, audiences: ['requester', 'shared_it'] });
+    const file = new File(['shared'], 'shared.txt', { type: 'text/plain' });
+    const chooseFile = () => fireEvent.change(document.getElementById('co-shared-comment-files')!, {
+      target: { files: [file] },
+    });
+    chooseFile();
+    expect(composer.dismissIsGuarded()).toBe(true);
+    await composer.open();
+    fireEvent.change(audienceControl(composer), { target: { value: 'shared_it' } });
+    pasteText(composer.editor(), 'Ordinary shared note');
+    composer.writeComment.mockResolvedValueOnce(false);
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
+    expect(composer.editor()).toHaveTextContent('Ordinary shared note');
+    composer.writeComment.mockImplementation(async (_content, internal, _resolution, _close, _schedule, _recipients, audience) => {
+      expect(internal).toBe(true);
+      expect(audience).toBe('shared_it');
+      expect(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
+      staging.clear();
+      return true;
+    });
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(2);
+    expect(staging.getSnapshot()).toHaveLength(0);
+    await composer.open();
+    chooseFile();
+    await act(async () => {
+      fireEvent.click(composer.control(layout === 'entry' ? 'cancel-comment-btn' : 'composer-cancel'));
+    });
+    expect(staging.getSnapshot()).toHaveLength(0);
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+
+  it.each(submitShortcuts.flatMap((shortcut) => [false, true].map((editFirst) => ({ shortcut, editFirst }))))(
+    'keeps saved Edit separate for $shortcut (Edit first: $editFirst)', async ({ shortcut, editFirst }) => {
+      const composer = setup(layout, replyRoot, true, { platform: shortcut.metaKey ? 'mac' : 'other' });
+      const openEdit = async () => {
+        const edit = document.getElementById('edit-comment-reply-root-button');
+        await waitFor(() => expect(document.getElementById('edit-comment-reply-root-button')).toBeInTheDocument());
+        fireEvent.click(edit ?? document.getElementById('edit-comment-reply-root-button')!);
+        const save = document.getElementById('reply-root-save-btn')!;
+        return within(save.parentElement!.parentElement!).getByRole('textbox');
+      };
+      let edit = editFirst ? await openEdit() : null;
+      await composer.prefill(paragraph('Top-level draft'), false, false);
+      edit ??= await openEdit();
+      const main = within(composer.control('composer-top')).getByRole('textbox');
+      act(() => { edit!.focus(); });
+      expect(edit).toHaveFocus();
+      pasteText(edit, 'Saved edit draft');
+      await act(async () => { fireEvent.keyDown(edit!, shortcut); });
+      expect.soft(composer.writeComment).not.toHaveBeenCalled();
+      expect.soft(main).toBeInTheDocument();
+      expect.soft(main).toHaveTextContent('Top-level draft');
+      expect.soft(edit).toHaveTextContent('Saved edit draft');
+      await act(async () => { fireEvent.click(document.getElementById('reply-root-save-btn')!); });
+      expect(composer.updateComment).toHaveBeenCalledExactlyOnceWith('reply-root', expect.objectContaining({
+        note: expect.stringContaining('Saved edit draft'),
+      }));
+      if (composer.send()) await act(async () => { fireEvent.click(composer.send()); });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Top-level draft'), false, false, false, null, undefined, 'requester', undefined, undefined,
+      );
+      expect(composer.writeComment.mock.calls[0][0]).not.toContain('Saved edit draft');
+    },
+  );
+
+  it.each(['success', 'failure', 'cancel'] as const)('retains or clears a blocked resolution on %s', async (outcome) => {
+    const composer = setup(layout, undefined, true);
+    composer.checkTicketClosure.mockResolvedValue({ wouldClose: true, allowed: false, failures: [], canOverride: true });
+    if (outcome === 'failure') composer.overrideResolution.mockRejectedValueOnce(new Error('Override failed'));
+    await composer.prefill(paragraph('Blocked resolution'));
+    fireEvent.change(composer.control(layout === 'entry' ? 'status-after-posting-select' : 'composer-status-after-posting-select'),
+      { target: { value: 'status-closed' } });
+    await act(async () => { fireEvent.click(composer.send()); });
+    const override = await screen.findByRole('button', { name: 'Close anyway' });
+    expect(composer.writeComment).not.toHaveBeenCalled();
+    expect(composer.editor()).toHaveTextContent('Blocked resolution');
+    await act(async () => { fireEvent.click(outcome === 'cancel' ? document.getElementById('ticket-details-close-blocked-cancel')! : override); });
+    if (outcome !== 'success') {
+      expect(composerHandleRef.current!.hasContent()).toBe(true);
+      expect(composer.editor()).toHaveTextContent('Blocked resolution');
+      expect(composer.dismissIsGuarded()).toBe(true);
+      return;
+    }
+    expect(composer.overrideResolution).toHaveBeenCalledExactlyOnceWith(
+      'ticket-1', expect.stringContaining('Blocked resolution'), false, true, true,
+      expect.anything(), null, undefined, 'requester', expect.objectContaining({ overrideCloseRules: true }),
+    );
+    expect.soft(composer.editor()?.textContent?.trim() ?? '').toBe('');
+    expect.soft(composerHandleRef.current!.hasContent()).toBe(false);
+    expect.soft(composer.dismissIsGuarded()).toBe(false);
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).not.toHaveBeenCalled();
+    await composer.prefill(paragraph('Fresh draft'), false, false);
+    expect(composer.editor()).toHaveTextContent('Fresh draft');
+  });
+
+  it.each(['publish', 'discard'] as const)('moves the whole draft to the other layout and never revives it after %s', async (action) => {
+    const staging = createAttachmentStaging(() => 'layout-file');
+    const composer = setup(layout, undefined, true, { staging });
+    const next = layout === 'entry' ? 'grid' : 'entry';
+    await composer.prefill(paragraph('Switching layouts'));
+    fireEvent.change(audienceControl(composer), { target: { value: 'organization_private' } });
+    if (action === 'discard') {
+      await act(async () => {
+        fireEvent.change(composer.control(layout === 'entry' ? 'editor-attachment-input' : 'composer-editor-attachment-input'), {
+          target: { files: [new File(['uploaded'], 'upload.txt', { type: 'text/plain' })] },
+        });
+      });
+    }
+    act(() => { staging.add([new File(['private'], 'layout.txt')]); });
+    await composer.switchTo(next);
+    await waitFor(() => expect(composer.editor()).toHaveTextContent('Switching layouts'));
+    expect(composer.control(next === 'entry' ? 'audience-select' : 'composer-audience')).toHaveValue('organization_private');
+    expect(composer.control(next === 'entry' ? 'resolution-toggle' : 'composer-resolution-toggle')).toBeChecked();
+    expect(composer.dismissIsGuarded()).toBe(true);
+    expect(staging.getSnapshot()).toHaveLength(1);
+    expect(composerHandleRef.current!.prefill(requester)).toEqual({ ok: false, reason: 'dirty' });
+    if (action === 'publish') {
+      composer.writeComment.mockImplementation(async () => { staging.clear(); return true; });
+      await act(async () => {
+        fireEvent.click(composer.control(next === 'entry' ? 'add-comment-btn' : 'composer-send'));
+      });
+      expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Switching layouts'), true, true, false, null, undefined, 'organization_private', undefined, undefined,
+      );
+    } else {
+      await act(async () => {
+        fireEvent.click(composer.control(next === 'entry' ? 'cancel-comment-btn' : 'composer-cancel'));
+      });
+      expect(composer.writeComment).not.toHaveBeenCalled();
+      expect(composer.discardAttachments).toHaveBeenCalledExactlyOnceWith({
+        ticketId: 'ticket-1', documentIds: ['attachment-document'],
+      });
+    }
+    expect(staging.getSnapshot()).toHaveLength(0);
+    await composer.switchTo(layout);
+    await composer.open();
+    expect(composer.editor()).not.toHaveTextContent('Switching layouts');
+    expect(composer.dismissIsGuarded()).toBe(false);
+  });
+
+  it.each(['nested', 'table'] as const)('accepts the %s write through the shared document validator', async (kind) => {
+    const composer = setup(layout);
+    const blocks: PartialBlock[] = kind === 'nested'
+      ? [{ type: 'paragraph', content: [], children: paragraph('Nested shared note') }]
+      : [{ type: 'table', content: { type: 'tableContent', rows: [{ cells: ['Shared table cell'] }] } }];
+    await composer.prefill(blocks, false, false);
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    const document = JSON.parse(composer.writeComment.mock.calls[0][0]);
+    expect(snapshotConversationContent({ document }).document).toEqual([
+      expect.objectContaining({ type: kind === 'nested' ? 'paragraph' : 'table' }),
+    ]);
+    expect(() => snapshotConversationContent({ document: [{ ...document[0], unsupported: true }] })).toThrow();
+  });
+
+  it.each(['success', 'failure', 'slash'] as const)('guards deferred canned insertion on %s', async (outcome) => {
+    cannedEnabled.current = true;
+    const merge = defer<CannedResponseMergeContext>();
+    const context = { ...emptyMergeContext(), ticket: { number: 'T-001', title: 'Private ticket' } };
+    loadMergeContext.mockReturnValueOnce(merge.promise).mockResolvedValue(context);
+    const composer = setup(layout, undefined, true);
+    await composer.open();
+    act(() => {
+      expect(composerHandleRef.current!.prefill({
+        audience: 'organization_private', visibility: 'internal', content: paragraph('Private draft'),
+      })).toEqual({ ok: true });
+    });
+    const pick = async () => {
+      if (!screen.queryByRole('option', { name: /Private canned response/ })) {
+        fireEvent.click(screen.getByRole('button', { name: /Insert a canned response/ }));
+      }
+      fireEvent.click(await screen.findByRole('option', { name: /Private canned response/ }));
+    };
+    if (outcome === 'slash') {
+      const geometry = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect());
+      onTestFinished(() => { geometry.mockRestore(); });
+      const editor = getEditor()!;
+      act(() => {
+        editor.focus();
+        editor.setTextCursorPosition(editor.document[0], 'end');
+        editor.getExtension(SuggestionMenu)!.openSuggestionMenu('/');
+        editor._tiptapEditor.commands.insertContent('Private canned');
+      });
+      fireEvent.click(await screen.findByText('Private canned response'));
+    } else {
+      await pick();
+    }
+    expect(loadMergeContext).toHaveBeenCalledTimes(1);
+    const handle = composerHandleRef.current!;
+    act(() => { expect.soft(handle.prefill(requester, { replace: true })).toEqual({ ok: false, reason: 'inserting-snippet' }); });
+    await act(async () => {
+      if (outcome !== 'failure') merge.resolve(context);
+      else merge.reject(new Error('Merge context unavailable'));
+    });
+    if (outcome === 'failure') await pick();
+    await waitFor(() => expect(composer.editor()).toHaveTextContent('Private response for Private ticket'));
+    act(() => { expect(handle.prefill(requester, { replace: true })).toEqual({ ok: true }); });
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('Requester replacement'), false, false, false, null, undefined, 'requester', undefined, undefined,
+    );
+    expect(composer.writeComment.mock.calls[0][0]).not.toContain('Private response for Private ticket');
   });
 });

@@ -12,6 +12,7 @@ interface UseTicketRichTextUploadSessionOptions {
   componentLabel: string;
   commentAttachments?: boolean;
   ticketId?: string | null;
+  sessionKey?: number;
   userId?: string | null;
   trackDraftUploads: boolean;
   onDocumentsChanged?: () => Promise<void> | void;
@@ -40,6 +41,7 @@ export function useTicketRichTextUploadSession(options: UseTicketRichTextUploadS
     componentLabel: options.componentLabel,
     commentAttachments: options.commentAttachments,
     scope,
+    sessionKey: options.sessionKey,
     userId: options.userId,
     trackDraftUploads: options.trackDraftUploads,
     uploadsRestricted: Boolean(options.commentAttachments && (

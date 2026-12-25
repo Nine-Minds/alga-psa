@@ -27,6 +27,7 @@ interface UseRichTextUploadSessionOptions {
   /** Session-owned images must drain late uploads and retain failed cleanup entries. */
   strictDraftLifecycle?: boolean;
   scope?: RichTextUploadScope | null;
+  sessionKey?: number;
   userId?: string | null;
   trackDraftUploads: boolean;
   uploadsRestricted?: boolean;
@@ -51,6 +52,7 @@ export function useRichTextUploadSession({
   commentAttachments = false,
   strictDraftLifecycle = false,
   scope,
+  sessionKey,
   userId,
   trackDraftUploads,
   uploadsRestricted = false,
@@ -72,7 +74,7 @@ export function useRichTextUploadSession({
     pending: new Set<Promise<string>>(),
     cancelling: false,
     sequence: 0,
-  }), [scope?.entityType, scope?.entityId]);
+  }), [scope?.entityType, scope?.entityId, sessionKey]);
   const [, refreshSession] = useReducer((n: number) => n + 1, 0);
   const draftClipboardImages = session.uploads;
   const pendingUploads = session.pending.size;

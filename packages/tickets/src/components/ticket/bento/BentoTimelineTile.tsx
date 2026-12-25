@@ -21,9 +21,9 @@ import RichTextEditorSkeleton from '@alga-psa/ui/components/skeletons/RichTextEd
 import { buildCommentThreadGroups, HybridThreadNode, type CommentThreadGroup } from '@alga-psa/ui/components';
 import InlineReplyComposer from '@alga-psa/ui/components/InlineReplyComposer';
 import { COMPOSER_MAX_HEIGHT } from '@alga-psa/ui/components/composerSizing';
-import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type TicketComposerHandle } from '../composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, NO_STATUS_CHANGE, type TicketCommentDraft, type TicketComposerHandle } from '../composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from '../composer/ComposerAudienceOrVisibility';
-import { useComposerDirtyGuard } from '@alga-psa/ui/editor/useComposerDirtyGuard';
+import { useRegisterComposerDirty } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { ClampedContent } from '@alga-psa/ui/components/ClampedContent';
 import StickyComposerDock from '@alga-psa/ui/components/StickyComposerDock';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
@@ -101,11 +101,12 @@ interface BentoTimelineTileProps {
   initialOrder?: 'asc' | 'desc';
   // Composer plumbing — same pipeline TicketConversation uses.
   editorKey: number;
+  commentDraft?: TicketCommentDraft;
   defaultReplyInternal?: boolean;
   isSubmitting?: boolean;
   /** The draft read by this render's submit handler. */
   committedCommentContent?: PartialBlock[];
-  onNewCommentContentChange: (content: PartialBlock[]) => void;
+  onNewCommentContentChange?: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
@@ -430,6 +431,7 @@ export function BentoTimelineTile({
   refreshKey = 0,
   initialOrder = 'asc',
   editorKey,
+  commentDraft,
   defaultReplyInternal = false,
   isSubmitting,
   committedCommentContent,
@@ -519,6 +521,9 @@ export function BentoTimelineTile({
     audienceSelectable: configuredAudiences != null,
     allowEmailRecipients,
     seedVisibility: seedComposerVisibility,
+    draft: commentDraft,
+    editorKey,
+    stagedAttachments: dataSource.screen.stagedCommentAttachments,
     initialInternal: defaultReplyInternal,
   });
   const {
@@ -537,28 +542,22 @@ export function BentoTimelineTile({
   const setComposerVisibility = (next: 'client' | 'internal') => setComposerInternal(next === 'internal');
   const isClientComposer = composerVisibility === 'client';
   const scheduleIsValid = !isClientComposer || composerState.scheduleInstantValid;
-  const [hasDraft, setHasDraft] = useState(false);
+  const hasDraft = composerState.draft.snapshot.hasEditorChanges;
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
   const composerRef = useRef<HTMLDivElement>(null);
   // Composer is collapsed until asked for. Both slots are sticky, so a
   // half-typed draft follows the reader down a long timeline either way.
-  // Whether the open composer holds text a reader would be upset to lose. Unlike
-  // hasDraft (which only gates Send and never resets on clearing), this tracks the
-  // editor's current content. It lives here, not in a slot, so it covers both the
-  // top slot and the bottom dock, which render the same composer.
-  const { trackContent: trackComposeContent, clear: clearComposeContent, hasContent: composeHasContent } = useComposerDirtyGuard(showComposer, `${id}-compose`);
-  const handleComposeContentChange = useCallback((content: PartialBlock[], hasPrefilledContent?: boolean) => {
-    onNewCommentContentChange(content);
-    setHasDraft(hasPrefilledContent ?? true);
-    trackComposeContent(content, hasPrefilledContent);
-  }, [onNewCommentContentChange, trackComposeContent]);
+  const { snapshot: draftSnapshot, stagedFiles } = composerState.draft;
+  const composeHasContent = draftSnapshot.hasContent || stagedFiles.length > 0;
+  useRegisterComposerDirty(showComposer || stagedFiles.length > 0, composeHasContent, `${id}-compose`);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
   const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
     composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef,
-    onContentChange: handleComposeContentChange,
+    onContentChange: (content) => onNewCommentContentChange?.(content),
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
+
   // Proxy for "the tile header is still on screen" — the header itself lives
   // inside BentoTile, so the filter row directly beneath it is the sentinel.
   const headerAnchorRef = useRef<HTMLDivElement>(null);
@@ -576,19 +575,17 @@ export function BentoTimelineTile({
   }, []);
 
   const { deleteDocument } = useDocumentsCrossFeature();
-  const composeUploadSession = useTicketRichTextUploadSession({
+  const localUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile-compose',
-    ticketId,
+    ticketId: commentDraft?.uploads ? undefined : ticketId,
     userId: currentUser?.id,
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
     runDiscard: composerState.runDiscard,
     onDiscard: () => composerState.completeDiscard(() => {
-      onNewCommentContentChange(DEFAULT_BLOCK);
+      onNewCommentContentChange?.(DEFAULT_BLOCK);
       composerState.clearPrefill();
-      setHasDraft(false);
-      clearComposeContent();
       setShowComposer(false);
       composerState.resetPlacement();
       setIsScheduleToggle(false);
@@ -603,6 +600,7 @@ export function BentoTimelineTile({
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
     deleteDocumentFn: deleteDocument,
   });
+  const composeUploadSession = commentDraft?.uploads ?? localUploadSession;
   const editUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile',
@@ -834,8 +832,6 @@ export function BentoTimelineTile({
         if (success) complete(() => {
           composerState.resetAfterSubmit();
           resetTimeLog();
-          setHasDraft(false);
-          clearComposeContent();
           setShowComposer(false);
           composeUploadSession.resetDraftTracking();
         });
@@ -847,11 +843,9 @@ export function BentoTimelineTile({
     });
   };
 
-  // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
-    clearComposeContent();
     resetTimeLog();
-  }, [editorKey, clearComposeContent, resetTimeLog]);
+  }, [editorKey, resetTimeLog]);
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -867,7 +861,7 @@ export function BentoTimelineTile({
     });
   });
   useDialogSubmitShortcut((event) => {
-    if (!composerState.canSubmitByShortcut(event)) return false;
+    if (!composerState.canSubmitByShortcut(event, composerRef.current)) return false;
     void handleSend();
   }, {
     active: hasDraft && composerState.canSubmitInCurrentSurface(),
@@ -965,16 +959,17 @@ export function BentoTimelineTile({
       <TextEditor
             allowFileAttachments
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
-        key={editorKey}
+        key={`${editorKey}-${draftSnapshot.generation}`}
         roomName={`ticket-${ticketId}`}
-        initialContent={composerState.prefilledInitialContent ?? DEFAULT_BLOCK}
-        preserveInitialBlocks={composerState.prefilledInitialContent !== undefined}
+        initialContent={draftSnapshot.blocks ?? DEFAULT_BLOCK}
+        preserveInitialBlocks={draftSnapshot.prefill !== null}
         preserveNestedContent={composerState.preservePrefilledDescendants}
         editorRef={composeEditorRef}
         onContentChange={onEditorContentChange}
         searchMentions={searchUsersForMentions}
         uploadFile={composeUploadSession.uploadFile}
         beginUploadOperation={composerState.beginUploadOperation}
+        beginSnippetOperation={composerState.beginSnippetOperation}
         snippets={cannedResponseSnippets}
         maxHeight={COMPOSER_MAX_HEIGHT}
         footerActions={allowEmailRecipients ? (

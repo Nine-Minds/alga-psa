@@ -69,7 +69,7 @@ export default function CoManagedSharedTicket({ summary, backHref }: { summary: 
     () => createCoManagedSharedTicketDataSource(summary, backHref, {
       conversation: state === 'ready' ? session : undefined,
       commentsChanged: commentsChanged.subscribe,
-      composerCancelled: staging.clear,
+      stagedCommentAttachments: staging,
       // Time hunk (L6a2): only a workspace that serves co-managed gets the time work item and the effort split.
       time: timeEnabled ? { config: timeConfig, slots: { timeSummary: ({ timeEntriesRefreshKey }) =>
         <SharedTimeSummary resource={summary.resource} ticket={ticketForInvoice} refreshKey={timeEntriesRefreshKey} /> } } : undefined,

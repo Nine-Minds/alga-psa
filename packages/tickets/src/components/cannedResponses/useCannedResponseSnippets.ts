@@ -58,7 +58,7 @@ export function useCannedResponseSnippets(ticketId: string | undefined, enabled:
         const value = getCannedResponseMergeContext(ticketId).then((result) => unwrapResult(result) as CannedResponseMergeContext);
         // A failed load must not be cached, or every later insert would fail too.
         value.catch(() => {
-          context.current = null;
+          if (context.current?.value === value) context.current = null;
         });
         context.current = { ticketId, value };
       }

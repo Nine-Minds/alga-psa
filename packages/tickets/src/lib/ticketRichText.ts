@@ -604,20 +604,32 @@ export function serializeTicketRichTextContent(content: PartialBlock[]): string 
   return JSON.stringify(content);
 }
 
-type PrefilledRichComment = [PartialBlock & { ticketComposerPrefill: true }, ...PartialBlock[]];
+const PREFILLED_RICH_BLOCK_PREFIX = 'ticket-prefill-';
 
-export function isPrefilledRichComment(blocks: unknown): blocks is PrefilledRichComment {
-  return Array.isArray(blocks) && blocks[0]?.ticketComposerPrefill === true;
+type RichCommentBlock = PartialBlock & { ticketComposerPrefill?: true };
+
+export function isPrefilledRichComment(blocks: unknown): boolean {
+  if (!Array.isArray(blocks) || !blocks[0]) return false;
+  const first = blocks[0] as RichCommentBlock;
+  return first.ticketComposerPrefill === true ||
+    (typeof first.id === 'string' && first.id.startsWith(PREFILLED_RICH_BLOCK_PREFIX));
 }
 
-// Keep the note a BlockNote array for existing readers. Composer prefills that
-// need rich-content handling carry the opt-in on the first block.
+// The first block uses a reserved BlockNote ID so parsed notes can retain
+// their rich-content behavior without adding fields to the document schema.
 export function markPrefilledRichComment(blocks: PartialBlock[]): PartialBlock[] {
-  if (isPrefilledRichComment(blocks)) return blocks;
   const [first, ...rest] = blocks;
   if (!first) return blocks;
-  const marked = { ...first, ticketComposerPrefill: true } satisfies PrefilledRichComment[0];
-  return [marked, ...rest];
+  const { ticketComposerPrefill: _legacyMarker, ...block } = first as RichCommentBlock;
+  if (block.id?.startsWith(PREFILLED_RICH_BLOCK_PREFIX)) return [block, ...rest];
+  const id = PREFILLED_RICH_BLOCK_PREFIX + (block.id ?? '');
+  return [{ ...block, id: id.length <= 128 ? id : PREFILLED_RICH_BLOCK_PREFIX }, ...rest];
+}
+
+export function restorePrefilledBlockIds(blocks: PartialBlock[]): PartialBlock[] {
+  const [first, ...rest] = blocks;
+  if (!first?.id?.startsWith(PREFILLED_RICH_BLOCK_PREFIX)) return blocks;
+  return [{ ...first, id: first.id.slice(PREFILLED_RICH_BLOCK_PREFIX.length) || undefined }, ...rest];
 }
 
 const NON_TEXT_BLOCK_TYPES = new Set(['image', 'video', 'audio', 'file']);

@@ -152,9 +152,10 @@ export interface TicketBentoLayoutProps {
   timelineRefreshKey: number | string;
   timelineInitialOrder: 'asc' | 'desc';
   editorKey: number;
+  commentDraft?: import('../composer/useTicketCommentComposer').TicketCommentDraft;
   isSubmitting?: boolean;
   committedCommentContent?: PartialBlock[];
-  onNewCommentContentChange: (content: PartialBlock[]) => void;
+  onNewCommentContentChange?: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
@@ -1188,6 +1189,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             refreshKey={props.timelineRefreshKey}
             initialOrder={props.timelineInitialOrder}
             editorKey={props.editorKey}
+            commentDraft={props.commentDraft}
             defaultReplyInternal={props.defaultReplyInternal}
             isSubmitting={props.isSubmitting}
             committedCommentContent={props.committedCommentContent}

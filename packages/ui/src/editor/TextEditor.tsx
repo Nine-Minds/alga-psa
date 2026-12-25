@@ -94,6 +94,8 @@ interface TextEditorProps {
   uploadFile?: (file: File, blockId?: string) => Promise<string | Record<string, any>>;
   /** Optionally track an upload until its editor transaction can no longer affect this draft. */
   beginUploadOperation?: () => () => void;
+  /** Owns an asynchronous snippet selection through insertion and completion. */
+  beginSnippetOperation?: () => { isCurrent: () => boolean; finish: () => void };
   autoFocus?: boolean;
   allowFileAttachments?: boolean;
   /** Extra controls rendered in the footer row next to "Attach files". */
@@ -251,6 +253,7 @@ export default function TextEditor({
   placeholder,
   uploadFile,
   beginUploadOperation,
+  beginSnippetOperation,
   autoFocus = false,
   allowFileAttachments = false,
   footerActions,
@@ -528,12 +531,18 @@ export default function TextEditor({
 
   const insertSnippet = async (snippet: EditorSnippet) => {
     if (!snippets) return;
-    const blocks = await snippets.resolve(snippet);
-    insertSnippetBlocks(editor, blocks);
+    const operation = beginSnippetOperation?.();
     try {
-      await snippets.onInserted?.(snippet);
-    } catch {
-      // Recording a use is best-effort; the text is already in the editor.
+      const blocks = await snippets.resolve(snippet);
+      if (operation && (!operation.isCurrent() || !editor.isEditable || (editorRef && editorRef.current !== editor))) return;
+      insertSnippetBlocks(editor, blocks);
+      try {
+        await snippets.onInserted?.(snippet);
+      } catch {
+        // Recording a use is best-effort; the text is already in the editor.
+      }
+    } finally {
+      operation?.finish();
     }
   };
 
@@ -585,7 +594,7 @@ export default function TextEditor({
     
     // Cleanup editorRef when component unmounts
     return () => {
-      if (editorRef) {
+      if (editorRef?.current === editor) {
         editorRef.current = null;
       }
     };
@@ -629,7 +638,7 @@ export default function TextEditor({
       if (DEBUG) {
         console.log('TextEditor: Editor content changed:', editor.document);
       }
-      if (onContentChange) {
+      if (onContentChange && (!editorRef || editorRef.current === editor)) {
         // Strip empty trailing heading/list/etc. blocks so their placeholder
         // text ("Heading", "List item", ...) doesn't ghost into saved content.
         // Normalize any text items carrying raw "\n" (multi-line paste,
@@ -641,7 +650,7 @@ export default function TextEditor({
 
     const cleanup = editor.onChange(handleChange);
     return cleanup;
-  }, [editor, onContentChange, preserveNestedContent]);
+  }, [editor, editorRef, onContentChange, preserveNestedContent]);
 
   const snippetButton = snippets ? (
     <Button

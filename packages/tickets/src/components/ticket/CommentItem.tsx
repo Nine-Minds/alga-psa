@@ -37,7 +37,7 @@ import { normalizeEmailAddress } from '@shared/lib/email/addressUtils';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipientsCore';
 import { mailboxOwnerReplyRecipients } from '@shared/lib/tickets/mailboxOwnerReply';
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
-import { extractTicketRichTextPlainText, isPrefilledRichComment, markPrefilledRichComment } from '../../lib/ticketRichText';
+import { extractTicketRichTextPlainText, isPrefilledRichComment, markPrefilledRichComment, restorePrefilledBlockIds } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
 import { isTicketOpenerComment, getTicketOpenerAttachmentCount } from '../../lib/ticketOpenerComment';
 import { OpenerCommentRow } from './OpenerCommentRow';
@@ -139,7 +139,7 @@ function parseCommentNoteContent(
   commentId: string | null | undefined,
   context: 'initial' | 'edit' | 'display'
 ): PartialBlock[] {
-  return parseTicketRichTextContent(noteContent, {
+  const content = parseTicketRichTextContent(noteContent, {
     onParseError: (error) => {
       console.error(`[CommentItem] Failed to parse comment note for ${context}:`, {
         comment_id: commentId,
@@ -149,6 +149,7 @@ function parseCommentNoteContent(
       });
     },
   });
+  return context === 'display' ? content : restorePrefilledBlockIds(content);
 }
 
 async function writeCommentToClipboard(html: string, text: string): Promise<void> {
@@ -450,7 +451,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     if (!currentComment || !isEditing || !canEdit) return null;
 
     return (
-      <div className="min-w-0 max-w-full">
+      <div className="min-w-0 max-w-full" data-ticket-comment-edit>
         {/* Toggle switches above the editor - same pattern as TicketConversation */}
         <div className="flex items-center space-x-4 mt-2 mb-4">
           {!hideInternalTab && (

@@ -40,6 +40,8 @@ import { TicketExternalLinksSection } from "./TicketExternalLinksSection";
 import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
+import { useTicketRichTextUploadSession } from './useTicketRichTextUploadSession';
+import { DEFAULT_BLOCK, useTicketCommentDraft } from './composer/useTicketCommentComposer';
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
 import { TicketActivityTimeline } from "./TicketActivityTimeline";
 import { useInboundEmailViewPreference } from "../../hooks/useInboundEmailViewPreference";
@@ -151,7 +153,7 @@ interface PendingResolutionClose {
     emailRecipients?: CommentEmailRecipientsPayload;
     audienceId?: NativeComposerAudience | null;
     /** Typed in the conversation composer, whose draft is cleared once the write lands. */
-    fromComposer?: boolean;
+    composerContent?: PartialBlock[];
     /** Time to log with the resolution; an override re-submit still carries it. */
     timeEntry?: TicketCommentTimeEntryInput;
 }
@@ -433,6 +435,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const { formatDate, locale, dateFormat } = useFormatters();
     const ticketLive = useTicketLiveContext();
     const dataSource = useTicketDataSource();
+    const commentDraft = useTicketCommentDraft(dataSource.screen.stagedCommentAttachments);
     const { capabilities } = dataSource;
     const {
         getTicketById, updateTicket, deleteTicket, preCheckDeletion, updateTicketWithCache,
@@ -716,7 +719,19 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     );
 
     const submitCloseOverride = async () => {
+        if (!closeBlockedDialog.statusId || !ticket.ticket_id || dataSource.screen.readOnly) return;
+        const pendingResolution = closeBlockedDialog.resolution;
+        if (pendingResolution?.composerContent) {
+            if (pendingResolution.composerContent !== commentDraft.read().writeContent || composerUploads.hasPendingWork()) return;
+            await commentDraft.runDraftOperation('submitting', (complete) => performCloseOverride(complete));
+        } else {
+            await performCloseOverride();
+        }
+    };
+
+    const performCloseOverride = async (complete?: (cleanup: () => void) => void) => {
         if (!closeBlockedDialog.statusId || !ticket.ticket_id) return;
+        const pendingResolution = closeBlockedDialog.resolution;
         setIsSubmittingCloseOverride(true);
         try {
             // Close rules were already overridden, so only the propagation
@@ -726,7 +741,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return;
             }
             setIsSubmittingBundlePropagation(true);
-            const pendingResolution = closeBlockedDialog.resolution;
             if (pendingResolution) {
                 // The resolution the operator typed for this close, written with it in one
                 // transaction so the close email still carries that comment's files.
@@ -751,8 +765,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
                 // The composer still holds the text this write just published; clear it so the
                 // same resolution cannot be posted a second time.
-                if (pendingResolution.fromComposer) {
-                    resetCommentComposer();
+                if (pendingResolution.composerContent) {
+                    complete?.(() => {
+                        composerUploads.resetDraftTracking();
+                        if (commentDraft.read().prefill) commentDraft.reset(true);
+                        else resetCommentComposer();
+                    });
                 }
             } else {
                 const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
@@ -1047,7 +1065,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         };
     }, []);
 
-    const handleLayoutModeChange = useCallback((next: TicketDetailLayout) => {
+    const handleLayoutModeChange = (next: TicketDetailLayout) => {
+        if (commentDraft.read().prefill && commentDraft.getPrefillOperation() === 'uploading') return;
         layoutChosenRef.current = true;
         setLayoutMode(next);
         void setTicketLayoutPreference({ layout: next })
@@ -1057,9 +1076,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
             })
             .catch(() => undefined);
-    }, []);
+    };
 
     const useGridLayout = layoutMode === 'grid' && !isInDrawer;
+    const [draftUsesGrid, setDraftUsesGrid] = useState(useGridLayout);
+    const [commentUploadSessionKey, setCommentUploadSessionKey] = useState(0);
+    if (draftUsesGrid !== useGridLayout) {
+        // The next surface mounts from the same draft and rejects callbacks from the old editor.
+        const current = commentDraft.read();
+        if (current.prefill || commentDraft.stagedFiles.length > 0 || commentDraft.pendingOperation.current) {
+            commentDraft.update({ generation: current.generation + 1 });
+        } else {
+            commentDraft.reset();
+            setCommentUploadSessionKey(commentUploadSessionKey + 1);
+        }
+        setDraftUsesGrid(useGridLayout);
+    }
 
     // Show title in sticky header only when the card title scrolls out of view.
     // Entry and grid render different title nodes, so re-attach on layout flips.
@@ -1621,19 +1653,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         });
     }, [additionalAgents, availableAgents]);
 
-    const [newCommentContent, setNewCommentContent] = useState<PartialBlock[]>([{
-        type: "paragraph",
-        props: {
-            textAlignment: "left",
-            backgroundColor: "default",
-            textColor: "default"
-        },
-        content: [{
-            type: "text",
-            text: "",
-            styles: {}
-        }]
-    }]);
     const [activeTab, setActiveTab] = useState('all-comments');
     const [isEditing, setIsEditing] = useState(false);
     const [currentComment, setCurrentComment] = useState<IComment | null>(null);
@@ -2237,29 +2256,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     }, [ticket.ticket_id, onSaved]);
 
-    const [editorKey, setEditorKey] = useState(0);
-    /**
-     * Clears the composer draft and remounts its editor: resetting state alone does not, since the
-     * uncontrolled editor only reads `initialContent` on mount. Called once a published comment is
-     * durable, from the composer itself and from the blocked-close override that publishes the
-     * resolution still sitting in it.
-     */
-    const resetCommentComposer = useCallback(() => {
-        setNewCommentContent([{
-            type: "paragraph",
-            props: {
-                textAlignment: "left",
-                backgroundColor: "default",
-                textColor: "default"
-            },
-            content: [{
-                type: "text",
-                text: "",
-                styles: {}
-            }]
-        }]);
-        setEditorKey((k) => k + 1);
-    }, []);
+    const resetCommentComposer = commentDraft.clearContent;
+    const composerGeneration = commentDraft.snapshot.generation;
+    const syncComposerContent = (writeContent: PartialBlock[]) => {
+        const current = commentDraft.read();
+        if (current.generation === composerGeneration && current.writeContent !== writeContent) {
+            commentDraft.trackEditorChange(writeContent, writeContent, composerGeneration);
+        }
+    };
     const refreshTicketDocuments = useCallback(async () => {
         // A data source without documents has no native document rows for this
         // ticket id; the workspace-level document provider must not be asked.
@@ -2279,6 +2283,29 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             console.error('Failed to refresh ticket documents:', error);
         }
     }, [ticket.ticket_id, dataSource.capabilities.documents]);
+
+    const composerUploads = useTicketRichTextUploadSession({
+        commentAttachments: true,
+        componentLabel: 'TicketDetails-compose',
+        ticketId: ticket.ticket_id,
+        sessionKey: commentUploadSessionKey,
+        userId,
+        trackDraftUploads: true,
+        onDocumentsChanged: refreshTicketDocuments,
+        uploadDocumentAction: uploadTicketAttachmentAction,
+        deleteDraftClipboardImagesAction: deleteDraftTicketAttachmentImagesAction,
+        resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
+        deleteDocumentFn: deleteDocument,
+        runDiscard: (discard) => commentDraft.runDraftOperation('discarding', discard),
+        onDiscard: () => commentDraft.completeDiscard(() => {
+            commentDraft.clearContent();
+            commentDraft.update(useGridLayout
+                ? { isOpen: false, placement: 'top', isSchedule: false, scheduledPublishAt: undefined, isResolution: false }
+                : { isOpen: false });
+            dataSource.screen.onComposerCancel?.();
+        }),
+    });
+    const hostedCommentDraft = { ...commentDraft, uploads: composerUploads };
 
     const resetCommentDeleteState = useCallback(() => {
         setIsDeleteDialogOpen(false);
@@ -2308,21 +2335,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         const timeEntry = requestedTimeEntry && !schedule && canLogTimeWithComment
             ? { ...requestedTimeEntry, ...(timeDescription.trim() ? { workDescription: timeDescription.trim() } : {}) }
             : undefined;
-        // Check if content is empty
+        const newCommentContent = commentDraft.read().writeContent;
         const contentStr = JSON.stringify(newCommentContent);
-        const hasContent = contentStr !== JSON.stringify([{
-            type: "paragraph",
-            props: {
-                textAlignment: "left",
-                backgroundColor: "default",
-                textColor: "default"
-            },
-            content: [{
-                type: "text",
-                text: "",
-                styles: {}
-            }]
-        }]);
+        const hasContent = contentStr !== JSON.stringify(DEFAULT_BLOCK);
 
         if (!hasContent) {
             console.log("Cannot add empty comment");
@@ -2417,14 +2432,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                             canOverride: check.canOverride,
                             suppression: closeSuppression.suppressContactNotifications ? closeSuppression : null,
                             resolution: {
-                                content: JSON.stringify(newCommentContent),
+                                content: contentStr,
                                 suppression: closeSuppression,
                                 isInternal,
                                 emailRecipients,
                                 // Only a native source offers this picker, so the audience is one
                                 // of its own values.
                                 audienceId: (audienceId ?? null) as NativeComposerAudience | null,
-                                fromComposer: true,
+                                composerContent: newCommentContent,
                                 timeEntry,
                             },
                         });
@@ -2466,7 +2481,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 : undefined;
 
             const confirmed = await publishComment(
-                JSON.stringify(newCommentContent),
+                contentStr,
                 isInternal,
                 isResolution,
                 willCloseTicket,
@@ -4982,10 +4997,10 @@ const handleClose = () => {
                     contactMap={conversationContactMap}
                     timelineRefreshKey={`${conversations.length}-${activityLogRefreshKey}-${timeEntriesRefreshKey}`}
                     timelineInitialOrder={timelinePrefOrder}
-                    editorKey={editorKey}
+                    editorKey={commentDraft.snapshot.generation}
                     isSubmitting={isSubmitting}
-                    committedCommentContent={newCommentContent}
-                    onNewCommentContentChange={setNewCommentContent}
+                    commentDraft={hostedCommentDraft}
+                    onNewCommentContentChange={syncComposerContent}
                     onAddNewComment={handleAddNewComment}
                     statusAfterPostingOptions={statusAfterPostingOptions}
                     canLogTimeWithComment={canLogTimeWithComment}
@@ -5166,9 +5181,9 @@ const handleClose = () => {
                                     focusComment={focusComment}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
-                                    editorKey={editorKey}
-                                    committedCommentContent={newCommentContent}
-                                    onNewCommentContentChange={setNewCommentContent}
+                                    editorKey={commentDraft.snapshot.generation}
+                                    commentDraft={hostedCommentDraft}
+                                    onNewCommentContentChange={syncComposerContent}
                                     onAddNewComment={handleAddNewComment}
                                     onAddReplyComment={handleAddReplyComment}
                                     onTabChange={setActiveTab}

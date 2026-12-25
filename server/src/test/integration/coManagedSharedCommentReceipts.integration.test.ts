@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * CM L4a: shared (customer-tenant) comments. Create is idempotent by command id through
  * co_management_command_receipts; replies inherit the thread audience; a deleted root keeps
@@ -8,21 +9,47 @@
  * publication intent and receipts are real rows.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, waitFor } from '@testing-library/react';
+import type { PartialBlock } from '@blocknote/core';
+import type { IComment } from '@alga-psa/types';
+import { paragraph, setup } from '../../../../packages/tickets/src/components/ticket/__tests__/ticketDetailsComposerFixture';
+import { createSharedConversationSession } from '../../components/co-managed/sharedConversationSession';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
-const admit = async (db: Knex, actor: any, resource: any, _action: string, work: (context: any) => Promise<unknown>) => {
+async function admit(db: Knex, actor: any, resource: any, _action: string, work: (context: any) => Promise<unknown>) {
   const run = (trx: Knex.Transaction) => work({ trx, actor: { tenant: actor.tenant, userId: actor.userId }, sessionId: actor.sessionId, resource, redactedFields: [] });
   return (db as any).isTransaction ? run(db as Knex.Transaction) : db.transaction(run);
-};
+}
 vi.mock('../../../../packages/co-managed/src/sharedWork', async importOriginal => ({ ...(await importOriginal<any>()), withCoManagedSharedWork: admit }));
 vi.mock('../../../../packages/co-managed/src/customerWork', async importOriginal => ({ ...(await importOriginal<any>()), withCoManagedCustomerTicket: admit }));
 vi.mock('../../../../packages/co-managed/src/sharedWorkIdentity', async importOriginal => ({ ...(await importOriginal<any>()), assertCoManagedSessionUnexpired: async () => {} }));
 vi.mock('@alga-psa/licensing/lifecycle', async importOriginal => ({ ...(await importOriginal<any>()), assertCoManagedOperationalWrite: async () => {} }));
 vi.mock('@alga-psa/event-bus/publishers', async importOriginal => ({ ...(await importOriginal<any>()), publishStoredWorkflowEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/tickets/lib/liveUpdates', async importOriginal => ({ ...(await importOriginal<any>()), publishTicketUpdate: vi.fn() }));
+
+// Cross the same client writer and read mapper used by the shared-ticket screen.
+// Stand in for the server-action transport, keeping validation and database I/O real.
+vi.mock('../../lib/actions/coManagedTicketCommentActions', () => ({
+  createCoManagedTicketCommentAction: async (_resource: unknown, request: unknown) => ({
+    ok: true, receipt: await create(request),
+  }),
+}));
+vi.mock('../../lib/actions/coManagedPrivateTicketCommentActions', () => ({
+  saveCoManagedPrivateTicketCommentAction: vi.fn(),
+}));
+vi.mock('../../lib/actions/coManagedTicketConversationActions', () => ({
+  getCoManagedTicketConversationScreenAction: async () => {
+    const { getCoManagedTicketConversation } = await import('@alga-psa/co-managed/ticketConversation');
+    return {
+      ...await getCoManagedTicketConversation(db, actor, resource),
+      actor: { tenant, userId },
+      writeAudiences: ['requester', 'shared_it', 'organization_private'],
+    };
+  },
+}));
 
 let db: Knex, tenant: string, userId: string, actor: any, resource: any;
 
@@ -81,3 +108,46 @@ describe('shared comment receipts and tombstones', () => {
     expect(await db('comment_threads').where({ tenant, thread_id: root.threadId }).first()).toMatchObject({ collaboration_audience: 'shared_it', is_internal: true });
   });
 });
+
+describe.each(['entry', 'grid'] as const)('shared prefill round trip from %s', (layout) => {
+  it.each(['nested', 'table'] as const)('publishes and reads back a %s document', async (kind) => {
+    const session = createSharedConversationSession(resource, { t: (_key, fallback) => fallback });
+    await session.load();
+    const composer = setup(layout);
+    const text = `Shared ${layout} ${kind}`;
+    const document: PartialBlock[] = kind === 'nested'
+      ? [{ type: 'paragraph', content: [], children: paragraph(text) }]
+      : [{ type: 'table', content: { type: 'tableContent', rows: [{ cells: [text] }] } }];
+    const persisted: IComment[] = [];
+    composer.writeComment.mockImplementation(async (content, _internal, _resolution, _closes, _schedule, _recipients, audience) => {
+      persisted.push(await session.write({ content, audience: audience! }));
+      return true;
+    });
+
+    await composer.prefill(document, false, false);
+    await act(async () => { fireEvent.click(composer.send()); });
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(persisted).toHaveLength(1));
+    await waitFor(() => expect(composer.editor()).toBeNull());
+    const [saved] = persisted;
+    expect(saved).toMatchObject({
+      tenant, ticket_id: resource.id, audience: 'requester', is_internal: false, user_id: userId,
+    });
+    const payload = JSON.parse(composer.writeComment.mock.calls[0][0]);
+    expect(JSON.parse(saved.note!)).toMatchObject(payload);
+    await expect(create({ operationId: uuidv4(), audience: 'requester', document: [
+      { ...payload[0], unsupported: true },
+    ] })).rejects.toMatchObject({ code: 'INVALID_COMMENT_CREATE' });
+
+    composer.unmount();
+    setup(layout, saved);
+    await waitFor(() => {
+      const body = documentForComment(saved.comment_id!);
+      expect(kind === 'table' ? body?.querySelector('td') : body).toHaveTextContent(text);
+    });
+  });
+});
+
+function documentForComment(commentId: string) {
+  return document.getElementById(`${commentId}-clamp`);
+}

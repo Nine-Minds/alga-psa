@@ -8,7 +8,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { audienceIsInternal, useComposerAudiences, usePreferredComposerAudience, type ComposerAudience } from './CommentAudienceControl';
-import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type TicketComposerHandle } from './composer/useTicketCommentComposer';
+import { useTicketCommentComposer, useComposerPrefill, DEFAULT_BLOCK, NO_STATUS_CHANGE, type TicketCommentDraft, type TicketComposerHandle } from './composer/useTicketCommentComposer';
 import { ComposerAudienceOrVisibility } from './composer/ComposerAudienceOrVisibility';
 import { ArrowUpDown } from 'lucide-react';
 import { IComment, ITicket, TicketCommentTimeEntryInput } from '@alga-psa/types';
@@ -47,7 +47,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { useTicketDataSource } from './TicketDataSourceContext';
 import { hasCommentCollaborationAttribution, type CommentContactAuthor, type CommentUserAuthor } from '../../lib/commentAuthorResolution';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { useComposerDirtyGuard } from '@alga-psa/ui/editor/useComposerDirtyGuard';
+import { useRegisterComposerDirty } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { useTicketRichTextUploadSession } from './useTicketRichTextUploadSession';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import {
@@ -79,9 +79,10 @@ interface TicketConversationProps {
   isEditing: boolean;
   currentComment: IComment | null;
   editorKey: number;
+  commentDraft?: TicketCommentDraft;
   /** The draft read by this render's submit handler. */
   committedCommentContent?: PartialBlock[];
-  onNewCommentContentChange: (content: PartialBlock[]) => void;
+  onNewCommentContentChange?: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
@@ -169,6 +170,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   isEditing,
   currentComment,
   editorKey,
+  commentDraft,
   committedCommentContent,
   onNewCommentContentChange,
   onAddNewComment,
@@ -238,6 +240,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     allowEmailRecipients: showEmailRecipients,
     portalSubmit: hideInternalTab,
     seedVisibility: seedComposerVisibility,
+    draft: commentDraft,
+    editorKey,
+    stagedAttachments: dataSource.screen.stagedCommentAttachments,
   });
   const {
     isOpen: showEditor, setIsOpen: setShowEditor, placement: editorPlacement,
@@ -287,44 +292,34 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     }, 0);
   }, []);
 
-  // Whether the open composer holds typed text. Reported to the surrounding
-  // Drawer/Dialog so Escape or an overlay click asks before dropping it.
-  // Full-page ticket view: no Dialog/Drawer to guard, so the page-level registry
-  // makes prev/next ticket navigation confirm and reload/history chords blocked.
-  const { trackContent: trackComposeContent, clear: clearComposeContent, hasContent: composeHasContent } = useComposerDirtyGuard(showEditor, `${compId}-compose`);
-
-  const handleComposeContentChange = React.useCallback((content: PartialBlock[], hasPrefilledContent?: boolean) => {
-    trackComposeContent(content, hasPrefilledContent);
-    onNewCommentContentChange(content);
-  }, [onNewCommentContentChange, trackComposeContent]);
-
-  // Lets a caller put text into the composer (see `useComposerPrefill`); unset hosts are unaffected.
+  const { snapshot: draftSnapshot, stagedFiles } = composer.draft;
+  const composeHasContent = draftSnapshot.hasContent || stagedFiles.length > 0;
+  useRegisterComposerDirty(showEditor || stagedFiles.length > 0, composeHasContent, `${compId}-compose`);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
   const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
-    composer, readOnly, hasContent: composeHasContent, resolutionOnOpen,
-    editorRef: composeEditorRef, onContentChange: handleComposeContentChange,
+    composer: composer, readOnly, hasContent: composeHasContent, resolutionOnOpen, editorRef: composeEditorRef,
+    onContentChange: (content) => onNewCommentContentChange?.(content),
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
 
-  // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
-    clearComposeContent();
     resetTimeLog();
-  }, [editorKey, clearComposeContent, resetTimeLog]);
+  }, [editorKey, resetTimeLog]);
+
+  const composerRef = useRef<HTMLDivElement>(null);
 
   const discardComposeEditor = () => composer.completeDiscard(() => {
-    onNewCommentContentChange(DEFAULT_BLOCK);
-    clearComposeContent();
+    onNewCommentContentChange?.(DEFAULT_BLOCK);
     composer.clearPrefill();
     setShowEditor(false);
     // Runs only when the discard really happens (not on 'keep editing'), so a host can drop what it staged beside the composer.
     dataSource.screen.onComposerCancel?.();
   });
 
-  const composeUploadSession = useTicketRichTextUploadSession({
+  const localUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'TicketConversation',
-    ticketId: ticket.ticket_id,
+    ticketId: commentDraft?.uploads ? undefined : ticket.ticket_id,
     userId: currentUser?.id,
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
@@ -335,6 +330,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
     deleteDocumentFn: deleteDocument,
   });
+  const composeUploadSession = commentDraft?.uploads ?? localUploadSession;
 
   const existingCommentUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
@@ -398,7 +394,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly });
   useDialogSubmitShortcut((event) => {
-    if (!composer.canSubmitByShortcut(event)) return false;
+    if (!composer.canSubmitByShortcut(event, composerRef.current)) return false;
     void handleSubmitComment();
   }, {
     active: composer.editorVisible,
@@ -802,7 +798,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   // One composer, rendered into whichever sticky slot was asked for.
   const composerBlock = (
-    <div className='flex items-start min-w-0 max-w-full'>
+    <div ref={composerRef} className='flex items-start min-w-0 max-w-full'>
       <div className="mr-2">
         {/* Use UserAvatar component for current user */}
         <UserAvatar
@@ -936,16 +932,17 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           <TextEditor
             allowFileAttachments
             {...withDataAutomationId({ id: `${compId}-editor` })}
-            key={editorKey}
+            key={`${editorKey}-${draftSnapshot.generation}`}
             roomName={`ticket-${ticket.ticket_id}`}
-            initialContent={composer.prefilledInitialContent ?? DEFAULT_BLOCK}
-            preserveInitialBlocks={composer.prefilledInitialContent !== undefined}
+            initialContent={draftSnapshot.blocks ?? DEFAULT_BLOCK}
+            preserveInitialBlocks={draftSnapshot.prefill !== null}
             preserveNestedContent={composer.preservePrefilledDescendants}
             editorRef={composeEditorRef}
             onContentChange={onEditorContentChange}
             searchMentions={searchUsersForMentions}
             uploadFile={composeUploadSession.uploadFile}
             beginUploadOperation={composer.beginUploadOperation}
+            beginSnippetOperation={composer.beginSnippetOperation}
             snippets={cannedResponseSnippets}
             maxHeight={COMPOSER_MAX_HEIGHT}
             footerActions={showEmailRecipients ? (
