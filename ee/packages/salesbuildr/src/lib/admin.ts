@@ -43,7 +43,9 @@ export interface SalesbuildrRecordRow {
   externalId: string | null;
   externalName: string | null;
   matchSource: string | null;
-  candidates: Array<{ id: string; name: string; detail: string | null }>;
+  /** How a closed AlgaPSA opportunity ended; null for everything else. */
+  outcome: 'won' | 'lost' | null;
+  candidates: Array<{ id: string; name: string; detail: string | null; outcome: 'won' | 'lost' | null }>;
   /** `detail` is Salesbuildr's own reason; the code is what the screen translates. */
   error: { code: string; status: number | null; detail: string | null; at: string } | null;
   issue: string | null;
@@ -92,7 +94,9 @@ export async function listRecords(
   };
 }
 
-function toRow(link: SalesbuildrLink, label: { name: string; detail: string | null } | undefined): SalesbuildrRecordRow {
+interface RecordLabel { name: string; detail: string | null; outcome?: 'won' | 'lost' | null }
+
+function toRow(link: SalesbuildrLink, label: RecordLabel | undefined): SalesbuildrRecordRow {
   const { metadata } = link;
   return {
     linkId: link.id,
@@ -103,7 +107,8 @@ function toRow(link: SalesbuildrLink, label: { name: string; detail: string | nu
     externalId: isLinked(link) ? link.externalId : null,
     externalName: metadata.externalName ?? null,
     matchSource: metadata.matchSource ?? null,
-    candidates: (metadata.candidates ?? []).map(({ id, name, detail }) => ({ id, name, detail: detail ?? null })),
+    outcome: label?.outcome ?? null,
+    candidates: (metadata.candidates ?? []).map(({ id, name, detail, outcome }) => ({ id, name, detail: detail ?? null, outcome: outcome ?? null })),
     error: metadata.error ? { code: metadata.error.code, status: metadata.error.status ?? null, detail: metadata.error.detail ?? null, at: metadata.error.at } : null,
     issue: metadata.issue ?? null,
     stockIssue: metadata.stockIssue ?? null,
@@ -112,7 +117,7 @@ function toRow(link: SalesbuildrLink, label: { name: string; detail: string | nu
   };
 }
 
-async function recordLabels(conn: Conn, tenant: string, entity: SalesbuildrEntity, ids: string[]): Promise<Map<string, { name: string; detail: string | null }>> {
+async function recordLabels(conn: Conn, tenant: string, entity: SalesbuildrEntity, ids: string[]): Promise<Map<string, RecordLabel>> {
   if (ids.length === 0) return new Map();
   const db = tenantDb(conn, tenant);
   if (entity === 'client') {
@@ -124,9 +129,9 @@ async function recordLabels(conn: Conn, tenant: string, entity: SalesbuildrEntit
     return new Map(rows.map((row: any) => [row.service_id, { name: row.service_name, detail: row.sku ?? null }]));
   }
   if (entity === 'opportunity') {
-    const rows = await db.table('opportunities').whereIn('opportunity_id', ids).select('opportunity_id', 'title', 'client_id');
+    const rows = await db.table('opportunities').whereIn('opportunity_id', ids).select('opportunity_id', 'title', 'client_id', 'status');
     const names = await clientNames(conn, tenant, rows.map((row: any) => row.client_id));
-    return new Map(rows.map((row: any) => [row.opportunity_id, { name: row.title, detail: names.get(row.client_id) ?? null }]));
+    return new Map(rows.map((row: any) => [row.opportunity_id, { name: row.title, detail: names.get(row.client_id) ?? null, outcome: row.status === 'open' ? null : row.status }]));
   }
   const contacts = await db.table('contacts').whereIn('contact_name_id', ids).select('contact_name_id', 'full_name', 'email', 'client_id');
   const names = await clientNames(conn, tenant, contacts.map((row: any) => row.client_id));
@@ -172,8 +177,15 @@ export async function decideRecord(conn: Conn, scope: LinkScope, entity: Salesbu
   const same = target !== null && target === link.externalId;
   const moved: Pick<SalesbuildrLinkMetadata, 'releaseId'> = !same && wasPushed(link) ? { releaseId: link.externalId } : releaseId ? { releaseId } : {};
   if (target === null) {
+    // For an opportunity this also says that the offered ones are other deals, which can then be created here.
+    const separate: Pick<SalesbuildrLinkMetadata, 'separateFrom'> = entity !== 'opportunity' ? {} : {
+      separateFrom: [...new Set([...link.metadata.separateFrom ?? [], ...(link.metadata.candidates ?? []).map(({ id }) => id)])],
+    };
+    // Only an open opportunity is created in Salesbuildr, so a closed one has nothing to wait for.
+    const closed = entity === 'opportunity'
+      && Boolean(await tenantDb(conn, scope.tenant).table('opportunities').where({ opportunity_id: algaId }).whereNot('status', 'open').first('opportunity_id'));
     await updateLink(conn, scope, link.id, {
-      externalId: unlinkedId(algaId), status: 'create', metadata: { name, batchAttempted, ...moved },
+      externalId: unlinkedId(algaId), status: closed ? 'excluded' : 'create', metadata: { name, batchAttempted, ...separate, ...moved },
     });
     return;
   }

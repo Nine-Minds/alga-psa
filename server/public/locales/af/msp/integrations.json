@@ -5307,6 +5307,7 @@
         "actions": {
           "confirm": "Bevestig",
           "create": "Skep in Salesbuildr",
+          "separate": "Hou apart",
           "exclude": "Sluit uit",
           "include": "Sluit weer in",
           "change": "Kies ’n ander een",

@@ -192,6 +192,15 @@ export async function pageOpportunities(conn: Conn, tenant: string, afterId: str
   return query;
 }
 
+/** Closed ones included, for telling whether a deal is in AlgaPSA already. */
+export async function opportunitiesOfClients(
+  conn: Conn, tenant: string, clientIds: readonly string[],
+): Promise<Array<Pick<OpportunityRow, 'opportunity_id' | 'client_id' | 'title' | 'status'> & { updated_at: Date }>> {
+  if (clientIds.length === 0) return [];
+  return tenantDb(conn, tenant).table('opportunities').whereIn('client_id', [...clientIds])
+    .select('opportunity_id', 'client_id', 'title', 'status', 'updated_at');
+}
+
 export async function existingOpportunityIds(conn: Conn, tenant: string, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   return new Set(await tenantDb(conn, tenant).table('opportunities').whereIn('opportunity_id', [...ids]).pluck('opportunity_id'));

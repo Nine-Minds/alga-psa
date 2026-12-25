@@ -280,6 +280,18 @@ describe('ordered quotes', () => {
     expect(core.requests.filter((request) => request.method !== 'GET')).toEqual([]);
   });
 
+  it('drafts a quarterly contract from a line per quarter', async () => {
+    const { client, care } = await wonderland();
+    const quote = core.seed('quote', {
+      number: 'Q-quarter', title: 'Tea each quarter', companyId: await remoteId('client', client), items: [{ productId: await remoteId('service', care), quantity: 1, price: 45, term: 'quarter' }],
+    });
+    core.orderQuote(quote.id);
+    await run();
+    const row = await orderOf(quote.id);
+    expect(row).toMatchObject({ status: 'imported', error: null, result: { warnings: [], not_done: [] } });
+    expect(await table('contract_lines').where({ contract_id: row.result.contract_id }).pluck('billing_frequency')).toEqual(['quarterly']);
+  });
+
   it('puts the products of an order on a new ticket when set so', async () => {
     const { client, dock, deal, quoteId } = await wonderland({ intake: { oneTimeProducts: 'ticket_materials', ticketBoardId: boardId, recurringLines: 'none', winOpportunity: false } });
     core.orderQuote(quoteId);
@@ -951,6 +963,116 @@ describe('opportunities in step', () => {
     await run();
     expect(await opportunity(opportunityId)).toMatchObject({ stage: 'identified', mrr_cents: 1100 });
     expect(await link('opportunity', opportunityId)).toMatchObject({ sync_status: 'synced', metadata: { issue: 'stage_unmapped' } });
+  });
+});
+
+describe('a deal that exists on both sides already', () => {
+  const NAME = 'Unbirthday';
+  const algaDeals = async () => (await table('opportunities').where({ title: NAME }).orderBy('status')).map((row) => row.status);
+  const remoteDeals = () => [...core.records.opportunity.values()].filter((record) => record.name === NAME);
+  const decide = (algaId: string, decision: Record<string, unknown>) => call('decideSalesbuildrRecord', { entity: 'opportunity', algaId, decision });
+  const rowOf = async (algaId: string) => (await call('listSalesbuildrRecords', { entity: 'opportunity', filter: 'all', search: '', page: 1, pageSize: 25 })).rows.find((row: any) => row.algaId === algaId);
+
+  /** The same deal typed into both systems before opportunities were synced. */
+  async function twice(alga: Record<string, unknown>, remote: Record<string, unknown>) {
+    const client = await addClient(`Hatter ${id().slice(0, 8)}`);
+    await start({ intake: { enabled: false }, opportunities: { enabled: false } });
+    const opportunityId = await addOpportunity(client, NAME, alga);
+    const seed = async (patch: Record<string, unknown> = remote) => core.seed('opportunity', {
+      name: NAME, companyId: await remoteId('client', client), pipelineStageId: stages.identified, monthlyRevenue: 10, onetimeRevenue: 500, ...patch,
+    }).id;
+    const existing = await seed();
+    const { settings } = await call('getSalesbuildrStatus');
+    await call('saveSalesbuildrSettingsAction', { ...settings, opportunities: { ...settings.opportunities, enabled: true } });
+    h.queued.length = 0;
+    await run();
+    await run();
+    return { client, opportunityId, existing, seed };
+  }
+  const WON = { status: 'won', stage: 'won', won_at: new Date() };
+
+  it('asks about one that was won in AlgaPSA only, and wins it in Salesbuildr once confirmed', async () => {
+    const { opportunityId, existing } = await twice(WON, {});
+    expect([await algaDeals(), remoteDeals().length]).toEqual([['won'], 1]);
+    expect(await rowOf(opportunityId)).toMatchObject({ status: 'proposed', outcome: 'won', candidates: [{ id: existing, outcome: null }] });
+    expect(core.records.opportunity.get(existing)!.externalIdentifier ?? null).toBeNull();
+
+    await decide(opportunityId, { type: 'link', externalId: existing, externalName: NAME });
+    await run();
+    const { id: linkId, sync_status } = await link('opportunity', opportunityId);
+    expect([sync_status, await algaDeals(), remoteDeals().length]).toEqual(['conflict', ['won'], 1]);
+    const { items } = await as(chooser, 'getSalesbuildrOpportunityConflict', { linkId });
+    await as(chooser, 'resolveSalesbuildrOpportunityConflict', { linkId, choices: { progress: 'alga' }, seen: { progress: items[0].seen } });
+    await drain();
+    expect([await algaDeals(), remoteDeals().map((record) => record.statusId)]).toEqual([['won'], ['won']]);
+  });
+
+  it('asks about one that was won in Salesbuildr only, and creates no second one there', async () => {
+    const { opportunityId, existing } = await twice({}, { statusId: 'won' });
+    expect([await algaDeals(), remoteDeals().length]).toEqual([['open'], 1]);
+    expect(await rowOf(opportunityId)).toMatchObject({ status: 'proposed', outcome: null, candidates: [{ id: existing, outcome: 'won' }] });
+    await decide(opportunityId, { type: 'link', externalId: existing, externalName: NAME });
+    await run();
+    expect(await link('opportunity', opportunityId)).toMatchObject({ sync_status: 'conflict', metadata: { conflict: { items: ['progress'] } } });
+    expect([await algaDeals(), remoteDeals().length]).toEqual([['open'], 1]);
+  });
+
+  it('offers an open match before a closed one', async () => {
+    const { client, seed, existing } = await twice(WON, { statusId: 'lost' });
+    const current = await seed({});
+    const open = await addOpportunity(client, NAME);
+    await run();
+    expect((await rowOf(open)).candidates).toMatchObject([{ id: current, outcome: null }, { id: existing, outcome: 'lost' }]);
+    // The closed deal is not asked about while the open one may be the match.
+    expect([await algaDeals(), remoteDeals().length, await rowOf(await table('opportunities').where({ title: NAME, status: 'won' }).first('opportunity_id').then((row) => row.opportunity_id))])
+      .toEqual([['open', 'won'], 2, undefined]);
+  });
+
+  it('leaves one alone that is closed on both sides', async () => {
+    const { opportunityId } = await twice(WON, { statusId: 'lost' });
+    expect([await algaDeals(), remoteDeals().length, await link('opportunity', opportunityId)]).toEqual([['won'], 1, undefined]);
+  });
+
+  it('creates the Salesbuildr deal once the closed one is kept separate, and asks about the latest only', async () => {
+    const { client, opportunityId, existing } = await twice({ ...WON, updated_at: new Date() }, {});
+    const older = await addOpportunity(client, NAME, { ...WON, updated_at: new Date('2025-01-01') });
+    await run();
+    expect(await link('opportunity', older)).toBeUndefined();
+    await decide(opportunityId, { type: 'create' });
+    expect(await rowOf(opportunityId)).toMatchObject({ status: 'excluded', candidates: [] });
+    await run();
+    await run();
+    expect([await algaDeals(), remoteDeals()]).toMatchObject([['open', 'won', 'won'], [{ id: existing, statusId: 'open' }]]);
+  });
+
+  it('copies neither of two when the AlgaPSA one is excluded, until they are said to be different', async () => {
+    const { opportunityId, seed } = await twice({}, { monthlyRevenue: 9 });
+    expect(await rowOf(opportunityId)).toMatchObject({ status: 'proposed' });
+    await decide(opportunityId, { type: 'exclude' });
+    await run();
+    // One of that name added later may just as well be the excluded one.
+    await seed({ monthlyRevenue: 8 });
+    await run();
+    await run();
+    expect([await algaDeals(), remoteDeals().length]).toEqual([['open'], 2]);
+    await decide(opportunityId, { type: 'create' });
+    await run();
+    await run();
+    expect([await algaDeals(), remoteDeals().length]).toEqual([['open', 'open', 'open'], 3]);
+  });
+
+  it('does not create one that was added by hand while it waited for a user', async () => {
+    const { client } = await twice(WON, { statusId: 'lost' });
+    core.seed('opportunity', { name: 'Caterpillar lounge', companyId: await remoteId('client', client), pipelineStageId: stages.identified });
+    h.denied.add(`${owner.user_id} opportunities:create`);
+    await run();
+    expect(await table('salesbuildr_inbound_records').where({ title: 'Caterpillar lounge' }).first()).toMatchObject({ status: 'pending_apply' });
+    const byHand = await addOpportunity(client, 'Caterpillar lounge');
+    h.denied.clear();
+    await run();
+    await run();
+    expect(await table('opportunities').where({ title: 'Caterpillar lounge' })).toHaveLength(1);
+    expect(await rowOf(byHand)).toMatchObject({ status: 'proposed' });
   });
 });
 

@@ -29,6 +29,7 @@ import { claimInbound, hasInbound, hasWaitingOrder, pageInbound, updateInbound, 
 import { salesbuildrSkipReason } from '@alga-psa/ee-salesbuildr/lib/job';
 import { deleteUnlinkedRows, getAlgaIds, insertLinks, lockLink, patchLink, type LinkScope, type SalesbuildrLink } from '@alga-psa/ee-salesbuildr/lib/links';
 import { OrderMappingError, mapOrder, type MappedOrder, type OrderLineSource, type QuoteSnapshot } from '@alga-psa/ee-salesbuildr/lib/orderMapping';
+import { mayExistAlready } from '@alga-psa/ee-salesbuildr/lib/opportunityNamesakes';
 import { algaStageFor, comparePair, reconcileOpportunity, seenKey, type OpportunityPair, type OpportunitySnapshot } from '@alga-psa/ee-salesbuildr/lib/opportunityReconcile';
 import { parkedState } from '@alga-psa/ee-salesbuildr/lib/opportunitySync';
 import { getSalesbuildrIntegration, type SalesbuildrIntegration } from '@alga-psa/ee-salesbuildr/lib/repository';
@@ -355,6 +356,8 @@ async function adoptOpportunity(
   const { tenant } = scope;
   const clientId = remote.companyId ? (await getAlgaIds(trx, scope, 'client', [remote.companyId])).get(remote.companyId) : undefined;
   if (!clientId) return 'ignored';
+  // Added to AlgaPSA by hand or excluded since the worker looked; its next run asks the admin.
+  if (await mayExistAlready(trx, scope, { externalId, clientId, name: remote.name })) return 'ignored';
   const contactId = remote.contactId ? (await getAlgaIds(trx, scope, 'contact', [remote.contactId])).get(remote.contactId) : undefined;
   const contact = contactId ? await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId, client_id: clientId }).first('contact_name_id') : null;
   const currency = /^[A-Z]{3}$/.test(remote.currency ?? '') ? remote.currency! : await getEffectiveTenantDefaultCurrency(trx, tenant);

@@ -76,6 +76,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
   counts: NonNullable<SalesbuildrStatus['counts']>[SalesbuildrEntity] | null;
 }): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tOpportunity } = useTranslation('msp/opportunities');
   const [filter, setFilter] = useState<RecordFilter>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -157,12 +158,16 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
     return null;
   };
 
+  // A closed deal may be the same one, finished on one side only, or an earlier one of the same name.
+  const outcomeBadge = (outcome: SalesbuildrRecordRow['outcome']) => outcome
+    && <Badge variant="outline" size="sm" className="ml-2">{tOpportunity(`opportunities.status.${outcome}`)}</Badge>;
+
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
       title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', sortable: false,
       render: (_value, row) => (
         <div>
-          <div className="font-medium">{row.name}</div>
+          <div className="font-medium">{row.name}{outcomeBadge(row.outcome)}</div>
           {row.detail && <div className="text-xs text-muted-foreground">{row.detail}</div>}
         </div>
       ),
@@ -177,6 +182,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
                 <div key={candidate.id} className="flex items-center justify-between gap-2">
                   <span>
                     {candidate.name}
+                    {outcomeBadge(candidate.outcome)}
                     {candidate.detail && <span className="ml-1 text-xs text-muted-foreground">{candidate.detail}</span>}
                   </span>
                   <Button
@@ -238,7 +244,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           )}
           {(row.status === 'proposed' || (row.status === 'excluded' && !row.externalId)) && (
             <Button id={`salesbuildr-create-${row.algaId}`} size="xs" variant="outline" disabled={busy} onClick={() => void decide(row, { type: 'create' })}>
-              {t('integrations.salesbuildr.records.actions.create')}
+              {t(`integrations.salesbuildr.records.actions.${row.outcome ? 'separate' : 'create'}`)}
             </Button>
           )}
           <Button id={`salesbuildr-relink-${row.algaId}`} size="xs" variant="outline" disabled={busy} onClick={() => setRelink(row)}>

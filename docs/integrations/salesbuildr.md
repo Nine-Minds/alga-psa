@@ -89,8 +89,10 @@ the quote. The list names how many lines that is, and you can invoice them from 
   changes in Salesbuildr after its import does not change AlgaPSA.
 - **Nothing is guessed.** The company and the products are found by their links, and an
   unlinked product also by its manufacturer number. An unknown company or product, a
-  quantity that is not a whole number, an unknown billing term, or a recurring line
-  without a product stops the order. The **Orders from Salesbuildr** list says what is
+  quantity that is not a whole number, a billing term the import does not support, or a
+  recurring line without a product stops the order. One-time, weekly, monthly, quarterly,
+  half-yearly and yearly lines are supported; terms of several years, trials and
+  activations are not. The **Orders from Salesbuildr** list says what is
   wrong. Fix it and select **Retry**, or select **Ignore**.
 - **A product is created once.** When you allow new products, AlgaPSA links the one it
   creates to the Salesbuildr product, so later orders use it. It has no catalog price, and
@@ -145,7 +147,15 @@ not synced, and the record says so.
 - An existing opportunity is matched by its name within the linked company and waits
   for your review. Without a match, an open AlgaPSA opportunity is created in Salesbuildr.
 - An open opportunity that starts in Salesbuildr is created in AlgaPSA when its company
-  is linked. You can turn this off.
+  is linked and no opportunity there has its name. You can turn this off.
+- **A deal closed on one side only** is offered as a match too, marked as won or lost, so
+  it does not come back as a new open deal. **Confirm** links the two, and the different
+  outcome is then a [conflict](#change-detection-and-conflicts) for you to decide. If they are
+  different deals, select **Create in Salesbuildr**, or **Keep separate** when the AlgaPSA
+  opportunity is the closed one. The other deal is then added where it is missing. When
+  AlgaPSA has several closed deals of that name, only the latest is offered.
+- **Exclude** keeps an AlgaPSA opportunity out of the sync, and with it every unlinked
+  Salesbuildr opportunity of the same name and company: neither is copied to the other side.
 - An opportunity lost in Salesbuildr gets the loss reason **Other** in AlgaPSA, with
   Salesbuildr's reason and details in the notes.
 - When an order and the win of its opportunity arrive together and the order is set to win
@@ -321,7 +331,8 @@ tenant-secret store it shares with the web app. No extra setting is needed.
   documented image field. They accept a string named `logo` without describing it,
   so AlgaPSA does not send it.
 - **Closed opportunities are not reopened**, on either side. Reopen it on the side where
-  it was closed. Only open opportunities are created on the other side.
+  it was closed. Only open opportunities are created on the other side, and two that are
+  both closed are not linked.
 - **No loss reason is sent.** Salesbuildr's API marks an opportunity as lost without one.
 - Materials of an order go to a new ticket, not to a project.
 - Salesbuildr's `order.*` events are not used, because its API has no orders to read.
@@ -375,7 +386,7 @@ Assumed, and to be checked with the first real account:
 | The ID in a webhook can be read through the API | Deliveries are accepted and nothing is read; the schedule finds the record |
 | The configured header arrives unchanged | Every delivery is refused and the card says so |
 | A line's `price` is the unit price after the line discount | The totals do not agree and the order is marked for a check |
-| A line's `term` is `one-time`, `month` or `year` | The order waits with that reason |
+| A line's `term` is `one-time`, `week`, `month`, `quarter`, `6-month` or `year`. The document lists these for writing a product; for a quote it only says text | The order waits with that reason |
 | `statusId` of an opportunity is `won`, `lost` or `open`. The closing dates are used for any other value | An outcome is read wrongly |
 | Opportunities can be listed by `-updatedDate`. The order is checked on every page | The whole list is read on every sync |
 | An opportunity update keeps the fields it leaves out. The record is read back after each update | AlgaPSA notices, restores the values and sends every field from then on |

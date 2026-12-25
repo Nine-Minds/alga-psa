@@ -364,7 +364,8 @@ export interface SalesbuildrLinkMetadata {
   stockHash?: string;
   /** `order`: AlgaPSA created the product because an imported order named it. */
   matchSource?: 'source_id' | 'name' | 'email' | 'mpn' | 'internal_product_id' | 'manual' | 'created' | 'order';
-  candidates?: Array<{ id: string; name: string; detail?: string | null; source: string }>;
+  /** `outcome`: the Salesbuildr opportunity was closed already. */
+  candidates?: Array<{ id: string; name: string; detail?: string | null; source: string; outcome?: 'won' | 'lost' }>;
   /** Local reason a record cannot be sent (`no_price`, `no_price_yet`, `no_category`, `no_cost`, `no_email`). */
   issue?: string | null;
   stockIssue?: string | null;
@@ -383,6 +384,8 @@ export interface SalesbuildrLinkMetadata {
   externalName?: string | null;
   /** Salesbuildr record this one was linked to before; it still carries our identifier. */
   releaseId?: string;
+  /** The admin said this opportunity is another deal than its namesakes in Salesbuildr; these were offered. */
+  separateFrom?: string[];
   /** Opportunities: each side's value when the two were last settled. */
   base?: Partial<Record<SalesbuildrOpportunityItem, { alga: string; remote: string }>>;
   conflict?: SalesbuildrOpportunityConflict | null;

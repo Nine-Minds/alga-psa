@@ -5307,6 +5307,7 @@
         "actions": {
           "confirm": "Conferma",
           "create": "Crea in Salesbuildr",
+          "separate": "Mantieni separato",
           "exclude": "Escludi",
           "include": "Includi di nuovo",
           "change": "Scegli un altro",

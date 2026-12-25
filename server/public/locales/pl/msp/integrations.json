@@ -5329,6 +5329,7 @@
         "actions": {
           "confirm": "Potwierdź",
           "create": "Utwórz w Salesbuildr",
+          "separate": "Pozostaw osobno",
           "exclude": "Wyklucz",
           "include": "Uwzględnij ponownie",
           "change": "Wybierz inny",

@@ -5307,6 +5307,7 @@
         "actions": {
           "confirm": "Confirmar",
           "create": "Criar no Salesbuildr",
+          "separate": "Manter separado",
           "exclude": "Excluir da sincronização",
           "include": "Incluir novamente",
           "change": "Escolher outro",

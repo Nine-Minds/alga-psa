@@ -5307,6 +5307,7 @@
         "actions": {
           "confirm": "Bekräfta",
           "create": "Skapa i Salesbuildr",
+          "separate": "Håll isär",
           "exclude": "Undanta",
           "include": "Ta med igen",
           "change": "Välj en annan",

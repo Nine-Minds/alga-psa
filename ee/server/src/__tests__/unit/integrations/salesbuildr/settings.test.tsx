@@ -75,7 +75,7 @@ const status = (patch: Record<string, unknown> = {}) => ({
   choices: { boards: [{ id: 'b1', name: 'Projects' }], serviceTypes: [{ id: 's1', name: 'Hardware' }], stages: [], categories: [], locations: [{ id: LOCATION, name: 'Warehouse' }, { id: 'other', name: 'Van' }] }, ...patch,
 });
 const record = (patch: Record<string, unknown> = {}) => ({
-  linkId: 'l1', conflict: null, algaId: 'a1', name: 'Wonderland', detail: null, status: 'synced', externalId: 'com_1', externalName: 'Wonderland Inc', matchSource: 'name', candidates: [],
+  linkId: 'l1', conflict: null, algaId: 'a1', name: 'Wonderland', detail: null, outcome: null, status: 'synced', externalId: 'com_1', externalName: 'Wonderland Inc', matchSource: 'name', candidates: [],
   error: null, issue: null, stockIssue: null, lastSyncedAt: null, ...patch,
 });
 const ok = (data: unknown = {}) => ({ success: true, data });
@@ -339,6 +339,24 @@ describe('two-way opportunities', () => {
   };
   const apply = () => byId('salesbuildr-conflict-apply') as HTMLButtonElement;
   const radio = (id: string) => byId(`salesbuildr-conflict-${id}`) as HTMLInputElement;
+
+  it('marks a deal that is closed on one side, and offers to keep a closed one separate', async () => {
+    const candidate = (id: string, outcome: string | null) => ({ id, name: `Croquet ${id}`, detail: null, outcome });
+    h.getSalesbuildrStatus.mockResolvedValue(on());
+    h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [
+      record({ algaId: 'o1', name: 'Tea party', status: 'proposed', outcome: 'won', externalId: null, candidates: [candidate('c1', null)] }),
+      record({ algaId: 'o2', linkId: 'l2', name: 'Croquet', status: 'proposed', externalId: null, candidates: [candidate('c2', 'lost')] }),
+    ], total: 2 }));
+    render(<SalesbuildrIntegrationSettings />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Opportunities/ }));
+    await waitFor(() => expect(byId('salesbuildr-create-o1')?.textContent).toBe('Keep separate'));
+    expect(byId('salesbuildr-create-o2').textContent).toBe('Create in Salesbuildr');
+    expect(screen.getByText('Tea party').textContent).toMatch(/won/i);
+    expect(screen.getByText(/Croquet c2/).textContent).toMatch(/lost/i);
+    expect(screen.getByText(/Croquet c1/).textContent).toBe('Croquet c1');
+    fireEvent.click(byId('salesbuildr-create-o1'));
+    await waitFor(() => expect(h.decideSalesbuildrRecord).toHaveBeenCalledWith({ entity: 'opportunity', algaId: 'o1', decision: { type: 'create' } }));
+  });
 
   it('names the ones AlgaPSA gave up on and tries them again', async () => {
     h.getSalesbuildrStatus.mockResolvedValue(on({ stuckOpportunities: { total: 2, names: ['Tea party', 'Croquet'] } }));

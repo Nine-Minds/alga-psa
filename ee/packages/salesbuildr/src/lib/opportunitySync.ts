@@ -29,14 +29,15 @@ import {
   getAlgaIds,
   getLinks,
   getTakenExternalIds,
+  insertLinks,
   isLinked,
-  linkQuery,
   patchLink,
   type LinkScope,
   type NewLink,
   type SalesbuildrLink,
 } from './links';
 import { opportunityMatchKey } from './matching';
+import { offeredOpportunityIds, pairsFor, type Namesake, type Newcomer } from './opportunityNamesakes';
 import {
   comparePair,
   opportunityHash,
@@ -53,6 +54,7 @@ import { saveSalesbuildrCursors, type SalesbuildrIntegration } from './repositor
 import { SOURCE_PAGE_SIZE, existingOpportunityIds, pageOpportunities } from './sources';
 
 const REFUSED_RETRY_MS = 24 * 60 * 60 * 1000;
+const MAX_CANDIDATES = 10;
 
 export interface OpportunitySyncContext {
   knex: Knex;
@@ -123,7 +125,7 @@ export class SalesbuildrOpportunitySync {
       const contacts = await this.linkedIds('contact', rows.flatMap((row) => row.contact_id ?? []));
       const reachable = rows.filter((row) => companies.has(row.client_id));
       const links = await this.context.linksFor(reachable, (row) => row.opportunity_id, async (missing) => {
-        // A deal that was already closed when the two were connected stays where it is.
+        // One that was closed before it was linked is not sent; `adopt` asks about it when Salesbuildr has it open.
         const wanted = missing.filter((row) => row.status === 'open');
         if (wanted.length === 0) return [];
         const index = await (matches ??= this.matchIndex());
@@ -157,7 +159,7 @@ export class SalesbuildrOpportunitySync {
 
   // ── First link ──────────────────────────────────────────────────────────
 
-  /** Open, unlinked Salesbuildr opportunities by company and name, and by our own identifier. */
+  /** Unlinked Salesbuildr opportunities, closed ones too, by company and name, or by our own identifier. */
   private async matchIndex(): Promise<Map<string, InboundRecord<OpportunitySnapshot>[]>> {
     const { knex, scope } = this.context;
     const taken = await getTakenExternalIds(knex, scope, 'opportunity');
@@ -168,8 +170,8 @@ export class SalesbuildrOpportunitySync {
         const remote = record.snapshot;
         if (!remote || remote.deleted || taken.has(record.externalId)) continue;
         const key = remote.externalIdentifier?.startsWith(SALESBUILDR_EXTERNAL_ID_PREFIX)
-          ? remote.externalIdentifier : remote.status === 'open' ? opportunityMatchKey(remote.companyId, remote.name) : null;
-        if (key) index.set(key, [...index.get(key) ?? [], record]);
+          ? remote.externalIdentifier : opportunityMatchKey(remote.companyId, remote.name);
+        index.set(key, [...index.get(key) ?? [], record]);
       }
       if (page.length === 0) return index;
       cursor = page[page.length - 1].externalId;
@@ -180,31 +182,33 @@ export class SalesbuildrOpportunitySync {
     const [own] = index.get(externalIdFor(row.opportunity_id)) ?? [];
     // It carries our identifier: linked before the rows here were lost.
     if (own) return { algaId: row.opportunity_id, externalId: own.externalId, status: 'confirmed', metadata: { name: row.title, matchSource: 'source_id' } };
-    const found = (index.get(opportunityMatchKey(companyId, row.title)) ?? []).slice(0, 10);
+    const found = index.get(opportunityMatchKey(companyId, row.title)) ?? [];
     return {
       algaId: row.opportunity_id,
       status: found.length ? 'proposed' : 'create',
       metadata: {
         name: row.title,
-        ...(found.length ? {
-          candidates: found.map((record) => ({ id: record.externalId, name: record.title ?? record.externalId, detail: null, source: 'name' })), matchSource: 'name' as const,
-        } : {}),
+        ...(found.length ? { candidates: this.candidates(found), matchSource: 'name' as const } : {}),
       },
     };
   }
 
+  /** Open ones first: a closed deal is the less likely match, but it may be the same one, finished on one side only. */
+  private candidates(records: ReadonlyArray<InboundRecord<OpportunitySnapshot>>): NonNullable<SalesbuildrLinkMetadata['candidates']> {
+    const isOpen = ({ snapshot }: InboundRecord<OpportunitySnapshot>) => Number(snapshot!.status === 'open');
+    return [...records].sort((a, b) => isOpen(b) - isOpen(a)).slice(0, MAX_CANDIDATES).map(({ externalId, title, snapshot }) => ({
+      id: externalId, name: title ?? externalId, detail: null, source: 'name', ...(snapshot!.status !== 'open' ? { outcome: snapshot!.status } : {}),
+    }));
+  }
+
   /**
    * Opportunities that started in Salesbuildr, staged for the web app to
-   * create. One that is still offered as a match for an AlgaPSA opportunity
-   * waits for that decision.
+   * create. One that may be in AlgaPSA already waits for the admin instead.
    */
   private async adopt(): Promise<void> {
     const { knex, scope } = this.context;
     const taken = await getTakenExternalIds(knex, scope, 'opportunity');
-    const offered = new Set<string>();
-    for (const { metadata } of await linkQuery(knex, scope, 'opportunity').where({ sync_status: 'proposed' }).select('metadata')) {
-      for (const candidate of (metadata as SalesbuildrLinkMetadata | null)?.candidates ?? []) offered.add(candidate.id);
-    }
+    const offered = await offeredOpportunityIds(knex, scope);
     for (let cursor: string | null = null; ;) {
       this.context.checkpoint();
       const page: InboundRecord<OpportunitySnapshot>[] = await pageInbound(knex, scope, 'opportunity', ['ignored'], cursor);
@@ -212,12 +216,39 @@ export class SalesbuildrOpportunitySync {
       const born = page.filter(({ externalId, snapshot }) => snapshot && snapshot.status === 'open' && !snapshot.deleted
         && !snapshot.externalIdentifier?.startsWith(SALESBUILDR_EXTERNAL_ID_PREFIX) && !taken.has(externalId) && !offered.has(externalId));
       const clients = await getAlgaIds(knex, scope, 'client', [...new Set(born.flatMap(({ snapshot }) => snapshot!.companyId ?? []))]);
-      for (const { externalId, snapshot } of born) {
-        if (snapshot!.companyId && clients.has(snapshot!.companyId)) {
+      const newcomers = born.flatMap(({ externalId, snapshot }): Newcomer[] => {
+        const clientId = snapshot!.companyId ? clients.get(snapshot!.companyId) : undefined;
+        return clientId ? [{ externalId, clientId, name: snapshot!.name }] : [];
+      });
+      const pairs = await pairsFor(knex, scope, newcomers);
+      const questions = new Map<string, { pair: Namesake; records: InboundRecord<OpportunitySnapshot>[] }>();
+      for (const { externalId } of newcomers) {
+        const possible = pairs.get(externalId)!;
+        if (possible.length === 0) {
           await updateInbound(knex, scope, 'opportunity', externalId, { status: 'pending_apply', error: null, attempts: 0 });
+          continue;
         }
+        // The admin keeps the AlgaPSA opportunity out of the sync, and with it what may be the same deal.
+        if (possible.some(({ link }) => link?.status === 'excluded')) continue;
+        const pair = possible.find(({ link }) => link?.status === 'proposed') ?? possible[0];
+        const question = questions.get(pair.opportunityId) ?? { pair, records: [] };
+        question.records.push(born.find((record) => record.externalId === externalId)!);
+        questions.set(pair.opportunityId, question);
       }
+      for (const { pair, records } of questions.values()) await this.ask(pair, records);
       cursor = page[page.length - 1].externalId;
+    }
+  }
+
+  /** Offer Salesbuildr opportunities as the match of an AlgaPSA one, next to any it was offered before. */
+  private async ask({ opportunityId, title, link }: Namesake, records: ReadonlyArray<InboundRecord<OpportunitySnapshot>>): Promise<void> {
+    const { knex, scope } = this.context;
+    const before = link?.metadata.candidates ?? [];
+    const candidates = [...before, ...this.candidates(records)].slice(0, MAX_CANDIDATES);
+    if (!link) {
+      await insertLinks(knex, scope, 'opportunity', [{ algaId: opportunityId, status: 'proposed', metadata: { name: title, candidates, matchSource: 'name' } }]);
+    } else if (candidates.length > before.length) {
+      await patchLink(knex, scope, link, { candidates, matchSource: 'name', error: null, issue: null }, { status: 'proposed' });
     }
   }
 
