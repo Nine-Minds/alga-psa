@@ -11,7 +11,7 @@
 
 import {
   AUTOPAY_HISTORY_READ, lockAbandonedStripeObservations, lockStripeObservation,
-  reclaimUnstartedStripeObservations, reserveStripeObservation, startStripeObservation,
+  reclaimAbandonedStripeObservations, reserveStripeObservation, startStripeObservation,
   STRIPE_OBSERVATION_BEFORE_PROVIDER, unstartedStripeObservations,
 } from './stripeObservationReceipt';
 import { randomUUID } from 'node:crypto';
@@ -1215,7 +1215,7 @@ export class PaymentService {
     // Nested receipt writes already have provider evidence. Their parent read
     // protects that observation until it can be recorded.
     const beforeProvider = !options?.observedEvidence;
-    const reclaim = (trx: Knex.Transaction) => reclaimUnstartedStripeObservations(
+    const reclaim = (trx: Knex.Transaction) => reclaimAbandonedStripeObservations(
       this.checkoutReceiptRows(link, session.id)
         .where({ event_type: SCHEDULED_CHECKOUT_READ })
         .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NULL`)

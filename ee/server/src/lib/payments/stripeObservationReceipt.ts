@@ -5,6 +5,7 @@ export const AUTOPAY_HISTORY_READ = 'psa.autopay.history_read';
 
 // Retain the persisted Checkout key so existing pre-contact receipts are recoverable.
 export const STRIPE_OBSERVATION_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
+const STRIPE_OBSERVATION_REPEATABLE_READ = 'stripe_observation_repeatable_read';
 
 type ObservationRows = Knex.QueryBuilder<IPaymentWebhookEvent>;
 
@@ -33,12 +34,22 @@ export function lockStripeObservation(rows: ObservationRows, trx: Knex.Transacti
   return (beforeProvider ? receipt.forKeyShare() : receipt.forUpdate()).first('event_id');
 }
 
-export function startStripeObservation(rows: ObservationRows, db: Knex) {
-  // Commit before any provider I/O. Lost acknowledgement also leaves the read
-  // ambiguous. Only a reader holding the receipt lock may call this transition.
-  return unstartedStripeObservations(rows.clone()).update({
-    event_data: db.raw('event_data - ?::text', [STRIPE_OBSERVATION_BEFORE_PROVIDER]),
-  });
+export function startStripeObservation(rows: ObservationRows, db: Knex, mode?: 'repeatable-read') {
+  // Only the receipt owner may call this transition. A repeatable read can
+  // be restarted from scratch before it begins accepting provider evidence.
+  const eventData = mode === 'repeatable-read'
+    ? db.raw('(event_data - ?::text) || jsonb_build_object(?::text, true)', [
+      STRIPE_OBSERVATION_BEFORE_PROVIDER, STRIPE_OBSERVATION_REPEATABLE_READ,
+    ])
+    : db.raw('event_data - ?::text', [STRIPE_OBSERVATION_BEFORE_PROVIDER]);
+  return unstartedStripeObservations(rows.clone()).update({ event_data: eventData });
+}
+
+export function beginStripeObservationEvidence(rows: ObservationRows, db: Knex) {
+  // Persist the uncertainty fence before handling a candidate. An empty row
+  // after a failed evidence write can no longer be reclaimed by a fresh read.
+  return rows.clone().whereRaw("event_data->>? = 'true'", [STRIPE_OBSERVATION_REPEATABLE_READ])
+    .update({ event_data: db.raw('event_data - ?::text', [STRIPE_OBSERVATION_REPEATABLE_READ]) });
 }
 
 export function lockAbandonedStripeObservations(rows: ObservationRows, trx: Knex.Transaction) {
@@ -46,8 +57,16 @@ export function lockAbandonedStripeObservations(rows: ObservationRows, trx: Knex
 }
 
 /** The caller supplies its exact owner scope and excludes rows carrying observations. */
-export async function reclaimUnstartedStripeObservations(rows: ObservationRows, trx: Knex.Transaction) {
-  const pending = unstartedStripeObservations(rows.clone()).where({ processed: false, processing_status: 'processing' });
+export async function reclaimAbandonedStripeObservations(
+  rows: ObservationRows, trx: Knex.Transaction, mode?: 'repeatable-read',
+) {
+  const pending = rows.clone().where({ processed: false, processing_status: 'processing' })
+    .where((phase) => {
+      unstartedStripeObservations(phase);
+      if (mode === 'repeatable-read') {
+        phase.orWhereRaw("event_data->>? = 'true'", [STRIPE_OBSERVATION_REPEATABLE_READ]);
+      }
+    });
   const abandoned = await lockAbandonedStripeObservations(pending, trx);
   if (abandoned.length) await pending.whereIn('event_id', abandoned).transacting(trx).delete();
 }

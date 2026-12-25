@@ -11,8 +11,8 @@ import {
 } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { PaymentService } from './PaymentService';
 import {
-  AUTOPAY_HISTORY_READ, lockAbandonedStripeObservations, lockStripeObservation,
-  reclaimUnstartedStripeObservations, reserveStripeObservation, startStripeObservation,
+  AUTOPAY_HISTORY_READ, beginStripeObservationEvidence, lockAbandonedStripeObservations, lockStripeObservation,
+  reclaimAbandonedStripeObservations, reserveStripeObservation, startStripeObservation,
 } from './stripeObservationReceipt';
 import { AUTOPAY_REPLAY_WINDOW_MS, createStripePaymentProvider, type AutopaySubmissionReservation } from './StripePaymentProvider';
 import { buildAutopayPaymentIntentRequest } from './stripeAutopayParams';
@@ -386,7 +386,7 @@ export class AutopayService {
       if (competingAttempt) throw new Error('Stripe autopay submission is already pending');
 
       if (replay) {
-        await guarded.reclaimUnstartedAutopayReads(trx, current, replay);
+        await guarded.reclaimAutopayReads(trx, current, replay);
         return lockedEnrollment.authorization_epoch === replay.authorizedAt
           && Number(current.amount) === replay.request.amount
           && !await guarded.autopayObservationRows(current).first('event_id')
@@ -662,12 +662,14 @@ export class AutopayService {
     }).whereRaw("event_data->>'attempt_id' = ?", [attempt.attempt_id]);
   }
 
-  private reclaimUnstartedAutopayReads(trx: Knex.Transaction, attempt: { attempt_id: string; invoice_id: string },
-    reservation: AutopaySubmissionReservation) {
-    return reclaimUnstartedStripeObservations(this.autopayObservationRows(attempt)
+  private reclaimAutopayReads(
+    trx: Knex.Transaction, attempt: { attempt_id: string; invoice_id: string },
+    reservation: AutopaySubmissionReservation, mode?: 'repeatable-read',
+  ) {
+    return reclaimAbandonedStripeObservations(this.autopayObservationRows(attempt)
       .whereRaw("event_data->'reservation' = ?::jsonb", [JSON.stringify(reservation)])
       .whereRaw("event_data->'payment_intent_ids' = '[]'::jsonb")
-      .whereRaw("event_data->>'succeeded_intent_id' IS NULL"), trx);
+      .whereRaw("event_data->>'succeeded_intent_id' IS NULL"), trx, mode);
   }
 
   private reservedSubmission(attempt: any, reservation: AutopaySubmissionReservation, intentId?: string) {
@@ -695,7 +697,7 @@ export class AutopayService {
   private async canResolveReservedIntent(trx: Knex.Transaction, attempt: any, reservation: AutopaySubmissionReservation, intentId: string, succeeded: boolean) {
     // The invoice and attempt locks exclude new reads. Skip receipts held by a
     // live reader, then re-read all evidence while holding the abandoned rows.
-    await this.reclaimUnstartedAutopayReads(trx, attempt, reservation);
+    await this.reclaimAutopayReads(trx, attempt, reservation);
     const abandoned = new Set(await lockAbandonedStripeObservations(
       this.autopayObservationRows(attempt).where({ processed: false }), trx,
     ));
@@ -770,7 +772,8 @@ export class AutopayService {
       const guarded = new AutopayService(this.tenantId, trx);
       await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first('invoice_id');
       if (!await guarded.reservedSubmission(attempt, reservation).forUpdate().first('attempt_id')) return false;
-      await guarded.reclaimUnstartedAutopayReads(trx, attempt, reservation);
+      // Only a fresh, fully scoped history scan can replace a repeatable read.
+      await guarded.reclaimAutopayReads(trx, attempt, reservation, 'repeatable-read');
       await reserveStripeObservation(guarded.table('payment_webhook_events'), event, owner, data(), true);
       return true;
     });
@@ -779,18 +782,23 @@ export class AutopayService {
     const receipt = this.autopayObservationRows(attempt).where(event).where({ processed: false, processing_status: 'processing' });
     let writePending = false;
     let storedOnReceipt = false;
+    let acceptingEvidence = false;
     let intent: Stripe.PaymentIntent | null | undefined;
     const completed = { processed: true, processing_status: 'completed', processed_at: this.knex.fn.now() };
     try {
       intent = await this.knex.transaction(async (trx) => {
         if (!await lockStripeObservation(receipt, trx, true)) return undefined;
-        // A lost acknowledgement leaves an ambiguous receipt, even if
-        // this worker never entered the provider.
         writePending = true;
-        if (await startStripeObservation(receipt, this.knex) !== 1) return undefined;
+        if (await startStripeObservation(receipt, this.knex, 'repeatable-read') !== 1) return undefined;
         writePending = false;
         return provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidate) => {
           writePending = true;
+          if (!acceptingEvidence) {
+            if (await beginStripeObservationEvidence(receipt, this.knex) !== 1) {
+              throw new Error('Stripe autopay observation could not start recording evidence');
+            }
+            acceptingEvidence = true;
+          }
           const matches = await this.matchesRecoveredIntent(attempt, candidate, reservation);
           if (matches) {
             paymentIntentIds.add(candidate.id);
@@ -912,7 +920,7 @@ export class AutopayService {
       const invoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first();
       const claim = guarded.reservedSubmission(attempt, reservation);
       if (!invoice || !await claim.clone().forUpdate().first()) return false;
-      await guarded.reclaimUnstartedAutopayReads(trx, attempt, reservation);
+      await guarded.reclaimAutopayReads(trx, attempt, reservation);
       if (await guarded.autopayObservationRows(attempt).first('event_id')) return false;
       if (invoice.client_id !== reservation.request.clientId ||
           String(invoice.currency_code ?? 'USD').toUpperCase() !== reservation.request.currency.toUpperCase()) return false;
