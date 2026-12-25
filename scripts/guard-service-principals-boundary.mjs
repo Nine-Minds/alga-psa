@@ -33,7 +33,7 @@ export const ALLOWED_PREFIXES = ['ee/', 'packages/product-service-principals/', 
 // packages/product-service-principals/ee (sdk/scripts/generate-openapi.ts --edition ee).
 // The Community documents (alga-openapi.{ce,}.*) stay subject to the guard.
 // The Citus shape manifest and the tenant-transfer table review list every table by name,
-// whichever edition creates it.
+// whichever edition creates it; the transfer's record-details test does the same for columns.
 export const SELF_EXEMPT_PATHS = [
   'scripts/guard-service-principals-boundary.mjs',
   'server/src/test/unit/editionBoundary/servicePrincipalsBoundary.guard.test.ts',
@@ -41,6 +41,7 @@ export const SELF_EXEMPT_PATHS = [
   'sdk/docs/openapi/alga-openapi.ee.yaml',
   'scripts/lib/citus-shape-manifest.json',
   'server/src/test/unit/migrations/fixtures/tablesNotDeclaredByTransfer.json',
+  'server/src/lib/migrations/ampWorkspaceRecordDetails.db.test.ts',
 ];
 
 const SCANNED_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|json|sql|ya?ml|sh)$/;
