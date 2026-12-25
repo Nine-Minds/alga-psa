@@ -12,7 +12,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { countryDateFormat } = await vi.importActual<any>('@alga-psa/core/i18n/countryDateFormat');
   const country = () => countryDateFormat(language.current === 'de' ? 'DE' : 'US');
   return {
-    useTranslation: () => ({ t: (_key: string, options: any) => interpolateFallback(options.defaultValue, options) }),
+    useTranslation: () => ({ t: (key: string, options?: any) => interpolateFallback(options?.defaultValue ?? key, options) }),
     useFormatters: () => ({
       formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) => formatDateValue(date, language.current, options, country()),
       formatCalendarDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
