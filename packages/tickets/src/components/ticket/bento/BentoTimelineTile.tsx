@@ -76,7 +76,7 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
-import { bundleMembershipWording, describeFieldChangeValue, watcherDisplay } from '../timelineFieldValue';
+import { bundleMembershipWording, describeFieldChangeValue, foldFieldChangeText, watcherDisplay } from '../timelineFieldValue';
 import { isOpenerOnlyThreadGroup } from '../../../lib/ticketOpenerComment';
 
 interface TimelineNode {
@@ -390,15 +390,13 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator, f
       return t('bento.timeline.descriptionEdited', '{{actor}} edited the description', { actor });
     }
     const text = describeFieldChangeValue(field, change, dateFormatter);
-    if (text.kind === 'value') {
-      return text.from != null
-        ? t('bento.timeline.fieldChanged', '{{actor}} changed {{field}}: {{from}} → {{to}}', { actor, field: fieldName, from: text.from, to: text.to })
-        : t('bento.timeline.fieldSet', '{{field}} set to {{to}}', { field: fieldName, to: text.to });
-    }
-    if (text.kind === 'cleared') {
-      return t('bento.timeline.fieldCleared', 'cleared {{field}}', { field: fieldName });
-    }
-    return t('bento.timeline.fieldChangedPlain', 'changed {{field}}', { field: fieldName });
+    return foldFieldChangeText(text, {
+      value: ({ from, to }) => from != null
+        ? t('bento.timeline.fieldChanged', '{{actor}} changed {{field}}: {{from}} → {{to}}', { actor, field: fieldName, from, to })
+        : t('bento.timeline.fieldSet', '{{field}} set to {{to}}', { field: fieldName, to }),
+      cleared: () => t('bento.timeline.fieldCleared', 'cleared {{field}}', { field: fieldName }),
+      plain: () => t('bento.timeline.fieldChangedPlain', 'changed {{field}}', { field: fieldName }),
+    });
   });
   const eventName = eventLabel(activity.event_type, t);
   return changeLines.length > 0

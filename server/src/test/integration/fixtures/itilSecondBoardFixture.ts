@@ -324,6 +324,7 @@ export async function createItilSecondBoardFixture(db: Knex): Promise<ItilSecond
 
 export async function cleanupItilSecondBoardFixture(db: Knex, tenantId: string): Promise<void> {
   await tt(db, tenantId, 'inbound_ticket_defaults').del();
+  await tt(db, tenantId, 'ticket_audit_logs').del();
   await tt(db, tenantId, 'tickets').del();
   await tt(db, tenantId, 'contacts').del();
   await tt(db, tenantId, 'clients').del();

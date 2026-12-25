@@ -15,6 +15,7 @@ import {
   publishTicketTransitionsAfterCommit,
 } from '@shared/lib/tickets/ticketLifecycleEvents';
 import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@shared/lib/ticketActivity';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
 
@@ -90,6 +91,8 @@ export const updateActivityStatus = withAuth(async (
             throw new Error(`Status '${newStatus}' not found for tickets`);
           }
           
+          // applyTicketPatch loads the ticket row it stamps, so the record-level update decision is made first.
+          await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: activityId, action: 'update' });
           // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch
           await applyTicketPatch(trx, {
             tenant,

@@ -53,12 +53,21 @@ describe('ITIL update writers wiring', () => {
     expect(
       (actions.match(/\.\.\.\(await resolveTicketPriorityWrite\(trx, tenant, activityId, /g) ?? []).length
     ).toBe(2);
-    // Each call sits inside a `tickets` UPDATE, and neither of those updates names the column.
+    // Each call is the patch handed to `applyTicketPatch`, the single ticket writer (it writes the stamp and the
+    // timeline entry with the row), and neither call names `priority_id` itself.
     for (const match of actions.matchAll(/\.\.\.\(await resolveTicketPriorityWrite\(trx, tenant, activityId, /g)) {
       const before = actions.slice(Math.max(0, match.index! - 200), match.index!);
-      expect(before).toContain('tenantScopedTable("tickets")');
+      expect(before).toContain('await applyTicketPatch(trx, {');
+      expect(before).toContain('patch: { ');
       expect(before).not.toContain('priority_id:');
     }
+    // The rule is applied by the resolver, with the refusing policy, before the single writer runs.
+    const resolver = actions.slice(actions.indexOf('async function resolveTicketPriorityWrite('));
+    const resolverBody = resolver.slice(0, resolver.indexOf('\n}\n'));
+    expect(resolverBody).toContain("await prepareTicketFieldPatch(trx, tenant, ticket, patch, 'refuse')");
+    expect(resolverBody).toContain('throw new Error(problem.message)');
+    // Neither priority writer updates `tickets` by hand any more.
+    expect(actions).not.toMatch(/tenantScopedTable\("tickets"\)[\s\S]{0,80}\.update\(/);
   });
 
   it('T162: both bundle write sites drop the master’s priority for the children that refuse it', () => {

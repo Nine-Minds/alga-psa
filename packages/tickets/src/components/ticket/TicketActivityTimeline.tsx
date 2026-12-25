@@ -41,7 +41,7 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
-import { bundleMembershipWording, describeFieldChangeValue, watcherDisplay, type TimelineFieldChange } from './timelineFieldValue';
+import { bundleMembershipWording, describeFieldChangeValue, foldFieldChangeText, watcherDisplay, type TimelineFieldChange } from './timelineFieldValue';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -164,9 +164,11 @@ function changeLine(field: string, change: TimelineFieldChange, t: TimelineT): s
   const name = fieldLabel(field, t);
   if (field === 'description') return name;
   const text = describeFieldChangeValue(field, change);
-  if (text.kind === 'value') return `${name}: ${text.from ?? '∅'} → ${text.to}`;
-  if (text.kind === 'cleared') return t('activityTimeline.fieldCleared', { defaultValue: 'cleared {{field}}', field: name });
-  return t('activityTimeline.fieldChangedPlain', { defaultValue: 'changed {{field}}', field: name });
+  return foldFieldChangeText(text, {
+    value: ({ from, to }) => `${name}: ${from ?? '∅'} → ${to}`,
+    cleared: () => t('activityTimeline.fieldCleared', { defaultValue: 'cleared {{field}}', field: name }),
+    plain: () => t('activityTimeline.fieldChangedPlain', { defaultValue: 'changed {{field}}', field: name }),
+  });
 }
 
 function eventIcon(eventType: string): React.ReactElement {

@@ -66,6 +66,25 @@ export function describeFieldChangeValue(
   return { kind: 'value', to, from: sideText(field, change.old, change.oldLabel, formatDate) };
 }
 
+/** Renders a described field change; the component supplies wording for each shape, this owns the branching. */
+export function foldFieldChangeText<R>(
+  text: TimelineFieldText,
+  render: {
+    value: (value: { to: string; from: string | null }) => R;
+    cleared: () => R;
+    plain: () => R;
+  },
+): R {
+  switch (text.kind) {
+    case 'value':
+      return render.value({ to: text.to, from: text.from });
+    case 'cleared':
+      return render.cleared();
+    default:
+      return render.plain();
+  }
+}
+
 /** The watcher as recorded on the row: name, else email, never an ID. */
 export function watcherDisplay(details: unknown): string | null {
   const d = (details ?? {}) as { watcher_name?: unknown; watcher_email?: unknown };

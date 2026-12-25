@@ -222,6 +222,11 @@ describe('ticket inbound webhook actions', () => {
       },
       'tenant-a',
       'trx',
+      {
+        actor: { actorType: 'api' },
+        source: 'api',
+        details: { inbound_webhook_slug: 'rmm-alerts', inbound_webhook_delivery_id: 'delivery-1' },
+      },
       { boardFieldPolicy: 'fallback' },
     );
   });
@@ -354,6 +359,11 @@ describe('ticket inbound webhook actions', () => {
       },
       'tenant-a',
       'trx',
+      {
+        actor: { actorType: 'api' },
+        source: 'api',
+        details: { inbound_webhook_slug: 'rmm-alerts', inbound_webhook_delivery_id: 'delivery-1' },
+      },
       { boardFieldPolicy: 'fallback' },
     );
 
