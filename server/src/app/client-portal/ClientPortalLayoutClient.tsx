@@ -5,7 +5,6 @@ import { ClientPortalLayout } from "@alga-psa/client-portal/components";
 import { I18nWrapper } from "@alga-psa/tenancy/components";
 import { PostHogUserIdentifier } from "@alga-psa/ui/components/analytics/PostHogUserIdentifier";
 import { CurrencyFormatProvider, DateFormatProvider } from "@alga-psa/ui/lib";
-import { useUiDensity } from "@alga-psa/ui/hooks/useUiDensity";
 import { BrandingProvider } from "@alga-psa/tenancy/components";
 import type { Session } from "next-auth";
 import type { TenantBranding } from "@alga-psa/tenancy/actions";
@@ -44,7 +43,6 @@ export function ClientPortalLayoutClient({
   initialSidebarCollapsed = false,
 }: Props) {
   const pathname = usePathname();
-  useUiDensity(pathname);
   const routeBehavior = resolveProductRouteBehavior(productCode, pathname);
 
   return (

@@ -14,12 +14,10 @@ import { DialogComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
-import type { UiDensity } from '../lib/uiDensity';
 
-// The close button stands on the title's line in the compact set and in the corner in the comfortable
-// one; the title's right padding always leaves it room.
-const DIALOG_TITLE_BOX = 'pl-dialog-x pr-[var(--ui-dialog-title-end)] pt-dialog-y pb-[min(var(--ui-space-dialog-y),1rem)]';
-const DIALOG_CLOSE_BESIDE_TITLE = 'top-[var(--ui-dialog-close-top)] right-[var(--ui-dialog-close-right)]';
+// The close button stands on the title's line; the title's right padding leaves it room.
+const DIALOG_TITLE_BOX = 'pl-dialog-x pr-11 py-dialog-y';
+const DIALOG_CLOSE_BESIDE_TITLE = 'top-[1.125rem] right-dialog-x';
 
 function containsDialogDescription(node: ReactNode): boolean {
   if (node === null || node === undefined || typeof node === 'boolean') return false;
@@ -111,11 +109,6 @@ interface DialogProps {
    * the dialog can report the same state with `useRegisterDismissGuard`.
    */
   hasUnsavedChanges?: boolean;
-  /**
-   * The set of sizes inside the dialog, whatever page it opens over. A dialog takes
-   * `compact` when its own spacing has been reworked to the named steps.
-   */
-  density?: UiDensity;
 }
 
 export function Dialog({
@@ -137,7 +130,6 @@ export function Dialog({
   forceModal: forceModalProp = false,
   footer,
   hasUnsavedChanges = false,
-  density = 'comfortable',
 }: DialogProps & AutomationProps): React.ReactElement {
   const { t } = useTranslation('common');
   // Auto-detect when this Dialog is nested inside a Drawer or another Dialog.
@@ -498,7 +490,6 @@ export function Dialog({
         <div
           ref={dialogRef}
           {...withDataAutomationId(updateDialog)}
-          data-ui-density={density}
           role="dialog"
           aria-modal="true"
           aria-label={title || t('dialogs.defaultTitle', { defaultValue: 'Dialog' })}
@@ -529,7 +520,7 @@ export function Dialog({
           </div>
           {/* Sticky footer — rendered outside the scrollable body */}
           {footer && (
-            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-[min(var(--ui-space-dialog-y),1rem)] rounded-b-lg [&>div:only-child]:w-full">
+            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y rounded-b-lg [&>div:only-child]:w-full">
               {footer}
             </div>
           )}
@@ -578,7 +569,6 @@ export function Dialog({
         <RadixDialog.Content
           ref={dialogRef}
           {...withDataAutomationId(updateDialog)}
-          data-ui-density={density}
           {...(!hasDescription ? { 'aria-describedby': undefined } : {})}
           className={`fixed top-1/2 left-1/2 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-primary-200))] w-full ${className || 'max-w-3xl'} z-50 max-h-[90vh] flex flex-col`}
           style={dialogStyle}
@@ -683,7 +673,7 @@ export function Dialog({
           </div>
           {/* Sticky footer — rendered outside the scrollable body */}
           {footer && (
-            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-[min(var(--ui-space-dialog-y),1rem)] rounded-b-lg [&>div:only-child]:w-full">
+            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y rounded-b-lg [&>div:only-child]:w-full">
               {footer}
             </div>
           )}
@@ -727,7 +717,7 @@ export function DialogTitle({ children }: { children: ReactNode }): React.ReactE
 }
 
 export function DialogContent({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
-  return <div className={`mt-[var(--ui-dialog-body-top)] ${className || ''}`}>{children}</div>;
+  return <div className={className}>{children}</div>;
 }
 
 export function DialogFooter({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {

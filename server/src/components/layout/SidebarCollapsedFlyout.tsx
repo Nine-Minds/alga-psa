@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { SIDE_MENU_DENSITY, sideMenu } from '@alga-psa/ui/components/sideMenu';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import type { MenuItem } from '@/config/menuConfig';
 import SidebarSubMenuItem from './SidebarSubMenuItem';
 
@@ -107,8 +107,6 @@ const SidebarCollapsedFlyout: React.FC<SidebarCollapsedFlyoutProps> = ({
           sideOffset={6}
           aria-label={label}
           data-automation-id={`sidebar-flyout-${parentId}`}
-          // The portal puts the panel outside the menu, where the page's own set applies.
-          data-ui-density={SIDE_MENU_DENSITY}
           className="z-50 min-w-[13rem] rounded-md border border-sidebar-text/10 bg-subMenu-bg py-2 text-subMenu-text shadow-xl"
           onOpenAutoFocus={(event) => {
             // Hover must not steal focus; a click or Enter should land in the list.

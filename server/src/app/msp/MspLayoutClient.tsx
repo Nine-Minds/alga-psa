@@ -30,7 +30,6 @@ import { MspCallLinkProvider } from '@/components/layout/MspCallLinkProvider';
 import { IncomingCallProvider } from '@/components/layout/IncomingCallProvider';
 import { MspBrandingProvider, type MspBranding } from '@/components/layout/MspBrandingContext';
 import { CurrencyFormatProvider, DateFormatProvider } from '@alga-psa/ui/lib';
-import { useUiDensity } from '@alga-psa/ui/hooks/useUiDensity';
 import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { useKeyboardShortcutPreferenceStorage } from '@/hooks/useKeyboardShortcutPreferenceStorage';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -147,7 +146,6 @@ export function MspLayoutClient({
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
-  useUiDensity(pathname);
   const isOnboardingPage = pathname === "/msp/onboarding";
   const routeBehavior = resolveProductRouteBehavior({ productCode, surfaceKind }, pathname);
   const sessionTenant = session?.user?.tenant;

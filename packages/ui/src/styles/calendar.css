@@ -611,7 +611,7 @@ button[aria-selected="true"].rdp-day {
   align-items: center;
   flex: 1 1 auto;
   min-width: 0;
-  height: var(--ui-control-height, 2.25rem);
+  height: var(--ui-control-height, 2rem);
   padding: 0 0.25rem 0 0;
   border: 1px solid rgb(var(--color-border-200));
   border-radius: 0.5rem;

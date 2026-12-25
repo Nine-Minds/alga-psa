@@ -4373,9 +4373,8 @@ const handleClose = () => {
 
     return (
         <ReflectionContainer id={id} label={`Ticket Details - ${ticket.ticket_number}`}>
-            {/* The screen brings its own set of sizes: it also opens in drawers over pages that have the other one. */}
-            <div data-ui-density="compact" className="bg-[rgb(var(--color-app-ground))]">
-                <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] pt-page-top pb-page-head flex items-center gap-2">
+            <div className="bg-[rgb(var(--color-app-ground))]">
+                <div className={`sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] ${isInDrawer ? 'pt-page-top' : ''} pb-page-head flex items-center gap-2`}>
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />

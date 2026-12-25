@@ -102,67 +102,13 @@
   }
 }
 
-/* Sizes and distances. One set of variables, two sets of values; the names, the
-   rule behind each distance and the way to use them are in
-   docs/ui/design_guidelines.md, "Sizes and spacing". `data-ui-density` stands on
-   <html> (packages/ui/src/lib/uiDensity.ts decides which set a page gets), so
-   menus and pickers in a portal get the page's set too. A dialog, a drawer, the
-   MSP top bar and both side menus carry their own attribute. */
-:root,
-[data-ui-density="comfortable"] {
-    --ui-control-height-xs: 1.75rem;
-    --ui-control-height-sm: 2.25rem;
-    --ui-control-height: 2.25rem;
-    --ui-control-height-lg: 2.75rem;
-    --ui-space-control-x: 1rem;
-    --ui-space-control-x-sm: 0.75rem;
-    --ui-space-tab-y: 0.5rem;
+/* Sizes and distances: one set for the whole product. The names, the rule behind
+   each distance and the way to use them are in docs/ui/design_guidelines.md,
+   "Sizes and spacing".
 
-    --ui-topbar-height: 4.0625rem;
-    --ui-nav-item-height: 2.5rem;
-    /* What the shell puts around a page. A compact page brings its own edge. */
-    --ui-space-shell-x: 0.75rem;
-    --ui-space-shell-top: 0.5rem;
-
-    --ui-space-page-edge: 1.5rem;
-    --ui-space-page-top: 1.5rem;
-    --ui-space-page-head: 1.5rem;
-    --ui-space-head: 1rem;
-    --ui-space-block: 1.5rem;
-    --ui-space-group-label: 0.5rem;
-    --ui-space-toolbar: 0.5rem;
-
-    --ui-space-card-x: 1.5rem;
-    --ui-space-card-y: 1.5rem;
-    --ui-space-card-head: 1.5rem;
-    --ui-space-title: 0.375rem;
-    --ui-space-tile-x: 1rem;
-    --ui-space-tile-y: 1rem;
-    --ui-space-tile-head: 0.5rem;
-    --ui-space-line: 0.75rem;
-    --ui-space-fact: 0.375rem;
-
-    --ui-space-dialog-x: 1.5rem;
-    --ui-space-dialog-y: 1.5rem;
-    --ui-dialog-title-end: 1.5rem;
-    --ui-dialog-close-top: 0.5rem;
-    --ui-dialog-close-right: 0.5rem;
-    --ui-dialog-body-top: 0.5rem;
-
-    --ui-space-field: 1rem;
-    --ui-space-label: 0.25rem;
-    --ui-space-help: 0.5rem;
-
-    --ui-space-list-x: 1.25rem;
-    --ui-space-list-y: 1.25rem;
-    --ui-space-list-row: 0.75rem;
-    --ui-space-comment-name: 0.5rem;
-    --ui-space-comment: 1.25rem;
-}
-
-/* The closer two things belong together, the closer they stand: 4 inside a pair,
+   The closer two things belong together, the closer they stand: 4 inside a pair,
    8 from a row to what it heads, 12 between fields and between blocks. */
-[data-ui-density="compact"] {
+:root {
     --ui-control-height-xs: 1.5rem;
     --ui-control-height-sm: 2rem;
     --ui-control-height: 2rem;
@@ -173,8 +119,6 @@
 
     --ui-topbar-height: 3.0625rem;
     --ui-nav-item-height: 2.25rem;
-    --ui-space-shell-x: 0px;
-    --ui-space-shell-top: 0px;
 
     --ui-space-page-edge: 0.75rem;
     --ui-space-page-top: 0.5rem;
@@ -196,10 +140,6 @@
 
     --ui-space-dialog-x: 1rem;
     --ui-space-dialog-y: 0.75rem;
-    --ui-dialog-title-end: 2.75rem;
-    --ui-dialog-close-top: 1.125rem;
-    --ui-dialog-close-right: 1rem;
-    --ui-dialog-body-top: 0rem;
 
     --ui-space-field: 0.75rem;
     --ui-space-label: 0.25rem;
@@ -212,10 +152,9 @@
     --ui-space-comment: 0.75rem;
 }
 
-/* A finger needs a larger target than a pointer, in both sets. */
+/* A finger needs a larger target than a pointer. */
 @media (pointer: coarse) {
-    :root,
-    [data-ui-density] {
+    :root {
         --ui-control-height-xs: 2rem;
         --ui-control-height-sm: 2.5rem;
         --ui-control-height: 2.5rem;

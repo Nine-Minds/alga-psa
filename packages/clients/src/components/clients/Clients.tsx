@@ -1363,7 +1363,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   if (viewMode === null || areClientPreferencesLoading) {
     return (
-      <div className="w-full px-page-edge pt-page-top pb-page-edge">
+      <div className="w-full pb-page-edge">
         <div className="flex justify-end mb-page-head flex-wrap gap-toolbar">
           {/* Show loading skeleton for controls */}
           <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
@@ -1375,7 +1375,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   }
 
   return (
-    <div className="flex flex-col min-h-full px-page-edge pt-page-top pb-page-edge">
+    <div className="flex flex-col min-h-full pb-page-edge">
         {/* Quick Add Client Dialog */}
         <QuickAddClient
           open={isDialogOpen}

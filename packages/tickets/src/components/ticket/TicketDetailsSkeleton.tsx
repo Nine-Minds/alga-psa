@@ -5,7 +5,7 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 
 export function TicketDetailsSkeleton() {
   return (
-    <div className="space-y-block px-page-edge pt-page-top pb-page-edge">
+    <div className="space-y-block">
       {/* Header skeleton */}
       <div className="flex items-center space-x-5 mb-4">
         <Skeleton className="h-10 w-24" /> {/* Back button */}

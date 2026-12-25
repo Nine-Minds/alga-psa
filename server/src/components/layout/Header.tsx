@@ -817,7 +817,7 @@ export default function Header({
   }, [pathname, searchParams, t, record, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
 
   return (
-    <header data-ui-density="compact" className="flex flex-wrap items-center justify-between min-h-topbar gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-1 shadow-sm md:flex-nowrap">
+    <header className="flex flex-wrap items-center justify-between min-h-topbar gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-1 shadow-sm md:flex-nowrap">
       {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
       <div className="min-w-0 basis-full md:grow md:basis-80">
         <Breadcrumbs items={breadcrumbItems} />

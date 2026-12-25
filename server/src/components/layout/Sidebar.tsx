@@ -5,7 +5,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { SIDE_MENU_DENSITY, sideMenu } from '@alga-psa/ui/components/sideMenu';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
@@ -316,7 +316,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       ref={railRef}
-      data-ui-density={SIDE_MENU_DENSITY}
       data-automation-id={sidebarAutomationId}
       className={`bg-sidebar-bg text-sidebar-text h-screen flex flex-col relative ${
         disableTransition ? '' : 'transition-all duration-300 ease-in-out'
@@ -388,7 +387,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <h2
               id="sidebar-mode-title"
               data-automation-id="sidebar-mode-title"
-              className="px-3 pt-1 pb-2 text-base font-semibold text-sidebar-text truncate"
+              className="px-2 pt-1 pb-2 text-base font-semibold text-sidebar-text truncate"
             >
               {modeTitle}
             </h2>
@@ -397,9 +396,9 @@ const Sidebar: React.FC<SidebarProps> = ({
             <button
               id="settings-back-to-main-button"
               onClick={handleBackToMain}
-              className="w-full h-nav-item px-3 flex items-center gap-2 text-base text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
+              className={`${sideMenu.entry(true)} w-[calc(100%-1rem)] text-base text-sidebar-icon hover:text-sidebar-text transition-colors`}
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className={`h-5 w-5 flex-shrink-0 ${sideMenu.iconGap(true)}`} />
               <span>{backToMainLabel}</span>
             </button>
           ) : (
@@ -409,7 +408,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     id="settings-back-to-main-button"
                     onClick={handleBackToMain}
-                    className="mx-auto h-nav-item w-10 flex items-center justify-center text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
+                    className={`${sideMenu.entry(false)} text-sidebar-icon hover:text-sidebar-text transition-colors`}
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -470,7 +469,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Bottom menu items - only in main mode */}
       {!isSubMode && (
         <div
-          className={`mt-auto transition-all duration-200 ease-out ${
+          className={`${sideMenu.bottom} transition-all duration-200 ease-out ${
             isTransitioning
               ? transitionDirection === 'out'
                 ? 'opacity-0 translate-x-[-10px]'
@@ -478,9 +477,11 @@ const Sidebar: React.FC<SidebarProps> = ({
               : 'opacity-100 translate-x-0'
           }`}
         >
-          <ul className={sideMenu.list}>
-            {translatedBottomMenuItems.map((item) => renderMenuItem(item, 'bottom-menu'))}
-          </ul>
+          <div className={sideMenu.section}>
+            <ul className={sideMenu.list}>
+              {translatedBottomMenuItems.map((item) => renderMenuItem(item, 'bottom-menu'))}
+            </ul>
+          </div>
         </div>
       )}
 

@@ -20,15 +20,15 @@ export function ClientPortalTopBar({
 }: TopBarProps) {
   return (
     <header className="w-full border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-sm">
-      <div className="flex items-center justify-between gap-4 px-6 py-4">
+      <div className="flex min-h-[calc(var(--ui-topbar-height)-1px)] items-center justify-between gap-4 px-4 py-1">
         <div className="min-w-0">
           {breadcrumb && (
-            <div className="text-[11px] uppercase tracking-wider text-[rgb(var(--color-text-500))] truncate">
+            <div className="text-[11px] leading-4 uppercase tracking-wider text-[rgb(var(--color-text-500))] truncate">
               {breadcrumb}
             </div>
           )}
           {title && (
-            <h1 className="mt-0.5 text-xl font-semibold text-[rgb(var(--color-text-900))] truncate">
+            <h1 className="text-xl leading-6 font-semibold text-[rgb(var(--color-text-900))] truncate">
               {title}
             </h1>
           )}

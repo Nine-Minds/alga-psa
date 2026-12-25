@@ -36,9 +36,7 @@ export default async function ClientsPage({
   return (
     <Suspense
       fallback={
-        <div className="px-page-edge pt-page-top">
-          <div className="h-10 w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />
-        </div>
+        <div className="h-control w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />
       }
     >
       <ClientsContent view={Array.isArray(view) ? view[0] : view} />

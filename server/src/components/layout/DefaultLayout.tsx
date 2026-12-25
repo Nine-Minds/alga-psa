@@ -477,7 +477,7 @@ export default function DefaultLayout({
             <PlatformNotificationBanner initialNotices={directoryShell?.platformNotices} />
             <IntegrationHealthBanner initialAlerts={directoryShell?.integrationHealth} />
             <StaleActionBanner />
-            <main className={`flex-1 overflow-hidden flex ${sidebarMode !== 'main' ? 'pt-0 pl-0 pr-shell-x' : 'pt-shell-top px-shell-x'}`}>
+            <main className={`flex-1 overflow-hidden flex ${sidebarMode === 'main' ? 'px-page-edge pt-page-top' : ''}`}>
               <Body>{children}</Body>
               {aiAssistantAvailable ? (
                 <RightSidebar

@@ -1,54 +1,56 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveUiDensity } from '@alga-psa/ui/lib/uiDensity';
 import { UI_HEIGHTS, UI_PADDINGS, UI_SPACES, UI_SPACING } from '@alga-psa/ui/lib/uiSizes';
 import tailwindConfig from '../../../../tailwind.config';
 
 const read = (path: string) => readFileSync(resolve(__dirname, '../../../', path), 'utf8');
 const css = read('app/globals.css');
 
-/** The `--ui-*` declarations of one block, in px. */
-function sizes(block: string): Record<string, number> {
-  const start = css.indexOf(block);
-  expect(start, `${block} in globals.css`).toBeGreaterThan(-1);
-  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
-  return Object.fromEntries(
-    [...body.matchAll(/(--ui-[\w-]+):\s*([\d.]+)(rem|px);/g)].map(([, name, value, unit]) => [
+/** The `--ui-*` declarations in a piece of CSS, in px. */
+const sizes = (part: string): Record<string, number> =>
+  Object.fromEntries(
+    [...part.matchAll(/(--ui-[\w-]+):\s*([\d.]+)(rem|px);/g)].map(([, name, value, unit]) => [
       name,
       Number(value) * (unit === 'rem' ? 16 : 1),
     ]),
   );
-}
 
-const comfortable = sizes(':root,\n[data-ui-density="comfortable"]');
-const compact = sizes('\n[data-ui-density="compact"]');
-const touch = sizes(':root,\n    [data-ui-density]');
+const touchBlock = css.match(/@media \(pointer: coarse\) \{\s*:root \{[^}]*\}\s*\}/)?.[0] ?? '';
+const base = sizes(css.replace(touchBlock, ''));
+const touch = sizes(touchBlock);
 
 describe('size variables', () => {
-  it('defines every shared name in both sets', () => {
+  it('defines every shared name once', () => {
     const names = [
       ...Object.values(UI_HEIGHTS).map((value) => value.slice(4, -1)),
       ...UI_SPACES.map((name) => `--ui-space-${name}`),
     ];
+    expect(Object.keys(base).sort()).toEqual([...names].sort());
     for (const name of names) {
-      expect(comfortable, name).toHaveProperty(name);
-      expect(compact, name).toHaveProperty(name);
-    }
-    expect(Object.keys(compact).sort()).toEqual(Object.keys(comfortable).sort());
-  });
-
-  it('keeps the compact set at or under the comfortable one', () => {
-    for (const name of ['--ui-control-height', '--ui-space-card-x', '--ui-space-card-y', '--ui-space-dialog-x', '--ui-space-block']) {
-      expect(compact[name], name).toBeLessThan(comfortable[name]);
+      expect(css.replace(touchBlock, '').split(`${name}:`), name).toHaveLength(2);
     }
   });
 
-  it('gives a finger at least 40px, in both sets', () => {
-    expect(css).toMatch(/@media \(pointer: coarse\) \{\s*:root,\s*\[data-ui-density\]/);
-    for (const name of ['--ui-control-height', '--ui-control-height-sm', '--ui-control-height-lg']) {
-      expect(touch[name], name).toBeGreaterThanOrEqual(40);
-    }
+  it('gives buttons and fields 32px, and one top bar height', () => {
+    expect(base).toMatchObject({
+      '--ui-control-height-xs': 24,
+      '--ui-control-height-sm': 32,
+      '--ui-control-height': 32,
+      '--ui-control-height-lg': 40,
+      '--ui-topbar-height': 49,
+      '--ui-nav-item-height': 36,
+    });
+  });
+
+  it('gives a finger larger controls', () => {
+    expect(touch).toEqual({
+      '--ui-control-height-xs': 32,
+      '--ui-control-height-sm': 40,
+      '--ui-control-height': 40,
+      '--ui-control-height-lg': 44,
+      '--ui-nav-item-height': 40,
+    });
   });
 
   it('exposes every name to Tailwind', () => {
@@ -59,32 +61,9 @@ describe('size variables', () => {
   });
 });
 
-describe('which page gets which set', () => {
-  it.each([
-    '/msp/tickets',
-    '/msp/tickets/ab3c5b86-1465-47ea-b7a9-757c8a8ad161',
-    '/msp/clients',
-    '/msp/settings/billing',
-  ])('%s is compact', (path) => expect(resolveUiDensity(path)).toBe('compact'));
-
-  it.each([
-    '/client-portal/tickets',
-    '/client-portal/dashboard',
-    '/auth/msp/signin',
-    '/quote/x',
-    '/msp/projects',
-    '/msp/tickets/recurring',
-    '/msp/settings/users',
-    '',
-  ])('"%s" is comfortable', (path) => expect(resolveUiDensity(path)).toBe('comfortable'));
-
-  it('keeps the set of the page a dialog route opens over', () => {
-    expect(resolveUiDensity('/msp/create-client', 'compact')).toBe('compact');
-    expect(resolveUiDensity('/msp/create-client', 'comfortable')).toBe('comfortable');
-    expect(resolveUiDensity('/msp/projects', 'compact')).toBe('comfortable');
-  });
-
-  it('is on <html> from the first paint', () => {
-    expect(read('app/layout.tsx')).toMatch(/<html[\s\S]*?data-ui-density=\{resolveUiDensity\(pathname\)\}/);
-  });
+describe('page edge', () => {
+  it.each(['components/layout/DefaultLayout.tsx', 'components/layout/AlgaDeskMspShell.tsx'])(
+    '%s gives it to every page of the main menu',
+    (path) => expect(read(path)).toMatch(/<main className=[^\n]*px-page-edge pt-page-top/),
+  );
 });

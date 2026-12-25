@@ -737,7 +737,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     <>
     <Dialog
       id="quick-add-client-dialog"
-      density="compact"
       isOpen={open}
       onClose={() => onOpenChange(false)}
       title={t('quickAddClient.title', { defaultValue: 'Add new client' })}

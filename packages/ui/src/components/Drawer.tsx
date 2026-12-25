@@ -120,10 +120,8 @@ const Drawer = ({
             className={`fixed inset-0 bg-black/50 transition-opacity duration-300 data-[state=closed]:opacity-0 data-[state=open]:opacity-100 ${isInDrawer ? 'z-[60]' : 'z-50'}`}
           />
         )}
-        {/* A drawer shows another screen than the page under it, so it does not take that page's set. */}
         <Dialog.Content
           ref={contentRef}
-          data-ui-density="comfortable"
           className={`fixed inset-y-0 right-0 ${widthClasses} bg-[rgb(var(--color-card))] shadow-lg focus:outline-none ${footer ? '' : 'overflow-y-auto'} flex flex-col transform transition-all duration-300 ease-in-out will-change-transform data-[state=open]:translate-x-0 data-[state=closed]:translate-x-full data-[state=closed]:opacity-0 data-[state=open]:opacity-100 ${drawerVariant === 'document' ? 'ticket-document-drawer' : ''} ${isInDrawer ? 'z-[61]' : 'z-50'}`}
           style={isInsideDialog ? { ...widthStyle, pointerEvents: 'auto' } : widthStyle}
           onOpenAutoFocus={(e) => {

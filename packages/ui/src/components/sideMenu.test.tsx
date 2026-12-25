@@ -32,20 +32,25 @@ describe('side menu measures', () => {
   });
 
   it.each(['server/src/components/layout/Sidebar.tsx', 'packages/client-portal/src/components/layout/ClientPortalSidebar.tsx'])(
-    '%s uses every panel measure and the same set of values',
+    '%s uses every panel measure',
     (file) => {
       const source = fs.readFileSync(path.join(root, file), 'utf8');
-      expect(source).toContain('data-ui-density={SIDE_MENU_DENSITY}');
       for (const name of ['width', 'brandRow', 'wideLogo', 'navTop', 'nav', 'section', 'sectionLabel', 'sectionDivider', 'list', 'collapseToggle']) {
         expect(source, name).toMatch(new RegExp(`sideMenu\\.${name}\\b`));
       }
     },
   );
 
-  it('keeps the set of the menu in the flyout, which a portal renders outside the menu', () => {
-    const source = fs.readFileSync(path.join(root, 'server/src/components/layout/SidebarCollapsedFlyout.tsx'), 'utf8');
-    const panel = source.slice(source.indexOf('<Popover.Content'), source.indexOf('<ul className={sideMenu.list}>'));
-    expect(panel).toContain('data-ui-density={SIDE_MENU_DENSITY}');
+  it('starts the last entries of the MSP menu where the others start', () => {
+    const source = fs.readFileSync(path.join(root, 'server/src/components/layout/Sidebar.tsx'), 'utf8');
+    const bottom = source.slice(source.indexOf('sideMenu.bottom'), source.indexOf("renderMenuItem(item, 'bottom-menu')"));
+    expect(bottom).toMatch(/<div className=\{sideMenu\.section\}>\s*<ul className=\{sideMenu\.list\}>/);
+  });
+
+  it('keeps one entry gap before a section without a title', () => {
+    expect(sideMenu.list).toBe('space-y-1');
+    expect(sideMenu.section.split(' ')).toEqual(expect.arrayContaining(['mt-1', 'first:mt-0']));
+    expect(sideMenu.bottom.split(' ')).toContain('pt-1');
   });
 
   it.each([true, false])('gives a loading row the box of a real entry (open: %s)', (open) => {

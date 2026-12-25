@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
 import CustomSelect from './CustomSelect';
-import { Dialog } from './Dialog';
 import { Input } from './Input';
 import { SettingsField, SettingsSection } from './SettingsSection';
 
@@ -64,15 +63,6 @@ describe('shared control sizes', () => {
     expect(cn('h-fit min-h-control', 'size-6')).toBe('size-6');
     expect(cn('h-fit min-h-control', 'min-h-[44px]')).toBe('h-fit min-h-[44px]');
     expect(cn('h-fit min-h-control', 'h-auto min-h-control')).toBe('h-auto min-h-control');
-  });
-});
-
-describe('sets of sizes', () => {
-  it('opens a dialog in the comfortable set unless it asks for the compact one', () => {
-    const { rerender } = render(<Dialog id="d" isOpen onClose={() => {}} title="T">body</Dialog>);
-    expect(screen.getByRole('dialog').dataset.uiDensity).toBe('comfortable');
-    rerender(<Dialog id="d" isOpen onClose={() => {}} title="T" density="compact">body</Dialog>);
-    expect(screen.getByRole('dialog').dataset.uiDensity).toBe('compact');
   });
 });
 

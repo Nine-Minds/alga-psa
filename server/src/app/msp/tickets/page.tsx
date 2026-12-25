@@ -467,7 +467,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       const message = 'permissionError' in consolidatedData
         ? consolidatedData.permissionError
         : consolidatedData.actionError;
-      return <div id="tickets-error-message" className="px-page-edge pt-page-top">{message}</div>;
+      return <div id="tickets-error-message">{message}</div>;
     }
 
     // ── The list's toolbar and header lookups ──────────────────────────────
@@ -522,7 +522,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     };
 
     return (
-      <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))] px-page-edge pt-page-top pb-page-edge">
+      <div id="tickets-page-container" className="bg-[rgb(var(--color-app-ground))] pb-page-edge">
         <MspTicketsPageClient
           consolidatedData={consolidatedData}
           initialFormOptions={consolidatedData.options}
@@ -560,7 +560,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
   } catch (error) {
     console.error('Error fetching user or tickets:', error);
     const { t } = await getServerTranslation(undefined, 'common');
-    return <div id="tickets-error-message" className="px-page-edge pt-page-top">{t('pages.errors.genericError')}</div>;
+    return <div id="tickets-error-message">{t('pages.errors.genericError')}</div>;
   }
 }
 

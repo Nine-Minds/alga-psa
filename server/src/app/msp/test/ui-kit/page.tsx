@@ -88,16 +88,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** The shared controls in one set of sizes. The wrapper's attribute picks the set, as `<html>` does for a page. */
-function DensitySample({ density }: { density: 'compact' | 'comfortable' }) {
-  const id = `density-${density}`;
+/** The shared controls in the product's one set of sizes. */
+function SizesSample() {
+  const id = 'sizes';
   const [tab, setTab] = useState('first');
   return (
     <div
-      data-ui-density={density}
       className="min-w-0 space-y-block rounded-lg border border-[rgb(var(--color-border-200))] px-page-edge pb-page-edge pt-page-top"
     >
-      <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">{density}</h3>
       <div className="flex flex-wrap items-center gap-toolbar">
         <Button id={`${id}-default`}>Default</Button>
         <Button id={`${id}-sm`} size="sm" variant="outline">Small</Button>
@@ -1583,10 +1581,7 @@ export default function ComponentShowcasePage() {
         </Section>
 
         <Section title="Sizes and spacing">
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <DensitySample density="compact" />
-            <DensitySample density="comfortable" />
-          </div>
+          <SizesSample />
         </Section>
 
         <Section title="Contrast Review — clear">

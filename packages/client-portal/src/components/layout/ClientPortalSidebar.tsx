@@ -26,7 +26,7 @@ import type { ProductCode } from '@alga-psa/types';
 import { useBranding } from '@alga-psa/tenancy/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { SIDE_MENU_DENSITY, SideMenuSkeleton, sideMenu } from '@alga-psa/ui/components/sideMenu';
+import { SideMenuSkeleton, sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
 import { pickLogoForSurface } from '@alga-psa/ui/lib/surfaceColor';
@@ -343,7 +343,6 @@ export function ClientPortalSidebar({
     <Tooltip.Provider delayDuration={300}>
       <aside
         ref={panelRef}
-        data-ui-density={SIDE_MENU_DENSITY}
         data-automation-id="client-portal-sidebar"
         data-collapsed={sidebarOpen ? 'false' : 'true'}
         className={`bg-sidebar-bg text-sidebar-text h-screen flex flex-col relative ${transitionClass} ${

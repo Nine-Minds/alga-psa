@@ -46,8 +46,6 @@ export const UI_SPACES = [
   'list-row',
   'comment-name',
   'comment',
-  'shell-x',
-  'shell-top',
 ] as const;
 
 /**

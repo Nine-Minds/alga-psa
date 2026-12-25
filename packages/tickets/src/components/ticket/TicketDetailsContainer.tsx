@@ -381,7 +381,7 @@ export default function TicketDetailsContainer({
 
   return (
     <UnsavedChangesProvider>
-      <div data-ui-density="compact" className="bg-[rgb(var(--color-app-ground))] min-h-screen px-page-edge pb-page-edge">
+      <div className="bg-[rgb(var(--color-app-ground))] min-h-screen pb-page-edge">
         <Suspense fallback={<TicketDetailsSkeleton />}>
           <SeatDataSource dataSource={seatDataSource}>
           {shouldEnableTicketLiveUpdates && liveCurrentUser ? (
