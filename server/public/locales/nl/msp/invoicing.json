@@ -2057,8 +2057,8 @@
             "description": "Factuur met korting en aanpassingen in de vorm van krediet."
           },
           "sample-ticket-time-detail": {
-            "label": "Tijdsdetails per ticket",
-            "description": "Gefactureerde tijd gekoppeld aan tickets, gegroepeerd per ticket, met een ticket met verschillende tarieven en tijd voor projecttaken."
+            "label": "Tijdspecificatie per ticket",
+            "description": "Gefactureerde tijd gekoppeld aan tickets en gegroepeerd per ticket, inclusief tijd voor projecttaken en een ticket met verschillende tarieven."
           },
           "sample-high-line-count": {
             "label": "Veel factuurregels",
@@ -2066,7 +2066,7 @@
           },
           "sample-managed-services-bundles": {
             "label": "Bundels voor beheerde services",
-            "description": "Vaste bundels met regels per onderdeel: aantallen gebruikersplaatsen, wijziging +/- ten opzichte van de vorige periode en een combinatiebundel met gebruikersplaatsen en toegewezen capaciteit."
+            "description": "Vaste bundels met regels per onderdeel: aantallen gebruikersplaatsen, wijziging (+/-) ten opzichte van de vorige periode en een combinatiebundel met gebruikersplaatsen en een toegerekend deel van de bundelprijs."
           },
           "sample-simple-quote": {
             "label": "Eenvoudige offerte",
