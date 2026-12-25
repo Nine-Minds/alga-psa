@@ -1,10 +1,14 @@
 /* @vitest-environment jsdom */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import de from '../../../../server/public/locales/de/features/tickets.json';
 import { DEFAULT_MAX_CLIPBOARD_IMAGE_BYTES } from '../lib/clipboardImageUtils';
 import { useQuickAddRichTextUploadSession } from './useQuickAddRichTextUploadSession';
+
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const de = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../server/public/locales/de/features/tickets.json'), 'utf8'));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options: Record<string, unknown>) =>
