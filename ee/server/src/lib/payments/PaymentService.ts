@@ -9,6 +9,7 @@
  * - Recording payments and updating invoice status
  */
 
+import { AUTOPAY_HISTORY_READ, reserveStripeObservation } from './stripeObservationReceipt';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Knex } from 'knex';
@@ -1208,23 +1209,18 @@ export class PaymentService {
       metadata: { tenant_id: this.tenantId, invoice_id: link.invoice_id, payment_link_id: link.link_id },
     };
     const rows = this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events');
-    const event = { provider_type: 'stripe', external_event_id: externalEventId, event_type: SCHEDULED_CHECKOUT_READ };
+    const event = { provider_type: 'stripe', external_event_id: externalEventId, event_type: SCHEDULED_CHECKOUT_READ } as const;
     const tracksProviderStart = Boolean(options?.expirationReconciliation || options?.knownIntent);
 
     // Reserve the observation before contacting Stripe. If the result cannot be saved,
     // the incomplete receipt prevents a later omission from closing the session.
-    const reserve = (query: typeof rows) => query.insert({
-      ...event,
-      tenant: this.tenantId,
-      invoice_id: link.invoice_id,
-      event_data: {
-        data: { object: session },
-        ...(options?.knownIntent ? { [CHECKOUT_READ_WITH_KNOWN_INTENT]: true, [CHECKOUT_READ_PAYMENT_INTENT]: options.knownIntent } : {}),
-        ...(options?.expirationReconciliation ? { [EXPIRATION_RECONCILIATION_READ]: true } : {}),
-        ...(tracksProviderStart ? { [EXPIRATION_READ_BEFORE_PROVIDER]: true } : {}),
-      },
-      processed: false,
-      processing_status: 'processing',
+    const reserve = (query: typeof rows) => reserveStripeObservation(query, event, {
+      tenant: this.tenantId, invoice_id: link.invoice_id,
+    }, {
+      data: { object: session },
+      ...(options?.knownIntent ? { [CHECKOUT_READ_WITH_KNOWN_INTENT]: true, [CHECKOUT_READ_PAYMENT_INTENT]: options.knownIntent } : {}),
+      ...(options?.expirationReconciliation ? { [EXPIRATION_RECONCILIATION_READ]: true } : {}),
+      ...(tracksProviderStart ? { [EXPIRATION_READ_BEFORE_PROVIDER]: true } : {}),
     });
     const creation = options?.creation;
     if (creation) {
@@ -1760,7 +1756,7 @@ export class PaymentService {
    * Processes a payment webhook event.
    */
   async processWebhookEvent(event: PaymentWebhookEvent): Promise<WebhookProcessingResult> {
-    if (event.eventType === SCHEDULED_CHECKOUT_READ) {
+    if (event.eventType === SCHEDULED_CHECKOUT_READ || event.eventType === AUTOPAY_HISTORY_READ) {
       return { success: false, error: 'Reserved payment event type' };
     }
 

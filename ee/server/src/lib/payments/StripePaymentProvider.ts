@@ -130,6 +130,7 @@ export type AutopaySubmissionReservation = {
   providerScope: string;
   authorizedAt: string;
   reservedAt: string;
+  existingPaymentIds?: string[];
 };
 
 // Leave an hour of margin before Stripe can prune a v1 idempotency key.
@@ -290,6 +291,7 @@ export class StripePaymentProvider implements PaymentProvider {
     reservation: AutopaySubmissionReservation,
     intentId: string | null,
     isResolvedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
+    captureMatch?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
     if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
     const stripe = await this.getStripe();
@@ -303,21 +305,34 @@ export class StripePaymentProvider implements PaymentProvider {
     const created = { gte: Math.floor((reservedAt - day) / 1000), lte: Math.ceil((reservedAt + 2 * day) / 1000) };
     const { attemptId, invoiceId, amount, currency, customerId } = reservation.request;
     const seen = new Set<string>();
+    const validEntry = (intent: Stripe.PaymentIntent) => {
+      const customer = typeof intent?.customer === 'string' ? intent.customer : intent?.customer?.id;
+      return typeof intent?.id === 'string' && intent.id.startsWith('pi_') &&
+        customer === customerId && intent.status && Number.isSafeInteger(intent.amount) &&
+        /^[a-z]{3}$/i.test(intent.currency) && (intent.created === undefined ||
+          (Number.isSafeInteger(intent.created) && intent.created >= created.gte && intent.created <= created.lte));
+    };
     let match: Stripe.PaymentIntent | null = null;
     let cursor: string | undefined;
     for (;;) {
       const page: Stripe.ApiList<Stripe.PaymentIntent> = await stripe.paymentIntents.list({
         customer: customerId, created, limit: 100, ...(cursor ? { starting_after: cursor } : {}),
       });
-      if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean' ||
+      if (!Array.isArray(page?.data)) return undefined;
+      // Journal every attributable match in this page before classifying it.
+      // A contradictory entry cannot erase exact evidence from the same page.
+      let validMatches = true;
+      if (captureMatch) {
+        for (const candidate of page.data) {
+          if (candidate?.metadata?.autopay_attempt_id === attemptId && validEntry(candidate)) {
+            if (!await captureMatch(candidate)) validMatches = false;
+          }
+        }
+      }
+      if (!validMatches || typeof page.has_more !== 'boolean' ||
           (page.has_more && !page.data.length)) return undefined;
       for (const intent of page.data) {
-        if (!intent?.id?.startsWith('pi_') || seen.has(intent.id)) return undefined;
-        const customer = typeof intent.customer === 'string' ? intent.customer : intent.customer?.id;
-        if (customer !== customerId ||
-            !intent.status || !Number.isSafeInteger(intent.amount) || !/^[a-z]{3}$/i.test(intent.currency) ||
-            (intent.created !== undefined && (!Number.isSafeInteger(intent.created) ||
-              intent.created < created.gte || intent.created > created.lte))) return undefined;
+        if (!validEntry(intent) || seen.has(intent.id)) return undefined;
         seen.add(intent.id);
         const metadata = intent.metadata ?? {};
         if (metadata.autopay_attempt_id === attemptId) {

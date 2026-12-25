@@ -51,9 +51,15 @@ describe('Stripe autopay recovery evidence', () => {
     const { provider, reservation, list, retrieve } = fixture();
     const intent = { id: 'pi_original', customer: reservation.request.customerId, status: 'succeeded',
       amount: 45_000, currency: 'usd', metadata: { autopay_attempt_id: 'attempt' } };
+    const conflict = { ...intent, id: 'pi_conflicting' };
+    const capture = vi.fn(async () => true);
     list.mockResolvedValueOnce({ has_more: true, data: [intent] })
-      .mockResolvedValueOnce({ has_more: false, data: [{ ...intent, id: 'pi_conflicting' }] });
-    expect(await provider.observeReservedAutopayIntent(reservation, null)).toBeUndefined();
+      .mockImplementationOnce(async () => {
+        expect(capture).toHaveBeenCalledExactlyOnceWith(intent);
+        return { has_more: false, data: [conflict] };
+      });
+    expect(await provider.observeReservedAutopayIntent(reservation, null, undefined, capture)).toBeUndefined();
+    expect(capture.mock.calls).toEqual([[intent], [conflict]]);
     retrieve.mockResolvedValueOnce(intent);
     expect(await provider.observeReservedAutopayIntent(reservation, intent.id)).toEqual(intent);
     expect(retrieve).toHaveBeenCalledExactlyOnceWith(intent.id);
