@@ -1,0 +1,51 @@
+name: Emulator packages
+
+# Packs the published emulator packages and uses them from outside the checkout.
+# Keep this out of required checks: a path-filtered workflow that does not start
+# leaves a required check pending.
+on:
+  pull_request:
+    paths:
+      - 'packages/emulators/host/**'
+      - 'packages/emulators/stripe/**'
+      - 'packages/build-tools/**'
+      - 'scripts/emulator-consumer-test.mjs'
+      - 'scripts/fixtures/emulator-consumer/**'
+      - 'tsconfig.json'
+      - 'tsconfig.base.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/emulator-packages.yml'
+      - '.github/workflows/publish-emulators.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/emulators/host/**'
+      - 'packages/emulators/stripe/**'
+      - 'packages/build-tools/**'
+      - 'scripts/emulator-consumer-test.mjs'
+      - 'scripts/fixtures/emulator-consumer/**'
+      - 'tsconfig.json'
+      - 'tsconfig.base.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/emulator-packages.yml'
+      - '.github/workflows/publish-emulators.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consumer-test:
+    name: Consumer test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: node scripts/emulator-consumer-test.mjs
