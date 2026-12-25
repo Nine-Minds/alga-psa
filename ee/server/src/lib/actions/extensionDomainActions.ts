@@ -1,8 +1,7 @@
 'use server'
 
-import { createTenantKnex } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
-import { getSession } from '@alga-psa/auth';
+import { hasPermission, withAuth } from '@alga-psa/auth';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import type { Knex } from 'knex';
 import { computeDomain, enqueueProvisioningWorkflow } from '@ee/lib/extensions/runtime/provision';
@@ -20,10 +19,9 @@ export interface InstallInfo {
 }
 
 // Accepts only registryId (v2). Classic extension id is not supported.
-export async function getInstallInfo(registryId: string): Promise<InstallInfo | null> {
-  const { tenant } = await createTenantKnex();
-  if (!tenant) throw new Error('Tenant not found');
-  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: (await getSession())?.user?.id }, 'extension_actions');
+// Login only, with no extension:read check: ordinary staff and client-portal users need this to open extensions.
+export const getInstallInfo = withAuth(async (user, { tenant }, registryId: string): Promise<InstallInfo | null> => {
+  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'extension_actions');
   const adminDb: Knex = await getAdminConnection();
   const reg = await tenantDb(adminDb, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
     .where({ id: registryId })
@@ -52,13 +50,14 @@ export async function getInstallInfo(registryId: string): Promise<InstallInfo | 
     content_hash: (result as any).content_hash || null,
     version_id: (result as any).version_id || null,
   };
-}
+});
 
 // Accepts only registryId (v2). Classic extension id is not supported.
-export async function reprovisionExtension(registryId: string): Promise<{ domain: string }> {
-  const { tenant } = await createTenantKnex();
-  if (!tenant) throw new Error('Tenant not found');
-  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: (await getSession())?.user?.id }, 'extension_actions');
+export const reprovisionExtension = withAuth(async (user, { tenant }, registryId: string): Promise<{ domain: string }> => {
+  if (user.user_type === 'client' || !(await hasPermission(user, 'extension', 'write'))) {
+    throw new Error('Insufficient permissions');
+  }
+  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'extension_actions');
   const adminDb: Knex = await getAdminConnection();
   const reg = await tenantDb(adminDb, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_registry')
     .where({ id: registryId })
@@ -78,4 +77,4 @@ export async function reprovisionExtension(registryId: string): Promise<{ domain
     });
   await enqueueProvisioningWorkflow({ tenantId: tenant, extensionId: registryId, installId: install.id }).catch(() => {});
   return { domain };
-}
+});

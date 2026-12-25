@@ -34,11 +34,6 @@ type V2ExtensionListItem = {
   description?: string | null;
 };
 
-type BundleInfo = {
-  content_hash: string;
-  canonical_key: string; // sha256/<hex>/bundle.tar.zst
-};
-
 export const fetchInstalledExtensionsV2 = withOptionalAuth(async (user, ctx): Promise<V2ExtensionListItem[]> => {
   const { knex } = await createTenantKnex();
   const tenant = ctx?.tenant;
@@ -516,29 +511,4 @@ export const installExtensionForCurrentTenantV2 = withOptionalAuth(async (user, 
   }
 
   return { success: true, installId };
-})
-
-/**
- * Get the current bundle content hash and storage key (canonical) for the tenant's install of a registry entry.
- */
-export const getBundleInfoForInstall = withOptionalAuth(async (user, ctx, registryId: string): Promise<BundleInfo | null> => {
-  const { knex } = await createTenantKnex();
-  const tenant = ctx?.tenant;
-  if (!tenant) throw new Error('Tenant not found');
-
-  const ti = await tenantDb(knex, tenant).table('tenant_extension_install')
-    .where({ registry_id: registryId })
-    .first(['version_id']);
-  if (!ti) return null;
-
-  const bundle = await tenantDb(knex, tenant).table('extension_bundle')
-    .where({ version_id: (ti as any).version_id })
-    .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }])
-    .first(['content_hash']);
-  if (!bundle) return null;
-
-  const ch = (bundle as any).content_hash as string; // expected sha256:<hex>
-  const hex = ch.startsWith('sha256:') ? ch.substring('sha256:'.length) : ch;
-  const canonical_key = `tenants/${tenant}/extensions/${registryId}/sha256/${hex}/bundle.tar.zst`;
-  return { content_hash: ch, canonical_key };
 })

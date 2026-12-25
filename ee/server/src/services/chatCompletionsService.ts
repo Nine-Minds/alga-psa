@@ -27,7 +27,6 @@ import {
 import { SEARCH_OBJECT_TYPES, type IUserWithRoles, type SearchObjectType } from '@alga-psa/types';
 import { TemporaryApiKeyService } from './temporaryApiKeyService';
 import { parseAssistantContent, ParsedAssistantContent } from '../utils/chatContent';
-import { reprovisionExtension } from '../lib/actions/extensionDomainActions';
 import { toAiCreditsError } from '../lib/aiGateway/errors';
 import {
   resolveChatProvider,
