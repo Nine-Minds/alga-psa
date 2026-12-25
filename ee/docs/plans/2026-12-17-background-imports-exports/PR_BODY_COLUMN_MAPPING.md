@@ -22,6 +22,8 @@ not a date is now left out with a note. It used to refuse the whole import.
 
 - The encoding, separator and decimal mark cannot be corrected in Settings.
 - German *values* are not translated: "Ja" and "Nein" in a yes/no column are not understood, so a column "Aktiv" is not matched.
+  The field labels name the accepted words (yes/no) in every language. If the user chooses such a field by hand, a cell such as
+  "Nein" is left out with a note, so a new product with it is saved as active.
   Countries in the clients window are the exception. A column "Aufgabentyp" or "Typ" is not matched either, because tasks store the
   English key of a type. It can be chosen by hand.
 - A country the clients window does not know, such as "Bayern" in a column "Land", refuses that row. "Land" is now matched
@@ -37,8 +39,9 @@ not a date is now left out with a note. It used to refuse the whole import.
 2. **Locations and Ticket comments** in Settings cannot be imported from a single spreadsheet, and never could: each row must link to a
    client or ticket by its ID inside the same package, and one spreadsheet holds only one type of record. The step now warns about it.
    Either remove the two from the list, or look the client or ticket up by its name or number.
-3. **Products without a readable price** are saved with a price of 0, as before, although the step says such an amount is "not
-   imported". This covers an empty price and an amount like `1.299` that can mean two things. Usage of the product is then billed at 0.
+3. **Products without a readable price** are saved with a price of 0, as before. This covers an empty price and an
+   amount like `1.299` that can mean two things. When one of the first prices cannot be read, the step now says that a new product
+   gets a price of 0. Usage of the product is then billed at 0.
    They could be saved without a price instead. The product list would show "—", but usage of such a product outside a contract line
    would stop the invoice until someone sets a price. Keep 0, or save them without a price? And for spreadsheets only, or for every
    import?
