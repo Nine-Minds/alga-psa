@@ -291,7 +291,7 @@ export class StripePaymentProvider implements PaymentProvider {
     reservation: AutopaySubmissionReservation,
     intentId: string | null,
     isResolvedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
-    captureMatch?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
+    capturePage?: (intents: Stripe.PaymentIntent[]) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
     if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
     const stripe = await this.getStripe();
@@ -321,16 +321,12 @@ export class StripePaymentProvider implements PaymentProvider {
       if (!Array.isArray(page?.data)) return undefined;
       // Journal every attributable match in this page before classifying it.
       // A contradictory entry cannot erase exact evidence from the same page.
-      let validMatches = true;
-      if (captureMatch) {
-        for (const candidate of page.data) {
-          if (candidate?.metadata?.autopay_attempt_id === attemptId && validEntry(candidate)) {
-            if (!await captureMatch(candidate)) validMatches = false;
-          }
-        }
+      if (capturePage) {
+        const candidates = page.data.filter((candidate) =>
+          candidate?.metadata?.autopay_attempt_id === attemptId && validEntry(candidate));
+        if (candidates.length && !await capturePage(candidates)) return undefined;
       }
-      if (!validMatches || typeof page.has_more !== 'boolean' ||
-          (page.has_more && !page.data.length)) return undefined;
+      if (typeof page.has_more !== 'boolean' || (page.has_more && !page.data.length)) return undefined;
       for (const intent of page.data) {
         if (!validEntry(intent) || seen.has(intent.id)) return undefined;
         seen.add(intent.id);

@@ -52,11 +52,18 @@ export function beginStripeObservationEvidence(rows: ObservationRows, db: Knex) 
     .update({ event_data: db.raw('event_data - ?::text', [STRIPE_OBSERVATION_REPEATABLE_READ]) });
 }
 
-export async function retainFailedStripeObservation(rows: ObservationRows) {
-  // Leave the payload intact. The failed state bars reclamation even when
-  // the write that would have removed the repeatable-read marker was rejected.
-  if (await rows.clone().update({ processing_status: 'failed' }) !== 1) {
-    throw new Error('Stripe observation uncertainty could not be retained');
+export async function retainFailedStripeObservation(
+  rows: ObservationRows, holdOwner: () => Promise<number>,
+) {
+  // Do this under the live reader lock. If the receipt store rejects even a
+  // status-only update, the reservation owner must independently block reuse.
+  try {
+    if (await rows.clone().update({ processing_status: 'failed' }) !== 1) {
+      throw new Error('Stripe observation receipt no longer exists');
+    }
+  } catch (error) {
+    if (await holdOwner() === 1) return;
+    throw new Error('Stripe observation uncertainty could not be retained', { cause: error });
   }
 }
 

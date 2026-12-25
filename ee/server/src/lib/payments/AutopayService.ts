@@ -40,6 +40,8 @@ type AutopayAttemptIdentity = {
 };
 type AutopayCancellationReason = 'no_intent_found' | 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner';
 
+const UNRECORDED_STRIPE_OBSERVATION = 'stripe_observation_unrecorded';
+
 export class AutopayService {
 
   private constructor(private readonly tenantId: string, private readonly knex: Knex) {}
@@ -338,6 +340,7 @@ export class AutopayService {
         payment_intent_id: null,
       });
       if (replay) {
+        claim.whereRaw('failure_code IS DISTINCT FROM ?', [UNRECORDED_STRIPE_OBSERVATION]);
         claim.whereRaw("submission_reservation->>'reservedAt' = ?", [replay.reservedAt]);
       } else if (!stage) {
         claim.where({ submission_pending: true }).whereNull('submission_reservation');
@@ -600,6 +603,7 @@ export class AutopayService {
       processingStartedAt: new Date(attempt.updated_at).toISOString(),
       ...(attempt.submission_pending != null && { recoveryPending: true }),
     } as const;
+    if (reservation && attempt.failure_code === UNRECORDED_STRIPE_OBSERVATION) return unresolved;
     const provider = createStripePaymentProvider(this.tenantId);
     const resolvedCheckout: Stripe.PaymentIntent[] = [];
     let intent;
@@ -680,7 +684,8 @@ export class AutopayService {
     }).where((query) => {
       query.whereNull('payment_intent_id');
       if (intentId) query.orWhere({ payment_intent_id: intentId });
-    }).whereRaw('submission_reservation = ?::jsonb', [JSON.stringify(reservation)]);
+    }).whereRaw('submission_reservation = ?::jsonb', [JSON.stringify(reservation)])
+      .whereRaw('failure_code IS DISTINCT FROM ?', [UNRECORDED_STRIPE_OBSERVATION]);
   }
 
   private async bindReservedIntent(attempt: any, reservation: AutopaySubmissionReservation, intentId: string, succeeded: boolean) {
@@ -781,6 +786,12 @@ export class AutopayService {
     if (!reserved) return undefined;
 
     const receipt = this.autopayObservationRows(attempt).where(event).where({ processed: false, processing_status: 'processing' });
+    // Keep the exact submission processing if the receipt store is unavailable.
+    // This is an uncertainty hold, never a decline or permission to retry.
+    const retainUncertainty = () => retainFailedStripeObservation(receipt, () =>
+      this.reservedSubmission(attempt, reservation).update({
+        failure_code: UNRECORDED_STRIPE_OBSERVATION, updated_at: this.knex.fn.now(),
+      }));
     let writePending = false;
     let storedOnReceipt = false;
     let acceptingEvidence = false;
@@ -792,12 +803,19 @@ export class AutopayService {
         writePending = true;
         if (await startStripeObservation(receipt, this.knex, 'repeatable-read') !== 1) return undefined;
         writePending = false;
-        return provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidate) => {
+        return provider.observeReservedAutopayIntent(reservation, null, isResolvedCheckout, async (candidates) => {
           writePending = true;
           let matches = false;
+          let validPage = true;
           try {
-            matches = await this.matchesRecoveredIntent(attempt, candidate, reservation);
-            if (matches) {
+            // Build the complete page before the first fallible receipt write.
+            // Fallback evidence must also include any competing payment.
+            for (const candidate of candidates) {
+              if (!await this.matchesRecoveredIntent(attempt, candidate, reservation)) {
+                validPage = false;
+                continue;
+              }
+              matches = true;
               paymentIntentIds.add(candidate.id);
               if (candidate.status === 'succeeded') succeededIntent = candidate.id;
             }
@@ -824,16 +842,16 @@ export class AutopayService {
                 });
                 writePending = false;
               } catch (fallbackError) {
-                await retainFailedStripeObservation(receipt);
+                await retainUncertainty();
                 throw new AggregateError([error, fallbackError], 'Stripe autopay evidence writes failed');
               }
             } else {
-              await retainFailedStripeObservation(receipt);
+              await retainUncertainty();
             }
             throw error;
           }
           writePending = false;
-          return matches;
+          return validPage;
         });
       });
     } finally {

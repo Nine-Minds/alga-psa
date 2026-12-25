@@ -5729,17 +5729,24 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
     });
 
     it.each([
-      { status: 'processing', rejectInsert: false },
-      { status: 'succeeded', rejectInsert: false },
-      { status: 'processing', rejectInsert: true },
-    ] as const)('T022 holds $status autopay after a rejected evidence fence update (fallback insert rejected: $rejectInsert)', async ({
-      status, rejectInsert,
+      { status: 'processing', fault: 'update only' },
+      { status: 'succeeded', fault: 'update only' },
+      { status: 'processing', fault: 'fallback insert' },
+      { status: 'processing', fault: 'all receipt writes' },
+      { status: 'succeeded', fault: 'all receipt writes' },
+      { status: 'processing', fault: 'update with competing success' },
+    ] as const)('T022 holds $status autopay after a rejected evidence fence update ($fault)', async ({
+      status, fault,
     }) => {
+      const rejectAll = fault === 'all receipt writes';
+      const rejectInsert = rejectAll || fault === 'fallback insert';
+      const conflict = fault === 'update with competing success';
       const { tenant, invoiceId, service, attemptId, attempt, request, reservation, list, retrieve, worker } =
         await interruptDirectAutopay();
       const succeeded = autopayIntentEvidence(tenant, request, 'pi_rejected_evidence_fence');
       const intent = { ...succeeded, status, amount_received: status === 'succeeded' ? request.amount : 0 };
-      list.mockResolvedValueOnce({ has_more: false, data: [intent] });
+      const competing = { ...succeeded, id: 'pi_competing_success' };
+      list.mockResolvedValueOnce({ has_more: false, data: conflict ? [intent, competing] : [intent] });
       await db.raw(`
         CREATE FUNCTION reject_autopay_fence() RETURNS trigger LANGUAGE plpgsql AS $func$
         BEGIN RAISE EXCEPTION 'T022 rejected autopay fence write'; END; $func$;
@@ -5750,6 +5757,13 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         EXECUTE FUNCTION reject_autopay_fence();
       `);
       try {
+        if (rejectAll) {
+          await db.raw(`
+            CREATE TRIGGER reject_autopay_hold BEFORE UPDATE ON payment_webhook_events
+            FOR EACH ROW WHEN (NEW.event_type = 'psa.autopay.history_read' AND NEW.processing_status = 'failed')
+            EXECUTE FUNCTION reject_autopay_fence();
+          `);
+        }
         if (rejectInsert) {
           await db.raw(`
             CREATE TRIGGER reject_autopay_fallback BEFORE INSERT ON payment_webhook_events
@@ -5767,13 +5781,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       });
       const [retained] = await receipts();
       expect(retained).toMatchObject(rejectInsert ? {
-        processed: false, processing_status: 'failed',
+        processed: false, processing_status: rejectAll ? 'processing' : 'failed',
         event_data: { payment_intent_ids: [], stripe_observation_repeatable_read: true },
       } : {
         processed: true, processing_status: 'completed',
-        event_data: { payment_intent_ids: [intent.id] },
+        event_data: { payment_intent_ids: conflict ? [intent.id, competing.id] : [intent.id] },
       });
-      if (status === 'succeeded') expect(retained.event_data.succeeded_intent_id).toBe(intent.id);
+      if (rejectAll) expect(await attempt()).toMatchObject({ failure_code: 'stripe_observation_unrecorded' });
+      if (conflict) expect(retained.event_data.succeeded_intent_id).toBe(competing.id);
+      if (status === 'succeeded' && !rejectInsert) expect(retained.event_data.succeeded_intent_id).toBe(intent.id);
 
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
       vi.setSystemTime(new Date(Date.parse(reservation.reservedAt) + 73 * 3_600_000));
@@ -5790,7 +5806,15 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(directPayment.reserveLink).not.toHaveBeenCalled();
       await expectCheckoutLedger(tenant, invoiceId, []);
 
-      if (!rejectInsert) {
+      if (rejectInsert || conflict) {
+        list.mockResolvedValueOnce({ has_more: false, data: [{ ...intent, status: 'canceled', amount_received: 0 }] });
+        const restarted = await worker();
+        expect(await restarted.reconcileAttempt(attemptId, true)).toMatchObject({ status: 'unresolved' });
+        await expect(restarted.createRetryAttempt(attemptId, new Date().toISOString())).rejects.toThrow(/unresolved/);
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(await attempt()).toMatchObject({ status: 'processing', payment_intent_id: null });
+        await expectCheckoutLedger(tenant, invoiceId, []);
+      } else {
         retrieve.mockResolvedValue(succeeded);
         expect(await (await worker()).reconcileAttempt(attemptId, true)).toEqual({ status: 'succeeded' });
         expect(await (await worker()).reconcileAttempt(attemptId, true)).toEqual({ status: 'succeeded' });
@@ -6056,9 +6080,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       let observing!: () => void;
       const observed = new Promise<void>((resolve) => { observing = resolve; });
       let reportAbsence!: (result: null) => void;
-      directPayment.observeReservedIntent.mockImplementation(async (_reservation, intentId, _isResolvedCheckout, captureMatch) => {
+      directPayment.observeReservedIntent.mockImplementation(async (_reservation, intentId, _isResolvedCheckout, capturePage) => {
         const intent = await directPayment.retrieveIntent(attemptId);
-        if (intent && !intentId && !await captureMatch(intent)) return undefined;
+        if (intent && !intentId && !await capturePage([intent])) return undefined;
         return intent;
       });
       directPayment.retrieveIntent.mockImplementationOnce(() => {
