@@ -98,6 +98,7 @@ import { useCredentialsVaultTab } from './useCredentialsVaultTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
 import { useClientAuditsTab } from './useClientAuditsTab';
 import { useClientServiceSummaryTab } from './useClientServiceSummaryTab';
+import { clientDependencyLabel } from './clientDependencyLabel';
 
 // Code-split everything that does not render on the command-center landing:
 // focus-view tabs and dialogs load on first use instead of in the initial chunk.
@@ -245,14 +246,6 @@ interface ClientDetailsProps {
   initialTimeline?: Promise<any>;
   initialSoftware?: Promise<any>;
 }
-
-const mapInboundDestinationOptions = (rows: any[]): SelectOption[] =>
-  rows.map((row: any) => ({
-    value: row.id,
-    label: row.is_active
-      ? `${row.display_name} (${row.short_name})`
-      : `${row.display_name} (${row.short_name}) [inactive]`,
-  })) as SelectOption[];
 
 /**
  * Mounted only while the Tickets tab content is rendered; triggers the lazy
@@ -514,7 +507,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           return;
         }
 
-        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus));
+        setEntraSyncStatus(formatEntraRunStatusLabel(nextStatus, t));
         if (isTerminalEntraRunStatus(nextStatus)) {
           setEntraSyncRunId(null);
         }
@@ -532,30 +525,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [entraSyncRunId, fetchEntraSyncRunStatus]);
+  }, [entraSyncRunId, fetchEntraSyncRunStatus, t]);
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
-        invoice_copy_recipient: ['clientsPage.dependency.invoiceCopyRecipient', 'invoice copy recipient', 'clientsPage.dependency.invoiceCopyRecipients', 'invoice copy recipients'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
 
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
@@ -582,7 +555,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
@@ -687,7 +660,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, true);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -710,7 +683,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   };
@@ -722,7 +697,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, false);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to mark client as inactive'));
+        handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
         resetDeleteState();
         return;
       }
@@ -737,7 +712,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       resetDeleteState();
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
       resetDeleteState();
     }
   };
@@ -757,7 +734,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         const result = await markClientInactiveWithContacts(editedClient.client_id, false);
 
         if (!result.success) {
-          handleError(new Error(result.message || 'Failed to mark client as inactive'));
+          handleError(new Error(result.message || t('clientsPage.markInactiveFailed', { defaultValue: 'Failed to mark client as inactive' })));
           return;
         }
 
@@ -769,7 +746,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         router.refresh();
       }
     } catch (error: any) {
-      handleError(error, 'An error occurred while marking the client as inactive. Please try again.');
+      handleError(error, t('clientDetails.markInactiveError', {
+        defaultValue: 'An error occurred while marking the client as inactive. Please try again.',
+      }));
     }
   };
 
@@ -788,7 +767,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         const result = await markClientActiveWithContacts(editedClient.client_id, false);
 
         if (!result.success) {
-          handleError(new Error(result.message || 'Failed to reactivate client'));
+          handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
           return;
         }
 
@@ -800,7 +779,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         router.refresh();
       }
     } catch (error: any) {
-      handleError(error, 'An error occurred while reactivating the client. Please try again.');
+      handleError(error, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -810,7 +791,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientActiveWithContacts(editedClient.client_id, reactivateContacts);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to reactivate client'));
+        handleError(new Error(result.message || t('clientsPage.reactivateFailed', { defaultValue: 'Failed to reactivate client' })));
         setIsReactivateDialogOpen(false);
         return;
       }
@@ -833,7 +814,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       setIsReactivateDialogOpen(false);
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while reactivating the client. Please try again.');
+      handleError(error, t('clientDetails.reactivateError', {
+        defaultValue: 'An error occurred while reactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -848,7 +831,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       const result = await markClientInactiveWithContacts(editedClient.client_id, deactivateContacts);
 
       if (!result.success) {
-        handleError(new Error(result.message || 'Failed to deactivate client'));
+        handleError(new Error(result.message || t('clientsPage.deactivateFailed', { defaultValue: 'Failed to deactivate client' })));
         setIsDeactivateDialogOpen(false);
         return;
       }
@@ -871,7 +854,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       setIsDeactivateDialogOpen(false);
       router.refresh();
     } catch (error: any) {
-      handleError(error, 'An error occurred while deactivating the client. Please try again.');
+      handleError(error, t('clientDetails.deactivateError', {
+        defaultValue: 'An error occurred while deactivating the client. Please try again.',
+      }));
     }
   };
 
@@ -1243,7 +1228,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       // Prefer workflowId because the upstream `runId` here is Temporal's
       // firstExecutionRunId, which has no row in entra_sync_runs — polling it
       // would never reach a terminal state.
-      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId);
+      const syncState = resolveEntraClientSyncStartState(result.data?.workflowId || result.data?.runId, t);
       if (syncState.shouldPoll && syncState.runId) {
         setEntraSyncRunId(syncState.runId);
         setEntraSyncStatus(syncState.statusMessage);
@@ -1427,8 +1412,19 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   );
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<SelectOption[]>(
-    []
+  const [inboundDestinations, setInboundDestinations] = useState<any[]>([]);
+  const inboundDestinationOptions = useMemo<SelectOption[]>(
+    () => inboundDestinations.map((row) => ({
+      value: row.id,
+      label: row.is_active
+        ? `${row.display_name} (${row.short_name})`
+        : t('clientDetails.inboundDestinationInactive', {
+            name: row.display_name,
+            shortName: row.short_name,
+            defaultValue: '{{name}} ({{shortName}}) [inactive]',
+          }),
+    })),
+    [inboundDestinations, t]
   );
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(commandCenterMode);
 
@@ -1464,14 +1460,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         if (cancelled) return;
         if (isClientActionError(rows)) {
           console.error('Failed to load inbound ticket destination options:', getErrorMessage(rows));
-          setInboundDestinationOptions([]);
+          setInboundDestinations([]);
           return;
         }
-        setInboundDestinationOptions(mapInboundDestinationOptions(rows ?? []));
+        setInboundDestinations(rows ?? []);
       } catch (error) {
         if (cancelled) return;
         console.error('Failed to load inbound ticket destination options:', error);
-        setInboundDestinationOptions([]);
+        setInboundDestinations([]);
       } finally {
         if (!cancelled) {
           setIsInboundDestinationOptionsLoading(false);
@@ -1908,7 +1904,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               />
             </FieldContainer>
             <TextDetailItem
-              label="Tax ID"
+              label={t('clientDetails.taxId', { defaultValue: 'Tax ID' })}
               value={editedClient.tax_id_number ?? ""}
               onEdit={(value) => handleFieldChange('tax_id_number', value)}
               automationId="tax-id-field"

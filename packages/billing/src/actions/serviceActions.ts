@@ -26,6 +26,7 @@ import {
   InvalidDefaultTaxRateError,
   InvalidTaxRateSelectionError,
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { detachProductDocuments, findProductImages } from '@alga-psa/shared/lib/productDocuments';
 import { resolveDocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
@@ -955,11 +956,12 @@ export const deleteService = withAuth(async (
             .select('item_kind')
             .first();
 
-        const result = await deleteEntityWithValidation('service', serviceId, knex, tenant, async (trx) => {
-            await Service.delete(trx, serviceId);
+        // withTransaction owns the commit, so the events of the tasks that lose this service go out after it.
+        const result = await withTransaction(knex, (outer) => deleteEntityWithValidation('service', serviceId, outer, tenant, async (trx) => {
+            await Service.delete(trx, serviceId, _user.user_id);
             safeRevalidate('/msp/billing');
             safeRevalidate('/msp/settings/billing');
-        });
+        }));
 
         if (result.deleted === true) {
             await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
@@ -1177,9 +1179,7 @@ export const deleteProductPermanently = withAuth(async (
                 .del();
 
             // Clear nullable references
-            await db.table('project_tasks')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
+            await applySystemTaskPatch(trx, tenant, { userId: user.user_id }, { serviceId }, { service_id: null });
 
             await db.table('project_template_tasks')
                 .where({ service_id: serviceId })

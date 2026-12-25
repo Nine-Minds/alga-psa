@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
 }));
 const knex = vi.hoisted(() => ({ transaction: async (work: (trx: unknown) => unknown) => work({}) }));
 vi.mock('@alga-psa/db', () => ({
+  registerTenantTables: () => undefined,
+  getTenantTableScope: () => undefined,
   createTenantKnex: async () => ({ knex }),
   tenantDb: () => ({ table: () => ({ forShare: () => ({ first: mocks.target }) }) }),
 }));

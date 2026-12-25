@@ -32,7 +32,7 @@ const guarded = [...rmaLibFiles, join(inv, 'actions/rmaWarrantyActions.ts')];
 // Modules under packages/inventory/src/lib that write stock movements/levels/units.
 const STOCK_WRITER_MODULES = [
   'movements', 'adjust', 'levels', 'receive', 'consume', 'allocation', 'counts', 'materials', 'reconcile',
-  'staging', 'stagingContainers', 'purchaseOrders', 'ghostUsage', 'openingBalanceCsv', 'stockConflict',
+  'staging', 'stagingContainers', 'purchaseOrders', 'ghostUsage', 'openingBalanceRowImporter', 'stockConflict',
 ];
 
 describe('warranty/RMA static guards (T026)', () => {

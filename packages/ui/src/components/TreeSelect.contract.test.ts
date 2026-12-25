@@ -18,7 +18,7 @@ describe('tree select add-new contract', () => {
     // the separator never went away, it just stopped being a hardcoded gray.
     expect(source).toMatch(/border-t border-\[rgb\(var\(--color-border-\d+\)\)\]/);
     expect(source).toContain('<Plus className="h-4 w-4" />');
-    expect(source).toContain('{addNewLabel}');
+    expect(source).toContain('{addNewLabel ?? ');
   });
 
   it('T039: TreeSelect guards the add-new UI behind the optional onAddNew prop', () => {
@@ -26,6 +26,6 @@ describe('tree select add-new contract', () => {
 
     expect(source).toContain('onAddNew?: () => void;');
     expect(source).toContain('{onAddNew && (');
-    expect(source).toContain("addNewLabel = 'Add new'");
+    expect(source).toContain("{addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}");
   });
 });

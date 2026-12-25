@@ -386,7 +386,10 @@ const getWorkflowPickerPlaceholder = (
     return hint;
   }
 
-  return `Select ${field.name.replace(/_/g, ' ')}`;
+  return t('actionInputFixedPicker.placeholders.field', {
+    field: field.name.replace(/_/g, ' '),
+    defaultValue: 'Select {{field}}',
+  });
 };
 
 const getWorkflowPickerSearchPlaceholder = (t: TFunction, field: WorkflowActionInputPickerField): string =>
@@ -493,6 +496,8 @@ export type WorkflowPickerOptionDetailLabels = {
   warrantyEndsOn: (date: string) => string;
   noWarrantyEnd: string;
   anyBoardStatus: (name: string) => string;
+  user: (name: string) => string;
+  team: (name: string) => string;
 };
 
 const DEFAULT_OPTION_DETAIL_LABELS: WorkflowPickerOptionDetailLabels = {
@@ -501,6 +506,8 @@ const DEFAULT_OPTION_DETAIL_LABELS: WorkflowPickerOptionDetailLabels = {
   warrantyEndsOn: (date) => `Warranty ends ${date}`,
   noWarrantyEnd: 'No warranty end date',
   anyBoardStatus: (name) => `${name} (any board)`,
+  user: (name) => `User: ${name}`,
+  team: (name) => `Team: ${name}`,
 };
 
 export const useWorkflowPickerOptionDetailLabels = (): WorkflowPickerOptionDetailLabels => {
@@ -511,6 +518,8 @@ export const useWorkflowPickerOptionDetailLabels = (): WorkflowPickerOptionDetai
     warrantyEndsOn: (date) => t('actionInputFixedPicker.details.warrantyEndsOn', { defaultValue: 'Warranty ends {{date}}', date }),
     noWarrantyEnd: t('actionInputFixedPicker.details.noWarrantyEnd', { defaultValue: 'No warranty end date' }),
     anyBoardStatus: (name) => t('actionInputFixedPicker.details.anyBoardStatus', { defaultValue: '{{name}} (any board)', name }),
+    user: (name) => t('actionInputFixedPicker.details.user', { name, defaultValue: 'User: {{name}}' }),
+    team: (name) => t('actionInputFixedPicker.details.team', { name, defaultValue: 'Team: {{name}}' }),
   }), [t]);
 };
 
@@ -569,12 +578,12 @@ export const mapWorkflowPickerOptions = (
       return [
         ...data.users.map((user) => ({
           value: user.user_id,
-          label: `User: ${`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username}`,
+          label: detailLabels.user(`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username),
           assigneeType: 'user' as const,
         })),
         ...data.teams.map((team) => ({
           value: team.team_id,
-          label: `Team: ${team.team_name}`,
+          label: detailLabels.team(team.team_name),
           assigneeType: 'team' as const,
         })),
       ];
@@ -1181,7 +1190,9 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
         if (!active) return;
         console.error('Failed to load workflow multi-picker options:', error);
         setData(EMPTY_PICKER_DATA);
-        setLoadError(error instanceof Error ? error.message : 'Failed to load options');
+        setLoadError(error instanceof Error ? error.message : t('actionInputFixedPicker.errors.loadOptions', {
+          defaultValue: 'Failed to load options',
+        }));
       })
       .finally(() => {
         if (active) {
@@ -1286,7 +1297,9 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
         loading={isLoading}
         error={loadError}
         disabled={disabled || Boolean(disabledExplanation) || Boolean(loadError)}
-        placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? 'Select users'}
+        placeholder={field.editor?.fixedValueHint?.trim() ?? field.picker?.fixedValueHint?.trim() ?? t('actionInputFixedPicker.placeholders.users', {
+          defaultValue: 'Select users',
+        })}
       />
       {(disabledExplanation || loadError) && (
         <p className="text-[11px] text-gray-500">

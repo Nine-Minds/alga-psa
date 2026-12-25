@@ -48,7 +48,7 @@ const EXPORT_FIELDS = [
   { key: 'updated_by', labelKey: 'fields.updatedBy', fallback: 'Updated by' },
   { key: 'closed_by', labelKey: 'fields.closedBy', fallback: 'Closed by' },
   { key: 'entered_at', labelKey: 'fields.enteredAt', fallback: 'Entered at' },
-  { key: 'updated_at', labelKey: 'fields.updatedAt', fallback: 'Updated at' },
+  { key: 'updated_at', labelKey: 'fields.updatedAt', fallback: 'Last updated' },
   { key: 'latest_activity_at', labelKey: 'fields.lastActivity', fallback: 'Last activity' },
   { key: 'closed_at', labelKey: 'fields.closedAt', fallback: 'Closed at' },
   { key: 'due_date', labelKey: 'fields.dueDate', fallback: 'Due date' },

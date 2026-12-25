@@ -33,6 +33,7 @@ import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { prepareTicketResourceReassignment } from "@alga-psa/db/reassignTicketResources";
+import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import {
@@ -221,9 +222,10 @@ async function prepareTaskResourceReassignment(
   currentAssignedTo: string | null,
   newAssignedTo: string | null,
 ): Promise<() => Promise<void>> {
-  const resources = tenantDb(trx, tenant).table("task_resources");
+  // A new query each time: a builder that ran a delete stays a delete.
+  const resources = () => tenantDb(trx, tenant).table("task_resources");
   if (newAssignedTo) {
-    await resources
+    await resources()
       .where({ task_id: taskId, additional_user_id: newAssignedTo })
       .delete();
   }
@@ -232,7 +234,7 @@ async function prepareTaskResourceReassignment(
     return async () => {};
   }
 
-  const existingResources = await resources
+  const existingResources = await resources()
     .where({ task_id: taskId, assigned_to: currentAssignedTo })
     .select("*");
   if (existingResources.length === 0) {
@@ -251,7 +253,7 @@ async function prepareTaskResourceReassignment(
       }: Record<string, unknown>) => resource,
     );
 
-  await resources
+  await resources()
     .where({ task_id: taskId, assigned_to: currentAssignedTo })
     .delete();
 
@@ -1537,18 +1539,21 @@ export const deactivateUserWithDisposition = withAuth(
               userId,
               nextAssignee,
             );
-            const update: Record<string, unknown> = {
-              assigned_to: nextAssignee,
-            };
-            if (disposition.projectTasks.action === "archive") {
-              update.project_status_mapping_id = taskArchiveStatuses.get(
-                task.task_id,
-              );
-            }
-            await db
-              .table("project_tasks")
-              .where({ task_id: task.task_id })
-              .update(update);
+            // One removal can move many tasks, so no assignment notices.
+            await applySystemTaskPatch(
+              trx,
+              tenant,
+              { userId: currentUser.user_id },
+              { taskId: task.task_id },
+              {
+                assigned_to: nextAssignee,
+                project_status_mapping_id:
+                  disposition.projectTasks.action === "archive"
+                    ? taskArchiveStatuses.get(task.task_id)
+                    : undefined,
+              },
+              { assignment: "none" },
+            );
             await finalizeResources();
           }
 

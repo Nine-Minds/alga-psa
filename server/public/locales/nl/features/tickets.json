@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} fout:",
-    "errorCount_other": "{{count}} fouten:",
-    "warningCount_one": "{{count}} waarschuwing:",
-    "warningCount_other": "{{count}} waarschuwingen:",
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteiten",
     "unmatchedStatuses_one": "{{count}} status",
     "unmatchedStatuses_other": "{{count}} statussen",
     "unmatchedCategories_one": "{{count}} categorie",
     "unmatchedCategories_other": "{{count}} categorieën",
-    "skippedCount_one": "{{count}} ticket is overgeslagen.",
-    "skippedCount_other": "{{count}} tickets zijn overgeslagen.",
     "importTickets_one": "{{count}} ticket importeren",
     "importTickets_other": "{{count}} tickets importeren",
     "unmatchedClients_one": "{{count}} klant",
@@ -30,8 +24,6 @@
     "ticketCount_other": "({{count}} tickets)",
     "skipDropped_one": "Overslaan ({{count}} ticket vervalt)",
     "skipDropped_other": "Overslaan ({{count}} tickets vervallen)",
-    "createdSuccess_one": "{{count}} ticket succesvol aangemaakt.",
-    "createdSuccess_other": "{{count}} tickets succesvol aangemaakt.",
     "rowLimitExceeded": "Rijlimiet overschreden:",
     "rowLimitDescription": "Uw CSV heeft {{original}} rijen, maar alleen de eerste {{kept}} worden geïmporteerd. Splits het bestand in kleinere batches voor de overige rijen.",
     "title": "Tickets importeren",
@@ -40,7 +32,7 @@
       "selectDefaultBoard": "Selecteer een standaardbord",
       "requiredFieldNotMapped": "Het verplichte veld \"{{field}}\" is niet toegewezen",
       "processCsv": "Fout bij het verwerken van de CSV-gegevens",
-      "importTickets": "Fout bij het importeren van tickets"
+      "rowTooLarge": "Deze rij is te lang om te importeren. Kort de beschrijving in."
     },
     "unnamedBoard": "Naamloos bord",
     "boardOptionDefault": "{{board}} (standaard)",
@@ -149,31 +141,14 @@
           "ymdDot": "Jaar.maand.dag",
           "dmyDot": "Dag.maand.jaar"
         }
-      }
+      },
+      "createNotPermitted": "Geen toestemming om aan te maken",
+      "tooManyNewNames": "Eén bestand kan hoogstens {{max}} nieuwe statussen, {{max}} nieuwe prioriteiten en {{max}} nieuwe categorieën aanmaken. Koppel er enkele aan bestaande waarden of controleer of de juiste kolommen zijn gekoppeld."
     },
-    "importing": {
-      "title": "Tickets importeren...",
-      "help": "Bij grote imports kan dit even duren."
-    },
-    "complete": {
-      "heading": "Import voltooid",
-      "ticketNumbers": "Ticketnummers:",
-      "andMore": "... en nog {{count}}",
-      "failedHeading": "Import mislukt",
-      "noneCreated": "Er zijn geen tickets aangemaakt.",
-      "allSkipped_one": "{{count}} ticket is overgeslagen vanwege fouten.",
-      "allSkipped_other": "Alle {{count}} tickets zijn overgeslagen vanwege fouten."
-    },
-    "createdSuccess_few": "{{count}} tickets succesvol aangemaakt.",
-    "createdSuccess_many": "{{count}} tickets succesvol aangemaakt.",
-    "errorCount_few": "{{count}} fouten:",
-    "errorCount_many": "{{count}} fouten:",
     "importTickets_few": "{{count}} tickets importeren",
     "importTickets_many": "{{count}} tickets importeren",
     "skipDropped_few": "Overslaan ({{count}} tickets vervallen)",
     "skipDropped_many": "Overslaan ({{count}} tickets vervallen)",
-    "skippedCount_few": "{{count}} tickets zijn overgeslagen.",
-    "skippedCount_many": "{{count}} tickets zijn overgeslagen.",
     "ticketCount_few": "({{count}} tickets)",
     "ticketCount_many": "({{count}} tickets)",
     "unmatchedAgents_few": "{{count}} medewerkers",
@@ -194,8 +169,11 @@
     "unmatchedTeams_many": "{{count}} teams",
     "unmatchedValuesIntro_few": "{{count}} waarden uit uw CSV konden niet automatisch worden gekoppeld.",
     "unmatchedValuesIntro_many": "{{count}} waarden uit uw CSV konden niet automatisch worden gekoppeld.",
-    "warningCount_few": "{{count}} waarschuwingen:",
-    "warningCount_many": "{{count}} waarschuwingen:"
+    "rowCreated": "Ticket {{number}} aangemaakt",
+    "repeatedFile": {
+      "title": "Dit lijkt het bestand dat u het laatst hebt geïmporteerd",
+      "help": "Het heeft dezelfde naam en hetzelfde aantal tickets. Ik begrijp dat elk ticket opnieuw wordt aangemaakt."
+    }
   },
   "title": "Supporttickets",
   "subtitle": "Bekijk en beheer uw supporttickets",
@@ -637,7 +615,12 @@
       "fromTicketView": "Tijd op dit ticket. Pas deze zo nodig aan.",
       "chip": "Tijd geregistreerd bij deze reactie",
       "unavailableScheduled": "Bij een geplande reactie kan geen tijd worden geregistreerd"
-    }
+    },
+    "publishTimeRequired": "Kies een publicatietijd",
+    "publishTimeInPast": "Kies een publicatietijd in de toekomst",
+    "publishTimeInvalid": "Kies een geldige publicatietijd",
+    "publishesTimeZone": "Publicatie: {{timeZone}}",
+    "deletedPlaceholder": "[verwijderd]"
   },
   "responseState": {
     "awaitingYourResponse": "Wacht op uw reactie",
@@ -984,7 +967,7 @@
       "selectMasterTicket": "Hoofdticket selecteren...",
       "syncUpdates": "Wijzigingen synchroniseren van hoofd- naar onderliggende tickets (openbare reacties + workflowwijzigingen)",
       "syncUpdatesHelp": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. Als synchronisatie is ingeschakeld, sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. Zonder synchronisatie beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
-      "childrenDescription": "Kindtickets behouden hun huidige status. Workflowvelden zijn alleen in de modus Sync updates vergrendeld. Inkomende reacties op kindtickets worden hieronder als alleen-lezen weergegeven.",
+      "childrenDescription": "Kindtickets behouden hun huidige status. Workflowvelden zijn alleen in de modus \"Wijzigingen synchroniseren\" vergrendeld. Inkomende reacties op kindtickets worden hieronder als alleen-lezen weergegeven.",
       "checkingMasters": "Bestaande bundels controleren...",
       "existingMasterSuffix": "(bestaand hoofdticket)",
       "existingMasterLocked": "Eén geselecteerd ticket is al een hoofdticket. Dit wordt als hoofdticket gebruikt; de andere worden als onderliggende tickets toegevoegd.",
@@ -1953,16 +1936,28 @@
     },
     "import": {
       "saveRowFailed": "Deze importrij kan niet worden opgeslagen. Controleer de verplichte velden en gekoppelde verwijzingen.",
-      "teamLeadMissingRow": "Rij {{row}}: team \"{{team}}\" heeft geen teamleider",
-      "rowCreateFailed": "Rij {{row}}: ticket \"{{title}}\" kon niet worden aangemaakt: {{reason}}",
       "invalidValue": "Een van de geïmporteerde ticketwaarden is ongeldig. Vernieuw de referentiegegevens en probeer het opnieuw.",
       "conflict": "Een ticketimportrecord is in conflict met een bestaand record. Controleer dubbele klanten, contactpersonen, statussen, prioriteiten, categorieën of labels.",
       "referenceMissing": "Een gerefereerde klant, contactpersoon, bord, status, prioriteit, categorie, team of gebruiker is niet gevonden. Vernieuw de referentiegegevens en probeer het opnieuw.",
-      "missingValue": "Er ontbreekt een verplichte importwaarde.",
       "missingValueNamed": "Er ontbreekt een verplichte importwaarde: {{field}}.",
       "invalidForField": "Een van de geïmporteerde waarden is ongeldig voor dit veld.",
-      "boardFieldRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — {{reason}}",
-      "noBoardPriorityRow": "Rij {{row}}: kan \"{{title}}\" niet importeren — geen prioriteit past bij het doelbord"
+      "titleMissing": "De titel is verplicht",
+      "clientMissing": "Het bedrijf is verplicht",
+      "clientAmbiguous": "Meerdere klanten heten {{name}}, met verschillende hoofdletters",
+      "clientInactive": "De klant {{name}} is inactief. Heractiveer de klant of koppel deze rijen aan een andere klant.",
+      "clientMerged": "De klant {{name}} is samengevoegd met {{target}}. Het ticket is daarom onder {{target}} geregistreerd.",
+      "contactCleared": "De contactpersoon hoort bij een andere klant. Het ticket is daarom zonder contactpersoon geïmporteerd.",
+      "statusNotOnBoard": "De geselecteerde status hoort niet bij het bord van deze import",
+      "noStatuses": "Het bord van deze import heeft geen ticketstatussen. Voeg er eerst een toe aan het bord.",
+      "noClosedStatus": "Dit ticket is gesloten, maar het bord van deze import heeft geen gesloten status. Voeg er een toe aan het bord of kies een ander bord.",
+      "noBoardPriority": "Geen prioriteit past bij het bord van deze import",
+      "teamLeadMissing": "Team \"{{team}}\" heeft geen teamleider",
+      "nameNotConfirmed": "\"{{name}}\" bestaat niet en het aanmaken ervan is niet bevestigd",
+      "createNotPermitted": "U hebt geen toestemming om \"{{name}}\" aan te maken. De rij is niet geïmporteerd.",
+      "priorityOnItilBoard": "Prioriteit \"{{name}}\" kan niet worden aangemaakt op een bord dat ITIL-prioriteiten gebruikt",
+      "categoryOnItilBoard": "Categorie \"{{name}}\" kan niet worden aangemaakt op een bord dat de standaard ITIL-categorieën gebruikt",
+      "closedBeforeEntered": "De sluitingsdatum ligt vóór de aanmaakdatum.",
+      "dateInFuture": "De aanmaakdatum of de sluitingsdatum ligt in de toekomst."
     },
     "checklist": {
       "invalidReference": "Het geselecteerde checklistitem, de sjabloon of de regel is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
@@ -2044,7 +2039,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. In de modus Sync updates sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. In de modus Link only beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
+      "childrenDescription": "Kindtickets behouden hun huidige status wanneer ze worden gebundeld. In de modus \"Wijzigingen synchroniseren\" sluit of heropent het sluiten of heropenen van de master alle kindtickets, worden wijzigingen van status, toegewezene en prioriteit op de master op hen toegepast en zijn hun workflowvelden vergrendeld. In de modus \"Alleen koppelen\" beheren kindtickets zelf hun status, toegewezene en prioriteit. Interne notities blijven op de master.",
       "title": "Bundel",
       "masterBanner": "Dit ticket is het hoofdticket van een bundel ({{count}} onderliggende tickets). Modus: {{mode}}.",
       "childLockedNotice": "Workflowvelden zijn vergrendeld; werk vanuit het masterticket.",
@@ -2085,19 +2080,26 @@
       "reopenMasterLabel": "Toevoegen en hoofdticket heropenen",
       "reopenMasterHelp": "Heropent alleen het hoofdticket. Al gesloten onderliggende tickets in deze bundel blijven gesloten; heropeningsmeldingen en SLA gelden voor het hoofdticket.",
       "closedMasterGating": "De sluitregels van het bord staan geen open onderliggende tickets onder een gesloten hoofdticket toe, dus het hoofdticket gesloten houden is geen optie.",
-      "modeSwitchDialogIntro": "Het hoofdticket is gesloten. Kies wat er met de open onderliggende tickets moet gebeuren wanneer de bundel naar Sync updates overschakelt.",
-      "modeSwitchConfirm": "Overschakelen naar Sync updates",
+      "modeSwitchDialogIntro": "Het hoofdticket is gesloten. Kies wat er met de open onderliggende tickets moet gebeuren wanneer de bundel naar \"Wijzigingen synchroniseren\" overschakelt.",
+      "modeSwitchConfirm": "Overschakelen naar \"Wijzigingen synchroniseren\"",
       "keepClosedSwitchLabel": "Overschakelen en hoofdticket gesloten houden",
       "keepClosedSwitchHelp": "Open onderliggende tickets blijven open met een eigen SLA-klok. De bundel wordt als inconsistent weergegeven totdat ze zijn opgelost.",
       "applyResolutionSwitchLabel": "Overschakelen en de oplossing van het hoofdticket op open onderliggende tickets toepassen",
       "applyResolutionSwitchHelp": "Sluit elk open onderliggend ticket met status {{status}} en plaatst de oplossing van het hoofdticket als openbare opmerking erbij.",
       "applyResolutionSwitchHelpNoComment": "Sluit elk open onderliggend ticket met status {{status}}. Het hoofdticket heeft geen openbare oplossingsopmerking om te plaatsen.",
-      "reopenMasterSwitchLabel": "Overschakelen en hoofdticket heropenen"
+      "reopenMasterSwitchLabel": "Overschakelen en hoofdticket heropenen",
+      "modes": {
+        "sync_updates": "Wijzigingen synchroniseren",
+        "link_only": "Alleen koppelen"
+      },
+      "childBanner": "Dit ticket is gebundeld onder {{ticket}}."
     },
     "autoClose": "Wordt automatisch gesloten op {{date}}, tenzij er nieuwe activiteit is.",
     "autoCloseWarned": "De klant is gewaarschuwd.",
     "duplicatedFrom": "Gedupliceerd van #{{number}}",
-    "fromTemplate": "Uit sjabloon: {{name}}"
+    "fromTemplate": "Uit sjabloon: {{name}}",
+    "checklistProgress_one": "{{done}} van {{count}} vereist controlelijstitem voltooid",
+    "checklistProgress_other": "{{done}} van {{count}} vereiste controlelijstitems voltooid"
   },
   "invalidTicketData": "Ongeldige ticketgegevens",
   "timeEntries": {
@@ -2661,7 +2663,10 @@
     "notConfigured": "Slim zoeken is niet geconfigureerd op deze server",
     "failedCount": "{{count}} tickets konden niet worden beoordeeld",
     "unscored": "Niet beoordeeld",
-    "addOnRequired": "Slim zoeken vereist de AI-assistent-add-on"
+    "addOnRequired": "Slim zoeken vereist de AI-assistent-add-on",
+    "failed": "Slim zoeken mislukt",
+    "endedEarly": "Het zoeken is beëindigd voordat alles was beoordeeld",
+    "interrupted": "De verbinding werd verbroken voordat het zoeken was voltooid"
   },
   "recurring": {
     "actions": {
@@ -3584,7 +3589,8 @@
     "toggleChildren": "Onderliggende tickets van de bundel tonen of verbergen",
     "bundledTo": "Gebundeld → {{ticketNumber}}",
     "master": "Hoofdticket",
-    "openChildrenShort": "open"
+    "openChildrenShort": "open",
+    "masterCount": "Bundel · {{childCount}}"
   },
   "statusChange": {
     "title": "Ticketstatus bijwerken",
@@ -3685,5 +3691,13 @@
     "portalBlocked_few": "{{count}} leden kunnen dit ticket niet openen in het portaal",
     "portalBlocked_many": "{{count}} leden kunnen dit ticket niet openen in het portaal",
     "portalBlocked_other": "{{count}} leden kunnen dit ticket niet openen in het portaal"
+  },
+  "assetTypes": {
+    "workstation": "Werkstation",
+    "server": "Server",
+    "networkDevice": "Netwerkapparaat",
+    "mobileDevice": "Mobiel apparaat",
+    "printer": "Printer",
+    "unknown": "Overig"
   }
 }

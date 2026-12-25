@@ -1,17 +1,11 @@
 {
   "importDialog": {
-    "errorCount_one": "{{count}} błąd:",
-    "errorCount_other": "{{count}} błędów:",
-    "warningCount_one": "{{count}} ostrzeżenie:",
-    "warningCount_other": "{{count}} ostrzeżeń:",
     "unmatchedPriorities_one": "{{count}} priorytet",
     "unmatchedPriorities_other": "{{count}} priorytetów",
     "unmatchedStatuses_one": "{{count}} niepasujący status",
     "unmatchedStatuses_other": "{{count}} statusów",
     "unmatchedCategories_one": "{{count}} kategoria",
     "unmatchedCategories_other": "{{count}} kategorii",
-    "skippedCount_one": "Pominięto {{count}} zgłoszenie.",
-    "skippedCount_other": "Pominięto {{count}} zgłoszenia.",
     "importTickets_one": "Importuj {{count}} zgłoszenie",
     "importTickets_other": "Importuj {{count}} zgłoszenia",
     "unmatchedClients_one": "{{count}} klient",
@@ -30,20 +24,12 @@
     "ticketCount_other": "({{count}} zgłoszenia)",
     "skipDropped_one": "Pomiń ({{count}} zgłoszenie zostanie pominięte)",
     "skipDropped_other": "Pomiń ({{count}} zgłoszenia zostaną pominięte)",
-    "createdSuccess_one": "Pomyślnie utworzono {{count}} zgłoszenie.",
-    "createdSuccess_other": "Pomyślnie utworzono {{count}} zgłoszenia.",
     "rowLimitExceeded": "Przekroczono limit wierszy:",
     "rowLimitDescription": "Twój CSV ma {{original}} wierszy, ale zaimportowane zostanie tylko pierwsze {{kept}}. Podziel plik na mniejsze partie dla pozostałych wierszy.",
-    "createdSuccess_few": "Pomyślnie utworzono {{count}} zgłoszenia.",
-    "createdSuccess_many": "Pomyślnie utworzono {{count}} zgłoszeń.",
-    "errorCount_few": "{{count}} błędy:",
-    "errorCount_many": "{{count}} błędów:",
     "importTickets_few": "Importuj {{count}} zgłoszenia",
     "importTickets_many": "Importuj {{count}} zgłoszeń",
     "skipDropped_few": "Pomiń ({{count}} zgłoszenia zostaną pominięte)",
     "skipDropped_many": "Pomiń ({{count}} zgłoszeń zostanie pominiętych)",
-    "skippedCount_few": "Pominięto {{count}} zgłoszenia.",
-    "skippedCount_many": "Pominięto {{count}} zgłoszeń.",
     "ticketCount_few": "({{count}} zgłoszenia)",
     "ticketCount_many": "({{count}} zgłoszeń)",
     "unmatchedAgents_few": "{{count}} agentów",
@@ -64,15 +50,13 @@
     "unmatchedTeams_many": "{{count}} zespołów",
     "unmatchedValuesIntro_few": "Nie udało się automatycznie dopasować {{count}} wartości z pliku CSV.",
     "unmatchedValuesIntro_many": "Nie udało się automatycznie dopasować {{count}} wartości z pliku CSV.",
-    "warningCount_few": "{{count}} ostrzeżenia:",
-    "warningCount_many": "{{count}} ostrzeżeń:",
     "title": "Importuj zgłoszenia",
     "errors": {
       "readCsv": "Błąd odczytu pliku CSV",
       "selectDefaultBoard": "Wybierz tablicę domyślną",
       "requiredFieldNotMapped": "Wymagane pole „{{field}}” nie jest zmapowane",
       "processCsv": "Błąd przetwarzania danych CSV",
-      "importTickets": "Błąd importowania zgłoszeń"
+      "rowTooLarge": "Ten wiersz jest zbyt długi, aby go zaimportować. Skróć opis."
     },
     "unnamedBoard": "Tablica bez nazwy",
     "boardOptionDefault": "{{board}} (domyślna)",
@@ -181,22 +165,14 @@
           "ymdDot": "Rok.miesiąc.dzień",
           "dmyDot": "Dzień.miesiąc.rok"
         }
-      }
+      },
+      "createNotPermitted": "Brak uprawnień do tworzenia",
+      "tooManyNewNames": "Jeden plik może utworzyć najwyżej tyle nowych pozycji: statusy – {{max}}, priorytety – {{max}}, kategorie – {{max}}. Przypisz część z nich do istniejących wartości lub sprawdź, czy przypisano właściwe kolumny."
     },
-    "importing": {
-      "title": "Importowanie zgłoszeń...",
-      "help": "Przy dużych importach może to chwilę potrwać."
-    },
-    "complete": {
-      "heading": "Import zakończony",
-      "ticketNumbers": "Numery zgłoszeń:",
-      "andMore": "... i jeszcze {{count}}",
-      "failedHeading": "Import nie powiódł się",
-      "noneCreated": "Nie utworzono żadnych zgłoszeń.",
-      "allSkipped_one": "Pominięto {{count}} zgłoszenie z powodu błędów.",
-      "allSkipped_few": "Pominięto {{count}} zgłoszenia z powodu błędów.",
-      "allSkipped_many": "Pominięto {{count}} zgłoszeń z powodu błędów.",
-      "allSkipped_other": "Z powodu błędów pominięto wszystkie zgłoszenia ({{count}})."
+    "rowCreated": "Utworzono zgłoszenie {{number}}",
+    "repeatedFile": {
+      "title": "To wygląda na ostatnio zaimportowany plik",
+      "help": "Ma tę samą nazwę i tę samą liczbę zgłoszeń. Rozumiem, że każde zgłoszenie zostanie utworzone ponownie."
     }
   },
   "title": "Zgłoszenia wsparcia",
@@ -641,7 +617,12 @@
       "fromTicketView": "Czas spędzony na tym zgłoszeniu. W razie potrzeby zmień go.",
       "chip": "Czas zarejestrowany z tym komentarzem",
       "unavailableScheduled": "Nie można zarejestrować czasu z zaplanowanym komentarzem"
-    }
+    },
+    "publishTimeRequired": "Wybierz czas publikacji",
+    "publishTimeInPast": "Wybierz przyszły czas publikacji",
+    "publishTimeInvalid": "Wybierz prawidłowy czas publikacji",
+    "publishesTimeZone": "Publikacja: {{timeZone}}",
+    "deletedPlaceholder": "[usunięto]"
   },
   "responseState": {
     "awaitingYourResponse": "Oczekuje na Twoją odpowiedź",
@@ -988,7 +969,7 @@
       "selectMasterTicket": "Wybierz zgłoszenie nadrzędne...",
       "syncUpdates": "Synchronizuj aktualizacje z nadrzędnego do podrzędnych (publiczne odpowiedzi + zmiany workflow)",
       "syncUpdatesHelp": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. Przy włączonej synchronizacji zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. Bez synchronizacji zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
-      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie Sync updates. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
+      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status. Pola workflow są zablokowane tylko w trybie „Synchronizuj aktualizacje”. Odpowiedzi przychodzące na zgłoszenia podrzędne są wyświetlane poniżej jako tylko do odczytu.",
       "checkingMasters": "Sprawdzanie istniejących połączeń...",
       "existingMasterSuffix": "(istniejące zgłoszenie nadrzędne)",
       "existingMasterLocked": "Jedno z wybranych zgłoszeń jest już zgłoszeniem nadrzędnym. Zostanie użyte jako nadrzędne; pozostałe zostaną dodane jako podrzędne.",
@@ -1963,16 +1944,28 @@
     },
     "import": {
       "saveRowFailed": "Nie można zapisać tego wiersza importu. Sprawdź wymagane pola i zmapowane odwołania.",
-      "teamLeadMissingRow": "Wiersz {{row}}: zespół „{{team}}” nie ma lidera",
-      "rowCreateFailed": "Wiersz {{row}}: nie udało się utworzyć zgłoszenia „{{title}}”: {{reason}}",
       "invalidValue": "Jedna z zaimportowanych wartości zgłoszenia jest nieprawidłowa. Odśwież dane referencyjne i spróbuj ponownie.",
       "conflict": "Rekord importu zgłoszeń koliduje z istniejącym rekordem. Sprawdź zduplikowanych klientów, kontakty, statusy, priorytety, kategorie lub tagi.",
       "referenceMissing": "Nie znaleziono powiązanego klienta, kontaktu, tablicy, statusu, priorytetu, kategorii, zespołu lub użytkownika. Odśwież dane referencyjne i spróbuj ponownie.",
-      "missingValue": "Brakuje wymaganej wartości importu.",
       "missingValueNamed": "Brakuje wymaganej wartości importu: {{field}}.",
       "invalidForField": "Jedna z zaimportowanych wartości jest nieprawidłowa dla tego pola.",
-      "boardFieldRow": "Wiersz {{row}}: nie można zaimportować „{{title}}” — {{reason}}",
-      "noBoardPriorityRow": "Wiersz {{row}}: nie można zaimportować „{{title}}” — żaden priorytet nie pasuje do tablicy docelowej"
+      "titleMissing": "Tytuł jest wymagany",
+      "clientMissing": "Klient jest wymagany",
+      "clientAmbiguous": "Kilku klientów ma nazwę {{name}}, różniącą się wielkością liter",
+      "clientInactive": "Klient {{name}} jest nieaktywny. Reaktywuj go lub przypisz te wiersze do innego klienta.",
+      "clientMerged": "Klient {{name}} został scalony z {{target}}, dlatego zgłoszenie przypisano do {{target}}.",
+      "contactCleared": "Kontakt należy do innego klienta, dlatego zgłoszenie zaimportowano bez niego.",
+      "statusNotOnBoard": "Wybrany status nie należy do tablicy tego importu",
+      "noStatuses": "Tablica tego importu nie ma statusów zgłoszeń. Najpierw dodaj status do tablicy.",
+      "noClosedStatus": "To zgłoszenie jest zamknięte, ale tablica tego importu nie ma statusu zamkniętego. Dodaj go do tablicy lub wybierz inną tablicę.",
+      "noBoardPriority": "Żaden priorytet nie pasuje do tablicy tego importu",
+      "teamLeadMissing": "Zespół „{{team}}” nie ma lidera",
+      "nameNotConfirmed": "„{{name}}” nie istnieje, a utworzenie nie zostało potwierdzone",
+      "createNotPermitted": "Nie masz uprawnień do utworzenia „{{name}}”. Wiersz nie został zaimportowany.",
+      "priorityOnItilBoard": "Nie można utworzyć priorytetu „{{name}}” na tablicy, która używa priorytetów ITIL",
+      "categoryOnItilBoard": "Nie można utworzyć kategorii „{{name}}” na tablicy, która używa standardowych kategorii ITIL",
+      "closedBeforeEntered": "Data zamknięcia jest wcześniejsza niż data utworzenia.",
+      "dateInFuture": "Data utworzenia lub data zamknięcia przypada w przyszłości."
     },
     "checklist": {
       "invalidReference": "Wybrany element listy kontrolnej, szablon lub reguła jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
@@ -2054,7 +2047,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. W trybie Sync updates zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. W trybie Link only zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
+      "childrenDescription": "Zgłoszenia podrzędne zachowują obecny status po połączeniu. W trybie „Synchronizuj aktualizacje” zamknięcie lub ponowne otwarcie zgłoszenia nadrzędnego zamyka lub ponownie otwiera wszystkie zgłoszenia podrzędne, zmiany statusu, osoby przypisanej i priorytetu w zgłoszeniu nadrzędnym są do nich stosowane, a ich pola workflow są zablokowane. W trybie „Tylko powiązanie” zgłoszenia podrzędne same zarządzają swoim statusem, osobą przypisaną i priorytetem. Notatki wewnętrzne pozostają w zgłoszeniu nadrzędnym.",
       "title": "Pakiet",
       "masterBanner": "To zgłoszenie jest nadrzędnym w pakiecie ({{count}} podrzędnych). Tryb: {{mode}}.",
       "childLockedNotice": "Pola workflow są zablokowane; pracuj w zgłoszeniu nadrzędnym.",
@@ -2095,19 +2088,28 @@
       "reopenMasterLabel": "Dodaj i otwórz ponownie zgłoszenie nadrzędne",
       "reopenMasterHelp": "Otwiera ponownie tylko zgłoszenie nadrzędne. Już zamknięte zgłoszenia podrzędne w tym pakiecie pozostają zamknięte; powiadomienia o ponownym otwarciu i SLA dotyczą zgłoszenia nadrzędnego.",
       "closedMasterGating": "Reguły zamykania tablicy nie zezwalają na otwarte zgłoszenia podrzędne w ramach zamkniętego zgłoszenia nadrzędnego, więc pozostawienie zgłoszenia nadrzędnego zamkniętego nie jest możliwe.",
-      "modeSwitchDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać z otwartymi zgłoszeniami podrzędnymi po przełączeniu pakietu na Sync updates.",
-      "modeSwitchConfirm": "Przełącz na Sync updates",
+      "modeSwitchDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać z otwartymi zgłoszeniami podrzędnymi po przełączeniu pakietu na „Synchronizuj aktualizacje”.",
+      "modeSwitchConfirm": "Przełącz na „Synchronizuj aktualizacje”",
       "keepClosedSwitchLabel": "Przełącz i pozostaw zgłoszenie nadrzędne zamknięte",
       "keepClosedSwitchHelp": "Otwarte zgłoszenia podrzędne pozostają otwarte z własnym licznikiem SLA. Pakiet będzie oznaczony jako niespójny, dopóki nie zostaną rozwiązane.",
       "applyResolutionSwitchLabel": "Przełącz i zastosuj rozwiązanie zgłoszenia nadrzędnego do otwartych zgłoszeń podrzędnych",
       "applyResolutionSwitchHelp": "Zamyka każde otwarte zgłoszenie podrzędne ze statusem {{status}} i publikuje w nim rozwiązanie zgłoszenia nadrzędnego jako komentarz publiczny.",
       "applyResolutionSwitchHelpNoComment": "Zamyka każde otwarte zgłoszenie podrzędne ze statusem {{status}}. Zgłoszenie nadrzędne nie ma publicznego komentarza z rozwiązaniem do opublikowania.",
-      "reopenMasterSwitchLabel": "Przełącz i otwórz ponownie zgłoszenie nadrzędne"
+      "reopenMasterSwitchLabel": "Przełącz i otwórz ponownie zgłoszenie nadrzędne",
+      "modes": {
+        "sync_updates": "Synchronizuj aktualizacje",
+        "link_only": "Tylko powiązanie"
+      },
+      "childBanner": "To zgłoszenie jest zgrupowane pod {{ticket}}."
     },
     "autoClose": "Zostanie automatycznie zamknięte {{date}}, jeśli nie pojawi się nowa aktywność.",
     "autoCloseWarned": "Klient został powiadomiony.",
     "duplicatedFrom": "Zduplikowano ze zgłoszenia #{{number}}",
-    "fromTemplate": "Z szablonu: {{name}}"
+    "fromTemplate": "Z szablonu: {{name}}",
+    "checklistProgress_one": "Ukończono {{done}} z {{count}} wymaganego elementu listy kontrolnej",
+    "checklistProgress_other": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej",
+    "checklistProgress_many": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej",
+    "checklistProgress_few": "Ukończono {{done}} z {{count}} wymaganych elementów listy kontrolnej"
   },
   "invalidTicketData": "Nieprawidłowe dane zgłoszenia",
   "timeEntries": {
@@ -2671,7 +2673,10 @@
     "notConfigured": "Inteligentne wyszukiwanie nie jest skonfigurowane na tym serwerze",
     "failedCount": "Nie udało się ocenić {{count}} zgłoszeń",
     "unscored": "Nieocenione",
-    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI"
+    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI",
+    "failed": "Inteligentne wyszukiwanie nie powiodło się",
+    "endedEarly": "Wyszukiwanie zakończyło się, zanim wszystko zostało ocenione",
+    "interrupted": "Połączenie zostało zamknięte przed zakończeniem wyszukiwania"
   },
   "recurring": {
     "actions": {
@@ -3606,7 +3611,8 @@
     "toggleChildren": "Pokaż lub ukryj zgłoszenia podrzędne pakietu",
     "bundledTo": "W pakiecie → {{ticketNumber}}",
     "master": "Nadrzędne",
-    "openChildrenShort": "otw."
+    "openChildrenShort": "otw.",
+    "masterCount": "Pakiet · {{childCount}}"
   },
   "statusChange": {
     "title": "Zaktualizuj status zgłoszenia",
@@ -3707,5 +3713,13 @@
     "portalBlocked_few": "{{count}} członkowie nie mogą otworzyć tego zgłoszenia w portalu",
     "portalBlocked_many": "{{count}} członków nie może otworzyć tego zgłoszenia w portalu",
     "portalBlocked_other": "{{count}} członka nie może otworzyć tego zgłoszenia w portalu"
+  },
+  "assetTypes": {
+    "workstation": "Stacja robocza",
+    "server": "Serwer",
+    "networkDevice": "Urządzenie sieciowe",
+    "mobileDevice": "Urządzenie mobilne",
+    "printer": "Drukarka",
+    "unknown": "Inne"
   }
 }

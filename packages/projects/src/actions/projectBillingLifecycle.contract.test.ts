@@ -48,7 +48,7 @@ describe('project billing lifecycle action contracts', () => {
   it('T010: phase deletion preserves schedule entries by nulling only phase_id', () => {
     const section = sectionBetween('export const deletePhase', 'export const getProjectTaskStatuses');
 
-    expect(section).toContain('await ProjectModel.deletePhase(trx, tenant, phaseId);');
+    expect(section).toContain('await ProjectModel.deletePhase(trx, tenant, phaseId, { userId: user.user_id });');
     expect(scheduleMigrationSource).toContain("constraint: 'project_billing_schedule_entries_phase_fk'");
     expect(scheduleMigrationSource).toContain("settable: 'phase_id'");
     expect(scheduleMigrationSource).toContain('ON DELETE SET NULL (${settable})');

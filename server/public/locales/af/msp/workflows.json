@@ -424,6 +424,7 @@
       "typeMismatches": "Tipes wat nie ooreenstem nie",
       "typeMismatchLine": "{{field}}: gebeurtenis {{eventType}} teenoor werkvloei {{payloadType}}",
       "selectedEventWarningPrefix": "Die gekose gebeurtenis ({{selectedEventType}}) stem moontlik nie met die werkvloei se sneller ({{triggerEventName}}) ooreen nie. ",
+      "noTriggerEvent": "geen",
       "matchOptional": "Die skemaverwysings stem ooreen. Die opsionele snellerkartering sal toegepas word.",
       "matchIdentity": "Die skemaverwysings stem ooreen. Identiteitskartering sal gebruik word (geen kartering nodig nie).",
       "diffWillApply": "Die skemaverwysings verskil ({{eventSchemaRef}} → {{payloadSchemaRef}}). Snellerkartering sal toegepas word.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "Die uitvoering kon nie begin nie",
       "launchFailedDescription": "Die uitvoering is aangeteken en as misluk gemerk. Maak dit oop om die fout te sien.",
       "genericTitle": "Die uitvoering het nie begin nie",
+      "missingRunId": "Die bediener het nie ’n uitvoerings-ID vir die uitvoering wat begin is, teruggestuur nie.",
       "technicalDetails": "Tegniese besonderhede"
     },
     "startProgress": "Koppel tans aan die werkvloeienjin…",
@@ -837,7 +839,10 @@
       "statusAgeRepeatEvery": "Herhalingsinterval (dae)",
       "statusAgeNoActivity": "Slegs as daar vir dié tydperk geen aktiwiteit (opmerkings of wysigings deur mense) was nie",
       "statusAgeSummary": "Die werkvloei word daagliks om {{time}} ({{timezone}}) uitgevoer vir elke ondersteuningskaartjie wat die gekose status vir die vasgestelde aantal dae behou het.",
-      "saveSettings": "Stoor instellings"
+      "saveSettings": "Stoor instellings",
+      "eventCategoryOther": "Ander",
+      "eventCategoryUnknown": "Onbekende gebeurtenis",
+      "unknownEventOption": "Onbekende gebeurtenis ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "U het slegs leestoegang. Redigering van stappe is gedeaktiveer.",
@@ -1326,7 +1331,8 @@
       "mapDataFromPrefix": "Karteer data uit",
       "mapDataFromSuffix": "na die werkvloei se invoervelde.",
       "viewSchema": "Bekyk skema",
-      "viewEffective": "Bekyk geldende skema"
+      "viewEffective": "Bekyk geldende skema",
+      "moreIssues": "+{{count}} meer"
     },
     "schemaSettings": {
       "lockVersion": "Lê skemaweergawe vas",
@@ -1363,7 +1369,10 @@
       "publishedSnapshotMissing": "Die momentopname van die gepubliseerde skema ontbreek. Die huidige uitvoer van die skemaregister word gewys.",
       "publishedLoadFailed": "Kon nie die gepubliseerde skema laai nie.",
       "noPublishedSnapshot": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie.",
-      "noPublishedSnapshotWithRef": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Die skemavoorskou is beskikbaar sodra die skema gelaai is.",
+      "unknownSchema": "{{schema}} (onbekend)",
+      "moreFields": "+{{count}} meer"
     },
     "expression": {
       "insertField": "Voeg veld in",
@@ -1388,7 +1397,12 @@
       "copyPath": "Kopieer {{path}}",
       "copied": "Gekopieer!",
       "noPreviousSteps": "Geen vorige stappe waarvoor “Stoor uitvoer as” opgestel is nie",
-      "globals": "Globale veranderlikes"
+      "globals": "Globale veranderlikes",
+      "transformedObject": "Uitvoer van die getransformeerde objek",
+      "environmentVariables": "Omgewingsveranderlikes",
+      "workflowSecrets": "Werkvloeigeheime",
+      "caughtErrorStep": "Fout wat deur hierdie probeer/vang op-blok opgevang is",
+      "caughtErrorOption": "error (opgevang deur hierdie probeer/vang op-blok)"
     },
     "logoAlt": "Logo van die werkvloeiredigeerder",
     "nodes": {
@@ -1612,7 +1626,9 @@
       "client": "Kies kliënt",
       "contact": "Kies kontakpersoon",
       "user": "Kies gebruiker",
-      "userOrTeam": "Kies gebruiker of span"
+      "userOrTeam": "Kies gebruiker of span",
+      "field": "Kies {{field}}",
+      "users": "Kies gebruikers"
     },
     "errors": {
       "loadTicket": "Kon nie die ondersteuningskaartjie laai nie.",
@@ -1642,6 +1658,33 @@
       "ticket-subcategory": {
         "board_id": "Kies eers ’n vaste bord om die subkategorieopsies te laai.",
         "category_id": "Kies eers ’n vaste kategorie om die subkategorieopsies te laai."
+      },
+      "project-phase": {
+        "project_id": "Kies eers ’n vaste projek om faseopsies te laai.",
+        "target_project_id": "Kies eers ’n vaste projek om faseopsies te laai.",
+        "filters": {
+          "project_id": "Kies eers ’n vaste projek om faseopsies te laai."
+        }
+      },
+      "project-task": {
+        "project_id": "Kies eers ’n vaste projek om taakopsies te laai.",
+        "phase_id": "Kies eers ’n vaste fase om taakopsies te laai.",
+        "target_project_id": "Kies eers ’n vaste projek om taakopsies te laai.",
+        "target_phase_id": "Kies eers ’n vaste fase om taakopsies te laai.",
+        "filters": {
+          "project_id": "Kies eers ’n vaste projek om taakopsies te laai.",
+          "phase_id": "Kies eers ’n vaste fase om taakopsies te laai."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Kies eers ’n vaste projek om statusopsies te laai.",
+        "phase_id": "Kies eers ’n vaste fase om statusopsies te laai.",
+        "target_project_id": "Kies eers ’n vaste projek om statusopsies te laai.",
+        "target_phase_id": "Kies eers ’n vaste fase om statusopsies te laai.",
+        "filters": {
+          "project_id": "Kies eers ’n vaste projek om statusopsies te laai.",
+          "phase_id": "Kies eers ’n vaste fase om statusopsies te laai."
+        }
       }
     },
     "ticketNoMatches": "Geen ooreenstemmende ondersteuningskaartjies nie. Probeer die ondersteuningskaartjie se nommer (byvoorbeeld 1122) of woorde uit die titel.",
@@ -1654,7 +1697,9 @@
       "noEndDate": "Geen einddatum nie",
       "warrantyEndsOn": "Waarborg eindig op {{date}}",
       "noWarrantyEnd": "Geen einddatum vir waarborg nie",
-      "anyBoardStatus": "{{name}} (enige bord)"
+      "anyBoardStatus": "{{name}} (enige bord)",
+      "user": "Gebruiker: {{name}}",
+      "team": "Span: {{name}}"
     },
     "clientScope": {
       "showingAll": "Alle kliënte word gewys",
@@ -1827,7 +1872,13 @@
     "toggleLabel": "Stoor uitvoer",
     "placeholder": "bv. ticketDefaults",
     "copyPathTitle": "Kopieer volledige pad",
-    "accessibleAs": "Toeganklik as:"
+    "accessibleAs": "Toeganklik as:",
+    "validation": {
+      "reservedName": "“{{name}}” is ’n gereserveerde veranderlikenaam",
+      "pointerField": "Stoorpaaie met ’n JSON-wyser moet na ’n dataladingveld verwys",
+      "pathShape": "Die uitvoerpad moet ’n veranderlikenaam wees of ’n pad met ’n bestek, soos payload.result",
+      "segmentNames": "Padsegmente moet met ’n letter begin en slegs letters, syfers en onderstrepe bevat"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formaat van AI-antwoord",
@@ -1880,7 +1931,17 @@
       "noCodeBlock": "Verwysings kan nie binne kodeblokke ingevoeg word nie. Skuif die wyser na ’n ander blok en probeer weer."
     },
     "placeholder": "Stel Markdown-teks saam…",
-    "referenceHint": "Verwysings verskyn as merkers in die teks en word as verwysingsnodusse gestoor wat veilig in werkvloeie gebruik kan word."
+    "referenceHint": "Verwysings verskyn as merkers in die teks en word as verwysingsnodusse gestoor wat veilig in werkvloeie gebruik kan word.",
+    "blockTypes": {
+      "paragraph": "Paragraaf",
+      "heading1": "Opskrif 1",
+      "heading2": "Opskrif 2",
+      "heading3": "Opskrif 3",
+      "bulletList": "Kolpuntlys",
+      "numberedList": "Genommerde lys",
+      "quote": "Blokaanhaling",
+      "codeBlock": "Kodeblok"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1904,7 +1965,15 @@
     "emptyActivePrompt": "Nuwe stappe kom hier. Kies een uit die palet.",
     "stepCount": "({{count}} stappe)",
     "stepCount_few": "({{count}} stappe)",
-    "stepCount_many": "({{count}} stappe)"
+    "stepCount_many": "({{count}} stappe)",
+    "summary": {
+      "iterateAs": "itereer as",
+      "catchAs": "vang op as",
+      "filters": "filters: {{total}}",
+      "timeout": "tydsbeperking: {{ms}} ms",
+      "waitFor": "vir {{duration}}",
+      "untilExpression": "tot uitdrukking"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Uitdrukkingsredigeerder",
@@ -1966,12 +2035,44 @@
         }
       },
       "functionsHeading": "Funksies",
-      "transformsPointer": "Vir meer komplekse teksverwerking kan u ’n transformasiestap byvoeg, soos “Kap teks af”, “Stel teks saam”, “Verdeel teks”, “Onttrek met regex” of “Vervang met regex”. Soek in die palet na “teks” of “regex”."
+      "transformsPointer": "Vir meer komplekse teksverwerking kan u ’n transformasiestap byvoeg, soos “Kap teks af”, “Stel teks saam”, “Verdeel teks”, “Onttrek met regex” of “Vervang met regex”. Soek in die palet na “teks” of “regex”.",
+      "functions": {
+        "nowIso": "Huidige tydstempel as ’n ISO 8601-string.",
+        "coalesce": "Eerste argument wat nie null of undefined is nie, anders null.",
+        "len": "Lengte van ’n string of skikking; 0 vir enigiets anders.",
+        "toString": "Stringvorm van enige waarde; leë string vir null/undefined.",
+        "append": "Voeg waardes by ’n lys. Lyste wat nie skikkings is nie, word in ’n skikking geplaas ([] vir null/undefined); skikkings se elemente word een vir een bygevoeg.",
+        "contains": "Waar wanneer text part bevat (hooflettersensitief). Onwaar wanneer een van die twee ontbreek.",
+        "containsCI": "Waar wanneer text teenwoordig is en part bevat, ongeag hoofletters.",
+        "notContainsCI": "Waar wanneer text teenwoordig is en nie part bevat nie, ongeag hoofletters.",
+        "startsWith": "Waar wanneer text met prefix begin (hooflettersensitief). Onwaar wanneer een van die twee ontbreek.",
+        "endsWith": "Waar wanneer text met suffix eindig (hooflettersensitief). Onwaar wanneer een van die twee ontbreek.",
+        "notContains": "Waar tensy text part bevat (hooflettersensitief). Waar wanneer text ontbreek of nie ’n string is nie. Vir ’n lys: waar wanneer geen element part bevat nie.",
+        "notStartsWith": "Waar tensy text met prefix begin (hooflettersensitief). Waar wanneer text ontbreek of nie ’n string is nie. Vir ’n lys: waar wanneer geen element met prefix begin nie.",
+        "notEndsWith": "Waar tensy text met suffix eindig (hooflettersensitief). Waar wanneer text ontbreek of nie ’n string is nie. Vir ’n lys: waar wanneer geen element met suffix eindig nie.",
+        "lower": "Teks in kleinletters; leë string vir null/undefined. Gebruik dit vir vergelykings wat nie hooflettersensitief is nie.",
+        "upper": "Teks in hoofletters; leë string vir null/undefined.",
+        "truncate": "Teks verkort tot hoogstens length karakters, met “...” (of u eie einde) wanneer dit afgekap is. Leë string vir null/undefined.",
+        "substring": "Deel van die teks vanaf start (0 is die eerste karakter; negatiewe waardes tel van die einde af), tot length karakters. Leë string vir null/undefined."
+      }
     },
     "preview": {
       "title": "Voorskou met voorbeelddata",
       "emptyResult": "(leeg)",
       "cannotPreview": "Voorskou nog nie moontlik nie: {{message}}"
+    },
+    "metaFields": {
+      "state": "Werkvloeitoestand",
+      "traceId": "Nasporings-ID",
+      "tags": "Werkvloei-etikette"
+    },
+    "errorFields": {
+      "message": "Wat verkeerd geloop het",
+      "code": "Foutkode van die aksie wat misluk het, bv. NOT_FOUND",
+      "category": "Soort fout, bv. ActionError of ValidationError",
+      "nodePath": "Watter stap misluk het",
+      "at": "Wanneer dit misluk het (ISO 8601)",
+      "details": "Bykomende besonderhede van die aksie wat misluk het"
     }
   },
   "sourceDataTree": {
@@ -2025,7 +2126,7 @@
     "askAi": {
       "ariaLabel": "Vra AI vir hulp met transformasie",
       "title": "Vra AI",
-      "shortcutHint": "Maak Quick ask oop vir leiding oor transformasie"
+      "shortcutHint": "Maak “Vinnige vraag” oop vir leiding oor transformasie"
     },
     "applySuggestions": "Pas voorstelle toe ({{count}})",
     "applySuggestionTitle": "Pas voorstel toe: {{sourcePath}}",
@@ -2052,7 +2153,24 @@
     },
     "primitiveList": {
       "placeholder": "Voer een waarde per reël in of skei waardes met kommas",
-      "helperText": "Skei waardes met reëlbreuke, kommas of kommapunte."
+      "helperText": "Skei waardes met reëlbreuke, kommas of kommapunte.",
+      "errors": {
+        "number": "Item {{index}} is nie ’n geldige getal nie",
+        "integer": "Item {{index}} moet ’n heelgetal wees",
+        "minimum": "Item {{index}} moet >= {{value}} wees",
+        "maximum": "Item {{index}} moet <= {{value}} wees",
+        "boolean": "Item {{index}} moet true/false wees",
+        "email": "Item {{index}} is nie ’n geldige e-posadres nie",
+        "minLength_one": "Item {{index}} moet minstens {{count}} karakter bevat",
+        "minLength_other": "Item {{index}} moet minstens {{count}} karakters bevat",
+        "maxLength_one": "Item {{index}} mag hoogstens {{count}} karakter bevat",
+        "maxLength_other": "Item {{index}} mag hoogstens {{count}} karakters bevat",
+        "pattern": "Item {{index}} voldoen nie aan die vereiste formaat nie",
+        "minItems_one": "Minstens {{count}} waarde word vereis",
+        "minItems_other": "Minstens {{count}} waardes word vereis",
+        "maxItems_one": "Hoogstens {{count}} waarde word toegelaat",
+        "maxItems_other": "Hoogstens {{count}} waardes word toegelaat"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Vou {{title}} in",
@@ -2125,7 +2243,14 @@
     "partialMatchSuffix": "(soortgelyke naam: kontroleer eers die veld)",
     "kindMatchSuffix": "(dieselfde soort rekord)",
     "kindMatchSuffixAn": "(ook ’n {{kind}})",
-    "kindMatchSuffixA": "(ook ’n {{kind}})"
+    "kindMatchSuffixA": "(ook ’n {{kind}})",
+    "compatibility": {
+      "exact": "Presiese passing",
+      "coercible": "Kan omgeskakel word",
+      "incompatible": "Onversoenbare tipes",
+      "unknown": "Onbekende versoenbaarheid",
+      "unknownType": "onbekend"
+    }
   },
   "schemaReference": {
     "selectAction": "Kies ’n aksie om die invoer- en uitvoerskema daarvan te sien",
@@ -2147,7 +2272,8 @@
     "copyAllPaths": "Kopieer alle paaie",
     "copyAllPathsTitle": "Kopieer alle veldpaaie",
     "copied": "Gekopieer!",
-    "pathsCopied": "Paaie gekopieer: {{count}}",
+    "pathsCopied_one": "{{count}} pad gekopieer",
+    "pathsCopied_other": "{{count}} paaie gekopieer",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Waardes: {{list}}{{suffix}}",
@@ -3354,5 +3480,30 @@
     "includeCustomFieldsCount": "Pasgemaakte velde ({{n}})",
     "includeChecklistCount": "Kontrolelys (totaal: {{total}} · uit sjablone: {{templates}} · ad hoc: {{adHoc}})",
     "checklistTemplateNote": "Die werkvloei haal die items opnuut uit die huidige sjabloon. Wysigings aan dié items op hierdie ondersteuningskaartjie word dus nie oorgedra nie."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Tik payload., vars. of meta. vir outovoltooiing"
+  },
+  "recordKinds": {
+    "asset": "bate",
+    "board": "bord",
+    "client": "kliënt",
+    "clientLocation": "kliëntligging",
+    "contact": "kontakpersoon",
+    "contract": "kontrak",
+    "emailSender": "e-posafsender",
+    "opportunity": "verkoopsgeleentheid",
+    "project": "projek",
+    "projectPhase": "projekfase",
+    "projectTask": "projektaak",
+    "projectTaskStatus": "projektaakstatus",
+    "role": "rol",
+    "ticket": "ondersteuningskaartjie",
+    "ticketCategory": "ondersteuningskaartjiekategorie",
+    "ticketPriority": "ondersteuningskaartjieprioriteit",
+    "ticketStatus": "ondersteuningskaartjiestatus",
+    "ticketSubcategory": "ondersteuningskaartjiesubkategorie",
+    "user": "gebruiker",
+    "userOrTeam": "gebruiker of span"
   }
 }

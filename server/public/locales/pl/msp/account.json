@@ -128,7 +128,22 @@
     "downgrade": "Obniż"
   },
   "addOns": {
-    "title": "Dodatki"
+    "title": "Dodatki",
+    "startCheckoutFailed": "Nie udało się rozpocząć płatności za {{name}}",
+    "cancelFailed": "Nie udało się anulować dodatku {{name}}",
+    "enterprise": {
+      "description": "Aktywuj synchronizację Microsoft Entra na potrzeby wykrywania organizacji, mapowania klientów, synchronizacji kontaktów, synchronizacji pól i workflow uzgadniania.",
+      "addTitle": "Dodaj Enterprise",
+      "addBody": "Kup dodatek Enterprise, aby aktywować synchronizację Microsoft Entra dla tej organizacji.",
+      "activeTitle": "Dodatek Enterprise aktywny",
+      "activeBody": "Synchronizacja Microsoft Entra jest dostępna dla tej organizacji."
+    },
+    "checkoutTitle": "Płatność za {{name}}",
+    "checkoutBody": "Dokończ płatność, aby aktywować ten dodatek dla swojej organizacji.",
+    "cancelTitle": "Anulować dodatek {{name}}?",
+    "cancelBody": "Spowoduje to anulowanie subskrypcji dodatku {{name}} dla tej organizacji.",
+    "cancelAccessNote": "Dostęp nadal zależy od aktywnego wpisu dodatku i może się zakończyć, gdy Stripe potwierdzi anulowanie.",
+    "removed": "Usunięto dodatek {{name}}"
   },
   "aiAssistant": {
     "statusActive": "Aktywny",
@@ -196,7 +211,14 @@
     "paidOn": "Opłacono {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Wyświetl PDF",
-    "noInvoices": "Nie znaleziono faktur"
+    "noInvoices": "Nie znaleziono faktur",
+    "statuses": {
+      "draft": "Wersja robocza",
+      "open": "Otwarta",
+      "paid": "Opłacona",
+      "uncollectible": "Nieściągalna",
+      "void": "Unieważniona"
+    }
   },
   "dangerZone": {
     "title": "Strefa niebezpieczna",
@@ -312,7 +334,18 @@
     "retrying": "Ponawianie próby...",
     "close": "Zamknij",
     "previewFailed": "Nie udało się załadować szczegółów aktualizacji",
-    "startFailed": "Nie udało się rozpocząć aktualizacji"
+    "startFailed": "Nie udało się rozpocząć aktualizacji",
+    "steps": {
+      "preflight": "Sprawdzanie obszaru roboczego",
+      "backfillSeeds": "Dodawanie danych domyślnych",
+      "rbacDelta": "Aktualizowanie ról i uprawnień",
+      "clientBackfill": "Aktualizowanie klientów",
+      "slaParity": "Konfigurowanie umów SLA",
+      "coManaged": "Konfigurowanie dostępu współzarządzanego",
+      "stripeSwap": "Aktualizowanie subskrypcji",
+      "flip": "Przełączanie na AlgaPSA",
+      "verify": "Trwa końcowa weryfikacja"
+    }
   },
   "downgradeDialog": {
     "title": "Obniż do Solo",
@@ -426,6 +459,24 @@
       "empty": "Nie zarejestrowano jeszcze użycia.",
       "loading": "Ładowanie…",
       "loadMore": "Załaduj więcej"
+    },
+    "status": {
+      "none": "Brak",
+      "active": "Aktywna",
+      "trialing": "W okresie próbnym",
+      "pastDue": "Zaległa",
+      "canceled": "Anulowana",
+      "unpaid": "Nieopłacona"
+    },
+    "features": {
+      "chat": "Czat",
+      "chatTitle": "Tytuł czatu",
+      "emailReplyAck": "Potwierdzenie odpowiedzi e-mail",
+      "emailRuleClassifier": "Klasyfikator reguł e-mail",
+      "opportunityDrafting": "Tworzenie szans sprzedaży",
+      "workflowInference": "Wnioskowanie w workflow",
+      "inventoryClassifier": "Klasyfikator magazynu",
+      "documentAssist": "Asystent dokumentów"
     }
   },
   "communityEdition": {

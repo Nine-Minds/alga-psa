@@ -477,7 +477,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/projects/{id}', summary: 'Update project', description: 'Updates project by project UUID.', family: 'project' },
     { method: 'get', path: '/api/v1/projects/{id}/phases', summary: 'List project phases', description: 'Lists phases for project UUID.', family: 'project' },
     { method: 'post', path: '/api/v1/projects/{id}/phases', summary: 'Create project phase', description: 'Creates a project phase under project UUID.', family: 'project' },
-    { method: 'delete', path: '/api/v1/projects/{id}/phases/{phaseId}', summary: 'Delete project phase', description: 'Deletes phase UUID under project UUID.', family: 'project' },
+    { method: 'delete', path: '/api/v1/projects/{id}/phases/{phaseId}', summary: 'Delete project phase', description: 'Deletes phase UUID under project UUID together with its tasks and their comments, checklist items, resources, dependencies, ticket links and tags. When time is logged on any of those tasks, nothing is deleted and the request fails with 409.', family: 'project' },
     { method: 'put', path: '/api/v1/projects/{id}/phases/{phaseId}', summary: 'Update project phase', description: 'Updates phase UUID under project UUID.', family: 'project' },
     { method: 'get', path: '/api/v1/projects/{id}/tickets', summary: 'List project tickets', description: 'Lists tickets linked to project UUID.', family: 'project' },
 
@@ -798,6 +798,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     if (DEPENDENCY_VALIDATED_DELETES.has(`${def.method} ${def.path}`)) {
       responses[409] = {
         description: 'Deletion blocked: the resource has dependent records that must be removed or reassigned first. The error details list the blocking dependencies.',
+        schema: ApiError,
+      };
+    }
+
+    if (def.method === 'delete' && def.path === '/api/v1/projects/{id}/phases/{phaseId}') {
+      responses[409] = {
+        description: 'Time entries are logged on tasks of the phase, so it cannot be deleted. Nothing was changed.',
         schema: ApiError,
       };
     }

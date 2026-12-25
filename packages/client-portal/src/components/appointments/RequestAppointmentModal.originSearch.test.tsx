@@ -16,7 +16,10 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options
     {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select>
 ) }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+  useFormatters: () => ({ formatDate: String }),
+}));
 vi.mock('@alga-psa/ui/lib', () => ({ useCurrencyFormat: () => ({ money: String }) }));
 vi.mock('@alga-psa/client-portal/actions', () => ({
   getAvailableServicesAndTickets: async () => ({ success: true, data: {

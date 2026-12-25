@@ -496,6 +496,7 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
           label: 'Label',
           path: 'metadata.label',
           placeholder: 'Invoice #',
+          placeholderIsText: true,
           translation: 'node-label',
         },
         {
@@ -618,6 +619,7 @@ const TEXT_INSPECTOR: DesignerInspectorSchema = {
           label: 'Text',
           path: 'metadata.text',
           placeholder: 'Enter text or {{binding.path}}',
+          placeholderIsText: true,
           enableExpressionInsert: true,
           translation: 'text-content',
         },
@@ -639,6 +641,7 @@ const LABEL_INSPECTOR: DesignerInspectorSchema = {
           label: 'Text',
           path: 'metadata.text',
           placeholder: 'Label',
+          placeholderIsText: true,
         },
       ],
     },
@@ -720,6 +723,7 @@ const ACTION_BUTTON_INSPECTOR: DesignerInspectorSchema = {
           label: 'Label',
           path: 'metadata.label',
           placeholder: 'Button',
+          placeholderIsText: true,
         },
         {
           kind: 'enum',
@@ -755,7 +759,8 @@ const SIGNATURE_INSPECTOR: DesignerInspectorSchema = {
           domId: 'designer-signature-label',
           label: 'Signer label',
           path: 'metadata.signerLabel',
-          placeholder: 'Authorized Signature',
+          placeholder: 'Authorized signature',
+          placeholderIsText: true,
         },
         {
           kind: 'boolean',

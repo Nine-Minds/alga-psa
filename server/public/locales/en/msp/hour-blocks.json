@@ -30,7 +30,8 @@
     "expiration": "Expiration",
     "source": "Source",
     "actions": "Actions",
-    "validFrom": "Valid from {{date}}"
+    "validFrom": "Valid from {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} hrs"
   },
   "status": {
     "pending": "Pending",
@@ -131,7 +132,8 @@
     "unknownUser": "System",
     "sourceContract": "Contract: {{contract}}",
     "remainingValue": "Value of remaining hours: {{value}}",
-    "validFrom": "Valid from {{date}}"
+    "validFrom": "Valid from {{date}}",
+    "hours": "{{hours}} hrs"
   },
   "expire": {
     "error": "Could not expire the hour block.",

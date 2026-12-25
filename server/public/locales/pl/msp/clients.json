@@ -155,25 +155,39 @@
     },
     "dependency": {
       "contact": "kontakt",
-      "contacts": "łączność",
+      "contacts": "kontakty",
       "ticket": "zgłoszenie",
       "tickets": "zgłoszenia",
       "project": "projekt",
-      "projects": "projektowanie",
-      "invoice": "Faktura",
+      "projects": "projekty",
+      "invoice": "faktura",
       "invoices": "faktury",
       "document": "dokument",
       "documents": "dokumenty",
-      "interaction": "wzajemne oddziaływanie",
+      "interaction": "interakcja",
       "interactions": "interakcje",
-      "asset": "zaleta",
-      "assets": "aktywa",
+      "asset": "zasób",
+      "assets": "zasoby",
       "serviceUsageRecord": "zapis korzystania z usługi",
       "serviceUsageRecords": "zapisy korzystania z usług",
-      "bucketUsageRecord": "rekord użycia łyżki",
-      "bucketUsageRecords": "zapisy użycia łyżek",
+      "bucketUsageRecord": "zapis użycia pakietu godzin",
+      "bucketUsageRecords": "zapisy użycia pakietów godzin",
       "invoiceCopyRecipient": "odbiorca kopii faktur",
-      "invoiceCopyRecipients": "odbiorcy kopii faktur"
+      "invoiceCopyRecipients": "odbiorcy kopii faktur",
+      "surveyInvitation": "zaproszenie do ankiety",
+      "surveyInvitations": "zaproszenia do ankiet",
+      "surveyResponse": "odpowiedź na ankietę",
+      "surveyResponses": "odpowiedzi na ankiety",
+      "ticketMaterial": "materiał zgłoszenia",
+      "ticketMaterials": "materiały zgłoszeń",
+      "projectMaterial": "materiał projektu",
+      "projectMaterials": "materiały projektów",
+      "assetAssociation": "powiązanie zasobu",
+      "assetAssociations": "powiązania zasobów",
+      "coManagedWorkspace": "obszar roboczy współzarządzanego IT",
+      "coManagedWorkspaces": "obszary robocze współzarządzanego IT",
+      "coManagedSeatArrangement": "umowa na stanowiska współzarządzanego IT",
+      "coManagedSeatArrangements": "umowy na stanowiska współzarządzanego IT"
     },
     "deleteSelectedPrompt_one": "Czy na pewno chcesz usunąć {{count}} wybranego klienta? Tej akcji nie można cofnąć.",
     "deleteSelectedPrompt_few": "Czy na pewno chcesz usunąć {{count}} wybranych klientów? Tej akcji nie można cofnąć.",
@@ -219,7 +233,9 @@
         "more": "Więcej",
         "clear": "Wyczyść zaznaczenie"
       }
-    }
+    },
+    "reactivateFailed": "Nie udało się ponownie aktywować klienta",
+    "deactivateFailed": "Nie udało się dezaktywować klienta"
   },
   "clientDetails": {
     "opportunities": "Szanse sprzedażowe",
@@ -459,7 +475,24 @@
     "submitServiceRequest": "Prześlij zgłoszenie usługi",
     "editDetails": "Edytuj szczegóły",
     "serviceSummary": "Podsumowanie usług",
-    "marketplaceAllocations": "Subskrypcje i alokacje"
+    "marketplaceAllocations": "Subskrypcje i alokacje",
+    "taxId": "NIP",
+    "tags": "Tagi",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [nieaktywny]",
+    "entraSyncStatus": {
+      "queued": "Synchronizacja Entra w kolejce",
+      "running": "Synchronizacja Entra w toku",
+      "completed": "Synchronizacja Entra zakończona",
+      "failed": "Synchronizacja Entra nie powiodła się",
+      "partial": "Synchronizacja Entra zakończona z problemami",
+      "other": "Synchronizacja Entra: {{status}}",
+      "started": "Rozpoczęto synchronizację Entra dla tego klienta."
+    },
+    "accountManagerHelp": "Wybierz menedżera konta dla tego klienta",
+    "defaultContactMatchHelp": "Używany, gdy nadawca przychodzącej wiadomości e-mail nie jest znanym kontaktem, ale pasuje do tego klienta według skonfigurowanej domeny poczty przychodzącej.",
+    "nameAliasesHelp": "Alternatywne nazwy tego klienta w postaci, w jakiej pojawiają się w wiadomościach e-mail od firm zewnętrznych (np. w tematach alertów monitoringu). Używane przez reguły poczty przychodzącej; aliasy muszą być unikalne dla wszystkich klientów.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Wybierz politykę SLA dla tego klienta"
   },
   "clientCommandCenter": {
     "cards": {
@@ -713,7 +746,16 @@
     "createAndAddAnother": "Utwórz + Dodaj kolejnego",
     "createAndView": "Utwórz + Wyświetl klienta",
     "additionalDetails": "Dodatkowe szczegóły",
-    "createFailed": "Nie udało się utworzyć klienta. Spróbuj ponownie."
+    "createFailed": "Nie udało się utworzyć klienta. Spróbuj ponownie.",
+    "validation": {
+      "field": "Pole",
+      "onlySpaces": "Pole {{field}} nie może zawierać wyłącznie spacji",
+      "contactNameRequired": "Przy dodawaniu kontaktu wymagane jest imię i nazwisko"
+    },
+    "tagsNotCreated_one": "Nie udało się utworzyć {{count}} tagu",
+    "tagsNotCreated_few": "Nie udało się utworzyć {{count}} tagów",
+    "tagsNotCreated_many": "Nie udało się utworzyć {{count}} tagów",
+    "tagsNotCreated_other": "Nie udało się utworzyć {{count}} tagu"
   },
   "clientCreatedDialog": {
     "title": "Klient utworzony",
@@ -945,7 +987,8 @@
     "quickAdd": "Szybkie dodawanie",
     "billingProfile": "Profil rozliczeniowy",
     "billingProfileUnassigned": "Nieprzypisany",
-    "billingProfileUpdated": "Zaktualizowano profil rozliczeniowy"
+    "billingProfileUpdated": "Zaktualizowano profil rozliczeniowy",
+    "billingProfileDefault": "{{name}} (domyślny)"
   },
   "clientContractDialog": {
     "assignTitle": "Przypisz umowę do klienta",
@@ -1002,7 +1045,12 @@
     "noUsage": "Nie znaleziono danych o użytkowaniu w wybranym okresie.",
     "retry": "Ponów",
     "loadError": "Nie udało się załadować tej sekcji.",
-    "balanceDue": "Do zapłaty"
+    "balanceDue": "Do zapłaty",
+    "bucketTooltip": {
+      "used": "Wykorzystano: {{hours}} godz.",
+      "remaining": "Pozostało: {{hours}} godz.",
+      "total": "Łącznie: {{hours}} godz."
+    }
   },
   "clientContractLineGuide": {
     "title": "Przewodnik ujednoznaczniania linii kontraktu",
@@ -1346,6 +1394,40 @@
       "emailTooLong": "Maksymalna długość adresu e-mail w znakach: {{max}}",
       "websiteTooLong": "Maksymalna długość adresu strony internetowej w znakach: {{max}}",
       "invalidData": "Ten wiersz zawiera wartość, której nie można zapisać"
+    },
+    "warnings": {
+      "autoInvoice": "Automatyczna faktura musi mieć wartość true/false",
+      "isInactive": "Nieaktywny musi mieć wartość true/false",
+      "isTaxExempt": "Zwolniony z podatku musi mieć wartość true/false"
+    },
+    "errors": {
+      "readFile": "Błąd odczytu pliku CSV",
+      "requiredFieldNotMapped": "Wymagane pole „{{field}}” nie jest zmapowane",
+      "processData": "Błąd przetwarzania danych CSV",
+      "importFailed": "Błąd podczas importowania klientów"
+    },
+    "note": "Uwaga:",
+    "isInactiveNote": "is_inactive musi mieć wartość „true” lub „false” (wielkość liter nie ma znaczenia)",
+    "validCount": "Poprawne:",
+    "invalidCount": "Niepoprawne:",
+    "fields": {
+      "client_name": "Nazwa klienta *",
+      "email": "E-mail",
+      "phone_number": "Numer telefonu",
+      "phone_extension": "Numer wewnętrzny",
+      "website": "Strona internetowa",
+      "client_type": "Typ klienta",
+      "is_inactive": "Nieaktywny",
+      "notes": "Notatki",
+      "client_since": "Klient od",
+      "tags": "Tagi",
+      "location_name": "Nazwa lokalizacji",
+      "address_line1": "Linia adresu 1",
+      "address_line2": "Linia adresu 2",
+      "city": "Miasto",
+      "state_province": "Województwo/region",
+      "postal_code": "Kod pocztowy",
+      "country": "Kraj"
     }
   },
   "clientsList": {
@@ -1711,6 +1793,8 @@
       "rangeTooLong": "Interakcje nie mogą trwać dłużej niż 24 godziny.",
       "reflectionLabel": "Szybkie dodawanie interakcji",
       "validationIntro": "Popraw następujące błędy:",
+      "typeRequired": "Proszę wybrać typ interakcji",
+      "titleRequired": "Tytuł jest wymagany",
       "loadingEditor": "Ładowanie edytora...",
       "dialog": {
         "createTitle": "Dodaj nową interakcję",
@@ -2318,6 +2402,30 @@
       "addressNotOnContact": "„{{email}}” nie jest już adresem e-mail kontaktu {{name}}. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Adres „{{email}}” jest już na liście.",
       "noCopiesWithRecipients": "Nie można wyłączyć kopii, gdy na liście są osoby."
+    },
+    "algapay": {
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "readPermissionDenied": "Odmowa uprawnień: nie można odczytać ustawień płatności automatycznej AlgaPay",
+      "managePermissionDenied": "Odmowa uprawnień: nie można zarządzać ustawieniami płatności automatycznej AlgaPay",
+      "invalidInput": "Nieprawidłowe żądanie.",
+      "invalidPolicy": "Nieprawidłowe ustawienia płatności automatycznej AlgaPay.",
+      "remote": "Usługa AlgaPay nie mogła zrealizować żądania. Spróbuj ponownie.",
+      "failed": "Czynność AlgaPay dotycząca profilu rozliczeniowego nie powiodła się.",
+      "notConfigured": "Usługa AlgaPay nie jest skonfigurowana dla tej instalacji.",
+      "profileNotFound": "Nie znaleziono profilu rozliczeniowego.",
+      "directMandateActive": "Ten profil rozliczeniowy ma aktywną bezpośrednią zgodę na płatność automatyczną.",
+      "connectionNotReady": "Połączenie z AlgaPay nie jest gotowe.",
+      "connectionOtherInstallation": "Połączenie z AlgaPay należy do innej instalacji. Przed kontynuowaniem dokończ autoryzowany transfer instalacji.",
+      "connectionNeedsRepair": "Przed rozpoczęciem sesji płatnika trzeba naprawić migawkę połączenia z AlgaPay.",
+      "noPaymentMethods": "Dla tego połączenia z AlgaPay nie włączono żadnych metod płatności online.",
+      "autopayNotEnabled": "Płatność automatyczna AlgaPay nie jest włączona dla tego połączenia.",
+      "customerWriteMissing": "Połączenie z AlgaPay nie ma wymaganego uprawnienia zapisu klientów.",
+      "credentialsUnavailable": "Dane uwierzytelniające połączenia z AlgaPay są niedostępne.",
+      "credentialsUnreadable": "Nie udało się odczytać danych uwierzytelniających połączenia z AlgaPay.",
+      "connectionStaleWriter": "Połączenie z AlgaPay jest zablokowane, ponieważ ta instalacja nie może już w nim zapisywać. Przed kontynuowaniem dokończ autoryzowany transfer.",
+      "connectionRevoked": "Połączenie z AlgaPay zostało cofnięte.",
+      "invalidSessionUrl": "AlgaPay zwrócił nieprawidłowy adres URL hostowanej sesji płatnika.",
+      "authorizationMissing": "Dla tego profilu rozliczeniowego nie istnieje autoryzacja AlgaPay."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {
@@ -2345,7 +2453,23 @@
     "disabled": "Płatność automatyczna wyłączona",
     "linkCopied": "Skopiowano link do konfiguracji karty",
     "recentAttempts": "Ostatnie próby",
-    "noAttempts": "Brak prób"
+    "noAttempts": "Brak prób",
+    "setupLinkFailed": "Nie udało się utworzyć linku konfiguracji",
+    "source": {
+      "clientPortal": "Portal klienta",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Zaplanowana",
+      "processing": "W toku",
+      "succeeded": "Udana",
+      "failed": "Nieudana",
+      "requiresAction": "Wymaga działania",
+      "cancelled": "Anulowana"
+    },
+    "cardStatus": {
+      "active": "Aktywna"
+    }
   },
   "mergeClients": {
     "title": "Scal klienta z tym klientem",

@@ -1232,7 +1232,7 @@
             "link": "liaison",
             "match": "correspondance"
           },
-          "stats": "créés {{created}}, liés {{linked}}, mis à jour {{updated}}, ambigus {{ambiguous}}, désactivés {{inactivated}}",
+          "stats": "créés {{created}}, liés {{linked}}, mis à jour {{updated}}, ambigus {{ambiguous}}, désactivés {{inactivated}}, ignorés {{skipped}}",
           "summaryFailed": "Contacts en échec : {{count}}",
           "summarySkipped": "Résultats de provisionnement ignorés : {{count}}",
           "tenantHeader": "Locataire {{tenant}} · {{status}}",
@@ -1252,7 +1252,21 @@
           "tenants": "Tenants : {{processed}}/{{total}} · Succès : {{success}} · Échecs : {{failed}}",
           "timing": "Démarré {{started}} · Terminé {{completed}}"
         },
-        "title": "Exécutions de synchronisation récentes"
+        "title": "Exécutions de synchronisation récentes",
+        "runTypes": {
+          "initial": "Synchronisation initiale",
+          "allTenants": "Tous les locataires",
+          "singleTenant": "Un seul locataire",
+          "preflight": "Vérification préalable"
+        },
+        "statuses": {
+          "queued": "En file d’attente",
+          "running": "En cours",
+          "completed": "Terminée",
+          "partial": "Partiellement terminée",
+          "failed": "Échouée",
+          "skipped": "Ignorée"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -2468,7 +2482,8 @@
           "unmappedTax": "Code fiscal non associé",
           "skuConflict": "Conflit de SKU",
           "nameCollision": "Nom déjà associé",
-          "categorySkipped": "Catégorie (non importée)"
+          "categorySkipped": "Catégorie (non importée)",
+          "sharedItemMapping": "Partagé par plusieurs services"
         },
         "result": {
           "summary": "Importation terminée — créations : {{created}}, mises à jour : {{updated}}, liaisons : {{linked}}, éléments ignorés : {{skipped}}.",
@@ -2477,6 +2492,24 @@
         "errors": {
           "previewFailed": "Impossible de charger l’aperçu de l’importation.",
           "executeFailed": "L’importation a échoué."
+        },
+        "fields": {
+          "serviceName": "Nom",
+          "defaultRate": "Tarif",
+          "sku": "SKU",
+          "description": "Description",
+          "cost": "Coût",
+          "isActive": "Actif"
+        },
+        "values": {
+          "yes": "Oui",
+          "no": "Non"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Article en stock",
+          "nonInventory": "Article hors stock",
+          "category": "Catégorie"
         }
       },
       "taxCodes": {
@@ -2486,6 +2519,75 @@
         "pseudo": {
           "nonTaxable": "NON — non taxable",
           "taxable": "TAX — taxable (Automated Sales Tax choisit le taux)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Vérifiez vos clients Alga et associez-les à leurs équivalents QuickBooks. Les correspondances exactes peuvent être acceptées en bloc ; les correspondances approximatives doivent être confirmées une par une ; les autres peuvent être associées manuellement ou créées dans QuickBooks à la demande."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Impossible de charger les correspondances historiques.",
+            "backfillFailed": "Échec du rattrapage.",
+            "linkFailed": "Impossible d’associer les factures."
+          },
+          "description": "Rapprochez les factures QuickBooks historiques des factures Alga par numéro de document et par total. Les factures correspondantes sont associées — et non exportées — afin que votre comptabilité reste propre. L’absence de correspondance est normale si vos numéros de facture Alga diffèrent de ceux de QuickBooks.",
+          "windowStart": "Début de la période historique (facultatif)",
+          "load": "Charger les correspondances",
+          "reload": "Recharger",
+          "confidentTitle": "Correspondances fiables ({{count}})",
+          "linked_one": "{{count}} facture associée",
+          "linked_other": "{{count}} factures associées",
+          "linking": "Association en cours…",
+          "linkAll": "Tout associer ({{count}})",
+          "noConfident": "Aucune correspondance fiable trouvée. C’est normal si les numéros de facture diffèrent entre Alga et QuickBooks.",
+          "columns": {
+            "algaNumber": "N° Alga",
+            "qboNumber": "N° de doc. QBO",
+            "total": "Total",
+            "reason": "Motif"
+          },
+          "backfillLabel": "Rattraper le statut de paiement des factures associées (recommandé)",
+          "backfilling": "Rattrapage du statut de paiement…",
+          "backfillComplete_one": "Rattrapage des paiements terminé : {{applied}} appliqués, {{alreadyPaid}} déjà payés, {{count}} erreur.",
+          "backfillComplete_other": "Rattrapage des paiements terminé : {{applied}} appliqués, {{alreadyPaid}} déjà payés, {{count}} erreurs.",
+          "reviewTitle": "À vérifier ({{count}}) — non associées automatiquement",
+          "reviewDescription": "Ces candidats ont des correspondances ambiguës. Vérifiez-les manuellement dans QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Plusieurs factures QuickBooks utilisent ce numéro",
+            "totalMismatch": "Les totaux ne correspondent pas",
+            "customerMismatch": "Les clients ne correspondent pas",
+            "other": "Vérification manuelle nécessaire"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Impossible de terminer l’assistant.",
+          "description": "Définissez une date limite de mise en service. Seules les factures finalisées à cette date ou après seront exportées automatiquement vers QuickBooks. Les factures antérieures restent en export manuel uniquement.",
+          "startDate": "Date de début de la synchronisation automatique",
+          "startDateHelp": "Seules les factures finalisées à cette date ou après seront exportées automatiquement.",
+          "enableAutoSync": "Activer la synchronisation automatique",
+          "enableAutoSyncHelp": "Lorsque cette option est activée, les factures, les paiements et les crédits sont synchronisés avec QuickBooks toutes les 15 minutes, dès maintenant. Laissez-la désactivée pour vérifier d’abord les paramètres — vous pouvez l’activer à tout moment depuis le panneau des paramètres QuickBooks.",
+          "complete": "Terminer la configuration"
+        },
+        "done": {
+          "title": "Configuration terminée",
+          "description": "Votre intégration QuickBooks est configurée. Les mappages de clients, les associations de factures historiques et la date limite de mise en service sont tous définis.",
+          "rerun": "Relancer l’assistant"
+        },
+        "steps": {
+          "customers": "Clients",
+          "history": "Historique",
+          "items": "Produits et services",
+          "goLive": "Mise en service"
+        },
+        "title": "Assistant de rapprochement QuickBooks",
+        "description": "Mappez les clients, associez les factures historiques et définissez votre date limite de mise en service.",
+        "entry": {
+          "title": "Lancer l’assistant de rapprochement",
+          "description": "Mappez les clients, associez les factures historiques et définissez votre date limite de mise en service avant la première synchronisation.",
+          "run": "Lancer l’assistant de configuration",
+          "completed": "Assistant de rapprochement terminé le {{date}}",
+          "rerun": "Relancer l’assistant de rapprochement"
         }
       }
     },

@@ -19,6 +19,7 @@ vi.mock('@alga-psa/db', () => ({
     knex: { transaction: async (cb: (trx: unknown) => unknown) => cb({}) },
     tenant: 'tenant-1',
   })),
+  withTransaction: (knex: any, callback: (trx: any) => unknown) => knex.transaction(callback),
   tenantDb: vi.fn(() => ({ table: () => ({ where: () => ({ select: async () => [] }) }), tenantJoin: () => undefined })),
 }));
 vi.mock('@alga-psa/auth', () => ({

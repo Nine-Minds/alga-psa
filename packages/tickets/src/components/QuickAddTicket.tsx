@@ -108,7 +108,7 @@ function toPrefilledDueDate(value: Date | string | null | undefined): Date | und
 }
 
 // Helper function to format location display
-const formatLocationDisplay = (location: IClientLocation, unnamedFallback = 'Unnamed location'): string => {
+const formatLocationDisplay = (location: IClientLocation, unnamedFallback: string): string => {
   const parts: string[] = [];
   
   if (location.location_name) {

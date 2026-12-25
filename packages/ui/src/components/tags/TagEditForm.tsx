@@ -260,7 +260,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                           className="text-xs font-medium"
                           style={{ color: preset.text }}
                         >
-                          Aa
+                          {t('colorPicker.textSample', 'Aa')}
                         </span>
                       </button>
                     );

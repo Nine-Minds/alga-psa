@@ -453,7 +453,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
   if (error) {
     return (
       <Card className="p-6">
-        <span className="text-sm text-red-600 dark:text-red-400">Error: {error}</span>
+        <span className="text-sm text-red-600 dark:text-red-400">{t('userDetails.errorWithMessage', { defaultValue: 'Error: {{message}}', message: error })}</span>
       </Card>
     );
   }

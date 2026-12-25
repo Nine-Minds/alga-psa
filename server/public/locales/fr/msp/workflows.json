@@ -424,6 +424,7 @@
       "typeMismatches": "Incompatibilités de type",
       "typeMismatchLine": "{{field}} : événement {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "L’événement sélectionné ({{selectedEventType}}) peut ne pas correspondre au déclencheur du workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "aucun",
       "matchOptional": "Les références de schéma correspondent ; un mappage de déclencheur sera appliqué (optionnel).",
       "matchIdentity": "Les références de schéma correspondent ; un mappage identité sera utilisé (aucun mappage requis).",
       "diffWillApply": "Les références de schéma diffèrent ({{eventSchemaRef}} → {{payloadSchemaRef}}) ; un mappage de déclencheur sera appliqué.",
@@ -476,6 +477,7 @@
       "launchFailedTitle": "L’exécution n’a pas pu démarrer",
       "launchFailedDescription": "L’exécution a été enregistrée et marquée comme échouée. Ouvrez-la pour voir l’erreur.",
       "genericTitle": "L’exécution n’a pas démarré",
+      "missingRunId": "Le serveur n’a pas renvoyé d’ID d’exécution pour l’exécution démarrée.",
       "technicalDetails": "Détails techniques"
     },
     "startProgress": "Connexion au moteur de workflow…",
@@ -837,7 +839,10 @@
       "statusAgeRepeatEvery": "Répéter tous les (jours)",
       "statusAgeNoActivity": "Uniquement s'il n'y a eu aucune activité (commentaires ou modifications par des personnes) pendant cette durée",
       "statusAgeSummary": "S'exécute chaque jour à {{time}} ({{timezone}}) pour chaque ticket resté dans le statut choisi pendant le nombre de jours défini",
-      "saveSettings": "Enregistrer les paramètres"
+      "saveSettings": "Enregistrer les paramètres",
+      "eventCategoryOther": "Autres",
+      "eventCategoryUnknown": "Événement inconnu",
+      "unknownEventOption": "Événement inconnu ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Accès en lecture seule : l’édition des étapes est désactivée.",
@@ -1448,7 +1453,8 @@
       "mapDataFromPrefix": "Mapper les données de",
       "mapDataFromSuffix": "vers l’entrée du workflow.",
       "viewSchema": "Voir le schéma",
-      "viewEffective": "Voir le schéma utilisé"
+      "viewEffective": "Voir le schéma utilisé",
+      "moreIssues": "+{{count}} de plus"
     },
     "schemaSettings": {
       "lockVersion": "Verrouiller la version du schéma",
@@ -1485,7 +1491,10 @@
       "publishedSnapshotMissing": "L’instantané du schéma publié est manquant ; le schéma actuel fourni par le registre est affiché.",
       "publishedLoadFailed": "Échec du chargement du schéma publié.",
       "noPublishedSnapshot": "Aucun instantané du schéma publié n’est enregistré pour la version {{version}}.",
-      "noPublishedSnapshotWithRef": "Aucun instantané du schéma publié n’est enregistré pour la version {{version}}. (payloadSchemaRef : {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Aucun instantané du schéma publié n’est enregistré pour la version {{version}}. (payloadSchemaRef : {{schemaRef}})",
+      "previewWhenLoaded": "L'aperçu du schéma est disponible une fois le schéma chargé.",
+      "unknownSchema": "{{schema}} (inconnu)",
+      "moreFields": "+{{count}} de plus"
     },
     "expression": {
       "insertField": "Insérer un champ",
@@ -1510,7 +1519,12 @@
       "copyPath": "Copier {{path}}",
       "copied": "Copié !",
       "noPreviousSteps": "Aucune étape précédente avec l’option « Enregistrer le résultat sous » configurée",
-      "globals": "Variables globales"
+      "globals": "Variables globales",
+      "transformedObject": "Sortie de l'objet transformé",
+      "environmentVariables": "Variables d'environnement",
+      "workflowSecrets": "Secrets du workflow",
+      "caughtErrorStep": "Erreur capturée par ce bloc tenter/capturer",
+      "caughtErrorOption": "error (capturée par ce bloc tenter/capturer)"
     },
     "logoAlt": "Logo de l'éditeur de workflows",
     "nodes": {
@@ -1734,7 +1748,9 @@
       "client": "Sélectionner un client",
       "contact": "Sélectionner un contact",
       "user": "Sélectionner un utilisateur",
-      "userOrTeam": "Sélectionner un utilisateur ou une équipe"
+      "userOrTeam": "Sélectionner un utilisateur ou une équipe",
+      "field": "Sélectionner {{field}}",
+      "users": "Sélectionner des utilisateurs"
     },
     "errors": {
       "loadTicket": "Échec du chargement du ticket",
@@ -1764,6 +1780,33 @@
       "ticket-subcategory": {
         "board_id": "Choisissez d’abord un tableau fixe pour charger les options de sous-catégorie.",
         "category_id": "Choisissez d’abord une catégorie fixe pour charger les options de sous-catégorie."
+      },
+      "project-phase": {
+        "project_id": "Choisissez d’abord un projet fixe pour charger les options de phase.",
+        "target_project_id": "Choisissez d’abord un projet fixe pour charger les options de phase.",
+        "filters": {
+          "project_id": "Choisissez d’abord un projet fixe pour charger les options de phase."
+        }
+      },
+      "project-task": {
+        "project_id": "Choisissez d’abord un projet fixe pour charger les options de tâche.",
+        "phase_id": "Choisissez d’abord une phase fixe pour charger les options de tâche.",
+        "target_project_id": "Choisissez d’abord un projet fixe pour charger les options de tâche.",
+        "target_phase_id": "Choisissez d’abord une phase fixe pour charger les options de tâche.",
+        "filters": {
+          "project_id": "Choisissez d’abord un projet fixe pour charger les options de tâche.",
+          "phase_id": "Choisissez d’abord une phase fixe pour charger les options de tâche."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Choisissez d’abord un projet fixe pour charger les options de statut.",
+        "phase_id": "Choisissez d’abord une phase fixe pour charger les options de statut.",
+        "target_project_id": "Choisissez d’abord un projet fixe pour charger les options de statut.",
+        "target_phase_id": "Choisissez d’abord une phase fixe pour charger les options de statut.",
+        "filters": {
+          "project_id": "Choisissez d’abord un projet fixe pour charger les options de statut.",
+          "phase_id": "Choisissez d’abord une phase fixe pour charger les options de statut."
+        }
       }
     },
     "ticketNoMatches": "Aucun ticket ne correspond. Essayez le numéro du ticket (par exemple 1122) ou des mots du titre.",
@@ -1776,7 +1819,9 @@
       "noEndDate": "Aucune date de fin",
       "warrantyEndsOn": "Garantie jusqu’au {{date}}",
       "noWarrantyEnd": "Aucune date de fin de garantie",
-      "anyBoardStatus": "{{name}} (tous les tableaux)"
+      "anyBoardStatus": "{{name}} (tous les tableaux)",
+      "user": "Utilisateur : {{name}}",
+      "team": "Équipe : {{name}}"
     },
     "clientScope": {
       "showingAll": "Tous les clients affichés",
@@ -1949,7 +1994,13 @@
     "toggleLabel": "Enregistrer la sortie",
     "placeholder": "ex. ticketDefaults",
     "copyPathTitle": "Copier le chemin complet",
-    "accessibleAs": "Accessible via :"
+    "accessibleAs": "Accessible via :",
+    "validation": {
+      "reservedName": "« {{name}} » est un nom de variable réservé",
+      "pointerField": "Les chemins d'enregistrement par pointeur JSON doivent cibler un champ de charge utile",
+      "pathShape": "Le chemin de sortie doit être un nom de variable ou un chemin avec portée tel que payload.result",
+      "segmentNames": "Les segments du chemin doivent commencer par une lettre et ne contenir que des lettres, des chiffres et des traits de soulignement"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format de réponse de l’IA",
@@ -2002,7 +2053,17 @@
       "noCodeBlock": "Impossible d’insérer une référence dans un bloc de code. Déplacez le curseur dans un autre bloc et réessayez."
     },
     "placeholder": "Rédigez du texte Markdown…",
-    "referenceHint": "Les références s'affichent sous forme de puces en ligne et sont conservées comme des nœuds de référence compatibles avec le workflow."
+    "referenceHint": "Les références s'affichent sous forme de puces en ligne et sont conservées comme des nœuds de référence compatibles avec le workflow.",
+    "blockTypes": {
+      "paragraph": "Paragraphe",
+      "heading1": "Titre 1",
+      "heading2": "Titre 2",
+      "heading3": "Titre 3",
+      "bulletList": "Liste à puces",
+      "numberedList": "Liste numérotée",
+      "quote": "Texte cité",
+      "codeBlock": "Bloc de code"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2026,7 +2087,15 @@
     "emptyActivePrompt": "Les nouvelles étapes vont ici. Choisissez-en une dans la palette.",
     "stepCount": "({{count}} étapes)",
     "stepCount_few": "({{count}} étapes)",
-    "stepCount_many": "({{count}} étapes)"
+    "stepCount_many": "({{count}} étapes)",
+    "summary": {
+      "iterateAs": "itérer en tant que",
+      "catchAs": "intercepter en tant que",
+      "filters": "filtres : {{total}}",
+      "timeout": "délai d'attente : {{ms}} ms",
+      "waitFor": "pendant {{duration}}",
+      "untilExpression": "jusqu'à l'expression"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Éditeur d’expression",
@@ -2088,12 +2157,44 @@
         }
       },
       "functionsHeading": "Fonctions",
-      "transformsPointer": "Pour un traitement de texte plus poussé, ajoutez plutôt une étape Transformer : Tronquer le texte, Composer du texte, Fractionner le texte, Extraction par regex, Remplacement par regex, et plus. Recherchez « text » ou « regex » dans la palette."
+      "transformsPointer": "Pour un traitement de texte plus poussé, ajoutez plutôt une étape Transformer : Tronquer le texte, Composer du texte, Fractionner le texte, Extraction par regex, Remplacement par regex, et plus. Recherchez « text » ou « regex » dans la palette.",
+      "functions": {
+        "nowIso": "Horodatage actuel sous forme de chaîne ISO 8601.",
+        "coalesce": "Premier argument qui n’est ni null ni undefined, sinon null.",
+        "len": "Longueur d’une chaîne ou d’un tableau ; 0 pour toute autre valeur.",
+        "toString": "Forme chaîne de toute valeur ; chaîne vide pour null/undefined.",
+        "append": "Ajoute des valeurs à une liste. Les listes qui ne sont pas des tableaux sont encapsulées ([] pour null/undefined) ; les éléments des tableaux sont ajoutés un par un.",
+        "contains": "Vrai lorsque text contient part (sensible à la casse). Faux si l’un des deux est absent.",
+        "containsCI": "Vrai lorsque text est présent et contient part, sans tenir compte de la casse.",
+        "notContainsCI": "Vrai lorsque text est présent et ne contient pas part, sans tenir compte de la casse.",
+        "startsWith": "Vrai lorsque text commence par prefix (sensible à la casse). Faux si l’un des deux est absent.",
+        "endsWith": "Vrai lorsque text se termine par suffix (sensible à la casse). Faux si l’un des deux est absent.",
+        "notContains": "Vrai sauf si text contient part (sensible à la casse). Vrai si text est absent ou n’est pas une chaîne. Pour une liste, vrai si aucun élément ne contient part.",
+        "notStartsWith": "Vrai sauf si text commence par prefix (sensible à la casse). Vrai si text est absent ou n’est pas une chaîne. Pour une liste, vrai si aucun élément ne commence par prefix.",
+        "notEndsWith": "Vrai sauf si text se termine par suffix (sensible à la casse). Vrai si text est absent ou n’est pas une chaîne. Pour une liste, vrai si aucun élément ne se termine par suffix.",
+        "lower": "Texte en minuscules ; chaîne vide pour null/undefined. À utiliser pour les comparaisons insensibles à la casse.",
+        "upper": "Texte en majuscules ; chaîne vide pour null/undefined.",
+        "truncate": "Texte raccourci à length caractères au maximum, terminé par « ... » (ou la fin de votre choix) s’il a été coupé. Chaîne vide pour null/undefined.",
+        "substring": "Partie du texte à partir de start (0 est le premier caractère ; une valeur négative compte depuis la fin), jusqu’à length caractères. Chaîne vide pour null/undefined."
+      }
     },
     "preview": {
       "title": "Aperçu avec des données d’exemple",
       "emptyResult": "(vide)",
       "cannotPreview": "Aperçu impossible pour le moment : {{message}}"
+    },
+    "metaFields": {
+      "state": "État du workflow",
+      "traceId": "ID de trace",
+      "tags": "Étiquettes du workflow"
+    },
+    "errorFields": {
+      "message": "Ce qui s'est mal passé",
+      "code": "Code d'erreur de l'action en échec, par ex. NOT_FOUND",
+      "category": "Type d'erreur, par ex. ActionError ou ValidationError",
+      "nodePath": "Quelle étape a échoué",
+      "at": "Quand l'échec s'est produit (ISO 8601)",
+      "details": "Détails supplémentaires de l'action en échec"
     }
   },
   "sourceDataTree": {
@@ -2147,7 +2248,7 @@
     "askAi": {
       "ariaLabel": "Demander de l’aide à l’IA pour les transformations",
       "title": "Demander à l’IA",
-      "shortcutHint": "Ouvrir Quick ask pour l’aide sur les transformations"
+      "shortcutHint": "Ouvrir « Question rapide » pour l’aide sur les transformations"
     },
     "applySuggestions": "Appliquer les suggestions ({{count}})",
     "applySuggestionTitle": "Appliquer la suggestion : {{sourcePath}}",
@@ -2174,7 +2275,24 @@
     },
     "primitiveList": {
       "placeholder": "Saisissez une valeur par ligne, ou séparées par une virgule",
-      "helperText": "Utilisez la ligne, la virgule ou le point-virgule comme séparateur."
+      "helperText": "Utilisez la ligne, la virgule ou le point-virgule comme séparateur.",
+      "errors": {
+        "number": "L'élément {{index}} n'est pas un nombre valide",
+        "integer": "L'élément {{index}} doit être un nombre entier",
+        "minimum": "L'élément {{index}} doit être >= {{value}}",
+        "maximum": "L'élément {{index}} doit être <= {{value}}",
+        "boolean": "L'élément {{index}} doit être true/false",
+        "email": "L'élément {{index}} n'est pas une adresse e-mail valide",
+        "minLength_one": "L'élément {{index}} doit contenir au moins {{count}} caractère",
+        "minLength_other": "L'élément {{index}} doit contenir au moins {{count}} caractères",
+        "maxLength_one": "L'élément {{index}} doit contenir au plus {{count}} caractère",
+        "maxLength_other": "L'élément {{index}} doit contenir au plus {{count}} caractères",
+        "pattern": "L'élément {{index}} ne respecte pas le format requis",
+        "minItems_one": "Au moins {{count}} valeur requise",
+        "minItems_other": "Au moins {{count}} valeurs requises",
+        "maxItems_one": "Au plus {{count}} valeur autorisée",
+        "maxItems_other": "Au plus {{count}} valeurs autorisées"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Réduire {{title}}",
@@ -2247,7 +2365,14 @@
     "partialMatchSuffix": "(nom similaire : vérifiez avant d’utiliser)",
     "kindMatchSuffix": "(même type d’enregistrement)",
     "kindMatchSuffixAn": "(également de type {{kind}})",
-    "kindMatchSuffixA": "(également de type {{kind}})"
+    "kindMatchSuffixA": "(également de type {{kind}})",
+    "compatibility": {
+      "exact": "Correspondance exacte",
+      "coercible": "Peut être converti",
+      "incompatible": "Types incompatibles",
+      "unknown": "Compatibilité inconnue",
+      "unknownType": "inconnu"
+    }
   },
   "schemaReference": {
     "selectAction": "Sélectionnez une action pour voir son schéma d’entrée/sortie",
@@ -2269,7 +2394,8 @@
     "copyAllPaths": "Copier tous les chemins",
     "copyAllPathsTitle": "Copier tous les chemins de champs",
     "copied": "Copié !",
-    "pathsCopied": "{{count}} chemins copiés",
+    "pathsCopied_one": "{{count}} chemin copié",
+    "pathsCopied_other": "{{count}} chemins copiés",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Valeurs : {{list}}{{suffix}}",
@@ -3362,7 +3488,7 @@
       "error": "Erreur capturée",
       "workflow": "Exécution du workflow"
     },
-    "chooseSpecific": "Choisir un {{entity}} précis…",
+    "chooseSpecific": "Choisir un élément précis : {{entity}}…",
     "typeText": "Saisir du texte (insérez des champs au fur et à mesure)…",
     "enterValue": "Saisir une valeur fixe…",
     "tierSameName": "Même nom",
@@ -3372,7 +3498,7 @@
     "placeholder": "Choisissez un champ des étapes précédentes ou du déclencheur",
     "noMatches": "Aucun champ adapté. Choisissez une valeur fixe ou écrivez une expression.",
     "groupSuggested": "Suggestions",
-    "currentSpecific": "Un {{entity}} précis",
+    "currentSpecific": "Un élément précis : {{entity}}",
     "currentText": "Texte",
     "currentFixed": "Valeur fixe",
     "currentExpression": "Expression",
@@ -3476,5 +3602,30 @@
     "includeCustomFieldsCount": "Champs personnalisés ({{n}})",
     "includeChecklistCount": "Liste de contrôle ({{total}} éléments : {{templates}} issus de modèles / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Les éléments issus de modèles sont réappliqués depuis le modèle actuel ; les modifications faites sur ce ticket ne sont donc pas reprises."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Saisissez payload., vars. ou meta. pour l’autocomplétion"
+  },
+  "recordKinds": {
+    "asset": "actif",
+    "board": "tableau",
+    "client": "client",
+    "clientLocation": "site client",
+    "contact": "contact",
+    "contract": "contrat",
+    "emailSender": "expéditeur de l’e-mail",
+    "opportunity": "opportunité",
+    "project": "projet",
+    "projectPhase": "phase de projet",
+    "projectTask": "tâche de projet",
+    "projectTaskStatus": "statut de tâche de projet",
+    "role": "rôle",
+    "ticket": "ticket",
+    "ticketCategory": "catégorie de ticket",
+    "ticketPriority": "priorité de ticket",
+    "ticketStatus": "statut de ticket",
+    "ticketSubcategory": "sous-catégorie de ticket",
+    "user": "utilisateur",
+    "userOrTeam": "utilisateur ou équipe"
   }
 }

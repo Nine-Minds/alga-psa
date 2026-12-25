@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "Todos os campos desta página são obrigatórios para prosseguir."
+    },
+    "validation": {
+      "email": {
+        "required": "O endereço de e-mail é obrigatório",
+        "spacesOnly": "O endereço de e-mail não pode conter apenas espaços",
+        "noEmoji": "O endereço de e-mail não pode conter emojis",
+        "invalid": "Por favor insira um endereço de e-mail válido",
+        "permanentBusiness": "Use um endereço de e-mail comercial permanente",
+        "business": "Informe um endereço de e-mail comercial válido",
+        "domain": "Informe um domínio de e-mail válido"
+      }
     }
   },
   "teamMembersStep": {

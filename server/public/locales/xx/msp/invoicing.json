@@ -195,7 +195,11 @@
         "usageCalculationError": "⟦{{service}}: řḗƈȯřḓḗḓ ŭşȧɠḗ ƒȯř {{periodStart}} ŧȯ {{periodEnd}} ƈȯŭŀḓ ƞȯŧ ƀḗ ƥřīƈḗḓ — ƒīẋ ŧħḗ şḗřṽīƈḗ ƥřīƈīƞɠ īƞşŧḗȧḓ ȯƒ řḗƈȯřḓīƞɠ ḿȯřḗ ŭşȧɠḗ⟧",
         "recordScopedUsage": "⟦Řḗƈȯřḓ ŭşȧɠḗ: {{service}} — {{line}}⟧",
         "calculationContext": "⟦{{service}}: {{periodStart}} ŧȯ {{periodEnd}} — řḗƈȯřḓḗḓ ŭşȧɠḗ ƈȯŭŀḓ ƞȯŧ ƀḗ ƥřīƈḗḓ. Řḗṽīḗẇ ŧħīş şḗřṽīƈḗ’ş ƥřīƈīƞɠ ƈȯƞƒīɠŭřȧŧīȯƞ.⟧",
-        "reportedPeriodTotalsHeading": "⟦Řḗƥȯřŧḗḓ ƥḗřīȯḓ ƈȯŭƞŧş⟧"
+        "reportedPeriodTotalsHeading": "⟦Řḗƥȯřŧḗḓ ƥḗřīȯḓ ƈȯŭƞŧş⟧",
+        "usageAlreadyInvoiced": "⟦{{service}}: ȧŀřḗȧḓẏ řḗƈȯřḓḗḓ ȧƞḓ īƞṽȯīƈḗḓ ƒȯř {{periodStart}} ŧȯ {{periodEnd}} — ƞȯ ƒŭřŧħḗř ŭşȧɠḗ ŧȯ řḗƥȯřŧ⟧",
+        "usageReportedZero": "⟦{{service}}: řḗƥȯřŧḗḓ ẑḗřȯ ƒȯř {{periodStart}} ŧȯ {{periodEnd}}⟧",
+        "usageMinimumApplies": "⟦{{service}}: řḗƥȯřŧḗḓ ẑḗřȯ ƒȯř {{periodStart}} ŧȯ {{periodEnd}} — ŧħḗ {{minimum}} ḿīƞīḿŭḿ ȧƥƥŀīḗş⟧",
+        "usageOtherStatus": "⟦{{service}}: {{status}} ƒȯř {{periodStart}} ŧȯ {{periodEnd}}⟧"
       },
       "poOverage": {
         "title": "⟦Ƥŭřƈħȧşḗ ȯřḓḗř ŀīḿīŧ ȯṽḗřȧɠḗş⟧",
@@ -243,8 +247,6 @@
       "title": "⟦Ŧħḗşḗ ƀīŀŀīƞɠ şƈħḗḓŭŀḗş ƞḗḗḓ ŧȯ ƀḗ řḗƀŭīŀŧ⟧",
       "description": "⟦Ȧ ƀīŀŀīƞɠ şƈħḗḓŭŀḗ ƈħȧƞɠḗḓ ƒȯř ŧħḗşḗ ƈŀīḗƞŧş, şȯ ŧħḗīř ŭƥƈȯḿīƞɠ ƈħȧřɠḗş ȧřḗ ȯŭŧ ȯƒ ḓȧŧḗ ȧƞḓ ƈȧƞƞȯŧ ƀḗ īƞṽȯīƈḗḓ ẏḗŧ. Řḗƀŭīŀḓīƞɠ ŭƥḓȧŧḗş ŧħḗ ƈħȧřɠḗş ŧȯ ḿȧŧƈħ ŧħḗ ƈŭřřḗƞŧ şƈħḗḓŭŀḗ. Ƈħȧřɠḗş ŧħȧŧ ẇḗřḗ ȧŀřḗȧḓẏ īƞṽȯīƈḗḓ ȧřḗ ƞȯŧ ȧƒƒḗƈŧḗḓ.⟧",
       "labels": {
-        "servicePeriod": "⟦Şḗřṽīƈḗ ƥḗřīȯḓ⟧",
-        "invoiceWindow": "⟦Īƞṽȯīƈḗ ẇīƞḓȯẇ⟧",
         "scheduleKey": "⟦Şƈħḗḓŭŀḗ ķḗẏ⟧"
       },
       "reviewLink": "⟦Řḗṽīḗẇ şḗřṽīƈḗ ƥḗřīȯḓş⟧",
@@ -255,7 +257,9 @@
       "fixAllNoop": "⟦Ȧŀŀ ƀīŀŀīƞɠ şƈħḗḓŭŀḗş ȧřḗ ȧŀřḗȧḓẏ ŭƥ ŧȯ ḓȧŧḗ. Ȧƞẏŧħīƞɠ şŧīŀŀ ŀīşŧḗḓ ƀḗŀȯẇ ƞḗḗḓş īƞḓīṽīḓŭȧŀ řḗṽīḗẇ.⟧",
       "fixAllError": "⟦Ƈȯŭŀḓ ƞȯŧ řḗƀŭīŀḓ şḗřṽīƈḗ ƥḗřīȯḓş. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
       "fixAllDenied": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ řḗƀŭīŀḓ şḗřṽīƈḗ ƥḗřīȯḓş.⟧",
-      "fixAllManualReview": "⟦{{count}} ħȯŭřŀẏ ȯř ŭşȧɠḗ ƥḗřīȯḓ(ş) ƞḗḗḓ īƞḓīṽīḓŭȧŀ řḗṽīḗẇ.⟧"
+      "fixAllManualReview": "⟦{{count}} ħȯŭřŀẏ ȯř ŭşȧɠḗ ƥḗřīȯḓ(ş) ƞḗḗḓ īƞḓīṽīḓŭȧŀ řḗṽīḗẇ.⟧",
+      "servicePeriodRange": "⟦Şḗřṽīƈḗ ƥḗřīȯḓ: {{start}} ŧȯ {{end}}⟧",
+      "invoiceWindowRange": "⟦Īƞṽȯīƈḗ ẇīƞḓȯẇ: {{start}} ŧȯ {{end}}⟧"
     },
     "errors": {
       "title": "⟦Ḗřřȯřş ȯƈƈŭřřḗḓ ẇħīŀḗ ƒīƞȧŀīẑīƞɠ īƞṽȯīƈḗş:⟧",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ — {{client}}, īƞṽȯīƈḗ {{index}}⟧",
       "automatic": "⟦Ŭşḗ ŧħḗ ƥřȯƒīŀḗ ȧşşīɠƞḗḓ ŧȯ ŧħḗ şḗŀḗƈŧḗḓ ẇȯřķ⟧"
+    },
+    "chargeTagNames": {
+      "fixed": "⟦Ƒīẋḗḓ ƒḗḗ⟧",
+      "hourly": "⟦Ŧīḿḗ & ḿȧŧḗřīȧŀş⟧",
+      "usage": "⟦Ŭşȧɠḗ-ƀȧşḗḓ⟧",
+      "bucket": "⟦Ɓŭƈķḗŧ / řḗŧȧīƞḗř⟧",
+      "prepaidBlock": "⟦Ƥřḗƥȧīḓ ƀŀȯƈķ⟧"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "⟦Řḗƈŭřřīƞɠ īƞṽȯīƈḗ ẇīƞḓȯẇ⟧"
     }
   },
   "manualInvoices": {
@@ -443,7 +457,12 @@
       "BILLING_PROFILE_MISMATCH": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ƀīŀŀīƞɠ ƥřȯƒīŀḗ ẇȯŭŀḓ ḗẋƈŀŭḓḗ {{count}} ƈħȧřɠḗ(ş). Ƈħȯȯşḗ ŧħḗ ƀīŀŀīƞɠ ƥřȯƒīŀḗ ȧşşīɠƞḗḓ ŧȯ ŧħīş ẇȯřķ, ȯř şḗŀḗƈŧ ḗȧƈħ ƥřȯƒīŀḗ’ş ŀīƞḗş şḗƥȧřȧŧḗŀẏ.⟧",
       "BILLING_PROFILE_NOT_FOUND": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ƀīŀŀīƞɠ ƥřȯƒīŀḗ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ ƒȯř ŧħīş ƈŀīḗƞŧ. Řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "sessionExpired": "⟦Ẏȯŭř şḗşşīȯƞ ḗẋƥīřḗḓ ƀḗƒȯřḗ ŧħīş şȧṽḗ ƈȯḿƥŀḗŧḗḓ. Ẏȯŭř ḗḓīŧş řḗḿȧīƞ īƞ ŧħīş ḗḓīŧȯř ȧƞḓ ẇḗřḗ ƞȯŧ şȧṽḗḓ. Şīɠƞ īƞ ȧɠȧīƞ īƞ ȧ ƞḗẇ ŧȧƀ, ŧħḗƞ řḗŧřẏ ŧħḗ şȧṽḗ ħḗřḗ.⟧",
-      "saveRefreshFailed": "⟦Ẏȯŭř ƈħȧƞɠḗş ẇḗřḗ şȧṽḗḓ, ƀŭŧ ŧħḗ īƞṽȯīƈḗ ƥȧɠḗ ƈȯŭŀḓ ƞȯŧ ƒīƞīşħ řḗƒřḗşħīƞɠ. Řḗŀȯȧḓ ŧȯ ṽīḗẇ ŧħḗ şȧṽḗḓ īƞṽȯīƈḗ.⟧"
+      "saveRefreshFailed": "⟦Ẏȯŭř ƈħȧƞɠḗş ẇḗřḗ şȧṽḗḓ, ƀŭŧ ŧħḗ īƞṽȯīƈḗ ƥȧɠḗ ƈȯŭŀḓ ƞȯŧ ƒīƞīşħ řḗƒřḗşħīƞɠ. Řḗŀȯȧḓ ŧȯ ṽīḗẇ ŧħḗ şȧṽḗḓ īƞṽȯīƈḗ.⟧",
+      "LOCATION_NOT_FOUND": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ŀȯƈȧŧīȯƞ ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħīş īƞṽȯīƈḗ'ş ƈŀīḗƞŧ.⟧",
+      "TAX_RATE_NOT_FOUND": "⟦Ŧħḗ şḗŀḗƈŧḗḓ ŧȧẋ ŧřḗȧŧḿḗƞŧ ẇȧş ƞȯŧ ƒȯŭƞḓ ƒȯř ŧħīş ŧḗƞȧƞŧ.⟧",
+      "STALE_ADJUSTMENT_REVISION": "⟦Ŧħīş īƞṽȯīƈḗ ƈħȧƞɠḗḓ şīƞƈḗ īŧ ẇȧş ŀȯȧḓḗḓ. Řḗŀȯȧḓ īŧ ƀḗƒȯřḗ şȧṽīƞɠ ẏȯŭř ȧḓĵŭşŧḿḗƞŧş.⟧",
+      "TAX_RATE_COVERAGE_GAP": "⟦Ƞȯ ȧƈŧīṽḗ ŧȧẋ řȧŧḗ ƈȯṽḗřş {{startDate}} ŧȯ {{endDate}}⟧",
+      "TAX_RATE_COVERAGE_GAP_REGION": "⟦Ƞȯ ȧƈŧīṽḗ ŧȧẋ řȧŧḗ ƈȯṽḗřş {{startDate}} ŧȯ {{endDate}} ƒȯř řḗɠīȯƞ {{region}}⟧"
     },
     "warnings": {
       "noBillingEmail": "⟦Ŧħīş ƈŀīḗƞŧ ħȧş ƞȯ ƀīŀŀīƞɠ ḗḿȧīŀ. Ŧħḗ īƞṽȯīƈḗ ƈȧƞ ƀḗ ɠḗƞḗřȧŧḗḓ, ƀŭŧ īŧ ƈȧƞƞȯŧ ƀḗ ḗḿȧīŀḗḓ ȯř ƥȧīḓ ȯƞŀīƞḗ ŭƞŧīŀ ẏȯŭ şḗŧ ȧ ƀīŀŀīƞɠ ƈȯƞŧȧƈŧ, ȧ ƈŀīḗƞŧ ƀīŀŀīƞɠ ḗḿȧīŀ, ȯř ȧƞ ḗḿȧīŀ ȯƞ ŧħḗ ƀīŀŀīƞɠ ȯř ḓḗƒȧŭŀŧ ŀȯƈȧŧīȯƞ.⟧"
@@ -490,7 +509,8 @@
         "increase": "⟦{{description}} — ȧḓḓīŧīȯƞȧŀ {{units}} {{unitLabel}}, {{period}} — {{calculation}}⟧",
         "decrease": "⟦{{description}} — ƈřḗḓīŧ ƒȯř {{units}} ƒḗẇḗř {{unitLabel}}, {{period}} — {{calculation}}⟧"
       },
-      "sourceDescriptionFallback": "⟦Şḗřṽīƈḗ ȧḓĵŭşŧḿḗƞŧ⟧"
+      "sourceDescriptionFallback": "⟦Şḗřṽīƈḗ ȧḓĵŭşŧḿḗƞŧ⟧",
+      "calculationPreview": "⟦{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, řȯŭƞḓḗḓ ƥḗř ŭƞīŧ)⟧"
     },
     "exportWarnings": {
       "discount": "⟦{{adapter}}: ƈȯƞƒīɠŭřḗ ŧħḗ ḓīşƈȯŭƞŧ ḿȧƥƥīƞɠ ƀḗƒȯřḗ ḗẋƥȯřŧīƞɠ {{description}}.⟧",
@@ -749,7 +769,9 @@
       "invoice_linkage_repair": "⟦Řḗƥȧīřḗḓ ȧƒŧḗř īƞṽȯīƈḗ-ŀīƞķȧɠḗ ƈȯřřḗƈŧīȯƞ⟧",
       "admin_correction": "⟦Ƈȯřřḗƈŧḗḓ ȧḓḿīƞīşŧřȧŧīṽḗŀẏ⟧",
       "initial_materialization": "⟦Ɠḗƞḗřȧŧḗḓ ƒřȯḿ şȯŭřƈḗ ƈȧḓḗƞƈḗ⟧",
-      "backfill_materialization": "⟦Ɠḗƞḗřȧŧḗḓ ḓŭřīƞɠ ƀȧƈķƒīŀŀ⟧"
+      "backfill_materialization": "⟦Ɠḗƞḗřȧŧḗḓ ḓŭřīƞɠ ƀȧƈķƒīŀŀ⟧",
+      "hourly_usage_arrears_repair": "⟦Ḿȯṽḗḓ ŧȯ ȧřřḗȧřş ƀīŀŀīƞɠ (ħȯŭřŀẏ ȧƞḓ ŭşȧɠḗ ŀīƞḗş ƀīŀŀ īƞ ȧřřḗȧřş)⟧",
+      "stranded_advance_catch_up": "⟦Ƈȧŧƈħ-ŭƥ ƒȯř ŧīḿḗ ŀȯɠɠḗḓ ȧƒŧḗř ȧƞ ȧḓṽȧƞƈḗ īƞṽȯīƈḗ ẇȧş īşşŭḗḓ⟧"
     },
     "governanceActions": {
       "view": "⟦ṽīḗẇ⟧",
@@ -892,7 +914,9 @@
         "reverseDraft": "⟦řḗṽḗřşḗ ḓřȧƒŧ⟧",
         "sendEmail": "⟦şḗƞḓ ḗḿȧīŀ⟧",
         "unfinalize": "⟦ŭƞƒīƞȧŀīẑḗ īƞṽȯīƈḗ⟧"
-      }
+      },
+      "unknown": "⟦Ȧƞ ŭƞķƞȯẇƞ ḗřřȯř ȯƈƈŭřřḗḓ.⟧",
+      "voidFailed": "⟦Ƒȧīŀḗḓ ŧȯ ṽȯīḓ īƞṽȯīƈḗ.⟧"
     },
     "applyCreditDialog": {
       "title": "⟦Ȧƥƥŀẏ ƈřḗḓīŧ⟧"
@@ -952,7 +976,9 @@
       "acceptTaxRefused": "⟦Ŧȧẋ ẇȧş ƞȯŧ ƈħȧƞɠḗḓ. Ƈħḗƈķ ŧħḗ īƞṽȯīƈḗ īƞ {{provider}} ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "acceptTaxRefusedPayments": "⟦Ŧȧẋ ẇȧş ƞȯŧ ƈħȧƞɠḗḓ: ȧ ƥȧẏḿḗƞŧ ħȧş ƀḗḗƞ řḗƈȯřḓḗḓ ȯƞ ŧħīş īƞṽȯīƈḗ.⟧",
       "acceptTaxRefusedCredit": "⟦Ŧȧẋ ẇȧş ƞȯŧ ƈħȧƞɠḗḓ: ƈřḗḓīŧ ħȧş ƀḗḗƞ ȧƥƥŀīḗḓ ŧȯ ŧħīş īƞṽȯīƈḗ.⟧",
-      "acceptTaxRefusedExport": "⟦Ŧȧẋ ẇȧş ƞȯŧ ƈħȧƞɠḗḓ: ȧƞ ȧƈƈȯŭƞŧīƞɠ ḗẋƥȯřŧ ȯƒ ŧħīş īƞṽȯīƈḗ īş īƞ ƥřȯɠřḗşş. Ŧřẏ ȧɠȧīƞ ẇħḗƞ īŧ ƒīƞīşħḗş.⟧"
+      "acceptTaxRefusedExport": "⟦Ŧȧẋ ẇȧş ƞȯŧ ƈħȧƞɠḗḓ: ȧƞ ȧƈƈȯŭƞŧīƞɠ ḗẋƥȯřŧ ȯƒ ŧħīş īƞṽȯīƈḗ īş īƞ ƥřȯɠřḗşş. Ŧřẏ ȧɠȧīƞ ẇħḗƞ īŧ ƒīƞīşħḗş.⟧",
+      "driftReexportFailed": "⟦Řḗ-ḗẋƥȯřŧ ƒȧīŀḗḓ.⟧",
+      "driftAcceptFailed": "⟦Ȧƈƈḗƥŧ ƒȧīŀḗḓ.⟧"
     },
     "paymentLink": {
       "copy": "⟦Ƈȯƥẏ ƥȧẏḿḗƞŧ ŀīƞķ⟧",
@@ -969,7 +995,11 @@
         "online-payments-off": "⟦Ȯƞŀīƞḗ ƥȧẏḿḗƞŧş ȧřḗ ƞȯŧ ḗƞȧƀŀḗḓ ƒȯř ŧħīş ȧƈƈȯŭƞŧ, şȯ ŧħḗřḗ īş ƞȯ ƥȧẏḿḗƞŧ ŀīƞķ.⟧",
         "no-public-origin": "⟦Ƞȯ ƥŭƀŀīƈ ẇḗƀ ȧḓḓřḗşş īş ƈȯƞƒīɠŭřḗḓ ƒȯř ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ, şȯ ȧ ƥȧẏḿḗƞŧ ŀīƞķ ƈȧƞƞȯŧ ƀḗ ƀŭīŀŧ.⟧",
         "link-unavailable": "⟦Ŧħḗ ƥȧẏḿḗƞŧ ŀīƞķ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈřḗȧŧḗḓ řīɠħŧ ƞȯẇ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
-        "algapay-provisioning-pending": "⟦Ŧħḗ ȦŀɠȧƤȧẏ ƥȧẏḿḗƞŧ ŀīƞķ īş şŧīŀŀ ƀḗīƞɠ ƥřḗƥȧřḗḓ. Ƥŀḗȧşḗ řḗŧřẏ īƞ ȧ ḿȯḿḗƞŧ.⟧"
+        "algapay-provisioning-pending": "⟦Ŧħḗ ȦŀɠȧƤȧẏ ƥȧẏḿḗƞŧ ŀīƞķ īş şŧīŀŀ ƀḗīƞɠ ƥřḗƥȧřḗḓ. Ƥŀḗȧşḗ řḗŧřẏ īƞ ȧ ḿȯḿḗƞŧ.⟧",
+        "algapay-payment-pending": "⟦Ȧ ƥȧẏḿḗƞŧ īş ƈŭřřḗƞŧŀẏ ƥřȯƈḗşşīƞɠ ƒȯř ŧħīş īƞṽȯīƈḗ, şȯ ƞȯ ƞḗẇ ƥȧẏḿḗƞŧ ŀīƞķ īş ȧṽȧīŀȧƀŀḗ.⟧",
+        "algapay-authority-expired": "⟦ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ƒȯř ŧħīş īƞṽȯīƈḗ ħȧş ḗẋƥīřḗḓ. Řḗƈȯƞƈīŀḗ ȧƞḓ řḗƞḗẇ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ƀḗƒȯřḗ şħȧřīƞɠ ȧ ƥȧẏḿḗƞŧ ŀīƞķ.⟧",
+        "algapay-withdrawal-pending": "⟦ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ẇīŧħḓřȧẇȧŀ īş ƥḗƞḓīƞɠ ƒȯř ŧħīş īƞṽȯīƈḗ, şȯ ƞȯ ȧƈŧīṽḗ ƥȧẏḿḗƞŧ ŀīƞķ īş ȧṽȧīŀȧƀŀḗ.⟧",
+        "algapay-reconciliation-required": "⟦Ŧħīş ȦŀɠȧƤȧẏ īƞṽȯīƈḗ řḗʠŭīřḗş ƀȧŀȧƞƈḗ řḗƈȯƞƈīŀīȧŧīȯƞ ƀḗƒȯřḗ ȧ ƥȧẏḿḗƞŧ ŀīƞķ ƈȧƞ ƀḗ şħȧřḗḓ.⟧"
       },
       "retry": "⟦Řḗŧřẏ⟧"
     },
@@ -1011,7 +1041,60 @@
       "payoutsLabel": "⟦Ŀīƞķḗḓ ƥȧẏȯŭŧş:⟧",
       "byActor": "⟦Ɓẏ:⟧",
       "evidenceDueBy": "⟦Ḗṽīḓḗƞƈḗ ḓŭḗ:⟧",
-      "refundQueued": "⟦ȦŀɠȧƤȧẏ řḗƒŭƞḓ řḗʠŭḗşŧ şŭƀḿīŧŧḗḓ.⟧"
+      "refundQueued": "⟦ȦŀɠȧƤȧẏ řḗƒŭƞḓ řḗʠŭḗşŧ şŭƀḿīŧŧḗḓ.⟧",
+      "states": {
+        "provisioning": "⟦Ƥřȯṽīşīȯƞīƞɠ⟧",
+        "active": "⟦Ȧƈŧīṽḗ⟧",
+        "partiallyPaid": "⟦Ƥȧřŧīȧŀŀẏ ƥȧīḓ⟧",
+        "collectionInProgress": "⟦Ƈȯŀŀḗƈŧīȯƞ īƞ ƥřȯɠřḗşş⟧",
+        "paid": "⟦Ƥȧīḓ⟧",
+        "authorityExpired": "⟦Ȧŭŧħȯřīŧẏ ḗẋƥīřḗḓ⟧",
+        "withdrawn": "⟦Ẇīŧħḓřȧẇƞ⟧"
+      },
+      "mismatchReasons": {
+        "activeReservation": "⟦Ȯŭŧşīḓḗ ƥȧẏḿḗƞŧ řḗƈȯřḓḗḓ ẇħīŀḗ ȧƞ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŧŧḗḿƥŧ ẇȧş ȧƈŧīṽḗ⟧",
+        "overpayment": "⟦Ȯŭŧşīḓḗ ƥȧẏḿḗƞŧ ḗẋƈḗḗḓḗḓ ŧħḗ řḗḿȧīƞīƞɠ īƞṽȯīƈḗ ƀȧŀȧƞƈḗ⟧",
+        "authorityExpired": "⟦Ȯŭŧşīḓḗ ƥȧẏḿḗƞŧ řḗƈȯřḓḗḓ ȧƒŧḗř ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ḗẋƥīřḗḓ⟧",
+        "connectionUnavailable": "⟦Ȯŭŧşīḓḗ ƥȧẏḿḗƞŧ řḗƈȯřḓḗḓ ẇħīŀḗ ȦŀɠȧƤȧẏ ƈȯƞƞḗƈŧīȯƞ ẇȧş ŭƞȧṽȧīŀȧƀŀḗ⟧",
+        "alreadySettled": "⟦Īƞṽȯīƈḗ ẇȧş ȧŀřḗȧḓẏ şḗŧŧŀḗḓ ȯř ƈȯŀŀḗƈŧīƞɠ īƞ ȦŀɠȧƤȧẏ⟧",
+        "amendBelowPaid": "⟦Ŀȯƈȧŀ ƀȧŀȧƞƈḗ ḓřȯƥƥḗḓ ƀḗŀȯẇ ŧħḗ ȧḿȯŭƞŧ ȧŀřḗȧḓẏ ƈȯŀŀḗƈŧḗḓ ƀẏ ȦŀɠȧƤȧẏ⟧",
+        "other": "⟦Ŀȯƈȧŀ ȧƞḓ ȦŀɠȧƤȧẏ ƀȧŀȧƞƈḗş řḗʠŭīřḗ ḿȧƞŭȧŀ řḗƈȯƞƈīŀīȧŧīȯƞ⟧"
+      },
+      "payoutStatuses": {
+        "pending": "⟦Ƥḗƞḓīƞɠ⟧",
+        "inTransit": "⟦Īƞ ŧřȧƞşīŧ⟧",
+        "paid": "⟦Ƥȧīḓ⟧",
+        "failed": "⟦Ƒȧīŀḗḓ⟧",
+        "canceled": "⟦Ƈȧƞƈḗŀḗḓ⟧"
+      },
+      "payoutSummary": "⟦{{payoutId}} · {{status}} · Ƞḗŧ {{amount}} ({{date}})⟧",
+      "eventStatuses": {
+        "inFlight": "⟦Īƞ ƥřȯɠřḗşş⟧",
+        "succeeded": "⟦Şŭƈƈḗḗḓḗḓ⟧",
+        "sent": "⟦Şḗƞŧ⟧",
+        "delivered": "⟦Ḓḗŀīṽḗřḗḓ⟧",
+        "delayed": "⟦Ḓḗŀȧẏḗḓ⟧",
+        "bounced": "⟦Ɓȯŭƞƈḗḓ⟧",
+        "reserved": "⟦Řḗşḗřṽḗḓ⟧",
+        "confirmed": "⟦Ƈȯƞƒīřḿḗḓ⟧",
+        "released": "⟦Řḗŀḗȧşḗḓ⟧",
+        "expired": "⟦Ḗẋƥīřḗḓ⟧",
+        "processing": "⟦Ƥřȯƈḗşşīƞɠ⟧",
+        "settled": "⟦Şḗŧŧŀḗḓ⟧",
+        "returned": "⟦Řḗŧŭřƞḗḓ⟧",
+        "refunded": "⟦Řḗƒŭƞḓḗḓ⟧",
+        "open": "⟦Ȯƥḗƞ⟧",
+        "opened": "⟦Ȯƥḗƞḗḓ⟧",
+        "won": "⟦Ẇȯƞ⟧",
+        "lost": "⟦Ŀȯşŧ⟧",
+        "resolved": "⟦Řḗşȯŀṽḗḓ⟧"
+      },
+      "feeKinds": {
+        "processing": "⟦Ƥřȯƈḗşşīƞɠ ƒḗḗ⟧",
+        "return": "⟦Řḗŧŭřƞ ƒḗḗ⟧",
+        "dispute": "⟦Ḓīşƥŭŧḗ ƒḗḗ⟧",
+        "payout": "⟦Ƥȧẏȯŭŧ ƒḗḗ⟧"
+      }
     },
     "acceptTaxDialog": {
       "title": "⟦Ȧƈƈḗƥŧ {{provider}} ŧȧẋ⟧",
@@ -1532,7 +1615,8 @@
           "customer": "⟦Ƈŭşŧȯḿḗř⟧",
           "tenant": "⟦Ŧḗƞȧƞŧ⟧",
           "work-tag": "⟦Ẇȯřķ ŧȧɠ⟧",
-          "asset": "⟦Ȧşşḗŧ⟧"
+          "asset": "⟦Ȧşşḗŧ⟧",
+          "sales-order": "⟦Şȧŀḗş ȯřḓḗř⟧"
         }
       },
       "noFieldsMatch": "⟦Ƞȯ ƒīḗŀḓş ḿȧŧƈħ ŧħīş şḗȧřƈħ.⟧",
@@ -1843,7 +1927,10 @@
         "widthLower": "⟦ẇīḓŧħ⟧",
         "heightLower": "⟦ħḗīɠħŧ⟧"
       },
-      "flexItemHint": "⟦Īƞ ŧħīş {{direction}} şŧȧƈķ, ŧħḗşḗ şḗŧŧīƞɠş ƈȯƞŧřȯŀ ħȯẇ ŧħḗ īŧḗḿ şħȧřḗş {{axis}} ẇīŧħ īŧş şīƀŀīƞɠş.⟧",
+      "flexItemHint": {
+        "row": "⟦Īƞ ŧħīş ħȯřīẑȯƞŧȧŀ şŧȧƈķ, ŧħḗşḗ şḗŧŧīƞɠş ƈȯƞŧřȯŀ ħȯẇ ŧħḗ īŧḗḿ şħȧřḗş ẇīḓŧħ ẇīŧħ īŧş şīƀŀīƞɠş.⟧",
+        "column": "⟦Īƞ ŧħīş ṽḗřŧīƈȧŀ şŧȧƈķ, ŧħḗşḗ şḗŧŧīƞɠş ƈȯƞŧřȯŀ ħȯẇ ŧħḗ īŧḗḿ şħȧřḗş ħḗīɠħŧ ẇīŧħ īŧş şīƀŀīƞɠş.⟧"
+      },
       "flexBehavior": "⟦{{axis}} ƀḗħȧṽīȯř⟧",
       "flexBehaviorAria": "⟦{{axis}} ƀḗħȧṽīȯř: {{preset}}⟧",
       "flexCustomNotice": "⟦Ŧħīş īŧḗḿ ħȧş ƈŭşŧȯḿ ƒŀḗẋ ṽȧŀŭḗş. Ƈħȯȯşḗ ȧ ƥřḗşḗŧ ŧȯ şīḿƥŀīƒẏ īŧ, ȯř ȧḓĵŭşŧ ŧħḗ ȧḓṽȧƞƈḗḓ ṽȧŀŭḗş ƀḗŀȯẇ.⟧",
@@ -1881,6 +1968,13 @@
         "reflowsPrefix": "⟦Řḗƒŀȯẇş⟧",
         "reflowsSuffix": "⟦ŧȯ řḗḿȯṽḗ ḗẋŧřȧ ẇħīŧḗşƥȧƈḗ.⟧",
         "notInSection": "⟦Ŧħīş ḿḗḓīȧ ƀŀȯƈķ īş ƞȯŧ īƞşīḓḗ ȧ şḗƈŧīȯƞ.⟧"
+      },
+      "gridPreset": {
+        "single": "⟦1 ƈȯŀŭḿƞ⟧",
+        "two-equal": "⟦2 ḗʠŭȧŀ ƈȯŀŭḿƞş⟧",
+        "sidebar-main": "⟦Şīḓḗƀȧř + ḿȧīƞ⟧",
+        "main-sidebar": "⟦Ḿȧīƞ + şīḓḗƀȧř⟧",
+        "three-equal": "⟦3 ḗʠŭȧŀ ƈȯŀŭḿƞş⟧"
       }
     },
     "pageSetup": {
@@ -1930,7 +2024,25 @@
           "fitWithScale": "⟦Ƒīŧ ({{percent}}%)⟧"
         },
         "pageCaption": "⟦Ƥȧɠḗ {{page}} ȯƒ {{total}}⟧",
-        "frameTitle": "⟦Īƞṽȯīƈḗ ƥřḗṽīḗẇ⟧"
+        "frameTitle": "⟦Īƞṽȯīƈḗ ƥřḗṽīḗẇ⟧",
+        "errors": {
+          "mapInvoice": "⟦Ƈȯŭŀḓ ƞȯŧ ḿȧƥ īƞṽȯīƈḗ ḓḗŧȧīŀş ƒȯř ƥřḗṽīḗẇ.⟧",
+          "loadInvoice": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ īƞṽȯīƈḗ ḓḗŧȧīŀş.⟧",
+          "shape": "⟦Şħȧƥḗ ƒȧīŀḗḓ.⟧",
+          "render": "⟦Řḗƞḓḗř ƒȧīŀḗḓ.⟧",
+          "verification": "⟦Ṽḗřīƒīƈȧŧīȯƞ ƒȧīŀḗḓ.⟧",
+          "pipeline": "⟦Ƥřḗṽīḗẇ ƥīƥḗŀīƞḗ ƒȧīŀḗḓ.⟧",
+          "shaping": "⟦Şħȧƥīƞɠ ƒȧīŀḗḓ.⟧"
+        },
+        "severities": {
+          "error": "⟦Ḗřřȯř⟧"
+        },
+        "statuses": {
+          "idle": "⟦Ẇȧīŧīƞɠ⟧",
+          "running": "⟦Řŭƞƞīƞɠ⟧",
+          "success": "⟦Şŭƈƈḗşş⟧",
+          "error": "⟦Ḗřřȯř⟧"
+        }
       },
       "tabs": {
         "design": "⟦Ḓḗşīɠƞ⟧",
@@ -2034,6 +2146,17 @@
       "container": {
         "label": "⟦Ɓȯẋ ƈȯƞŧȧīƞḗř⟧",
         "description": "⟦Şŧẏŀḗḓ ƈȯƞŧȧīƞḗř ƒȯř ɠřȯŭƥīƞɠ ƈȯƞŧḗƞŧ (ƀȯřḓḗřş, ƀȧƈķɠřȯŭƞḓş).⟧"
+      },
+      "richText": {
+        "label": "⟦Řīƈħ ŧḗẋŧ⟧",
+        "description": "⟦Ŧḗřḿş ȯř ƈȯƥẏ ȧŭŧħȯřḗḓ ȧş şŧřŭƈŧŭřḗḓ řīƈħ ŧḗẋŧ (ŀīƞķş, ƀȯŀḓ, ƥȧřȧɠřȧƥħş).⟧"
+      },
+      "barcode": {
+        "label": "⟦Ɓȧřƈȯḓḗ / ɊŘ ƈȯḓḗ⟧",
+        "description": "⟦Ȧ şƈȧƞƞȧƀŀḗ ɊŘ ƈȯḓḗ ȯř Ƈȯḓḗ 128 ƀȧřƈȯḓḗ ɠḗƞḗřȧŧḗḓ ƒřȯḿ ȧ ṽȧŀŭḗ.⟧"
+      },
+      "code128": {
+        "label": "⟦Ƈȯḓḗ 128⟧"
       }
     },
     "presets": {
@@ -2144,7 +2267,8 @@
               "options": {
                 "flex": "⟦Şŧȧƈķ (ƒŀḗẋ)⟧",
                 "grid": "⟦Ɠřīḓ⟧"
-              }
+              },
+              "label": "⟦Ḿȯḓḗ⟧"
             }
           }
         },
@@ -2188,6 +2312,9 @@
             },
             "containerPadding": {
               "label": "⟦Ƥȧḓḓīƞɠ⟧"
+            },
+            "backgroundColor": {
+              "label": "⟦Ɓȧƈķɠřȯŭƞḓ⟧"
             }
           }
         },
@@ -2199,7 +2326,8 @@
                 "light": "⟦Ŀīɠħŧ⟧",
                 "strong": "⟦Şŧřȯƞɠ⟧",
                 "none": "⟦Ƞȯƞḗ⟧"
-              }
+              },
+              "label": "⟦Ɓȯřḓḗř şŧẏŀḗ⟧"
             }
           }
         },
@@ -2212,22 +2340,64 @@
                 "number": "⟦Ƞŭḿƀḗř⟧",
                 "currency": "⟦Ƈŭřřḗƞƈẏ⟧",
                 "date": "⟦Ḓȧŧḗ⟧"
-              }
+              },
+              "label": "⟦Ƒȯřḿȧŧ⟧"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "⟦Ŭƞḓḗřŀīƞḗ⟧",
                 "box": "⟦Ɓȯẋ⟧",
                 "none": "⟦Ƞȯƞḗ⟧"
-              }
+              },
+              "label": "⟦Ɓȯřḓḗř şŧẏŀḗ⟧"
+            },
+            "label": {
+              "label": "⟦Ŀȧƀḗŀ⟧",
+              "placeholder": "⟦Īƞṽȯīƈḗ #⟧"
+            },
+            "bindingKey": {
+              "label": "⟦Ɓīƞḓīƞɠ ķḗẏ⟧"
+            },
+            "emptyValue": {
+              "label": "⟦Ḗḿƥŧẏ ṽȧŀŭḗ⟧"
+            },
+            "placeholder": {
+              "label": "⟦Ḓḗşīɠƞḗř ƥŀȧƈḗħȯŀḓḗř⟧"
             }
           }
         },
         "field-layout": {
-          "title": "⟦Ƒīḗŀḓ ŀȧẏȯŭŧ⟧"
+          "title": "⟦Ƒīḗŀḓ ŀȧẏȯŭŧ⟧",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "⟦Ŀȧƀḗŀ / ṽȧŀŭḗ ȧŀīɠƞḿḗƞŧ⟧",
+              "options": {
+                "space-between": "⟦Şƥȧƈḗ ƀḗŧẇḗḗƞ⟧",
+                "flex-start": "⟦Şŧȧřŧ⟧",
+                "center": "⟦Ƈḗƞŧḗř⟧",
+                "flex-end": "⟦Ḗƞḓ⟧",
+                "space-around": "⟦Şƥȧƈḗ ȧřȯŭƞḓ⟧",
+                "space-evenly": "⟦Şƥȧƈḗ ḗṽḗƞŀẏ⟧"
+              },
+              "tooltips": {
+                "space-between": "⟦Ƥŭşħ ŀȧƀḗŀ ȧƞḓ ṽȧŀŭḗ ŧȯ ȯƥƥȯşīŧḗ ḗḓɠḗş⟧",
+                "flex-start": "⟦Ķḗḗƥ ŀȧƀḗŀ ȧƞḓ ṽȧŀŭḗ ƥȧƈķḗḓ ȧŧ ŧħḗ şŧȧřŧ⟧",
+                "center": "⟦Ƈḗƞŧḗř ŀȧƀḗŀ ȧƞḓ ṽȧŀŭḗ ŧȯɠḗŧħḗř⟧",
+                "flex-end": "⟦Ƥȧƈķ ŀȧƀḗŀ ȧƞḓ ṽȧŀŭḗ ȧŧ ŧħḗ ḗƞḓ⟧",
+                "space-around": "⟦Ḓīşŧřīƀŭŧḗ ŀȧƀḗŀ ȧƞḓ ṽȧŀŭḗ ẇīŧħ şƥȧƈḗ ȧřȯŭƞḓ ḗȧƈħ⟧",
+                "space-evenly": "⟦Ḓīşŧřīƀŭŧḗ ŀȧƀḗŀ ȧƞḓ ṽȧŀŭḗ ẇīŧħ ḗṽḗƞ şƥȧƈīƞɠ⟧"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "⟦Ŧḗẋŧ ƈȯƞŧḗƞŧ⟧"
+          "title": "⟦Ŧḗẋŧ ƈȯƞŧḗƞŧ⟧",
+          "fields": {
+            "text": {
+              "label": "⟦Ŧḗẋŧ⟧",
+              "placeholder": "⟦Ḗƞŧḗř ŧḗẋŧ ȯř {{binding.path}}⟧"
+            }
+          }
         },
         "label-style": {
           "title": "⟦Ŀȧƀḗŀ ŧḗẋŧ⟧",
@@ -2239,11 +2409,65 @@
                 "medium": "⟦Ḿḗḓīŭḿ⟧",
                 "normal": "⟦Ƞȯřḿȧŀ⟧"
               }
+            },
+            "text": {
+              "label": "⟦Ŧḗẋŧ⟧",
+              "placeholder": "⟦Ŀȧƀḗŀ⟧"
+            },
+            "labelFontWeight": {
+              "label": "⟦Ẇḗīɠħŧ⟧",
+              "options": {
+                "400": "⟦Ƞȯřḿȧŀ (400)⟧",
+                "500": "⟦Ḿḗḓīŭḿ (500)⟧",
+                "600": "⟦Şḗḿīƀȯŀḓ (600)⟧",
+                "700": "⟦Ɓȯŀḓ (700)⟧",
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧"
+              }
+            },
+            "labelFontSize": {
+              "label": "⟦Şīẑḗ⟧"
+            },
+            "labelColor": {
+              "label": "⟦Ƈȯŀȯř⟧"
+            },
+            "labelFontFamily": {
+              "label": "⟦Ƒȯƞŧ ƒȧḿīŀẏ⟧"
+            },
+            "labelLineHeight": {
+              "label": "⟦Ŀīƞḗ ħḗīɠħŧ⟧"
+            },
+            "labelFontStyle": {
+              "label": "⟦Şŧẏŀḗ⟧",
+              "options": {
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧",
+                "normal": "⟦Ƞȯřḿȧŀ⟧",
+                "italic": "⟦Īŧȧŀīƈ⟧"
+              }
+            },
+            "labelTextAlign": {
+              "label": "⟦Ŧḗẋŧ ȧŀīɠƞ⟧",
+              "options": {
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧",
+                "left": "⟦Ŀḗƒŧ⟧",
+                "center": "⟦Ƈḗƞŧḗř⟧",
+                "right": "⟦Řīɠħŧ⟧"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "⟦Ŧȯŧȧŀş řȯẇ⟧"
+          "title": "⟦Ŧȯŧȧŀş řȯẇ⟧",
+          "fields": {
+            "label": {
+              "label": "⟦Ŀȧƀḗŀ⟧"
+            },
+            "bindingKey": {
+              "label": "⟦Ɓīƞḓīƞɠ ķḗẏ⟧"
+            },
+            "notes": {
+              "label": "⟦Ƈȯḿƥŭŧȧŧīȯƞ ƞȯŧḗş⟧"
+            }
+          }
         },
         "action-button": {
           "title": "⟦Ɓŭŧŧȯƞ⟧",
@@ -2252,12 +2476,29 @@
               "options": {
                 "url": "⟦ŬŘĿ⟧",
                 "mailto": "⟦Ḗḿȧīŀ⟧"
-              }
+              },
+              "label": "⟦Ȧƈŧīȯƞ ŧẏƥḗ⟧"
+            },
+            "label": {
+              "label": "⟦Ŀȧƀḗŀ⟧",
+              "placeholder": "⟦Ɓŭŧŧȯƞ⟧"
+            },
+            "actionValue": {
+              "label": "⟦Ȧƈŧīȯƞ ṽȧŀŭḗ⟧"
             }
           }
         },
         "signature": {
-          "title": "⟦Şīɠƞȧŧŭřḗ ƀŀȯƈķ⟧"
+          "title": "⟦Şīɠƞȧŧŭřḗ ƀŀȯƈķ⟧",
+          "fields": {
+            "signerLabel": {
+              "label": "⟦Şīɠƞḗř ŀȧƀḗŀ⟧",
+              "placeholder": "⟦Ȧŭŧħȯřīẑḗḓ şīɠƞȧŧŭřḗ⟧"
+            },
+            "includeDate": {
+              "label": "⟦Īƞƈŀŭḓḗ şīɠƞīƞɠ ḓȧŧḗ⟧"
+            }
+          }
         },
         "table": {
           "title": "⟦Ŧȧƀŀḗ⟧"
@@ -2270,6 +2511,9 @@
             },
             "att-1": {
               "label": "⟦Ƈȯƞŧřȧƈŧ.ƥḓƒ⟧"
+            },
+            "headerBackgroundColor": {
+              "label": "⟦Ɓȧƈķɠřȯŭƞḓ⟧"
             }
           }
         },
@@ -2288,7 +2532,8 @@
                 "400": "⟦Ƞȯřḿȧŀ (400)⟧",
                 "500": "⟦Ḿḗḓīŭḿ (500)⟧",
                 "600": "⟦Şḗḿīƀȯŀḓ (600)⟧",
-                "700": "⟦Ɓȯŀḓ (700)⟧"
+                "700": "⟦Ɓȯŀḓ (700)⟧",
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧"
               }
             },
             "lineHeight": {
@@ -2307,7 +2552,8 @@
               "label": "⟦Şŧẏŀḗ⟧",
               "options": {
                 "normal": "⟦Ƞȯřḿȧŀ⟧",
-                "italic": "⟦Īŧȧŀīƈ⟧"
+                "italic": "⟦Īŧȧŀīƈ⟧",
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧"
               }
             },
             "color": {
@@ -2327,7 +2573,8 @@
                 "400": "⟦Ƞȯřḿȧŀ (400)⟧",
                 "500": "⟦Ḿḗḓīŭḿ (500)⟧",
                 "600": "⟦Şḗḿīƀȯŀḓ (600)⟧",
-                "700": "⟦Ɓȯŀḓ (700)⟧"
+                "700": "⟦Ɓȯŀḓ (700)⟧",
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧"
               }
             },
             "lineHeight": {
@@ -2346,7 +2593,8 @@
               "label": "⟦Şŧẏŀḗ⟧",
               "options": {
                 "normal": "⟦Ƞȯřḿȧŀ⟧",
-                "italic": "⟦Īŧȧŀīƈ⟧"
+                "italic": "⟦Īŧȧŀīƈ⟧",
+                "default": "⟦Ḓḗƒȧŭŀŧ⟧"
               }
             },
             "color": {
@@ -2364,6 +2612,9 @@
               "label": "⟦Ķḗḗƥ ŧȯɠḗŧħḗř ȯƞ ȯƞḗ ƥȧɠḗ⟧"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "⟦Ɓŭƞḓŀḗ ƈȯḿƥȯƞḗƞŧ řȯẇş⟧"
         }
       }
     },
@@ -2555,6 +2806,326 @@
       "tenant_brandText": {
         "label": "⟦Ƈȯḿƥȧƞẏ ƞȧḿḗ ẇīŧħȯŭŧ ŀȯɠȯ⟧",
         "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "⟦Ȯƞḗ-ŧīḿḗ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_onetimeTax": {
+        "label": "⟦Ȯƞḗ-ŧīḿḗ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_onetimeTotal": {
+        "label": "⟦Ȯƞḗ-ŧīḿḗ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "⟦Ȯƞḗ-ŧīḿḗ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "⟦Ȯƞḗ-ŧīḿḗ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "⟦Ȯƞḗ-ŧīḿḗ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "⟦Řḗƈŭřřīƞɠ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_recurringTax": {
+        "label": "⟦Řḗƈŭřřīƞɠ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_recurringTotal": {
+        "label": "⟦Řḗƈŭřřīƞɠ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "⟦Řḗƈŭřřīƞɠ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "⟦Řḗƈŭřřīƞɠ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "⟦Řḗƈŭřřīƞɠ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_optionalSubtotal": {
+        "label": "⟦Ȯƥŧīȯƞȧŀ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_optionalTax": {
+        "label": "⟦Ȯƥŧīȯƞȧŀ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_optionalTotal": {
+        "label": "⟦Ȯƥŧīȯƞȧŀ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "⟦Ƥřȯḓŭƈŧ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_productTax": {
+        "label": "⟦Ƥřȯḓŭƈŧ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_productTotal": {
+        "label": "⟦Ƥřȯḓŭƈŧ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "⟦Şḗřṽīƈḗ şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "⟦Şḗřṽīƈḗ ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "⟦Şḗřṽīƈḗ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_notes": {
+        "label": "⟦Ƞȯŧḗş⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_notes": {
+        "label": "⟦Ƞȯŧḗş⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "invoice_paymentMethod": {
+        "label": "⟦Ƥȧẏḿḗƞŧ ḿḗŧħȯḓ⟧",
+        "description": "⟦Ħȯẇ ŧħḗ ƈŭşŧȯḿḗř ƥȧẏş ŧħīş īƞṽȯīƈḗ, ȧş řḗƈȯřḓḗḓ ƒřȯḿ īŧş ƀīŀŀīƞɠ ƥřȯƒīŀḗ ẇħḗƞ īŧ ẇȧş ɠḗƞḗřȧŧḗḓ.⟧"
+      },
+      "quote_subtotal": {
+        "label": "⟦Şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_subtotal": {
+        "label": "⟦Şŭƀŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_tax": {
+        "label": "⟦Ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_tax": {
+        "label": "⟦Ŧȧẋ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_total": {
+        "label": "⟦Ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_total": {
+        "label": "⟦Ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_poNumber": {
+        "label": "⟦ƤȮ ƞŭḿƀḗř⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_status": {
+        "label": "⟦Şŧȧŧŭş⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_poNumber": {
+        "label": "⟦ƤȮ ƞŭḿƀḗř⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_status": {
+        "label": "⟦Şŧȧŧŭş⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_acceptedAt": {
+        "label": "⟦Ȧƈƈḗƥŧḗḓ ȧŧ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_acceptedByName": {
+        "label": "⟦Ȧƈƈḗƥŧḗḓ ƀẏ ƞȧḿḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_clientNotes": {
+        "label": "⟦Ƈŀīḗƞŧ ƞȯŧḗş⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_quoteDate": {
+        "label": "⟦Ɋŭȯŧḗ ḓȧŧḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_validUntil": {
+        "label": "⟦Ṽȧŀīḓ ŭƞŧīŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_discountTotal": {
+        "label": "⟦Ḓīşƈȯŭƞŧ ŧȯŧȧŀ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_quoteNumber": {
+        "label": "⟦Ɋŭȯŧḗ ƞŭḿƀḗř⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_scope": {
+        "label": "⟦Şƈȯƥḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_termsAndConditions": {
+        "label": "⟦Ŧḗřḿş ȧƞḓ ƈȯƞḓīŧīȯƞş⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "⟦Ŧḗřḿş ȧƞḓ ƈȯƞḓīŧīȯƞş (ƒȯřḿȧŧŧḗḓ)⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_title": {
+        "label": "⟦Ŧīŧŀḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "quote_version": {
+        "label": "⟦Ṽḗřşīȯƞ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_currencyCode": {
+        "label": "⟦Ƈŭřřḗƞƈẏ ƈȯḓḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "⟦Ḗẋƥḗƈŧḗḓ şħīƥ ḓȧŧḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_orderDate": {
+        "label": "⟦Ȯřḓḗř ḓȧŧḗ⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "salesOrder_orderNumber": {
+        "label": "⟦Ȯřḓḗř ƞŭḿƀḗř⟧",
+        "description": "⟦Ḓȧŧȧ ƥȧŧħ: {{path}}⟧"
+      },
+      "item_billingTiming": {
+        "label": "⟦Īŧḗḿ ƀīŀŀīƞɠ ŧīḿīƞɠ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ ƀīŀŀīƞɠ ŧīḿīƞɠ ẇħḗƞ ȧṽȧīŀȧƀŀḗ.⟧"
+      },
+      "item_description": {
+        "label": "⟦Īŧḗḿ ḓḗşƈřīƥŧīȯƞ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ ḓḗşƈřīƥŧīȯƞ.⟧"
+      },
+      "item_quantity": {
+        "label": "⟦Īŧḗḿ ʠŭȧƞŧīŧẏ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ ʠŭȧƞŧīŧẏ.⟧"
+      },
+      "item_servicePeriodEnd": {
+        "label": "⟦Īŧḗḿ şḗřṽīƈḗ ƥḗřīȯḓ ḗƞḓ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ řḗƈŭřřīƞɠ şḗřṽīƈḗ ƥḗřīȯḓ ḗƞḓ ḓȧŧḗ ẇħḗƞ ȧṽȧīŀȧƀŀḗ.⟧"
+      },
+      "item_servicePeriodStart": {
+        "label": "⟦Īŧḗḿ şḗřṽīƈḗ ƥḗřīȯḓ şŧȧřŧ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ řḗƈŭřřīƞɠ şḗřṽīƈḗ ƥḗřīȯḓ şŧȧřŧ ḓȧŧḗ ẇħḗƞ ȧṽȧīŀȧƀŀḗ.⟧"
+      },
+      "item_servicePeriodLabel": {
+        "label": "⟦Īŧḗḿ şḗřṽīƈḗ ƥḗřīȯḓ ŀȧƀḗŀ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ řḗƈŭřřīƞɠ şḗřṽīƈḗ ƥḗřīȯḓ ȧş ȧ ḓȧŧḗ řȧƞɠḗ; ƀŀȧƞķ ƒȯř ȯƞḗ-ŧīḿḗ ŀīƞḗş.⟧"
+      },
+      "item_total": {
+        "label": "⟦Īŧḗḿ ŧȯŧȧŀ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ ŧȯŧȧŀ.⟧"
+      },
+      "item_unitPrice": {
+        "label": "⟦Īŧḗḿ ŭƞīŧ ƥřīƈḗ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ ŭƞīŧ ƥřīƈḗ.⟧"
+      },
+      "item_unit_price": {
+        "label": "⟦Īŧḗḿ ŭƞīŧ ƥřīƈḗ⟧",
+        "description": "⟦Ŀīƞḗ īŧḗḿ ŭƞīŧ ƥřīƈḗ.⟧"
+      },
+      "item_billing_frequency": {
+        "label": "⟦Īŧḗḿ ƀīŀŀīƞɠ ƒřḗʠŭḗƞƈẏ⟧",
+        "description": "⟦Řḗƈŭřřīƞɠ ƀīŀŀīƞɠ ƒřḗʠŭḗƞƈẏ.⟧"
+      },
+      "item_catalog_description": {
+        "label": "⟦Īŧḗḿ ƈȧŧȧŀȯɠ ḓḗşƈřīƥŧīȯƞ⟧",
+        "description": "⟦Ɋŭȯŧḗ-ŧīḿḗ şƞȧƥşħȯŧ ȯƒ ŧħḗ ƈȧŧȧŀȯɠ īŧḗḿ ḓḗşƈřīƥŧīȯƞ.⟧"
+      },
+      "item_is_optional": {
+        "label": "⟦Īŧḗḿ īş ȯƥŧīȯƞȧŀ⟧",
+        "description": "⟦Ẇħḗŧħḗř ŧħḗ ŀīƞḗ īŧḗḿ īş ȧƞ ȯƥŧīȯƞȧŀ ȧḓḓ-ȯƞ.⟧"
+      },
+      "item_is_recurring": {
+        "label": "⟦Īŧḗḿ īş řḗƈŭřřīƞɠ⟧",
+        "description": "⟦Ẇħḗŧħḗř ŧħḗ ŀīƞḗ īŧḗḿ īş řḗƈŭřřīƞɠ.⟧"
+      },
+      "item_is_selected": {
+        "label": "⟦Īŧḗḿ īş şḗŀḗƈŧḗḓ⟧",
+        "description": "⟦Ẇħḗŧħḗř ȧƞ ȯƥŧīȯƞȧŀ ŀīƞḗ īŧḗḿ īş şḗŀḗƈŧḗḓ (īƞƈŀŭḓḗḓ).⟧"
+      },
+      "item_net_amount": {
+        "label": "⟦Īŧḗḿ ƞḗŧ ȧḿȯŭƞŧ⟧",
+        "description": "⟦Ɋŭȯŧḗ ŀīƞḗ īŧḗḿ ŧȯŧȧŀ īƞƈŀŭḓīƞɠ ŧȧẋ.⟧"
+      },
+      "item_optional_label": {
+        "label": "⟦Īŧḗḿ ȯƥŧīȯƞȧŀ ŀȧƀḗŀ⟧",
+        "description": "⟦Ŀȯƈȧŀīẑḗḓ \"Ȯƥŧīȯƞȧŀ\" ḿȧřķḗř ŧḗẋŧ ƒȯř ȧƞ ȯƥŧīȯƞȧŀ ŀīƞḗ īŧḗḿ; ƀŀȧƞķ ẇħḗƞ ŧħḗ īŧḗḿ īş ƞȯŧ ȯƥŧīȯƞȧŀ.⟧"
+      },
+      "item_service_name": {
+        "label": "⟦Īŧḗḿ şḗřṽīƈḗ ƞȧḿḗ⟧",
+        "description": "⟦Ƥřȯḓŭƈŧ ȯř şḗřṽīƈḗ ƞȧḿḗ.⟧"
+      },
+      "item_tax_amount": {
+        "label": "⟦Īŧḗḿ ŧȧẋ ȧḿȯŭƞŧ⟧",
+        "description": "⟦Ɋŭȯŧḗ ŀīƞḗ īŧḗḿ ŧȧẋ ȧḿȯŭƞŧ.⟧"
+      },
+      "item_total_price": {
+        "label": "⟦Īŧḗḿ ŧȯŧȧŀ ƥřīƈḗ⟧",
+        "description": "⟦Ɋŭȯŧḗ ŀīƞḗ īŧḗḿ ŧȯŧȧŀ.⟧"
+      },
+      "item_allocated_serials": {
+        "label": "⟦Īŧḗḿ ȧŀŀȯƈȧŧḗḓ şḗřīȧŀş⟧",
+        "description": "⟦Şḗřīȧŀ ƞŭḿƀḗřş ƈŭřřḗƞŧŀẏ ȧŀŀȯƈȧŧḗḓ ŧȯ ŧħīş ŀīƞḗ.⟧"
+      },
+      "item_allocated_serials_display": {
+        "label": "⟦Īŧḗḿ ȧŀŀȯƈȧŧḗḓ şḗřīȧŀş (ŀīşŧ)⟧",
+        "description": "⟦Ƈȯḿḿȧ-şḗƥȧřȧŧḗḓ şḗřīȧŀ ƞŭḿƀḗřş ƈŭřřḗƞŧŀẏ ȧŀŀȯƈȧŧḗḓ ŧȯ ŧħīş ŀīƞḗ.⟧"
+      },
+      "item_amount": {
+        "label": "⟦Īŧḗḿ ȧḿȯŭƞŧ⟧",
+        "description": "⟦Ŀīƞḗ ȧḿȯŭƞŧ (ʠŧẏ × ŭƞīŧ ƥřīƈḗ).⟧"
+      },
+      "item_quantity_fulfilled": {
+        "label": "⟦Īŧḗḿ ʠŭȧƞŧīŧẏ ƒŭŀƒīŀŀḗḓ⟧",
+        "description": "⟦Ɋŭȧƞŧīŧẏ ƒŭŀƒīŀŀḗḓ şȯ ƒȧř.⟧"
+      },
+      "item_quantity_ordered": {
+        "label": "⟦Īŧḗḿ ʠŭȧƞŧīŧẏ ȯřḓḗřḗḓ⟧",
+        "description": "⟦Ɋŭȧƞŧīŧẏ ȯřḓḗřḗḓ.⟧"
+      },
+      "item_service_sku": {
+        "label": "⟦Īŧḗḿ ŞĶŬ⟧",
+        "description": "⟦Ƥřȯḓŭƈŧ ŞĶŬ.⟧"
+      },
+      "item_sku": {
+        "label": "⟦Īŧḗḿ ŞĶŬ⟧",
+        "description": "⟦Ƥřȯḓŭƈŧ ŞĶŬ, ȯř ŧħḗ ƈŀīḗƞŧ ȧşşḗŧ ŧȧɠ.⟧"
+      },
+      "item_owner": {
+        "label": "⟦Īŧḗḿ ȯẇƞḗř⟧",
+        "description": "⟦Ẇħȯ ȯẇƞş ŧħḗ īŧḗḿ: ḾŞƤ ȯř ƈŀīḗƞŧ.⟧"
+      },
+      "item_serial": {
+        "label": "⟦Īŧḗḿ şḗřīȧŀ⟧",
+        "description": "⟦Şḗřīȧŀ ƞŭḿƀḗř (ƒŭŀŀ ƒȯř ḾŞƤ şŧȯƈķ ŭƞīŧş, ȧ şŭƒƒīẋ ƒȯř ƈŀīḗƞŧ ȧşşḗŧş).⟧"
+      },
+      "item_taskName": {
+        "label": "⟦Īŧḗḿ ŧȧşķ ƞȧḿḗ⟧",
+        "description": "⟦Ŧħḗ ƥřȯĵḗƈŧ ŧȧşķ ŧħḗ īŧḗḿ īş şŧȧɠḗḓ ƒȯř.⟧"
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "⟦Řīƈħ ŧīƈķḗŧ ḓḗşƈřīƥŧīȯƞ⟧",
+        "description": "⟦Şŧřŭƈŧŭřḗḓ ŧīƈķḗŧ ḓḗşƈřīƥŧīȯƞ ƒȯř řīƈħ-ŧḗẋŧ ƞȯḓḗş ȯƞ ƒŭŀŀ-ƥȧɠḗ ƈŭşŧȯḿḗř ẇȯřķşħḗḗŧş.⟧"
       }
     },
     "canvas": {
@@ -2575,7 +3146,15 @@
       "insertionMarker": "⟦Ŧħḗ ƞḗẋŧ ƀŀȯƈķ ẏȯŭ ȧḓḓ ɠȯḗş ħḗřḗ⟧",
       "emptyContainer": "⟦Ḗḿƥŧẏ — şḗŀḗƈŧ īŧ ȧƞḓ ȧḓḓ ƀŀȯƈķş ƒřȯḿ ŧħḗ ŀḗƒŧ ƥȧƞḗŀ⟧",
       "localeChip": "⟦Ŧřȧƞşŀȧŧḗḓ ŀȧƀḗŀş şħȯẇƞ īƞ {{language}} (Ƥřḗṽīḗẇ ŀȧƞɠŭȧɠḗ)⟧",
-      "badgeDragHint": "⟦Ḓřȧɠ ŧȯ ḿȯṽḗ ŧħīş ƀŀȯƈķ⟧"
+      "badgeDragHint": "⟦Ḓřȧɠ ŧȯ ḿȯṽḗ ŧħīş ƀŀȯƈķ⟧",
+      "emptyText": "⟦Ŧḗẋŧ⟧",
+      "discounts": "⟦Ḓīşƈȯŭƞŧş⟧",
+      "placeholderContent": "⟦Ƥŀȧƈḗħȯŀḓḗř ƈȯƞŧḗƞŧ⟧",
+      "optionalValue": "⟦Ȯƥŧīȯƞȧŀ⟧",
+      "sampleValue": "⟦Şȧḿƥŀḗ ṽȧŀŭḗ⟧",
+      "sampleYes": "⟦Ẏḗş⟧",
+      "sampleNo": "⟦Ƞȯ⟧",
+      "layoutNotEvaluated": "⟦Ŧħḗ ƈŭřřḗƞŧ ŀȧẏȯŭŧ ƈȧƞƞȯŧ ƀḗ ḗṽȧŀŭȧŧḗḓ.⟧"
     },
     "dragOverlay": {
       "component": "⟦Ƈȯḿƥȯƞḗƞŧ⟧"
@@ -2765,7 +3344,17 @@
       "operations": {
         "advancedPredicate": "⟦Ȧḓṽȧƞƈḗḓ ƥřḗḓīƈȧŧḗ⟧",
         "groupBy": "⟦Ɠřȯŭƥ ƀẏ {{field}}⟧",
-        "readOnly": "⟦Ƥřḗşḗřṽḗḓ řḗȧḓ-ȯƞŀẏ īƞ Ṽ1⟧"
+        "readOnly": "⟦Ƥřḗşḗřṽḗḓ řḗȧḓ-ȯƞŀẏ īƞ Ṽ1⟧",
+        "unnamedField": "⟦ƒīḗŀḓ⟧",
+        "allRows": "⟦řȯẇş⟧"
+      },
+      "operationTypes": {
+        "filter": "⟦Ƒīŀŧḗř⟧",
+        "sort": "⟦Şȯřŧ⟧",
+        "group": "⟦Ɠřȯŭƥ⟧",
+        "aggregate": "⟦Ȧɠɠřḗɠȧŧḗ⟧",
+        "computedField": "⟦Ƈȯḿƥŭŧḗḓ ƒīḗŀḓ⟧",
+        "totalsCompose": "⟦Ŧȯŧȧŀş⟧"
       },
       "source": {
         "title": "⟦Şȯŭřƈḗ ḓȧŧȧ⟧",
@@ -2773,7 +3362,9 @@
         "sampleScenario": "⟦Şȧḿƥŀḗ şƈḗƞȧřīȯ⟧",
         "selectInvoice": "⟦Şḗŀḗƈŧ īƞṽȯīƈḗ⟧",
         "collection": "⟦Şȯŭřƈḗ ƈȯŀŀḗƈŧīȯƞ⟧",
-        "outputBindingId": "⟦Ȯŭŧƥŭŧ ƀīƞḓīƞɠ ĪḒ⟧"
+        "outputBindingId": "⟦Ȯŭŧƥŭŧ ƀīƞḓīƞɠ ĪḒ⟧",
+        "previewDataOption": "⟦{{path}} (ƥřḗṽīḗẇ ḓȧŧȧ)⟧",
+        "currentOption": "⟦{{path}} (ƈŭřřḗƞŧ)⟧"
       },
       "metadata": {
         "title": "⟦Şȯŭřƈḗ ḿḗŧȧḓȧŧȧ⟧",
@@ -2828,6 +3419,16 @@
         "emptyConfigure": "⟦Ƈȯƞƒīɠŭřḗ ŧħḗ şȯŭřƈḗ, ȯŭŧƥŭŧ ƀīƞḓīƞɠ, ȧƞḓ ȯƥḗřȧŧīȯƞş ŧȯ ƥřḗṽīḗẇ ŧřȧƞşƒȯřḿḗḓ řȯẇş.⟧",
         "emptyNoData": "⟦Ƈħȯȯşḗ ƥřḗṽīḗẇ ḓȧŧȧ ŧȯ īƞşƥḗƈŧ ŧřȧƞşƒȯřḿḗḓ ȯŭŧƥŭŧ.⟧",
         "previewFailed": "⟦Ŧřȧƞşƒȯřḿş ƥřḗṽīḗẇ ƒȧīŀḗḓ.⟧"
+      },
+      "valuePreview": {
+        "items_one": "⟦[{{count}} īŧḗḿ]⟧",
+        "items_other": "⟦[{{count}} īŧḗḿş]⟧"
+      },
+      "issues": {
+        "missingSource": "⟦Ƈħȯȯşḗ ȧ şȯŭřƈḗ ƈȯŀŀḗƈŧīȯƞ ƀḗƒȯřḗ ȧŭŧħȯřīƞɠ ŧřȧƞşƒȯřḿş.⟧",
+        "missingOutput": "⟦Şḗŧ ȧƞ ȯŭŧƥŭŧ ƀīƞḓīƞɠ ĪḒ ƀḗƒȯřḗ ƥřḗṽīḗẇīƞɠ ȯř şȧṽīƞɠ ŧřȧƞşƒȯřḿş.⟧",
+        "missingOperations": "⟦Ȧḓḓ ȧŧ ŀḗȧşŧ ȯƞḗ ŧřȧƞşƒȯřḿ ȯƥḗřȧŧīȯƞ ƀḗƒȯřḗ şȧṽīƞɠ ŧħḗ ƥīƥḗŀīƞḗ.⟧",
+        "invalidSequence": "⟦Ȯƥḗřȧŧīȯƞ \"{{id}}\" ({{type}}) ƈȧƞƞȯŧ řŭƞ ȧƒŧḗř ɠřȯŭƥḗḓ ȯŭŧƥŭŧ.⟧"
       }
     },
     "tableEditor": {
@@ -2901,6 +3502,11 @@
         },
         "entryAmount": {
           "hint": "⟦Ɓīŀŀḗḓ ȧḿȯŭƞŧ ƒȯř ŧħḗ ḗƞŧřẏ⟧"
+        },
+        "itemNameCatalogDescription": {
+          "label": "⟦Īŧḗḿ ƞȧḿḗ + ƈȧŧȧŀȯɠ ḓḗşƈřīƥŧīȯƞ⟧",
+          "header": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
+          "hint": "⟦Īŧḗḿ ƞȧḿḗ ȧƀȯṽḗ ŧħḗ ƈȧŧȧŀȯɠ ḓḗşƈřīƥŧīȯƞ; ḗḿƥŧẏ ŀīƞḗş ƈȯŀŀȧƥşḗ⟧"
         }
       },
       "sourceBinding": {
@@ -3004,7 +3610,14 @@
       "remove": "⟦Řḗḿȯṽḗ {{row}}⟧",
       "label": "⟦Ŀȧƀḗŀ⟧",
       "emphasize": "⟦Ḗḿƥħȧşīẑḗ (ɠřȧƞḓ ŧȯŧȧŀ şŧẏŀḗ)⟧",
-      "hideWhenZero": "⟦Ħīḓḗ ẇħḗƞ ẑḗřȯ⟧"
+      "hideWhenZero": "⟦Ħīḓḗ ẇħḗƞ ẑḗřȯ⟧",
+      "presets": {
+        "subtotal": "⟦Şŭƀŧȯŧȧŀ⟧",
+        "tax": "⟦Ŧȧẋ⟧",
+        "total": "⟦Ŧȯŧȧŀ⟧",
+        "discountTotal": "⟦Ḓīşƈȯŭƞŧş⟧",
+        "grossSubtotal": "⟦Şŭƀŧȯŧȧŀ ƀḗƒȯřḗ ḓīşƈȯŭƞŧş⟧"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3134,7 +3747,14 @@
       "productManufacturerBarcode": "⟦Ḿȧƞŭƒȧƈŧŭřḗř ƀȧřƈȯḓḗ⟧",
       "productVendor": "⟦Ṽḗƞḓȯř⟧",
       "productCategory": "⟦Ƥřȯḓŭƈŧ ƈȧŧḗɠȯřẏ⟧",
-      "productUnitOfMeasure": "⟦Ŭƞīŧ ȯƒ ḿḗȧşŭřḗ⟧"
+      "productUnitOfMeasure": "⟦Ŭƞīŧ ȯƒ ḿḗȧşŭřḗ⟧",
+      "assetName": "⟦Ȧşşḗŧ ƞȧḿḗ⟧",
+      "assetManufacturer": "⟦Ȧşşḗŧ ḿȧƞŭƒȧƈŧŭřḗř⟧",
+      "assetModel": "⟦Ȧşşḗŧ ḿȯḓḗŀ⟧",
+      "assetOs": "⟦Ȯƥḗřȧŧīƞɠ şẏşŧḗḿ⟧",
+      "assetCpu": "⟦ƇƤŬ⟧",
+      "assetRam": "⟦ŘȦḾ⟧",
+      "assetStorage": "⟦Şŧȯřȧɠḗ⟧"
     }
   },
   "errors": {
@@ -3215,7 +3835,9 @@
       "paymentsRecordedIntegration": "⟦Ŧħīş īƞṽȯīƈḗ ħȧş ƥȧẏḿḗƞŧş ƒřȯḿ ẏȯŭř ȧƈƈȯŭƞŧīƞɠ şẏşŧḗḿ ({{sources}}). Ḓḗŀḗŧḗ ȯř ḗḓīŧ ŧħḗḿ ŧħḗřḗ ȧƞḓ ŧħḗ ƞḗẋŧ şẏƞƈ ẇīŀŀ řḗṽḗřşḗ ŧħḗḿ ħḗřḗ, ȯř řḗṽḗřşḗ ŧħḗḿ īƞ ȦŀɠȧƤŞȦ ȯƞŀẏ.⟧",
       "paymentsRecordedGateway": "⟦Ŧħīş īƞṽȯīƈḗ ħȧş ƥȧẏḿḗƞŧş ŧȧķḗƞ ŧħřȯŭɠħ ȧ ƥȧẏḿḗƞŧ ƥřȯṽīḓḗř ({{sources}}). Řḗƒŭƞḓ ŧħḗḿ ŧħḗřḗ ƀḗƒȯřḗ ṽȯīḓīƞɠ.⟧",
       "paymentsRecordedMixed": "⟦Ŭƞẇīƞḓ ŧħḗ ƥȧẏḿḗƞŧş ȯƞ ŧħīş īƞṽȯīƈḗ ({{sources}}) ƀḗƒȯřḗ ṽȯīḓīƞɠ īŧ.⟧",
-      "creditNoteCreditApplied": "⟦Ŧħīş ƈřḗḓīŧ ƞȯŧḗ ħȧş ȧƥƥŀīḗḓ ƈřḗḓīŧ. Ŭƞȧƥƥŀẏ ŧħḗ ƈřḗḓīŧ ƀḗƒȯřḗ ṽȯīḓīƞɠ.⟧"
+      "creditNoteCreditApplied": "⟦Ŧħīş ƈřḗḓīŧ ƞȯŧḗ ħȧş ȧƥƥŀīḗḓ ƈřḗḓīŧ. Ŭƞȧƥƥŀẏ ŧħḗ ƈřḗḓīŧ ƀḗƒȯřḗ ṽȯīḓīƞɠ.⟧",
+      "activeAttemptReservation": "⟦Ŧħīş īƞṽȯīƈḗ ħȧş ȧƞ ȧƈŧīṽḗ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŧŧḗḿƥŧ īƞ ƥřȯɠřḗşş. Ẇȧīŧ ƒȯř ŧħḗ ȧŧŧḗḿƥŧ ŧȯ ƒīƞīşħ ȧƞḓ řḗƈȯƞƈīŀḗ ƀḗƒȯřḗ ṽȯīḓīƞɠ.⟧",
+      "remoteAlreadySettled": "⟦Ŧħīş īƞṽȯīƈḗ ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ şḗŧŧŀḗḓ īƞ ȦŀɠȧƤȧẏ. Řḗƈȯƞƈīŀḗ ŧħḗ ƥȧẏḿḗƞŧ ƀḗƒȯřḗ ṽȯīḓīƞɠ.⟧"
     },
     "reversePayment": {
       "permissionDenied": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: řḗṽḗřşīƞɠ īƞṽȯīƈḗ ƥȧẏḿḗƞŧş řḗʠŭīřḗş ŧħḗ īƞṽȯīƈḗ ƥȧẏḿḗƞŧ ƥḗřḿīşşīȯƞ.⟧",
@@ -3251,6 +3873,9 @@
     "blocked": {
       "exported": "⟦Ŧħīş īƞṽȯīƈḗ īş şẏƞƈḗḓ ŧȯ ȧƞ ȧƈƈȯŭƞŧīƞɠ şẏşŧḗḿ. Ṽȯīḓ īŧ ȯř īşşŭḗ ȧ şḗƥȧřȧŧḗ ƈřḗḓīŧ īƞşŧḗȧḓ ȯƒ ḗḓīŧīƞɠ īŧş ŀīƞḗş.⟧",
       "exporting": "⟦Ȧƞ ȧƈƈȯŭƞŧīƞɠ ḗẋƥȯřŧ īş ƀḗīƞɠ ƥřḗƥȧřḗḓ ƒȯř ŧħīş īƞṽȯīƈḗ. Ẇȧīŧ ƒȯř īŧ ŧȯ ƒīƞīşħ ƀḗƒȯřḗ ƈħȧƞɠīƞɠ ŧħḗ īƞṽȯīƈḗ.⟧"
+    },
+    "errors": {
+      "load": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ȧḓĵŭşŧḿḗƞŧ ḓȧŧȧ.⟧"
     }
   },
   "recordPayment": {
@@ -3299,7 +3924,8 @@
       "manual": "⟦Řḗƈȯřḓḗḓ īƞ ȦŀɠȧƤŞȦ⟧",
       "quickbooks": "⟦ɊŭīƈķƁȯȯķş⟧",
       "xero": "⟦Ẋḗřȯ⟧",
-      "gateway": "⟦Ƥȧẏḿḗƞŧ ƥřȯṽīḓḗř⟧"
+      "gateway": "⟦Ƥȧẏḿḗƞŧ ƥřȯṽīḓḗř⟧",
+      "algapay": "⟦ȦŀɠȧƤȧẏ⟧"
     },
     "fields": {
       "reason": "⟦Řḗȧşȯƞ⟧"
@@ -3324,5 +3950,36 @@
   "draftInvoicePayments": {
     "amountPaid": "⟦Ƥȧẏḿḗƞŧş ȯƒ {{amount}} ȧřḗ řḗƈȯřḓḗḓ ȧɠȧīƞşŧ ŧħīş īƞṽȯīƈḗ.⟧",
     "overpaidWarning": "⟦Ŧħḗ ḓřȧƒŧ ŧȯŧȧŀ īş ƀḗŀȯẇ ŧħḗ ȧḿȯŭƞŧ ȧŀřḗȧḓẏ ƥȧīḓ ({{paid}}). Ƒīƞȧŀīẑīƞɠ ẇīŀŀ ŀḗȧṽḗ ŧħīş īƞṽȯīƈḗ ȯṽḗřƥȧīḓ.⟧"
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "⟦ȦŀɠȧƤȧẏ īş ƞȯŧ ḗƞȧƀŀḗḓ ƒȯř ŧħīş ȧƈƈȯŭƞŧ.⟧",
+      "permissionDenied": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: īƞṽȯīƈḗ řḗȧḓ ȧƈƈḗşş īş řḗʠŭīřḗḓ.⟧",
+      "invalidInvoice": "⟦Īƞṽȧŀīḓ īƞṽȯīƈḗ īḓḗƞŧīƒīḗř.⟧",
+      "withdrawReasonRequired": "⟦Ƥřȯṽīḓḗ ȧ řḗȧşȯƞ ŧȯ ẇīŧħḓřȧẇ ŧħīş īƞṽȯīƈḗ ƒřȯḿ ȦŀɠȧƤȧẏ.⟧",
+      "renewalHoursInvalid": "⟦Īƞṽȧŀīḓ řḗƞḗẇȧŀ řḗʠŭḗşŧ. Şŧȧƞḓȧřḓ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ḿȧẏ ƀḗ řḗƞḗẇḗḓ ƒȯř 1 ŧȯ {{hours}} ħȯŭřş.⟧",
+      "resolutionNoteRequired": "⟦Ƥřȯṽīḓḗ ȧ ƀřīḗƒ řḗşȯŀŭŧīȯƞ ƞȯŧḗ ƀḗƒȯřḗ ḿȧřķīƞɠ ŧħīş ḓīşƈřḗƥȧƞƈẏ řḗƈȯƞƈīŀḗḓ.⟧",
+      "clientScopeDenied": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ȧƈƈḗşş ŧȯ ŧħīş ƈŀīḗƞŧ.⟧",
+      "withdrawPermissionDenied": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: ȧŀɠȧƥȧẏ:ẇīŧħḓřȧẇ īş řḗʠŭīřḗḓ ŧȯ ẇīŧħḓřȧẇ ƈȯŀŀḗƈŧīȯƞ ƒřȯḿ ȦŀɠȧƤȧẏ.⟧",
+      "notFound": "⟦Īƞṽȯīƈḗ ƞȯŧ ƒȯŭƞḓ.⟧",
+      "notDelegated": "⟦Ŧħīş īƞṽȯīƈḗ īş ƞȯŧ ḓḗŀḗɠȧŧḗḓ ŧȯ ȦŀɠȧƤȧẏ.⟧",
+      "loadFailed": "⟦ȦŀɠȧƤȧẏ ḓḗŀḗɠȧŧīȯƞ ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯȧḓḗḓ.⟧",
+      "alreadyWithdrawn": "⟦Ŧħīş īƞṽȯīƈḗ ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ ẇīŧħḓřȧẇƞ ƒřȯḿ ȦŀɠȧƤȧẏ.⟧",
+      "alreadyPaid": "⟦Ŧħīş īƞṽȯīƈḗ ħȧş ȧŀřḗȧḓẏ ƀḗḗƞ şḗŧŧŀḗḓ īƞ ȦŀɠȧƤȧẏ ȧƞḓ ƈȧƞƞȯŧ ƀḗ ẇīŧħḓřȧẇƞ.⟧",
+      "activeAttemptReservation": "⟦Ȧƞ ȧƈŧīṽḗ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŧŧḗḿƥŧ īş īƞ ƥřȯɠřḗşş. Ẇȧīŧ ƒȯř ŧħḗ ȧŧŧḗḿƥŧ ŧȯ ƒīƞīşħ ȧƞḓ řḗƈȯƞƈīŀḗ ƀḗƒȯřḗ ẇīŧħḓřȧẇīƞɠ.⟧",
+      "renewPermissionDenied": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: īƞṽȯīƈḗ ŭƥḓȧŧḗ ȯř ȧŀɠȧƥȧẏ:ẇīŧħḓřȧẇ ƥḗřḿīşşīȯƞ īş řḗʠŭīřḗḓ ŧȯ řḗƞḗẇ ȧŭŧħȯřīŧẏ.⟧",
+      "reconcilePermissionDenied": "⟦Ƥḗřḿīşşīȯƞ ḓḗƞīḗḓ: īƞṽȯīƈḗ ŭƥḓȧŧḗ ȯř ȧŀɠȧƥȧẏ:ẇīŧħḓřȧẇ ƥḗřḿīşşīȯƞ īş řḗʠŭīřḗḓ ŧȯ ḿȧřķ ḓīşƈřḗƥȧƞƈīḗş řḗƈȯƞƈīŀḗḓ.⟧",
+      "connectionUnavailable": "⟦Ŧħḗ ȦŀɠȧƤȧẏ ƈȯƞƞḗƈŧīȯƞ īş ŭƞȧṽȧīŀȧƀŀḗ ȯř ȯƒƒŀīƞḗ. Řḗşŧȯřḗ ŧħḗ ƈȯƞƞḗƈŧīȯƞ ƀḗƒȯřḗ řḗƞḗẇīƞɠ ȧŭŧħȯřīŧẏ.⟧",
+      "syncRequired": "⟦ȦŀɠȧƤȧẏ ƈȯƞƞḗƈŧīȯƞ şŧȧŧḗ ḿŭşŧ ƒīƞīşħ şẏƞƈīƞɠ ȧƞḓ řḗƈȯƞƈīŀīƞɠ ƀḗƒȯřḗ řḗƞḗẇīƞɠ ȧŭŧħȯřīŧẏ.⟧",
+      "renewalBlocked": "⟦ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ƈȧƞƞȯŧ ƀḗ řḗƞḗẇḗḓ řīɠħŧ ƞȯẇ.⟧",
+      "renewalPaid": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ẇħḗƞ ŧħḗ ƥȧẏḿḗƞŧ řḗʠŭḗşŧ īş ȧŀřḗȧḓẏ ƥȧīḓ.⟧",
+      "renewalWithdrawn": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ẇħḗƞ ŧħḗ ƥȧẏḿḗƞŧ řḗʠŭḗşŧ īş ȧŀřḗȧḓẏ ẇīŧħḓřȧẇƞ.⟧",
+      "renewalAwaitingPublish": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ƀḗƒȯřḗ īƞīŧīȧŀ ƥŭƀŀīƈȧŧīȯƞ ƈȯḿƥŀḗŧḗş.⟧",
+      "renewalActiveAttempt": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ẇħīŀḗ ȧƞ ȧƈŧīṽḗ ƈȯŀŀḗƈŧīȯƞ ȧŧŧḗḿƥŧ řḗşḗřṽȧŧīȯƞ īş īƞ ƥřȯɠřḗşş.⟧",
+      "renewalOutsidePayment": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ŭƞŧīŀ ŧħḗ ȯŭŧşīḓḗ ƥȧẏḿḗƞŧ ḓīşƈřḗƥȧƞƈẏ ħȧş ƀḗḗƞ řḗƈȯƞƈīŀḗḓ.⟧",
+      "renewalBalancesUnreconciled": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ŭƞŧīŀ ŀȯƈȧŀ ȧƞḓ řḗḿȯŧḗ ƀȧŀȧƞƈḗş ȧřḗ řḗƈȯƞƈīŀḗḓ.⟧",
+      "renewalChangesPending": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ẇħīŀḗ ŀȯƈȧŀ īƞṽȯīƈḗ ƈħȧƞɠḗş ȧřḗ şŧīŀŀ ƥḗƞḓīƞɠ şẏƞƈ.⟧",
+      "renewalBalanceDiffers": "⟦Ƈȧƞƞȯŧ řḗƞḗẇ ȦŀɠȧƤȧẏ ƈȯŀŀḗƈŧīȯƞ ȧŭŧħȯřīŧẏ ẇħīŀḗ ƥḗƞḓīƞɠ ƀȧŀȧƞƈḗ ḓīƒƒḗřş ƒřȯḿ ŧħḗ ḗƒƒḗƈŧīṽḗ ȦŀɠȧƤȧẏ ƀȧŀȧƞƈḗ.⟧"
+    }
   }
 }

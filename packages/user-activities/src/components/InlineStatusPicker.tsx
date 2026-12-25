@@ -11,6 +11,7 @@ import {
   type ActivityStatusOption,
 } from '@alga-psa/user-activities/actions';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InlineStatusPickerProps {
@@ -55,12 +56,12 @@ export function InlineStatusPicker({ activity, onStatusChange }: InlineStatusPic
         setOpen(false);
         onStatusChange?.();
       } catch (err) {
-        console.error('Error updating status:', err);
+        handleError(err, t('drawer.adHoc.toggleDoneError', { defaultValue: 'Failed to update item.' }));
       } finally {
         setUpdating(false);
       }
     },
-    [activity.id, activity.type, updating, onStatusChange]
+    [activity.id, activity.type, updating, onStatusChange, t]
   );
 
   // Non-editable types: render a plain badge

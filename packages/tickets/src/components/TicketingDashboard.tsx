@@ -2559,7 +2559,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     selectedBoards.forEach((boardId) => {
       const name = boardId === NO_BOARD_VALUE
-        ? 'No board'
+        ? t('boardPicker.noBoard', 'No board')
         : boards.find((b) => b.board_id === boardId)?.board_name ?? boardLabel;
       chips.push({
         key: `board:${boardId}`,
