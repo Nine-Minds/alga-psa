@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
-import React from 'react';
+import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { StopwatchContextProvider } from '@alga-psa/ui/context';
+import { StopwatchContextProvider, type CommentTimeLogDraft, type CommentTimeLogFieldDraft } from '@alga-psa/ui/context';
 
 const h = vi.hoisted(() => ({ services: vi.fn(), defaultService: vi.fn() }));
 
@@ -54,11 +54,29 @@ describe('CommentTimeLogFields', () => {
   });
 
   async function open(stopwatchSession: any = null, getSuggestedMinutes?: () => number) {
-    const ui = (current: any) => (
-      <StopwatchContextProvider value={{ serverOffsetMs: 0, state: 'paused', getElapsedMs: () => 0 } as any}>
-        <CommentTimeLogFields idPrefix="log" ticketId="ticket-1" onChange={onChange} stopwatchSession={current} getSuggestedMinutes={getSuggestedMinutes} />
-      </StopwatchContextProvider>
-    );
+    function Fields({ current }: { current: typeof stopwatchSession }) {
+      const [fields, setFields] = useState<CommentTimeLogFieldDraft>();
+      const [draft, setDraft] = useState<CommentTimeLogDraft>();
+      return (
+        <StopwatchContextProvider value={{ serverOffsetMs: 0, state: 'paused', getElapsedMs: () => 0 } as any}>
+          <CommentTimeLogFields
+            idPrefix="log"
+            ticketId="ticket-1"
+            fields={fields}
+            onFieldsChange={setFields}
+            draft={draft}
+            onChange={(value) => {
+              setDraft(value);
+              const { timeZone: _timeZone, ...projection } = value;
+              onChange(projection);
+            }}
+            stopwatchSession={current}
+            getSuggestedMinutes={getSuggestedMinutes}
+          />
+        </StopwatchContextProvider>
+      );
+    }
+    const ui = (current: typeof stopwatchSession) => <Fields current={current} />;
     let view!: ReturnType<typeof render>;
     await act(async () => { view = render(ui(stopwatchSession)); });
     await waitFor(() => expect(field('service').disabled).toBe(false));

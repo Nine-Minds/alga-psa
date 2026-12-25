@@ -49,12 +49,26 @@ export interface CommentTimeLogDraft {
   isValid: boolean;
   /** The duration is still the suggested one, not something the author entered. */
   isSuggested?: boolean;
+  /** Zone used to display the retained fields while the scheduling settings load. */
+  timeZone?: string;
+}
+
+/** Authored field state, including which values still follow the clock or service defaults. */
+export interface CommentTimeLogFieldDraft {
+  edits: { start: number | null; end: number | null; minutes: number | null };
+  pickedServiceId: string | null;
+  isBillable: boolean;
+  stopwatchSessionId: string | null;
+  hadStopwatchSession: boolean;
 }
 
 export interface CommentTimeLogFieldsProps {
   idPrefix: string;
   ticketId: string;
   onChange: (draft: CommentTimeLogDraft) => void;
+  fields: CommentTimeLogFieldDraft | undefined;
+  onFieldsChange: (fields: CommentTimeLogFieldDraft) => void;
+  draft: CommentTimeLogDraft | undefined;
   disabled?: boolean;
   /** The viewer's open stopwatch on this ticket: prefills the duration and is closed by the submit. */
   stopwatchSession?: StopwatchSessionView | null;

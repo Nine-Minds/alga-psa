@@ -33,7 +33,7 @@ const TextEditor = dynamic(() => import('@alga-psa/ui/editor').then((mod) => mod
 export { DEFAULT_BLOCK };
 import { useCannedResponseSnippets } from '../cannedResponses/useCannedResponseSnippets';
 import CommentItem from './CommentItem';
-import { CommentTimeLogControl, useCommentTimeLog } from './CommentTimeLogControl';
+import { CommentTimeLogControl } from './CommentTimeLogControl';
 import { useFocusComment, type FocusCommentRequest } from './useFocusComment';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
@@ -222,8 +222,6 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const configuredAudiences = useComposerAudiences();
   const preferredAudience = usePreferredComposerAudience();
   const showTimeLog = canLogTimeWithComment && !hideInternalTab && !readOnly && dataSource.capabilities.commentTimeEntry;
-  const timeLog = useCommentTimeLog(showTimeLog);
-  const resetTimeLog = timeLog.reset;
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const useAudienceComposer = configuredAudiences != null && !hideInternalTab;
   const showEmailRecipients = allowEmailRecipients && !hideInternalTab;
@@ -237,7 +235,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     [hideInternalTab, activeTab, defaultReplyInternal],
   );
   const composer = useTicketCommentComposer({
-    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly, defaultNotificationSuppression,
+    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLogAvailable: showTimeLog, readOnly, defaultNotificationSuppression,
     audienceSelectable: useAudienceComposer,
     allowEmailRecipients: showEmailRecipients,
     portalSubmit: hideInternalTab,
@@ -245,6 +243,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     draft: commentDraft,
     editorKey,
     stagedAttachments: dataSource.screen.stagedCommentAttachments,
+    canPublishStagedCommentAttachments: dataSource.screen.canPublishStagedCommentAttachments,
   });
   const {
     isOpen: showEditor, setIsOpen: setShowEditor, placement: editorPlacement,
@@ -256,7 +255,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     statusAfterPostingSelection, handleStatusAfterPostingChange,
     applyResolutionToggle, handleScheduleToggleChange, defaultAudience,
     notificationSuppression, setNotificationSuppression,
-    emailRecipients,
+    emailRecipients, timeLog,
   } = composer;
   const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   // One-off Cc/Bcc for the comment being composed. Separate drafts for the main
@@ -306,15 +305,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   });
   useImperativeHandle(composerHandleRef, () => composerPrefill, [composerPrefill]);
 
-  useEffect(() => {
-    resetTimeLog();
-  }, [editorKey, resetTimeLog]);
-
   const composerRef = useRef<HTMLDivElement>(null);
 
   const discardComposeEditor = () => composer.completeDiscard(() => {
     onNewCommentContentChange?.(DEFAULT_BLOCK);
-    composer.clearPrefill();
+    composer.draft.clearContent('discard');
     setShowEditor(false);
     // Runs only when the discard really happens (not on 'keep editing'), so a host can drop what it staged beside the composer.
     dataSource.screen.onComposerCancel?.();
@@ -377,13 +372,13 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       setIsSubmittingComment(true);
       try {
         const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
-        const success = await onAddNewComment(...composer.buildSubmitArgs(
-          isInternalToggle, isResolutionToggle, suppressionOptions,
-        ));
+        const args = composer.buildSubmitArgs(isInternalToggle, isResolutionToggle, suppressionOptions);
+        if (!args) return false;
+        const success = await onAddNewComment(...args);
         if (success) complete(() => {
           composer.resetAfterSubmit();
           setNotificationSuppression(defaultNotificationSuppression());
-          resetTimeLog();
+          timeLog.reset();
           if (!hideInternalTab) setIsInternalToggle(audienceIsInternal(defaultAudience));
           composeUploadSession.resetDraftTracking();
           setShowEditor(false);
@@ -979,6 +974,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               || !scheduleIsValid
               || audienceMissing
               || timeLog.blocksSubmit
+              || composer.stagedFilesUnsupported
               || (showEmailRecipients && !isInternalToggle && emailRecipients.hasErrors)
             }
           >

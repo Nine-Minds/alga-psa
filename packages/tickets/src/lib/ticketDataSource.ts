@@ -371,6 +371,8 @@ export interface StagedCommentAttachments {
 
 export interface TicketScreenBehavior {
   stagedCommentAttachments?: StagedCommentAttachments;
+  /** Whether a root comment to this audience sends the files held by the picker. */
+  canPublishStagedCommentAttachments?: (audience: CommentAudience | null) => boolean;
   /**
    * Overrides how the screen refreshes. Absent (native default) means the
    * previous behaviour exactly: `router.refresh()` for `soft`,

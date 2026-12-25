@@ -1,48 +1,26 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { Clock, X } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useSchedulingCallbacks, useStopwatch, type CommentTimeLogDraft } from '@alga-psa/ui/context';
+import { useSchedulingCallbacks, useStopwatch, type CommentTimeLogDraft, type CommentTimeLogFieldDraft } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import type { TicketCommentTimeEntryInput } from '@alga-psa/types';
 import { resolveTicketTimeWorkItem } from '../../lib/ticketDataSource';
 import { useTicketDataSource } from './TicketDataSourceContext';
 
 export interface CommentTimeLogState {
   /** The author asked to log time with this comment. */
   isActive: boolean;
-  /** What to submit; undefined while closed or not yet valid. */
-  input: TicketCommentTimeEntryInput | undefined;
   /** Open but incomplete: posting now would silently drop the time the author asked for. */
   blocksSubmit: boolean;
   /** The duration shown is the suggested one. */
   isSuggested: boolean;
   open: () => void;
   reset: () => void;
+  draft: CommentTimeLogDraft | undefined;
+  fields: CommentTimeLogFieldDraft | undefined;
   onDraftChange: (draft: CommentTimeLogDraft) => void;
-}
-
-/** A composer's "log time" state, shared by the conversation and timeline composers. */
-export function useCommentTimeLog(available: boolean): CommentTimeLogState {
-  const [isOpen, setIsOpen] = useState(false);
-  const [draft, setDraft] = useState<CommentTimeLogDraft | null>(null);
-  const open = useCallback(() => setIsOpen(true), []);
-  const reset = useCallback(() => {
-    setIsOpen(false);
-    setDraft(null);
-  }, []);
-  const isActive = available && isOpen;
-  const isValid = Boolean(draft?.isValid);
-  return {
-    isActive,
-    input: isActive && isValid ? draft?.value : undefined,
-    blocksSubmit: isActive && !isValid,
-    isSuggested: isActive && Boolean(draft?.isSuggested),
-    open,
-    reset,
-    onDraftChange: setDraft,
-  };
+  onFieldsChange: (fields: CommentTimeLogFieldDraft) => void;
 }
 
 interface CommentTimeLogControlProps {
@@ -103,6 +81,9 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
           idPrefix: `${idPrefix}-log-time`,
           ticketId,
           onChange: state.onDraftChange,
+          draft: state.draft,
+          fields: state.fields,
+          onFieldsChange: state.onFieldsChange,
           disabled,
           stopwatchSession,
           getSuggestedMinutes,

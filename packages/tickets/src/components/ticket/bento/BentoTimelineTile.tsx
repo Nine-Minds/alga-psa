@@ -34,7 +34,7 @@ import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import type { IAggregatedReaction, IComment, TicketCommentTimeEntryInput } from '@alga-psa/types';
 import { useCannedResponseSnippets } from '../../cannedResponses/useCannedResponseSnippets';
 import CommentItem from '../CommentItem';
-import { CommentTimeLogControl, useCommentTimeLog } from '../CommentTimeLogControl';
+import { CommentTimeLogControl } from '../CommentTimeLogControl';
 import { useFocusComment, type FocusCommentRequest } from '../useFocusComment';
 import { DEFAULT_BLOCK } from '../TicketConversation';
 import {
@@ -508,8 +508,6 @@ export function BentoTimelineTile({
   const configuredAudiences = useComposerAudiences();
   const preferredAudience = usePreferredComposerAudience();
   const showTimeLog = canLogTimeWithComment && !readOnly && dataSource.capabilities.commentTimeEntry;
-  const timeLog = useCommentTimeLog(showTimeLog);
-  const resetTimeLog = timeLog.reset;
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const seedComposerVisibility = useCallback(
     (wasOpen: boolean) => (!wasOpen && defaultReplyInternal ? 'internal' as const : null),
@@ -521,13 +519,14 @@ export function BentoTimelineTile({
   // Keep the mounted composer on its initial visibility while preferences load.
   const [initialComposerVisibility] = useState<'client' | 'internal'>(() => defaultReplyInternal ? 'internal' : 'client');
   const composerState = useTicketCommentComposer({
-    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly, defaultNotificationSuppression, bottomOccupied, surfaceVisible,
+    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLogAvailable: showTimeLog, readOnly, defaultNotificationSuppression, bottomOccupied, surfaceVisible,
     audienceSelectable: configuredAudiences != null,
     allowEmailRecipients,
     seedVisibility: seedComposerVisibility,
     draft: commentDraft,
     editorKey,
     stagedAttachments: dataSource.screen.stagedCommentAttachments,
+    canPublishStagedCommentAttachments: dataSource.screen.canPublishStagedCommentAttachments,
     initialInternal: initialComposerVisibility === 'internal',
   });
   const {
@@ -540,7 +539,7 @@ export function BentoTimelineTile({
     statusAfterPostingSelection, handleStatusAfterPostingChange,
     applyResolutionToggle, handleScheduleToggleChange,
     notificationSuppression, setNotificationSuppression,
-    emailRecipients,
+    emailRecipients, timeLog,
   } = composerState;
   const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const composerVisibility: 'client' | 'internal' = composerState.isInternal ? 'internal' : 'client';
@@ -592,7 +591,7 @@ export function BentoTimelineTile({
     runDiscard: composerState.runDiscard,
     onDiscard: () => composerState.completeDiscard(() => {
       onNewCommentContentChange?.(DEFAULT_BLOCK);
-      composerState.clearPrefill();
+      composerState.draft.clearContent('discard');
       setShowComposer(false);
       composerState.resetPlacement();
       setIsScheduleToggle(false);
@@ -836,13 +835,15 @@ export function BentoTimelineTile({
       try {
         const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
         const isResolution = isResolutionToggle;
-        const success = await onAddNewComment(...composerState.buildSubmitArgs(
+        const args = composerState.buildSubmitArgs(
           composerVisibility === 'internal', isResolution, suppressionOptions,
-        ));
+        );
+        if (!args) return false;
+        const success = await onAddNewComment(...args);
         if (success) complete(() => {
           composerState.resetAfterSubmit();
           setNotificationSuppression(defaultNotificationSuppression());
-          resetTimeLog();
+          timeLog.reset();
           setShowComposer(false);
           composeUploadSession.resetDraftTracking();
         });
@@ -853,10 +854,6 @@ export function BentoTimelineTile({
       }
     });
   };
-
-  useEffect(() => {
-    resetTimeLog();
-  }, [editorKey, resetTimeLog]);
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -1081,6 +1078,7 @@ export function BentoTimelineTile({
             || !scheduleIsValid
             || audienceMissing
             || timeLog.blocksSubmit
+            || composerState.stagedFilesUnsupported
             || (allowEmailRecipients && composerVisibility !== 'internal' && emailRecipients.hasErrors)
           }
         >

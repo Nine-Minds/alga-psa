@@ -732,7 +732,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const ownsComposerResolution = (resolution: PendingComposerResolution) => {
         const draft = commentDraft.read();
-        return draft.pendingResolution === resolution && draft.writeContent === resolution.composerContent &&
+        return draft.pendingResolution === resolution && isCurrentCloseSubmission(resolution);
+    };
+
+    const isCurrentCloseSubmission = (resolution: PendingComposerResolution) => {
+        return commentDraft.read().revision === resolution.draftRevision &&
+            commentDraft.stagedAttachments.getSnapshot() === resolution.stagedFiles &&
             !commentDraft.hasPendingUpload() && !composerUploads.hasPendingWork();
     };
 
@@ -1674,7 +1679,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [isEditing, setIsEditing] = useState(false);
     const [currentComment, setCurrentComment] = useState<IComment | null>(null);
 
-    const [timeDescription, setTimeDescription] = useState('');
+    const timeDescription = commentDraft.snapshot.timeLog?.workDescription ?? commentDraft.snapshot.timeDescription;
+    const setTimeDescription = (value: string) => {
+        const current = commentDraft.read();
+        // The existing stopwatch field also supplies the draft's work description while Log time is open.
+        commentDraft.update(current.timeLog
+            ? { timeLog: { ...current.timeLog, workDescription: value } }
+            : { timeDescription: value });
+    };
     const [timeEntriesRefreshKey, setTimeEntriesRefreshKey] = useState(0);
     const { refresh: refreshStopwatch, session: stopwatchSession } = useStopwatch();
     const timeWorkItem = resolveTicketTimeWorkItem(dataSource, ticket);
@@ -2320,7 +2332,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         deleteDocumentFn: deleteDocument,
         runDiscard: (discard) => commentDraft.runDraftOperation('discarding', discard),
         onDiscard: () => commentDraft.completeDiscard(() => {
-            commentDraft.clearContent();
+            commentDraft.clearContent('discard');
             commentDraft.update(useGridLayout
                 ? { isOpen: false, placement: 'top', isSchedule: false, scheduledPublishAt: undefined, isResolution: false }
                 : { isOpen: false });
@@ -2328,6 +2340,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }),
     });
     const hostedCommentDraft = { ...commentDraft, uploads: composerUploads };
+    const displayedResolution = commentDraft.snapshot.pendingResolution;
+    const staleComposerClose = closeBlockedDialog.usesComposerResolution &&
+        (!displayedResolution || !isCurrentCloseSubmission(displayedResolution));
 
     const resetCommentDeleteState = useCallback(() => {
         setIsDeleteDialogOpen(false);
@@ -2354,10 +2369,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     ): Promise<boolean> => {
         // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
         // note's text never becomes the entry's notes, so the typed work description goes along.
+        const submittedDraft = commentDraft.read();
+        const workDescription = (submittedDraft.timeLog?.workDescription ?? submittedDraft.timeDescription).trim();
         const timeEntry = requestedTimeEntry && !schedule && canLogTimeWithComment
-            ? { ...requestedTimeEntry, ...(timeDescription.trim() ? { workDescription: timeDescription.trim() } : {}) }
+            ? { ...requestedTimeEntry, ...(workDescription ? { workDescription } : {}) }
             : undefined;
-        const newCommentContent = commentDraft.read().writeContent;
+        const stagedFiles = commentDraft.stagedAttachments.getSnapshot();
+        const newCommentContent = submittedDraft.writeContent;
         const contentStr = JSON.stringify(newCommentContent);
         const hasContent = contentStr !== JSON.stringify(DEFAULT_BLOCK);
 
@@ -2440,11 +2458,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // resolution rides on this submit, or a board that requires one reports it missing
                 // on every first close.
                 const closeSuppression = options ?? defaultNotificationSuppression();
+                const resolution: PendingComposerResolution = {
+                    content: contentStr,
+                    suppression: { ...closeSuppression },
+                    isInternal,
+                    emailRecipients: emailRecipients && structuredClone(emailRecipients),
+                    audienceId: (audienceId ?? null) as NativeComposerAudience | null,
+                    timeEntry: timeEntry && { ...timeEntry },
+                    draftRevision: submittedDraft.revision,
+                    stagedFiles,
+                };
                 try {
                     const check = await checkTicketClosure(ticket.ticket_id!, closeStatusId!, null, {
                         resolutionComment: isResolution,
                         ...(timeEntry ? { timeEntry: true } : {}),
                     });
+                    if (!isCurrentCloseSubmission(resolution)) return false;
                     if (check.wouldClose && !check.allowed) {
                         setCloseOverrideReason('');
                         setCloseBlockedDialog({
@@ -2453,16 +2482,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                             failures: check.failures,
                             canOverride: check.canOverride,
                             suppression: closeSuppression.suppressContactNotifications ? closeSuppression : null,
-                        }, {
-                            content: contentStr,
-                            suppression: closeSuppression,
-                            isInternal,
-                            emailRecipients,
-                            // Only a native source offers this picker.
-                            audienceId: (audienceId ?? null) as NativeComposerAudience | null,
-                            composerContent: newCommentContent,
-                            timeEntry,
-                        });
+                        }, resolution);
                         // Nothing is written; the draft stays in the composer until the override
                         // publishes it or the operator abandons the close.
                         return false;
@@ -2472,7 +2492,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     console.error('Close rules pre-check failed:', checkError);
                 }
                 propagationDecision = await confirmBundlePropagation(closeStatusId!);
-                if (!propagationDecision.proceed) {
+                if (!propagationDecision.proceed || !isCurrentCloseSubmission(resolution)) {
                     return false;
                 }
             }
@@ -4800,7 +4820,7 @@ const handleClose = () => {
                                     type="button"
                                     variant="destructive"
                                     onClick={submitCloseOverride}
-                                    disabled={isSubmittingCloseOverride}
+                                    disabled={isSubmittingCloseOverride || staleComposerClose || dataSource.screen.readOnly}
                                 >
                                     {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
                                 </Button>

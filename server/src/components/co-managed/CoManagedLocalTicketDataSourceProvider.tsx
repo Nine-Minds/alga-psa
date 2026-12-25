@@ -73,6 +73,7 @@ export function CoManagedLocalTicketDataSourceProvider({ ticketId, readOnly = fa
         subscribeCommentsChanged: commentsChanged.subscribe,
         onComposerCancel: staging.clear,
         stagedCommentAttachments: staging,
+        canPublishStagedCommentAttachments: viaWriter,
         ...(readOnly ? { readOnly: true } : {}),
       },
       // L6a2: the customer's own view of the shared ticket carries the same effort split (customer / MSP / combined).

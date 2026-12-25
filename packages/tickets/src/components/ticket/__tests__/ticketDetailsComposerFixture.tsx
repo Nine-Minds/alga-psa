@@ -7,6 +7,7 @@ import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
 import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { UnsavedChangesProvider, useUnsavedChanges } from '@alga-psa/ui/context/UnsavedChangesContext';
+import type { CommentTimeLogFieldsProps } from '@alga-psa/ui/context';
 import type { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { composeTicketDataSource, type StagedCommentAttachments } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
@@ -26,6 +27,8 @@ const { cannedEnabled, loadMergeContext } = vi.hoisted(() => ({
   loadMergeContext: vi.fn<(ticketId: string) => Promise<CannedResponseMergeContext>>(),
 }));
 export { composerHandleRef, reportDraft, cannedEnabled, loadMergeContext };
+const fetchTimeEntriesForTicket = async () => ({ entries: [], ownTotalMinutes: 0, ownEntryCount: 0 });
+let renderTimeFields: ((props: CommentTimeLogFieldsProps) => React.ReactNode) | undefined;
 let getDraftContent: () => PartialBlock[] | undefined;
 export let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
 
@@ -91,11 +94,13 @@ vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), replaceDrawer: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/context', () => ({
-  useSchedulingCallbacks: () => ({}),
-  useStopwatch: () => ({ session: null, refresh: vi.fn() }),
+  useSchedulingCallbacks: () => ({ renderCommentTimeLog: renderTimeFields, fetchTimeEntriesForTicket }),
+  useStopwatchElapsedMs: () => null,
+  useStopwatch: () => ({ session: null, serverOffsetMs: 0, refresh: vi.fn() }),
   useQuickAddClient: () => ({ renderQuickAddContact: () => null, renderQuickAddInteraction: () => null }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, fallback?: string) => typeof fallback === 'string' ? fallback : key,
   }),
@@ -153,7 +158,10 @@ vi.mock('../../../actions/comment-actions/commentReactionActions', () => ({
   toggleCommentReaction: vi.fn(),
 }));
 vi.mock('../TicketInfo', () => ({ default: () => null }));
-vi.mock('../TicketProperties', () => ({ default: () => null }));
+vi.mock('../TicketProperties', () => ({
+  default: ({ timeDescription, onTimeDescriptionChange }: React.ComponentProps<typeof import('../TicketProperties').default>) =>
+    renderTimeFields ? <input aria-label="Work description" value={timeDescription} onChange={(event) => onTimeDescriptionChange(event.target.value)} /> : null,
+}));
 vi.mock('../TicketActivityTimeline', () => ({ TicketActivityTimeline: () => null }));
 vi.mock('../TicketDocumentsSection', () => ({ default: () => null }));
 vi.mock('../TicketEmailNotifications', () => ({ default: () => null }));
@@ -192,9 +200,13 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
   platform?: 'mac' | 'other';
   withHandle?: boolean;
   audiences?: readonly ComposerAudience[];
+  defaultAudience?: ComposerAudience;
+  renderTimeFields?: typeof renderTimeFields;
+  wrapDataSource?: (source: typeof nativeTicketDataSource, children: React.ReactNode, readOnly: boolean) => React.ReactNode;
   staging?: StagedCommentAttachments;
   renderSibling?: (readOnly: boolean) => React.ReactNode;
 } = {}) {
+  renderTimeFields = options.renderTimeFields;
   const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
   let savedComment = initialComment;
   const updateComment = vi.fn(async (_commentId: string, changes: Partial<IComment>) => {
@@ -214,11 +226,11 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     document: { document_id: 'attachment-document', file_id: 'attachment-file', document_name: 'original.txt' },
   }));
   const dataSource = composeTicketDataSource(nativeTicketDataSource, {
-    conversation: { audiences: options.native ? undefined : options.audiences ?? (multipleAudiences ? ['requester', 'organization_private'] : ['requester']) },
+    conversation: { defaultAudience: options.defaultAudience, audiences: options.native ? undefined : options.audiences ?? (multipleAudiences ? ['requester', 'organization_private'] : ['requester']) },
     screen: { onComposerCancel, stagedCommentAttachments: options.staging },
     capabilities: {
       checklist: false, externalLinks: false, documents: false, credentials: false,
-      timeEntry: false, billing: false, scheduling: false, sla: false, materials: false,
+      timeEntry: Boolean(options.renderTimeFields), commentTimeEntry: Boolean(options.renderTimeFields), billing: false, scheduling: false, sla: false, materials: false,
     },
     comments: {
       findCommentsByTicketId: vi.fn(async () => initialComment ? [initialComment] : []),
@@ -263,25 +275,30 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     return null;
   }
   const renderScreen = (readOnly: boolean) => {
-    const screenView = (
-      <KeyboardShortcutsProvider platform={options.platform ?? 'other'}>
-        <TicketDataSourceProvider dataSource={readOnly ? readOnlySource : dataSource}>
+    const content = (<>
           <TicketDetails
-            bootstrap={layout === 'entry' ? entryLayoutBootstrap : {
+            bootstrap={{
               ...entryLayoutBootstrap,
-              layoutPreference: { layout, timelineOrder: options.oldestFirst ? 'asc' : 'desc' },
+              ...(layout === 'grid' ? { layoutPreference: { layout, timelineOrder: options.oldestFirst ? 'asc' : 'desc' } } : {}),
+              ...(options.renderTimeFields ? { canCreateTimeEntries: true, canApplyChecklistTemplates: false, canViewCommentMetadataDebug: false, canManageWorkflows: false } : {}),
             }}
             initialTicket={ticket}
-            initialBoard={board}
+            initialBoard={options.renderTimeFields ? { ...board, enable_live_ticket_timer: false } : board}
             initialComments={initialComment ? [initialComment] : []}
             statusOptions={[{ value: 'status-closed', label: 'Closed', is_closed: true, board_id: 'board-1' }]}
-            onAddComment={writeComment}
+            onAddComment={options.wrapDataSource ? undefined : writeComment}
             onTicketUpdate={updateTicket}
             onSaved={onSaved}
             uploadTicketAttachmentAction={uploadAttachment}
           />
           {options.renderSibling?.(readOnly)}
-        </TicketDataSourceProvider>
+      </>);
+    const source = readOnly ? readOnlySource : dataSource;
+    const screenView = (
+      <KeyboardShortcutsProvider platform={options.platform ?? 'other'}>
+        {options.wrapDataSource ? options.wrapDataSource(source, content, readOnly) : (
+          <TicketDataSourceProvider dataSource={source}>{content}</TicketDataSourceProvider>
+        )}
       </KeyboardShortcutsProvider>
     );
     return multipleAudiences ? (
@@ -318,7 +335,7 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     setReadOnly: (readOnly: boolean) => view.rerender(renderScreen(readOnly)),
     navigationIsGuarded: () => navigationIsGuarded?.(),
     dismissIsGuarded: () => dismissRegistry.current?.hasDirty(),
-    send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
+    send: () => control(prefix === 'ticket-details-conversation' ? 'add-comment-btn' : 'composer-send'),
     async open() {
       const openButton = layout === 'entry' ? 'show-comment-editor-btn' : 'add-comment-btn';
       await waitFor(() => expect(control(openButton)).toBeInTheDocument());
