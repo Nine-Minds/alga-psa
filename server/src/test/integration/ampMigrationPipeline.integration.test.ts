@@ -1841,6 +1841,24 @@ describe('AMP migration pipeline integration', () => {
       return migrationJobId;
     }
 
+    it('saves a product without a price as unpriced and a price of 0 as 0', async () => {
+      const fixture = await createFixture();
+      const serviceTypeId = await productFixture(fixture, 'EUR');
+      const product = (id: string, price?: number) => ({
+        package_record_id: id, source_record_id: `src-${id}`, external_identifier_namespace: NS, name: id, sku: id, price_minor: price,
+      });
+      const migrationJobId = await stageProducts(fixture, { products: [product('NO-PRICE'), product('FREE', 0)] }, serviceTypeId);
+      expect(await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId))
+        .toMatchObject({ created: 2, failed: 0 });
+      const saved = async (sku: string) => {
+        const row = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku }).first();
+        const prices = await tenantTable(fixture.tenantId, 'service_prices').where({ service_id: row.service_id });
+        return { rate: row.default_rate, prices: prices.map((price: any) => Number(price.rate)) };
+      };
+      expect(await saved('NO-PRICE')).toEqual({ rate: null, prices: [] });
+      expect(await saved('FREE')).toEqual({ rate: '0', prices: [0] });
+    }, HOOK_TIMEOUT);
+
     it('dry run reports SKU matches and writes nothing; apply creates, matches and demotes preferred offers', async () => {
       const fixture = await createFixture();
       const serviceTypeId = await productFixture(fixture);

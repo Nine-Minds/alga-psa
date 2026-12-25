@@ -94,14 +94,25 @@ describe('ProductMigrationApplier', () => {
     });
   });
 
-  it('creates a priceless row without a price so the core applies its default_rate 0', async () => {
+  it('creates a row without a price as unpriced, never at 0', async () => {
     for (const price of [undefined, null]) {
       mocks.createProductCore.mockClear();
       await new ProductMigrationApplier().apply(trx, context(), { ...base, name: 'No Price', sku: 'NP-1', price_minor: price });
-      const input = mocks.createProductCore.mock.calls[0][2];
+      const [, , input, options] = mocks.createProductCore.mock.calls[0];
       expect(input).not.toHaveProperty('prices');
-      expect(input.default_rate ?? null).toBeNull(); // normalised to 0 in createProductCore (productCatalogCore.test.ts)
+      expect(input.default_rate ?? null).toBeNull();
+      expect(options).toEqual({ unpriced: true });
     }
+  });
+
+  it('keeps a price of 0 as a price and leaves price book jobs to the book', async () => {
+    await new ProductMigrationApplier().apply(trx, context(), { ...base, name: 'Free', price_minor: 0 });
+    expect(mocks.createProductCore.mock.calls[0][2].prices).toEqual([{ currency_code: 'JPY', rate: 0 }]);
+    expect(mocks.createProductCore.mock.calls[0][3]).toEqual({ unpriced: false });
+    await new ProductMigrationApplier().apply(trx, context({
+      configuration: { products: { serviceTypeId: 'type-1' }, priceBook: { priceBookId: 'book-1' } },
+    }), { ...base, name: 'Booked' });
+    expect(mocks.createProductCore.mock.calls[1][3]).toEqual({ unpriced: false });
   });
 
   it('keeps an explicit currency and rejects an unsupported one', async () => {
