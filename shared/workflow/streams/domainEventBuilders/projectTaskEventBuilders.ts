@@ -1,4 +1,9 @@
-import { builtWorkflowPayload, type BuiltWorkflowPayload } from '@alga-psa/event-schemas';
+import {
+  builtWorkflowPayload,
+  type BuiltWorkflowPayload,
+  type ProjectTaskDeletedSnapshot,
+} from '@alga-psa/event-schemas';
+
 function normalizeValue(value: Date | string | undefined): string | undefined {
   if (!value) return undefined;
   if (typeof value === 'string') return value;
@@ -42,6 +47,24 @@ export function buildProjectTaskAssignedPayload(params: {
     ...(params.assignedByUserId ? { assignedByUserId: params.assignedByUserId } : {}),
     ...(params.assignedByName ? { assignedByName: params.assignedByName } : {}),
     ...(params.assignedAt ? { assignedAt: normalizeValue(params.assignedAt) } : {}),
+  });
+}
+
+export function buildProjectTaskUnassignedPayload(params: {
+  projectId: string;
+  taskId: string;
+  previousAssignedToId: string;
+  previousAssignedToType: 'user' | 'team';
+  unassignedByUserId?: string;
+  unassignedAt?: Date | string;
+}): Record<string, unknown> & BuiltWorkflowPayload<'PROJECT_TASK_UNASSIGNED'> {
+  return builtWorkflowPayload('PROJECT_TASK_UNASSIGNED', {
+    projectId: params.projectId,
+    taskId: params.taskId,
+    previousAssignedToId: params.previousAssignedToId,
+    previousAssignedToType: params.previousAssignedToType,
+    ...(params.unassignedByUserId ? { unassignedByUserId: params.unassignedByUserId } : {}),
+    ...(params.unassignedAt ? { unassignedAt: normalizeValue(params.unassignedAt) } : {}),
   });
 }
 
@@ -123,6 +146,24 @@ export function buildProjectTaskUpdatedPayload(params: {
     ...(params.userId ? { userId: params.userId } : {}),
     timestamp: updatedAt,
   });
+}
+
+/** PROJECT_TASK_DELETED is a bus-only event (not in the workflow trigger catalogue), published with publishEvent. */
+export function buildProjectTaskDeletedPayload(params: {
+  tenantId: string;
+  task: ProjectTaskDeletedSnapshot;
+  deletedByUserId?: string;
+  deletedAt?: Date | string;
+}) {
+  return {
+    tenantId: params.tenantId,
+    projectId: params.task.projectId,
+    taskId: params.task.taskId,
+    ...(params.task.phaseId ? { phaseId: params.task.phaseId } : {}),
+    ...(params.deletedByUserId ? { userId: params.deletedByUserId } : {}),
+    timestamp: normalizeValue(params.deletedAt) ?? new Date().toISOString(),
+    task: params.task,
+  };
 }
 
 export function buildProjectTaskAdditionalAgentAssignedPayload(params: {

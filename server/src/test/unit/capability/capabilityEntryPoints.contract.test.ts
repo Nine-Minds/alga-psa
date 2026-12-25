@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
-import { CAPABILITY_KEYS, type CapabilityKey } from '@alga-psa/core/capability';
+import { CAPABILITY_KEYS, capabilityFeatureFlag, type CapabilityKey } from '@alga-psa/core/capability';
 import { REPO, closure, isForbiddenForWorkers } from './importGraph';
 import { isUiSlotSurface } from '@alga-psa/types';
 
@@ -525,21 +525,14 @@ export function ruleA2(files: SourceFile[]): string[] {
   return out;
 }
 
-/** The release flags co-managed shipped behind. Both are retired: the capability decides. */
+/** The release flags co-managed and ticket-conversations used to sit behind. Both are retired. */
 export const RETIRED_FLAG_KEYS: readonly string[] = ['release-v1-6-feature', 'release-v2-0-feature'];
-
-/**
- * A retired key may be re-declared by a capability gate that rolls out behind it again
- * (`ticket-conversations` is keyed on `release-v2-0-feature`), and only in the gate registry:
- * the seed table is the one place that names the flag, every consumer reads the capability.
- */
-export const GATE_REGISTRY_FILE = 'packages/core/src/lib/capability.ts';
 
 /** Rule B: a retired flag key, anywhere in scanned source. */
 export function ruleB(files: SourceFile[]): string[] {
   const out: string[] = [];
   for (const f of files) {
-    if (f.path in ALLOWLIST || f.path === GATE_REGISTRY_FILE || !RETIRED_FLAG_KEYS.some((key) => f.source.includes(key))) continue;
+    if (f.path in ALLOWLIST || !RETIRED_FLAG_KEYS.some((key) => f.source.includes(key))) continue;
     const sf = parse(f);
     const visit = (n: ts.Node) => {
       if (ts.isStringLiteralLike(n) && RETIRED_FLAG_KEYS.includes(n.text)) {
@@ -554,8 +547,18 @@ export function ruleB(files: SourceFile[]): string[] {
   return out;
 }
 
-/** A raw `useFeatureFlag` read of a retired release key or of a `capability:` bootstrap key. */
-export const RAW_GATE_FLAG_READ = new RegExp(`useFeatureFlag\\(\\s*['"](?:${[...RETIRED_FLAG_KEYS, 'capability:'].join('|')})`);
+/**
+ * Keys a capability UI must not read raw: the retired ones, plus every flag a gate currently rolls
+ * out behind. The live ones stay out of RETIRED_FLAG_KEYS because Rule B would then reject
+ * `useCapability('ticket-conversations')`, where the flag and the capability share a name.
+ */
+export const RAW_READ_FLAG_KEYS: readonly string[] = [
+  ...RETIRED_FLAG_KEYS,
+  ...CAPABILITY_KEYS.map(capabilityFeatureFlag).filter((flag): flag is string => flag !== undefined),
+];
+
+/** A raw `useFeatureFlag` read of a gated release key or of a `capability:` bootstrap key. */
+export const RAW_GATE_FLAG_READ = new RegExp(`useFeatureFlag\\(\\s*['"](?:${[...RAW_READ_FLAG_KEYS, 'capability:'].join('|')})`);
 
 /** Rule C: raw flag reads inside any capability's entry points (or the given scope). */
 export function ruleC(files: SourceFile[], inScope: (path: string) => boolean = (p) => matchesEntryPointGlob(p) !== null): string[] {
@@ -572,7 +575,7 @@ export function ruleC(files: SourceFile[], inScope: (path: string) => boolean = 
     const visit = (n: ts.Node) => {
       if (ts.isCallExpression(n) && calleeName(n) === 'useFeatureFlag') {
         const a = n.arguments[0];
-        if (a && ts.isStringLiteralLike(a) && (RETIRED_FLAG_KEYS.includes(a.text) || a.text.startsWith('capability:'))) {
+        if (a && ts.isStringLiteralLike(a) && (RAW_READ_FLAG_KEYS.includes(a.text) || a.text.startsWith('capability:'))) {
           out.push(
             `capabilityEntryPoints: raw useFeatureFlag('${a.text}') at ${f.path}:${lineOf(sf, n)} — ${capability} UI must read useCapability('${capability}'); ${why}`,
           );
@@ -901,10 +904,9 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
     ]);
   });
 
-  it('Rule B lets the gate registry (and only it) name the flag a capability rolls out behind', () => {
+  it('Rule B gives the gate registry no exemption', () => {
     const seed = `const SEEDS = { 'ticket-conversations': { featureFlag: 'release-v2-0-feature' } };`;
-    expect(ruleB([file(GATE_REGISTRY_FILE, seed)])).toEqual([]);
-    expect(ruleB([file('packages/tickets/src/components/ticket/conversations/Seed.ts', seed)])).toHaveLength(1);
+    expect(ruleB([file('packages/core/src/lib/capability.ts', seed)])).toHaveLength(1);
   });
 
   it("Rule C fails on a raw useFeatureFlag('release-v2-0-feature') in a co-managed entry point", () => {
@@ -938,16 +940,22 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
   describe('ticket-conversations families', () => {
     const TC_ACTION = 'packages/tickets/src/actions/conversationActions.ts';
 
-    it("Rule C fails on a raw useFeatureFlag('release-v2-0-feature') in the conversations UI", () => {
-      const v = ruleC([
-        file(
-          'packages/tickets/src/components/ticket/conversations/Foo.tsx',
-          `export function Foo() {\n  const { enabled } = useFeatureFlag('release-v2-0-feature');\n  return enabled ? null : null;\n}`,
-        ),
+    it("Rule C fails on a raw useFeatureFlag('ticket-conversations') in the conversations UI", () => {
+      const source = `export function Foo() {\n  const { enabled } = useFeatureFlag('ticket-conversations');\n  return enabled ? null : null;\n}`;
+      expect(ruleC([file('packages/tickets/src/components/ticket/conversations/Foo.tsx', source)])).toEqual([
+        "capabilityEntryPoints: raw useFeatureFlag('ticket-conversations') at packages/tickets/src/components/ticket/conversations/Foo.tsx:2 — ticket-conversations UI must read useCapability('ticket-conversations'); the raw release flag is not the ticket-conversations gate",
       ]);
-      expect(v).toEqual([
-        "capabilityEntryPoints: raw useFeatureFlag('release-v2-0-feature') at packages/tickets/src/components/ticket/conversations/Foo.tsx:2 — ticket-conversations UI must read useCapability('ticket-conversations'); the raw release flag is not the ticket-conversations gate",
-      ]);
+      expect(source).toMatch(RAW_GATE_FLAG_READ);
+    });
+
+    it("Rules B and C accept useCapability('ticket-conversations') in the conversations UI", () => {
+      const f = file(
+        'packages/tickets/src/components/ticket/conversations/Foo.tsx',
+        `export function Foo() {\n  const { enabled } = useCapability('ticket-conversations');\n  return enabled ? null : null;\n}`,
+      );
+      expect(ruleB([f])).toEqual([]);
+      expect(ruleC([f])).toEqual([]);
+      expect(f.source).not.toMatch(RAW_GATE_FLAG_READ);
     });
 
     it('Rule A fails on a stub conversation action that does DB work with no adapter', () => {
@@ -1141,7 +1149,7 @@ describe('UI-slot mounts (A8)', () => {
     for (const f of contributions) expect(contributionKeys(f.source), f.path).not.toContain('ticket-conversations');
     expect(mountKeys(`const x = useCapability('ticket-conversations');`)).toEqual(['ticket-conversations']);
     expect(contributionKeys(`registerUiSlot({ capability: 'ticket-conversations' })`)).toEqual(['ticket-conversations']);
-    expect(mountKeys(`useFeatureFlag('release-v2-0-feature')`)).toEqual([]);
+    expect(mountKeys(`useFeatureFlag('ticket-conversations')`)).toEqual([]);
     expect(`const served = useCapability('ticket-conversations');`).toMatch(MOUNT_SERVED_SET);
   });
 

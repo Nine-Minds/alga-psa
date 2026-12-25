@@ -28,6 +28,11 @@ describe('webhookEventTypeSchema', () => {
       'project.task.status_changed',
       'project.task.assigned',
       'project.task.completed',
+      'project.task.unassigned',
+      'project.task.deleted',
+      'project.task.comment.added',
+      'project.task.comment.updated',
+      'project.task.comment.deleted',
     ]) {
       expect(webhookEventTypeSchema.safeParse(eventType).success).toBe(true);
     }

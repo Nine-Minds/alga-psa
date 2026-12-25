@@ -81,6 +81,10 @@ const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
   [TIER_FEATURES.PBX_TELEPHONY]: 'features.pbxTelephony',
 };
 
+// Tier features left off the "features included" list. Ticket conversations is still dark:
+// the slice that ships its first Pro screen removes this entry and adds a translation key.
+const UNLISTED_TIER_FEATURES: ReadonlySet<TIER_FEATURES> = new Set([TIER_FEATURES.TICKET_CONVERSATIONS_PRO]);
+
 type AccountManagementProps = {
   selectedAddOn?: AddOnKey;
 };
@@ -813,7 +817,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const canDowngradeToSolo = isPro && tierUpgradeFlowEnabled;
   const hasExtraUsersForDowngrade = (licenseInfo?.active_licenses ?? 0) > 1;
   const canStartSoloProTrial = isSolo && tierUpgradeFlowEnabled && subscriptionStatus === 'active' && !isSoloProTrial;
-  const displayedTierFeatures = isSoloProTrial ? TIER_FEATURE_MAP.pro : TIER_FEATURE_MAP[tier];
+  const displayedTierFeatures = (isSoloProTrial ? TIER_FEATURE_MAP.pro : TIER_FEATURE_MAP[tier])
+    .filter((feature) => !UNLISTED_TIER_FEATURES.has(feature));
   const addOnCards: Array<{
     addOn: AddOnKey;
     description: string;

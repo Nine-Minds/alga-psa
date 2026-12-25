@@ -4,9 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ActivityType } from '@alga-psa/types';
 
-const list = vi.hoisted(() => vi.fn());
+const { list, update, handleError } = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), handleError: vi.fn() }));
 vi.mock('@alga-psa/reference-data/actions/priorityActions', () => ({ getPrioritiesByBoardType: list, getAllPriorities: vi.fn() }));
-vi.mock('@alga-psa/user-activities/actions', () => ({ updateActivityPriorityById: vi.fn() }));
+vi.mock('@alga-psa/user-activities/actions', () => ({ updateActivityPriorityById: update }));
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, options: any) => options?.defaultValue ?? _key }) }));
 import { InlinePriorityPicker } from './InlinePriorityPicker';
 
@@ -57,4 +58,16 @@ it('ignores a delayed response for the previous board', async () => {
   await act(async () => resolveOld(custom));
   expect(screen.getByRole('button', { name: 'ITIL priority' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Custom priority' })).toBeNull();
+});
+
+it('tells the user when the change is refused', async () => {
+  list.mockResolvedValue(custom);
+  const refusal = new Error('Permission denied: Cannot update project');
+  update.mockRejectedValue(refusal);
+  const onPriorityChange = vi.fn();
+  render(<InlinePriorityPicker activity={activity('board')} onPriorityChange={onPriorityChange} />);
+  open();
+  await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Custom priority' })); });
+  expect(handleError).toHaveBeenCalledWith(refusal, 'Failed to update item.');
+  expect(onPriorityChange).not.toHaveBeenCalled();
 });
