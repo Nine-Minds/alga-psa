@@ -27,6 +27,7 @@ import { spreadsheetImportNamespace } from '@alga-psa/jobs/lib/migrations/spread
 import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { readCsvFormatHeader } from '@/lib/migrations/csvFormatHeader';
+import { priceBookImportIdentity } from '@/lib/migrations/priceBookImportIdentity';
 import { MigrationStager } from '@/lib/migrations/MigrationStager';
 
 export const runtime = 'nodejs';
@@ -141,7 +142,7 @@ export async function POST(request: Request) {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));
       if (bytes !== declaredSize) throw new Error('AMP_UPLOAD_SIZE_MISMATCH');
       const csvModule = await import('@alga-psa/migration-connectors/csv');
-      const { convertPriceBookSpreadsheet, inferPriceBookMapping } = csvModule;
+      const { convertPriceBookSpreadsheet, inferPriceBookMapping, streamSpreadsheet } = csvModule;
       // A confirmed mapping (the operator's corrections) replaces the inferred one; inference is only the default.
       const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceSubscriptionsEnabled, format });
       if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
@@ -151,8 +152,8 @@ export async function POST(request: Request) {
       const { knex } = await createTenantKnex(user.tenant);
       // The job currency (the upload form's picker) outranks the tenant default for blank currency cells.
       const defaultCurrency = (jobCurrency || (await resolveConfiguredTenantCurrency(knex, user.tenant))) ?? undefined;
-      const mappingIdentity = Object.entries(mapping).sort(([a], [b]) => a.localeCompare(b));
       const rawSourceDigest = sourceDigest.digest('hex');
+      const { format: readAs } = await streamSpreadsheet(inputPath, format);
 
       const marketplaceExtraction =
         marketplaceSubscriptionsEnabled && typeof csvModule.extractMarketplaceRowsFromSpreadsheet === 'function'
@@ -187,14 +188,14 @@ export async function POST(request: Request) {
           effectiveDate: priceBookDate,
           createdBy: user.user_id,
         });
-        const idDigest = createHash('sha256').update(JSON.stringify({
+        const idDigest = priceBookImportIdentity({
           sourceDigest: rawSourceDigest,
           priceBookId: created.priceBook.price_book_id,
-          mapping: mappingIdentity,
+          mapping,
           resolvedImportCurrency: defaultCurrency ?? null,
-          // Left out when nothing was corrected, so that earlier uploads keep their identity.
-          ...(format ? { format: Object.entries(format).sort(([a], [b]) => a.localeCompare(b)) } : {}),
-        })).digest('hex');
+          chosenFormat: format,
+          readAs,
+        });
         const priorJob = await tenantDb(trx, user.tenant).table('migration_jobs')
           .where({ price_book_import_identity_sha256: idDigest })
           .first('migration_job_id', 'state', 'source_file_id', 'package_sha256');

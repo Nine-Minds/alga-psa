@@ -27,7 +27,7 @@ vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: {} }));
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveConfiguredTenantCurrency: vi.fn() }));
 vi.mock('@/lib/migrations/MigrationStager', () => ({ MigrationStager: {} }));
 vi.mock('@alga-psa/migration-connectors/csv', () => ({
-  inspectSpreadsheet: mocks.inspect, inferPriceBookMapping: mocks.infer, convertPriceBookSpreadsheet: vi.fn(),
+  inspectSpreadsheet: mocks.inspect, inferPriceBookMapping: mocks.infer, convertPriceBookSpreadsheet: vi.fn(), streamSpreadsheet: vi.fn(),
 }));
 
 import { POST as inspect } from '@/app/api/migrations/price-books/inspect/route';
