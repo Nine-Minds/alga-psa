@@ -2732,6 +2732,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}) : état « annulé » à l’arrivée.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}) : état « terminé » à l’arrivée ; il n’est plus possible d’y participer.",
         "ARRIVES_OFF": "{{entity}} ({{count}}) : désactivation à l’arrivée.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}) : horloge SLA en pause à l’arrivée.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}) : conservation dans le journal d’audit uniquement, sans apparaître parmi les tâches.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}} : les enregistrements sont exportés, mais pas certaines de leurs informations de facturation. Ces informations restent dans l’espace de travail exporté.",
@@ -2773,7 +2774,9 @@
         "assistant_chats": "Conversations avec l’assistant IA",
         "saved_views": "Rapports personnalisés et vues enregistrées",
         "report_schedules": "Rapports planifiés",
+        "report_runs": "Journal des exécutions passées de rapports",
         "email_setup": "Modèles d’e-mail et règles d’e-mails entrants",
+        "email_senders": "Adresses d’expéditeur et leur routage",
         "notification_settings": "Paramètres de notification",
         "document_templates": "Modèles de document",
         "access_policies": "Politiques d’accès et niveaux d’approbation",
@@ -2786,6 +2789,13 @@
         "marketplace_renewals": "Règles de délai de renouvellement du marketplace",
         "webhooks": "Webhooks",
         "price_list_drafts": "Prix en attente dans des importations de grilles tarifaires inachevées"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Ils contiennent des secrets de signature, qui ne quittent jamais un espace de travail.",
+        "extensions": "Une extension est installée séparément dans chaque espace de travail, et ses données appartiennent à cette installation.",
+        "monitoring_alerts": "Les alertes et leurs règles appartiennent à une connexion de supervision, recréée dans chaque espace de travail. Les fenêtres de maintenance ne font que mettre ces alertes en sourdine.",
+        "email_senders": "Une adresse est vérifiée pour un seul espace de travail, et le routage dépend des adresses vérifiées.",
+        "report_runs": "Il consigne uniquement les exécutions passées."
       },
       "uncarriedDetails": {
         "notes": "notes de la fiche",
@@ -2824,7 +2834,12 @@
         "catalog_information": "informations de fabricant, de fournisseur, de code-barres et de licence",
         "record_links": "certains liens vers d’autres enregistrements",
         "work_link": "lien vers l’interaction, la demande de rendez-vous ou l’étape d’opportunité correspondante",
-        "check_out": "lien vers le prêt ou la garde de l’actif"
+        "check_out": "lien vers le prêt ou la garde de l’actif",
+        "asset_holder": "qui les détient",
+        "inbound_defaults": "valeurs par défaut des tickets entrants",
+        "calendar": "calendrier où ils se trouvent",
+        "document_template": "modèle de document dont ils sont issus",
+        "service_request": "condition de demande de service"
       },
       "limits": {
         "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",
@@ -3649,7 +3664,13 @@
         "tax_composites": "Éléments des taux de taxe composés",
         "external_tax_imports": "Enregistrements de taxes externes importés",
         "billing_profile_contacts": "Contacts des profils de facturation",
-        "portal_billing_profile_access": "Accès du portail aux profils de facturation"
+        "portal_billing_profile_access": "Accès du portail aux profils de facturation",
+        "tags": "Étiquettes",
+        "tag_links": "Enregistrements étiquetés",
+        "tag_display_rules": "Règles d’affichage des étiquettes",
+        "tag_references": "Paramètres qui utilisent une étiquette",
+        "invoice_custom_fields": "Champs personnalisés de factures",
+        "attribute_definitions": "Définitions d’attributs"
       },
       "states": {
         "uploaded": "Téléversée",
@@ -3712,6 +3733,7 @@
         "AMP_27_REQUIRED": "Cette table nécessite AMP 2.7.0 ou une version ultérieure.",
         "AMP_28_REQUIRED": "Cette table nécessite AMP 2.8.0 ou une version ultérieure.",
         "AMP_29_REQUIRED": "Cette table nécessite AMP 2.9.0 ou une version ultérieure.",
+        "AMP_210_REQUIRED": "Cette table nécessite AMP 2.10.0 ou une version ultérieure.",
         "CONTRACT_DATE_INVALID": "Utilisez des dates de contrat valides au format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Le contrat se termine avant sa date de début.",
         "TIME_ENTRY_DURATION_INVALID": "La durée de l’entrée de temps doit être un nombre entier de minutes compris entre 0 et 2147483647.",
@@ -3723,7 +3745,8 @@
         "AMP_UNKNOWN_TABLE": "AMP ne reconnaît pas la table « {{table}} ».",
         "RECONCILIATION_CONFLICT": "Enregistrements en conflit de rapprochement ({{entity}}) : {{count}}. Résolvez-les ci-dessous avant d’appliquer.",
         "ASSET_TAG_CONFLICT": "Enregistrements avec étiquettes d’actif en conflit ({{entity}}) : {{count}}. Résolvez-les ci-dessous avant d’appliquer.",
-        "BILLING_CARRIED_NOT_APPLIED": "Enregistrements de facturation transportés à titre de référence et non créés : {{count}}. Il s’agit d’un import partiel, pas d’un transfert complet du locataire. Gardez l’installation source disponible ; utilisez une destination prenant en charge la restauration de la facturation avant de transférer le locataire."
+        "BILLING_CARRIED_NOT_APPLIED": "Enregistrements de facturation transportés à titre de référence et non créés : {{count}}. Il s’agit d’un import partiel, pas d’un transfert complet du locataire. Gardez l’installation source disponible ; utilisez une destination prenant en charge la restauration de la facturation avant de transférer le locataire.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Enregistrements dont certains détails ne sont repris que par une importation complète de l’espace de travail ({{entity}}) : {{count}}. Ils sont importés sans ces détails, par exemple sans dates d’échéance, notes ou temps de SLA."
       },
       "failures": {
         "memoryLimit": "Cet import a demandé plus de mémoire qu’une conversion ne peut en utiliser. Découpez l’export en fichiers plus petits et réessayez.",
@@ -4043,6 +4066,7 @@
         "noUndo": "Une importation ne peut pas être annulée. Si elle s’arrête, vous la reprenez et rien n’est importé deux fois.",
         "hold": "Du lancement jusqu’à votre confirmation du résultat, aucun e-mail n’est envoyé d’ici, et les tâches planifiées, clés API et webhooks ne fonctionnent pas. Toutes les personnes connectées voient un avis.",
         "ownCompany": "L’entreprise propriétaire de l’espace de travail exporté arrive comme un client ordinaire. La fiche de votre propre entreprise reste.",
+        "reminders": "Dès que vous confirmez l’importation, ces workflows actifs peuvent agir sur les enregistrements importés, par exemple le jour de l’échéance d’un ticket : {{names}}. Mettez-les d’abord en pause si vous ne le souhaitez pas.",
         "accept": "J’ai lu ce qui ne sera pas repris à l’identique et je l’accepte. L’importation restera marquée comme partielle."
       },
       "running": "Les enregistrements sont en cours d’importation. Vous pouvez quitter cette page ; l’importation continue. Veuillez ne pas créer ni modifier d’enregistrements avant sa confirmation.",
@@ -4089,7 +4113,7 @@
       },
       "gaps": {
         "money": "Facturation et argent : vérifiez ces points avant d’envoyer la prochaine facture",
-        "changed": "Annulé ou désactivé à l’arrivée : à remettre en place avant que quelqu’un ne compte dessus",
+        "changed": "Annulé, en pause ou désactivé à l’arrivée : à remettre en place avant que quelqu’un ne compte dessus",
         "files": "Fichiers",
         "records": "Autres enregistrements et détails",
         "unknown": "Également indiqué par le paquet, dans ses propres termes"
@@ -4135,6 +4159,8 @@
         "emails": "Les adresses e-mail déjà utilisées ici par un autre contact ont été omises du contact importé : {{names}}.",
         "access": "Les autorisations et attributions de rôles qui ne s’appliquent pas ici, ou qui auraient modifié un compte existant, n’ont pas été reprises : {{number}}.",
         "tickets": "Les tickets dont le numéro est déjà pris ici ont reçu un numéro libre : {{names}}.",
+        "projects": "Les projets dont le numéro est déjà pris ici ont reçu un numéro libre : {{names}}.",
+        "assetPrefixes": "Les préfixes d’actifs déjà utilisés ici par un autre client ont été omis du client importé : {{names}}.",
         "folders": "Les dossiers de documents dont l’enregistrement ne figure pas dans le package ont été omis ({{number}}) : {{names}}.",
         "workflowVersions": "Les versions de workflows déjà présents ici ont été omises, car les workflows d’ici conservent les leurs : {{number}}.",
         "costRates": "Les taux de coût de la main-d’œuvre des personnes qui ont déjà les leurs ici ont été omis : {{number}}.",
@@ -4149,7 +4175,8 @@
         "workflows": "Vérifiez les workflows importés et reprenez ceux dont vous avez besoin",
         "billing": "Vérifiez la facturation, puis réactivez la facturation automatique pour chaque client",
         "schedule": "Planifiez de nouveau les entrées du calendrier, les rendez-vous et les réunions à venir",
-        "rules": "Activez les règles de listes de contrôle, d’entretien des actifs et de périodes dont vous avez besoin"
+        "rules": "Activez les règles de listes de contrôle, d’entretien des actifs et de périodes dont vous avez besoin",
+        "clocks": "Vérifiez les tickets dont l’horloge SLA est arrivée en pause ({{number}}). Une horloge repart lorsque le ticket passe à un statut qui ne met pas le SLA en pause, ou lorsque le ticket n’attend plus le client, tant que rien d’autre ne la maintient en pause"
       },
       "banner": {
         "message": "Des données venues d’ailleurs sont en cours d’importation ici. Veuillez ne pas créer ni modifier d’enregistrements avant qu’un administrateur ne confirme l’importation. Les e-mails, les tâches planifiées, les clés API et les webhooks sont désactivés.",

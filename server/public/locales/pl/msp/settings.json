@@ -2742,6 +2742,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane”.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): po imporcie mają stan „zakończone” i nie można do nich dołączyć.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): po imporcie są wyłączone.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): po imporcie ich zegar SLA jest wstrzymany.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): są przechowywane tylko w dzienniku audytu i nie pojawiają się wśród zadań.",
         "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
@@ -2783,7 +2784,9 @@
         "assistant_chats": "Rozmowy z asystentem AI",
         "saved_views": "Raporty niestandardowe i zapisane widoki",
         "report_schedules": "Zaplanowane raporty",
+        "report_runs": "Dziennik wcześniejszych uruchomień raportów",
         "email_setup": "Szablony wiadomości e-mail i reguły poczty przychodzącej",
+        "email_senders": "Adresy nadawców e-mail i ich routing",
         "notification_settings": "Ustawienia powiadomień",
         "document_templates": "Szablony dokumentów",
         "access_policies": "Zasady dostępu i poziomy zatwierdzania",
@@ -2796,6 +2799,13 @@
         "marketplace_renewals": "Reguły terminów odnowienia marketplace",
         "webhooks": "Webhooki",
         "price_list_drafts": "Ceny oczekujące w niedokończonych importach cenników"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Zawierają sekrety podpisu, które nigdy nie opuszczają obszaru roboczego.",
+        "extensions": "Rozszerzenie instaluje się osobno w każdym obszarze roboczym, a jego dane należą do tej instalacji.",
+        "monitoring_alerts": "Alerty i ich reguły należą do połączenia monitorującego, które w każdym obszarze roboczym tworzy się od nowa. Okna serwisowe jedynie wyciszają te alerty.",
+        "email_senders": "Adres jest weryfikowany dla jednego obszaru roboczego, a routing zależy od zweryfikowanych adresów.",
+        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia."
       },
       "uncarriedDetails": {
         "notes": "notatki",
@@ -2834,7 +2844,12 @@
         "catalog_information": "informacje o producencie, dostawcy, kodzie kreskowym i licencji",
         "record_links": "niektóre powiązania z innymi rekordami",
         "work_link": "powiązanie z interakcją, prośbą o spotkanie lub krokiem szansy sprzedaży, do których należą",
-        "check_out": "powiązanie z wydaniem lub przechowaniem zasobu"
+        "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
+        "asset_holder": "kto je ma",
+        "inbound_defaults": "wartości domyślne zgłoszeń przychodzących",
+        "calendar": "kalendarz, w którym się znajdują",
+        "document_template": "szablon dokumentu, z którego powstały",
+        "service_request": "warunek dotyczący wniosku o usługę"
       },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
@@ -3667,7 +3682,13 @@
         "tax_composites": "Części złożonych stawek podatku",
         "external_tax_imports": "Zaimportowane zewnętrzne rekordy podatkowe",
         "billing_profile_contacts": "Kontakty profili rozliczeniowych",
-        "portal_billing_profile_access": "Dostęp do profili rozliczeniowych w portalu"
+        "portal_billing_profile_access": "Dostęp do profili rozliczeniowych w portalu",
+        "tags": "Tagi",
+        "tag_links": "Rekordy z tagami",
+        "tag_display_rules": "Reguły wyświetlania tagów",
+        "tag_references": "Ustawienia używające tagu",
+        "invoice_custom_fields": "Pola niestandardowe faktur",
+        "attribute_definitions": "Definicje atrybutów"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3730,6 +3751,7 @@
         "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
         "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
         "AMP_29_REQUIRED": "Ta tabela wymaga AMP w wersji 2.9.0 lub nowszej.",
+        "AMP_210_REQUIRED": "Ta tabela wymaga AMP w wersji 2.10.0 lub nowszej.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -3741,7 +3763,8 @@
         "AMP_UNKNOWN_TABLE": "AMP nie rozpoznaje tabeli „{{table}}”.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
-        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń."
+        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Rekordy ze szczegółami, które przenosi tylko pełny import obszaru roboczego ({{entity}}): {{count}}. Rekordy zostaną zaimportowane bez nich, na przykład bez terminów, notatek lub czasów SLA."
       },
       "failures": {
         "memoryLimit": "Ten import wymagał więcej pamięci, niż może zająć jedna konwersja. Podziel eksport na mniejsze pliki i spróbuj ponownie.",
@@ -4061,6 +4084,7 @@
         "noUndo": "Importu nie można cofnąć. Jeśli się zatrzyma, możesz go wznowić i nic nie zostanie zaimportowane dwa razy.",
         "hold": "Od rozpoczęcia do potwierdzenia wyniku ten obszar roboczy nie wysyła wiadomości e-mail i nie uruchamia zaplanowanych zadań, kluczy API ani webhooków. Wszystkie zalogowane osoby widzą komunikat.",
         "ownCompany": "Firma, do której należy wyeksportowany obszar roboczy, pojawi się jako zwykły klient. Rekord Twojej firmy pozostanie.",
+        "reminders": "Po potwierdzeniu importu te aktywne workflow tego obszaru roboczego mogą działać na zaimportowanych rekordach, na przykład w dniu terminu zgłoszenia: {{names}}. Jeśli tego nie chcesz, najpierw je wstrzymaj.",
         "accept": "Wiem, co nie zostanie przeniesione bez zmian, i akceptuję to. Import pozostanie oznaczony jako częściowy."
       },
       "running": "Trwa importowanie rekordów. Możesz opuścić tę stronę; import będzie trwał. Nie twórz ani nie zmieniaj rekordów, dopóki nie zostanie potwierdzony.",
@@ -4107,7 +4131,7 @@
       },
       "gaps": {
         "money": "Rozliczenia i pieniądze: sprawdź to przed wysłaniem następnej faktury",
-        "changed": "Anulowane lub wyłączone po imporcie: skonfiguruj to ponownie, zanim ktoś zacznie na tym polegać",
+        "changed": "Anulowane, wstrzymane lub wyłączone po imporcie: skonfiguruj to ponownie, zanim ktoś zacznie na tym polegać",
         "files": "Pliki",
         "records": "Inne rekordy i szczegóły",
         "unknown": "Podane także przez pakiet, jego własnymi słowami"
@@ -4153,6 +4177,8 @@
         "emails": "Adresy e-mail używane tu już przez inny kontakt pominięto w zaimportowanym kontakcie: {{names}}.",
         "access": "Uprawnienia i przypisania ról, które nie mają tu zastosowania lub zmieniłyby istniejące konto, nie zostały przejęte: {{number}}.",
         "tickets": "Zgłoszenia, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "projects": "Projekty, których numer jest tu już zajęty, otrzymały wolny numer: {{names}}.",
+        "assetPrefixes": "Prefiksy zasobów używane tu już przez innego klienta pominięto w zaimportowanym kliencie: {{names}}.",
         "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}.",
         "workflowVersions": "Pominięto wersje workflowów, które już tu istnieją, ponieważ tutejsze workflowy zachowują własne: {{number}}.",
         "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}.",
@@ -4167,7 +4193,8 @@
         "workflows": "Sprawdź zaimportowane workflow i wznów te, których potrzebujesz",
         "billing": "Sprawdź rozliczenia, a potem włącz ponownie automatyczne fakturowanie dla każdego klienta",
         "schedule": "Zaplanuj ponownie nadchodzące wpisy kalendarza, spotkania i zebrania",
-        "rules": "Włącz potrzebne reguły list kontrolnych, konserwacji zasobów i okresów"
+        "rules": "Włącz potrzebne reguły list kontrolnych, konserwacji zasobów i okresów",
+        "clocks": "Sprawdź zgłoszenia, których zegar SLA jest po imporcie wstrzymany ({{number}}). Zegar rusza ponownie, gdy zgłoszenie przejdzie do statusu, który nie wstrzymuje SLA, albo gdy przestanie czekać na klienta, o ile nic innego go nie wstrzymuje"
       },
       "banner": {
         "message": "Trwa tu import danych z innego obszaru roboczego. Dopóki administrator go nie potwierdzi, nie twórz ani nie zmieniaj rekordów. Wiadomości e-mail, zaplanowane zadania, klucze API i webhooki są wyłączone.",

@@ -2732,6 +2732,7 @@
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kommen abgesagt an.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kommen als beendet an; eine Teilnahme ist nicht mehr möglich.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): kommen ausgeschaltet an.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): Die SLA-Uhr kommt pausiert an.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): werden nur im Prüfprotokoll aufbewahrt und erscheinen nicht als Aufgaben.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: Die Datensätze werden übertragen, einige ihrer Abrechnungsangaben jedoch nicht. Diese Angaben bleiben im exportierten Arbeitsbereich.",
@@ -2773,7 +2774,9 @@
         "assistant_chats": "Unterhaltungen mit dem KI-Assistenten",
         "saved_views": "Benutzerdefinierte Berichte und gespeicherte Ansichten",
         "report_schedules": "Geplante Berichte",
+        "report_runs": "Protokoll vergangener Berichtsausführungen",
         "email_setup": "E-Mail-Vorlagen und Regeln für eingehende E-Mails",
+        "email_senders": "E-Mail-Absenderadressen und ihre Weiterleitung",
         "notification_settings": "Benachrichtigungseinstellungen",
         "document_templates": "Dokumentvorlagen",
         "access_policies": "Zugriffsrichtlinien und Genehmigungsstufen",
@@ -2786,6 +2789,13 @@
         "marketplace_renewals": "Regeln für Marketplace-Verlängerungsfristen",
         "webhooks": "Webhooks",
         "price_list_drafts": "Preise aus nicht abgeschlossenen Preisbuchimporten"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Sie enthalten Signaturgeheimnisse, die einen Arbeitsbereich nie verlassen.",
+        "extensions": "Eine Erweiterung wird in jedem Arbeitsbereich einzeln installiert, und ihre Daten gehören zu dieser Installation.",
+        "monitoring_alerts": "Warnungen und ihre Regeln gehören zu einer Überwachungsverbindung, die in jedem Arbeitsbereich neu eingerichtet wird. Wartungsfenster schalten nur diese Warnungen stumm.",
+        "email_senders": "Eine Adresse wird für einen Arbeitsbereich verifiziert, und die Weiterleitung hängt von den verifizierten Adressen ab.",
+        "report_runs": "Es zeichnet nur vergangene Ausführungen auf."
       },
       "uncarriedDetails": {
         "notes": "Notizen",
@@ -2824,7 +2834,12 @@
         "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
         "record_links": "einige Verknüpfungen mit anderen Datensätzen",
         "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt",
-        "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets"
+        "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets",
+        "asset_holder": "wer sie hat",
+        "inbound_defaults": "Standardwerte für eingehende Tickets",
+        "calendar": "Kalender, in dem sie stehen",
+        "document_template": "Dokumentvorlage, aus der sie erstellt wurden",
+        "service_request": "Bedingung zur Serviceanfrage"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -3649,7 +3664,13 @@
         "tax_composites": "Bestandteile zusammengesetzter Steuersätze",
         "external_tax_imports": "Importierte externe Steuerdatensätze",
         "billing_profile_contacts": "Kontakte von Abrechnungsprofilen",
-        "portal_billing_profile_access": "Portalzugriff auf Abrechnungsprofile"
+        "portal_billing_profile_access": "Portalzugriff auf Abrechnungsprofile",
+        "tags": "Tags",
+        "tag_links": "Getaggte Datensätze",
+        "tag_display_rules": "Anzeigeregeln für Tags",
+        "tag_references": "Einstellungen, die ein Tag verwenden",
+        "invoice_custom_fields": "Benutzerdefinierte Rechnungsfelder",
+        "attribute_definitions": "Attributdefinitionen"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3712,6 +3733,7 @@
         "AMP_27_REQUIRED": "Diese Tabelle erfordert AMP 2.7.0 oder höher.",
         "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
         "AMP_29_REQUIRED": "Diese Tabelle erfordert AMP 2.9.0 oder höher.",
+        "AMP_210_REQUIRED": "Diese Tabelle erfordert AMP 2.10.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -3723,7 +3745,8 @@
         "AMP_UNKNOWN_TABLE": "AMP erkennt die Tabelle „{{table}}“ nicht.",
         "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
         "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
-        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten."
+        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Datensätze mit Angaben, die nur ein vollständiger Import des Arbeitsbereichs übernimmt ({{entity}}): {{count}}. Die Datensätze werden ohne sie importiert, zum Beispiel ohne Fälligkeitsdaten, Notizen oder SLA-Zeiten."
       },
       "failures": {
         "memoryLimit": "Dieser Import benötigte mehr Speicher, als eine Konvertierung verwenden darf. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",
@@ -4043,6 +4066,7 @@
         "noUndo": "Ein Import kann nicht rückgängig gemacht werden. Wenn er anhält, setzen Sie ihn fort; nichts wird doppelt importiert.",
         "hold": "Vom Start bis zu Ihrer Bestätigung des Ergebnisses sendet dieser Arbeitsbereich keine E-Mails, und geplante Aufträge, API-Schlüssel und Webhooks sind außer Betrieb. Alle angemeldeten Personen sehen einen Hinweis.",
         "ownCompany": "Das Unternehmen, dem der exportierte Arbeitsbereich gehört, kommt als gewöhnlicher Kunde an. Ihr eigener Unternehmensdatensatz bleibt.",
+        "reminders": "Sobald Sie den Import bestätigen, können diese aktiven Workflows dieses Arbeitsbereichs auf importierte Datensätze reagieren, zum Beispiel am Fälligkeitstag eines Tickets: {{names}}. Pausieren Sie sie vorher, wenn Sie das nicht möchten.",
         "accept": "Ich habe gelesen, was nicht unverändert übernommen wird, und akzeptiere es. Der Import bleibt als teilweise gekennzeichnet."
       },
       "running": "Die Datensätze werden importiert. Sie können diese Seite verlassen; der Import läuft weiter. Bitte erstellen oder ändern Sie keine Datensätze, bis er bestätigt ist.",
@@ -4089,7 +4113,7 @@
       },
       "gaps": {
         "money": "Abrechnung und Geld: Prüfen Sie dies vor der nächsten Rechnung",
-        "changed": "Kommt abgesagt oder ausgeschaltet an: Richten Sie dies wieder ein, bevor sich jemand darauf verlässt",
+        "changed": "Kommt abgesagt, pausiert oder ausgeschaltet an: Richten Sie dies wieder ein, bevor sich jemand darauf verlässt",
         "files": "Dateien",
         "records": "Weitere Datensätze und Angaben",
         "unknown": "Außerdem vom Paket angegeben, im Originalwortlaut"
@@ -4135,6 +4159,8 @@
         "emails": "E-Mail-Adressen, die hier bereits ein anderer Kontakt verwendet, wurden beim importierten Kontakt weggelassen: {{names}}.",
         "access": "Berechtigungen und Rollenzuweisungen, die hier nicht gelten oder ein bestehendes Konto geändert hätten, wurden nicht übernommen: {{number}}.",
         "tickets": "Tickets, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
+        "projects": "Projekte, deren Nummer hier vergeben ist, haben eine freie Nummer erhalten: {{names}}.",
+        "assetPrefixes": "Asset-Präfixe, die hier bereits ein anderer Kunde verwendet, wurden beim importierten Kunden weggelassen: {{names}}.",
         "folders": "Dokumentordner, deren Datensatz nicht im Paket enthalten ist, wurden ausgelassen ({{number}}): {{names}}.",
         "workflowVersions": "Versionen von Workflows, die hier bereits vorhanden sind, wurden ausgelassen, weil die Workflows hier ihre eigenen behalten: {{number}}.",
         "costRates": "Arbeitskostensätze von Personen, die hier bereits eigene haben, wurden ausgelassen: {{number}}.",
@@ -4149,7 +4175,8 @@
         "workflows": "Prüfen Sie die importierten Workflows und setzen Sie die benötigten fort",
         "billing": "Prüfen Sie die Abrechnung und schalten Sie dann die automatische Rechnungsstellung für jeden Kunden wieder ein",
         "schedule": "Planen Sie anstehende Kalendereinträge, Termine und Besprechungen neu",
-        "rules": "Schalten Sie die benötigten Checklisten-, Asset-Wartungs- und Zeitraumregeln ein"
+        "rules": "Schalten Sie die benötigten Checklisten-, Asset-Wartungs- und Zeitraumregeln ein",
+        "clocks": "Prüfen Sie die Tickets, deren SLA-Uhr pausiert angekommen ist ({{number}}). Eine Uhr läuft wieder, wenn das Ticket in einen Status wechselt, der die SLA nicht pausiert, oder wenn das Ticket nicht mehr auf den Kunden wartet, solange nichts anderes sie anhält"
       },
       "banner": {
         "message": "Hier werden Daten aus einem anderen Arbeitsbereich importiert. Bitte erstellen oder ändern Sie keine Datensätze, bis ein Administrator den Import bestätigt hat. E-Mails, geplante Aufträge, API-Schlüssel und Webhooks sind ausgeschaltet.",
