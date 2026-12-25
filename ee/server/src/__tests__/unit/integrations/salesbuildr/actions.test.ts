@@ -34,6 +34,7 @@ const h = vi.hoisted(() => ({
   savedHost: vi.fn(async () => undefined),
   retry: vi.fn(async () => true),
   ignore: vi.fn(async () => true),
+  visibleOrders: vi.fn(async (): Promise<string[] | null> => null),
   listOrders: vi.fn(async () => ({ rows: [], total: 0 })),
   link: { alga_entity_id: 'opp' } as any,
   getConflict: vi.fn(async () => ({ linkId: 'l' })),
@@ -72,6 +73,7 @@ vi.mock('@alga-psa/ee-salesbuildr/lib/links', () => ({ countLinks: async () => (
 vi.mock('@alga-psa/ee-salesbuildr/lib/inbound', () => ({
   ignoreInbound: h.ignore, retryInbound: h.retry, listOrders: h.listOrders, orderSummary: async () => ({ imported: 1 }), stuckOpportunities: h.stuck, retryStuckOpportunities: h.retryStuck, seenStages: async () => [{ id: 'st_1', name: 'Old name' }],
 }));
+vi.mock('../../../../lib/integrations/salesbuildr/orderScope', () => ({ visibleOrderIds: h.visibleOrders }));
 vi.mock('@alga-psa/ee-salesbuildr/lib/schedule', () => ({ reconcileSalesbuildrSchedules: vi.fn() }));
 vi.mock('@alga-psa/ee-salesbuildr/lib/admin', () => ({
   listRecords: h.listRecords, decideRecord: h.decide, confirmSingleMatches: h.confirm, validateSettings: h.validate,
@@ -319,6 +321,21 @@ describe('orders', () => {
       expect(await all[name](...args)).toEqual({ success: false, error: 'forbidden' });
     }
     expect([h.listOrders, h.retry, h.ignore].some((mock) => mock.mock.calls.length > 0)).toBe(false);
+  });
+
+  it('are limited to the clients in scope, and one outside it cannot be decided', async () => {
+    h.visibleOrders.mockResolvedValue(['quo_1']);
+    try {
+      await all.listSalesbuildrOrders({});
+      expect(h.listOrders.mock.calls[0]).toMatchObject([{}, { tenant: 't1' }, { onlyIds: ['quo_1'] }]);
+      for (const name of ['retrySalesbuildrOrder', 'ignoreSalesbuildrOrder']) {
+        expect(await all[name]({ externalId: 'quo_2' })).toEqual({ success: false, error: 'not_found' });
+        expect(await all[name]({ externalId: 'quo_1' })).toMatchObject({ success: true });
+      }
+      expect([h.retry, h.ignore].map((mock) => mock.mock.calls.length)).toEqual([1, 1]);
+    } finally {
+      h.visibleOrders.mockResolvedValue(null);
+    }
   });
 
   it('starts a run on retry, unless one is going that will find the order', async () => {

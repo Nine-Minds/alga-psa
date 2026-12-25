@@ -132,8 +132,9 @@ export class SalesbuildrIncoming {
   private async hintedQuote(quote: SalesbuildrQuoteDto, hint: InboundRecord): Promise<void> {
     const { knex, scope } = this.context;
     const status = quote.status?.trim().toLowerCase() ?? '';
-    const saidOrdered = hint.lastEvent === 'quote.ordered';
-    if (!this.isOrdered(status) && saidOrdered && status && !NOT_ORDERED.has(status)) {
+    // The order may be off again by now, so a status that says otherwise beats the event.
+    const saidOrdered = hint.lastEvent === 'quote.ordered' && !NOT_ORDERED.has(status);
+    if (!this.isOrdered(status) && saidOrdered && status) {
       // The document names no quote statuses; this is what "ordered" is called here.
       await this.saveCursors({ orderedStatuses: [...this.cursors.orderedStatuses ?? [], status].slice(-10) });
     }
@@ -142,7 +143,7 @@ export class SalesbuildrIncoming {
       const snapshot = reduceQuote(quote);
       await saveInboundSnapshot(knex, scope, {
         kind: 'quote', externalId: quote.id, source: hint.source, status: 'pending_apply',
-        externalNumber: snapshot.number, title: snapshot.title, snapshot, hash: quoteHash(snapshot),
+        externalNumber: snapshot.number, title: snapshot.title, snapshot, hash: quoteHash(snapshot), attempts: hint.attempts,
       });
       this.context.result.created += 1;
     } else if (hint.snapshot) {

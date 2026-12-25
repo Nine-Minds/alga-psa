@@ -14,6 +14,7 @@ import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { getWebhookBaseUrl } from '@alga-psa/integrations/utils/email/webhookHelpers';
 import { opportunityLossReasonSchema } from '@alga-psa/opportunities/schemas';
+import { visibleOrderIds } from '../../integrations/salesbuildr/orderScope';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import {
   SALESBUILDR_API_KEY_SECRET,
@@ -266,6 +267,11 @@ async function stuckFor({ user, tenant, knex }: ActionContext, integration: Sale
   return narrowed ? { ...stuck, names: [] } : stuck;
 }
 
+async function ordersFor({ user, tenant, knex }: ActionContext, integration: SalesbuildrIntegration): Promise<OrderSummary> {
+  const scope: LinkScope = { tenant, realm: integration.host };
+  return orderSummary(knex, scope, await visibleOrderIds(knex, scope, user));
+}
+
 export const getSalesbuildrStatus = action('read', async (context): Promise<SalesbuildrStatus> => {
   const { user, tenant, knex } = context;
   const integration = await getSalesbuildrIntegration(knex, tenant);
@@ -287,7 +293,7 @@ export const getSalesbuildrStatus = action('read', async (context): Promise<Sale
       : null,
     choices: await settingsChoices(knex, tenant, { locations: canSeeStock }),
     webhook: await webhookStatus(tenant, integration),
-    orders: integration && await hasPermission(user, 'billing', 'read') ? await orderSummary(knex, { tenant, realm: integration.host }) : null,
+    orders: integration && await hasPermission(user, 'billing', 'read') ? await ordersFor(context, integration) : null,
     users: {
       intake: integration && await featureUser(tenant, integration.settings, 'intake'),
       opportunities: integration && await featureUser(tenant, integration.settings, 'opportunities'),
@@ -577,33 +583,41 @@ export const listSalesbuildrOrders = action('read', async ({ user, tenant, knex 
   if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid list request.');
   await requireRead(user, 'billing');
   const integration = await requireIntegration(knex, tenant);
-  return listOrders(knex, { tenant, realm: integration.host }, parsed.data);
+  const scope: LinkScope = { tenant, realm: integration.host };
+  return listOrders(knex, scope, { ...parsed.data, onlyIds: await visibleOrderIds(knex, scope, user) });
 });
+
+const notWaiting = () => new SalesbuildrError('not_found', 'This order is not waiting to be imported.');
+
+/** An order of a client outside the user's scope is refused like one that does not exist. */
+async function authorizeOrder({ user, knex }: ActionContext, scope: LinkScope, externalId: string): Promise<void> {
+  await requireRead(user, 'billing');
+  const visible = await visibleOrderIds(knex, scope, user);
+  if (visible && !visible.includes(externalId)) throw notWaiting();
+}
 
 const orderIdSchema = z.object({ externalId: z.string().min(1).max(200) });
 
 /** Read the order from Salesbuildr again and import it. */
-export const retrySalesbuildrOrder = action('update', async ({ user, tenant, knex }, input: z.input<typeof orderIdSchema>) => {
+export const retrySalesbuildrOrder = action('update', async (context, input: z.input<typeof orderIdSchema>) => {
   const parsed = orderIdSchema.safeParse(input);
   if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid order.');
-  await requireRead(user, 'billing');
-  const integration = await requireActive(knex, tenant);
-  if (!await retryInbound(knex, { tenant, realm: integration.host }, parsed.data.externalId)) {
-    throw new SalesbuildrError('not_found', 'This order is not waiting to be imported.');
-  }
+  const integration = await requireActive(context.knex, context.tenant);
+  const scope: LinkScope = { tenant: context.tenant, realm: integration.host };
+  await authorizeOrder(context, scope, parsed.data.externalId);
+  if (!await retryInbound(context.knex, scope, parsed.data.externalId)) throw notWaiting();
   // A run in progress looks for waiting orders when it ends.
   if (!isRunLive(integration)) await queueFollowUp(integration, 'retry');
   return { queued: true };
 });
 
-export const ignoreSalesbuildrOrder = action('update', async ({ user, tenant, knex }, input: z.input<typeof orderIdSchema>) => {
+export const ignoreSalesbuildrOrder = action('update', async (context, input: z.input<typeof orderIdSchema>) => {
   const parsed = orderIdSchema.safeParse(input);
   if (!parsed.success) throw new SalesbuildrError('invalid_settings', 'Invalid order.');
-  await requireRead(user, 'billing');
-  const integration = await requireActive(knex, tenant);
-  if (!await ignoreInbound(knex, { tenant, realm: integration.host }, parsed.data.externalId)) {
-    throw new SalesbuildrError('not_found', 'This order is not waiting to be imported.');
-  }
+  const integration = await requireActive(context.knex, context.tenant);
+  const scope: LinkScope = { tenant: context.tenant, realm: integration.host };
+  await authorizeOrder(context, scope, parsed.data.externalId);
+  if (!await ignoreInbound(context.knex, scope, parsed.data.externalId)) throw notWaiting();
   return { ignored: true };
 });
 

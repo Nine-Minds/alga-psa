@@ -106,6 +106,8 @@ export interface InboundSnapshot {
   title: string | null;
   snapshot: object;
   hash: string;
+  /** Tries already used up; none when left out. */
+  attempts?: number;
 }
 
 /** Store what was just fetched. An order that was imported meanwhile stays imported. */
@@ -113,7 +115,7 @@ export async function saveInboundSnapshot(conn: Conn, scope: LinkScope, input: I
   const now = new Date();
   const patch = {
     realm: scope.realm, external_number: input.externalNumber ?? null, title: input.title?.slice(0, 500) ?? null,
-    snapshot: JSON.stringify(input.snapshot), snapshot_hash: input.hash, error: null, claimed_at: null, attempts: 0, updated_at: now,
+    snapshot: JSON.stringify(input.snapshot), snapshot_hash: input.hash, error: null, claimed_at: null, attempts: input.attempts ?? 0, updated_at: now,
   };
   await tenantDb(conn, scope.tenant).table(TABLE)
     .insert({ tenant: scope.tenant, kind: input.kind, external_id: input.externalId, source: input.source, status: input.status, created_at: now, ...patch })
@@ -200,11 +202,16 @@ export async function claimInbound<S>(conn: Conn, scope: LinkScope, kind: Salesb
   return row ? toRecord<S>(row) : null;
 }
 
-/** Technical failures get another try on the next run, up to the limit. */
+/**
+ * Technical failures get another try on the next run, up to the limit. An order
+ * without a quote yet is read again first: it may have been cancelled since.
+ */
 export async function requeueFailedInbound(conn: Conn, scope: LinkScope): Promise<void> {
   const failed = () => records(conn, scope).where({ status: 'failed' }).where('attempts', '<', MAX_INBOUND_ATTEMPTS);
+  await failed().where((query: Knex.QueryBuilder) => {
+    query.whereNull('snapshot').orWhere((order) => order.where({ kind: 'quote' }).whereNull('result'));
+  }).update({ status: 'pending_fetch', claimed_at: null, updated_at: new Date() });
   await failed().whereNotNull('snapshot').update({ status: 'pending_apply', claimed_at: null, updated_at: new Date() });
-  await failed().whereNull('snapshot').update({ status: 'pending_fetch', updated_at: new Date() });
 }
 
 /** The admin's "Retry": the record is read from Salesbuildr again first. */
@@ -234,6 +241,19 @@ export async function retryStuckOpportunities(conn: Conn, scope: LinkScope): Pro
   return stuck(conn, scope).update({ status: 'pending_fetch', attempts: 0, claimed_at: null, updated_at: new Date() });
 }
 
+/** `onlyIds`: the orders the reader may see, or null for all of them. */
+function orderRecords(conn: Conn, scope: LinkScope, onlyIds: string[] | null): Knex.QueryBuilder {
+  const query = records(conn, scope, 'quote');
+  return onlyIds ? query.whereIn('external_id', onlyIds) : query;
+}
+
+/** What says whose order each one is: the quote it became, or the company it names. */
+export async function orderOrigins(conn: Conn, scope: LinkScope): Promise<Array<{ externalId: string; quoteId: string | null; companyId: string | null }>> {
+  const rows: Array<Record<string, string | null>> = await records(conn, scope, 'quote')
+    .select('external_id', conn.raw("result->>'quote_id' as quote_id"), conn.raw("snapshot->'company'->>'id' as company_id"));
+  return rows.map((row) => ({ externalId: row.external_id!, quoteId: row.quote_id, companyId: row.company_id }));
+}
+
 export interface SalesbuildrOrderRow {
   externalId: string;
   number: string | null;
@@ -250,10 +270,10 @@ export interface SalesbuildrOrderRow {
 }
 
 export async function listOrders(
-  conn: Conn, scope: LinkScope, options: { attentionOnly: boolean; page: number; pageSize: number },
+  conn: Conn, scope: LinkScope, options: { attentionOnly: boolean; page: number; pageSize: number; onlyIds: string[] | null },
 ): Promise<{ rows: SalesbuildrOrderRow[]; total: number }> {
   const base = () => {
-    const query = records(conn, scope, 'quote');
+    const query = orderRecords(conn, scope, options.onlyIds);
     if (options.attentionOnly) query.whereIn('status', ['attention', 'failed']);
     return query;
   };
@@ -283,10 +303,10 @@ export interface OrderSummary {
   lastImported: { number: string | null; title: string | null; at: string; quoteId: string | null } | null;
 }
 
-export async function orderSummary(conn: Conn, scope: LinkScope): Promise<OrderSummary> {
-  const counts = new Map<string, number>((await records(conn, scope, 'quote').groupBy('status').select('status').count('* as count'))
+export async function orderSummary(conn: Conn, scope: LinkScope, onlyIds: string[] | null): Promise<OrderSummary> {
+  const counts = new Map<string, number>((await orderRecords(conn, scope, onlyIds).groupBy('status').select('status').count('* as count'))
     .map((row: Record<string, any>) => [row.status, Number(row.count)]));
-  const last = await records(conn, scope, 'quote').where({ status: 'imported' }).whereNotNull('processed_at').orderBy('processed_at', 'desc').first();
+  const last = await orderRecords(conn, scope, onlyIds).where({ status: 'imported' }).whereNotNull('processed_at').orderBy('processed_at', 'desc').first();
   const of = (...statuses: SalesbuildrInboundStatus[]) => statuses.reduce((sum, status) => sum + (counts.get(status) ?? 0), 0);
   return {
     waiting: of('pending_fetch', 'pending_apply'),

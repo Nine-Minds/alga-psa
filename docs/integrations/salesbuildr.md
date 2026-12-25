@@ -24,7 +24,9 @@ first real account still has to confirm is under
 - **Client**, **Contact** and **Service: Read** for the matching mapping tabs, and
   **Inventory: Read** to see stock settings and stock problems. A user limited to
   some clients sees and confirms only those clients and their contacts.
-- **Billing: Read** to see the orders. Turning order import on needs more, see
+- **Billing: Read** to see the orders. A user limited to some clients sees and decides
+  only the orders of those clients; an order of a company that is not linked is shown
+  only to users without such a limit. Turning order import on needs more, see
   [Who creates the records](#who-creates-the-records). **Opportunities: Read** to see the opportunities, **Update** to
   turn the two-way sync on or to settle a conflict, and also **Create** when
   opportunities that start in Salesbuildr are created in AlgaPSA.
@@ -67,7 +69,9 @@ number and does not return the current one, so AlgaPSA sends its own.
 ## Orders
 
 Turn on **Import orders from Salesbuildr** in the sync settings. An order is a quote
-that Salesbuildr marks as ordered; an approval alone is not enough. The import adds
+that Salesbuildr marks as ordered; an approval alone is not enough. The quote is read
+right before the import, and again before every retry, so an order that has been
+cancelled, declined or has expired by then is not imported. The import adds
 the quote as accepted, with the client's PO number and approver, and then creates
 what the settings say:
 
@@ -94,9 +98,11 @@ the quote. The list names how many lines that is, and you can invoice them from 
   Salesbuildr stays on sale as it is. With a price, it is kept up to date like any other
   linked product. An excluded product is not sent, but orders still find it.
 - **Amounts** are taken in the currency of the Salesbuildr account. A discount on the
-  whole quote is kept as a discount. When the totals on both sides do not agree, the
-  order is imported and marked for a check.
-- **A setup fee** becomes a one-time line of its own, named in the customer's language.
+  whole quote is kept as a discount. AlgaPSA quotes hold whole percentages only, so a
+  discount such as 12.5% is stored as the amount it takes off. When the totals on both
+  sides do not agree, the order is imported and marked for a check.
+- **A setup fee** becomes a one-time line of its own. Its name, and the text of a ticket
+  opened for the order, are in the customer's language.
 - **Salesbuildr is told the result.** The next sync marks the quote there as imported or
   shows the reason.
 
@@ -164,6 +170,8 @@ for the amounts separately. A sync compares them with the current values:
   Nothing is written to either side for that item. The rest of the opportunity stays
   in step.
 - Two records that are linked for the first time and differ are a conflict too.
+- When Salesbuildr refuses what AlgaPSA sends, the opportunity shows the reason, and
+  changes made in Salesbuildr are still applied.
 
 Conflicts are counted in the sync results. Find them under **Record mapping**, in the
 **Opportunities** tab, with the filter **To review**. **Review** shows both sides, and you
@@ -363,7 +371,7 @@ Assumed, and to be checked with the first real account:
 | An identifier can be replaced on the old record when you choose another | The new link is refused and shown as already linked |
 | `X-RateLimit-Reset` is seconds from now, epoch seconds or epoch milliseconds; all are read | Pacing is off; a 429 is still waited out |
 | `country` takes a two-letter code | Addresses show an odd country |
-| An ordered quote is in the approved list with the status `ordered` | The schedule misses orders until one webhook teaches it the account's name for that status |
+| An ordered quote is in the approved list with the status `ordered` | The schedule misses orders until one webhook teaches it the account's name for that status. An account that leaves ordered quotes at `approved` gets no orders imported |
 | The ID in a webhook can be read through the API | Deliveries are accepted and nothing is read; the schedule finds the record |
 | The configured header arrives unchanged | Every delivery is refused and the card says so |
 | A line's `price` is the unit price after the line discount | The totals do not agree and the order is marked for a check |
