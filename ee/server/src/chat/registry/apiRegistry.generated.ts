@@ -58707,6 +58707,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       },
       {
+        "name": "contact_group_id",
+        "in": "query",
+        "required": false,
+        "description": "Only tickets shared with this contact group. Look up a client's groups through GET /api/v1/clients/{id}/contact-groups.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
         "name": "contact_name",
         "in": "query",
         "required": false,
@@ -59111,6 +59121,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "nullable": true,
           "description": "Primary contact for this ticket. Look up contacts through GET /api/v1/contacts (optionally filter by client_id) before supplying this reference."
         },
+        "contact_group_id": {
+          "type": "string",
+          "format": "uuid",
+          "nullable": true,
+          "description": "A contact group of the ticket's client, shared with in addition to the requester (contact_name_id). Call GET /api/v1/clients/{id}/contact-groups to list the groups of the chosen client. A group of another client is refused with HTTP 400."
+        },
         "location_id": {
           "type": "string",
           "format": "uuid",
@@ -59272,7 +59288,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "contact_name_id": "55555555-5555-5555-5555-555555555555"
           }
         },
-        "notes": "Before calling this endpoint, resolve every referenced identifier by invoking the appropriate lookup APIs: GET /api/v1/boards to choose board_id, GET /api/v1/statuses?type=ticket&board_id=... to choose a status_id that belongs to that board, GET /api/v1/clients to choose client_id, GET /api/v1/contacts?client_id=... for contact_name_id, GET /api/v1/clients/{client_id}/locations for location_id, GET /api/v1/categories/ticket for category/subcategory options, GET /api/v1/users to select the assignee, and GET /api/v1/tags to reuse tag names. CRITICAL: status_id must belong to the same board as board_id — mismatched values will be rejected with a 400 error. Always send UUID fields exactly as documented — do not substitute human-readable names such as \"High\" or \"In Progress,\" and do not introduce extra fields that are not part of this schema."
+        "notes": "Before calling this endpoint, resolve every referenced identifier by invoking the appropriate lookup APIs: GET /api/v1/boards to choose board_id, GET /api/v1/statuses?type=ticket&board_id=... to choose a status_id that belongs to that board, GET /api/v1/clients to choose client_id, GET /api/v1/contacts?client_id=... for contact_name_id, GET /api/v1/clients/{id}/contact-groups for contact_group_id, GET /api/v1/clients/{client_id}/locations for location_id, GET /api/v1/categories/ticket for category/subcategory options, GET /api/v1/users to select the assignee, and GET /api/v1/tags to reuse tag names. CRITICAL: status_id must belong to the same board as board_id — mismatched values will be rejected with a 400 error. Always send UUID fields exactly as documented — do not substitute human-readable names such as \"High\" or \"In Progress,\" and do not introduce extra fields that are not part of this schema."
       },
       {
         "name": "Create an alert ticket without notifying the client",
@@ -59750,6 +59766,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid"
+        },
+        "contact_group_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "A contact group of the ticket's client, shared with in addition to the requester. Call GET /api/v1/clients/{id}/contact-groups to list them. A group of another client is refused with HTTP 400. Null removes it. Changing client_id removes the previous group unless this names one of the new client."
         },
         "status_id": {
           "type": "string",

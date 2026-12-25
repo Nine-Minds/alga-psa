@@ -58,6 +58,14 @@ describe('contact groups OpenAPI', () => {
     }
   });
 
+  // ee/docs/api-registry replaces the generated ticket parameters and bodies, so a field missing there is dropped silently.
+  it.each([['ce', ceRegistry], ['ee', eeRegistry]] as const)('offers the ticket field to the assistant in %s', (_edition, registry) => {
+    const entry = (method: string, route: string) => (registry as any[]).find((item) => item.method === method && item.path === route);
+    expect(entry('get', '/api/v1/tickets').parameters.map((item: any) => item.name)).toContain('contact_group_id');
+    expect(entry('post', '/api/v1/tickets').requestBodySchema.properties).toHaveProperty('contact_group_id');
+    expect(entry('put', '/api/v1/tickets/{id}').requestBodySchema.properties).toHaveProperty('contact_group_id');
+  });
+
   it('is allowed for every product that has contacts', () => {
     for (const product of ['psa', 'algadesk'] as const) {
       for (const route of [GROUPS, OF_CONTACT]) {
