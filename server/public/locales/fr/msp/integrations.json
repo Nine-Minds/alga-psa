@@ -255,40 +255,40 @@
             "deleteTitle": "Supprimer le mappage de remise"
           },
           "taxCodes": {
-            "description": "Associez les régions fiscales Alga aux types de taxes Xero. Le type de taxes apparaît dans la colonne « TaxType » de l’export CSV. Vous trouverez les types de taxes dans Xero sous Paramètres → Taux de taxes.",
+            "description": "Associez les régions fiscales Alga aux types de taxe Xero. Le type de taxe apparaît dans la colonne « TaxType » de l’export CSV. Vous trouverez les types de taxe dans Xero sous Paramètres → Taux de taxe.",
             "addButton": "Ajouter un mappage de code fiscal",
-            "externalColumn": "Type de taxes Xero",
-            "addTitle": "Ajouter un mappage de type de taxes Xero",
-            "editTitle": "Modifier le mappage de type de taxes Xero",
-            "helpText": "Saisissez le code du type de taxes Xero (par exemple, OUTPUT2, ZERORATEDINPUT, TAX001). Vous trouverez ces codes sous Paramètres → Taux de taxes dans Xero.",
+            "externalColumn": "Type de taxe Xero",
+            "addTitle": "Ajouter un mappage de type de taxe Xero",
+            "editTitle": "Modifier le mappage de type de taxe Xero",
+            "helpText": "Saisissez le code du type de taxe Xero (par exemple, OUTPUT2, ZERORATEDINPUT, TAX001). Vous trouverez ces codes sous Paramètres → Taux de taxe dans Xero.",
             "deleteTitle": "Supprimer le mappage de code fiscal"
           }
         },
         "qbo": {
           "itemsServices": {
-            "description": "Associez les services Alga aux articles QuickBooks. Les articles sont chargés en direct depuis la société QuickBooks connectée.",
+            "description": "Associez les services Alga aux articles QuickBooks. Les articles sont chargés en direct depuis l’entreprise QuickBooks connectée.",
             "addButton": "Ajouter un mappage d’article",
             "externalColumn": "Article QuickBooks",
-            "addTitle": "Ajouter un mappage d’article QuickBooks en direct",
-            "editTitle": "Modifier le mappage d’article QuickBooks en direct",
+            "addTitle": "Ajouter un mappage d’article QuickBooks live",
+            "editTitle": "Modifier le mappage d’article QuickBooks live",
             "helpText": "Choisissez l’article QuickBooks à utiliser lors de l’exportation de ce service.",
             "deleteTitle": "Supprimer le mappage d’article"
           },
           "taxCodes": {
-            "description": "Associez les régions fiscales Alga aux codes fiscaux de la société QuickBooks connectée.",
+            "description": "Associez les régions fiscales Alga aux codes fiscaux de l’entreprise QuickBooks connectée.",
             "addButton": "Ajouter un mappage de code fiscal",
             "externalColumn": "Code fiscal QuickBooks",
-            "addTitle": "Ajouter un mappage de taxes QuickBooks en direct",
-            "editTitle": "Modifier le mappage de taxes QuickBooks en direct",
+            "addTitle": "Ajouter un mappage de taxes QuickBooks live",
+            "editTitle": "Modifier le mappage de taxes QuickBooks live",
             "helpText": "Sélectionnez le code fiscal QuickBooks à exporter pour cette région fiscale Alga.",
             "deleteTitle": "Supprimer le mappage de code fiscal"
           },
           "paymentTerms": {
-            "description": "Associez les conditions de paiement Alga à celles de la société QuickBooks connectée.",
+            "description": "Associez les conditions de paiement Alga à celles de l’entreprise QuickBooks connectée.",
             "addButton": "Ajouter un mappage de conditions de paiement",
             "externalColumn": "Conditions de paiement QuickBooks",
-            "addTitle": "Ajouter un mappage de conditions de paiement QuickBooks en direct",
-            "editTitle": "Modifier le mappage de conditions de paiement QuickBooks en direct",
+            "addTitle": "Ajouter un mappage de conditions de paiement QuickBooks live",
+            "editTitle": "Modifier le mappage de conditions de paiement QuickBooks live",
             "helpText": "Sélectionnez les conditions de paiement QuickBooks correspondant à ces conditions de paiement Alga.",
             "deleteTitle": "Supprimer le mappage de conditions de paiement"
           },
@@ -296,8 +296,8 @@
             "description": "Choisissez l’article QuickBooks auquel imputer les remises automatiques sur les contrats. Les lignes de remise ne sont associées à aucun service Alga et nécessitent donc leur propre article.",
             "addButton": "Ajouter un mappage de remise",
             "externalColumn": "Article QuickBooks",
-            "addTitle": "Ajouter un mappage de remise QuickBooks en direct",
-            "editTitle": "Modifier le mappage de remise QuickBooks en direct",
+            "addTitle": "Ajouter un mappage de remise QuickBooks live",
+            "editTitle": "Modifier le mappage de remise QuickBooks live",
             "helpText": "Sélectionnez l’article QuickBooks sous lequel exporter les lignes de remise.",
             "deleteTitle": "Supprimer le mappage de remise"
           }
@@ -307,30 +307,30 @@
             "description": "Associez chaque service Alga à une cible Xero. « Article Xero » transmet le code d’article (ItemCode) de votre catalogue Produits et services. « Compte de produits Xero » s’adresse aux organisations qui facturent sans articles : les lignes sont transmises avec le code de compte (AccountCode) uniquement. Les codes d’article et les codes de compte sont des concepts distincts dans Xero : une valeur comme 200 peut exister dans les deux catalogues. Choisissez donc explicitement le type de cible. Les catégories de suivi peuvent être référencées dans les métadonnées JSON sous `tracking`.",
             "addButton": "Ajouter un mappage de service",
             "externalColumn": "Cible Xero",
-            "addTitle": "Ajouter un mappage de service Xero en direct",
-            "editTitle": "Modifier le mappage de service Xero en direct",
+            "addTitle": "Ajouter un mappage de service Xero live",
+            "editTitle": "Modifier le mappage de service Xero live",
             "externalField": "Article ou compte Xero",
             "helpText": "Le code d’article et le code de compte sont des concepts distincts dans Xero : un article provient de Produits et services, tandis qu’un compte de produits provient du plan comptable. Choisissez d’abord le type de cible, puis sélectionnez l’enregistrement. Les métadonnées JSON facultatives peuvent inclure {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} ; les mappages d’articles peuvent aussi définir {\"accountCode\":\"200\"}.",
             "deleteTitle": "Supprimer le mappage de service",
-            "invalidNotice": "Ce mappage ne correspond plus à un enregistrement utilisable dans l’organisation Xero connectée. Sélectionnez un article Xero valide ou remplacez-le explicitement par un compte de produits Xero : la conversion ne sera pas automatique."
+            "invalidNotice": "Ce mappage ne correspond plus à un enregistrement utilisable dans l’organisation Xero connectée. Sélectionnez un article Xero valide ou basculez explicitement le mappage vers un compte de produits Xero : la conversion ne sera pas automatique."
           },
           "discounts": {
             "description": "Choisissez où imputer les remises automatiques sur les contrats dans Xero. Les lignes de remise ne sont associées à aucun service Alga et nécessitent donc leur propre article ou compte de produits Xero.",
             "addButton": "Ajouter un mappage de remise",
             "externalColumn": "Cible Xero",
-            "addTitle": "Ajouter un mappage de remise Xero en direct",
-            "editTitle": "Modifier le mappage de remise Xero en direct",
+            "addTitle": "Ajouter un mappage de remise Xero live",
+            "editTitle": "Modifier le mappage de remise Xero live",
             "helpText": "Sélectionnez l’article ou le compte de produits Xero sous lequel exporter les lignes de remise.",
             "deleteTitle": "Supprimer le mappage de remise",
             "invalidNotice": "Ce mappage ne correspond plus à un enregistrement utilisable dans l’organisation Xero connectée. Sélectionnez un article ou un compte de produits Xero valide."
           },
           "taxCodes": {
-            "description": "Associez les régions fiscales Alga aux types de taxes de l’organisation Xero connectée par défaut.",
+            "description": "Associez les régions fiscales Alga aux types de taxe de l’organisation Xero par défaut connectée.",
             "addButton": "Ajouter un mappage de code fiscal",
-            "externalColumn": "Type de taxes Xero",
-            "addTitle": "Ajouter un mappage de taxes Xero en direct",
-            "editTitle": "Modifier le mappage de taxes Xero en direct",
-            "helpText": "Sélectionnez le type de taxes Xero à exporter pour cette région fiscale Alga.",
+            "externalColumn": "Type de taxe Xero",
+            "addTitle": "Ajouter un mappage de taxes Xero live",
+            "editTitle": "Modifier le mappage de taxes Xero live",
+            "helpText": "Sélectionnez le type de taxe Xero à exporter pour cette région fiscale Alga.",
             "deleteTitle": "Supprimer le mappage de code fiscal"
           },
           "target": {
