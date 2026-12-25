@@ -110,11 +110,13 @@ describe('PhaseTaskImportDialog with a background import', () => {
   const startedOptions = () => client.start.mock.calls[0][0].options;
 
   it('recognizes the column names of a German file', async () => {
-    await preview(windows1252('Phase;Aufgabe;Beschreibung;Geplante Stunden\nPlanning;Entwurf prüfen;Erster Schritt;1,5\n'));
+    await preview(windows1252('Phase;Aufgabe;Beschreibung;Aufgabentyp;Geplante Stunden\nPlanning;Entwurf prüfen;Erster Schritt;Fehler;1,5\n'));
     await click('preview-import-btn');
     const [header, row] = await uploaded();
     expect(header).toContain('"task_name"');
     for (const value of ['Entwurf prüfen', 'Erster Schritt', 'Planning', '1.5']) expect(row).toContain(`"${value}"`);
+    // A type is stored by its key, so a German name of one is not taken over without the user's choice.
+    expect(row).not.toContain('Fehler');
   });
 
   it('sends the resolved rows with the names to create, and shows the progress at once', async () => {

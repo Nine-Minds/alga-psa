@@ -8,6 +8,7 @@ file without a known column name was refused, and a column nobody recognized cou
 - **Columns without a field** are kept as extra fields, as before. The step says so.
 - **German column names** such as Firma, Vorname, Straße, Seriennummer or Verkaufspreis are matched automatically, here and in the
   import windows for clients, contacts, tickets and project tasks. English names are matched first.
+- **Countries in the clients window** can be written in German or as a code: Deutschland, Österreich, CH. Only English names worked before.
 - **Amounts.** The step shows how the first prices and costs will be read, for example `12,50 → €12.50`, and names the ones that
   will be left out and why. 12.50 never becomes 0.125 or 1,250.00.
 - **How the file was read** (text encoding, separator, decimal mark) is shown, but cannot be changed.
@@ -20,16 +21,21 @@ Snipe-IT work as before.
 
 - The encoding, separator and decimal mark cannot be corrected in Settings.
 - German *values* are not translated: "Ja" and "Nein" in a yes/no column are not understood, so a column "Aktiv" is not matched.
-- The contacts window has one field for the whole name. With separate columns Vorname and Nachname nothing is chosen for it. Such
-  files fit the import in Settings, which has both fields.
+  Countries in the clients window are the exception. A column "Aufgabentyp" is not matched either, because tasks store the English key
+  of a type. It can be chosen by hand.
+- A country the clients window does not know, such as "Bayern" in a column "Land", refuses that row. "Land" is now matched
+  automatically, so this can happen without the user choosing the field. Only the result list shows it, not the preview.
 - A purchase or warranty date that is not a plain day, such as "unbekannt" or a date with a time of day, is left out with a note.
   Unlike for amounts, the step does not show this in advance.
 - The new automated browser tests are written but **were not run**. See the end.
 
-**What needs a decision.** The record types **Locations** and **Ticket comments** in Settings cannot be imported from a single
-spreadsheet, and never could: each row must link to a client or ticket by its ID inside the same package, and one spreadsheet holds
-only one type of record. The step now warns about it. Either remove the two from the list, or look the client or ticket up by its
-name or number.
+**What needs a decision**
+
+1. **Vorname and Nachname in the contacts window.** That window has one field for the whole name, so a file with the two columns finds
+   nothing for it. Such files work in Settings, which has both fields. Is that enough, or should the contacts window join the two?
+2. **Locations and Ticket comments** in Settings cannot be imported from a single spreadsheet, and never could: each row must link to a
+   client or ticket by its ID inside the same package, and one spreadsheet holds only one type of record. The step now warns about it.
+   Either remove the two from the list, or look the client or ticket up by its name or number.
 
 ## What changed
 
@@ -38,6 +44,9 @@ name or number.
   use it, so they cannot disagree. The constants moved there from `engine.ts`.
 - **German names.** `@alga-psa/core/germanColumnNames` holds one list of meanings. Each import says which field holds a meaning. A
   German name fills only a field that no English name took, and a field goes to one column. "Name" next to "Vorname" is the last name.
+- **Countries.** The clients importer looks a `country` cell up by the English name, then the ISO code, then the German name, which comes
+  from `Intl.DisplayNames` plus a few common forms such as USA and Großbritannien. Without this, matching "Land" automatically would
+  have refused every row of a German file.
 - **`POST /api/migrations/jobs/inspect`** (permission `import_export:manage`) returns columns, five sample rows, the proposed mapping, the
   format and the tenant's currency. It stops reading at 64 MB and deletes its temporary file.
 - **Storage.** `migration_jobs.column_mapping` is a new nullable `jsonb` column. `POST /api/migrations/jobs` accepts `columnMapping` for
@@ -65,6 +74,8 @@ Worth knowing for a review:
   thread: a file without known names converts by the chosen mapping and is refused without one, and a file whose names are all known gives
   the same records and notes with the proposed mapping as with none.
   Type checks, translation checks and the migration lint.
+- The clients importer on a real PostgreSQL database: rows with Deutschland, Österreich and CH are saved with the right country, and an
+  unknown one is still refused.
 - All Community migrations ran on an empty PostgreSQL database and created the column. The migration also ran forward and back on a
   distributed Citus table.
 - In a running Community app, one load in a headless browser: a Windows-1252 file with semicolons was read, its columns were shown with

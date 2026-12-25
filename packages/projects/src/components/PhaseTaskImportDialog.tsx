@@ -131,6 +131,7 @@ function computeUnmatchedStatusState(
   };
 }
 
+// Without "Aufgabentyp": the importer stores that cell as the key of a type, and "Fehler" is no key.
 const GERMAN_COLUMNS = {
   subject: 'task_name',
   description: 'task_description',
@@ -140,7 +141,6 @@ const GERMAN_COLUMNS = {
   start_at: 'start_date',
   phase: 'phase_name',
   task: 'task_name',
-  task_kind: 'task_type',
   service: 'service',
   estimated_hours: 'estimated_hours',
   actual_hours: 'actual_hours',

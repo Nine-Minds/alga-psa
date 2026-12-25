@@ -41,7 +41,6 @@ const NAMES = {
   start_at: ['Startdatum', 'Beginn', 'Anfangsdatum'],
   phase: ['Phasenname', 'Projektphase'],
   task: ['Aufgabe', 'Aufgabenname', 'Aufgabentitel'],
-  task_kind: ['Aufgabentyp', 'Aufgabenart'],
   service: ['Leistung', 'Dienstleistung'],
   estimated_hours: ['Geschätzte Stunden', 'Geplante Stunden', 'Sollstunden', 'Soll-Stunden'],
   actual_hours: ['Tatsächliche Stunden', 'Geleistete Stunden', 'Iststunden', 'Ist-Stunden'],
