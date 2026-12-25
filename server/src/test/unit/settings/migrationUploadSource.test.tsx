@@ -62,6 +62,17 @@ function storingFiles(): void {
   });
 }
 
+/** Answers the request that reads the columns, and passes every other one on. */
+const readingColumns = (jobs: any) => vi.fn(async (url: string, request: any) => url === '/api/migrations/jobs/inspect'
+  ? { ok: true, json: async () => ({ headers: ['Name', 'Email'], sampleRows: [], mapping: { Name: 'full_name', Email: 'email' } }) }
+  : jobs(url, request));
+/** A spreadsheet goes through the step that matches its columns. */
+const uploadContacts = async () => {
+  fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload', exact: true }));
+};
+
 beforeEach(() => {
   uploads.upload.mockReset();
   uploads.limit.mockClear();
@@ -127,11 +138,11 @@ it('shows per-file and overall progress while it uploads', async () => {
     await new Promise<void>((resolve) => { release = resolve; });
     return { file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size };
   });
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'uploaded' }) }));
+  vi.stubGlobal('fetch', readingColumns(vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'uploaded' }) })));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['contents-of-some-length'], 'contacts.csv', { type: 'text/csv' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await uploadContacts();
 
   const progress = await screen.findByTestId('amp-upload-progress');
   expect(progress).toHaveTextContent('contacts.csv');
@@ -151,7 +162,7 @@ it('refuses a file over the storage limit before uploading anything', async () =
   await waitFor(() => expect(screen.getByText(/up to 0 MB per file/)).toBeInTheDocument());
   const file = new File(['x'.repeat(2048)], 'contacts.csv', { type: 'text/csv' });
   chooseFiles([file]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
   expect(await screen.findByText(/must be 0 MB or smaller/)).toBeInTheDocument();
   expect(uploads.upload).not.toHaveBeenCalled();
@@ -163,7 +174,7 @@ it('says that a CSV without any bytes is empty, and names it when there are seve
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   const empty = 'This file is empty or has no rows below its header row.';
   chooseFiles([new File([], 'clients.csv', { type: 'text/csv' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect((await screen.findByRole('alert')).textContent).toBe(empty);
 
   selectSource('connectwise-psa-csv');
@@ -271,11 +282,11 @@ it('shows a localized refusal from the job endpoint without opening a job', asyn
 it('explains an interrupted session in the operator language', async () => {
   const { UploadSessionClientError } = await import('@alga-psa/documents/lib/uploadSessionClient');
   uploads.upload.mockRejectedValue(new UploadSessionClientError('network', 'connection reset'));
-  vi.stubGlobal('fetch', vi.fn());
+  vi.stubGlobal('fetch', readingColumns(vi.fn()));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['x'], 'contacts.csv', { type: 'text/csv' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await uploadContacts();
 
   expect(await screen.findByText(/interrupted before it finished/)).toBeInTheDocument();
   expect(screen.queryByText(/connection reset/)).toBeNull();
@@ -307,16 +318,16 @@ it('creates an amp job for a prebuilt package, not a spreadsheet one', async () 
 it('keeps the entity selector for a generic spreadsheet and sends the chosen type', async () => {
   storingFiles();
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-sheet', state: 'uploaded' }) });
-  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('fetch', readingColumns(fetch));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['Name,Email'], 'people.csv', { type: 'text/csv' })]);
-  fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await uploadContacts();
 
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
+    columnMapping: { Name: 'full_name', Email: 'email' },
   });
 });
 

@@ -24,6 +24,42 @@ export interface CsvFileFormatControlsProps {
 const ENCODING_NAMES: Record<CsvEncoding, string> = {
   'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252 (ANSI)', 'utf-16le': 'UTF-16 LE', 'utf-16be': 'UTF-16 BE',
 };
+
+function useDelimiterNames(): Record<CsvDelimiter, string> {
+  const { t } = useTranslation('common');
+  return {
+    ',': t('csvFile.format.comma', { defaultValue: 'Comma (,)' }),
+    ';': t('csvFile.format.semicolon', { defaultValue: 'Semicolon (;)' }),
+    '\t': t('csvFile.format.tab', { defaultValue: 'Tab' }),
+    '|': t('csvFile.format.pipe', { defaultValue: 'Vertical bar (|)' }),
+  };
+}
+
+export interface CsvFileFormatSummaryProps {
+  id: string;
+  format: CsvFormat;
+  /** For imports with number columns. */
+  showDecimalMark?: boolean;
+}
+
+/** How a CSV file was read, for an import where that cannot be changed. */
+export function CsvFileFormatSummary({ id, format, showDecimalMark = false }: CsvFileFormatSummaryProps): React.JSX.Element {
+  const { t } = useTranslation('common');
+  const delimiters = useDelimiterNames();
+  const parts = [
+    [t('csvFile.format.encoding', { defaultValue: 'Text encoding' }), ENCODING_NAMES[format.encoding]],
+    [t('csvFile.format.delimiter', { defaultValue: 'Column separator' }), delimiters[format.delimiter]],
+    ...(showDecimalMark ? [[t('csvFile.format.decimalMark', { defaultValue: 'Decimal mark' }), format.decimalMark === 'comma'
+      ? t('csvFile.format.decimalComma', { defaultValue: 'Comma (12,50)' })
+      : t('csvFile.format.decimalPoint', { defaultValue: 'Point (12.50)' })]] : []),
+  ];
+  return (
+    <p id={id} className="text-xs text-[rgb(var(--color-text-500))]">
+      {parts.map(([name, value]) => `${name}: ${value}`).join(' · ')}
+    </p>
+  );
+}
+
 const NO_ROWS: ReadonlyArray<readonly string[]> = [];
 const MAX_SAMPLE_LENGTH = 160;
 const NOT_ASCII = /[^\x00-\x7f]/;
@@ -38,12 +74,7 @@ export function CsvFileFormatControls({
   // After a failed change the lists still show the format in use. Picking that one again is no change of value, so the
   // message goes as soon as a list is opened.
   const forgetFailure = (open: boolean) => { if (open) setFailure(null); };
-  const delimiters: Record<CsvDelimiter, string> = {
-    ',': t('csvFile.format.comma', { defaultValue: 'Comma (,)' }),
-    ';': t('csvFile.format.semicolon', { defaultValue: 'Semicolon (;)' }),
-    '\t': t('csvFile.format.tab', { defaultValue: 'Tab' }),
-    '|': t('csvFile.format.pipe', { defaultValue: 'Vertical bar (|)' }),
-  };
+  const delimiters = useDelimiterNames();
   const option = (value: string, name: string, isDetected: boolean) => ({
     value,
     label: isDetected ? t('csvFile.format.detected', { defaultValue: '{{name}} – detected', name }) : name,

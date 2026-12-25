@@ -37,6 +37,8 @@ import {
   type MigrationSourceConnectionSummary,
   type MigrationSourceType,
 } from '@/lib/migrations/types';
+import { isSpreadsheetEntityType, MAX_SPREADSHEET_INSPECT_BYTES, type SpreadsheetEntityType } from '@/lib/migrations/spreadsheetInspection';
+import { isSpreadsheetMappingComplete, MigrationSpreadsheetMappingStep, type SpreadsheetColumns } from './MigrationSpreadsheetMappingStep';
 import MigrationConnectForm, { connectionDefaults, type ConnectionValues } from './MigrationConnectForm';
 import MigrationConnectionsCard from './MigrationConnectionsCard';
 import {
@@ -291,13 +293,18 @@ interface FileProgress {
  */
 const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialogProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
+  const { t: tCommon } = useTranslation('common');
   const [source, setSource] = useState<MigrationSourceType>('generic');
   const [sourceAccount, setSourceAccount] = useState('default');
   const [snipeItMode, setSnipeItMode] = useState<'api' | 'files'>('api');
   const [snipeItBaseUrl, setSnipeItBaseUrl] = useState('');
   const [snipeItApiToken, setSnipeItApiToken] = useState('');
   const [selected, setSelected] = useState<File[]>([]);
-  const [entityType, setEntityType] = useState<AmpEntityType>('assets');
+  const [entityType, setEntityType] = useState<SpreadsheetEntityType>('assets');
+  /** The columns of the chosen spreadsheet and where each goes. Kept while the user steps back to look at the form. */
+  const [columns, setColumns] = useState<{ read: SpreadsheetColumns; mapping: Record<string, string> } | null>(null);
+  const [isMapping, setIsMapping] = useState(false);
+  const [isReadingColumns, setIsReadingColumns] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
   const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
@@ -369,16 +376,23 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     total: progress.reduce((sum, item) => sum + item.total, 0),
   }), [progress]);
 
+  /** Another file or record type has other columns or fields. */
+  const forgetColumns = useCallback(() => {
+    setColumns(null);
+    setIsMapping(false);
+  }, []);
+
   const resetUploadState = useCallback(() => {
     setSelected([]);
+    forgetColumns();
     setExcludeRecordTypes([]);
     setProgress([]);
     setUploadError(null);
     setSnipeItApiToken('');
-  }, []);
+  }, [forgetColumns]);
 
   const resetAndClose = useCallback(() => {
-    if (isUploading) {
+    if (isUploading || isReadingColumns) {
       // The same button cancels: an upload in flight is aborted, not abandoned.
       abort.current?.abort();
       return;
@@ -388,7 +402,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     setSnipeItMode('api');
     setSource('generic');
     onClose();
-  }, [isUploading, onClose, resetUploadState]);
+  }, [isReadingColumns, isUploading, onClose, resetUploadState]);
 
   const handleSnipeItApiConnect = useCallback(async () => {
     const trimmedUrl = snipeItBaseUrl.trim();
@@ -444,21 +458,62 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     }
   }, [onCreated, resetUploadState, snipeItApiToken, snipeItBaseUrl, sourceAccount]);
 
-  const handleUpload = useCallback(async () => {
-    if (selected.length === 0) return;
+  /** Says what is wrong with the selection before anything leaves the browser. */
+  const selectionIsUsable = useCallback((): boolean => {
+    if (selected.length === 0) return false;
     // Storage takes no file without bytes, so the converter never gets to say this one is empty.
     const empty = selected.find((file) => file.size === 0 && file.name.toLowerCase().endsWith('.csv'));
     if (empty) {
       setUploadError({ ...migrationUploadErrorCopy('AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
+      return false;
+    }
+    if (maxFileSize !== null && selected.some((file) => file.size > maxFileSize)) {
+      setUploadError({ ...migrationUploadErrorCopy('AMP_LIMIT_EXCEEDED'), values: { megabytes: megabytes(maxFileSize) } });
+      return false;
+    }
+    return true;
+  }, [maxFileSize, selected]);
+
+  /** Reads the columns of the chosen spreadsheet on the server and shows where they will go. */
+  const handleReadColumns = useCallback(async () => {
+    if (!selectionIsUsable()) return;
+    if (columns) {
+      setIsMapping(true);
       return;
     }
-    if (maxFileSize !== null) {
-      const tooLarge = selected.find((file) => file.size > maxFileSize);
-      if (tooLarge) {
-        setUploadError({ ...migrationUploadErrorCopy('AMP_LIMIT_EXCEEDED'), values: { megabytes: megabytes(maxFileSize) } });
+    const controller = new AbortController();
+    abort.current = controller;
+    setIsReadingColumns(true);
+    setUploadError(null);
+    try {
+      const response = await fetch('/api/migrations/jobs/inspect', {
+        method: 'POST',
+        headers: { 'x-amp-file-name': encodeURIComponent(selected[0].name), 'x-amp-entity-type': entityType },
+        signal: controller.signal,
+        body: selected[0],
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const { error, row, found, expected } = result;
+        setUploadError({
+          ...migrationUploadErrorCopy(typeof error === 'string' ? error : 'AMP_SPREADSHEET_INVALID'),
+          values: { row, found, expected, megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
+        });
         return;
       }
+      setColumns({ read: result, mapping: result.mapping });
+      setIsMapping(true);
+    } catch {
+      // Cancelling is the user's own doing and needs no message.
+      if (!controller.signal.aborted) setUploadError(migrationUploadErrorCopy('AMP_SPREADSHEET_INVALID'));
+    } finally {
+      abort.current = null;
+      setIsReadingColumns(false);
     }
+  }, [columns, entityType, selected, selectionIsUsable]);
+
+  const handleUpload = useCallback(async () => {
+    if (!selectionIsUsable()) return;
     const controller = new AbortController();
     abort.current = controller;
     setIsUploading(true);
@@ -489,7 +544,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           fileIds: uploaded.map((file) => file.file_id),
           ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           sourceType,
-          ...(sourceType === 'generic' ? { entityType }
+          ...(sourceType === 'generic' ? { entityType, ...(columns ? { columnMapping: columns.mapping } : {}) }
             : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
         }),
       });
@@ -523,7 +578,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       abort.current = null;
       setIsUploading(false);
     }
-  }, [entityType, excludeRecordTypes, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
+  }, [columns, entityType, excludeRecordTypes, limitMegabytes, onCreated, resetUploadState, selected, selectionIsUsable, source, sourceAccount]);
 
   /**
    * Save the connection (or name one already saved) and let the job do the
@@ -574,6 +629,43 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const sourceUpload = SOURCE_UPLOAD[source];
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
+  // A file too large to read while the user waits goes straight to the import, which matches the column names it knows.
+  const tooLargeToMap = spreadsheetSelected && selected[0].size > MAX_SPREADSHEET_INSPECT_BYTES;
+  const columnsComeFirst = spreadsheetSelected && !tooLargeToMap && !isMapping;
+  const formDisabled = isUploading || isReadingColumns;
+
+  const uploadProgress = progress.length > 0 && (
+    <div className="space-y-2" data-testid="amp-upload-progress">
+      <p className="text-xs font-medium text-foreground">
+        {t('importExport.migration.upload.progressOverall', {
+          defaultValue: 'Uploaded {{uploaded}} of {{total}} MB',
+          uploaded: megabytes(totals.committed),
+          total: megabytes(totals.total),
+        })}
+      </p>
+      <ul className="space-y-1 text-xs text-muted-foreground">
+        {progress.map((item) => (
+          <li key={item.name} className="flex items-center justify-between gap-2">
+            <span className="truncate">{item.name}</span>
+            <span className="shrink-0 font-mono">
+              {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
+  /** One error line for both halves of the dialog, and for the step after them. */
+  const errorLine = uploadError && (
+    <Alert variant="destructive" className="mt-4">
+      <AlertDescription>
+        {uploadError.file ? `${uploadError.file}: ` : ''}
+        {migrationDisplayErrorMessage(uploadError, t)}
+      </AlertDescription>
+    </Alert>
+  );
+
   /**
    * The upload form is the fallback and the only way in for a
    * source with no puller (FR, goal 10), and Snipe-IT's own files mode.
@@ -605,9 +697,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               key={`${source}-${snipeItMode}`}
               multiple={source !== 'generic'}
               accept={sourceUpload?.accept ?? (source === 'snipeit' ? '.json' : '.amp,.csv,.xlsx')}
-              disabled={isUploading}
+              disabled={formDisabled}
               onChange={(event) => {
                 setSelected(Array.from(event.target.files ?? []));
+                forgetColumns();
                 setProgress([]);
                 setUploadError(null);
               }}
@@ -621,40 +714,27 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           {spreadsheetSelected && (
             <div className="space-y-2">
               <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
-              <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => setEntityType(value as AmpEntityType)} disabled={isUploading} options={[
+              <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => { if (isSpreadsheetEntityType(value)) { setEntityType(value); forgetColumns(); } }} disabled={formDisabled} options={[
                 { value: 'assets', label: t('importExport.migration.spreadsheet.entities.assets', { defaultValue: 'Assets (legacy asset import)' }) }, { value: 'organizations', label: t('importExport.migration.spreadsheet.entities.organizations', { defaultValue: 'Organizations' }) }, { value: 'locations', label: t('importExport.migration.spreadsheet.entities.locations', { defaultValue: 'Locations' }) }, { value: 'contacts', label: t('importExport.migration.spreadsheet.entities.contacts', { defaultValue: 'Contacts' }) }, { value: 'tickets', label: t('importExport.migration.spreadsheet.entities.tickets', { defaultValue: 'Tickets' }) }, { value: 'ticket_comments', label: t('importExport.migration.spreadsheet.entities.ticketComments', { defaultValue: 'Ticket comments' }) },
                 { value: 'products', label: t('importExport.migration.spreadsheet.entities.products', { defaultValue: 'Products (catalog / price list)' }) },
                 { value: 'vendor_products', label: t('importExport.migration.spreadsheet.entities.vendorProducts', { defaultValue: 'Vendor price list (distributor costs)' }) },
               ]} />
-              <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.headersHint', { defaultValue: 'Canonical headers are recognized automatically. Other columns can be mapped to custom asset-type fields during Configure. Contacts accept common spellings such as Name, First Name, Last Name, Email, Phone, Title, and Client; legacy asset names such as Asset Name, Asset Type, and Serial Number are preserved through the AMP flow.' })}</p>
+              <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.headersHint', { defaultValue: 'Common English and German column names are recognized automatically. In the next step you check which field each column goes to. Columns without a field are kept as extra fields; for assets you can match them to custom asset type fields during Configure.' })}</p>
               {(entityType === 'products' || entityType === 'vendor_products') && (
                 <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.productsHint', { defaultValue: 'Prices and costs are read as decimal amounts (for example 1,299.50) using the currency column when present, otherwise the tenant currency. Negative, non-numeric or over-precise amounts are dropped and reported; the row is still imported. Products match existing products by SKU; vendor price-list rows reference a product by SKU and create or match the vendor by name.' })}</p>
+              )}
+              {tooLargeToMap && (
+                <Alert id="amp-spreadsheet-too-large-to-map" variant="info"><AlertDescription>
+                  {t('importExport.migration.spreadsheet.mapping.tooLarge', {
+                    defaultValue: 'The columns of files over {{megabytes}} MB cannot be checked here. Columns with known names are matched automatically; the others are kept as extra fields.',
+                    megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES),
+                  })}
+                </AlertDescription></Alert>
               )}
             </div>
           )}
 
-          {progress.length > 0 && (
-            <div className="space-y-2" data-testid="amp-upload-progress">
-              <p className="text-xs font-medium text-foreground">
-                {t('importExport.migration.upload.progressOverall', {
-                  defaultValue: 'Uploaded {{uploaded}} of {{total}} MB',
-                  uploaded: megabytes(totals.committed),
-                  total: megabytes(totals.total),
-                })}
-              </p>
-              <ul className="space-y-1 text-xs text-muted-foreground">
-                {progress.map((item) => (
-                  <li key={item.name} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{item.name}</span>
-                    <span className="shrink-0 font-mono">
-                      {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
+          {!isMapping && uploadProgress}
     </>
   );
 
@@ -663,11 +743,27 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       // A source Alga can connect to opens a dialog that is not about
       // uploading at all, so it is not titled as though it were.
       ? t('importExport.migration.pull.dialogTitle', { defaultValue: 'Start a migration' })
-      : t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
+      : isMapping
+        ? t('importExport.migration.spreadsheet.mapping.title', { defaultValue: 'Match columns to fields' })
+        : t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
       <DialogContent>
-        <div className="space-y-4">
+        {isMapping && columns && (
+          <div className="space-y-4">
+            <p className="text-sm font-medium break-words">{selected[0]?.name}</p>
+            <MigrationSpreadsheetMappingStep
+              entityType={entityType}
+              columns={columns.read}
+              mapping={columns.mapping}
+              onMappingChange={(mapping) => { setColumns({ ...columns, mapping }); setUploadError(null); }}
+              disabled={isUploading}
+            />
+            {uploadProgress}
+          </div>
+        )}
+        {/* Hidden, not removed: a file input that is made again no longer names the chosen file. */}
+        <div className={isMapping ? 'hidden' : 'space-y-4'}>
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
-          <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
+          <CustomSelect id="amp-import-source" value={source} disabled={formDisabled} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
             value: entry.sourceType,
             label: migrationSourceTypeLabel(entry.sourceType, t),
           }))} />
@@ -835,24 +931,32 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           )}
           {!pullSource && !(source === 'snipeit' && snipeItMode === 'api') && uploadBody}
 
-          {/* One error line for both halves of the dialog. */}
-          {uploadError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {uploadError.file ? `${uploadError.file}: ` : ''}
-                {migrationDisplayErrorMessage(uploadError, t)}
-              </AlertDescription>
-            </Alert>
-          )}
         </div>
+        {errorLine}
       </DialogContent>
       <DialogFooter>
         <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
-          {isUploading
+          {isUploading || isReadingColumns
             ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
             : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
         </Button>
-        {pullSource && tab === 'connect' ? (
+        {isMapping && (
+          <Button id="amp-spreadsheet-mapping-back" variant="outline" onClick={() => { setIsMapping(false); setUploadError(null); }} disabled={isUploading}>
+            {tCommon('actions.back', { defaultValue: 'Back' })}
+          </Button>
+        )}
+        {columnsComeFirst ? (
+          <Button id="amp-upload-next-button" onClick={() => void handleReadColumns()} disabled={isReadingColumns}>
+            {isReadingColumns ? (
+              <span className="flex items-center gap-2">
+                <Spinner size="sm" />
+                {t('importExport.migration.spreadsheet.mapping.reading', { defaultValue: 'Reading columns…' })}
+              </span>
+            ) : (
+              tCommon('actions.next', { defaultValue: 'Next' })
+            )}
+          </Button>
+        ) : pullSource && tab === 'connect' ? (
           <Button id="amp-pull-connect-button" onClick={() => void handleConnect()} disabled={!canConnect || isConnecting}>
             {isConnecting ? (
               <span className="flex items-center gap-2">
@@ -869,6 +973,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             onClick={() => void (source === 'snipeit' && snipeItMode === 'api' ? handleSnipeItApiConnect() : handleUpload())}
             disabled={
               isUploading ||
+              (isMapping && columns !== null && !isSpreadsheetMappingComplete(entityType, columns.mapping)) ||
               (source === 'snipeit' && snipeItMode === 'api'
                 ? !snipeItBaseUrl.trim() || !snipeItApiToken.trim()
                 : selected.length === 0)
