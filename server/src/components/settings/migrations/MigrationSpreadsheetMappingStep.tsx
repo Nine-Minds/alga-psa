@@ -77,6 +77,9 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
     .slice(0, MAX_AMOUNTS_SHOWN)
     .map((row) => ({ header, value: row[header].trim(), reading: readMoneyCell(row, header, mapping, { defaultCurrency, decimalMark: format?.decimalMark }) })));
   const minorHeaders = headers.filter((header) => money.has(mapping[header]) && /minor\s*$/i.test(header));
+  // Without a currency of the tenant the import refuses such a product instead of saving it.
+  const savedWithZero = amounts.some(({ header, reading }) => mapping[header] === 'price_minor' && reading.ok === false
+    && (defaultCurrency !== undefined || (reading.reason !== 'currency' && reading.reason !== 'no_currency')));
   const amountText = (minor: number, currency: string) => formatCurrencyFromMinorUnits(minor, i18n.language, currency);
   const readingText = (reading: MoneyCellReading): string => {
     if (reading.ok) return amountText(reading.minor, reading.currency);
@@ -145,6 +148,13 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
                 {t('importExport.migration.spreadsheet.mapping.minorUnits', {
                   defaultValue: 'Amounts are read as decimal amounts, not as cents, also in these columns: {{columns}}.',
                   columns: minorHeaders.join(', '),
+                })}
+              </p>
+            )}
+            {savedWithZero && (
+              <p id="amp-spreadsheet-mapping-price-zero" className="mt-1">
+                {t('importExport.migration.spreadsheet.mapping.priceZero', {
+                  defaultValue: 'A new product whose price cannot be read is saved with a price of 0.',
                 })}
               </p>
             )}

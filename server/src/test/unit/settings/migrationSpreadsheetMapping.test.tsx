@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 /** The step of the upload dialog that matches the columns of a spreadsheet to fields. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -135,10 +137,40 @@ describe('matching the columns of a spreadsheet', () => {
     expect(el('amp-spreadsheet-mapping-amounts').textContent).toContain('Preis: 12,50 → €12.50');
     expect(el('amp-spreadsheet-mapping-amounts').textContent)
       .toContain('Preis: 1.250 → not imported, because it can mean a decimal number or thousands');
+    expect(el('amp-spreadsheet-mapping-price-zero').textContent)
+      .toBe('A new product whose price cannot be read is saved with a price of 0.');
+    select('amp-spreadsheet-mapping-select-1', 'cost_minor');
+    expect(el('amp-spreadsheet-mapping-amounts').textContent).toContain('Preis: 1.250 → not imported');
+    expect(el('amp-spreadsheet-mapping-price-zero')).toBeNull();
+    select('amp-spreadsheet-mapping-select-1', 'price_minor');
     select('amp-spreadsheet-mapping-select-2', 'price_currency');
     expect(el('amp-spreadsheet-mapping-amounts').textContent).toContain('12,50 → $12.50');
     select('amp-spreadsheet-mapping-select-1', '__ignore__');
     expect(el('amp-spreadsheet-mapping-amounts')).toBeNull();
+  });
+
+  it('does not speak of a price of 0 when every price can be read, or when the import refuses the product', async () => {
+    const products = {
+      headers: ['Ware', 'Preis'], sampleRows: [{ Ware: 'Router', Preis: '12,50' }],
+      mapping: { Ware: 'name', Preis: 'price_minor' },
+      format: { encoding: 'utf-8', delimiter: ';', decimalMark: 'comma' },
+    };
+    server({ ...products, defaultCurrency: 'EUR' });
+    await openStep('products');
+    expect(el('amp-spreadsheet-mapping-amounts').textContent).toContain('€12.50');
+    expect(el('amp-spreadsheet-mapping-price-zero')).toBeNull();
+    cleanup();
+
+    server(products);
+    await openStep('products');
+    expect(el('amp-spreadsheet-mapping-amounts').textContent).toContain('its currency is missing or unknown');
+    expect(el('amp-spreadsheet-mapping-price-zero')).toBeNull();
+  });
+
+  it.each(['en', 'de', 'fr', 'es', 'it', 'nl', 'pl', 'pt', 'sv', 'af'])('names the yes/no words the import reads in %s', (locale) => {
+    const settings = JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${locale}/msp/settings.json`), 'utf8'));
+    const { fields } = settings.importExport.migration.spreadsheet;
+    for (const field of ['is_internal', 'is_active', 'is_preferred']) expect(fields[field]).toContain('(yes/no)');
   });
 
   it('says that two columns share a field and that a link cannot be found', async () => {

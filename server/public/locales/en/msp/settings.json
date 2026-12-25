@@ -3231,6 +3231,7 @@
           "amountNoCurrency": "not imported, because its currency is missing or unknown",
           "amountUnusable": "not imported, because it is not an amount that can be used",
           "minorUnits": "Amounts are read as decimal amounts, not as cents, also in these columns: {{columns}}.",
+          "priceZero": "A new product whose price cannot be read is saved with a price of 0.",
           "tooLarge": "The columns of files over {{megabytes}} MB cannot be checked here. Columns with known names are matched automatically; the others are kept as extra fields.",
           "reading": "Reading columns…"
         },
