@@ -2274,7 +2274,7 @@
         },
         "arrayFilter": {
           "detail": "Filtruj tablicę za pomocą wyrażenia",
-          "documentation": "Filtruj tablicę za pomocą wyrażenia warunkowego"
+          "documentation": "Filtruj tablicę za pomocą wyrażenia predykatu"
         },
         "objectConstruct": {
           "detail": "Utwórz obiekt",
@@ -2423,7 +2423,7 @@
       "trim": {
         "description": "Usuwa początkowe i końcowe białe znaki",
         "params": {
-          "str": "Ciąg znaków do usunięcia początkowych i końcowych białych znaków"
+          "str": "Ciąg znaków, z którego mają zostać usunięte początkowe i końcowe białe znaki"
         }
       },
       "pad": {
@@ -2573,7 +2573,7 @@
       "distinct": {
         "description": "Zwraca unikalne wartości z tablicy",
         "params": {
-          "array": "Tablica do usunięcia duplikatów"
+          "array": "Tablica, z której mają zostać usunięte duplikaty"
         }
       },
       "zip": {
@@ -2608,10 +2608,10 @@
         }
       },
       "sift": {
-        "description": "Filtruje właściwości obiektu za pomocą funkcji warunkowej",
+        "description": "Filtruje właściwości obiektu za pomocą funkcji predykatu",
         "params": {
           "object": "Obiekt do filtrowania",
-          "function": "Funkcja warunkowa"
+          "function": "Funkcja predykatu"
         }
       },
       "each": {
@@ -2672,10 +2672,10 @@
         }
       },
       "filter": {
-        "description": "Filtruje elementy tablicy za pomocą funkcji warunkowej",
+        "description": "Filtruje elementy tablicy za pomocą funkcji predykatu",
         "params": {
           "array": "Tablica do filtrowania",
-          "function": "Funkcja warunkowa"
+          "function": "Funkcja predykatu"
         }
       },
       "reduce": {
@@ -2690,7 +2690,7 @@
         "description": "Zwraca jedyny pasujący element lub zgłasza błąd",
         "params": {
           "array": "Tablica do przeszukania",
-          "function": "Funkcja warunkowa"
+          "function": "Funkcja predykatu"
         }
       },
       "type": {
@@ -2790,7 +2790,7 @@
         },
         "or": {
           "summary": "Operator logiczny OR.",
-          "usage": "`a or b` zwraca `true`, jeśli co najmniej jedna z wartości `a` lub `b` jest interpretowana jako prawda."
+          "usage": "`a or b` zwraca `true`, jeśli co najmniej jedna z wartości `a` i `b` jest interpretowana jako prawda."
         },
         "not": {
           "summary": "Operator logiczny NOT.",
