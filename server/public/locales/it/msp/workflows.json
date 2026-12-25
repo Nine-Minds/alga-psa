@@ -2200,8 +2200,8 @@
           "documentation": "Accedi al payload del workflow (dati del trigger)"
         },
         "event": {
-          "detail": "Evento in ingresso",
-          "documentation": "Accedi all’evento trigger in ingresso (usa event.payload per il payload di origine)"
+          "detail": "Evento in entrata",
+          "documentation": "Accedi all’evento trigger in entrata (usa event.payload per il payload di origine)"
         },
         "vars": {
           "detail": "Variabili del workflow",
@@ -2313,13 +2313,13 @@
       "startsWith": {
         "params": {
           "text": "Testo da verificare",
-          "prefix": "Inizio previsto"
+          "prefix": "Testo iniziale previsto"
         }
       },
       "endsWith": {
         "params": {
           "text": "Testo da verificare",
-          "suffix": "Finale previsto"
+          "suffix": "Testo finale previsto"
         }
       },
       "notContains": {
@@ -2331,13 +2331,13 @@
       "notStartsWith": {
         "params": {
           "text": "Testo da verificare",
-          "prefix": "Inizio che non deve comparire"
+          "prefix": "Testo iniziale che non deve comparire"
         }
       },
       "notEndsWith": {
         "params": {
           "text": "Testo da verificare",
-          "suffix": "Finale che non deve comparire"
+          "suffix": "Testo finale che non deve comparire"
         }
       },
       "lower": {
@@ -2366,7 +2366,7 @@
       },
       "append": {
         "params": {
-          "list": "Elenco a cui aggiungere",
+          "list": "Elenco a cui aggiungere i valori",
           "value": "Valore o elenco di valori da aggiungere"
         }
       },
@@ -2640,19 +2640,19 @@
         }
       },
       "now": {
-        "description": "Restituisce data e ora correnti in millisecondi o in formato testuale",
+        "description": "Restituisce il timestamp corrente in millisecondi o formattato",
         "params": {
           "picture": "Pattern di formato",
           "timezone": "Fuso orario"
         }
       },
       "millis": {
-        "description": "Restituisce data e ora correnti in millisecondi"
+        "description": "Restituisce il timestamp corrente in millisecondi"
       },
       "fromMillis": {
         "description": "Converte i millisecondi in una stringa di data formattata",
         "params": {
-          "millis": "Data e ora in millisecondi",
+          "millis": "Timestamp in millisecondi",
           "picture": "Pattern di formato",
           "timezone": "Fuso orario"
         }
@@ -2729,7 +2729,7 @@
         }
       },
       "decodeUrl": {
-        "description": "Decodifica una stringa in formato URL",
+        "description": "Decodifica una stringa con codifica URL",
         "params": {
           "str": "Stringa da decodificare"
         }
@@ -2741,7 +2741,7 @@
         }
       },
       "base64decode": {
-        "description": "Decodifica una stringa in Base64",
+        "description": "Decodifica una stringa Base64",
         "params": {
           "str": "Stringa Base64 da decodificare"
         }
@@ -2760,7 +2760,7 @@
         "useEvent": "Usa invece `event.payload`."
       },
       "event": {
-        "summary": "Evento trigger in ingresso.",
+        "summary": "Evento trigger in entrata.",
         "usage": "Il payload di origine si trova in `event.payload`."
       },
       "vars": {
