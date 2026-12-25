@@ -437,6 +437,7 @@
     "removeAgentFailed": "Mitarbeiter konnte nicht entfernt werden",
     "saveCommentFailed": "Kommentaränderungen konnten nicht gespeichert werden",
     "updateDescriptionFailed": "Beschreibung konnte nicht aktualisiert werden",
+    "updateDescriptionAuthRequired": "Sie müssen angemeldet sein, um die Beschreibung zu aktualisieren",
     "prepareTimeEntryFailed": "Beim Vorbereiten des Zeiteintrags ist ein Fehler aufgetreten. Bitte erneut versuchen.",
     "updateContactFailed": "Kontakt konnte nicht aktualisiert werden",
     "updateClientFailed": "Kunde konnte nicht aktualisiert werden",
