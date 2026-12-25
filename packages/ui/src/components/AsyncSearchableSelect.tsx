@@ -637,7 +637,8 @@ export function AsyncSearchableSelect({
           aria-expanded={open}
           className={cn(
             fitContent ? 'w-auto' : 'w-full',
-            'justify-between',
+            // Leaves room for a 24px picture at the smallest standard height.
+            'justify-between py-0.5',
             disabled && 'opacity-50 cursor-not-allowed',
             className,
             triggerClassName
