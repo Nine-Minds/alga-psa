@@ -535,7 +535,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
   }
 
   return (
-    <Card className="p-4" data-testid={`${id}-row-${index}`}>
+    <Card className="p-tile" data-testid={`${id}-row-${index}`}>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div>
           <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -616,7 +616,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
+      <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
         <div className="space-y-1">
           <Label htmlFor={`${id}-email-${index}`} className="block text-gray-700">
             {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
@@ -651,7 +651,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             }}
             options={emailTypeOptions}
             disabled={disabled}
-            className="h-[42px] rounded-md"
+            className="rounded-md"
           />
           {typeValue === 'custom' && (
             <div className="space-y-1">
@@ -669,7 +669,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                 allowCustomValue={true}
                 customValueLabel={(nextValue) => t('contactEmailAddressesEditor.fields.customTypeUseValue', { value: nextValue, defaultValue: `Use "${nextValue}"` })}
                 disabled={disabled}
-                className="h-[42px] rounded-md"
+                className="rounded-md"
                 dropdownMode="overlay"
               />
             </div>
@@ -1043,7 +1043,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   const offersKeepOldPrimaryEmail = shouldOfferKeepOldPrimaryEmail(savedPrimaryEmail, primaryEmail);
 
   return (
-    <div ref={containerRef} className="space-y-4">
+    <div ref={containerRef} className="space-y-head">
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label className="text-sm font-medium text-gray-900">
@@ -1067,7 +1067,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
         </Button>
       </div>
 
-      <Card className="p-4" data-testid={`${id}-primary-row`}>
+      <Card className="p-tile" data-testid={`${id}-primary-row`}>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div>
             <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -1094,7 +1094,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
           />
         </div>
 
-        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
+        <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
           <div className="space-y-1">
             <Label htmlFor={primaryEmailDomId} className="block text-gray-700">
               {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
@@ -1131,7 +1131,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               onValueChange={handlePrimaryTypeChange}
               options={emailTypeOptions}
               disabled={disabled}
-              className="h-[42px] rounded-md"
+              className="rounded-md"
             />
             {primaryTypeValue === 'custom' && (
               <div className="space-y-1">
@@ -1149,7 +1149,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
                   allowCustomValue={true}
                   customValueLabel={(nextValue) => t('contactEmailAddressesEditor.fields.customTypeUseValue', { value: nextValue, defaultValue: `Use "${nextValue}"` })}
                   disabled={disabled}
-                  className="h-[42px] rounded-md"
+                  className="rounded-md"
                   dropdownMode="overlay"
                 />
               </div>
@@ -1158,7 +1158,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
         </div>
       </Card>
 
-      <div className="space-y-4">
+      <div className="!mt-field space-y-field">
         {draftRows.map((row, index) => (
           <ContactAdditionalEmailRow
             key={getRowKey(row, index)}
