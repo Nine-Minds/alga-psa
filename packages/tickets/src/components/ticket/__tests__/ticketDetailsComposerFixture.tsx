@@ -8,14 +8,12 @@ import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapC
 import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { UnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
 import type { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
-import { composeTicketDataSource } from '../../../lib/ticketDataSource';
+import { composeTicketDataSource, type StagedCommentAttachments } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import TicketDetails from '../TicketDetails';
 import type { ComposerAudience } from '../CommentAudienceControl';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
 import type { TicketComposerHandle } from '../composer/useTicketCommentComposer';
-import SharedCommentAttachmentPicker from '../../../../../../server/src/components/co-managed/SharedCommentAttachmentPicker';
-import type { AttachmentStaging } from '../../../../../../server/src/lib/co-managed/attachmentStaging';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
 const { composerHandleRef, reportDraft, handleEnabled } = vi.hoisted(() => ({
@@ -194,7 +192,8 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
   platform?: 'mac' | 'other';
   withHandle?: boolean;
   audiences?: readonly ComposerAudience[];
-  staging?: AttachmentStaging;
+  staging?: StagedCommentAttachments;
+  renderSibling?: (readOnly: boolean) => React.ReactNode;
 } = {}) {
   const writeComment = vi.fn<NonNullable<React.ComponentProps<typeof TicketDetails>['onAddComment']>>(async () => true);
   let savedComment = initialComment;
@@ -276,8 +275,7 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
             onSaved={onSaved}
             uploadTicketAttachmentAction={uploadAttachment}
           />
-          {options.staging && <SharedCommentAttachmentPicker staging={options.staging}
-            limits={{ maxBytes: 1048576, maxFiles: 5 }} attachable disabled={readOnly} />}
+          {options.renderSibling?.(readOnly)}
         </TicketDataSourceProvider>
       </KeyboardShortcutsProvider>
     );
@@ -349,7 +347,6 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
 beforeEach(() => {
   reportDraft.mockReset();
   cannedEnabled.current = false;
-  vi.stubGlobal('React', React);
   loadMergeContext.mockReset();
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: false,
@@ -360,3 +357,22 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 export const inlineText = (text: string) => [{ type: 'text', text, styles: {} }];
+
+/** Test the ticket side of the staging contract without depending on a server picker. */
+export function createStagingFixture() {
+  let files: readonly File[] = [];
+  const listeners = new Set<() => void>();
+  const update = (next: readonly File[]) => {
+    files = next;
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    getSnapshot: () => files,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    clear: () => update([]),
+    add: (file: File) => update([...files, file]),
+  };
+}

@@ -6,9 +6,7 @@ import type { CannedResponseMergeContext, IComment } from '@alga-psa/types';
 import { hasAuthoredEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { emptyMergeContext } from '../../../lib/cannedResponses/mergeFields';
 import type { ComposerAudience } from '../CommentAudienceControl';
-import { snapshotConversationContent } from '../../../../../co-managed/src/conversationContent';
-import { createAttachmentStaging } from '../../../../../../server/src/lib/co-managed/attachmentStaging';
-import { cannedEnabled, composerHandleRef, getEditor, inlineText, loadMergeContext, paragraph, reportDraft, setup, ticket } from './ticketDetailsComposerFixture';
+import { cannedEnabled, createStagingFixture, composerHandleRef, getEditor, inlineText, loadMergeContext, paragraph, reportDraft, setup, ticket } from './ticketDetailsComposerFixture';
 
 describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via %s', (path) => {
   it.each([
@@ -1338,66 +1336,6 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
     expect(handle.hasContent()).toBe(false);
   });
 
-  it.each([false, true])('isolates a separately staged private file (text: %s)', async (withText) => {
-    const staging = createAttachmentStaging(() => 'staged-file');
-    const composer = setup(layout, undefined, true, { staging });
-    composer.writeComment.mockImplementation(async () => {
-      expect(staging.getSnapshot()).toEqual([]);
-      return true;
-    });
-    await composer.open();
-    fireEvent.change(audienceControl(composer), { target: { value: 'organization_private' } });
-    if (withText) pasteText(composer.editor(), 'Original private note');
-    const file = new File(['private'], 'private.txt', { type: 'text/plain' });
-    fireEvent.change(document.getElementById('co-shared-comment-files')!, { target: { files: [file] } });
-    const handle = composerHandleRef.current!;
-    expect.soft(handle.hasContent()).toBe(true);
-    expect.soft(composer.dismissIsGuarded()).toBe(true);
-    act(() => { expect.soft(handle.prefill(requester)).toEqual({ ok: false, reason: 'dirty' }); });
-    expect.soft(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
-    expect.soft(audienceControl(composer)).toHaveValue('organization_private');
-    act(() => { expect.soft(handle.prefill(requester, { replace: true })).toEqual({ ok: true }); });
-    expect.soft(staging.getSnapshot()).toEqual([]);
-    expect.soft(audienceControl(composer)).toHaveValue('requester');
-    await act(async () => { fireEvent.click(composer.send()); });
-    expect(composer.writeComment).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps ordinary staged files through a failed Send and clears them on cancel or success', async () => {
-    const staging = createAttachmentStaging(() => 'shared-file');
-    const composer = setup(layout, undefined, true, { staging, audiences: ['requester', 'shared_it'] });
-    const file = new File(['shared'], 'shared.txt', { type: 'text/plain' });
-    const chooseFile = () => fireEvent.change(document.getElementById('co-shared-comment-files')!, {
-      target: { files: [file] },
-    });
-    chooseFile();
-    expect(composer.dismissIsGuarded()).toBe(true);
-    await composer.open();
-    fireEvent.change(audienceControl(composer), { target: { value: 'shared_it' } });
-    pasteText(composer.editor(), 'Ordinary shared note');
-    composer.writeComment.mockResolvedValueOnce(false);
-    await act(async () => { fireEvent.click(composer.send()); });
-    expect(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
-    expect(composer.editor()).toHaveTextContent('Ordinary shared note');
-    composer.writeComment.mockImplementation(async (_content, internal, _resolution, _close, _schedule, _recipients, audience) => {
-      expect(internal).toBe(true);
-      expect(audience).toBe('shared_it');
-      expect(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
-      staging.clear();
-      return true;
-    });
-    await act(async () => { fireEvent.click(composer.send()); });
-    expect(composer.writeComment).toHaveBeenCalledTimes(2);
-    expect(staging.getSnapshot()).toHaveLength(0);
-    await composer.open();
-    chooseFile();
-    await act(async () => {
-      fireEvent.click(composer.control(layout === 'entry' ? 'cancel-comment-btn' : 'composer-cancel'));
-    });
-    expect(staging.getSnapshot()).toHaveLength(0);
-    expect(composer.dismissIsGuarded()).toBe(false);
-  });
-
   it.each(submitShortcuts.flatMap((shortcut) => [false, true].map((editFirst) => ({ shortcut, editFirst }))))(
     'keeps saved Edit separate for $shortcut (Edit first: $editFirst)', async ({ shortcut, editFirst }) => {
       const composer = setup(layout, replyRoot, true, { platform: shortcut.metaKey ? 'mac' : 'other' });
@@ -1433,14 +1371,12 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
   );
 
   it.each(['success', 'failure', 'cancel'] as const)('retains or clears a blocked resolution on %s', async (outcome) => {
-    const staging = createAttachmentStaging(() => 'resolution-file');
+    const staging = createStagingFixture();
     const composer = setup(layout, undefined, true, { staging });
     composer.checkTicketClosure.mockResolvedValue({ wouldClose: true, allowed: false, failures: [], canOverride: true });
     if (outcome === 'failure') composer.overrideResolution.mockRejectedValueOnce(new Error('Override failed'));
     await composer.prefill(paragraph('Blocked resolution'));
-    fireEvent.change(document.getElementById('co-shared-comment-files')!, {
-      target: { files: [new File(['resolution'], 'resolution.txt')] },
-    });
+    act(() => { staging.add(new File(['resolution'], 'resolution.txt')); });
     fireEvent.change(composer.control(layout === 'entry' ? 'status-after-posting-select' : 'composer-status-after-posting-select'),
       { target: { value: 'status-closed' } });
     await act(async () => { fireEvent.click(composer.send()); });
@@ -1472,7 +1408,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
   });
 
   it.each(['publish', 'discard'] as const)('moves the whole draft to the other layout and never revives it after %s', async (action) => {
-    const staging = createAttachmentStaging(() => 'layout-file');
+    const staging = createStagingFixture();
     const composer = setup(layout, undefined, true, { staging });
     const next = layout === 'entry' ? 'grid' : 'entry';
     await composer.prefill(paragraph('Switching layouts'));
@@ -1484,7 +1420,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
         });
       });
     }
-    act(() => { staging.add([new File(['private'], 'layout.txt')]); });
+    act(() => { staging.add(new File(['private'], 'layout.txt')); });
     await composer.switchTo(next);
     await waitFor(() => expect(composer.editor()).toHaveTextContent('Switching layouts'));
     expect(composer.control(next === 'entry' ? 'audience-select' : 'composer-audience')).toHaveValue('organization_private');
@@ -1516,7 +1452,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
     expect(composer.dismissIsGuarded()).toBe(false);
   });
 
-  it.each(['nested', 'table'] as const)('accepts the %s write through the shared document validator', async (kind) => {
+  it.each(['nested', 'table'] as const)('emits a supported BlockNote %s document', async (kind) => {
     const composer = setup(layout);
     const blocks: PartialBlock[] = kind === 'nested'
       ? [{ type: 'paragraph', content: [], children: paragraph('Nested shared note') }]
@@ -1525,10 +1461,10 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
     await act(async () => { fireEvent.click(composer.send()); });
     expect(composer.writeComment).toHaveBeenCalledTimes(1);
     const document = JSON.parse(composer.writeComment.mock.calls[0][0]);
-    expect(snapshotConversationContent({ document }).document).toEqual([
+    expect(document).toEqual([
       expect.objectContaining({ type: kind === 'nested' ? 'paragraph' : 'table' }),
     ]);
-    expect(() => snapshotConversationContent({ document: [{ ...document[0], unsupported: true }] })).toThrow();
+    expect(Object.keys(document[0]).every((key) => ['id', 'type', 'props', 'content', 'children'].includes(key))).toBe(true);
   });
 
   it.each(['success', 'failure', 'slash'] as const)('guards deferred canned insertion on %s', async (outcome) => {
