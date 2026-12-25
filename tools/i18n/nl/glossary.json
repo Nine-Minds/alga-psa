@@ -2218,6 +2218,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "[Product] {{name}}",
       "AlgaPay",
       "filters: {{total}}",
       "Modern dashboard",

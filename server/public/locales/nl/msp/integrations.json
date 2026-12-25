@@ -173,6 +173,189 @@
           "taxCodes": "Belastingcodes",
           "paymentTerms": "Betalingsvoorwaarden",
           "discounts": "Kortingen"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Klantkoppeling toevoegen",
+            "externalColumn": "QuickBooks-klant",
+            "addTitle": "QuickBooks-klantkoppeling toevoegen",
+            "editTitle": "QuickBooks-klantkoppeling bewerken",
+            "deleteTitle": "Klantkoppeling verwijderen"
+          },
+          "itemsServices": {
+            "addButton": "Artikelkoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "QuickBooks-artikelkoppeling toevoegen",
+            "editTitle": "QuickBooks-artikelkoppeling bewerken",
+            "deleteTitle": "Artikelkoppeling verwijderen"
+          },
+          "discounts": {
+            "description": "Kies het QuickBooks-artikel waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "QuickBooks-kortingskoppeling toevoegen",
+            "editTitle": "QuickBooks-kortingskoppeling bewerken",
+            "externalField": "QuickBooks-artikelnaam",
+            "helpText": "Voer de naam in van het QuickBooks-artikel waarmee kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen"
+          },
+          "taxCodes": {
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "QuickBooks-belastingcode",
+            "addTitle": "QuickBooks-belastingcodekoppeling toevoegen",
+            "editTitle": "QuickBooks-belastingcodekoppeling bewerken",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          },
+          "paymentTerms": {
+            "addButton": "Betalingsvoorwaardekoppeling toevoegen",
+            "externalColumn": "QuickBooks-betalingsvoorwaarde",
+            "addTitle": "QuickBooks-betalingsvoorwaardekoppeling toevoegen",
+            "editTitle": "QuickBooks-betalingsvoorwaardekoppeling bewerken",
+            "deleteTitle": "Betalingsvoorwaardekoppeling verwijderen"
+          }
+        },
+        "alga": {
+          "client": "Alga-klant",
+          "service": "Alga-service",
+          "discount": "Alga-korting",
+          "taxRegion": "Alga-belastingregio",
+          "paymentTerm": "Alga-betalingsvoorwaarde",
+          "automaticDiscounts": "Automatische contractkortingen",
+          "product": "[Product] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Koppel Alga-klanten aan contactnamen in Xero. De contactnaam verschijnt in de kolom \"ContactName\" van de CSV-export.",
+            "addButton": "Klantkoppeling toevoegen",
+            "externalColumn": "Xero-contact",
+            "addTitle": "Xero-contactkoppeling toevoegen",
+            "editTitle": "Xero-contactkoppeling bewerken",
+            "externalField": "Xero-contactnaam",
+            "helpText": "Voer de exacte contactnaam in zoals deze in Xero wordt weergegeven.",
+            "deleteTitle": "Klantkoppeling verwijderen"
+          },
+          "itemsServices": {
+            "description": "Koppel Alga-services aan voorraadartikelcodes in Xero. De artikelcode verschijnt in de kolom \"InventoryItemCode\" van de CSV-export.",
+            "addButton": "Artikelkoppeling toevoegen",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Xero-artikelkoppeling toevoegen",
+            "editTitle": "Xero-artikelkoppeling bewerken",
+            "externalField": "Xero-artikelcode",
+            "helpText": "Voer de artikelcode uit Xero in (te vinden onder Products and Services).",
+            "deleteTitle": "Artikelkoppeling verwijderen"
+          },
+          "discounts": {
+            "description": "Kies de Xero-artikelcode waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "Xero-artikel",
+            "addTitle": "Xero-kortingskoppeling toevoegen",
+            "editTitle": "Xero-kortingskoppeling bewerken",
+            "externalField": "Xero-artikelcode",
+            "helpText": "Voer de artikelcode uit Xero in waarmee kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen"
+          },
+          "taxCodes": {
+            "description": "Koppel Alga-belastingregio's aan belastingtypen in Xero. Het belastingtype verschijnt in de kolom \"TaxType\" van de CSV-export. U vindt de belastingtypen in Xero onder Settings → Tax Rates.",
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "Xero-belastingtype",
+            "addTitle": "Xero-belastingtypekoppeling toevoegen",
+            "editTitle": "Xero-belastingtypekoppeling bewerken",
+            "helpText": "Voer de belastingtypecode uit Xero in (bijvoorbeeld OUTPUT2, ZERORATEDINPUT, TAX001). U vindt deze in Xero onder Settings → Tax Rates.",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Koppel Alga-services aan QuickBooks-artikelen. Artikelen worden live geladen uit de verbonden QuickBooks-administratie.",
+            "addButton": "Artikelkoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Live QuickBooks-artikelkoppeling toevoegen",
+            "editTitle": "Live QuickBooks-artikelkoppeling bewerken",
+            "helpText": "Kies het QuickBooks-artikel dat moet worden gebruikt bij het exporteren van deze service.",
+            "deleteTitle": "Artikelkoppeling verwijderen"
+          },
+          "taxCodes": {
+            "description": "Koppel Alga-belastingregio's aan belastingcodes uit de verbonden QuickBooks-administratie.",
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "QuickBooks-belastingcode",
+            "addTitle": "Live QuickBooks-belastingkoppeling toevoegen",
+            "editTitle": "Live QuickBooks-belastingkoppeling bewerken",
+            "helpText": "Selecteer de QuickBooks-belastingcode die voor deze Alga-belastingregio moet worden geëxporteerd.",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          },
+          "paymentTerms": {
+            "description": "Koppel Alga-betalingsvoorwaarden aan betalingsvoorwaarden uit de verbonden QuickBooks-administratie.",
+            "addButton": "Betalingsvoorwaardekoppeling toevoegen",
+            "externalColumn": "QuickBooks-betalingsvoorwaarde",
+            "addTitle": "Live QuickBooks-betalingsvoorwaardekoppeling toevoegen",
+            "editTitle": "Live QuickBooks-betalingsvoorwaardekoppeling bewerken",
+            "helpText": "Selecteer de QuickBooks-betalingsvoorwaarde die overeenkomt met deze Alga-betalingsvoorwaarde.",
+            "deleteTitle": "Betalingsvoorwaardekoppeling verwijderen"
+          },
+          "discounts": {
+            "description": "Kies het QuickBooks-artikel waarop automatische contractkortingen worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen artikel nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "QuickBooks-artikel",
+            "addTitle": "Live QuickBooks-kortingskoppeling toevoegen",
+            "editTitle": "Live QuickBooks-kortingskoppeling bewerken",
+            "helpText": "Selecteer het QuickBooks-artikel waarmee kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Koppel elke Alga-service aan een doel in Xero. Met \"Xero-artikel\" wordt de artikelcode (ItemCode) uit uw catalogus Products and Services verzonden. \"Xero-opbrengstrekening\" is bedoeld voor organisaties die zonder artikelen factureren: regels worden alleen met de rekeningcode (AccountCode) verzonden. Artikelcodes en rekeningcodes zijn verschillende begrippen in Xero: een waarde zoals 200 kan in beide catalogi voorkomen. Kies daarom expliciet het doeltype. U kunt in de metadata-JSON naar trackingcategorieën verwijzen met `tracking`.",
+            "addButton": "Servicekoppeling toevoegen",
+            "externalColumn": "Xero-doel",
+            "addTitle": "Live Xero-servicekoppeling toevoegen",
+            "editTitle": "Live Xero-servicekoppeling bewerken",
+            "externalField": "Xero-artikel of -rekening",
+            "helpText": "Artikelcodes en rekeningcodes zijn verschillende begrippen in Xero: een artikel komt uit Products and Services, terwijl een opbrengstrekening uit het rekeningschema komt. Kies eerst het doeltype en vervolgens het record. De optionele metadata-JSON kan {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]} bevatten; bij artikelkoppelingen kunt u ook {\"accountCode\":\"200\"} instellen.",
+            "deleteTitle": "Servicekoppeling verwijderen",
+            "invalidNotice": "Deze koppeling komt niet meer overeen met een bruikbaar record in de verbonden Xero-organisatie. Kies een geldig Xero-artikel of schakel expliciet over naar een Xero-opbrengstrekening. De koppeling wordt niet automatisch omgezet."
+          },
+          "discounts": {
+            "description": "Kies waar automatische contractkortingen in Xero worden geboekt. Kortingsregels hebben geen Alga-service en hebben daarom een eigen Xero-artikel of -opbrengstrekening nodig.",
+            "addButton": "Kortingskoppeling toevoegen",
+            "externalColumn": "Xero-doel",
+            "addTitle": "Live Xero-kortingskoppeling toevoegen",
+            "editTitle": "Live Xero-kortingskoppeling bewerken",
+            "helpText": "Kies het Xero-artikel of de Xero-opbrengstrekening waarmee kortingsregels moeten worden geëxporteerd.",
+            "deleteTitle": "Kortingskoppeling verwijderen",
+            "invalidNotice": "Deze koppeling komt niet meer overeen met een bruikbaar record in de verbonden Xero-organisatie. Kies een geldig Xero-artikel of een geldige Xero-opbrengstrekening."
+          },
+          "taxCodes": {
+            "description": "Koppel Alga-belastingregio's aan belastingtypen uit de standaard verbonden Xero-organisatie.",
+            "addButton": "Belastingcodekoppeling toevoegen",
+            "externalColumn": "Xero-belastingtype",
+            "addTitle": "Live Xero-belastingkoppeling toevoegen",
+            "editTitle": "Live Xero-belastingkoppeling bewerken",
+            "helpText": "Selecteer het Xero-belastingtype dat voor deze Alga-belastingregio moet worden geëxporteerd.",
+            "deleteTitle": "Belastingcodekoppeling verwijderen"
+          },
+          "target": {
+            "label": "Koppelen aan",
+            "item": "Xero-artikel",
+            "account": "Xero-opbrengstrekening",
+            "itemOption": "Artikel · {{name}}",
+            "accountOption": "Opbrengstrekening · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Koppeling voor {{algaName}} ↔ {{externalName}} verwijderen?",
+          "algaOnly": "Koppeling voor {{algaName}} verwijderen?",
+          "externalOnly": "Koppeling ↔ {{externalName}} verwijderen?",
+          "unnamed": "Koppeling verwijderen?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Koppeling voor {{algaName}} ↔ {{externalName}} verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+          "algaOnly": "Koppeling voor {{algaName}} verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+          "externalOnly": "Koppeling ↔ {{externalName}} verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+          "unnamed": "Koppeling verwijderen? Deze actie kan niet ongedaan worden gemaakt."
+        },
+        "deleteDiscountMessage": {
+          "named": "De kortingskoppeling ↔ {{externalName}} verwijderen? Facturen met automatische kortingen kunnen pas weer worden geëxporteerd als er een nieuwe koppeling is toegevoegd.",
+          "unnamed": "De kortingskoppeling verwijderen? Facturen met automatische kortingen kunnen pas weer worden geëxporteerd als er een nieuwe koppeling is toegevoegd."
         }
       },
       "adjustmentMappings": {
