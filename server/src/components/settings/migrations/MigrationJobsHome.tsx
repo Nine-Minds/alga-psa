@@ -719,7 +719,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                 { value: 'products', label: t('importExport.migration.spreadsheet.entities.products', { defaultValue: 'Products (catalog / price list)' }) },
                 { value: 'vendor_products', label: t('importExport.migration.spreadsheet.entities.vendorProducts', { defaultValue: 'Vendor price list (distributor costs)' }) },
               ]} />
-              <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.headersHint', { defaultValue: 'Common English and German column names are recognized automatically. In the next step you check which field each column goes to. Columns without a field are kept as extra fields; for assets you can match them to custom asset type fields during Configure.' })}</p>
+              {!tooLargeToMap && (
+                <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.headersHint', { defaultValue: 'Common English and German column names are recognized automatically. In the next step you check which field each column goes to. Columns without a field are kept as extra fields; for assets you can match them to custom asset type fields during Configure.' })}</p>
+              )}
               {(entityType === 'products' || entityType === 'vendor_products') && (
                 <p className="text-xs text-muted-foreground">{t('importExport.migration.spreadsheet.productsHint', { defaultValue: 'Prices and costs are read as decimal amounts (for example 1,299.50) using the currency column when present, otherwise the tenant currency. Negative, non-numeric or over-precise amounts are dropped and reported; the row is still imported. Products match existing products by SKU; vendor price-list rows reference a product by SKU and create or match the vendor by name.' })}</p>
               )}

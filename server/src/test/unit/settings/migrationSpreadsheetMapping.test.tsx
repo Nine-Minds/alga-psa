@@ -160,8 +160,14 @@ describe('matching the columns of a spreadsheet', () => {
 
   it('starts a file too large for the step at once, and says that names decide', async () => {
     server(CONTACTS);
+    const nextStepHint = /In the next step you check which field each column goes to/;
+    await choose('contacts');
+    expect(screen.getByText(nextStepHint)).toBeInTheDocument();
+    cleanup();
+
     const onSelectJob = await choose('contacts', 'liste.csv', MAX_SPREADSHEET_INSPECT_BYTES + 1);
     expect(el('amp-spreadsheet-too-large-to-map').textContent).toContain('over 64 MB');
+    expect(screen.queryByText(nextStepHint)).toBeNull();
     expect(el('amp-upload-next-button')).toBeNull();
     fireEvent.click(el('amp-upload-submit-button'));
     await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-1'));
