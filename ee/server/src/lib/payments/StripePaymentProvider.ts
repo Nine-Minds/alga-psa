@@ -289,7 +289,7 @@ export class StripePaymentProvider implements PaymentProvider {
   async observeReservedAutopayIntent(
     reservation: AutopaySubmissionReservation,
     intentId: string | null,
-    isPostedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
+    isResolvedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
     if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
     const stripe = await this.getStripe();
@@ -331,10 +331,10 @@ export class StripePaymentProvider implements PaymentProvider {
         const ambiguous = (attributedInvoice === invoiceId && (!metadata.autopay_attempt_id || !terminalFailure))
           || (!attributedInvoice && !terminalFailure &&
             intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase());
-        if (ambiguous && (metadata.autopay_attempt_id || intent.status !== 'succeeded' ||
+        if (ambiguous && (metadata.autopay_attempt_id || (intent.status !== 'succeeded' && intent.status !== 'canceled') ||
             intent.currency.toUpperCase() !== currency.toUpperCase() ||
             (metadata.tenant_id !== undefined && metadata.tenant_id !== this.tenantId) ||
-            !await isPostedCheckout?.(intent))) return undefined;
+            !await isResolvedCheckout?.(intent))) return undefined;
       }
       if (!page.has_more) return match;
       cursor = page.data.at(-1)!.id;

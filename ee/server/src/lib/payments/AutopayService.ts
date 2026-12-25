@@ -4,7 +4,11 @@ import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getConnection, tenantDb, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
-import { listOutstandingInvoicePaymentLinks, listUnresolvedStripeCheckoutLinks } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
+import {
+  CHECKOUT_INTENT_CANCELLED, EXPIRATION_RECEIPT_INTENT, SCHEDULED_CHECKOUT_READ,
+  listOutstandingInvoicePaymentLinks, listUnresolvedStripeCheckoutLinks,
+  stripeCheckoutIntentReceipts, unresolvedCompletedCheckoutObservations,
+} from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { PaymentService } from './PaymentService';
 import { AUTOPAY_REPLAY_WINDOW_MS, createStripePaymentProvider, type AutopaySubmissionReservation } from './StripePaymentProvider';
 import { buildAutopayPaymentIntentRequest } from './stripeAutopayParams';
@@ -232,7 +236,7 @@ export class AutopayService {
     return this.executeAttemptInternal(attemptId);
   }
 
-  private async executeAttemptInternal(attemptId: string, replay?: AutopaySubmissionReservation, postedCheckout: Stripe.PaymentIntent[] = []): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: AutopayCancellationReason; retryAt?: string | null; hard?: boolean; processingStartedAt?: string; recoveryPending?: true }> {
+  private async executeAttemptInternal(attemptId: string, replay?: AutopaySubmissionReservation, resolvedCheckout: Stripe.PaymentIntent[] = []): Promise<{ status: 'succeeded' | 'processing' | 'failed' | 'requires_action' | 'cancelled'; reason?: AutopayCancellationReason; retryAt?: string | null; hard?: boolean; processingStartedAt?: string; recoveryPending?: true }> {
     let attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first();
     if (!attempt) throw new Error(`Auto-pay attempt ${attemptId} does not exist`);
     if (!['scheduled', 'processing'].includes(attempt.status)) return this.outcomeForExistingAttempt(attemptId, attempt);
@@ -378,7 +382,7 @@ export class AutopayService {
       if (replay) {
         return lockedEnrollment.authorization_epoch === replay.authorizedAt
           && Number(current.amount) === replay.request.amount
-          && await guarded.checkoutEvidenceStillPosted(current.invoice_id, postedCheckout) ? 'claimed' : 'changed';
+          && await guarded.checkoutEvidenceStillResolved(current.invoice_id, resolvedCheckout) ? 'claimed' : 'changed';
       }
       // A legacy worker sees the cleared preflight marker and will only
       // reconcile. New workers use the immutable reservation and its deadline.
@@ -579,13 +583,13 @@ export class AutopayService {
       ...(attempt.submission_pending != null && { recoveryPending: true }),
     } as const;
     const provider = createStripePaymentProvider(this.tenantId);
-    const postedCheckout: Stripe.PaymentIntent[] = [];
+    const resolvedCheckout: Stripe.PaymentIntent[] = [];
     let intent;
     try {
       intent = reservation
         ? await provider.observeReservedAutopayIntent(reservation, attempt.payment_intent_id, async (candidate) => {
-            if (!await this.checkoutEvidenceStillPosted(attempt.invoice_id, [candidate])) return false;
-            postedCheckout.push(candidate);
+            if (!await this.checkoutEvidenceStillResolved(attempt.invoice_id, [candidate])) return false;
+            resolvedCheckout.push(candidate);
             return true;
           })
         : attempt.payment_intent_id
@@ -601,7 +605,7 @@ export class AutopayService {
       const age = Date.now() - Date.parse(reservation.reservedAt);
       if (age >= 0 && age < AUTOPAY_REPLAY_WINDOW_MS) {
         try {
-          const result = await this.executeAttemptInternal(attemptId, reservation, postedCheckout);
+          const result = await this.executeAttemptInternal(attemptId, reservation, resolvedCheckout);
           return result.status === 'processing' ? unresolved : result;
         } catch {
           logger.warn('[AutopayService] Reserved Stripe autopay could not resume', { attemptId });
@@ -609,7 +613,7 @@ export class AutopayService {
         }
       }
       if (noIntentFound && age >= 72 * 60 * 60 * 1000) {
-        return this.releaseAbsentSubmission(attempt, reservation, postedCheckout, unresolved);
+        return this.releaseAbsentSubmission(attempt, reservation, resolvedCheckout, unresolved);
       }
       return unresolved;
     }
@@ -666,8 +670,39 @@ export class AutopayService {
     }).where('payment.amount', '>', 0).whereExists(link).whereNotExists(autopay);
   }
 
-  private async checkoutEvidenceStillPosted(invoiceId: string, intents: Stripe.PaymentIntent[]) {
+  private async isVerifiedCancelledCheckout(invoiceId: string, intent: Stripe.PaymentIntent): Promise<boolean> {
+    if (intent.amount_received !== 0) return false;
+    const receipts = stripeCheckoutIntentReceipts(
+      this.knex, this.tenantId, invoiceId, this.knex.raw('link.link_id::text'), this.knex.ref('link.external_link_id'),
+    ).whereRaw(`${EXPIRATION_RECEIPT_INTENT} = ?`, [intent.id]);
+    const cancelled = receipts.clone()
+      .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: true, processing_status: 'completed' })
+      .whereRaw("event_data->>? = 'true'", [CHECKOUT_INTENT_CANCELLED])
+      .whereRaw("event_data #>> '{data,object,payment_status}' = 'unpaid'")
+      .select('event_id');
+    const payment = this.table('invoice_payments').where({ payment_method: 'stripe', reference_number: intent.id })
+      .where('amount', '>', 0).select('payment_id');
+    const autopay = this.table('invoice_autopay_attempts').where({ payment_intent_id: intent.id }).select('attempt_id');
+
+    // Protected expiration retains the exact intent on its expired link or
+    // records a verified cancellation for that same link and session.
+    return Boolean(await this.table('invoice_payment_links as link').where({
+      'link.invoice_id': invoiceId, 'link.provider_type': 'stripe',
+      'link.status': 'expired', 'link.currency': intent.currency.toUpperCase(),
+    }).whereNull('link.credit_recovery_checkout')
+      .where((link) => link.whereRaw("link.metadata->>'payment_intent' = ?", [intent.id])
+        .orWhere((receipt) => receipt.whereRaw("link.metadata->>'payment_intent' IS NULL").whereExists(cancelled)))
+      .whereNotExists(receipts.clone().whereRaw("event_data #>> '{data,object,payment_status}' = 'paid'").select('event_id'))
+      .whereNotExists(unresolvedCompletedCheckoutObservations(this.knex, this.tenantId, invoiceId))
+      .whereNotExists(payment).whereNotExists(autopay).first('link.link_id'));
+  }
+
+  private async checkoutEvidenceStillResolved(invoiceId: string, intents: Stripe.PaymentIntent[]) {
     for (const intent of intents) {
+      if (intent.status === 'canceled') {
+        if (!await this.isVerifiedCancelledCheckout(invoiceId, intent)) return false;
+        continue;
+      }
       if (!Number.isSafeInteger(intent.amount_received) || intent.amount_received <= 0) return false;
       if (!await this.postedCheckoutPayments(invoiceId, intent.currency)
         .where({ 'payment.reference_number': intent.id, 'payment.amount': intent.amount_received })
@@ -676,7 +711,7 @@ export class AutopayService {
     return true;
   }
 
-  private async releaseAbsentSubmission(attempt: any, reservation: AutopaySubmissionReservation, postedCheckout: Stripe.PaymentIntent[], unresolved: object) {
+  private async releaseAbsentSubmission(attempt: any, reservation: AutopaySubmissionReservation, resolvedCheckout: Stripe.PaymentIntent[], unresolved: object) {
     const released = await this.knex.transaction(async (trx) => {
       const guarded = new AutopayService(this.tenantId, trx);
       const invoice = await guarded.table('invoices').where({ invoice_id: attempt.invoice_id }).forUpdate().first();
@@ -688,7 +723,7 @@ export class AutopayService {
       if (invoice.client_id !== reservation.request.clientId ||
           String(invoice.currency_code ?? 'USD').toUpperCase() !== reservation.request.currency.toUpperCase()) return false;
       if (await listOutstandingInvoicePaymentLinks(trx, this.tenantId, attempt.invoice_id).first('link.link_id')) return false;
-      if (!await guarded.checkoutEvidenceStillPosted(attempt.invoice_id, postedCheckout)) return false;
+      if (!await guarded.checkoutEvidenceStillResolved(attempt.invoice_id, resolvedCheckout)) return false;
 
       const payments = await guarded.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
       const balanceDue = computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0),

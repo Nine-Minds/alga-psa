@@ -5322,13 +5322,18 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(directPayment.charge).not.toHaveBeenCalled();
     });
 
-    it.each(['later-page acceptance', 'later-page absence', 'Checkout before reservation', 'Checkout after reservation'])(
+    it.each([
+      'later-page acceptance', 'later-page absence', 'Checkout before reservation', 'Checkout after reservation',
+      'canceled Checkout with acceptance', 'canceled Checkout with absence',
+    ])(
       'T022 reconciles actual Stripe history with %s',
       async (scenario) => {
         const { tenant, invoiceId, autopay, attemptId, service, remoteConnectionId } = await recoveredCheckoutFixture();
         const before = scenario === 'Checkout before reservation';
         const after = scenario === 'Checkout after reservation';
-        const accepted = scenario === 'later-page acceptance';
+        const accepted = scenario.endsWith('acceptance');
+        const canceled = scenario.startsWith('canceled');
+        const canceledIntent = 'pi_prior_closed';
         const postedIntent = 'pi_existing_checkout';
         const postPriorCheckout = async () => {
           const { externalLinkId } = await seedCheckout(tenant, invoiceId);
@@ -5336,6 +5341,19 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           await expectCheckoutLedger(tenant, invoiceId, [15_000]);
         };
         if (before) await postPriorCheckout();
+        if (canceled) {
+          const { externalLinkId, link } = await seedCheckout(tenant, invoiceId);
+          directPayment.expireLink.mockRejectedValueOnce(new Error('Stripe Checkout is already expired'));
+          directPayment.linkStatus.mockResolvedValue({
+            paymentId: canceledIntent, status: 'cancelled', amount: 45_000, currency: 'USD', createdAt: new Date(),
+            checkout: {
+              sessionId: externalLinkId, status: 'expired', paymentStatus: 'unpaid', intentStatus: 'canceled',
+              metadata: { tenant_id: tenant, invoice_id: invoiceId },
+            },
+          });
+          await service.expireActiveLinksForInvoice(invoiceId, 'stale_balance');
+          expect(await link()).toMatchObject({ status: 'expired', metadata: { payment_intent: canceledIntent } });
+        }
 
         let reachedBoundary!: (request: ChargeSavedPaymentMethodRequest) => void;
         const boundary = new Promise<ChargeSavedPaymentMethodRequest>((resolve) => { reachedBoundary = resolve; });
@@ -5356,6 +5374,10 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           id, status: 'succeeded', amount: 15_000, amount_received: 15_000, currency: 'usd',
           customer: request.customerId, metadata,
         });
+        const canceledEntry = {
+          ...historyEntry(canceledIntent, { tenant_id: tenant, invoice_id: invoiceId }),
+          status: 'canceled', amount: 45_000, amount_received: 0,
+        };
         const firstPage = Array.from({ length: 100 }, (_, index) =>
           historyEntry(`pi_other_${index}`, { invoice_id: `other-invoice-${index}` }));
         const list = vi.fn(async ({ starting_after }: { starting_after?: string }) => {
@@ -5363,8 +5385,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           expect(starting_after).toBe('pi_other_99');
           return {
             has_more: false,
-            data: accepted ? [autopayIntentEvidence(tenant, request, 'pi_later_page')] :
-              before ? [historyEntry(postedIntent, { tenant_id: tenant, invoice_id: invoiceId })] : [],
+            data: [
+              ...(accepted ? [autopayIntentEvidence(tenant, request, 'pi_later_page')] : []),
+              ...(before ? [historyEntry(postedIntent, { tenant_id: tenant, invoice_id: invoiceId })] : []),
+              ...(canceled ? [canceledEntry] : []),
+            ],
           };
         });
         Object.assign(adapter, {
@@ -5378,7 +5403,9 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
         const worker = await AutopayService.create(tenant);
         expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
         list.mockResolvedValueOnce({ has_more: true, data: firstPage });
-        if (accepted) {
+        if (canceled) {
+          list.mockResolvedValueOnce({ has_more: false, data: [{ ...canceledEntry, id: 'pi_uncorroborated_cancellation' }] });
+        } else if (accepted) {
           list.mockRejectedValueOnce(new Error('Stripe continuation unavailable'));
         } else if (before) {
           list.mockResolvedValueOnce({ has_more: false, data: [{
@@ -5399,6 +5426,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
           ? { status: 'succeeded' }
           : { status: 'cancelled', reason: 'no_intent_found' });
         expect(list.mock.calls.map(([query]) => query.starting_after)).toEqual([undefined, 'pi_other_99']);
+        if (canceled) {
+          expect(await worker.reconcileAttempt(attemptId, true)).toEqual(accepted
+            ? { status: 'succeeded' } : { status: 'cancelled', reason: 'no_intent_found' });
+          expect(list).toHaveBeenCalledTimes(2);
+        }
         expect(await attempt()).toMatchObject({ idempotency_key: request.idempotencyKey, amount: request.amount });
 
         const payments = accepted ? [45_000] : before || after ? [15_000] : [];
