@@ -191,6 +191,11 @@ test.describe('records import dialogs', () => {
         await expect(page.locator(`#${screen}-import-csv-uneven-rows`)).toContainText('Row 3 has the wrong number of columns: 1 instead of');
         await shot(page, `${screen}-windows-1252`);
       });
+      // Clients starts with a bad row in the file only when the user allows leaving it out; Contacts always leaves it out.
+      if (screen === 'clients') {
+        await expect(page.locator(SCREENS.clients.start)).toBeDisabled();
+        await page.getByRole('dialog').first().getByRole('switch').nth(1).click();
+      }
       await page.locator(SCREENS[screen].start).click();
       await expect(summary(page, screen)).toBeVisible({ timeout: 180_000 });
       await expect(counts(page, screen)).toHaveText('1 created, 0 updated, 0 already existed, 0 failed');
