@@ -626,6 +626,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'signed expiration interrupted at tenant cancellation in history with a same-page conflict',
     'signed expiration interrupted at legacy cancellation in history with a subsequent-page conflict',
     'signed expiration interrupted at tenant cancellation in history with a subsequent-page conflict',
+    'creation interrupted after reserving the lookup before Stripe',
   ])(
     'T022 clears the original email hold after credit recovery (%s)', async (scenario) => {
     const tenant = await createTenant(db, 'T022 Local Reminder');
@@ -640,7 +641,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const creationPromotion = scenario.startsWith('creation failed receipt promotion');
     const nestedInsertFailure = scenario.startsWith('creation failed nested receipt insert');
     const parentPromotionFailure = nestedInsertFailure && scenario.includes('parent promotion');
-    const creationLookup = creationPromotion || nestedInsertFailure || scenario.startsWith('creation interrupted lookup');
+    const creationPreContact = scenario.startsWith('creation interrupted after reserving');
+    const creationLookup = creationPreContact || creationPromotion || nestedInsertFailure || scenario.startsWith('creation interrupted lookup');
     const interruptedSignedRead = scenario.startsWith('signed expiration interrupted');
     const secondLookupPayment = scenario.includes('second lookup');
     const cancellationInHistory = scenario.includes('cancellation in history');
@@ -1109,7 +1111,26 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               if (legacyLookup) await row.update({ credit_recovery_checkout: { session_id: sessionId, payment_intent: null } });
               stripe.lookup.mockResolvedValueOnce(processing);
             }
-            if (nestedInsertFailure) {
+            if (creationPreContact) {
+              const { knex: receiptKnex } = service as unknown as { knex: Knex };
+              const lookup = () => service.recoverExpiredCheckoutCreations(invoiceId)
+                .catch((error: Error) => error.message);
+              expect(await interruptStripeCheckoutRead(receiptKnex, lookup, 'ownership')).toContain('interrupted Checkout read');
+              expect(stripe.reconcileReservation).not.toHaveBeenCalled();
+              const receipts = () => db('payment_webhook_events').where({
+                tenant, invoice_id: invoiceId, event_type: 'psa.checkout.credit_recovery_read',
+              });
+              const [abandoned] = await receipts();
+              expect(abandoned).toMatchObject({ processed: false, processing_status: 'processing' });
+              await expectDelayed();
+
+              featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+              service = await PaymentService.create(tenant);
+              await service.recoverExpiredCheckoutCreations(invoiceId);
+              expect(stripe.reconcileReservation).toHaveBeenCalledExactlyOnceWith(request, linkId, true, expect.any(Function));
+              expect(await receipts().where({ event_id: abandoned.event_id }).first()).toBeUndefined();
+              await expectDelayed();
+            } else if (nestedInsertFailure) {
               const { StripePaymentProvider } = await import('../../../../ee/server/src/lib/payments/StripePaymentProvider');
               const adapter = new StripePaymentProvider(tenant);
               const create = vi.fn();

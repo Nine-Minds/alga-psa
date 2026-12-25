@@ -9,7 +9,11 @@
  * - Recording payments and updating invoice status
  */
 
-import { AUTOPAY_HISTORY_READ, reserveStripeObservation } from './stripeObservationReceipt';
+import {
+  AUTOPAY_HISTORY_READ, lockAbandonedStripeObservations, lockStripeObservation,
+  reclaimUnstartedStripeObservations, reserveStripeObservation, startStripeObservation,
+  STRIPE_OBSERVATION_BEFORE_PROVIDER, unstartedStripeObservations,
+} from './stripeObservationReceipt';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Knex } from 'knex';
@@ -125,7 +129,6 @@ type CheckoutExpirationProtection = {
 
 const PROTECTED_EXPIRATION_SESSION = 'psa_credit_protected_checkout_session';
 const EXPIRATION_RECONCILIATION_READ = 'checkout_expiration_reconciliation';
-const EXPIRATION_READ_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
 const CHECKOUT_READ_WITH_KNOWN_INTENT = 'checkout_read_with_known_intent';
 const CHECKOUT_READ_PAYMENT_INTENT = 'checkout_read_payment_intent';
 const CHECKOUT_RECOVERY_RECEIPT_EVIDENCE = 'checkout_recovery_receipt_evidence';
@@ -571,7 +574,7 @@ export class PaymentService {
       try {
         const saved = await this.recordCheckoutObservation(creation, async () => ({
           ...evidence, result: true,
-        }), { creation });
+        }), { creation, observedEvidence: true });
         if (!saved) throw new Error('Stripe Checkout creation claim changed during lookup');
         journaledMatch = session;
       } catch (error) {
@@ -607,8 +610,8 @@ export class PaymentService {
       ? await this.fenceUnusedCheckoutCreationReads(creation, fixedExpiryPassed)
       : undefined;
     const observed = creditProtected
-      ? await this.recordCheckoutObservation<Awaited<ReturnType<typeof lookup>> | null>(creation, async () => {
-        if (!await claim.clone().first('link_id')) return { result: null };
+      ? await this.recordCheckoutObservation<Awaited<ReturnType<typeof lookup>> | null>(creation, async (_trx, startProviderRead) => {
+        if (!await claim.clone().first('link_id') || !await startProviderRead()) return { result: null };
         let result: Awaited<ReturnType<typeof lookup>>;
         try {
           result = await lookup();
@@ -739,7 +742,7 @@ export class PaymentService {
       .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false });
     const candidates = reads.clone()
       .whereRaw("event_data->>? = 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT])
-      .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]);
+      .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [STRIPE_OBSERVATION_BEFORE_PROVIDER]);
     const interrupted = await candidates.clone().select('event_id', 'event_data', 'processing_status');
     if (!interrupted.length) return 'unneeded';
 
@@ -807,7 +810,7 @@ export class PaymentService {
     const history = new Map<string, CheckoutHistoryEntry>();
     let exhausted = false;
     const verified = await this.recordCheckoutObservation(session, async (_trx, startProviderRead) => {
-      if (!await startProviderRead?.()) return { result: null };
+      if (!await startProviderRead()) return { result: null };
       const result = await verify(
         sessionId, this.captureCheckoutIntent(session, options), () => { exhausted = true; },
         {
@@ -846,7 +849,7 @@ export class PaymentService {
         for (const receipt of current) {
           if (receipt.intent && !receipt.event_data[CHECKOUT_HISTORY_UNATTRIBUTED]) relevant.add(receipt.intent);
           const reservation = receipt.event_data[CHECKOUT_READ_PAYMENT_INTENT];
-          if (reservation && !receipt.event_data[EXPIRATION_READ_BEFORE_PROVIDER]) relevant.add(reservation);
+          if (reservation && !receipt.event_data[STRIPE_OBSERVATION_BEFORE_PROVIDER]) relevant.add(reservation);
         }
         const outcomes = new Map<string, CheckoutHistoryOutcome>();
         for (const entry of history.values()) {
@@ -1014,7 +1017,7 @@ export class PaymentService {
       result: true, intent: intent.id, unattributed,
       paymentStatus: unattributed ? undefined : checkout?.payment_status ?? (intent.status === 'succeeded' ? 'paid' : 'unpaid'),
       cancelled: outcome.attribution === 'invoice' && outcome.settled === 'cancelled',
-    }), options);
+    }), { ...options, observedEvidence: true });
     if (!saved) throw new Error('Stripe Checkout history observation could not be recorded');
     return outcome.attribution;
   }
@@ -1037,15 +1040,14 @@ export class PaymentService {
     const expirationReads = !storedIntent && !options?.obligation && link.metadata?.expire_state === 'awaiting_checkout_outcome'
       ? this.signedUnusedCheckoutReads(link)
       : undefined;
-    const preProviderReads = expirationReads?.clone()
-      .whereRaw("event_data->>? = 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]);
+    const preProviderReads = expirationReads && unstartedStripeObservations(expirationReads.clone());
     const preProviderIds = preProviderReads
       ? await this.knex.transaction((trx) => this.fenceCheckoutReads(preProviderReads, trx))
       : [];
     const provider = this.provider;
     const ambiguousReads = this.checkoutReceiptRows(link, link.external_link_id)
       .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
-      .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [EXPIRATION_READ_BEFORE_PROVIDER])
+      .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [STRIPE_OBSERVATION_BEFORE_PROVIDER])
       .where((read) => {
         read.whereRaw("event_data->>? = 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT]);
         if (expirationReads) read.orWhereIn('event_id', expirationReads.clone().select('event_id'));
@@ -1070,7 +1072,7 @@ export class PaymentService {
       const current = options?.verifyActive || options?.expirationReconciliation
         ? await this.checkoutLinkRow(link).whereIn('status', ['active', 'expire_pending']).transacting(trx).first()
         : link;
-      if (!current || (startProviderRead && !await startProviderRead())) return { result: null };
+      if (!current || !await startProviderRead()) return { result: null };
       const result = await this.readProtectedCheckoutStatus(current, readOptions);
       return this.checkoutStatusObservation(current, result, options?.conflictingIntents);
     }, {
@@ -1090,7 +1092,7 @@ export class PaymentService {
       const excludedHistory: CheckoutHistoryEntry[] = [];
       const known = new Set<string>(knownIntent ? [knownIntent] : []);
       const evidence = await this.recordCheckoutObservation(link, async (_trx, startProviderRead) => {
-        if (!await startProviderRead?.()) return { result: null };
+        if (!await startProviderRead()) return { result: null };
         const capture = this.captureCheckoutIntent(link, readOptions);
         const onHistoryExhausted = () => { historyExhausted = true; };
         const result = await provider?.getVerifiedUnusedCheckout?.(
@@ -1172,7 +1174,7 @@ export class PaymentService {
         expanded.amount === Number(link.amount) && expanded.currency?.toUpperCase() === link.currency;
       const saved = await this.recordCheckoutObservation(link, async () => ({
         result: true, intent, paymentStatus: session.payment_status, cancelled,
-      }), { obligation: options?.obligation });
+      }), { obligation: options?.obligation, observedEvidence: true });
       if (!saved) return false;
     };
   }
@@ -1189,7 +1191,7 @@ export class PaymentService {
 
   private async recordCheckoutObservation<T>(
     link: CheckoutSessionOwner,
-    observe: (trx: Knex.Transaction, startProviderRead?: () => Promise<number>) => Promise<{
+    observe: (trx: Knex.Transaction, startProviderRead: () => Promise<number>) => Promise<{
       result: T;
       sessionId?: string;
       intent?: string;
@@ -1200,7 +1202,7 @@ export class PaymentService {
     }>,
     options?: {
       obligation?: CreditRecoveryCheckout; creation?: CheckoutCreation; snapshot?: CreditRecoveryLink;
-      expirationReconciliation?: boolean; knownIntent?: string;
+      expirationReconciliation?: boolean; knownIntent?: string; observedEvidence?: boolean;
     },
   ): Promise<T | null> {
     const externalEventId = `psa:checkout-read:${randomUUID()}`;
@@ -1210,7 +1212,15 @@ export class PaymentService {
     };
     const rows = this.tenantTable<IPaymentWebhookEvent>('payment_webhook_events');
     const event = { provider_type: 'stripe', external_event_id: externalEventId, event_type: SCHEDULED_CHECKOUT_READ } as const;
-    const tracksProviderStart = Boolean(options?.expirationReconciliation || options?.knownIntent);
+    // Nested receipt writes already have provider evidence. Their parent read
+    // protects that observation until it can be recorded.
+    const beforeProvider = !options?.observedEvidence;
+    const reclaim = (trx: Knex.Transaction) => reclaimUnstartedStripeObservations(
+      this.checkoutReceiptRows(link, session.id)
+        .where({ event_type: SCHEDULED_CHECKOUT_READ })
+        .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NULL`)
+        .whereRaw("event_data #>> '{data,object,payment_status}' IS NULL"), trx,
+    );
 
     // Reserve the observation before contacting Stripe. If the result cannot be saved,
     // the incomplete receipt prevents a later omission from closing the session.
@@ -1220,13 +1230,13 @@ export class PaymentService {
       data: { object: session },
       ...(options?.knownIntent ? { [CHECKOUT_READ_WITH_KNOWN_INTENT]: true, [CHECKOUT_READ_PAYMENT_INTENT]: options.knownIntent } : {}),
       ...(options?.expirationReconciliation ? { [EXPIRATION_RECONCILIATION_READ]: true } : {}),
-      ...(tracksProviderStart ? { [EXPIRATION_READ_BEFORE_PROVIDER]: true } : {}),
-    });
+    }, beforeProvider);
     const creation = options?.creation;
     if (creation) {
       const reserved = await this.knex.transaction(async (trx) => {
         const claim = await this.checkoutCreationSnapshot(creation).transacting(trx).forUpdate().first('link_id');
         if (!claim) return false;
+        if (beforeProvider) await reclaim(trx);
         await reserve(rows.clone().transacting(trx));
         return true;
       });
@@ -1237,33 +1247,22 @@ export class PaymentService {
         await tenantDb(trx, this.tenantId).table('invoices')
           .where({ invoice_id: link.invoice_id }).forUpdate().first('invoice_id');
         if (!await this.checkoutRecoverySnapshot(snapshot).transacting(trx).first('link_id')) return false;
+        if (beforeProvider) await reclaim(trx);
         await reserve(rows.clone().transacting(trx));
         return true;
       });
       if (!reserved) return null;
     } else {
+      if (beforeProvider) await this.knex.transaction(reclaim);
       await reserve(rows.clone());
     }
 
     const read = rows.where(event).where({ processed: false, processing_status: 'processing' });
     const observation = await this.knex.transaction(async (trx) => {
-      // Only the receipt is locked during the provider call. The reservation
-      // was committed first so that losing the connection still leaves evidence.
-      const receipt = read.clone().transacting(trx);
-      // KEY SHARE excludes the recovery selector's FOR UPDATE while allowing
-      // a separate transaction to commit the non-key marker update. Holding
-      // ownership first leaves the reservation recoverable if this read is
-      // interrupted acquiring the lock or rechecking the link.
-      const owned = await (tracksProviderStart ? receipt.forKeyShare() : receipt.forUpdate())
-        .first('event_id');
-      if (!owned) return { result: null };
+      // Reserve durably first, then hold only the receipt during provider I/O.
+      if (!await lockStripeObservation(read, trx, beforeProvider)) return { result: null };
 
-      // A committed transition means Stripe may have been contacted. Recovery
-      // can resolve this state using independent provider history, including
-      // when the owner dies during the update and cannot run cleanup.
-      const startProviderRead = tracksProviderStart ? () => read.clone().update({
-        event_data: this.knex.raw('event_data - ?::text', [EXPIRATION_READ_BEFORE_PROVIDER]),
-      }) : undefined;
+      const startProviderRead = () => startStripeObservation(read, this.knex);
       const { result, sessionId, intent, paymentStatus, uncertain, cancelled, unattributed } = await observe(trx, startProviderRead);
       if (intent) {
         const duplicate = await this.checkoutIntentReceipts(link, sessionId ?? session.id).transacting(trx)
@@ -1357,7 +1356,10 @@ export class PaymentService {
       const reads = this.checkoutReceiptRows(link, sessionId)
         .where({ event_type: SCHEDULED_CHECKOUT_READ, processed: false })
         .where((read) => read.whereRaw("event_data->>? IS DISTINCT FROM 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT])
-          .orWhereRaw("event_data->>? = 'true'", [EXPIRATION_READ_BEFORE_PROVIDER]));
+          .orWhereRaw("event_data->>? = 'true'", [STRIPE_OBSERVATION_BEFORE_PROVIDER]))
+        .where((read) => read.whereRaw("event_data->>? IS DISTINCT FROM 'true'", [STRIPE_OBSERVATION_BEFORE_PROVIDER])
+          .orWhereRaw("event_data->>? = 'true'", [CHECKOUT_READ_WITH_KNOWN_INTENT])
+          .orWhereRaw("event_data->>? = 'true'", [EXPIRATION_RECONCILIATION_READ]));
       if (!storedIntent) {
         const intent = this.checkoutIntentReceipts(link, sessionId)
           .whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`).select(this.knex.raw('1'));
@@ -1436,7 +1438,8 @@ export class PaymentService {
     if (!expiration && !fixedExpiryPassed) return;
 
     const readIds = await this.knex.transaction((trx) => this.fenceCheckoutReads(
-      this.unusedCheckoutCreationReads(this.checkoutReceiptRows(creation), creation.link_id), trx,
+      this.unusedCheckoutCreationReads(this.checkoutReceiptRows(creation), creation.link_id)
+        .whereRaw("event_data->>? IS DISTINCT FROM 'true'", [STRIPE_OBSERVATION_BEFORE_PROVIDER]), trx,
     ));
     return { sessionId: expiration?.session_id, readIds };
   }
@@ -1449,7 +1452,7 @@ export class PaymentService {
   }
 
   private async fenceCheckoutReads(reads: ReturnType<PaymentService['checkoutReceiptRows']>, trx: Knex.Transaction) {
-    const abandoned = await reads.clone().transacting(trx).forUpdate().skipLocked().pluck<string[]>('event_id');
+    const abandoned = await lockAbandonedStripeObservations(reads, trx);
     if (abandoned.length) {
       // A live read holds its row lock. An abandoned reserver cannot write
       // evidence after its receipt has been marked failed.
@@ -2952,7 +2955,7 @@ export class PaymentService {
     const outcome = creditProtected
       ? await this.recordCheckoutObservation<CheckoutExpirationOutcome | null>(link, async (trx, startProviderRead) => {
         const current = await this.checkoutLinkSnapshot(link).transacting(trx).first('link_id');
-        if (!current || (startProviderRead && !await startProviderRead())) return { result: null };
+        if (!current || !await startProviderRead()) return { result: null };
         const result = await expire();
         if (!('error' in result)) {
           if (!result.expiration) return { result };
