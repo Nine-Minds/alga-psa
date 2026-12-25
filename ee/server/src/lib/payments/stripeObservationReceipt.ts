@@ -52,6 +52,14 @@ export function beginStripeObservationEvidence(rows: ObservationRows, db: Knex) 
     .update({ event_data: db.raw('event_data - ?::text', [STRIPE_OBSERVATION_REPEATABLE_READ]) });
 }
 
+export async function retainFailedStripeObservation(rows: ObservationRows) {
+  // Leave the payload intact. The failed state bars reclamation even when
+  // the write that would have removed the repeatable-read marker was rejected.
+  if (await rows.clone().update({ processing_status: 'failed' }) !== 1) {
+    throw new Error('Stripe observation uncertainty could not be retained');
+  }
+}
+
 export function lockAbandonedStripeObservations(rows: ObservationRows, trx: Knex.Transaction) {
   return rows.clone().transacting(trx).forUpdate().skipLocked().pluck<string[]>('event_id');
 }
