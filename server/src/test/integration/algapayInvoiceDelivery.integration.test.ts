@@ -584,6 +584,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     'interrupted active paid Checkout with receipt-only intent and with live owner then paid',
     'interrupted active paid Checkout with receipt-only intent and with conflicting history then paid',
     'interrupted active paid Checkout with unrelated direct charge then paid',
+    'interrupted active paid Checkout with unrelated direct charge before attempt update then paid',
     'interrupted active paid Checkout with unidentified charge then paid',
     'interrupted active paid Checkout with receipt-only intent and with conflicting history on first page then paid',
     'interrupted active paid Checkout with receipt-only evidence mutated during history then paid',
@@ -1557,6 +1558,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
 
           if (scenario.includes('moved during history') || scenario.includes('mutated during history')) {
             expect(observationId).toBeDefined();
+            const original = await observations().where({ event_id: observationId }).first('event_data');
             history.mockImplementationOnce(async () => {
               await observations().where({ event_id: observationId }).update({
                 event_data: scenario.includes('moved during history')
@@ -1567,9 +1569,12 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             });
             await syncDue();
             expect(history).toHaveBeenCalledOnce();
-            await expectHeld();
-            expect(await link()).toMatchObject({ status: 'expire_pending' });
-            return;
+            for (let retry = 0; retry < 3; retry++) {
+              if (retry > 0) await syncDue();
+              await expectHeld();
+              expect(await link()).toMatchObject({ status: 'expire_pending' });
+            }
+            await observations().where({ event_id: observationId }).update({ event_data: original.event_data });
           }
           if (!beforeProvider) {
             history.mockResolvedValueOnce({ data: [], has_more: false });
@@ -1637,10 +1642,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
             if (identified) {
               const attemptId = randomUUID();
               const { profileId, methodId } = await seedDirectCard(unrelated.clientId, customer);
+              const postingBeforeAttemptUpdate = scenario.includes('before attempt update');
               await db('invoice_autopay_attempts').insert({
                 tenant, attempt_id: attemptId, invoice_id: unrelated.invoiceId, billing_profile_id: profileId,
-                payment_method_id: methodId, attempt_number: 1, scheduled_for: new Date(), status: 'succeeded',
-                amount: direct.amount, currency: 'USD', provider_type: 'stripe', payment_intent_id: direct.id,
+                payment_method_id: methodId, attempt_number: 1, scheduled_for: new Date(),
+                status: postingBeforeAttemptUpdate ? 'processing' : 'succeeded',
+                amount: direct.amount, currency: 'USD', provider_type: 'stripe',
+                payment_intent_id: postingBeforeAttemptUpdate ? null : direct.id,
                 idempotency_key: attemptId,
               });
               Object.assign(direct.metadata, { autopay_attempt_id: attemptId });
@@ -1650,6 +1658,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
               })).toMatchObject({ paymentRecorded: true });
               expect(await db('invoice_payments').where({ tenant, reference_number: direct.id }).first())
                 .toMatchObject({ invoice_id: unrelated.invoiceId });
+              if (postingBeforeAttemptUpdate) {
+                expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId }).first())
+                  .toMatchObject({ status: 'processing', payment_intent_id: null });
+              }
             }
             history.mockResolvedValue({ data: [intent, direct], has_more: false });
             if (!identified) {

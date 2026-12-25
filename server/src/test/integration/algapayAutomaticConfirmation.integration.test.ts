@@ -1021,17 +1021,19 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
 
   it('CE schema without EE autopay tables executes confirmation handling inside PG event transaction without aborting', async () => {
     const ceCatalog = await db.raw<{
-      rows: Array<{ has_mandate: boolean; has_attempts: boolean; has_links: boolean }>;
+      rows: Array<{ has_mandate: boolean; has_attempts: boolean; has_links: boolean; has_receipts: boolean }>;
     }>(
       `SELECT
          to_regclass('public.billing_profile_autopay') IS NOT NULL AS has_mandate,
          to_regclass('public.invoice_autopay_attempts') IS NOT NULL AS has_attempts,
-         to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links`,
+         to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links,
+         to_regclass('public.payment_webhook_events') IS NOT NULL AS has_receipts`,
     );
     expect(ceCatalog.rows[0]).toEqual({
       has_mandate: false,
       has_attempts: false,
       has_links: false,
+      has_receipts: false,
     });
 
     const tenant = await createTenant(db, 's10-ce-tx-safe');
@@ -1061,12 +1063,13 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
     // Provision minimal EE direct-payment tables on this isolated disposable test DB if absent,
     // and drop any tables created by this test in `finally` so test shuffling stays order-independent.
     const preCatalog = await db.raw<{
-      rows: Array<{ has_mandate: boolean; has_attempts: boolean; has_links: boolean }>;
+      rows: Array<{ has_mandate: boolean; has_attempts: boolean; has_links: boolean; has_receipts: boolean }>;
     }>(
       `SELECT
          to_regclass('public.billing_profile_autopay') IS NOT NULL AS has_mandate,
          to_regclass('public.invoice_autopay_attempts') IS NOT NULL AS has_attempts,
-         to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links`,
+         to_regclass('public.invoice_payment_links') IS NOT NULL AS has_links,
+         to_regclass('public.payment_webhook_events') IS NOT NULL AS has_receipts`,
     );
     const createdTables: string[] = [];
     if (!preCatalog.rows[0].has_mandate) {
@@ -1074,6 +1077,8 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         CREATE TABLE public.billing_profile_autopay (
           tenant uuid NOT NULL,
           billing_profile_id uuid NOT NULL,
+          payment_method_id uuid,
+          authorized_at timestamptz,
           is_enabled boolean NOT NULL DEFAULT false
         );
       `);
@@ -1107,6 +1112,20 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         );
       `);
       createdTables.push('invoice_payment_links');
+    }
+    if (!preCatalog.rows[0].has_receipts) {
+      await db.raw(`
+        CREATE TABLE public.payment_webhook_events (
+          tenant uuid NOT NULL,
+          invoice_id uuid,
+          provider_type text NOT NULL,
+          event_type text NOT NULL,
+          event_data jsonb NOT NULL,
+          processed boolean NOT NULL DEFAULT false,
+          processing_status text
+        );
+      `);
+      createdTables.push('payment_webhook_events');
     }
 
     try {

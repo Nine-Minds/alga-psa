@@ -127,6 +127,7 @@ const EXPIRATION_RECONCILIATION_READ = 'checkout_expiration_reconciliation';
 const EXPIRATION_READ_BEFORE_PROVIDER = 'checkout_expiration_before_provider';
 const CHECKOUT_READ_WITH_KNOWN_INTENT = 'checkout_read_with_known_intent';
 const CHECKOUT_READ_PAYMENT_INTENT = 'checkout_read_payment_intent';
+const CHECKOUT_RECOVERY_RECEIPT_EVIDENCE = 'checkout_recovery_receipt_evidence';
 const CHECKOUT_HISTORY_UNATTRIBUTED = 'checkout_history_unattributed';
 const CHECKOUT_HISTORY_EXCLUDED = 'psa.checkout.history_excluded';
 const UUID_FORMAT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -747,6 +748,34 @@ export class PaymentService {
       this.knex.raw(`${EXPIRATION_RECEIPT_INTENT} AS intent`),
     );
     const before = await observations().whereRaw(`${EXPIRATION_RECEIPT_INTENT} IS NOT NULL`);
+    const evidence = Object.fromEntries(before
+      .filter((receipt) => !receipt.event_data[CHECKOUT_HISTORY_UNATTRIBUTED])
+      .map(({ event_id, event_type, external_event_id, event_data }) => [
+        event_id, { event_type, external_event_id, event_data },
+      ]));
+    const eligible = interrupted.filter((read) => read.processing_status !== 'failed').map((read) => read.event_id);
+    const pinned = await this.knex.transaction(async (trx) => {
+      const pending = candidates.clone().whereIn('event_id', eligible)
+        .whereRaw("processing_status IS DISTINCT FROM 'failed'").transacting(trx);
+      const locked = await pending.clone().forUpdate().skipLocked().select('event_data');
+      if (locked.length !== eligible.length) return false;
+
+      for (const { event_data } of locked) {
+        const saved = event_data[CHECKOUT_RECOVERY_RECEIPT_EVIDENCE];
+        if (saved !== undefined && (!saved || typeof saved !== 'object' || Array.isArray(saved) ||
+            Object.entries(saved).some(([id, receipt]) => !isDeepStrictEqual(receipt, evidence[id])))) return false;
+      }
+
+      // Keep the first evidence on the abandoned read itself. Corroboration
+      // journaled during a failed scan can add references, but cannot replace it.
+      await pending.whereRaw('event_data->?::text IS NULL', [CHECKOUT_RECOVERY_RECEIPT_EVIDENCE])
+        .update({ event_data: trx.raw('event_data || jsonb_build_object(?::text, ?::jsonb)', [
+          CHECKOUT_RECOVERY_RECEIPT_EVIDENCE, JSON.stringify(evidence),
+        ]) });
+      return true;
+    });
+    if (!pinned) return 'blocked';
+
     const known = new Set<string>();
     if (obligation?.payment_intent) known.add(obligation.payment_intent);
     if (stored) known.add(stored);
@@ -810,7 +839,6 @@ export class PaymentService {
         // original receipt or change its ownership, contents or processing state.
         if (before.some((receipt) => !isDeepStrictEqual(receipt, byId.get(receipt.event_id)))) return 'blocked';
 
-        const eligible = interrupted.filter((read) => read.processing_status !== 'failed').map((read) => read.event_id);
         if (eligible.some((id) => !byId.has(id))) return 'blocked';
 
         const relevant = new Set(known);
@@ -934,7 +962,7 @@ export class PaymentService {
     if (hasAutopay.rows[0]?.relation) {
       const attempts = db.table('invoice_autopay_attempts').where({ provider_type: 'stripe' }).where((query) => {
         query.where({ payment_intent_id: intent.id });
-        if (attemptId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+        if (attemptId && UUID_FORMAT.test(attemptId)) {
           query.orWhere({ attempt_id: attemptId });
         }
       });
