@@ -2062,11 +2062,11 @@
           },
           "sample-high-line-count": {
             "label": "Numero elevato di righe",
-            "description": "Fattura di grandi dimensioni per verificare la visualizzazione di tabelle dense e totali."
+            "description": "Fattura di grandi dimensioni per verificare la visualizzazione delle tabelle dense e dei totali."
           },
           "sample-managed-services-bundles": {
             "label": "Pacchetti di servizi gestiti",
-            "description": "Pacchetti a prezzo fisso con righe dei componenti: numero di postazioni, variazione +/- rispetto al periodo precedente e un pacchetto misto con servizi per postazione e a importo allocato."
+            "description": "Pacchetti a prezzo fisso con righe dei componenti: numero di postazioni, variazione +/- rispetto al periodo precedente e un pacchetto misto, in parte a postazioni e in parte con prezzo ripartito."
           },
           "sample-simple-quote": {
             "label": "Preventivo semplice",
@@ -2074,11 +2074,11 @@
           },
           "sample-phased-quote": {
             "label": "Progetto a fasi",
-            "description": "Preventivo per un progetto in più fasi con opzioni aggiuntive e sconti."
+            "description": "Preventivo per un progetto in più fasi con aggiunte facoltative e sconti."
           },
           "sample-large-quote": {
             "label": "Grande impresa",
-            "description": "Preventivo con un numero elevato di righe per un'implementazione in ambito aziendale."
+            "description": "Preventivo con un numero elevato di righe per un'implementazione presso una grande impresa."
           }
         }
       },
