@@ -1800,7 +1800,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                     <Button
                       id="quote-form-overflow"
                       variant="outline"
-                      className="h-9 w-9 p-0"
+                      className="h-control w-control p-0"
                       aria-label={t('quoteForm.actions.moreActions', { defaultValue: 'More actions' })}
                     >
                       <MoreVertical className="h-4 w-4" />

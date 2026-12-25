@@ -254,7 +254,7 @@ function MultiSelectPanel({ id, label, placeholder, searchPlaceholder, items, se
               className="pl-8 h-8 text-sm"
               autoComplete="off"
             />
-            <Search className="absolute left-2.5 top-2 h-4 w-4 text-gray-400 pointer-events-none" />
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
         </div>
 
@@ -333,7 +333,7 @@ function MultiSelectPanel({ id, label, placeholder, searchPlaceholder, items, se
         type="button"
         variant="outline"
         onClick={() => { setIsOpen(!isOpen); setSearch(''); }}
-        className="w-full justify-between min-h-[38px] h-auto"
+        className="w-full justify-between min-h-control h-auto"
       >
         <span className={selectedItems.length === 0 ? 'text-gray-500' : ''}>
           {triggerLabel}

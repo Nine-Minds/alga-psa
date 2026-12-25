@@ -960,7 +960,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                     <Button
                       id="bucket-usage-columns-trigger"
                       variant="outline"
-                      className="flex items-center gap-1.5 h-[38px]"
+                      className="flex items-center gap-1.5"
                     >
                       <Settings2 className="h-4 w-4" />
                       {t('contractReports.columnsMenu.label', { defaultValue: 'Columns' })}

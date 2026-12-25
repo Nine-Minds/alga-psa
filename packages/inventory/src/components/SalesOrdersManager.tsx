@@ -809,7 +809,7 @@ export function SalesOrdersManager({
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
                 id="sales-order-currency"
-                className="h-10 flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
               >
                 {form.currency_code || t('salesOrders.currencyFromClient', 'Set from client')}
               </div>

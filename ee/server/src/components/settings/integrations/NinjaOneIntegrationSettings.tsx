@@ -551,7 +551,7 @@ const NinjaOneIntegrationSettings: React.FC = () => {
                   </label>
                   <select
                     id="ninjaone-region-select"
-                    className="rounded-md border px-3 py-1.5 text-sm"
+                    className="rounded-md border px-3 h-control text-sm"
                     value={selectedRegion}
                     onChange={(e) => setSelectedRegion(e.target.value as NinjaOneRegion)}
                   >

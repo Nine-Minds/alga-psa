@@ -297,7 +297,7 @@ export const ContactPicker = ({
                 autoComplete="off"
                 autoFocus
               />
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             </div>
           </div>
           <div

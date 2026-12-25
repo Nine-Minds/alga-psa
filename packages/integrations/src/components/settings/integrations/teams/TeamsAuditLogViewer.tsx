@@ -98,7 +98,7 @@ export function TeamsAuditLogViewer() {
                 </Label>
                 <select
                   id="teams-audit-surface-filter"
-                  className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                   value={surfaceFilter}
                   onChange={(event) => setSurfaceFilter(event.target.value)}
                 >
@@ -117,7 +117,7 @@ export function TeamsAuditLogViewer() {
                 </Label>
                 <input
                   id="teams-audit-action-filter"
-                  className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
                   value={actionFilter}
                   onChange={(event) => setActionFilter(event.target.value)}
                   placeholder={t('integrations.teams.settings.auditLog.filter.actionPlaceholder', { defaultValue: 'e.g. assign_ticket' })}

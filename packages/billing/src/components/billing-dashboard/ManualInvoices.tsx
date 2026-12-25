@@ -1675,7 +1675,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   value={currentInvoiceData.invoice_number}
                   // Use index -1 to signify changing the invoice number itself
                   onChange={(e) => handleItemChange(-1, 'invoice_number', e.target.value)}
-                  className="border rounded-md px-3 py-2 w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                  className="border rounded-md px-3 h-control w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
             )}
@@ -1904,7 +1904,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                     placeholder={t('manualInvoices.placeholders.invoiceNumberOptional', {
                       defaultValue: 'Leave blank to auto-generate',
                     })}
-                    className="border rounded-md px-3 py-2 w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                    className="border rounded-md px-3 h-control w-full max-w-xs shadow-sm focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
               )}

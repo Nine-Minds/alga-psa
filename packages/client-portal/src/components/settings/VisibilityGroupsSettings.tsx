@@ -558,7 +558,7 @@ export function VisibilityGroupsSettings() {
                   </Label>
                   <select
                     id={`assignment-${contact.contact_name_id}`}
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 py-2"
+                    className="mt-1 h-control w-full rounded-md border border-input bg-background px-3"
                     value={assignments[contact.contact_name_id] || FULL_ACCESS_VALUE}
                     onChange={(event) => void updateAssignment(contact.contact_name_id, event.target.value)}
                     disabled={isSaving || isLoading}

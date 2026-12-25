@@ -2134,7 +2134,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenEmailNotificationLogs}
                   aria-label={t('info.openEmailNotificationLogs', 'View email notification logs')}
-                  className="h-9 w-9"
+                  className="h-control w-control"
                 >
                   <Mail className="w-4 h-4" />
                 </Button>
@@ -2149,7 +2149,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenActivityLog}
                   aria-label={t('info.openActivityLog', 'View activity log')}
-                  className="h-9 w-9"
+                  className="h-control w-control"
                 >
                   <History className="w-4 h-4" />
                 </Button>

@@ -369,7 +369,7 @@ export function QuoteSendRecipientsField({
         aria-expanded={open}
         disabled={disabled || !clientId}
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full justify-between h-10"
+        className="w-full justify-between"
       >
         <span className="truncate text-muted-foreground">{triggerLabel}</span>
         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />

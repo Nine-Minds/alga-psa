@@ -224,7 +224,7 @@ export default function TicketFixedFeeServicesCard({
           </div>
           <div className="space-y-2">
             <Label>{t('fixedFeeServices.total')}</Label>
-            <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+            <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
               {price && validQuantity ? money(Number(price.rate) * Number(quantity), currency) : '-'}
             </div>
           </div>
