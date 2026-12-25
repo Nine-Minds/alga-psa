@@ -484,7 +484,10 @@ export async function planCatalogPrices(
       const code = priceError.error === 'currency_unresolved' ? 'CONFIG_TENANT_CURRENCY_MISSING'
         : priceError.error === 'price_missing' ? 'CATALOG_PRICE_MISSING'
           : 'CATALOG_PRICE_INVALID';
-      rows.push({ ...base, outcome: 'invalid', code, message: `${message} (${priceError.text ?? ''})` });
+      rows.push({
+        ...base, outcome: 'invalid', code, message: `${message} (${priceError.text ?? ''})`,
+        ...(priceError.error === 'ambiguous' ? { ambiguousPrice: priceError.text ?? '' } : {}),
+      });
       addBlock(row, code, message);
       continue;
     }

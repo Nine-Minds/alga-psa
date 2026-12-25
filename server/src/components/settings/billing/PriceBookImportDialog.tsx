@@ -100,6 +100,7 @@ const nextMonthBoundary = (): Date => {
 export default function PriceBookImportDialog({ isOpen, onClose, onApplied, savedJobId = null, marketplaceSubscriptionsEnabled: marketplaceSubscriptionsEnabledProp = false }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const { t: tImport } = useTranslation('msp/settings');
+  const { t: tCommon } = useTranslation('common');
   const format = useCurrencyFormat();
   const [serverMarketplaceEnabled, setServerMarketplaceEnabled] = React.useState(false);
   const marketplaceSubscriptionsEnabled = marketplaceSubscriptionsEnabledProp || serverMarketplaceEnabled;
@@ -483,7 +484,15 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       render: (_: string, row: PriceBookPreviewRow) => (
         <div className="space-y-1">
           <Badge variant={OUTCOME_VARIANT[row.outcome]}>{t(`priceBooks.import.outcome.${row.outcome}`, { defaultValue: row.outcome })}</Badge>
-          {row.message && <div className="text-xs text-muted-foreground">{row.message}</div>}
+          {row.message && (
+            <div className="text-xs text-muted-foreground">
+              {row.ambiguousPrice === undefined ? row.message : tCommon('csvFile.values.ambiguousNumber', {
+                defaultValue: '{{column}}: "{{value}}" can mean a decimal number or thousands, so it is not imported. Change the decimal mark, or correct the file.',
+                column: t('priceBooks.import.targets.price', { defaultValue: 'Price' }),
+                value: row.ambiguousPrice,
+              })}
+            </div>
+          )}
           {row.candidates.length > 0 && (
             <ul className="list-disc pl-4 text-xs text-muted-foreground">{row.candidates.map((candidate) => <li key={candidate}>{candidate}</li>)}</ul>
           )}

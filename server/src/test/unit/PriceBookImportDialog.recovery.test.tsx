@@ -4,8 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import '@testing-library/jest-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import de from '../../../public/locales/de/msp/billing-settings.json';
+import deCommon from '../../../public/locales/de/common.json';
 import deSettings from '../../../public/locales/de/msp/settings.json';
 import en from '../../../public/locales/en/msp/billing-settings.json';
+import enCommon from '../../../public/locales/en/common.json';
 import enSettings from '../../../public/locales/en/msp/settings.json';
 import es from '../../../public/locales/es/msp/billing-settings.json';
 import fr from '../../../public/locales/fr/msp/billing-settings.json';
@@ -59,7 +61,7 @@ vi.mock('@alga-psa/ui/components/csvFile/CsvFileFormatControls', () => ({
   CsvFileFormatControls: ({ format, detected, onChange, showDecimalMark }: any) => <button data-testid="csv-format" onClick={() => onChange({ delimiter: '\t' })}>{JSON.stringify({ format, detected, showDecimalMark })}</button>,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: (namespace: string) => ({ t: (key: string, options?: any) => {
-  const texts = namespace === 'msp/settings' ? settings : mocks.translations;
+  const texts = namespace === 'msp/settings' ? settings : namespace === 'common' ? common : mocks.translations;
   const value = key.split('.').reduce((current: any, part) => current?.[part], texts[mocks.locale]);
   return typeof value === 'string' ? value.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? '')) : options?.defaultValue ?? key;
 } }) }));
@@ -87,6 +89,7 @@ afterEach(() => {
 
 mocks.translations = { de, en, es, fr, it: itLocale, nl, pl, pt, sv, xx, yy };
 const settings: Record<string, any> = { de: deSettings, en: enSettings };
+const common: Record<string, any> = { de: deCommon, en: enCommon };
 
 it('keeps the reopened job report when an earlier report arrives late', async () => {
   let finishEarlier!: (report: unknown) => void;
@@ -426,4 +429,35 @@ it('renders candidate details in the preview table for blank-price ambiguous and
   expect(screen.getByText('Shared Support · Consulting · fixed · Current CAD price: C$35.00')).toBeInTheDocument();
   expect(screen.getByText('Conflict Product A · SKU CONF-A · Hardware · usage · Current CAD price: C$12.00')).toBeInTheDocument();
   expect(screen.getByText('Conflict Product B · SKU CONF-B · Hardware · usage · Current CAD price: C$18.00')).toBeInTheDocument();
+});
+
+it('words a price with two meanings in the language of the user', async () => {
+  mocks.locale = 'de';
+  mocks.getReport.mockResolvedValueOnce({ rows: [], counts: {}, jobState: 'draft', bookStatus: 'draft', publicationMessage: null });
+  mocks.preview.mockResolvedValueOnce({
+    state: 'ready', issues: [], priceBookName: 'Preise', effectiveDate: '2027-06-01',
+    counts: { create: 0, update: 0, unchanged: 0, unmatched: 0, ambiguous: 0, conflict: 0, invalid: 1 },
+    rows: [{
+      packageRecordId: 'pkg', sourceRow: 4, outcome: 'invalid', code: 'CATALOG_PRICE_INVALID',
+      message: 'The price can mean a decimal number or thousands. (1.234)', ambiguousPrice: '1.234',
+      itemName: 'Router', itemKind: 'product', currency: 'EUR', currentRateMinor: null, newRateMinor: null,
+      candidates: [], warnings: [], alreadyApplied: false,
+    }],
+    impact: { willChange: [], custom: [], unreviewed: [], excluded: [], totalMonthlyDeltaByCurrency: {} },
+    createsItems: false, blockedRowCount: 1, previewFingerprint: 'ambiguous-fp',
+  });
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => ({
+    ok: true,
+    json: async () => (String(input).endsWith('/inspect')
+      ? { headers: ['SKU', 'Preis'], sampleRows: [], mapping: { SKU: 'sku', Preis: 'price' } }
+      : { migrationJobId: 'ambiguous-job' }),
+  })));
+  render(<PriceBookImportDialog isOpen onClose={vi.fn()} onApplied={mocks.onApplied} />);
+  fireEvent.change(document.getElementById('price-book-import-file')!, { target: { files: [new File(['x'], 'preise.csv')] } });
+  fireEvent.change(document.getElementById('price-book-import-name')!, { target: { value: 'Preise' } });
+  fireEvent.click(document.getElementById('price-book-import-inspect')!);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  fireEvent.click(document.getElementById('price-book-import-upload')!);
+  expect(await screen.findByText(/^Preis: „1\.234“ kann eine Dezimalzahl oder Tausender bedeuten/)).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent('can mean a decimal number');
 });
