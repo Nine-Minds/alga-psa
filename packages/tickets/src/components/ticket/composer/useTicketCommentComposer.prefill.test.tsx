@@ -235,3 +235,16 @@ describe('composer prefill handle', () => {
     expect(viaPrefill.result.current.composer.buildSubmitArgs()).toEqual(byHand.result.current.composer.buildSubmitArgs());
   });
 });
+
+it('keeps an open ordinary draft on its original visibility when the host preference arrives', () => {
+  const { result, rerender } = renderHook(({ initialInternal }) => useTicketCommentComposer({
+    configuredAudiences: null,
+    audienceSelectable: false,
+    allowEmailRecipients: false,
+    initialInternal,
+  }), { initialProps: { initialInternal: false } });
+
+  act(() => { result.current.open('top'); });
+  rerender({ initialInternal: true });
+  expect(result.current.isInternal).toBe(false);
+});

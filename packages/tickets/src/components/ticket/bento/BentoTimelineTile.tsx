@@ -961,7 +961,7 @@ export function BentoTimelineTile({
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
         key={`${editorKey}-${draftSnapshot.generation}`}
         roomName={`ticket-${ticketId}`}
-        initialContent={draftSnapshot.blocks ?? DEFAULT_BLOCK}
+        initialContent={(draftSnapshot.prefill || stagedFiles.length > 0) ? draftSnapshot.blocks ?? DEFAULT_BLOCK : DEFAULT_BLOCK}
         preserveInitialBlocks={draftSnapshot.prefill !== null}
         preserveNestedContent={composerState.preservePrefilledDescendants}
         editorRef={composeEditorRef}

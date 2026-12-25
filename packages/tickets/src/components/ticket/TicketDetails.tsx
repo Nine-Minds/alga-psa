@@ -768,8 +768,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 if (pendingResolution.composerContent) {
                     complete?.(() => {
                         composerUploads.resetDraftTracking();
-                        if (commentDraft.read().prefill) commentDraft.reset(true);
-                        else resetCommentComposer();
+                        resetCommentComposer(true);
                     });
                 }
             } else {
@@ -2256,7 +2255,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     }, [ticket.ticket_id, onSaved]);
 
-    const resetCommentComposer = commentDraft.clearContent;
+    const resetCommentComposer = (keepOpen = false) => {
+        const prefilled = commentDraft.read().prefill !== null;
+        if (prefilled) commentDraft.stagedAttachments.clear();
+        if (prefilled && keepOpen) commentDraft.reset(true);
+        else commentDraft.clearContent();
+    };
     const composerGeneration = commentDraft.snapshot.generation;
     const syncComposerContent = (writeContent: PartialBlock[]) => {
         const current = commentDraft.read();

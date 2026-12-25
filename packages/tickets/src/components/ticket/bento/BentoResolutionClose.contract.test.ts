@@ -77,7 +77,7 @@ describe('resolution comment close contract', () => {
     // so an internal note can also be the resolution.
     const controller = read('../composer/useTicketCommentComposer.ts');
     expect(tile).toContain("const composerVisibility: 'client' | 'internal'");
-    expect(controller).toContain('const isInternal = snapshot.isInternal ?? initialInternal;');
+    expect(controller).toContain('const isInternal = snapshot.isInternal ?? initialVisibility;');
     expect(tile).not.toContain("'resolution'");
     expect(tile).toContain('id={`${id}-composer-resolution-toggle`}');
     expect(controller).toContain('isInternal,\n      isResolution,');

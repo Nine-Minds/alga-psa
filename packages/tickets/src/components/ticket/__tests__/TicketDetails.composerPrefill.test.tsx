@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PartialBlock } from '@blocknote/core';
 import { SuggestionMenu } from '@blocknote/core/extensions';
 import type { CannedResponseMergeContext, IComment } from '@alga-psa/types';
+import { hasAuthoredEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { emptyMergeContext } from '../../../lib/cannedResponses/mergeFields';
 import type { ComposerAudience } from '../CommentAudienceControl';
 import { snapshotConversationContent } from '../../../../../co-managed/src/conversationContent';
@@ -1432,10 +1433,14 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
   );
 
   it.each(['success', 'failure', 'cancel'] as const)('retains or clears a blocked resolution on %s', async (outcome) => {
-    const composer = setup(layout, undefined, true);
+    const staging = createAttachmentStaging(() => 'resolution-file');
+    const composer = setup(layout, undefined, true, { staging });
     composer.checkTicketClosure.mockResolvedValue({ wouldClose: true, allowed: false, failures: [], canOverride: true });
     if (outcome === 'failure') composer.overrideResolution.mockRejectedValueOnce(new Error('Override failed'));
     await composer.prefill(paragraph('Blocked resolution'));
+    fireEvent.change(document.getElementById('co-shared-comment-files')!, {
+      target: { files: [new File(['resolution'], 'resolution.txt')] },
+    });
     fireEvent.change(composer.control(layout === 'entry' ? 'status-after-posting-select' : 'composer-status-after-posting-select'),
       { target: { value: 'status-closed' } });
     await act(async () => { fireEvent.click(composer.send()); });
@@ -1446,7 +1451,9 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
     if (outcome !== 'success') {
       expect(composerHandleRef.current!.hasContent()).toBe(true);
       expect(composer.editor()).toHaveTextContent('Blocked resolution');
+      expect(getEditor()?.isEditable).toBe(true);
       expect(composer.dismissIsGuarded()).toBe(true);
+      expect(staging.getSnapshot()).toHaveLength(1);
       return;
     }
     expect(composer.overrideResolution).toHaveBeenCalledExactlyOnceWith(
@@ -1454,6 +1461,8 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s repair regressions',
       expect.anything(), null, undefined, 'requester', expect.objectContaining({ overrideCloseRules: true }),
     );
     expect.soft(composer.editor()?.textContent?.trim() ?? '').toBe('');
+    expect.soft(hasAuthoredEditorContent(composer.draftContent())).toBe(false);
+    expect.soft(staging.getSnapshot()).toHaveLength(0);
     expect.soft(composerHandleRef.current!.hasContent()).toBe(false);
     expect.soft(composer.dismissIsGuarded()).toBe(false);
     await act(async () => { fireEvent.click(composer.send()); });

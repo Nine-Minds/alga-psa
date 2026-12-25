@@ -257,7 +257,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     if (!params.draft) draft.clearContent();
   }
   const { isOpen, placement, isResolution, isSchedule, scheduledPublishAt, statusAfterPostingId } = snapshot;
-  const isInternal = snapshot.isInternal ?? initialInternal;
+  // Preserve the mounted composer's initial lane while viewer preferences load.
+  const initialVisibility = useRef(initialInternal).current;
+  const isInternal = snapshot.isInternal ?? initialVisibility;
   const composerAudience = snapshot.audience === undefined ? defaultAudience : snapshot.audience;
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const notificationSuppression = snapshot.notificationSuppression ?? defaultNotificationSuppression();
@@ -420,7 +422,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       prefill, resolution, wasOpen, portalSubmit, audienceSelectable,
       destinations: audienceSelectable ? getOfferedAudiences(configuredAudiences, resolution || keepsStatus || Boolean(timeLog?.isActive)) : ['requester'],
       audience: preceding.audience === undefined ? defaultAudience : preceding.audience,
-      internal: preceding.isInternal ?? initialInternal,
+      internal: preceding.isInternal ?? initialVisibility,
       seedVisibility,
       previouslyRequiredPicker: preceding.prefill?.requiresAudiencePicker === true,
     });

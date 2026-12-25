@@ -934,7 +934,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             {...withDataAutomationId({ id: `${compId}-editor` })}
             key={`${editorKey}-${draftSnapshot.generation}`}
             roomName={`ticket-${ticket.ticket_id}`}
-            initialContent={draftSnapshot.blocks ?? DEFAULT_BLOCK}
+            initialContent={(draftSnapshot.prefill || stagedFiles.length > 0) ? draftSnapshot.blocks ?? DEFAULT_BLOCK : DEFAULT_BLOCK}
             preserveInitialBlocks={draftSnapshot.prefill !== null}
             preserveNestedContent={composer.preservePrefilledDescendants}
             editorRef={composeEditorRef}

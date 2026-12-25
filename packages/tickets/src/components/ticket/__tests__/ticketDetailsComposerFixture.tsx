@@ -28,6 +28,7 @@ const { cannedEnabled, loadMergeContext } = vi.hoisted(() => ({
   loadMergeContext: vi.fn<(ticketId: string) => Promise<CannedResponseMergeContext>>(),
 }));
 export { composerHandleRef, reportDraft, cannedEnabled, loadMergeContext };
+let getDraftContent: () => PartialBlock[] | undefined;
 export let getEditor: () => BlockNoteEditor<any, any, any> | null | undefined;
 
 // Supply the optional handle at the composer boundary while retaining all of
@@ -36,24 +37,30 @@ vi.mock('../TicketConversation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../TicketConversation')>();
   return {
     ...actual,
-    default: (props: React.ComponentProps<typeof actual.default>) => (
-      <actual.default {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
-        reportDraft(content);
-        props.onNewCommentContentChange?.(content);
-      }} />
-    ),
+    default: (props: React.ComponentProps<typeof actual.default>) => {
+      getDraftContent = () => props.commentDraft?.read().writeContent ?? props.committedCommentContent;
+      return (
+        <actual.default {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
+          reportDraft(content);
+          props.onNewCommentContentChange?.(content);
+        }} />
+      );
+    },
   };
 });
 vi.mock('../bento/BentoTimelineTile', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../bento/BentoTimelineTile')>();
   return {
     ...actual,
-    BentoTimelineTile: (props: React.ComponentProps<typeof actual.BentoTimelineTile>) => (
-      <actual.BentoTimelineTile {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
-        reportDraft(content);
-        props.onNewCommentContentChange?.(content);
-      }} />
-    ),
+    BentoTimelineTile: (props: React.ComponentProps<typeof actual.BentoTimelineTile>) => {
+      getDraftContent = () => props.commentDraft?.read().writeContent ?? props.committedCommentContent;
+      return (
+        <actual.BentoTimelineTile {...props} composerHandleRef={handleEnabled.current ? composerHandleRef : undefined} onNewCommentContentChange={(content) => {
+          reportDraft(content);
+          props.onNewCommentContentChange?.(content);
+        }} />
+      );
+    },
   };
 });
 vi.mock('next/dynamic', () => ({
@@ -303,6 +310,7 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     checkTicketClosure,
     control,
     editor,
+    draftContent: () => getDraftContent(),
     unmount: view.unmount,
     setReadOnly: (readOnly: boolean) => view.rerender(renderScreen(readOnly)),
     dismissIsGuarded: () => dismissRegistry.current?.hasDirty(),
