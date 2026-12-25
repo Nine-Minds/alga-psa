@@ -710,7 +710,8 @@
       "closing": "Saldo final",
       "currencyHeading": "Moeda",
       "noClients": "Nenhum cliente com saldos pré-pagos neste mês.",
-      "tenantTotal": "Total do locatário"
+      "tenantTotal": "Total do locatário",
+      "sectionLabel": "Movimentação em {{currency}}"
     },
     "detail": {
       "credits": "Saldos de crédito",
@@ -750,7 +751,11 @@
       "client": "Cliente",
       "currency": "Moeda"
     },
-    "month": "Mês"
+    "month": "Mês",
+    "printColumns": {
+      "credits": "Créditos: {{column}}",
+      "hours": "Horas: {{column}}"
+    }
   },
   "errors": {
     "report": {

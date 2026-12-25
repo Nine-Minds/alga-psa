@@ -2977,6 +2977,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "AlgaPay",
+      "filters: {{total}}",
       "{{count}}",
       "{{count}} {{licenseLabel}}",
       "{{amount}}/{{interval}}",
@@ -3469,7 +3471,15 @@
       "{{kilobytes}} KB",
       "SHA-256",
       "Later",
-      "{{location}} — {{date}}"
+      "{{location}} — {{date}}",
+      "SKU: {{sku}}",
+      "{{count}} binding",
+      "{{count}} bindings",
+      "{{count}} item",
+      "Aa",
+      "ACME Corp",
+      "LAN/WAN",
+      "Afrikaans"
     ],
     "caseInsensitive": [
       "agent",

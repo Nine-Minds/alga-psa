@@ -13,7 +13,8 @@
     "feedback": {
       "loadError": "Impossibile caricare gli articoli",
       "createError": "Impossibile creare l'articolo",
-      "userLoadError": "Impossibile caricare l'utente. La modifica dell'articolo non è disponibile."
+      "userLoadError": "Impossibile caricare l'utente. La modifica dell'articolo non è disponibile.",
+      "categoryLoadError": "Impossibile caricare le categorie"
     },
     "newArticleTitle": "Nuovo articolo"
   },
@@ -157,7 +158,10 @@
       "submitForReviewSuccess": "Articolo sottoposto a revisione",
       "archiveSuccess": "Articolo archiviato",
       "deleteError": "Impossibile eliminare l'articolo",
-      "deleteSuccess": "Articolo eliminato definitivamente"
+      "deleteSuccess": "Articolo eliminato definitivamente",
+      "snapshotSyncFailed": "Sincronizzazione dello snapshot non riuscita",
+      "contentSaveSuccess": "Contenuto dell'articolo salvato",
+      "contentSaveError": "Impossibile salvare il contenuto dell'articolo"
     },
     "badges": {
       "reviewOverdue": "Revisione scaduta"

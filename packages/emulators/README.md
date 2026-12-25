@@ -60,6 +60,19 @@ docker compose -f packages/emulators/compose.yml up
 The image contains only the built packages and their public npm
 dependencies; it never needs the monorepo at runtime.
 
+## Use from another repository
+
+The Stripe emulator and its host are published to npm, so another repository can
+start them in-process without this checkout or Docker.
+
+- [`@alga-psa/emulator-stripe`](stripe/README.md): the guide to installing,
+  configuring and using the Stripe emulator.
+- [`@alga-psa/emulator-host`](host/README.md): the host and the `algasim`
+  command.
+
+Maintainers release both with [RELEASING.md](RELEASING.md). The other emulators
+are not published.
+
 ## Point Alga at the emulators
 
 Emulators implement the vendor protocol subsets listed in this guide and the

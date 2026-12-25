@@ -911,7 +911,8 @@
       "component": "Komponent",
       "componentPlaceholder": "Kies ’n produk…",
       "sku": "SKU",
-      "unit": "Eenheid"
+      "unit": "Eenheid",
+      "defaultUnit": "Stel"
     },
     "loadComponentsFailed": "Die komponente kon nie gelaai word nie.",
     "loadKitsFailed": "Die stelle kon nie gelaai word nie.",

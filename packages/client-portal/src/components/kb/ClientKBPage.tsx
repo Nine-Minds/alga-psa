@@ -280,8 +280,8 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                   <CollapseToggleButton
                     id="kb-expand-categories"
                     isCollapsed={true}
-                    collapsedLabel="Show categories"
-                    expandedLabel="Collapse categories"
+                    collapsedLabel={t('kb.showCategories', { defaultValue: 'Show categories' })}
+                    expandedLabel={t('kb.collapseCategories', { defaultValue: 'Collapse categories' })}
                     expandDirection="right"
                     onClick={() => setIsCategorySidebarCollapsed(false)}
                     className="mx-auto"
@@ -295,8 +295,8 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                       <CollapseToggleButton
                         id="kb-collapse-categories"
                         isCollapsed={false}
-                        collapsedLabel="Show categories"
-                        expandedLabel="Collapse categories"
+                        collapsedLabel={t('kb.showCategories', { defaultValue: 'Show categories' })}
+                        expandedLabel={t('kb.collapseCategories', { defaultValue: 'Collapse categories' })}
                         expandDirection="right"
                         onClick={() => setIsCategorySidebarCollapsed(true)}
                       />

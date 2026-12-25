@@ -154,7 +154,9 @@ describe('MSP sidebar branding', () => {
     expect(sidebar).toContain('const isWhiteLabeled = Boolean(tenantLogoUrl || tenantWideLogoUrl)');
     expect(sidebar).toContain('{isWhiteLabeled && (');
     expect(sidebar).toContain("t('sidebar.poweredBy', { defaultValue: 'Powered by' })} AlgaPSA");
-    expect(sidebar).toContain('title={`Powered by AlgaPSA v${appVersion}`}');
+    expect(sidebar).toContain(
+      "title={t('sidebar.poweredByVersion', { defaultValue: 'Powered by AlgaPSA v{{version}}', version: appVersion })}",
+    );
     // The star button is not white-label chrome — it stays put, branded or not.
     expect(sidebar).toContain('{sidebarOpen && <GitHubStarButton />}');
   });

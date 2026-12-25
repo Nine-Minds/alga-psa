@@ -82,7 +82,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['ee/server/src/components/workflow-designer/expression-editor/ExpressionEditor.tsx', 4],
   ['ee/server/src/components/workflow-designer/expression-editor/ExpressionEditorField.tsx', 1],
   ['ee/server/src/components/workflow-designer/mapping/ExpressionAutocomplete.tsx', 11],
-  ['ee/server/src/components/workflow-designer/mapping/ExpressionTextArea.tsx', 4],
+  ['ee/server/src/components/workflow-designer/mapping/ExpressionTextArea.tsx', 2],
   ['ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx', 31],
   ['ee/server/src/components/workflow-designer/mapping/MappingConnectionsOverlay.tsx', 3],
   ['ee/server/src/components/workflow-designer/mapping/MappingEditorSkeleton.tsx', 5],

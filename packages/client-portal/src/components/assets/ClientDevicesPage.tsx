@@ -147,7 +147,7 @@ export function ClientDevicesPage() {
       } catch (err) {
         console.error('Failed to load assets', err);
         if (requestIdRef.current === id) {
-          setError('Failed to load devices');
+          setError(t('devices.loadFailed', { defaultValue: 'Failed to load devices' }));
         }
       } finally {
         if (requestIdRef.current === id) setLoading(false);

@@ -137,7 +137,9 @@
     "collapseSection": "{{section}} einklappen",
     "expandSection": "{{section}} ausklappen",
     "appLogoAlt": "{{appName}}-Logo",
-    "poweredBy": "Bereitgestellt von"
+    "poweredBy": "Bereitgestellt von",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Bereitgestellt von AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -292,7 +294,7 @@
     "quickAsk": {
       "ariaLabel": "KI zu diesem Workflow fragen",
       "title": "KI fragen",
-      "shortcutHint": "Quick Ask für Workflow-Hilfe öffnen"
+      "shortcutHint": "„Schnelle Frage“ für Workflow-Hilfe öffnen"
     },
     "stopwatch": {
       "untitled": "Ohne Titel",
@@ -382,7 +384,8 @@
       "opportunity": "Neue Gelegenheit",
       "project": "Neues Projekt hinzufügen",
       "service": "Neuen Service hinzufügen"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Chat",

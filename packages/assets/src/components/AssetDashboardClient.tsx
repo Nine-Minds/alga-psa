@@ -65,12 +65,10 @@ import Link from 'next/link';
 import LabelFirstAssetIntake from './LabelFirstAssetIntake';
 import { AssetCommandPalette } from './AssetCommandPalette';
 import { AssetTypeBreakdownCard } from './AssetTypeBreakdownCard';
-import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
+import { assetTypeLabel, useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { formatAssetImportSourcesText, formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
-import { fallbackAssetTypeLabel, resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
-import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
 import { getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { ShortcutActiveRegion, useCatalogShortcut, usePageCreateShortcut, useShortcutScope } from '@alga-psa/ui/keyboard-shortcuts';
@@ -1077,16 +1075,10 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     [assetStatuses, t]
   );
 
-  const getAssetTypeLabel = useCallback((type: string) => {
-    // Built-ins keep their existing i18n labels; custom slugs resolve to the
-    // registry name; unknown slugs use sentence case.
-    if (isBuiltinAssetTypeSlug(type)) {
-      return t(`assetDashboardClient.types.${type}`, {
-        defaultValue: fallbackAssetTypeLabel(type)
-      });
-    }
-    return resolveAssetTypeLabel(assetTypeEntries, type);
-  }, [assetTypeEntries, t]);
+  const getAssetTypeLabel = useCallback(
+    (type: string) => assetTypeLabel(t, type, assetTypeEntries),
+    [assetTypeEntries, t]
+  );
 
   const getAgentStatusLabel = useFormatRmmAgentStatus();
   const agentStatusOptions = useRmmAgentStatusOptions();
@@ -2675,6 +2667,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         isOpen={isCommandPaletteOpen}
         assets={assets}
         filteredAssets={assets}
+        getTypeLabel={getAssetTypeLabel}
         hasActiveFilters={hasActiveFilters}
         onClose={() => setIsCommandPaletteOpen(false)}
         onSelectAsset={handleCommandSelectAsset}

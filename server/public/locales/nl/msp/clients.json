@@ -150,10 +150,24 @@
       "assets": "assets",
       "serviceUsageRecord": "servicegebruiksrecord",
       "serviceUsageRecords": "servicegebruiksrecords",
-      "bucketUsageRecord": "record voor emmergebruik",
-      "bucketUsageRecords": "registraties van emmergebruik",
+      "bucketUsageRecord": "registratie van urenbundelgebruik",
+      "bucketUsageRecords": "registraties van urenbundelgebruik",
       "invoiceCopyRecipient": "ontvanger van factuurkopieën",
-      "invoiceCopyRecipients": "ontvangers van factuurkopieën"
+      "invoiceCopyRecipients": "ontvangers van factuurkopieën",
+      "surveyInvitation": "enquête-uitnodiging",
+      "surveyInvitations": "enquête-uitnodigingen",
+      "surveyResponse": "enquêtereactie",
+      "surveyResponses": "enquêtereacties",
+      "ticketMaterial": "ticketmateriaal",
+      "ticketMaterials": "ticketmaterialen",
+      "projectMaterial": "projectmateriaal",
+      "projectMaterials": "projectmaterialen",
+      "assetAssociation": "assetkoppeling",
+      "assetAssociations": "assetkoppelingen",
+      "coManagedWorkspace": "werkruimte voor co-managed IT",
+      "coManagedWorkspaces": "werkruimten voor co-managed IT",
+      "coManagedSeatArrangement": "seatregeling voor co-managed IT",
+      "coManagedSeatArrangements": "seatregelingen voor co-managed IT"
     },
     "deleteSelectedPrompt_one": "Weet u zeker dat u {{count}} geselecteerde klant wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "deleteSelectedPrompt_other": "Weet u zeker dat u {{count}} geselecteerde klanten wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -193,7 +207,9 @@
         "more": "Meer",
         "clear": "Selectie wissen"
       }
-    }
+    },
+    "reactivateFailed": "Kan de klant niet opnieuw activeren",
+    "deactivateFailed": "Kan de klant niet deactiveren"
   },
   "clientDetails": {
     "opportunities": "Verkoopkansen",
@@ -332,7 +348,24 @@
     "submitServiceRequest": "Serviceaanvraag indienen",
     "editDetails": "Details bewerken",
     "serviceSummary": "Serviceoverzicht",
-    "marketplaceAllocations": "Abonnementen & toewijzingen"
+    "marketplaceAllocations": "Abonnementen & toewijzingen",
+    "taxId": "Btw-nummer",
+    "tags": "Labels",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactief]",
+    "entraSyncStatus": {
+      "queued": "Entra-synchronisatie in wachtrij",
+      "running": "Entra-synchronisatie wordt uitgevoerd",
+      "completed": "Entra-synchronisatie voltooid",
+      "failed": "Entra-synchronisatie mislukt",
+      "partial": "Entra-synchronisatie voltooid met problemen",
+      "other": "Entra-synchronisatie: {{status}}",
+      "started": "Entra-synchronisatie gestart voor deze klant."
+    },
+    "accountManagerHelp": "Selecteer de accountmanager voor deze klant",
+    "defaultContactMatchHelp": "Wordt gebruikt wanneer de afzender van een inkomende e-mail geen bekende contactpersoon is, maar via het ingestelde domein voor inkomende e-mail bij deze klant past.",
+    "nameAliasesHelp": "Alternatieve namen van deze klant zoals ze in e-mails van derden voorkomen (bijv. onderwerpen van monitoringwaarschuwingen). Ze worden gebruikt door regels voor inkomende e-mail; aliassen moeten uniek zijn voor alle klanten.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Selecteer het SLA-beleid voor deze klant"
   },
   "clientCommandCenter": {
     "cards": {
@@ -560,7 +593,14 @@
     "createAndAddAnother": "Aanmaken + Nog een toevoegen",
     "createAndView": "Aanmaken + Klant bekijken",
     "additionalDetails": "Aanvullende gegevens",
-    "createFailed": "Klant maken mislukt. Probeer het opnieuw."
+    "createFailed": "Klant maken mislukt. Probeer het opnieuw.",
+    "validation": {
+      "field": "Veld",
+      "onlySpaces": "{{field}} mag niet alleen uit spaties bestaan",
+      "contactNameRequired": "Volledige naam is verplicht bij het toevoegen van een contact"
+    },
+    "tagsNotCreated_one": "{{count}} label kon niet worden aangemaakt",
+    "tagsNotCreated_other": "{{count}} labels konden niet worden aangemaakt"
   },
   "clientCreatedDialog": {
     "title": "Klant gemaakt",
@@ -792,7 +832,8 @@
     "quickAdd": "Snel toevoegen",
     "billingProfile": "Facturatieprofiel",
     "billingProfileUnassigned": "Niet toegewezen",
-    "billingProfileUpdated": "Facturatieprofiel bijgewerkt"
+    "billingProfileUpdated": "Facturatieprofiel bijgewerkt",
+    "billingProfileDefault": "{{name}} (standaard)"
   },
   "clientContractDialog": {
     "assignTitle": "Wijs contract toe aan klant",
@@ -849,7 +890,12 @@
     "noUsage": "Geen gebruiksgegevens gevonden in de geselecteerde periode.",
     "retry": "Opnieuw",
     "loadError": "Deze sectie kon niet worden geladen.",
-    "balanceDue": "Openstaand saldo"
+    "balanceDue": "Openstaand saldo",
+    "bucketTooltip": {
+      "used": "Gebruikt: {{hours}} uur",
+      "remaining": "Resterend: {{hours}} uur",
+      "total": "Totaal: {{hours}} uur"
+    }
   },
   "clientContractLineGuide": {
     "title": "Handleiding voor het ondubbelzinnig maken van contractregels",
@@ -1200,6 +1246,40 @@
       "emailTooLong": "Het e-mailadres mag maximaal {{max}} tekens bevatten",
       "websiteTooLong": "De website-URL mag maximaal {{max}} tekens bevatten",
       "invalidData": "Deze rij bevat een waarde die niet kan worden opgeslagen"
+    },
+    "warnings": {
+      "autoInvoice": "Automatische factuur moet true/false zijn",
+      "isInactive": "Is inactief moet true/false zijn",
+      "isTaxExempt": "Is vrijgesteld van belasting moet true/false zijn"
+    },
+    "errors": {
+      "readFile": "Fout bij lezen van CSV-bestand",
+      "requiredFieldNotMapped": "Het verplichte veld \"{{field}}\" is niet toegewezen",
+      "processData": "Fout bij verwerken van CSV-gegevens",
+      "importFailed": "Fout bij het importeren van klanten"
+    },
+    "note": "Opmerking:",
+    "isInactiveNote": "is_inactive moet 'true' of 'false' zijn (niet hoofdlettergevoelig)",
+    "validCount": "Geldig:",
+    "invalidCount": "Ongeldig:",
+    "fields": {
+      "client_name": "Klantnaam *",
+      "email": "E-mail",
+      "phone_number": "Telefoonnummer",
+      "phone_extension": "Toestelnummer",
+      "website": "Website",
+      "client_type": "Klanttype",
+      "is_inactive": "Is inactief",
+      "notes": "Notities",
+      "client_since": "Klant sinds",
+      "tags": "Labels",
+      "location_name": "Locatienaam",
+      "address_line1": "Adresregel 1",
+      "address_line2": "Adresregel 2",
+      "city": "Stad",
+      "state_province": "Staat/provincie",
+      "postal_code": "Postcode",
+      "country": "Land"
     }
   },
   "clientsList": {
@@ -1371,7 +1451,23 @@
     "disabled": "Automatische betaling uitgeschakeld",
     "linkCopied": "Link voor kaartinstelling gekopieerd",
     "recentAttempts": "Recente pogingen",
-    "noAttempts": "Nog geen pogingen"
+    "noAttempts": "Nog geen pogingen",
+    "setupLinkFailed": "De instellingslink kan niet worden gemaakt",
+    "source": {
+      "clientPortal": "Klantenportaal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Gepland",
+      "processing": "In verwerking",
+      "succeeded": "Geslaagd",
+      "failed": "Mislukt",
+      "requiresAction": "Actie vereist",
+      "cancelled": "Geannuleerd"
+    },
+    "cardStatus": {
+      "active": "Actief"
+    }
   },
   "actions": {
     "cancel": "Annuleren",
@@ -1581,6 +1677,8 @@
       "rangeTooLong": "Interacties mogen niet langer dan 24 uur duren.",
       "reflectionLabel": "Snel interactie toevoegen",
       "validationIntro": "Corrigeer de volgende fouten:",
+      "typeRequired": "Selecteer een interactietype",
+      "titleRequired": "Titel is verplicht",
       "loadingEditor": "Editor laden...",
       "dialog": {
         "createTitle": "Nieuwe interactie toevoegen",
@@ -2188,6 +2286,30 @@
       "addressNotOnContact": "\"{{email}}\" is niet langer een e-mailadres van {{name}}. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "\"{{email}}\" staat al in de lijst.",
       "noCopiesWithRecipients": "Kopieën kunnen niet worden uitgeschakeld zolang er personen in de lijst staan."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay is niet ingeschakeld voor dit account.",
+      "readPermissionDenied": "Toestemming geweigerd: AlgaPay-instellingen voor automatische betaling kunnen niet worden gelezen",
+      "managePermissionDenied": "Toestemming geweigerd: AlgaPay-instellingen voor automatische betaling kunnen niet worden beheerd",
+      "invalidInput": "Ongeldig verzoek.",
+      "invalidPolicy": "Ongeldige AlgaPay-instellingen voor automatische betaling.",
+      "remote": "AlgaPay kon het verzoek niet voltooien. Probeer het opnieuw.",
+      "failed": "De AlgaPay-actie voor het facturatieprofiel is mislukt.",
+      "notConfigured": "AlgaPay is niet geconfigureerd voor deze installatie.",
+      "profileNotFound": "Facturatieprofiel niet gevonden.",
+      "directMandateActive": "Dit facturatieprofiel heeft een actieve directe machtiging voor automatische betaling.",
+      "connectionNotReady": "De AlgaPay-verbinding is niet gereed.",
+      "connectionOtherInstallation": "De AlgaPay-verbinding hoort bij een andere installatie. Voltooi de geautoriseerde installatieoverdracht voordat u doorgaat.",
+      "connectionNeedsRepair": "De momentopname van de AlgaPay-verbinding moet worden hersteld voordat betalerssessies kunnen worden gestart.",
+      "noPaymentMethods": "Er zijn geen online betaalmethoden ingeschakeld voor deze AlgaPay-verbinding.",
+      "autopayNotEnabled": "Automatische betaling via AlgaPay is niet ingeschakeld voor deze verbinding.",
+      "customerWriteMissing": "De AlgaPay-verbinding mist de vereiste schrijfrechten voor klanten.",
+      "credentialsUnavailable": "De inloggegevens van de AlgaPay-verbinding zijn niet beschikbaar.",
+      "credentialsUnreadable": "De inloggegevens van de AlgaPay-verbinding konden niet worden gelezen.",
+      "connectionStaleWriter": "De AlgaPay-verbinding is geblokkeerd omdat deze installatie er niet meer naar mag schrijven. Voltooi de geautoriseerde overdracht voordat u doorgaat.",
+      "connectionRevoked": "De AlgaPay-verbinding is ingetrokken.",
+      "invalidSessionUrl": "AlgaPay heeft een ongeldige URL voor de gehoste betalerssessie teruggestuurd.",
+      "authorizationMissing": "Er bestaat geen AlgaPay-machtiging voor dit facturatieprofiel."
     }
   },
   "mergeClients": {

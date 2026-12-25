@@ -172,6 +172,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
     ref
   ) {
     const { t } = useTranslation('msp/workflows');
+    const { t: tCommon } = useTranslation('common');
     const { resolvedTheme } = useTheme();
     const isDark = resolvedTheme === 'dark';
     const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -594,7 +595,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
       <div className={wrapperClasses} style={{ height: computedHeight }}>
         {isLoading && (
           <div className="flex items-center justify-center h-full text-gray-400 text-sm">
-            Loading editor...
+            {tCommon('skeletons.editor.loading', { defaultValue: 'Loading editor...' })}
           </div>
         )}
         <Editor

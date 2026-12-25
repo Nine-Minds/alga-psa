@@ -82,7 +82,7 @@ const MultiUserAndTeamPicker = ({
   loading = false,
   error = null,
   disabled = false,
-  placeholder = 'Select users...',
+  placeholder: placeholderProp,
   filterMode = false,
   includeUnassigned = false,
   onUnassignedChange,
@@ -92,12 +92,17 @@ const MultiUserAndTeamPicker = ({
   teams = [],
   teamValues = [],
   onTeamValuesChange,
-  teamSectionLabel = 'Teams',
+  teamSectionLabel: teamSectionLabelProp,
   onUserClick,
   userClickLabel,
   'data-automation-id': dataAutomationId
 }: MultiUserAndTeamPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const placeholder = placeholderProp ?? t('pickers.selectUsers', { defaultValue: 'Select users...' });
+  const teamSectionLabel = teamSectionLabelProp ?? t('pickers.teams', { defaultValue: 'Teams' });
+  const unnamedUser = t('pickers.unnamedUser', { defaultValue: 'Unnamed user' });
+  const unnamedTeam = t('pickers.unnamedTeam', { defaultValue: 'Unnamed team' });
+  const unknownLead = t('pickers.unknownLead', { defaultValue: 'Unknown lead' });
   const [isOpen, setIsOpen] = useState(false);
   const showSearch = showSearchProp ?? (users?.length ?? 0) + (teams?.length ?? 0) > AUTO_SEARCH_MIN_OPTIONS;
   const [searchQuery, setSearchQuery] = useState('');
@@ -217,7 +222,7 @@ const MultiUserAndTeamPicker = ({
     .filter(team => {
       if (!searchQuery) return true;
       const needle = searchQuery.toLowerCase();
-      const leadName = getTeamLeadName(team).toLowerCase();
+      const leadName = getTeamLeadName(team, unknownLead).toLowerCase();
       return `${team.team_name || ''}`.toLowerCase().includes(needle)
         || leadName.includes(needle)
         || (team.description || '').toLowerCase().includes(needle);
@@ -446,7 +451,7 @@ const MultiUserAndTeamPicker = ({
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}
+              {`${user.first_name || ''} ${user.last_name || ''}`.trim() || unnamedUser}
             </span>
           </div>
         );
@@ -458,12 +463,12 @@ const MultiUserAndTeamPicker = ({
           <div className="flex items-center gap-2">
             <TeamAvatar
               teamId={team.team_id}
-              teamName={team.team_name || 'Unnamed team'}
+              teamName={team.team_name || unnamedTeam}
               avatarUrl={teamAvatarUrls[team.team_id] ?? null}
               size="xs"
             />
             <span className="truncate max-w-[120px]">
-              {team.team_name || 'Unnamed team'}
+              {team.team_name || unnamedTeam}
             </span>
           </div>
         );
@@ -491,7 +496,7 @@ const MultiUserAndTeamPicker = ({
           ) : firstTeam ? (
             <TeamAvatar
               teamId={firstTeam.team_id}
-              teamName={firstTeam.team_name || 'Team'}
+              teamName={firstTeam.team_name || t('pickers.team', { defaultValue: 'Team' })}
               avatarUrl={teamAvatarUrls[firstTeam.team_id] ?? null}
               size="xs"
             />
@@ -504,7 +509,7 @@ const MultiUserAndTeamPicker = ({
               : firstUser
               ? `${firstUser.first_name || ''} ${firstUser.last_name || ''}`.trim().split(' ')[0]
               : firstTeam
-                ? (firstTeam.team_name || 'Team')
+                ? (firstTeam.team_name || t('pickers.team', { defaultValue: 'Team' }))
                 : t('pickers.unassigned', { defaultValue: 'Unassigned' })}
             {additionalCount > 0 && ` +${additionalCount}`}
           </span>
@@ -595,7 +600,7 @@ const MultiUserAndTeamPicker = ({
                 avatarUrl={avatarUrls[user.user_id] || null}
                 size="xs"
               />
-              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user'}</span>
+              <span>{`${user.first_name || ''} ${user.last_name || ''}`.trim() || unnamedUser}</span>
             </div>
             <div
               role="button"
@@ -622,11 +627,11 @@ const MultiUserAndTeamPicker = ({
             <div className="flex items-center gap-1">
               <TeamAvatar
                 teamId={team.team_id}
-                teamName={team.team_name || 'Unnamed team'}
+                teamName={team.team_name || unnamedTeam}
                 avatarUrl={teamAvatarUrls[team.team_id] ?? null}
                 size="xs"
               />
-              <span>{team.team_name || 'Unnamed team'}</span>
+              <span>{team.team_name || unnamedTeam}</span>
             </div>
             <div
               role="button"
@@ -784,7 +789,7 @@ const MultiUserAndTeamPicker = ({
                 <>
                   {filteredUsers.map((user): React.JSX.Element => {
                     const isSelected = values.includes(user.user_id);
-                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unnamed user';
+                    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || unnamedUser;
 
                     return (
                       <div
@@ -820,7 +825,7 @@ const MultiUserAndTeamPicker = ({
                   )}
                   {filteredTeams.map((team): React.JSX.Element => {
                     const isSelected = teamValues.includes(team.team_id);
-                    const leadName = getTeamLeadName(team);
+                    const leadName = getTeamLeadName(team, unknownLead);
                     const memberCount = team.members?.length ?? 0;
                     return (
                       <div
@@ -841,13 +846,13 @@ const MultiUserAndTeamPicker = ({
                         </div>
                         <TeamAvatar
                           teamId={team.team_id}
-                          teamName={team.team_name || 'Unnamed team'}
+                          teamName={team.team_name || unnamedTeam}
                           avatarUrl={teamAvatarUrls[team.team_id] ?? null}
                           size="sm"
                         />
                         <div className="ml-2 flex flex-col flex-1 min-w-0">
-                          <span>{team.team_name || 'Unnamed team'}</span>
-                          <span className="text-xs text-gray-500">{memberCount} members · Lead: {leadName}</span>
+                          <span>{team.team_name || unnamedTeam}</span>
+                          <span className="text-xs text-gray-500">{t('pickers.teamMembersAndLead', { count: memberCount, lead: leadName, defaultValue: '{{count}} members · Lead: {{lead}}' })}</span>
                           {team.description && (
                             <span className="text-xs text-gray-500 truncate" title={team.description}>
                               {truncateTeamDescription(team.description)}
@@ -872,7 +877,7 @@ const MultiUserAndTeamPicker = ({
               onClick={handleClearAll}
               className="w-full text-sm text-gray-600 hover:text-gray-900 py-1"
             >
-              Clear all
+              {t('pickers.clearAll', { defaultValue: 'Clear all' })}
             </Button>
           </div>
         )}
@@ -907,22 +912,22 @@ const MultiUserAndTeamPicker = ({
   );
 };
 
-function getTeamLeadName(team: ITeam): string {
+function getTeamLeadName(team: ITeam, unknownLead: string): string {
   if (team.members && team.members.length > 0) {
     const lead = team.members.find(member => member.role === 'lead' || member.user_id === team.manager_id);
     if (lead) {
-      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown lead';
+      return `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || unknownLead;
     }
   }
 
   if (team.manager_id) {
     const manager = team.members?.find(member => member.user_id === team.manager_id);
     if (manager) {
-      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || 'Unknown lead';
+      return `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || unknownLead;
     }
   }
 
-  return 'Unknown lead';
+  return unknownLead;
 }
 
 export default MultiUserAndTeamPicker;

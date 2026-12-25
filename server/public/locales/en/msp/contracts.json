@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × catalog price (recurring seats)",
       "bundleAllocation": "Allocation of the bundle price — not billable seats",
       "setUpRecurringSeats": "Set up recurring seats",
-      "reportPeriodCount": "Report a period count"
+      "reportPeriodCount": "Report a period count",
+      "hourlyRate": "{{amount}}/hr"
     },
     "stats": {
       "contractLines": "Contract lines",
@@ -385,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "This service has no saved configuration to convert. Refresh and try again.",
-        "failed": "Could not change how this service is measured."
+        "failed": "Could not change how this service is measured.",
+        "boundaryLoadFailed": "Could not load the effective boundary."
       },
       "effectiveFrom": "Measurement change effective from"
     },
@@ -1426,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Prepaid block",
       "noMinimum": "No minimum",
-      "noRounding": "No rounding"
+      "noRounding": "No rounding",
+      "serviceTypes": {
+        "fixed": "Fixed",
+        "hourly": "Hourly",
+        "usage": "Usage",
+        "bucket": "Bucket",
+        "perUnit": "Per unit"
+      }
     },
     "editBasicsTitle": "Edit template basics",
     "editGuidanceTitle": "Edit template guidance",
@@ -1529,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Sell as a prepaid block",
       "blockNeutral": "{{hours}} h / {{price}} (in the client's currency)"
+    },
+    "recommendedServices": {
+      "title": "Recommended services",
+      "unnamed": "Unnamed service"
     }
   },
   "quickStart": {
@@ -2650,7 +2663,8 @@
     "diagnostics": {
       "title": "Simulation notes",
       "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
-      "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate."
+      "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
+      "unnamedLine": "Contract line"
     },
     "explanation": {
       "amount": "Amount",
@@ -2684,6 +2698,20 @@
         "month_other": "{{count}} months",
         "week_one": "{{count}} week",
         "week_other": "{{count}} weeks"
+      },
+      "chargeTypes": {
+        "fixed": "Fixed charge",
+        "hourly": "Hourly charge",
+        "usage": "Usage charge",
+        "bucketOverage": "Overage charge",
+        "product": "Product charge",
+        "license": "License charge",
+        "discount": "Discount",
+        "adjustment": "Adjustment",
+        "bucket": "Bucket",
+        "prepaidBlock": "Prepaid block",
+        "blockDraw": "Block draw",
+        "oneTime": "One time"
       }
     },
     "loadFailed": "Failed to load the contract scenario.",
@@ -2849,7 +2877,9 @@
         "amount": "Amount",
         "rate": "Rate",
         "billingPeriod": "Billing period",
-        "timing": "Timing"
+        "timing": "Timing",
+        "minimum": "Minimum",
+        "maximum": "Maximum"
       }
     },
     "timeline": {
@@ -2908,7 +2938,9 @@
       "catchAllExists": "This line already has a catch-all pool.",
       "invalidAfterHoursRule": "Enter a valid after-hours rule.",
       "scheduleLoadFailed": "Unable to load business hours schedules.",
-      "scheduleRequired": "Select a business hours schedule before applying this rule."
+      "scheduleRequired": "Select a business hours schedule before applying this rule.",
+      "loadFailed": "Unable to load bucket pools",
+      "generic": "An error occurred"
     }
   },
   "wizardBucketPools": {
@@ -3299,7 +3331,8 @@
       "subjectRequired": "Select a linked pool or subscription mapping for procured/assigned quantity authority.",
       "policyRequired": "Select a reusable pricing policy for the contract-item override.",
       "fixedPriceRequired": "Enter a non-negative fixed unit price.",
-      "applyBlocked": "Contract pricing publication was blocked by a review conflict."
+      "applyBlocked": "Contract pricing publication was blocked by a review conflict.",
+      "loadFailed": "Unable to load contract marketplace controls."
     },
     "toast": {
       "bindingSaved": "Quantity authority binding saved for this client contract item.",
@@ -3318,7 +3351,16 @@
       "staleHours": "Stale threshold (hours)",
       "effectiveStart": "Effective start",
       "effectiveEnd": "Effective end (optional)",
-      "save": "Save binding"
+      "save": "Save binding",
+      "authorityOptions": {
+        "costOnly": "Cost only (fixed bundle attribution)",
+        "contracted": "Contracted quantity",
+        "procured": "Procured subscription quantity",
+        "assigned": "Assigned pool seats"
+      },
+      "subjectRequired": "Select required subject...",
+      "subjectNone": "None",
+      "offerAuto": "Auto / inherit from product"
     },
     "pricingSection": {
       "title": "2. Pricing policy control (independent of quantity)",
@@ -3329,7 +3371,24 @@
       "costAuthority": "Cost authority override",
       "fixedRate": "Agreed fixed unit price",
       "currency": "Contract currency",
-      "save": "Save pricing rule"
+      "save": "Save pricing rule",
+      "modeOptions": {
+        "inheritNamed": "Inherit product policy ({{policy}})",
+        "inherit": "Inherit product policy / catalogue default",
+        "contractPolicy": "Contract-item pricing policy override",
+        "fixedRate": "Fixed-rate agreement override"
+      },
+      "selectPolicy": "Select policy...",
+      "policyRate": {
+        "markup": "Markup {{rate}}",
+        "targetMargin": "Target margin {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Use policy default",
+        "nextBoundary": "Next service period boundary",
+        "renewalOnly": "Renewal only"
+      },
+      "costAuthorityDefault": "Use offer / policy default"
     },
     "previewSection": {
       "periodStart": "First eligible period start",
@@ -3337,7 +3396,68 @@
       "runPreview": "Preview first-eligible-period impact",
       "quantityHeading": "Quantity reconciliation",
       "pricingHeading": "Unit price impact",
-      "apply": "Activate & apply to eligible period"
+      "apply": "Activate & apply to eligible period",
+      "held": "Held",
+      "authority": "Authority:",
+      "contracted": "Contracted:",
+      "proposed": "Proposed:",
+      "holdActive": "Billing hold active for this item",
+      "lastGoodQuantity": "Last-good quantity evidence:",
+      "observedOn": "(observed {{date}})",
+      "lastGoodPrice": "Last-good price evidence:",
+      "noBinding": "No active quantity-authority binding configured yet; standing contracted quantity applies.",
+      "eligiblePeriod": "Eligible period:",
+      "effectiveDate": "Effective pricing date:",
+      "currentPrice": "Current unit sell price:",
+      "precedence": "Precedence: {{source}}",
+      "wholesaleCost": "Wholesale cost: {{cost}} ({{source}})",
+      "alreadyApplied": "Already applied for this eligible period (re-applying is a safe no-op).",
+      "previewOnly": "Preview only — no billing revisions are written until you click \"{{action}}\"."
+    },
+    "quantityAuthority": {
+      "cost_only": "Cost only",
+      "contracted": "Contracted",
+      "procured": "Procured",
+      "assigned": "Assigned"
+    },
+    "precedence": {
+      "catalog_default": "Catalogue default",
+      "contract_item_fixed": "Contract item fixed rate",
+      "contract_item_override": "Contract item policy override",
+      "product_policy": "Product policy"
+    },
+    "outcomes": {
+      "in_sync": "In sync",
+      "expected_unused_capacity": "Expected unused capacity",
+      "actionable_variance": "Actionable variance"
+    },
+    "previewStatus": {
+      "ready": "Ready",
+      "already_applied": "Already applied",
+      "noop_fixed": "No change (fixed rate)",
+      "noop_no_policy": "No change (no policy)",
+      "noop_inherited_product_policy": "No change (product policy)",
+      "blocked": "Blocked"
+    },
+    "costSources": {
+      "provider_api": "Provider API",
+      "csv_import": "CSV import",
+      "statement": "Statement",
+      "manual": "Manual"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Missing cost",
+      "unit_mismatch": "Unit mismatch",
+      "currency_mismatch": "Currency mismatch",
+      "invalid_margin": "Invalid margin",
+      "ambiguous_authority": "Ambiguous authority",
+      "competing_price_book": "Competing price book",
+      "pending_manual_revision": "Pending manual revision",
+      "concurrent_policy_edit": "Concurrent policy edit",
+      "billed_period_protected": "Billed period protected",
+      "shared_template_conflict": "Shared template conflict",
+      "unauthorized_auto_apply": "Unauthorized automatic repricing",
+      "ineligible_target": "Ineligible target"
     }
   }
 }

@@ -195,7 +195,11 @@
         "usageCalculationError": "{{service}}: recorded usage for {{periodStart}} to {{periodEnd}} could not be priced — fix the service pricing instead of recording more usage",
         "recordScopedUsage": "Record usage: {{service}} — {{line}}",
         "calculationContext": "{{service}}: {{periodStart}} to {{periodEnd}} — recorded usage could not be priced. Review this service’s pricing configuration.",
-        "reportedPeriodTotalsHeading": "Reported period counts"
+        "reportedPeriodTotalsHeading": "Reported period counts",
+        "usageAlreadyInvoiced": "{{service}}: already recorded and invoiced for {{periodStart}} to {{periodEnd}} — no further usage to report",
+        "usageReportedZero": "{{service}}: reported zero for {{periodStart}} to {{periodEnd}}",
+        "usageMinimumApplies": "{{service}}: reported zero for {{periodStart}} to {{periodEnd}} — the {{minimum}} minimum applies",
+        "usageOtherStatus": "{{service}}: {{status}} for {{periodStart}} to {{periodEnd}}"
       },
       "poOverage": {
         "title": "Purchase order limit overages",
@@ -243,8 +247,6 @@
       "title": "These billing schedules need to be rebuilt",
       "description": "A billing schedule changed for these clients, so their upcoming charges are out of date and cannot be invoiced yet. Rebuilding updates the charges to match the current schedule. Charges that were already invoiced are not affected.",
       "labels": {
-        "servicePeriod": "Service period",
-        "invoiceWindow": "Invoice window",
         "scheduleKey": "Schedule key"
       },
       "reviewLink": "Review service periods",
@@ -255,7 +257,9 @@
       "fixAllNoop": "All billing schedules are already up to date. Anything still listed below needs individual review.",
       "fixAllError": "Could not rebuild service periods. Please try again.",
       "fixAllDenied": "You do not have permission to rebuild service periods.",
-      "fixAllManualReview": "{{count}} hourly or usage period(s) need individual review."
+      "fixAllManualReview": "{{count}} hourly or usage period(s) need individual review.",
+      "servicePeriodRange": "Service period: {{start}} to {{end}}",
+      "invoiceWindowRange": "Invoice window: {{start}} to {{end}}"
     },
     "errors": {
       "title": "Errors occurred while finalizing invoices:",
@@ -344,6 +348,16 @@
     "billingProfile": {
       "label": "Billing profile — {{client}}, invoice {{index}}",
       "automatic": "Use the profile assigned to the selected work"
+    },
+    "chargeTagNames": {
+      "fixed": "Fixed fee",
+      "hourly": "Time & materials",
+      "usage": "Usage-based",
+      "bucket": "Bucket / retainer",
+      "prepaidBlock": "Prepaid block"
+    },
+    "labels": {
+      "recurringInvoiceWindow": "Recurring invoice window"
     }
   },
   "manualInvoices": {
@@ -443,7 +457,12 @@
       "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
-      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
+      "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice.",
+      "LOCATION_NOT_FOUND": "The selected location does not belong to this invoice's client.",
+      "TAX_RATE_NOT_FOUND": "The selected tax treatment was not found for this tenant.",
+      "STALE_ADJUSTMENT_REVISION": "This invoice changed since it was loaded. Reload it before saving your adjustments.",
+      "TAX_RATE_COVERAGE_GAP": "No active tax rate covers {{startDate}} to {{endDate}}",
+      "TAX_RATE_COVERAGE_GAP_REGION": "No active tax rate covers {{startDate}} to {{endDate}} for region {{region}}"
     },
     "warnings": {
       "noBillingEmail": "This client has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location."
@@ -490,7 +509,8 @@
         "increase": "{{description}} — additional {{units}} {{unitLabel}}, {{period}} — {{calculation}}",
         "decrease": "{{description}} — credit for {{units}} fewer {{unitLabel}}, {{period}} — {{calculation}}"
       },
-      "sourceDescriptionFallback": "Service adjustment"
+      "sourceDescriptionFallback": "Service adjustment",
+      "calculationPreview": "{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, rounded per unit)"
     },
     "exportWarnings": {
       "discount": "{{adapter}}: configure the discount mapping before exporting {{description}}.",
@@ -749,7 +769,9 @@
       "invoice_linkage_repair": "Repaired after invoice-linkage correction",
       "admin_correction": "Corrected administratively",
       "initial_materialization": "Generated from source cadence",
-      "backfill_materialization": "Generated during backfill"
+      "backfill_materialization": "Generated during backfill",
+      "hourly_usage_arrears_repair": "Moved to arrears billing (hourly and usage lines bill in arrears)",
+      "stranded_advance_catch_up": "Catch-up for time logged after an advance invoice was issued"
     },
     "governanceActions": {
       "view": "view",
@@ -892,7 +914,9 @@
         "reverseDraft": "reverse draft",
         "sendEmail": "send email",
         "unfinalize": "unfinalize invoice"
-      }
+      },
+      "unknown": "An unknown error occurred.",
+      "voidFailed": "Failed to void invoice."
     },
     "applyCreditDialog": {
       "title": "Apply credit"
@@ -952,7 +976,9 @@
       "acceptTaxRefused": "Tax was not changed. Check the invoice in {{provider}} and try again.",
       "acceptTaxRefusedPayments": "Tax was not changed: a payment has been recorded on this invoice.",
       "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
-      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes."
+      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes.",
+      "driftReexportFailed": "Re-export failed.",
+      "driftAcceptFailed": "Accept failed."
     },
     "paymentLink": {
       "copy": "Copy payment link",
@@ -969,7 +995,11 @@
         "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
         "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
         "link-unavailable": "The payment link could not be created right now. Please try again.",
-        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment."
+        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment.",
+        "algapay-payment-pending": "A payment is currently processing for this invoice, so no new payment link is available.",
+        "algapay-authority-expired": "AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.",
+        "algapay-withdrawal-pending": "AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.",
+        "algapay-reconciliation-required": "This AlgaPay invoice requires balance reconciliation before a payment link can be shared."
       },
       "retry": "Retry"
     },
@@ -1011,7 +1041,60 @@
       "payoutsLabel": "Linked payouts:",
       "byActor": "By:",
       "evidenceDueBy": "Evidence due:",
-      "refundQueued": "AlgaPay refund request submitted."
+      "refundQueued": "AlgaPay refund request submitted.",
+      "states": {
+        "provisioning": "Provisioning",
+        "active": "Active",
+        "partiallyPaid": "Partially paid",
+        "collectionInProgress": "Collection in progress",
+        "paid": "Paid",
+        "authorityExpired": "Authority expired",
+        "withdrawn": "Withdrawn"
+      },
+      "mismatchReasons": {
+        "activeReservation": "Outside payment recorded while an AlgaPay collection attempt was active",
+        "overpayment": "Outside payment exceeded the remaining invoice balance",
+        "authorityExpired": "Outside payment recorded after AlgaPay collection authority expired",
+        "connectionUnavailable": "Outside payment recorded while AlgaPay connection was unavailable",
+        "alreadySettled": "Invoice was already settled or collecting in AlgaPay",
+        "amendBelowPaid": "Local balance dropped below the amount already collected by AlgaPay",
+        "other": "Local and AlgaPay balances require manual reconciliation"
+      },
+      "payoutStatuses": {
+        "pending": "Pending",
+        "inTransit": "In transit",
+        "paid": "Paid",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "payoutSummary": "{{payoutId}} · {{status}} · Net {{amount}} ({{date}})",
+      "eventStatuses": {
+        "inFlight": "In progress",
+        "succeeded": "Succeeded",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "delayed": "Delayed",
+        "bounced": "Bounced",
+        "reserved": "Reserved",
+        "confirmed": "Confirmed",
+        "released": "Released",
+        "expired": "Expired",
+        "processing": "Processing",
+        "settled": "Settled",
+        "returned": "Returned",
+        "refunded": "Refunded",
+        "open": "Open",
+        "opened": "Opened",
+        "won": "Won",
+        "lost": "Lost",
+        "resolved": "Resolved"
+      },
+      "feeKinds": {
+        "processing": "Processing fee",
+        "return": "Return fee",
+        "dispute": "Dispute fee",
+        "payout": "Payout fee"
+      }
     },
     "acceptTaxDialog": {
       "title": "Accept {{provider}} tax",
@@ -1532,7 +1615,8 @@
           "customer": "Customer",
           "tenant": "Tenant",
           "work-tag": "Work tag",
-          "asset": "Asset"
+          "asset": "Asset",
+          "sales-order": "Sales order"
         }
       },
       "noFieldsMatch": "No fields match this search.",
@@ -1843,7 +1927,10 @@
         "widthLower": "width",
         "heightLower": "height"
       },
-      "flexItemHint": "In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.",
+      "flexItemHint": {
+        "row": "In this horizontal stack, these settings control how the item shares width with its siblings.",
+        "column": "In this vertical stack, these settings control how the item shares height with its siblings."
+      },
       "flexBehavior": "{{axis}} behavior",
       "flexBehaviorAria": "{{axis}} behavior: {{preset}}",
       "flexCustomNotice": "This item has custom flex values. Choose a preset to simplify it, or adjust the advanced values below.",
@@ -1881,6 +1968,13 @@
         "reflowsPrefix": "Reflows",
         "reflowsSuffix": "to remove extra whitespace.",
         "notInSection": "This media block is not inside a section."
+      },
+      "gridPreset": {
+        "single": "1 column",
+        "two-equal": "2 equal columns",
+        "sidebar-main": "Sidebar + main",
+        "main-sidebar": "Main + sidebar",
+        "three-equal": "3 equal columns"
       }
     },
     "pageSetup": {
@@ -1930,7 +2024,25 @@
           "fitWithScale": "Fit ({{percent}}%)"
         },
         "pageCaption": "Page {{page}} of {{total}}",
-        "frameTitle": "Invoice preview"
+        "frameTitle": "Invoice preview",
+        "errors": {
+          "mapInvoice": "Could not map invoice details for preview.",
+          "loadInvoice": "Failed to load invoice details.",
+          "shape": "Shape failed.",
+          "render": "Render failed.",
+          "verification": "Verification failed.",
+          "pipeline": "Preview pipeline failed.",
+          "shaping": "Shaping failed."
+        },
+        "severities": {
+          "error": "Error"
+        },
+        "statuses": {
+          "idle": "Waiting",
+          "running": "Running",
+          "success": "Success",
+          "error": "Error"
+        }
       },
       "tabs": {
         "design": "Design",
@@ -2034,6 +2146,17 @@
       "container": {
         "label": "Box container",
         "description": "Styled container for grouping content (borders, backgrounds)."
+      },
+      "richText": {
+        "label": "Rich text",
+        "description": "Terms or copy authored as structured rich text (links, bold, paragraphs)."
+      },
+      "barcode": {
+        "label": "Barcode / QR code",
+        "description": "A scannable QR code or Code 128 barcode generated from a value."
+      },
+      "code128": {
+        "label": "Code 128"
       }
     },
     "presets": {
@@ -2144,7 +2267,8 @@
               "options": {
                 "flex": "Stack (flex)",
                 "grid": "Grid"
-              }
+              },
+              "label": "Mode"
             }
           }
         },
@@ -2188,6 +2312,9 @@
             },
             "containerPadding": {
               "label": "Padding"
+            },
+            "backgroundColor": {
+              "label": "Background"
             }
           }
         },
@@ -2199,7 +2326,8 @@
                 "light": "Light",
                 "strong": "Strong",
                 "none": "None"
-              }
+              },
+              "label": "Border style"
             }
           }
         },
@@ -2212,22 +2340,64 @@
                 "number": "Number",
                 "currency": "Currency",
                 "date": "Date"
-              }
+              },
+              "label": "Format"
             },
             "fieldBorderStyle": {
               "options": {
                 "underline": "Underline",
                 "box": "Box",
                 "none": "None"
-              }
+              },
+              "label": "Border style"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Invoice #"
+            },
+            "bindingKey": {
+              "label": "Binding key"
+            },
+            "emptyValue": {
+              "label": "Empty value"
+            },
+            "placeholder": {
+              "label": "Designer placeholder"
             }
           }
         },
         "field-layout": {
-          "title": "Field layout"
+          "title": "Field layout",
+          "fields": {
+            "fieldJustifyContent": {
+              "label": "Label / value alignment",
+              "options": {
+                "space-between": "Space between",
+                "flex-start": "Start",
+                "center": "Center",
+                "flex-end": "End",
+                "space-around": "Space around",
+                "space-evenly": "Space evenly"
+              },
+              "tooltips": {
+                "space-between": "Push label and value to opposite edges",
+                "flex-start": "Keep label and value packed at the start",
+                "center": "Center label and value together",
+                "flex-end": "Pack label and value at the end",
+                "space-around": "Distribute label and value with space around each",
+                "space-evenly": "Distribute label and value with even spacing"
+              }
+            }
+          }
         },
         "text-content": {
-          "title": "Text content"
+          "title": "Text content",
+          "fields": {
+            "text": {
+              "label": "Text",
+              "placeholder": "Enter text or {{binding.path}}"
+            }
+          }
         },
         "label-style": {
           "title": "Label text",
@@ -2239,11 +2409,65 @@
                 "medium": "Medium",
                 "normal": "Normal"
               }
+            },
+            "text": {
+              "label": "Text",
+              "placeholder": "Label"
+            },
+            "labelFontWeight": {
+              "label": "Weight",
+              "options": {
+                "default": "Default",
+                "400": "Normal (400)",
+                "500": "Medium (500)",
+                "600": "Semibold (600)",
+                "700": "Bold (700)"
+              }
+            },
+            "labelFontSize": {
+              "label": "Size"
+            },
+            "labelColor": {
+              "label": "Color"
+            },
+            "labelFontFamily": {
+              "label": "Font family"
+            },
+            "labelLineHeight": {
+              "label": "Line height"
+            },
+            "labelFontStyle": {
+              "label": "Style",
+              "options": {
+                "default": "Default",
+                "normal": "Normal",
+                "italic": "Italic"
+              }
+            },
+            "labelTextAlign": {
+              "label": "Text align",
+              "options": {
+                "default": "Default",
+                "left": "Left",
+                "center": "Center",
+                "right": "Right"
+              }
             }
           }
         },
         "totals-row": {
-          "title": "Totals row"
+          "title": "Totals row",
+          "fields": {
+            "label": {
+              "label": "Label"
+            },
+            "bindingKey": {
+              "label": "Binding key"
+            },
+            "notes": {
+              "label": "Computation notes"
+            }
+          }
         },
         "action-button": {
           "title": "Button",
@@ -2252,12 +2476,29 @@
               "options": {
                 "url": "URL",
                 "mailto": "Email"
-              }
+              },
+              "label": "Action type"
+            },
+            "label": {
+              "label": "Label",
+              "placeholder": "Button"
+            },
+            "actionValue": {
+              "label": "Action value"
             }
           }
         },
         "signature": {
-          "title": "Signature block"
+          "title": "Signature block",
+          "fields": {
+            "signerLabel": {
+              "label": "Signer label",
+              "placeholder": "Authorized signature"
+            },
+            "includeDate": {
+              "label": "Include signing date"
+            }
+          }
         },
         "table": {
           "title": "Table"
@@ -2270,6 +2511,9 @@
             },
             "att-1": {
               "label": "Contract.pdf"
+            },
+            "headerBackgroundColor": {
+              "label": "Background"
             }
           }
         },
@@ -2288,7 +2532,8 @@
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "lineHeight": {
@@ -2307,7 +2552,8 @@
               "label": "Style",
               "options": {
                 "normal": "Normal",
-                "italic": "Italic"
+                "italic": "Italic",
+                "default": "Default"
               }
             },
             "color": {
@@ -2327,7 +2573,8 @@
                 "400": "Normal (400)",
                 "500": "Medium (500)",
                 "600": "Semibold (600)",
-                "700": "Bold (700)"
+                "700": "Bold (700)",
+                "default": "Default"
               }
             },
             "lineHeight": {
@@ -2346,7 +2593,8 @@
               "label": "Style",
               "options": {
                 "normal": "Normal",
-                "italic": "Italic"
+                "italic": "Italic",
+                "default": "Default"
               }
             },
             "color": {
@@ -2364,6 +2612,9 @@
               "label": "Keep together on one page"
             }
           }
+        },
+        "bundle-component-rows": {
+          "title": "Bundle component rows"
         }
       }
     },
@@ -2555,6 +2806,326 @@
       "tenant_brandText": {
         "label": "Company name without logo",
         "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeSubtotal": {
+        "label": "One-time subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeTax": {
+        "label": "One-time tax",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_onetimeTotal": {
+        "label": "One-time total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeSubtotal": {
+        "label": "One-time subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeTax": {
+        "label": "One-time tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_onetimeTotal": {
+        "label": "One-time total",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringSubtotal": {
+        "label": "Recurring subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringTax": {
+        "label": "Recurring tax",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_recurringTotal": {
+        "label": "Recurring total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringSubtotal": {
+        "label": "Recurring subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringTax": {
+        "label": "Recurring tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_recurringTotal": {
+        "label": "Recurring total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalSubtotal": {
+        "label": "Optional subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalTax": {
+        "label": "Optional tax",
+        "description": "Data path: {{path}}"
+      },
+      "quote_optionalTotal": {
+        "label": "Optional total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productSubtotal": {
+        "label": "Product subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productTax": {
+        "label": "Product tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_productTotal": {
+        "label": "Product total",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceSubtotal": {
+        "label": "Service subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceTax": {
+        "label": "Service tax",
+        "description": "Data path: {{path}}"
+      },
+      "quoteTotals_serviceTotal": {
+        "label": "Service total",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_notes": {
+        "label": "Notes",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_notes": {
+        "label": "Notes",
+        "description": "Data path: {{path}}"
+      },
+      "invoice_paymentMethod": {
+        "label": "Payment method",
+        "description": "How the customer pays this invoice, as recorded from its billing profile when it was generated."
+      },
+      "quote_subtotal": {
+        "label": "Subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_subtotal": {
+        "label": "Subtotal",
+        "description": "Data path: {{path}}"
+      },
+      "quote_tax": {
+        "label": "Tax",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_tax": {
+        "label": "Tax",
+        "description": "Data path: {{path}}"
+      },
+      "quote_total": {
+        "label": "Total",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_total": {
+        "label": "Total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_poNumber": {
+        "label": "PO number",
+        "description": "Data path: {{path}}"
+      },
+      "quote_status": {
+        "label": "Status",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_poNumber": {
+        "label": "PO number",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_status": {
+        "label": "Status",
+        "description": "Data path: {{path}}"
+      },
+      "quote_acceptedAt": {
+        "label": "Accepted at",
+        "description": "Data path: {{path}}"
+      },
+      "quote_acceptedByName": {
+        "label": "Accepted by name",
+        "description": "Data path: {{path}}"
+      },
+      "quote_clientNotes": {
+        "label": "Client notes",
+        "description": "Data path: {{path}}"
+      },
+      "quote_quoteDate": {
+        "label": "Quote date",
+        "description": "Data path: {{path}}"
+      },
+      "quote_validUntil": {
+        "label": "Valid until",
+        "description": "Data path: {{path}}"
+      },
+      "quote_discountTotal": {
+        "label": "Discount total",
+        "description": "Data path: {{path}}"
+      },
+      "quote_quoteNumber": {
+        "label": "Quote number",
+        "description": "Data path: {{path}}"
+      },
+      "quote_scope": {
+        "label": "Scope",
+        "description": "Data path: {{path}}"
+      },
+      "quote_termsAndConditions": {
+        "label": "Terms and conditions",
+        "description": "Data path: {{path}}"
+      },
+      "quote_termsAndConditionsRich": {
+        "label": "Terms and conditions (formatted)",
+        "description": "Data path: {{path}}"
+      },
+      "quote_title": {
+        "label": "Title",
+        "description": "Data path: {{path}}"
+      },
+      "quote_version": {
+        "label": "Version",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_currencyCode": {
+        "label": "Currency code",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_expectedShipDate": {
+        "label": "Expected ship date",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_orderDate": {
+        "label": "Order date",
+        "description": "Data path: {{path}}"
+      },
+      "salesOrder_orderNumber": {
+        "label": "Order number",
+        "description": "Data path: {{path}}"
+      },
+      "item_billingTiming": {
+        "label": "Item billing timing",
+        "description": "Line item billing timing when available."
+      },
+      "item_description": {
+        "label": "Item description",
+        "description": "Line item description."
+      },
+      "item_quantity": {
+        "label": "Item quantity",
+        "description": "Line item quantity."
+      },
+      "item_servicePeriodEnd": {
+        "label": "Item service period end",
+        "description": "Line item recurring service period end date when available."
+      },
+      "item_servicePeriodStart": {
+        "label": "Item service period start",
+        "description": "Line item recurring service period start date when available."
+      },
+      "item_servicePeriodLabel": {
+        "label": "Item service period label",
+        "description": "Line item recurring service period as a date range; blank for one-time lines."
+      },
+      "item_total": {
+        "label": "Item total",
+        "description": "Line item total."
+      },
+      "item_unitPrice": {
+        "label": "Item unit price",
+        "description": "Line item unit price."
+      },
+      "item_unit_price": {
+        "label": "Item unit price",
+        "description": "Line item unit price."
+      },
+      "item_billing_frequency": {
+        "label": "Item billing frequency",
+        "description": "Recurring billing frequency."
+      },
+      "item_catalog_description": {
+        "label": "Item catalog description",
+        "description": "Quote-time snapshot of the catalog item description."
+      },
+      "item_is_optional": {
+        "label": "Item is optional",
+        "description": "Whether the line item is an optional add-on."
+      },
+      "item_is_recurring": {
+        "label": "Item is recurring",
+        "description": "Whether the line item is recurring."
+      },
+      "item_is_selected": {
+        "label": "Item is selected",
+        "description": "Whether an optional line item is selected (included)."
+      },
+      "item_net_amount": {
+        "label": "Item net amount",
+        "description": "Quote line item total including tax."
+      },
+      "item_optional_label": {
+        "label": "Item optional label",
+        "description": "Localized \"Optional\" marker text for an optional line item; blank when the item is not optional."
+      },
+      "item_service_name": {
+        "label": "Item service name",
+        "description": "Product or service name."
+      },
+      "item_tax_amount": {
+        "label": "Item tax amount",
+        "description": "Quote line item tax amount."
+      },
+      "item_total_price": {
+        "label": "Item total price",
+        "description": "Quote line item total."
+      },
+      "item_allocated_serials": {
+        "label": "Item allocated serials",
+        "description": "Serial numbers currently allocated to this line."
+      },
+      "item_allocated_serials_display": {
+        "label": "Item allocated serials (list)",
+        "description": "Comma-separated serial numbers currently allocated to this line."
+      },
+      "item_amount": {
+        "label": "Item amount",
+        "description": "Line amount (qty × unit price)."
+      },
+      "item_quantity_fulfilled": {
+        "label": "Item quantity fulfilled",
+        "description": "Quantity fulfilled so far."
+      },
+      "item_quantity_ordered": {
+        "label": "Item quantity ordered",
+        "description": "Quantity ordered."
+      },
+      "item_service_sku": {
+        "label": "Item SKU",
+        "description": "Product SKU."
+      },
+      "item_sku": {
+        "label": "Item SKU",
+        "description": "Product SKU, or the client asset tag."
+      },
+      "item_owner": {
+        "label": "Item owner",
+        "description": "Who owns the item: MSP or client."
+      },
+      "item_serial": {
+        "label": "Item serial",
+        "description": "Serial number (full for MSP stock units, a suffix for client assets)."
+      },
+      "item_taskName": {
+        "label": "Item task name",
+        "description": "The project task the item is staged for."
+      },
+      "label_ticketDescriptionRichText": {
+        "label": "Rich ticket description",
+        "description": "Structured ticket description for rich-text nodes on full-page customer worksheets."
       }
     },
     "canvas": {
@@ -2575,7 +3146,15 @@
       "insertionMarker": "The next block you add goes here",
       "emptyContainer": "Empty — select it and add blocks from the left panel",
       "localeChip": "Translated labels shown in {{language}} (Preview language)",
-      "badgeDragHint": "Drag to move this block"
+      "badgeDragHint": "Drag to move this block",
+      "emptyText": "Text",
+      "discounts": "Discounts",
+      "placeholderContent": "Placeholder content",
+      "optionalValue": "Optional",
+      "sampleValue": "Sample value",
+      "sampleYes": "Yes",
+      "sampleNo": "No",
+      "layoutNotEvaluated": "The current layout cannot be evaluated."
     },
     "dragOverlay": {
       "component": "Component"
@@ -2765,7 +3344,17 @@
       "operations": {
         "advancedPredicate": "Advanced predicate",
         "groupBy": "Group by {{field}}",
-        "readOnly": "Preserved read-only in V1"
+        "readOnly": "Preserved read-only in V1",
+        "unnamedField": "field",
+        "allRows": "rows"
+      },
+      "operationTypes": {
+        "filter": "Filter",
+        "sort": "Sort",
+        "group": "Group",
+        "aggregate": "Aggregate",
+        "computedField": "Computed field",
+        "totalsCompose": "Totals"
       },
       "source": {
         "title": "Source data",
@@ -2773,7 +3362,9 @@
         "sampleScenario": "Sample scenario",
         "selectInvoice": "Select invoice",
         "collection": "Source collection",
-        "outputBindingId": "Output binding ID"
+        "outputBindingId": "Output binding ID",
+        "previewDataOption": "{{path}} (preview data)",
+        "currentOption": "{{path}} (current)"
       },
       "metadata": {
         "title": "Source metadata",
@@ -2828,6 +3419,16 @@
         "emptyConfigure": "Configure the source, output binding, and operations to preview transformed rows.",
         "emptyNoData": "Choose preview data to inspect transformed output.",
         "previewFailed": "Transforms preview failed."
+      },
+      "valuePreview": {
+        "items_one": "[{{count}} item]",
+        "items_other": "[{{count}} items]"
+      },
+      "issues": {
+        "missingSource": "Choose a source collection before authoring transforms.",
+        "missingOutput": "Set an output binding ID before previewing or saving transforms.",
+        "missingOperations": "Add at least one transform operation before saving the pipeline.",
+        "invalidSequence": "Operation \"{{id}}\" ({{type}}) cannot run after grouped output."
       }
     },
     "tableEditor": {
@@ -2901,6 +3502,11 @@
         },
         "entryAmount": {
           "hint": "Billed amount for the entry"
+        },
+        "itemNameCatalogDescription": {
+          "label": "Item name + catalog description",
+          "header": "Description",
+          "hint": "Item name above the catalog description; empty lines collapse"
         }
       },
       "sourceBinding": {
@@ -3004,7 +3610,14 @@
       "remove": "Remove {{row}}",
       "label": "Label",
       "emphasize": "Emphasize (grand total style)",
-      "hideWhenZero": "Hide when zero"
+      "hideWhenZero": "Hide when zero",
+      "presets": {
+        "subtotal": "Subtotal",
+        "tax": "Tax",
+        "total": "Total",
+        "discountTotal": "Discounts",
+        "grossSubtotal": "Subtotal before discounts"
+      }
     }
   },
   "draftInvoiceDetails": {
@@ -3134,7 +3747,14 @@
       "productManufacturerBarcode": "Manufacturer barcode",
       "productVendor": "Vendor",
       "productCategory": "Product category",
-      "productUnitOfMeasure": "Unit of measure"
+      "productUnitOfMeasure": "Unit of measure",
+      "assetName": "Asset name",
+      "assetManufacturer": "Asset manufacturer",
+      "assetModel": "Asset model",
+      "assetOs": "Operating system",
+      "assetCpu": "CPU",
+      "assetRam": "RAM",
+      "assetStorage": "Storage"
     }
   },
   "errors": {
@@ -3215,7 +3835,9 @@
       "paymentsRecordedIntegration": "This invoice has payments from your accounting system ({{sources}}). Delete or edit them there and the next sync will reverse them here, or reverse them in AlgaPSA only.",
       "paymentsRecordedGateway": "This invoice has payments taken through a payment provider ({{sources}}). Refund them there before voiding.",
       "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
-      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding."
+      "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding.",
+      "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
+      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",
@@ -3251,6 +3873,9 @@
     "blocked": {
       "exported": "This invoice is synced to an accounting system. Void it or issue a separate credit instead of editing its lines.",
       "exporting": "An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice."
+    },
+    "errors": {
+      "load": "Failed to load adjustment data."
     }
   },
   "recordPayment": {
@@ -3299,7 +3924,8 @@
       "manual": "Recorded in AlgaPSA",
       "quickbooks": "QuickBooks",
       "xero": "Xero",
-      "gateway": "Payment provider"
+      "gateway": "Payment provider",
+      "algapay": "AlgaPay"
     },
     "fields": {
       "reason": "Reason"
@@ -3324,5 +3950,36 @@
   "draftInvoicePayments": {
     "amountPaid": "Payments of {{amount}} are recorded against this invoice.",
     "overpaidWarning": "The draft total is below the amount already paid ({{paid}}). Finalizing will leave this invoice overpaid."
+  },
+  "algapay": {
+    "delegation": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: invoice read access is required.",
+      "invalidInvoice": "Invalid invoice identifier.",
+      "withdrawReasonRequired": "Provide a reason to withdraw this invoice from AlgaPay.",
+      "renewalHoursInvalid": "Invalid renewal request. Standard collection authority may be renewed for 1 to {{hours}} hours.",
+      "resolutionNoteRequired": "Provide a brief resolution note before marking this discrepancy reconciled.",
+      "clientScopeDenied": "Permission denied: you do not have access to this client.",
+      "withdrawPermissionDenied": "Permission denied: algapay:withdraw is required to withdraw collection from AlgaPay.",
+      "notFound": "Invoice not found.",
+      "notDelegated": "This invoice is not delegated to AlgaPay.",
+      "loadFailed": "AlgaPay delegation could not be loaded.",
+      "alreadyWithdrawn": "This invoice has already been withdrawn from AlgaPay.",
+      "alreadyPaid": "This invoice has already been settled in AlgaPay and cannot be withdrawn.",
+      "activeAttemptReservation": "An active AlgaPay collection attempt is in progress. Wait for the attempt to finish and reconcile before withdrawing.",
+      "renewPermissionDenied": "Permission denied: invoice update or algapay:withdraw permission is required to renew authority.",
+      "reconcilePermissionDenied": "Permission denied: invoice update or algapay:withdraw permission is required to mark discrepancies reconciled.",
+      "connectionUnavailable": "The AlgaPay connection is unavailable or offline. Restore the connection before renewing authority.",
+      "syncRequired": "AlgaPay connection state must finish syncing and reconciling before renewing authority.",
+      "renewalBlocked": "AlgaPay collection authority cannot be renewed right now.",
+      "renewalPaid": "Cannot renew AlgaPay collection authority when the payment request is already paid.",
+      "renewalWithdrawn": "Cannot renew AlgaPay collection authority when the payment request is already withdrawn.",
+      "renewalAwaitingPublish": "Cannot renew AlgaPay collection authority before initial publication completes.",
+      "renewalActiveAttempt": "Cannot renew AlgaPay collection authority while an active collection attempt reservation is in progress.",
+      "renewalOutsidePayment": "Cannot renew AlgaPay collection authority until the outside payment discrepancy has been reconciled.",
+      "renewalBalancesUnreconciled": "Cannot renew AlgaPay collection authority until local and remote balances are reconciled.",
+      "renewalChangesPending": "Cannot renew AlgaPay collection authority while local invoice changes are still pending sync.",
+      "renewalBalanceDiffers": "Cannot renew AlgaPay collection authority while pending balance differs from the effective AlgaPay balance."
+    }
   }
 }

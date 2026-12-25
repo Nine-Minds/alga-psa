@@ -488,7 +488,9 @@
     "collapseSection": "Vou {{section}} in",
     "expandSection": "Vou {{section}} uit",
     "appLogoAlt": "Logo van {{appName}}",
-    "poweredBy": "Aangedryf deur"
+    "poweredBy": "Aangedryf deur",
+    "version": "Weergawe {{version}}",
+    "poweredByVersion": "Aangedryf deur AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -539,7 +541,7 @@
     "quickAsk": {
       "ariaLabel": "Vra AI oor hierdie werkvloei",
       "title": "Vra AI",
-      "shortcutHint": "Maak “Vra AI” oop vir hulp met die werkvloei"
+      "shortcutHint": "Maak “Vinnige vraag” oop vir hulp met die werkvloei"
     },
     "quickCreate": {
       "ariaLabel": "Maak “Skep vinnig” oop",
@@ -733,7 +735,8 @@
       "opportunity": "Nuwe verkoopsgeleentheid",
       "project": "Voeg nuwe projek by",
       "service": "Voeg nuwe diens by"
-    }
+    },
+    "contactFallbackName": "Kontakpersoon"
   },
   "rightSidebar": {
     "title": "Klets",

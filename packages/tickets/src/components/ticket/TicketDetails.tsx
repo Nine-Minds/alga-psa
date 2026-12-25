@@ -3793,6 +3793,10 @@ const handleClose = () => {
         }
     }, [ticket.ticket_id, ticket.client_id, addChildTicketNumber, selectedChildTicket, beginAddChildToBundle]);
 
+    const bundleModeLabel = bundle?.mode === 'link_only'
+        ? t('details.bundle.modes.link_only', 'Link only')
+        : t('details.bundle.modes.sync_updates', 'Sync updates');
+
     const bundleHasMultipleClients = useMemo(() => {
         if (!bundle?.isBundleMaster || !Array.isArray(bundle.children)) return false;
         const ids = new Set<string>();
@@ -4003,15 +4007,19 @@ const handleClose = () => {
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
 
+    const [bundledUnderLead, bundledUnderTail = ''] = t('details.bundle.childBanner', 'This ticket is bundled under {{ticket}}.', {
+        ticket: '\u0000',
+    }).split('\u0000');
+
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
                                     <div className="mb-3 rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-4 py-2 text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
-                                        This ticket is bundled under{' '}
+                                        {bundledUnderLead}
                                         <a className="font-medium underline" href={`/msp/tickets/${bundle.masterTicket.ticket_id}`}>
                                             {bundle.masterTicket.ticket_number}
                                         </a>
-                                        .{' '}
+                                        {bundledUnderTail}{' '}
                                         {bundleWorkflowLocked
                                             ? t('details.bundle.childLockedNotice', 'Workflow fields are locked; work from the master ticket.')
                                             : t('details.bundle.childLinkedNotice', 'It is linked to the master and managed on its own.')}
@@ -4022,7 +4030,7 @@ const handleClose = () => {
                                     <div className="mb-3 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-4 py-2 text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
                                         {t('details.bundle.masterBanner', 'This ticket is the master of a bundle ({{count}} children). Mode: {{mode}}.', {
                                             count: Array.isArray(bundle.children) ? bundle.children.length : 0,
-                                            mode: (bundle.mode || 'sync_updates').split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
+                                            mode: bundleModeLabel,
                                         })}
                                         {bundleHasMultipleClients ? (
                                             <span className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
@@ -4052,7 +4060,7 @@ const handleClose = () => {
                                                     onClick={handleToggleBundleMode}
                                                     disabled={isUpdatingBundleSettings}
                                                 >
-                                                    {t('details.bundle.mode', 'Mode: {{mode}}', { mode: (bundle.mode || 'sync_updates').split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') })}
+                                                    {t('details.bundle.mode', 'Mode: {{mode}}', { mode: bundleModeLabel })}
                                                 </Button>
                                                 <Button
                                                     id="ticket-bundle-unbundle-button"
@@ -4203,7 +4211,10 @@ const handleClose = () => {
                                                         ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                                                 }
                                             >
-                                                {`${checklistSummary.requiredDone} of ${checklistSummary.requiredTotal} required checklist items done`}
+                                                {t('details.checklistProgress', '{{done}} of {{count}} required checklist items done', {
+                                                    done: checklistSummary.requiredDone,
+                                                    count: checklistSummary.requiredTotal,
+                                                })}
                                             </button>
                                         )}
                                     </div>

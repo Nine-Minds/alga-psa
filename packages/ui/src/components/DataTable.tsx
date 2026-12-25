@@ -954,7 +954,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${typeof colDef?.title === 'string' ? colDef.title : columnId} column`}
+                            aria-label={t('dataTable.resizeColumn', {
+                              defaultValue: 'Resize {{column}} column',
+                              column: typeof colDef?.title === 'string' ? colDef.title : columnId,
+                            })}
                             onClick={(event) => {
                               event.preventDefault();
                               event.stopPropagation();

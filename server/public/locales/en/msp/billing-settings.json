@@ -412,6 +412,12 @@
           "validateDeletion": "Failed to validate deletion. Please try again.",
           "delete": "Failed to delete tax rate."
         }
+      },
+      "validation": {
+        "codeRequired": "Region code is required",
+        "codeMax": "Region code max 10 chars",
+        "nameRequired": "Region name is required",
+        "nameMax": "Region name max 100 chars"
       }
     },
     "thresholds": {
@@ -476,6 +482,12 @@
         "create": "Failed to create tax bracket.",
         "update": "Failed to update tax bracket.",
         "delete": "Failed to delete tax bracket."
+      },
+      "validation": {
+        "rateMin": "Rate must be 0 or greater",
+        "rateMax": "Rate cannot exceed 100%",
+        "minAmountMin": "Min amount must be 0 or greater",
+        "maxAboveMin": "Max amount must be greater than min amount"
       }
     },
     "components": {
@@ -543,6 +555,13 @@
         "create": "Failed to create tax component.",
         "update": "Failed to update tax component.",
         "delete": "Failed to delete tax component."
+      },
+      "validation": {
+        "rateMin": "Rate must be 0 or greater",
+        "rateMax": "Rate cannot exceed 100%",
+        "nameRequired": "Name is required",
+        "nameMax": "Name max 100 characters",
+        "sequenceMin": "Sequence must be at least 1"
       }
     },
     "holidays": {
@@ -594,6 +613,12 @@
         "create": "Failed to create tax holiday.",
         "update": "Failed to update tax holiday.",
         "delete": "Failed to delete tax holiday."
+      },
+      "validation": {
+        "startDateRequired": "Start date is required",
+        "endDateRequired": "End date is required",
+        "descriptionMax": "Description max 255 characters",
+        "endAfterStart": "End date must be after start date"
       }
     },
     "delegation": {
@@ -1223,6 +1248,18 @@
     "errors": {
       "create": "Failed to create product",
       "update": "Failed to update product"
+    },
+    "inventory": {
+      "settingsFailed": "Failed to update inventory settings",
+      "trackingEnabled": "Inventory tracking enabled",
+      "trackingFailed": "Failed to update inventory tracking",
+      "serializationFailed": "Failed to update serialization",
+      "kitFailed": "Failed to update kit flag",
+      "createdWithError": "Product created, but {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Vendor offers",
+      "preferred": "Preferred"
     }
   },
   "clientTaxSettings": {
@@ -1413,7 +1450,9 @@
       "missingFieldNamed": "Missing required tax rate field: {{field}}.",
       "capInvalid": "Tax rate cap must be a non-negative safe whole number in minor units.",
       "capCurrencyRequired": "Choose a rate currency before setting or changing a tax cap.",
-      "currencyInvalid": "Choose a supported rate currency."
+      "currencyInvalid": "Choose a supported rate currency.",
+      "defaultMutationBlocked": "This tax rate is the tenant default and these changes would make it invalid. Choose a different default first, then edit this rate.",
+      "defaultDeleteBlocked": "This tax rate is the tenant default. Choose a different default in Billing settings before deleting it."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure at least one active tax rate before creating default tax settings.",
@@ -1426,11 +1465,13 @@
       "duplicate": "A tax record with those details already exists.",
       "notAllowed": "One of the tax values is not allowed. Please review the form and try again.",
       "missingField": "Missing required tax field.",
-      "missingFieldNamed": "Missing required tax field: {{field}}."
+      "missingFieldNamed": "Missing required tax field: {{field}}.",
+      "backfillPreviewRequired": "The previewed default tax rate is required. Reload the preview and try again."
     },
     "taxRegion": {
       "duplicateCode": "Tax region with code \"{{code}}\" already exists.",
-      "notFoundCode": "Tax region with code \"{{code}}\" not found."
+      "notFoundCode": "Tax region with code \"{{code}}\" not found.",
+      "defaultRegionBlocked": "This region contains the tenant default tax rate. Choose a different default before deactivating the region."
     }
   },
   "toast": {
@@ -1910,7 +1951,11 @@
         "monthly": "Monthly revenue change ({{currency}}): {{amount}}",
         "title": "Contract impact",
         "unreviewed": "Not yet reviewed",
-        "willChange": "Will change"
+        "willChange": "Will change",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / hour (user-type rate)",
+        "tierRate": "{{min}}–{{max}} units: {{rate}} / unit (configured tier)",
+        "alreadyInvoiced": "Already invoiced: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Product",
@@ -2020,7 +2065,17 @@
         "chooseAuthority": "Select governing source",
         "authorityConflictMessage": "One or more rows share a supplier offer identity with an existing API or statement cost observation. Choose which source governs before applying; all competing observations remain preserved for reconciliation.",
         "defaultAuthorityLabel": "Apply source-of-authority policy to conflicting rows",
-        "rowsTitle": "Supplier offer wholesale & reference preview ({{count}} rows)"
+        "rowsTitle_one": "Supplier offer wholesale & reference preview ({{count}} row)",
+        "rowsTitle_other": "Supplier offer wholesale & reference preview ({{count}} rows)",
+        "authorityOptions": {
+          "providerApi": "Provider API governs",
+          "csvImport": "CSV import governs",
+          "statement": "Statement governs",
+          "manual": "Manual governs",
+          "providerApiRetainCsv": "Provider API governs (retain CSV for reconciliation)",
+          "csvImportRetainApi": "CSV import governs (retain API for reconciliation)",
+          "manualCost": "Manual cost governs"
+        }
       }
     },
     "reactivate": {
@@ -2111,6 +2166,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Provider API",
+      "csv_import": "CSV import",
+      "statement": "Statement",
+      "manual": "Manual"
+    },
     "errors": {
       "notEnabled": "Marketplace core is not enabled for this account.",
       "permissionDenied": "Permission denied for marketplace configuration."
@@ -2159,7 +2220,11 @@
         "nextBoundary": "Next service period boundary"
       },
       "authority": {
-        "inheritOffer": "From offer"
+        "inheritOffer": "From offer",
+        "providerApi": "Provider API",
+        "csvImport": "CSV / XLSX import",
+        "statement": "Billing statement",
+        "manual": "Manual cost"
       },
       "dialog": {
         "versionTitle": "New version for {{name}}",
@@ -2190,6 +2255,10 @@
       "archive": {
         "title": "Archive pricing policy",
         "message": "Archive \"{{name}}\"? Existing historical pricing decisions remain preserved."
+      },
+      "status": {
+        "active": "Active",
+        "archived": "Archived"
       }
     },
     "product": {
@@ -2210,6 +2279,7 @@
       },
       "errors": {
         "invalidCost": "Enter a non-negative unit cost.",
+        "loadFailed": "Unable to load marketplace product configuration.",
         "noteRequired": "Provide an attribution note explaining the manual wholesale cost.",
         "publishBlocked": "Catalogue publication blocked by review conflict."
       },
@@ -2270,7 +2340,32 @@
         "effectiveDate": "Effective start",
         "note": "Attribution note (required)",
         "notePlaceholder": "e.g. Distributor email quote ref #4412"
+      },
+      "costStatus": {
+        "missing": "Missing",
+        "authority_conflict": "Authority conflict",
+        "currency_conflict": "Currency conflict"
+      },
+      "previewStatus": {
+        "ready": "Ready",
+        "already_applied": "Already applied",
+        "noop_no_policy": "No change (no policy)",
+        "blocked": "Blocked"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Missing cost",
+      "unit_mismatch": "Unit mismatch",
+      "currency_mismatch": "Currency mismatch",
+      "invalid_margin": "Invalid margin",
+      "ambiguous_authority": "Ambiguous authority",
+      "competing_price_book": "Competing price book",
+      "pending_manual_revision": "Pending manual revision",
+      "concurrent_policy_edit": "Concurrent policy edit",
+      "billed_period_protected": "Billed period protected",
+      "shared_template_conflict": "Shared template conflict",
+      "unauthorized_auto_apply": "Unauthorized automatic repricing",
+      "ineligible_target": "Ineligible target"
     }
   }
 }

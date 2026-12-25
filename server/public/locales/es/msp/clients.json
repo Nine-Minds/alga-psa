@@ -151,7 +151,21 @@
       "bucketUsageRecord": "registro de uso de la bolsa de horas",
       "bucketUsageRecords": "registros de uso de bolsas de horas",
       "invoiceCopyRecipient": "destinatario de copias de facturas",
-      "invoiceCopyRecipients": "destinatarios de copias de facturas"
+      "invoiceCopyRecipients": "destinatarios de copias de facturas",
+      "surveyInvitation": "invitación a encuesta",
+      "surveyInvitations": "invitaciones a encuestas",
+      "surveyResponse": "respuesta de encuesta",
+      "surveyResponses": "respuestas de encuestas",
+      "ticketMaterial": "material de ticket",
+      "ticketMaterials": "materiales de tickets",
+      "projectMaterial": "material de proyecto",
+      "projectMaterials": "materiales de proyectos",
+      "assetAssociation": "asociación de activo",
+      "assetAssociations": "asociaciones de activos",
+      "coManagedWorkspace": "espacio de trabajo de TI cogestionada",
+      "coManagedWorkspaces": "espacios de trabajo de TI cogestionada",
+      "coManagedSeatArrangement": "acuerdo de puestos de TI cogestionada",
+      "coManagedSeatArrangements": "acuerdos de puestos de TI cogestionada"
     },
     "deleteSelectedPrompt_one": "¿Está seguro de que desea eliminar {{count}} cliente seleccionado? Esta acción no se puede deshacer.",
     "deleteSelectedPrompt_other": "¿Está seguro de que desea eliminar {{count}} clientes seleccionados? Esta acción no se puede deshacer.",
@@ -193,7 +207,9 @@
         "more": "Más",
         "clear": "Limpiar selección"
       }
-    }
+    },
+    "reactivateFailed": "No se pudo reactivar el cliente",
+    "deactivateFailed": "No se pudo desactivar el cliente"
   },
   "clientDetails": {
     "opportunities": "Oportunidades",
@@ -332,7 +348,24 @@
     "submitServiceRequest": "Enviar solicitud de servicio",
     "editDetails": "Editar detalles",
     "serviceSummary": "Resumen de servicio",
-    "marketplaceAllocations": "Suscripciones y asignaciones"
+    "marketplaceAllocations": "Suscripciones y asignaciones",
+    "taxId": "ID fiscal",
+    "tags": "Etiquetas",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inactivo]",
+    "entraSyncStatus": {
+      "queued": "Sincronización de Entra en cola",
+      "running": "Sincronización de Entra en curso",
+      "completed": "Sincronización de Entra completada",
+      "failed": "Error en la sincronización de Entra",
+      "partial": "Sincronización de Entra completada con problemas",
+      "other": "Sincronización de Entra: {{status}}",
+      "started": "Se inició la sincronización de Entra para este cliente."
+    },
+    "accountManagerHelp": "Seleccione el gerente de cuentas de este cliente",
+    "defaultContactMatchHelp": "Se usa cuando el remitente de un correo entrante no es un contacto conocido, pero coincide con este cliente por el dominio de correo entrante configurado.",
+    "nameAliasesHelp": "Nombres alternativos de este cliente tal como aparecen en correos de terceros (p. ej., asuntos de alertas de monitoreo). Los usan las reglas de correo entrante; los alias deben ser únicos entre los clientes.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Seleccione la política de SLA de este cliente"
   },
   "clientCommandCenter": {
     "cards": {
@@ -560,7 +593,14 @@
     "createAndAddAnother": "Crear + Agregar otro",
     "createAndView": "Crear + Ver cliente",
     "additionalDetails": "Detalles adicionales",
-    "createFailed": "No se pudo crear el cliente. Inténtelo de nuevo."
+    "createFailed": "No se pudo crear el cliente. Inténtelo de nuevo.",
+    "validation": {
+      "field": "Campo",
+      "onlySpaces": "{{field}} no puede contener solo espacios",
+      "contactNameRequired": "El nombre completo es obligatorio al agregar un contacto"
+    },
+    "tagsNotCreated_one": "No se pudo crear {{count}} etiqueta",
+    "tagsNotCreated_other": "No se pudieron crear {{count}} etiquetas"
   },
   "clientCreatedDialog": {
     "title": "Cliente creado",
@@ -792,7 +832,8 @@
     "quickAdd": "Agregar rápido",
     "billingProfile": "Perfil de facturación",
     "billingProfileUnassigned": "Sin asignar",
-    "billingProfileUpdated": "Perfil de facturación actualizado"
+    "billingProfileUpdated": "Perfil de facturación actualizado",
+    "billingProfileDefault": "{{name}} (predeterminado)"
   },
   "clientContractDialog": {
     "assignTitle": "Asignar contrato al cliente",
@@ -849,7 +890,12 @@
     "noUsage": "No se encontraron datos de uso en el período seleccionado.",
     "retry": "Reintentar",
     "loadError": "No se pudo cargar esta sección.",
-    "balanceDue": "Saldo pendiente"
+    "balanceDue": "Saldo pendiente",
+    "bucketTooltip": {
+      "used": "Usadas: {{hours}} horas",
+      "remaining": "Restantes: {{hours}} horas",
+      "total": "Total: {{hours}} horas"
+    }
   },
   "clientContractLineGuide": {
     "title": "Guía de desambiguación de líneas de contrato",
@@ -1191,6 +1237,40 @@
       "emailTooLong": "La dirección de correo electrónico no puede superar los {{max}} caracteres",
       "websiteTooLong": "La URL del sitio web no puede superar los {{max}} caracteres",
       "invalidData": "Esta fila contiene un valor que no se puede guardar"
+    },
+    "warnings": {
+      "autoInvoice": "Factura automática debe ser true/false",
+      "isInactive": "Está inactivo debe ser true/false",
+      "isTaxExempt": "Está exento de impuestos debe ser true/false"
+    },
+    "errors": {
+      "readFile": "Error al leer el archivo CSV",
+      "requiredFieldNotMapped": "El campo obligatorio \"{{field}}\" no está asignado",
+      "processData": "Error al procesar los datos CSV",
+      "importFailed": "Error al importar clientes"
+    },
+    "note": "Nota:",
+    "isInactiveNote": "is_inactive debe ser 'true' o 'false' (no distingue mayúsculas de minúsculas)",
+    "validCount": "Válidos:",
+    "invalidCount": "No válidos:",
+    "fields": {
+      "client_name": "Nombre del cliente *",
+      "email": "Correo electrónico",
+      "phone_number": "Número de teléfono",
+      "phone_extension": "Extensión",
+      "website": "Sitio web",
+      "client_type": "Tipo de cliente",
+      "is_inactive": "Está inactivo",
+      "notes": "Notas",
+      "client_since": "Cliente desde",
+      "tags": "Etiquetas",
+      "location_name": "Nombre de la ubicación",
+      "address_line1": "Dirección línea 1",
+      "address_line2": "Dirección línea 2",
+      "city": "Ciudad",
+      "state_province": "Estado/provincia",
+      "postal_code": "Código postal",
+      "country": "País"
     }
   },
   "clientsList": {
@@ -1554,6 +1634,8 @@
       "rangeTooLong": "Las interacciones no pueden durar más de 24 horas.",
       "reflectionLabel": "Creación rápida de interacción",
       "validationIntro": "Corrija los siguientes errores:",
+      "typeRequired": "Seleccione un tipo de interacción",
+      "titleRequired": "El título es obligatorio",
       "loadingEditor": "Cargando editor...",
       "dialog": {
         "createTitle": "Agregar nueva interacción",
@@ -1807,7 +1889,7 @@
         "networkDevice": "Dispositivo de red",
         "printer": "Impresora",
         "server": "Servidor",
-        "workstation": "Estación de trabajo"
+        "workstation": "Puesto de trabajo"
       },
       "loadError": "No se pueden cargar los activos en este momento.",
       "retry": "Reintentar",
@@ -2161,6 +2243,30 @@
       "addressNotOnContact": "«{{email}}» ya no es una de las direcciones de correo electrónico de {{name}}. Actualice la página e inténtelo de nuevo.",
       "duplicate": "«{{email}}» ya está en la lista.",
       "noCopiesWithRecipients": "No se pueden desactivar las copias mientras haya personas en la lista."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay no está habilitado para esta cuenta.",
+      "readPermissionDenied": "Permiso denegado: no se puede leer la configuración de pago automático de AlgaPay",
+      "managePermissionDenied": "Permiso denegado: no se puede administrar la configuración de pago automático de AlgaPay",
+      "invalidInput": "La solicitud no es válida.",
+      "invalidPolicy": "La configuración de pago automático de AlgaPay no es válida.",
+      "remote": "AlgaPay no pudo completar la solicitud. Inténtelo de nuevo.",
+      "failed": "La acción de AlgaPay sobre el perfil de facturación ha fallado.",
+      "notConfigured": "AlgaPay no está configurado en esta instalación.",
+      "profileNotFound": "No se encontró el perfil de facturación.",
+      "directMandateActive": "Este perfil de facturación tiene un mandato directo de pago automático activo.",
+      "connectionNotReady": "La conexión con AlgaPay no está lista.",
+      "connectionOtherInstallation": "La conexión con AlgaPay pertenece a otra instalación; complete la transferencia de instalación autorizada antes de continuar.",
+      "connectionNeedsRepair": "Es necesario reparar la instantánea de la conexión con AlgaPay antes de iniciar sesiones de pagador.",
+      "noPaymentMethods": "No hay métodos de pago en línea habilitados en esta conexión de AlgaPay.",
+      "autopayNotEnabled": "El pago automático de AlgaPay no está habilitado en esta conexión.",
+      "customerWriteMissing": "La conexión con AlgaPay no tiene el permiso de escritura de clientes necesario.",
+      "credentialsUnavailable": "Las credenciales de la conexión con AlgaPay no están disponibles.",
+      "credentialsUnreadable": "No se pudieron leer las credenciales de la conexión con AlgaPay.",
+      "connectionStaleWriter": "La conexión con AlgaPay está bloqueada porque esta instalación ya no puede escribir en ella; complete la transferencia autorizada antes de continuar.",
+      "connectionRevoked": "La conexión con AlgaPay se ha revocado.",
+      "invalidSessionUrl": "AlgaPay devolvió una URL no válida para la sesión alojada del pagador.",
+      "authorizationMissing": "No existe ninguna autorización de AlgaPay para este perfil de facturación."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {
@@ -2188,7 +2294,23 @@
     "disabled": "Pago automático desactivado",
     "linkCopied": "Enlace de configuración de tarjeta copiado",
     "recentAttempts": "Intentos recientes",
-    "noAttempts": "Todavía no hay intentos"
+    "noAttempts": "Todavía no hay intentos",
+    "setupLinkFailed": "No se pudo crear el enlace de configuración",
+    "source": {
+      "clientPortal": "Portal del cliente",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Programado",
+      "processing": "En proceso",
+      "succeeded": "Completado",
+      "failed": "Fallido",
+      "requiresAction": "Requiere acción",
+      "cancelled": "Cancelado"
+    },
+    "cardStatus": {
+      "active": "Activa"
+    }
   },
   "mergeClients": {
     "title": "Fusionar un cliente en este",

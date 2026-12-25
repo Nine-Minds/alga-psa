@@ -172,7 +172,7 @@ export const TagList: React.FC<TagListProps> = ({
             alignItems: 'center',
           }}
         >
-          +{remainingCount} more
+          {t('tags.moreCount', '+{{count}} more', { count: remainingCount })}
         </span>
       )}
     </div>

@@ -66,9 +66,9 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
   const documentTypeOptions = useMemo(
     () => DOCUMENT_TYPES.map((type) => ({
       type,
-      label: getDocumentTypeRegistryEntry(type).label,
+      label: documentTypeLabel(type, t),
     })),
-    [],
+    [t],
   );
 
   const [templates, setTemplates] = useState<DocumentTemplateListItem[]>([]);

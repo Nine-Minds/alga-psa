@@ -136,7 +136,12 @@
       "adjustment": "Korekta",
       "prorated": "Proporcjonalnie",
       "proratedDays": "Proporcjonalnie · {{coveredDays}}/{{periodDays}} dni"
-    }
+    },
+    "creditAppliedAmount": "Zastosowany kredyt: {{amount}}",
+    "sending": "Wysyłanie...",
+    "preparing": "Przygotowywanie...",
+    "productBadge": "Produkt",
+    "sendEmailShort": "Wyślij e-mail"
   },
   "frequency": {
     "monthly": "Miesięcznie",
@@ -287,7 +292,10 @@
       "tax": "Podatek",
       "termsAndConditions": "Warunki i postanowienia",
       "total": "Razem",
-      "validUntil": "Ważne do"
+      "validUntil": "Ważne do",
+      "loadFailed": "Nie udało się załadować szczegółów oferty. Możesz nie mieć dostępu do tej oferty.",
+      "acceptFailed": "Nie udało się zaakceptować oferty. Spróbuj ponownie.",
+      "rejectFailed": "Nie udało się odrzucić oferty. Spróbuj ponownie."
     },
     "publicDecision": {
       "accepted": {
@@ -361,6 +369,10 @@
         "signIn": "Zaloguj się do portalu klienta",
         "signInHint": "Masz już konto w portalu klienta?"
       }
+    },
+    "document": {
+      "notAvailable": "Nie dotyczy",
+      "invalidDate": "Nieprawidłowa data"
     }
   },
   "enums": {
@@ -612,5 +624,11 @@
       "creditCard": "Karta kredytowa"
     },
     "tenantDefault": "Domyślne dla organizacji ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Brak",
+    "invalidDate": "Nieprawidłowa data",
+    "unknownStart": "Nieznany początek",
+    "unknownEnd": "Nieznany koniec"
   }
 }

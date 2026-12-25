@@ -52,7 +52,7 @@ import { useListTagPermissions } from '../../hooks/useListTagPermissions';
 import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
   getErrorMessage,
@@ -66,6 +66,7 @@ import {
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
 import { getClientEditHref } from '../../lib/clientRoutes';
+import { clientDependencyLabel } from './clientDependencyLabel';
 
 export { getClientEditHref };
 
@@ -308,6 +309,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   const initial = useRef(initialProp).current;
   const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
+  const { formatDate } = useFormatters();
   
 
    const { automationIdProps: containerProps, updateMetadata } = useAutomationIdAndRegister({
@@ -493,27 +495,6 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   const localizeClientDeleteValidation = useCallback((result: DeletionValidationResult): DeletionValidationResult => {
     const hasClientOnlyAlternative = result.alternatives.some((alternative) => alternative.action === 'deactivate_client_only');
-    const dependencyLabel = (type: string, count: number, fallback: string) => {
-      const dependencyKeys: Record<string, [string, string, string, string]> = {
-        contact: ['clientsPage.dependency.contact', 'contact', 'clientsPage.dependency.contacts', 'contacts'],
-        ticket: ['clientsPage.dependency.ticket', 'ticket', 'clientsPage.dependency.tickets', 'tickets'],
-        project: ['clientsPage.dependency.project', 'project', 'clientsPage.dependency.projects', 'projects'],
-        invoice: ['clientsPage.dependency.invoice', 'invoice', 'clientsPage.dependency.invoices', 'invoices'],
-        document: ['clientsPage.dependency.document', 'document', 'clientsPage.dependency.documents', 'documents'],
-        interaction: ['clientsPage.dependency.interaction', 'interaction', 'clientsPage.dependency.interactions', 'interactions'],
-        asset: ['clientsPage.dependency.asset', 'asset', 'clientsPage.dependency.assets', 'assets'],
-        usage: ['clientsPage.dependency.serviceUsageRecord', 'service usage record', 'clientsPage.dependency.serviceUsageRecords', 'service usage records'],
-        bucket_usage: ['clientsPage.dependency.bucketUsageRecord', 'bucket usage record', 'clientsPage.dependency.bucketUsageRecords', 'bucket usage records'],
-        invoice_copy_recipient: ['clientsPage.dependency.invoiceCopyRecipient', 'invoice copy recipient', 'clientsPage.dependency.invoiceCopyRecipients', 'invoice copy recipients'],
-      };
-      const keys = dependencyKeys[type];
-      if (!keys) return fallback;
-      const [singularKey, singularDefault, pluralKey, pluralDefault] = keys;
-      return count === 1
-        ? t(singularKey, { defaultValue: singularDefault })
-        : t(pluralKey, { defaultValue: pluralDefault });
-    };
-
     const message = (() => {
       if (result.code === 'DEPENDENCIES_EXIST') {
         return t('clientsPage.deleteClientUnable', { defaultValue: 'Unable to delete this client.' });
@@ -539,7 +520,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       message,
       dependencies: result.dependencies.map((dependency) => ({
         ...dependency,
-        label: dependencyLabel(dependency.type, dependency.count, dependency.label),
+        label: clientDependencyLabel(dependency.type, dependency.count, dependency.label, t),
       })),
       alternatives: result.alternatives.map((alternative) => {
         if (alternative.action === 'deactivate_client_only') {
@@ -1157,7 +1138,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   };
 
   const formatDependencyText = (result: DeletionValidationResult): string => {
-    return result.dependencies.map((dep) => `${dep.count} ${dep.label}`).join(', ');
+    return result.dependencies.map((dep) => `${dep.count} ${clientDependencyLabel(dep.type, dep.count, dep.label, t)}`).join(', ');
   };
 
   const resetDeleteState = () => {
@@ -1303,7 +1284,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
       label: t('clientsList.created', { defaultValue: 'Created' }),
       header: t('clientsList.created', { defaultValue: 'Created' }),
       render: (client) => client.created_at
-        ? new Date(client.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        ? formatDate(client.created_at, { month: 'short', day: 'numeric', year: 'numeric' })
         : t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
@@ -1361,7 +1342,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         ? t('common.states.inactive', { defaultValue: 'Inactive' })
         : t('common.states.active', { defaultValue: 'Active' }),
     },
-  ], [clientTags, t]);
+  ], [clientTags, formatDate, t]);
   const {
     selectedColumnKeys: selectedClientPrintColumnKeys,
     selectedColumns: selectedClientPrintColumns,

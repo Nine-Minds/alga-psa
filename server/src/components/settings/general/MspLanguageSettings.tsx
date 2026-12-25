@@ -68,9 +68,9 @@ const MspLanguageSettings = () => {
       await updateTenantDefaultLocaleAction(locale, updatedEnabledLocales);
       setDefaultLocale(locale);
       setEnabledLocales(updatedEnabledLocales);
-      toast.success(`Organization default language updated to ${LOCALE_CONFIG.localeNames[locale]}`);
+      toast.success(t('mspLanguage.messages.defaultUpdated', { defaultValue: 'Organization default language updated to {{language}}', language: LOCALE_CONFIG.localeNames[locale] }));
     } catch (error) {
-      handleError(error, 'Failed to update organization language settings');
+      handleError(error, t('mspLanguage.messages.updateFailed', { defaultValue: 'Failed to update organization language settings' }));
     } finally {
       setSaving(false);
     }
@@ -87,7 +87,7 @@ const MspLanguageSettings = () => {
       setEnabledLocales(selectedLocales);
       toast.success(t('language.languagesUpdated'));
     } catch (error) {
-      handleError(error, 'Failed to update available languages');
+      handleError(error, t('mspLanguage.messages.availableUpdateFailed', { defaultValue: 'Failed to update available languages' }));
     } finally {
       setSaving(false);
     }

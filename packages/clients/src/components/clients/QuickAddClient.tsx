@@ -295,22 +295,27 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     if (/^\s+$/.test(value)) {
       clearWarnings();
       const fieldDisplayNames: Record<string, string> = {
-        'company_name': 'Company name',
-        'url': 'Website URL',
-        'industry': 'Industry',
-        'location_email': 'Email address',
-        'location_phone': 'Phone number',
-        'postal_code': 'Postal code',
-        'city': 'City',
-        'state_province': 'State/province',
-        'address_line1': 'Address',
-        'contact_name': 'Contact name',
-        'contact_email': 'Contact email',
-        'contact_phone': 'Contact phone',
-        'notes': 'Notes'
+        'company_name': t('quickAddClient.companyNamePlaceholder', { defaultValue: 'Company name' }),
+        'url': t('quickAddClient.websiteUrl', { defaultValue: 'Website URL' }),
+        'industry': t('quickAddClient.industry', { defaultValue: 'Industry' }),
+        'location_email': t('quickAddClient.emailPlaceholder', { defaultValue: 'Email address' }),
+        'location_phone': t('quickAddClient.phonePlaceholder', { defaultValue: 'Phone number' }),
+        'postal_code': t('quickAddClient.postalCode', { defaultValue: 'Postal code' }),
+        'city': t('quickAddClient.city', { defaultValue: 'City' }),
+        'state_province': t('quickAddClient.stateProvince', { defaultValue: 'State/province' }),
+        'address_line1': t('quickAddClient.address', { defaultValue: 'Address' }),
+        'contact_name': t('quickAddClient.contactName', { defaultValue: 'Contact name' }),
+        'contact_email': t('quickAddClient.contactEmail', { defaultValue: 'Contact email' }),
+        'contact_phone': t('quickAddClient.contactPhone', { defaultValue: 'Contact phone' }),
+        'notes': t('quickAddClient.notes', { defaultValue: 'Notes' })
       };
-      const displayName = fieldDisplayNames[fieldName] || 'Field';
-      error = `${displayName} cannot contain only spaces`;
+      const displayName = fieldDisplayNames[fieldName] || t('quickAddClient.validation.field', {
+        defaultValue: 'Field',
+      });
+      error = t('quickAddClient.validation.onlySpaces', {
+        field: displayName,
+        defaultValue: '{{field}} cannot contain only spaces',
+      });
       setFieldErrors(prev => ({
         ...prev,
         [fieldName]: error || ''
@@ -423,9 +428,11 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     if (hasAnyContactData(contactData)) {
       if (!contactData.full_name.trim()) {
         validationResult.isValid = false;
-        validationResult.errors.contact_name = 'Full name is required when adding a contact';
+        validationResult.errors.contact_name = t('quickAddClient.validation.contactNameRequired', {
+          defaultValue: 'Full name is required when adding a contact',
+        });
       }
-      const currentContactEmailErrors = validateContactEmailAddresses(contactData);
+      const currentContactEmailErrors = validateContactEmailAddresses(contactData, t);
       setContactEmailValidationErrors(currentContactEmailErrors);
       if (currentContactEmailErrors.length > 0) {
         validationResult.isValid = false;
@@ -526,7 +533,11 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
         try {
           createdTags = await createTagsForEntity(newClient.client_id, 'client', pendingTags);
           if (createdTags.length < pendingTags.length) {
-            toast.error(`${pendingTags.length - createdTags.length} tag(s) could not be created`);
+            toast.error(t('quickAddClient.tagsNotCreated', {
+              count: pendingTags.length - createdTags.length,
+              defaultValue_one: '{{count}} tag could not be created',
+              defaultValue_other: '{{count}} tags could not be created',
+            }));
           }
         } catch (tagError) {
           console.error("Error creating client tags:", tagError);
@@ -1012,7 +1023,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       handleLocationChange('email', e.target.value);
                       // Immediately validate if user enters only spaces
                       if (/^\s+$/.test(e.target.value)) {
-                        setFieldErrors(prev => ({ ...prev, location_email: 'Email address cannot contain only spaces' }));
+                        setFieldErrors(prev => ({
+                          ...prev,
+                          location_email: t('quickAddClient.validation.onlySpaces', {
+                            field: t('quickAddClient.emailPlaceholder', { defaultValue: 'Email address' }),
+                            defaultValue: '{{field}} cannot contain only spaces',
+                          }),
+                        }));
                       }
                     }}
                     onBlur={() => {

@@ -5,7 +5,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PlusCircle } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { portalAssetStatusLabel, portalAssetStatusVariant } from './portalAssetStatus';
 
 // Extension numerics are nullable ("unknown", never 0) — show that instead of a bare "null cores".
@@ -32,10 +32,11 @@ interface AssetDetailsProps {
 
 export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }: AssetDetailsProps) {
   const { t } = useTranslation('client-portal');
+  const { formatDate } = useFormatters();
   // Helper function to format dates
-  const formatDate = (dateString: string | undefined) => {
+  const formatAssetDate = (dateString: string | undefined) => {
     if (!dateString) return t('assets.details.notAvailable', { defaultValue: 'N/A' });
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return formatDate(dateString, {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -174,11 +175,11 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.purchaseDate', { defaultValue: 'Purchase date' })}</p>
-              <p className="mt-1">{formatDate(asset.purchase_date)}</p>
+              <p className="mt-1">{formatAssetDate(asset.purchase_date)}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.warrantyEndDate', { defaultValue: 'Warranty end date' })}</p>
-              <p className="mt-1">{formatDate(asset.warranty_end_date)}</p>
+              <p className="mt-1">{formatAssetDate(asset.warranty_end_date)}</p>
             </div>
           </div>
         </div>

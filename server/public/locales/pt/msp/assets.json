@@ -254,13 +254,6 @@
       "agent": "Agente: {{value}}",
       "sourceId": "ID de origem: {{value}}"
     },
-    "types": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora"
-    },
     "columns": {
       "select": "selecione",
       "name": "nome",
@@ -1032,13 +1025,6 @@
       "type": "Tipo",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Estação de trabalho",
-      "server": "Servidor",
-      "network_device": "Dispositivo de rede",
-      "mobile_device": "Dispositivo móvel",
-      "printer": "Impressora"
-    },
     "relationshipTypes": {
       "affected": "Afetado",
       "related": "Relacionado"
@@ -1293,7 +1279,8 @@
       "taniumCriticality": "Criticidade do Tânio"
     },
     "values": {
-      "never": "Nunca"
+      "never": "Nunca",
+      "unknown": "Desconhecido"
     },
     "empty": {
       "title": "Sinais vitais do RMM",
@@ -1429,10 +1416,14 @@
       "noneScheduled": "Nenhum agendado"
     },
     "actions": {
-      "scheduleMaintenance": "Agendar manutenção"
+      "scheduleMaintenance": "Agendar manutenção",
+      "pause": "Pausar plano de manutenção",
+      "reactivate": "Reativar plano de manutenção"
     },
     "errors": {
-      "deleteFailed": "Falha ao excluir agendamento de manutenção"
+      "deleteFailed": "Falha ao excluir agendamento de manutenção",
+      "noOpenOccurrence": "Nenhuma ocorrência de manutenção aberta encontrada para esta programação",
+      "completeFailed": "Falha ao concluir a manutenção"
     },
     "table": {
       "scheduleName": "Nome do agendamento",
@@ -1567,6 +1558,11 @@
       "overdue": "{{count}}d de atraso",
       "dueToday": "vence hoje",
       "inDays": "em {{count}}d"
+    },
+    "statuses": {
+      "completed": "Concluída",
+      "skipped": "Pulada",
+      "cancelled": "Cancelada"
     },
     "actions": {
       "cancel": "Cancelar",
@@ -1713,7 +1709,13 @@
     "errors": {
       "performedDateRequired": "É necessária uma data de execução.",
       "completeFailed": "Não foi possível concluir a manutenção."
-    }
+    },
+    "nextDue": "A partir desta data de conclusão, o próximo vencimento passa para {{date}}.",
+    "nextDueUnavailable": "Não é possível calcular o próximo vencimento a partir desta data de conclusão.",
+    "complete": "Concluir",
+    "performedDate": "Data de execução",
+    "checklist": "Lista de verificação",
+    "notes": "Notas"
   },
   "relatedAssetsTab": {
     "title": "Ativos relacionados ({{count}})",
@@ -1865,7 +1867,30 @@
     },
     "activeAlerts": "Alertas ativos",
     "acknowledge": "Reconhecer",
-    "createTicket": "Criar ticket"
+    "createTicket": "Criar ticket",
+    "loading": "Carregando alertas...",
+    "empty": "Nenhum alerta ativo",
+    "acknowledged": "Reconhecido",
+    "ticketCreated": "Ticket criado",
+    "severities": {
+      "critical": "Crítica",
+      "major": "Alta",
+      "moderate": "Moderada",
+      "minor": "Baixa",
+      "none": "Nenhuma"
+    },
+    "activityTypes": {
+      "condition": "Alerta de condição",
+      "deviceOffline": "Dispositivo off-line",
+      "monitor": "Alerta de monitoramento",
+      "dattoAlert": "Alerta do Datto",
+      "tacticalRmmAlert": "Alerta do Tactical RMM",
+      "levelAlert": "Alerta do Level.io",
+      "endpointOffline": "Endpoint desconectado",
+      "rebootRequired": "Reinício necessário",
+      "missingCriticalUpdates": "Atualizações críticas em falta",
+      "criticalVulnerabilities": "Vulnerabilidades críticas"
+    }
   },
   "actions": {
     "print": "Imprimir",
@@ -1965,7 +1990,8 @@
     "owner": "Proprietário",
     "ownerMsp": "MSP",
     "physicalLocation": "Localização física",
-    "inCustody": "Sob custódia"
+    "inCustody": "Sob custódia",
+    "diskFree": "{{free}} GB livres de {{total}} GB"
   },
   "assetTimeline": {
     "title": "Linha do tempo",

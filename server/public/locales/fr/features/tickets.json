@@ -611,7 +611,12 @@
       "fromTicketView": "Temps passé sur ce ticket. Ajustez-le si nécessaire.",
       "chip": "Temps enregistré avec ce commentaire",
       "unavailableScheduled": "Impossible d'enregistrer du temps avec un commentaire planifié"
-    }
+    },
+    "publishTimeRequired": "Choisissez une heure de publication",
+    "publishTimeInPast": "Choisissez une heure de publication future",
+    "publishTimeInvalid": "Choisissez une heure de publication valide",
+    "publishesTimeZone": "Publication : {{timeZone}}",
+    "deletedPlaceholder": "[supprimé]"
   },
   "responseState": {
     "awaitingYourResponse": "En attente de votre réponse",
@@ -958,7 +963,7 @@
       "selectMasterTicket": "Sélectionnez le ticket principal...",
       "syncUpdates": "Synchroniser les mises à jour du maître vers les enfants (réponses publiques + modifications du workflow)",
       "syncUpdatesHelp": "Les tickets enfants conservent leur statut actuel lors du regroupement. Avec la synchronisation activée, la fermeture ou la réouverture du maître ferme ou rouvre tous les enfants, les modifications de statut, d’assigné et de priorité sur le maître s’appliquent à eux, et leurs champs de workflow sont verrouillés. Sans synchronisation, les enfants gèrent eux-mêmes leur statut, leur assigné et leur priorité. Les notes internes restent sur le maître.",
-      "childrenDescription": "Les tickets enfants conservent leur statut actuel. Les champs de workflow ne sont verrouillés qu’en mode Sync updates. Les réponses entrantes des enfants sont affichées ci-dessous en lecture seule.",
+      "childrenDescription": "Les tickets enfants conservent leur statut actuel. Les champs de workflow ne sont verrouillés qu’en mode « Synchroniser les mises à jour ». Les réponses entrantes des enfants sont affichées ci-dessous en lecture seule.",
       "checkingMasters": "Vérification des regroupements existants...",
       "existingMasterSuffix": "(maître existant)",
       "existingMasterLocked": "Un ticket sélectionné est déjà un ticket principal. Il sera utilisé comme maître ; les autres seront ajoutés comme enfants.",
@@ -2029,7 +2034,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Les tickets enfants conservent leur statut actuel lors du regroupement. En mode Sync updates, la fermeture ou la réouverture du maître ferme ou rouvre tous les enfants, les modifications de statut, d’assigné et de priorité sur le maître s’appliquent à eux, et leurs champs de workflow sont verrouillés. En mode Link only, les enfants gèrent eux-mêmes leur statut, leur assigné et leur priorité. Les notes internes restent sur le maître.",
+      "childrenDescription": "Les tickets enfants conservent leur statut actuel lors du regroupement. En mode « Synchroniser les mises à jour », la fermeture ou la réouverture du maître ferme ou rouvre tous les enfants, les modifications de statut, d’assigné et de priorité sur le maître s’appliquent à eux, et leurs champs de workflow sont verrouillés. En mode « Lier uniquement », les enfants gèrent eux-mêmes leur statut, leur assigné et leur priorité. Les notes internes restent sur le maître.",
       "title": "Groupe",
       "masterBanner": "Ce ticket est le maître d'un groupe ({{count}} enfants). Mode : {{mode}}.",
       "childLockedNotice": "Les champs de workflow sont verrouillés ; travaillez depuis le ticket maître.",
@@ -2070,19 +2075,26 @@
       "reopenMasterLabel": "Ajouter et rouvrir le ticket principal",
       "reopenMasterHelp": "Rouvre uniquement le ticket principal. Les tickets enfants déjà clôturés de ce groupe restent clôturés ; les notifications de réouverture et le SLA s’appliquent au ticket principal.",
       "closedMasterGating": "Les règles de clôture du tableau n’autorisent pas de tickets enfants ouverts sous un ticket principal clôturé ; il n’est donc pas possible de laisser le ticket principal clôturé.",
-      "modeSwitchDialogIntro": "Le ticket principal est clôturé. Choisissez ce qui doit arriver aux tickets enfants ouverts lorsque le groupe passe en Sync updates.",
-      "modeSwitchConfirm": "Passer en Sync updates",
+      "modeSwitchDialogIntro": "Le ticket principal est clôturé. Choisissez ce qui doit arriver aux tickets enfants ouverts lorsque le groupe passe en « Synchroniser les mises à jour ».",
+      "modeSwitchConfirm": "Passer en « Synchroniser les mises à jour »",
       "keepClosedSwitchLabel": "Passer et laisser le ticket principal clôturé",
       "keepClosedSwitchHelp": "Les tickets enfants ouverts restent ouverts avec leur propre horloge SLA. Le groupe sera signalé comme incohérent tant qu’ils ne sont pas résolus.",
       "applyResolutionSwitchLabel": "Passer et appliquer la résolution du ticket principal aux tickets enfants ouverts",
       "applyResolutionSwitchHelp": "Clôture chaque ticket enfant ouvert avec le statut {{status}} et y publie la résolution du ticket principal sous forme de commentaire public.",
       "applyResolutionSwitchHelpNoComment": "Clôture chaque ticket enfant ouvert avec le statut {{status}}. Le ticket principal n’a aucun commentaire de résolution public à publier.",
-      "reopenMasterSwitchLabel": "Passer et rouvrir le ticket principal"
+      "reopenMasterSwitchLabel": "Passer et rouvrir le ticket principal",
+      "modes": {
+        "sync_updates": "Synchroniser les mises à jour",
+        "link_only": "Lier uniquement"
+      },
+      "childBanner": "Ce ticket est regroupé sous {{ticket}}."
     },
     "autoClose": "Sera fermé automatiquement le {{date}} en l'absence de nouvelle activité.",
     "autoCloseWarned": "Le client a été prévenu.",
     "duplicatedFrom": "Dupliqué depuis #{{number}}",
-    "fromTemplate": "À partir du modèle : {{name}}"
+    "fromTemplate": "À partir du modèle : {{name}}",
+    "checklistProgress_one": "{{done}} élément obligatoire de la liste de contrôle terminé sur {{count}}",
+    "checklistProgress_other": "{{done}} éléments obligatoires de la liste de contrôle terminés sur {{count}}"
   },
   "invalidTicketData": "Données du ticket non valides",
   "timeEntries": {
@@ -2645,7 +2657,10 @@
     "notConfigured": "La recherche intelligente n’est pas configurée sur ce serveur",
     "failedCount": "{{count}} tickets n’ont pas pu être évalués",
     "unscored": "Non évalués",
-    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA"
+    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA",
+    "failed": "Échec de la recherche intelligente",
+    "endedEarly": "La recherche s'est terminée avant que tout soit évalué",
+    "interrupted": "La connexion s'est fermée avant la fin de la recherche"
   },
   "recurring": {
     "actions": {
@@ -3567,7 +3582,8 @@
     "toggleChildren": "Afficher ou masquer les tickets enfants du groupe",
     "bundledTo": "Regroupé → {{ticketNumber}}",
     "master": "Principal",
-    "openChildrenShort": "ouvert(s)"
+    "openChildrenShort": "ouvert(s)",
+    "masterCount": "Groupe · {{childCount}}"
   },
   "statusChange": {
     "title": "Mettre à jour le statut du ticket",
@@ -3656,5 +3672,13 @@
       "codeEmailSubject": "Votre code de téléchargement de la pièce jointe",
       "codeEmailBody": "Votre code de téléchargement de la pièce jointe est {{code}}. Il expire dans dix minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail."
     }
+  },
+  "assetTypes": {
+    "workstation": "Poste de travail",
+    "server": "Serveur",
+    "networkDevice": "Périphérique réseau",
+    "mobileDevice": "Appareil mobile",
+    "printer": "Imprimante",
+    "unknown": "Autre"
   }
 }

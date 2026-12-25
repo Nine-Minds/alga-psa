@@ -15,6 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
 import { useAIChatContext } from '@product/chat/context';
 
 import {
@@ -26,6 +27,8 @@ import {
 import { ChatMentionChip, type ChatMention } from './ChatMentionChip';
 import {
   ChatMentionPopup,
+  MENTION_QUERY_PATTERN,
+  mentionTypeLabel,
   type ChatMentionPopupHandle,
 } from './ChatMentionPopup';
 import type { MentionableEntity } from '../../lib/chat-actions/searchEntitiesForMention';
@@ -241,14 +244,24 @@ const buildFunctionCallMeta = (
   };
 };
 
-const buildAutoToolBundleMeta = (items: FunctionCallMeta[]): FunctionCallMeta => ({
-  displayName: `Ran ${items.length} read-only calls`,
+const buildAutoToolBundleMeta = (items: FunctionCallMeta[], t: TFunction): FunctionCallMeta => ({
+  displayName: t('chat.function.bundleTitle', {
+    count: items.length,
+    defaultValue_one: 'Ran {{count}} read-only call',
+    defaultValue_other: 'Ran {{count}} read-only calls',
+  }),
   method: 'AUTO',
-  endpoint: `${items.length} searches/API calls`,
+  endpoint: t('chat.function.bundleSummary', {
+    count: items.length,
+    defaultValue_one: '{{count}} search/API call',
+    defaultValue_other: '{{count}} searches/API calls',
+  }),
   action: 'approve',
   status: items.some((item) => item.status === 'error') ? 'error' : 'success',
   timestamp: items.at(-1)?.timestamp ?? new Date().toISOString(),
-  preview: 'Alga automatically gathered read-only context. Expand to inspect each call.',
+  preview: t('chat.function.bundlePreview', {
+    defaultValue: 'Alga automatically gathered read-only context. Expand to inspect each call.',
+  }),
   autoExecuted: true,
   bundleItems: items,
 });
@@ -475,7 +488,7 @@ export const Chat: React.FC<ChatProps> = ({
         ...prev.slice(0, -1),
         {
           ...last,
-          functionCallMeta: buildAutoToolBundleMeta(bundleItems),
+          functionCallMeta: buildAutoToolBundleMeta(bundleItems, t),
         },
       ];
     });
@@ -607,11 +620,9 @@ export const Chat: React.FC<ChatProps> = ({
     }
     requestAnimationFrame(autoResizeTextarea);
 
-    // Detect @mention query — allow spaces so ticket titles / client names work.
-    // Negative lookahead excludes already-confirmed mentions like "@Ticket: …".
     const cursorPos = e.target.selectionStart ?? value.length;
     const textBeforeCursor = value.slice(0, cursorPos);
-    const mentionMatch = textBeforeCursor.match(/(?:^|\s)@(?!\w+:\s)([^\n@]{0,60})$/);
+    const mentionMatch = textBeforeCursor.match(MENTION_QUERY_PATTERN);
     setMentionQuery(mentionMatch ? mentionMatch[1] : null);
 
     if (onUserInput) {
@@ -680,8 +691,7 @@ export const Chat: React.FC<ChatProps> = ({
         return;
       }
 
-      const typeLabel = entity.type.charAt(0).toUpperCase() + entity.type.slice(1);
-      const displayText = `@${typeLabel}: ${entity.displayName}`;
+      const displayText = `@${mentionTypeLabel(entity.type, t)}: ${entity.displayName}`;
 
       setMentions((prev) => [
         ...prev,
@@ -714,7 +724,7 @@ export const Chat: React.FC<ChatProps> = ({
 
       setMentionQuery(null);
     },
-    [mentions, messageText],
+    [mentions, messageText, t],
   );
 
   const handleMentionRemove = useCallback((mention: ChatMention) => {

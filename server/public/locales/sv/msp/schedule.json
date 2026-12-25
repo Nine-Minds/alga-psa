@@ -91,7 +91,9 @@
       "views": {
         "month": "Månad",
         "week": "Vecka",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Arbetsvecka"
       }
     },
     "event": {
@@ -418,7 +420,8 @@
         "saveSuccess": "Bokningsbara tider har sparats",
         "saveError": "Det gick inte att spara de bokningsbara tiderna",
         "deleteSuccess": "Användarens tillgänglighet har raderats",
-        "deleteError": "Det gick inte att radera användarens tillgänglighet"
+        "deleteError": "Det gick inte att radera användarens tillgänglighet",
+        "loadError": "Det gick inte att läsa in bokningsbara tider"
       },
       "deleteDialog": {
         "title": "Radera användarens tillgänglighet",

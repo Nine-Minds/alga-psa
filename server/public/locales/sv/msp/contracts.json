@@ -350,7 +350,8 @@
       "recurringSeatsCatalogRate": "{{count}} × katalogpris (återkommande användarlicenser)",
       "bundleAllocation": "Fördelning av paketpriset – inte debiterbara användarlicenser",
       "setUpRecurringSeats": "Konfigurera återkommande användarlicenser",
-      "reportPeriodCount": "Rapportera periodens antal"
+      "reportPeriodCount": "Rapportera periodens antal",
+      "hourlyRate": "{{amount}}/h"
     },
     "stats": {
       "contractLines": "Avtalsrader",
@@ -385,7 +386,8 @@
       },
       "errors": {
         "missingConfiguration": "Tjänsten har ingen sparad konfiguration att omvandla. Ladda om sidan och försök igen.",
-        "failed": "Det gick inte att ändra hur tjänsten mäts."
+        "failed": "Det gick inte att ändra hur tjänsten mäts.",
+        "boundaryLoadFailed": "Det gick inte att läsa in ikraftträdandedatumet."
       },
       "effectiveFrom": "Ändrad mätning gäller från"
     },
@@ -1426,7 +1428,14 @@
       "unitAmountValue": "{{count}} × {{rate}} = {{amount}}",
       "prepaidBlockKind": "Förbetalt block",
       "noMinimum": "Inget minimum",
-      "noRounding": "Ingen avrundning"
+      "noRounding": "Ingen avrundning",
+      "serviceTypes": {
+        "fixed": "Fast",
+        "hourly": "Per timme",
+        "usage": "Förbrukning",
+        "bucket": "Timpott",
+        "perUnit": "Per enhet"
+      }
     },
     "editBasicsTitle": "Redigera mallens grunduppgifter",
     "editGuidanceTitle": "Redigera mallens vägledning",
@@ -1529,6 +1538,10 @@
     "prepaidBlock": {
       "setup": "Sälj som förbetalt block",
       "blockNeutral": "{{hours}} h / {{price}} (i kundens valuta)"
+    },
+    "recommendedServices": {
+      "title": "Rekommenderade tjänster",
+      "unnamed": "Namnlös tjänst"
     }
   },
   "quickStart": {
@@ -2650,7 +2663,8 @@
     "diagnostics": {
       "title": "Simuleringsanteckningar",
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
-      "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan."
+      "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
+      "unnamedLine": "Avtalsrad"
     },
     "explanation": {
       "amount": "Belopp",
@@ -2684,6 +2698,20 @@
         "month_other": "{{count}} månader",
         "week_one": "{{count}} vecka",
         "week_other": "{{count}} veckor"
+      },
+      "chargeTypes": {
+        "fixed": "Fast debitering",
+        "hourly": "Timdebitering",
+        "usage": "Förbrukningsdebitering",
+        "bucketOverage": "Debitering för överförbrukning",
+        "product": "Produktdebitering",
+        "license": "Licensdebitering",
+        "discount": "Rabatt",
+        "adjustment": "Justering",
+        "bucket": "Timpott",
+        "prepaidBlock": "Förbetalt block",
+        "blockDraw": "Avdrag från block",
+        "oneTime": "Engångsdebitering"
       }
     },
     "loadFailed": "Det gick inte att läsa in avtalsscenariot.",
@@ -2849,7 +2877,9 @@
         "amount": "Belopp",
         "rate": "Taxa",
         "billingPeriod": "Faktureringsperiod",
-        "timing": "Tidpunkt"
+        "timing": "Tidpunkt",
+        "minimum": "Minimum",
+        "maximum": "Maximum"
       }
     },
     "timeline": {
@@ -2908,7 +2938,9 @@
       "catchAllExists": "Raden har redan en pott som omfattar alla tjänster.",
       "invalidAfterHoursRule": "Ange en giltig regel för arbete utanför kontorstid.",
       "scheduleLoadFailed": "Det gick inte att läsa in scheman för kontorstid.",
-      "scheduleRequired": "Välj ett schema för kontorstid innan du tillämpar regeln."
+      "scheduleRequired": "Välj ett schema för kontorstid innan du tillämpar regeln.",
+      "loadFailed": "Det gick inte att läsa in timpottspoolerna",
+      "generic": "Ett fel uppstod"
     }
   },
   "wizardBucketPools": {
@@ -3299,7 +3331,8 @@
       "subjectRequired": "Välj en kopplad pool- eller prenumerationsmappning för anskaffad/tilldelad kvantitetsauktoritet.",
       "policyRequired": "Välj en återanvändbar prispolicy för åsidosättning på avtalsposten.",
       "fixedPriceRequired": "Ange ett icke-negativt fast enhetspris.",
-      "applyBlocked": "Publicering av avtalspris blockerades av en granskningskonflikt."
+      "applyBlocked": "Publicering av avtalspris blockerades av en granskningskonflikt.",
+      "loadFailed": "Det gick inte att läsa in avtalets marknadsplatsinställningar."
     },
     "toast": {
       "bindingSaved": "Kvantitetsauktoritetskoppling sparad för denna kundavtalspost.",
@@ -3318,7 +3351,16 @@
       "staleHours": "Tröskel för inaktuella data (timmar)",
       "effectiveStart": "Giltig från",
       "effectiveEnd": "Giltig till (valfritt)",
-      "save": "Spara koppling"
+      "save": "Spara koppling",
+      "authorityOptions": {
+        "costOnly": "Endast kostnad (fast paketfördelning)",
+        "contracted": "Avtalad kvantitet",
+        "procured": "Inköpt prenumerationskvantitet",
+        "assigned": "Tilldelade poolplatser"
+      },
+      "subjectRequired": "Välj obligatoriskt objekt...",
+      "subjectNone": "Inget",
+      "offerAuto": "Auto / ärv från produkten"
     },
     "pricingSection": {
       "title": "2. Prispolicystyrning (oberoende av kvantitet)",
@@ -3329,7 +3371,24 @@
       "costAuthority": "Åsidosättning av kostnadsauktoritet",
       "fixedRate": "Avtalat fast enhetspris",
       "currency": "Avtalsvaluta",
-      "save": "Spara prisregel"
+      "save": "Spara prisregel",
+      "modeOptions": {
+        "inheritNamed": "Ärv produktpolicy ({{policy}})",
+        "inherit": "Ärv produktpolicy / katalogstandard",
+        "contractPolicy": "Åsidosätt med prispolicy för avtalsposten",
+        "fixedRate": "Åsidosätt med avtalat fast pris"
+      },
+      "selectPolicy": "Välj policy...",
+      "policyRate": {
+        "markup": "Påslag {{rate}}",
+        "targetMargin": "Målmarginal {{rate}}"
+      },
+      "timingOptions": {
+        "policyDefault": "Använd policyns standard",
+        "nextBoundary": "Nästa tjänsteperiodsgräns",
+        "renewalOnly": "Endast vid förnyelse"
+      },
+      "costAuthorityDefault": "Använd standard för erbjudande / policy"
     },
     "previewSection": {
       "periodStart": "Start för första berättigade period",
@@ -3337,7 +3396,68 @@
       "runPreview": "Förhandsgranska konsekvens för första berättigade period",
       "quantityHeading": "Kvantitetsavstämning",
       "pricingHeading": "Påverkan på enhetspris",
-      "apply": "Aktivera och tillämpa på berättigad period"
+      "apply": "Aktivera och tillämpa på berättigad period",
+      "held": "Spärrat",
+      "authority": "Auktoritet:",
+      "contracted": "Avtalat:",
+      "proposed": "Föreslaget:",
+      "holdActive": "Faktureringsspärr aktiv för den här posten",
+      "lastGoodQuantity": "Senaste giltiga kvantitetsunderlag:",
+      "observedOn": "(observerat {{date}})",
+      "lastGoodPrice": "Senaste giltiga prisunderlag:",
+      "noBinding": "Ingen aktiv koppling av kvantitetsauktoritet har konfigurerats ännu; den gällande avtalade kvantiteten används.",
+      "eligiblePeriod": "Berättigad period:",
+      "effectiveDate": "Prisets startdatum:",
+      "currentPrice": "Aktuellt försäljningspris per enhet:",
+      "precedence": "Företräde: {{source}}",
+      "wholesaleCost": "Inköpskostnad: {{cost}} ({{source}})",
+      "alreadyApplied": "Redan tillämpat för den här berättigade perioden (att tillämpa igen ändrar ingenting).",
+      "previewOnly": "Endast förhandsgranskning — inga faktureringsändringar skrivs förrän du klickar på ”{{action}}”."
+    },
+    "quantityAuthority": {
+      "cost_only": "Endast kostnad",
+      "contracted": "Avtalat",
+      "procured": "Inköpt",
+      "assigned": "Tilldelat"
+    },
+    "precedence": {
+      "catalog_default": "Katalogstandard",
+      "contract_item_fixed": "Fast pris för avtalsposten",
+      "contract_item_override": "Egen policy för avtalsposten",
+      "product_policy": "Produktpolicy"
+    },
+    "outcomes": {
+      "in_sync": "Synkroniserat",
+      "expected_unused_capacity": "Förväntad outnyttjad kapacitet",
+      "actionable_variance": "Avvikelse som kräver åtgärd"
+    },
+    "previewStatus": {
+      "ready": "Klart",
+      "already_applied": "Redan tillämpat",
+      "noop_fixed": "Ingen ändring (fast pris)",
+      "noop_no_policy": "Ingen ändring (ingen policy)",
+      "noop_inherited_product_policy": "Ingen ändring (produktpolicy)",
+      "blocked": "Blockerat"
+    },
+    "costSources": {
+      "provider_api": "Leverantörens API",
+      "csv_import": "CSV-import",
+      "statement": "Kontoutdrag",
+      "manual": "Manuell"
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Kostnad saknas",
+      "unit_mismatch": "Enheten stämmer inte",
+      "currency_mismatch": "Valutan stämmer inte",
+      "invalid_margin": "Ogiltig marginal",
+      "ambiguous_authority": "Tvetydig auktoritet",
+      "competing_price_book": "Konkurrerande prislista",
+      "pending_manual_revision": "Väntande manuell ändring",
+      "concurrent_policy_edit": "Samtidig policyredigering",
+      "billed_period_protected": "Fakturerad period är skyddad",
+      "shared_template_conflict": "Konflikt med delad mall",
+      "unauthorized_auto_apply": "Obehörig automatisk omprissättning",
+      "ineligible_target": "Målet är inte berättigat"
     }
   }
 }

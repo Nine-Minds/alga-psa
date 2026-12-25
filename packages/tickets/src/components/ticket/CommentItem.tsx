@@ -409,11 +409,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
     const timeZone = conversation.scheduled_publish_tz || getUserTimeZone();
     let date: Date;
     try {
-      if (!reschedulePublishAt) throw new Error('Choose a publication time');
+      if (!reschedulePublishAt) throw new Error(t('conversation.publishTimeRequired', 'Choose a publication time'));
       date = zonedWallTimeToUtc(dateToWallTimeString(reschedulePublishAt), timeZone);
-      if (date.getTime() <= Date.now()) throw new Error('Choose a future publication time');
+      if (date.getTime() <= Date.now()) throw new Error(t('conversation.publishTimeInPast', 'Choose a future publication time'));
     } catch (error) {
-      setRescheduleError(error instanceof Error ? error.message : 'Choose a valid publication time');
+      setRescheduleError(error instanceof Error ? error.message : t('conversation.publishTimeInvalid', 'Choose a valid publication time'));
       return;
     }
     setIsScheduleMutating(true);
@@ -704,7 +704,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <span
                     {...withDataAutomationId({ id: `${commentId}-scheduled-badge` })}
                     className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--badge-warning-text))]"
-                    title={`Publishes ${conversation.scheduled_publish_tz || 'UTC'}`}
+                    title={t('conversation.publishesTimeZone', 'Publishes {{timeZone}}', {
+                      timeZone: conversation.scheduled_publish_tz || 'UTC',
+                    })}
                   >
                     {t('conversation.scheduled', 'Scheduled')} · {t('conversation.publishes', 'Publishes')}{' '}
                     {formatDate(new Date(conversation.scheduled_publish_at), { dateStyle: 'medium', timeStyle: 'short' })}{' '}
@@ -973,7 +975,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 {...withDataAutomationId({ id: `${commentId}-content` })}
                 className="mt-1 text-sm text-gray-500 opacity-70"
               >
-                [deleted]
+                {t('conversation.deletedPlaceholder', '[deleted]')}
               </div>
             ) : canEdit && isEditingThisComment ? (
               editorContent

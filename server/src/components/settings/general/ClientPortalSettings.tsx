@@ -55,7 +55,7 @@ import { CopyClientPortalLinkButton } from './CopyClientPortalLinkButton';
 import SignInPagePreview from './SignInPagePreview';
 import { getPortalDomainStatusAction } from '@alga-psa/tenancy/actions/tenant-actions/portalDomainActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import {
   getClientPortalFeatureSettings,
@@ -143,8 +143,12 @@ const getSidebarShade = (hex: string, isDark: boolean): string | null => {
   return rgbToCss(rgb.map((channel) => Math.max(0, Math.round(channel * factor))) as [number, number, number]);
 };
 
+/** Sample appointment day shown in the dashboard preview. */
+const PREVIEW_APPOINTMENT_DATE = '2026-05-19';
+
 const ClientPortalSettings = () => {
   const { t } = useTranslation('msp/settings');
+  const { formatCalendarDate } = useFormatters();
   const { hasFeature } = useTier();
   // The service summary is a Pro feature. Below that tier the portal hides the
   // report whatever its checkbox says, so the checkbox says so too
@@ -411,7 +415,7 @@ const ClientPortalSettings = () => {
         }),
       );
     } catch (error) {
-      handleError(error, 'Failed to update client portal default language');
+      handleError(error, t('clientPortalLanguageConfig.updateFailed', { defaultValue: 'Failed to update client portal default language' }));
     } finally {
       setLocaleSaving(false);
     }
@@ -585,7 +589,7 @@ const ClientPortalSettings = () => {
         console.error('Failed to re-check custom domain:', error);
       }
     } catch (error) {
-      handleError(error, 'Failed to save branding settings');
+      handleError(error, t('clientPortal.branding.saveFailed', { defaultValue: 'Failed to save branding settings' }));
     } finally {
       setBrandingSaving(false);
     }
@@ -997,7 +1001,7 @@ const ClientPortalSettings = () => {
                   <EntityImageUpload
                     entityType="tenant"
                     entityId={tenantId}
-                    entityName={clientName || 'Client portal'}
+                    entityName={clientName || t('tabs.clientPortal', { defaultValue: 'Client portal' })}
                     imageUrl={logoUrl}
                     wideImageUrl={logoWideUrl || null}
                     cropSourceUrl={logoInfo?.default.cropSourceUrl ?? null}
@@ -1032,7 +1036,7 @@ const ClientPortalSettings = () => {
                   <EntityImageUpload
                     entityType="tenant"
                     entityId={tenantId}
-                    entityName={clientName || 'Client portal'}
+                    entityName={clientName || t('tabs.clientPortal', { defaultValue: 'Client portal' })}
                     imageUrl={logoDarkUrl}
                     wideImageUrl={logoWideDarkUrl || null}
                     cropSourceUrl={logoInfo?.dark.cropSourceUrl ?? null}
@@ -1073,7 +1077,7 @@ const ClientPortalSettings = () => {
                       <EntityImageUpload
                         entityType="tenant"
                         entityId={tenantId}
-                        entityName={clientName || 'Client portal'}
+                        entityName={clientName || t('tabs.clientPortal', { defaultValue: 'Client portal' })}
                         imageUrl={logoWideUrl}
                         imageFileName={logoInfo?.wide.fileName ?? null}
                         uploadAction={handleLogoUpload('wide')}
@@ -1106,7 +1110,7 @@ const ClientPortalSettings = () => {
                       <EntityImageUpload
                         entityType="tenant"
                         entityId={tenantId}
-                        entityName={clientName || 'Client portal'}
+                        entityName={clientName || t('tabs.clientPortal', { defaultValue: 'Client portal' })}
                         imageUrl={logoWideDarkUrl}
                         imageFileName={logoInfo?.['wide-dark'].fileName ?? null}
                         uploadAction={handleLogoUpload('wide-dark')}
@@ -1476,11 +1480,11 @@ const ClientPortalSettings = () => {
                       >
                         <div className="px-3 flex items-center gap-2">
                           {previewWideLogo ? (
-                            <img src={previewWideLogo} alt="Logo" className="h-6 w-auto max-w-full object-contain" />
+                            <img src={previewWideLogo} alt={t('clientPortal.signInPreview.logoAlt', { defaultValue: 'Logo' })} className="h-6 w-auto max-w-full object-contain" />
                           ) : (
                             <>
                               {previewSidebarLogo ? (
-                                <img src={previewSidebarLogo} alt="Logo" className="h-6 w-6 rounded-full object-contain bg-white/10" />
+                                <img src={previewSidebarLogo} alt={t('clientPortal.signInPreview.logoAlt', { defaultValue: 'Logo' })} className="h-6 w-6 rounded-full object-contain bg-white/10" />
                               ) : (
                                 <div
                                   className="h-6 w-6 rounded-full"
@@ -1488,7 +1492,7 @@ const ClientPortalSettings = () => {
                                 />
                               )}
                               <span className="text-sm font-semibold truncate">
-                                {clientName || 'Your client'}
+                                {clientName || t('clientPortal.dashboardPreview.clientName', { defaultValue: 'Your client' })}
                               </span>
                             </>
                           )}
@@ -1641,8 +1645,12 @@ const ClientPortalSettings = () => {
                                     color: previewPrimary,
                                   }}
                                 >
-                                  <div className="text-[9px] font-semibold uppercase tracking-wider">May</div>
-                                  <div className="text-base font-semibold leading-none">19</div>
+                                  <div className="text-[9px] font-semibold uppercase tracking-wider">
+                                    {formatCalendarDate(PREVIEW_APPOINTMENT_DATE, { month: 'short' })}
+                                  </div>
+                                  <div className="text-base font-semibold leading-none">
+                                    {formatCalendarDate(PREVIEW_APPOINTMENT_DATE, { day: 'numeric' })}
+                                  </div>
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className={`text-[11px] font-medium ${heading} truncate`}>

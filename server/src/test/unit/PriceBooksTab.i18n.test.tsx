@@ -173,7 +173,9 @@ describe('priceBooks i18n completeness and rendered labels', () => {
       expect(enKeys.has(key), `missing en key priceBooks.${key}`).toBe(true);
     }
     for (const [locale, bundle] of Object.entries(ALL_LOCALES)) {
-      const locKeys = new Set(flattenKeys(bundle.priceBooks));
+      // Polish also needs the few and many forms of a plural key.
+      const isExtraPlural = (key: string) => /_(few|many)$/.test(key) && !enKeys.has(key) && enKeys.has(key.replace(/_(few|many)$/, '_other'));
+      const locKeys = new Set(flattenKeys(bundle.priceBooks).filter((key) => !isExtraPlural(key)));
       expect([...locKeys].sort(), `locale ${locale} key mismatch`).toEqual([...enKeys].sort());
       for (const key of requiredKeys) {
         const val = lookupTranslation(locale as keyof typeof ALL_LOCALES, `priceBooks.${key}`, { jobState: 'failed', bookStatus: 'draft' });

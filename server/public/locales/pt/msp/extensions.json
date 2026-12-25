@@ -75,7 +75,12 @@
       "edit": "Editar",
       "runNow": "Corra agora",
       "delete": "Excluir",
-      "confirmDelete": "Excluir esta programação?"
+      "confirmDelete": "Excluir esta programação?",
+      "statuses": {
+        "success": "Sucesso",
+        "error": "Erro",
+        "skipped": "Ignorado"
+      }
     },
     "secrets": {
       "title": "Valores secretos",
@@ -86,7 +91,8 @@
       "valuePlaceholder": "Insira o valor secreto",
       "storedHint": "Presente secreto armazenado. Insira um novo valor para girar."
     },
-    "selectOption": "Selecione uma opção"
+    "selectOption": "Selecione uma opção",
+    "generalCategory": "Geral"
   },
   "communityEdition": {
     "listUnavailable": "Extensões não disponíveis nesta edição",
@@ -198,7 +204,9 @@
     "removeTitle": "Remover extensão",
     "removeMessage": "Tem certeza de que deseja remover esta extensão? Esta ação não pode ser desfeita.",
     "confirmRemove": "Remover",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "versionsLoadFailed": "Falha ao carregar as versões",
+    "loadDetailsFailed": "Falha ao carregar os detalhes da extensão"
   },
   "detailsModal": {
     "description": "Descrição",
@@ -373,12 +381,52 @@
     "reprovisionFailed": "Falha ao reprovisionar",
     "manifestReadFailed": "Falha ao ler o arquivo de manifesto",
     "invalidBundleExtension": "O arquivo deve terminar com \".tar.zst\": {{filename}}",
-    "bundleTooLarge": "Este pacote tem {{size}}. O limite atual é de {{limit}} por pacote."
+    "bundleTooLarge": "Este pacote tem {{size}}. O limite atual é de {{limit}} por pacote.",
+    "loadSchedulesFailed": "Falha ao carregar os agendamentos da extensão"
   },
   "debug": {
     "scopeToOneInstall": "Escopo para uma instalação",
     "overrideTenantContext": "Substituir o contexto do locatário",
-    "matchRequestId": "Corresponder x-request-id / context.request_id"
+    "matchRequestId": "Corresponder x-request-id / context.request_id",
+    "title": "Console de depuração de extensões",
+    "description": "Saída stdout/stderr ao vivo e logs estruturados transmitidos pelo executor desta extensão. Use os filtros abaixo para restringir por tenant, instalação ou um fluxo de solicitação específico.",
+    "extensionId": "ID da extensão",
+    "installIdLabel": "ID da instalação (opcional, filtro no lado do cliente)",
+    "tenantIdLabel": "ID do tenant (opcional, substituição do administrador)",
+    "requestIdLabel": "ID da solicitação (opcional, filtro no lado do cliente)",
+    "stop": "Interromper",
+    "clear": "Limpar",
+    "empty": "Ainda não há eventos de depuração. Inicie a transmissão e invoque sua extensão.",
+    "emptyHelp": "Verifique se a transmissão de depuração do executor está ativada e se sua extensão registra logs pelas APIs fornecidas (alga.log) ou por stderr em caso de erros.",
+    "event": {
+      "truncated": "[truncado]",
+      "request": "solicitação:",
+      "tenant": "tenant:",
+      "install": "instalação:"
+    },
+    "help": {
+      "title": "Como usar este console",
+      "runner": "Inicie o executor de extensões com a transmissão de depuração ativada e o token de serviço configurado para que `/api/ext-debug/stream` possa se inscrever. Se um erro de conexão aparecer acima, verifique se `RUNNER_BASE_URL` (ou o endpoint configurado do executor) pode ser acessado a partir deste servidor.",
+      "logging": "Use as funções auxiliares de log de extensões (por exemplo, `alga.log`) em vez de imprimir segredos; os logs chegam a esta visualização quando permitido.",
+      "requestFlow": "Para acompanhar um fluxo de solicitação específico, copie o ID da solicitação (por exemplo, `x-request-id` ou `context.request_id`) para o filtro ID da solicitação e reinicie a transmissão.",
+      "scope": "Este console mostra apenas os logs do contexto de tenant de quem fez a chamada, conforme imposto no servidor; não é possível acessar outros tenants por esta interface."
+    },
+    "sseFallback": "A conexão SSE falhou. Alternando para o modo de sondagem. Clique em \"Iniciar transmissão\" para continuar com a sondagem.",
+    "openFailed": "Falha ao abrir a transmissão de depuração: {{error}}",
+    "sseUnavailable": "SSE indisponível - usando sondagem",
+    "selectMode": "Selecionar modo de conexão",
+    "sseUnavailableOption": "SSE (indisponível)",
+    "polling": "Sondagem",
+    "connecting": "Conectando…",
+    "startStream": "Iniciar transmissão",
+    "showLogs": "logs",
+    "autoScroll": "rolagem automática",
+    "status": {
+      "polling": "sondando",
+      "connected": "conectado",
+      "connecting": "conectando",
+      "idle": "inativo"
+    }
   },
   "permissions": {
     "severity": {

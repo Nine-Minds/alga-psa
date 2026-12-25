@@ -870,7 +870,15 @@
       "target": "Enregistrement",
       "technician": "Technicien",
       "unavailable": "N'est plus disponible",
-      "userProfile": "Profil utilisateur"
+      "userProfile": "Profil utilisateur",
+      "fields": {
+        "board_name": "Nom du tableau",
+        "description": "Description",
+        "enable_live_ticket_timer": "Minuteur de ticket en direct",
+        "first_name": "Prénom",
+        "last_name": "Nom",
+        "timezone": "Fuseau horaire"
+      }
     },
     "policy": {
       "access": "Accès",
@@ -929,7 +937,21 @@
       "viewOnly": "Lecture seule",
       "visibility": "Visibilité des tickets",
       "whyTitle": "Pourquoi quelqu'un ne peut-il pas voir ceci ?",
-      "readOnly": "Vous pouvez consulter cette configuration mais pas la modifier."
+      "readOnly": "Vous pouvez consulter cette configuration mais pas la modifier.",
+      "reasons": {
+        "relationship_not_active": "La relation n’est pas active.",
+        "workspace_unavailable": "L’un des espaces de travail n’est pas disponible.",
+        "no_staff_assignment": "Cette personne n’est pas affectée au client.",
+        "no_customer_grant": "Le client n’a pas partagé ce tableau.",
+        "grant_dormant_escalation_only": "Le client ne partage que les tickets individuels qu’il escalade ; le partage de tableaux est en sommeil.",
+        "home_permission_denied": "Cette personne ne dispose pas de l’autorisation relative aux tickets dans votre espace de travail."
+      },
+      "layers": {
+        "lifecycle": "Relation",
+        "staff": "Affectation",
+        "grant": "Accès accordé par le client",
+        "home": "Vos autorisations"
+      }
     },
     "sharedTasks": {
       "link": "Tâches partagées",

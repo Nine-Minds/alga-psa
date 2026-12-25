@@ -4,7 +4,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -12,6 +12,7 @@ import { Button, Input, Label, Switch, Alert, AlertDescription, Card, CardConten
 import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
 import type { PublicEmailProvider } from '@alga-psa/integrations/components/email/types';
 import { createEmailProvider, updateEmailProvider } from '@alga-psa/integrations/actions/email-actions/emailProviderActions';
 import {
@@ -28,29 +29,37 @@ import {
 const TRUSTED_AUTHSERV_IDS_HELP_DEFAULT =
   'Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA\'s authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id.';
 
-const eeImapProviderSchema = z.object({
-  providerName: z.string().min(1, 'Configuration name is required'),
+const buildImapProviderSchema = (t: TFunction) => z.object({
+  providerName: z.string().min(1, t('forms.imap.validation.providerNameRequired', {
+    defaultValue: 'Configuration name is required',
+  })),
   senderDisplayName: z
     .string()
     .max(255)
-    .refine((value) => !/[\x00-\x1F\x7F"<>]/.test(value), 'Display name cannot contain quotes, angle brackets, or line breaks')
+    .refine((value) => !/[\x00-\x1F\x7F"<>]/.test(value), t('forms.imap.validation.senderDisplayNameInvalid', {
+      defaultValue: 'Display name cannot contain quotes, angle brackets, or line breaks',
+    }))
     .optional(),
   mailbox: z
     .string()
     .trim()
-    .min(1, 'Mailbox is required')
+    .min(1, t('forms.imap.validation.mailboxRequired', { defaultValue: 'Mailbox is required' }))
     .refine((value) => {
       const lower = value.toLowerCase();
       const isLocalPartOnly = /^[^\s@]+$/.test(lower);
       const isEmailLike = /^[^\s@]+@[^\s@]+$/.test(lower);
       return isLocalPartOnly || isEmailLike;
-    }, 'Valid mailbox is required (e.g. user@domain.com, user@localhost, user@test-server, or user)'),
-  host: z.string().min(1, 'IMAP host is required'),
+    }, t('forms.imap.validation.mailboxInvalid', {
+      defaultValue: 'Valid mailbox is required (e.g. user@domain.com, user@localhost, user@test-server, or user)',
+    })),
+  host: z.string().min(1, t('forms.imap.validation.hostRequired', { defaultValue: 'IMAP host is required' })),
   port: z.number().min(1).max(65535),
   secure: z.boolean(),
   allowStarttls: z.boolean(),
   authType: z.enum(['password', 'oauth2']),
-  username: z.string().min(1, 'IMAP username is required'),
+  username: z.string().min(1, t('forms.imap.validation.usernameRequired', {
+    defaultValue: 'IMAP username is required',
+  })),
   password: z.string().optional(),
   oauthAuthorizeUrl: z.string().optional(),
   oauthTokenUrl: z.string().optional(),
@@ -64,13 +73,17 @@ const eeImapProviderSchema = z.object({
     .optional()
     .superRefine((value, ctx) => {
       const { invalid, overflow } = partitionTrustedAuthservIds(splitTrustedAuthservIdsInput(value));
-      if (invalid.length > 0) ctx.addIssue({ code: 'custom', message: 'Each authserv-id must be a single token with no spaces, ";" or "="' });
-      else if (overflow) ctx.addIssue({ code: 'custom', message: 'Too many authserv-ids' });
+      if (invalid.length > 0) ctx.addIssue({ code: 'custom', message: t('forms.imap.validation.trustedAuthservIdsInvalid', {
+        defaultValue: 'Each authserv-id must be a single token with no spaces, ";" or "="',
+      }) });
+      else if (overflow) ctx.addIssue({ code: 'custom', message: t('forms.imap.validation.trustedAuthservIdsTooMany', {
+        defaultValue: 'Too many authserv-ids',
+      }) });
     }),
   inboundTicketDefaultsId: z.string().guid().optional()
 });
 
-type EEImapProviderFormData = z.infer<typeof eeImapProviderSchema>;
+type EEImapProviderFormData = z.infer<ReturnType<typeof buildImapProviderSchema>>;
 
 interface EEImapProviderFormProps {
   tenant: string;
@@ -96,8 +109,10 @@ export function ImapProviderForm({
 
   const isEditing = !!provider;
 
+  const imapProviderSchema = useMemo(() => buildImapProviderSchema(t), [t]);
+
   const form = useForm<EEImapProviderFormData>({
-    resolver: zodResolver(eeImapProviderSchema) as any,
+    resolver: zodResolver(imapProviderSchema) as any,
     defaultValues: provider && provider.imapConfig ? {
       providerName: provider.providerName,
       senderDisplayName: provider.senderDisplayName || '',

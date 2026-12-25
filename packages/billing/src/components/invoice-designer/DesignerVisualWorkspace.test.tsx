@@ -593,10 +593,10 @@ describe('DesignerVisualWorkspace', () => {
       expect(document.querySelector('[data-automation-id=\"invoice-designer-preview-loading-state\"]')).toBeTruthy();
       expect(
         document.querySelector('[data-automation-id=\"invoice-designer-preview-shape-status\"]')?.textContent
-      ).toContain('running');
+      ).toContain('Running');
       expect(
         document.querySelector('[data-automation-id=\"invoice-designer-preview-render-status\"]')?.textContent
-      ).toContain('running');
+      ).toContain('Running');
     });
   });
 

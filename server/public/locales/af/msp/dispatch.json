@@ -136,14 +136,16 @@
       "unassigned": "Nie toegewys nie",
       "unknownAgent": "Onbekende agent",
       "untitled": "Sonder titel",
-      "thisScheduleEntry": "hierdie skedule-inskrywing"
+      "thisScheduleEntry": "hierdie skedule-inskrywing",
+      "untitledEvent": "Gebeurtenis sonder titel"
     },
     "tooltip": {
       "privateEvent": "Besig\nBegin: {{start}}\nEinde: {{end}}",
       "eventDetails": "{{title}}\nToegewys aan: {{assigned}}\nBegin: {{start}}\nEinde: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Die stelsel kon nie bepaal of die inskrywing geskrap kan word nie. Probeer weer."
+      "validateDeletion": "Die stelsel kon nie bepaal of die inskrywing geskrap kan word nie. Probeer weer.",
+      "deleteUnavailable": "Hierdie gebeurtenis kan nie geskrap word nie."
     }
   },
   "badges": {

@@ -109,7 +109,7 @@ export const ContactPicker = ({
   onValueChange,
   clientId,
   label = 'Contact',
-  placeholder = 'Select contact',
+  placeholder: placeholderProp,
   disabled = false,
   className = '',
   buttonWidth = 'full',
@@ -118,6 +118,8 @@ export const ContactPicker = ({
   "data-automation-type": dataAutomationType = 'picker',
 }: ContactPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const placeholder = placeholderProp ?? t('pickers.selectContact', { defaultValue: 'Select contact' });
+  const noneLabel = t('pickers.none', { defaultValue: 'None' });
   const remoteLabel = t('pickers.contactRemoteLocation', { defaultValue: 'Remote' });
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -284,7 +286,7 @@ export const ContactPicker = ({
               <Input
                 ref={searchInputRef}
                 id={`contact-picker-search-${label.replace(/\s+/g, '-').toLowerCase()}`}
-                placeholder="Search contacts..."
+                placeholder={t('pickers.searchContacts', { defaultValue: 'Search contacts...' })}
                 value={searchTerm}
                 onChange={(e) => {
                   e.stopPropagation();
@@ -304,22 +306,22 @@ export const ContactPicker = ({
             onWheel={(e) => e.stopPropagation()}
             role="listbox"
             id={`${id || 'contact-picker'}-listbox`}
-            aria-label="Contacts"
+            aria-label={t('pickers.contacts', { defaultValue: 'Contacts' })}
           >
             {/* "None" Option */}
             <ContactOptionButton
               id={`${id || 'contact-picker'}-option-none`}
-              label="None"
+              label={noneLabel}
               selected={value === ''}
               onSelect={() => handleSelect('')}
               className="relative flex w-full items-center px-3 py-2 text-left text-sm rounded text-gray-700 cursor-pointer hover:bg-[rgb(var(--color-primary-500)/0.08)] focus:bg-[rgb(var(--color-primary-500)/0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset"
             >
-              None
+              {noneLabel}
             </ContactOptionButton>
 
             {/* Contact List */}
             {filteredContacts.length === 0 ? (
-              <div className="px-4 py-2 text-gray-500">No contacts found</div>
+              <div className="px-4 py-2 text-gray-500">{t('pickers.noContactsFound', { defaultValue: 'No contacts found' })}</div>
             ) : (
               filteredContacts.map((contact) => (
                 <ContactOptionButton
@@ -359,7 +361,7 @@ export const ContactPicker = ({
                       </div>
                     </div>
                   </div>
-                  {contact.is_inactive && <span className="text-xs text-gray-400">(Inactive)</span>}
+                  {contact.is_inactive && <span className="text-xs text-gray-400">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
                 </ContactOptionButton>
               ))
             )}

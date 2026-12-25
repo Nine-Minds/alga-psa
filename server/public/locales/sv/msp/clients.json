@@ -153,7 +153,21 @@
       "bucketUsageRecord": "post för timpottförbrukning",
       "bucketUsageRecords": "poster för timpottförbrukning",
       "invoiceCopyRecipient": "mottagare av fakturakopior",
-      "invoiceCopyRecipients": "mottagare av fakturakopior"
+      "invoiceCopyRecipients": "mottagare av fakturakopior",
+      "surveyInvitation": "enkätinbjudan",
+      "surveyInvitations": "enkätinbjudningar",
+      "surveyResponse": "enkätsvar",
+      "surveyResponses": "enkätsvar",
+      "ticketMaterial": "ärendematerial",
+      "ticketMaterials": "ärendematerial",
+      "projectMaterial": "projektmaterial",
+      "projectMaterials": "projektmaterial",
+      "assetAssociation": "tillgångskoppling",
+      "assetAssociations": "tillgångskopplingar",
+      "coManagedWorkspace": "arbetsyta för samförvaltad IT",
+      "coManagedWorkspaces": "arbetsytor för samförvaltad IT",
+      "coManagedSeatArrangement": "platsavtal för samförvaltad IT",
+      "coManagedSeatArrangements": "platsavtal för samförvaltad IT"
     },
     "deleteSelectedPrompt_one": "Vill du verkligen radera {{count}} markerad kund? Åtgärden kan inte ångras.",
     "deleteSelectedPrompt_other": "Vill du verkligen radera {{count}} markerade kunder? Åtgärden kan inte ångras.",
@@ -193,7 +207,9 @@
         "more": "Mer",
         "clear": "Avmarkera"
       }
-    }
+    },
+    "reactivateFailed": "Det gick inte att återaktivera kunden",
+    "deactivateFailed": "Det gick inte att inaktivera kunden"
   },
   "clientDetails": {
     "opportunities": "Affärsmöjligheter",
@@ -332,7 +348,24 @@
     "submitServiceRequest": "Skicka in servicebegäran",
     "editDetails": "Redigera detaljer",
     "serviceSummary": "Serviceöversikt",
-    "marketplaceAllocations": "Prenumerationer & tilldelningar"
+    "marketplaceAllocations": "Prenumerationer & tilldelningar",
+    "taxId": "Skatte-ID",
+    "tags": "Taggar",
+    "inboundDestinationInactive": "{{name}} ({{shortName}}) [inaktiv]",
+    "entraSyncStatus": {
+      "queued": "Entra-synkronisering i kö",
+      "running": "Entra-synkronisering pågår",
+      "completed": "Entra-synkronisering slutförd",
+      "failed": "Entra-synkronisering misslyckades",
+      "partial": "Entra-synkronisering slutförd med problem",
+      "other": "Entra-synkronisering: {{status}}",
+      "started": "Entra-synkronisering har startats för den här kunden."
+    },
+    "accountManagerHelp": "Välj kundansvarig för den här kunden",
+    "defaultContactMatchHelp": "Används när avsändaren av inkommande e-post inte är en känd kontakt men matchar kunden via den konfigurerade domänen för inkommande e-post.",
+    "nameAliasesHelp": "Alternativa namn på kunden så som de visas i e-post från tredje part (t.ex. ämnesrader i övervakningslarm). Används av regler för inkommande e-post. Varje alias måste vara unikt för en kund.",
+    "nameAliasPlaceholder": "ACME Corp",
+    "slaPolicyHelp": "Välj SLA-policy för den här kunden"
   },
   "clientCommandCenter": {
     "cards": {
@@ -560,7 +593,14 @@
     "createAndAddAnother": "Skapa + lägg till en till",
     "createAndView": "Skapa + visa kund",
     "additionalDetails": "Ytterligare uppgifter",
-    "createFailed": "Det gick inte att skapa kunden. Försök igen."
+    "createFailed": "Det gick inte att skapa kunden. Försök igen.",
+    "validation": {
+      "field": "Fält",
+      "onlySpaces": "{{field}} får inte innehålla enbart blanksteg",
+      "contactNameRequired": "Fullständigt namn krävs när du lägger till en kontakt"
+    },
+    "tagsNotCreated_one": "{{count}} tagg kunde inte skapas",
+    "tagsNotCreated_other": "{{count}} taggar kunde inte skapas"
   },
   "clientCreatedDialog": {
     "title": "Kund skapad",
@@ -792,7 +832,8 @@
     "quickAdd": "Lägg till snabbt",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Inte tilldelad",
-    "billingProfileUpdated": "Faktureringsprofilen har uppdaterats"
+    "billingProfileUpdated": "Faktureringsprofilen har uppdaterats",
+    "billingProfileDefault": "{{name}} (standard)"
   },
   "clientContractDialog": {
     "assignTitle": "Tilldela avtal till kund",
@@ -849,7 +890,12 @@
     "noUsage": "Inga förbrukningsdata för de senaste 30 dagarna.",
     "retry": "Försök igen",
     "loadError": "Det gick inte att läsa in avsnittet.",
-    "balanceDue": "Belopp att betala"
+    "balanceDue": "Belopp att betala",
+    "bucketTooltip": {
+      "used": "Använt: {{hours}} timmar",
+      "remaining": "Återstår: {{hours}} timmar",
+      "total": "Totalt: {{hours}} timmar"
+    }
   },
   "clientContractLineGuide": {
     "title": "Guide för val mellan överlappande avtalsrader",
@@ -1191,6 +1237,40 @@
       "emailTooLong": "E-postadressen får innehålla högst {{max}} tecken",
       "websiteTooLong": "Webbplatsens URL får innehålla högst {{max}} tecken",
       "invalidData": "Raden innehåller ett värde som inte kan sparas"
+    },
+    "warnings": {
+      "autoInvoice": "Automatisk faktura måste vara true/false",
+      "isInactive": "Är inaktiv måste vara true/false",
+      "isTaxExempt": "Är skattebefriad måste vara true/false"
+    },
+    "errors": {
+      "readFile": "Fel vid läsning av CSV-filen",
+      "requiredFieldNotMapped": "Det obligatoriska fältet ”{{field}}” är inte mappat",
+      "processData": "Fel vid bearbetning av CSV-data",
+      "importFailed": "Det gick inte att importera kunderna"
+    },
+    "note": "Obs:",
+    "isInactiveNote": "is_inactive måste vara ”true” eller ”false” (skiftlägesokänsligt)",
+    "validCount": "Giltiga:",
+    "invalidCount": "Ogiltiga:",
+    "fields": {
+      "client_name": "Kundnamn *",
+      "email": "E-post",
+      "phone_number": "Telefonnummer",
+      "phone_extension": "Anknytning",
+      "website": "Webbplats",
+      "client_type": "Kundtyp",
+      "is_inactive": "Är inaktiv",
+      "notes": "Anteckningar",
+      "client_since": "Kund sedan",
+      "tags": "Taggar",
+      "location_name": "Platsnamn",
+      "address_line1": "Adressrad 1",
+      "address_line2": "Adressrad 2",
+      "city": "Ort",
+      "state_province": "Delstat/provins",
+      "postal_code": "Postnummer",
+      "country": "Land"
     }
   },
   "clientsList": {
@@ -1362,7 +1442,23 @@
     "disabled": "Automatisk betalning har inaktiverats",
     "linkCopied": "Länken för kortregistrering har kopierats",
     "recentAttempts": "Senaste försöken",
-    "noAttempts": "Inga försök än"
+    "noAttempts": "Inga försök än",
+    "setupLinkFailed": "Det gick inte att skapa registreringslänken",
+    "source": {
+      "clientPortal": "Kundportal",
+      "msp": "MSP"
+    },
+    "attemptStatus": {
+      "scheduled": "Schemalagt",
+      "processing": "Behandlas",
+      "succeeded": "Lyckades",
+      "failed": "Misslyckades",
+      "requiresAction": "Kräver åtgärd",
+      "cancelled": "Avbrutet"
+    },
+    "cardStatus": {
+      "active": "Aktivt"
+    }
   },
   "actions": {
     "cancel": "Avbryt",
@@ -1572,6 +1668,8 @@
       "rangeTooLong": "Interaktioner får inte vara längre än 24 timmar.",
       "reflectionLabel": "Snabbregistrering av interaktion",
       "validationIntro": "Rätta följande fel:",
+      "typeRequired": "Välj en interaktionstyp",
+      "titleRequired": "Titel krävs",
       "loadingEditor": "Läser in redigeraren…",
       "dialog": {
         "createTitle": "Lägg till ny interaktion",
@@ -2179,6 +2277,30 @@
       "addressNotOnContact": "”{{email}}” är inte längre en av e-postadresserna för {{name}}. Uppdatera sidan och försök igen.",
       "duplicate": "”{{email}}” finns redan i listan.",
       "noCopiesWithRecipients": "Kopior kan inte stängas av så länge det finns personer i listan."
+    },
+    "algapay": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "readPermissionDenied": "Åtkomst nekad: du kan inte läsa AlgaPay-inställningarna för automatisk betalning",
+      "managePermissionDenied": "Åtkomst nekad: du kan inte hantera AlgaPay-inställningarna för automatisk betalning",
+      "invalidInput": "Ogiltig begäran.",
+      "invalidPolicy": "Ogiltiga AlgaPay-inställningar för automatisk betalning.",
+      "remote": "AlgaPay kunde inte slutföra begäran. Försök igen.",
+      "failed": "AlgaPay-åtgärden för faktureringsprofilen misslyckades.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "profileNotFound": "Faktureringsprofilen hittades inte.",
+      "directMandateActive": "Den här faktureringsprofilen har ett aktivt direkt medgivande för automatisk betalning.",
+      "connectionNotReady": "Anslutningen till AlgaPay är inte redo.",
+      "connectionOtherInstallation": "AlgaPay-anslutningen tillhör en annan installation. Slutför den auktoriserade installationsöverföringen innan du fortsätter.",
+      "connectionNeedsRepair": "AlgaPay-anslutningens ögonblicksbild måste repareras innan betalarsessioner kan startas.",
+      "noPaymentMethods": "Inga onlinebetalningsmetoder är aktiverade för den här AlgaPay-anslutningen.",
+      "autopayNotEnabled": "Automatisk betalning via AlgaPay är inte aktiverad för den här anslutningen.",
+      "customerWriteMissing": "AlgaPay-anslutningen saknar den behörighet som krävs för att skriva kunduppgifter.",
+      "credentialsUnavailable": "AlgaPay-anslutningens inloggningsuppgifter är inte tillgängliga.",
+      "credentialsUnreadable": "Det gick inte att läsa AlgaPay-anslutningens inloggningsuppgifter.",
+      "connectionStaleWriter": "AlgaPay-anslutningen är spärrad eftersom den här installationen inte längre får skriva till den. Slutför den auktoriserade överföringen innan du fortsätter.",
+      "connectionRevoked": "AlgaPay-anslutningen har återkallats.",
+      "invalidSessionUrl": "AlgaPay returnerade en ogiltig URL för betalarens värdbaserade session.",
+      "authorizationMissing": "Det finns ingen AlgaPay-behörighet för den här faktureringsprofilen."
     }
   },
   "clientDefaultTimeEntryServiceSettings": {

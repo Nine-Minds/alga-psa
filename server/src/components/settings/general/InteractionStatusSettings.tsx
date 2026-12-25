@@ -110,7 +110,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       ));
       toast.success(t('interactions.statuses.messages.success.updated'));
     } catch (error) {
-      handleError(error, 'Failed to update status');
+      handleError(error, t('interactions.statuses.messages.error.updateFailed', { defaultValue: 'Failed to update status' }));
     }
   };
 
@@ -139,7 +139,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       ));
       toast.success(t('interactions.statuses.messages.success.defaultUpdated'));
     } catch (error) {
-      handleError(error, 'Failed to update default status');
+      handleError(error, t('interactions.statuses.messages.error.updateDefaultFailed', { defaultValue: 'Failed to update default status' }));
     }
   };
 
@@ -168,7 +168,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       setStatuses(statuses.filter(s => s.status_id !== statusToDelete.status_id));
       toast.success(t('interactions.statuses.messages.success.deleted'));
     } catch (error) {
-      handleError(error, 'Failed to delete status');
+      handleError(error, t('interactions.statuses.messages.error.deleteFailed', { defaultValue: 'Failed to delete status' }));
     } finally {
       setShowDeleteDialog(false);
       setStatusToDelete(null);
@@ -242,7 +242,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
 
       if (result.skipped.length > 0) {
         const skippedNames = (result.skipped as any[]).map((s: any) => s.name).join(', ');
-        toast(`Skipped: ${skippedNames}`, {
+        toast(t('interactions.statuses.messages.error.skippedNames', { defaultValue: 'Skipped: {{names}}', names: skippedNames }), {
           icon: 'ℹ️',
           duration: 4000,
         });

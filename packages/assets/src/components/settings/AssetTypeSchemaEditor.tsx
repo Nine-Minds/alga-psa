@@ -101,7 +101,7 @@ const KIND_DEFAULT_LABELS: Record<AssetTypeFieldKind, string> = {
   date: 'Date',
   select: 'Select',
   url: 'URL',
-  boolean: 'Yes / No',
+  boolean: 'Yes / no',
 };
 
 interface AssetTypeSchemaEditorProps {

@@ -168,7 +168,8 @@
         "label": "Postvak voor verzending",
         "placeholder": "Selecteer een verbonden Microsoft 365-postvak",
         "none": "Voeg eerst een Microsoft 365-provider toe en autoriseer deze op het tabblad Inkomende e-mail.",
-        "help": "Berichten worden als dit postvak via Microsoft Graph verzonden en opgeslagen in Verzonden items. Verbind bestaande postvakken opnieuw om Mail.Send toe te kennen."
+        "help": "Berichten worden als dit postvak via Microsoft Graph verzonden en opgeslagen in Verzonden items. Verbind bestaande postvakken opnieuw om Mail.Send toe te kennen.",
+        "loadFailed": "Kan de Microsoft 365-postvakken niet laden"
       }
     },
     "domains": {
@@ -271,6 +272,11 @@
         "saveFailed": "Afzender toevoegen mislukt. Controleer het adres en probeer het opnieuw.",
         "duplicateRoute": "Deze afzenderroute bestaat al.",
         "saveRoutingFailed": "Afzenderroute opslaan is mislukt. Probeer het opnieuw."
+      },
+      "status": {
+        "unverified": "Niet geverifieerd",
+        "verified": "Geverifieerd",
+        "failed": "Mislukt"
       }
     }
   },
@@ -854,7 +860,8 @@
           "pass": "Geslaagd",
           "warn": "Waarschuwing",
           "fail": "Mislukt",
-          "skip": "Overgeslagen"
+          "skip": "Overgeslagen",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Editie, abonnementsniveau en toegangsgereedheid",
@@ -932,8 +939,9 @@
             "other": "Overig"
           },
           "details": {
-            "completed": "Voltooid",
-            "latestSyncFailure": "Laatste synchronisatiefout"
+            "latestSyncFailure": "Laatste synchronisatiefout",
+            "completeYes": "Voltooid: ja",
+            "completeNo": "Voltooid: nee"
           },
           "columns": {
             "client": "Klant",
@@ -944,7 +952,8 @@
             "details": "Details"
           },
           "complete": "Voltooid",
-          "partial": "Gedeeltelijk"
+          "partial": "Gedeeltelijk",
+          "partialRun": "(gedeeltelijk)"
         },
         "remedies": {
           "connectEntra": "Verbind Microsoft Entra via Instellingen > Integraties > Entra.",
@@ -998,6 +1007,11 @@
           "schedulePaused": "Automatische synchronisatie is ingeschakeld, maar de Temporal-planning is gepauzeerd; er worden geen uitvoeringen gestart.",
           "temporalWorkerUnknown": "Temporal is bereikbaar, maar er zijn geen gegevens over de werkprocessen die de wachtrij bevragen; hun beschikbaarheid kon niet worden bevestigd.",
           "managedTenantConsentMissing": "Microsoft heeft de aanmelding geaccepteerd, maar de lijst met beheerde tenants geweigerd. Een globale beheerder moet toestemming verlenen voor de gevraagde machtigingen."
+        },
+        "connectionStatuses": {
+          "connected": "Verbonden",
+          "disconnected": "Niet verbonden",
+          "validation_failed": "Validatie mislukt"
         }
       }
     }

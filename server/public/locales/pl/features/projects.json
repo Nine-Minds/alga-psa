@@ -311,6 +311,27 @@
     "bulkTagsFailure": "Nie udało się dodać tagów do wybranych zadań",
     "bulkTagsSuccess_few": "Dodano tagi do {{count}} zadań",
     "bulkTagsSuccess_many": "Dodano tagi do {{count}} zadań",
+    "tasksLoadFailed": "Nie udało się załadować zadań projektu",
+    "checklistLabel": "Lista kontrolna:",
+    "phasesLoadFailed": "Nie udało się załadować faz projektu",
+    "taskMoveFailed": "Nie udało się przenieść zadania",
+    "initialDataLoadFailed": "Nie udało się załadować danych początkowych",
+    "phaseTasksLoadFailed": "Nie udało się załadować zadań wybranej fazy",
+    "taskLoadFailed": "Nie udało się załadować zadania",
+    "tasksMoveFailed": "Nie udało się przenieść zadań",
+    "phaseReorderFailed": "Nie udało się zmienić kolejności fazy",
+    "taskAddFailed": "Nie udało się dodać nowego zadania. Spróbuj ponownie.",
+    "taskUpdateFailed": "Nie udało się zaktualizować zadania",
+    "taskAssigneeUpdateFailed": "Nie udało się zaktualizować osoby przypisanej do zadania. Spróbuj ponownie.",
+    "taskUpdateFailedRetry": "Nie udało się zaktualizować zadania. Spróbuj ponownie.",
+    "dependencyAddFailed": "Nie udało się dodać zależności. Spróbuj ponownie.",
+    "dependencyRemoveFailed": "Nie udało się usunąć zależności. Spróbuj ponownie.",
+    "phaseUpdateFailed": "Nie udało się zaktualizować fazy. Spróbuj ponownie.",
+    "phaseDeleteFailed": "Nie udało się usunąć fazy. Spróbuj ponownie.",
+    "tasksReorderFailed": "Nie udało się zmienić kolejności zadań",
+    "taskDuplicateLoadFailed": "Nie udało się załadować szczegółów zadania do zduplikowania.",
+    "taskDuplicateFailed": "Nie udało się zduplikować zadania.",
+    "taskDeleteFailed": "Nie udało się usunąć zadania.",
     "taskTypeFallback": "Zadanie",
     "timeline": "Harmonogram",
     "loadingTimeline": "Ładowanie harmonogramu..."
@@ -715,6 +736,7 @@
     "taskCountLabel_one": "({{count}} zadanie)",
     "taskCountLabel_few": "({{count}} zadania)",
     "taskCountLabel_many": "({{count}} zadań)",
+    "unnamedStatus": "Bez nazwy",
     "taskCountLabel_other": "({{count}} zadania)",
     "tasksList": "Zadania: {{tasks}}",
     "andMore": " i {{count}} więcej…",
@@ -1047,7 +1069,17 @@
       "rename_impact_following": "Od razu przejmuje tę zmianę nazwy: {{columns}} kolumn(y) w {{projects}}.",
       "rename_impact_keeping": "Zachowuje nazwę „{{name}}”: {{columns}} kolumn(y) w {{projects}}. Te kolumny nie są powiązane z tym statusem z Biblioteki statusów zadań, więc te projekty będą nadal raportować dawną nazwę, dopóki nie zmienisz tam nazwy kolumny.",
       "rename_impact_more": "i {{remaining}} więcej",
-      "rename_impact_none": "Ten status nie jest jeszcze używany jako kolumna w żadnym projekcie."
+      "rename_impact_none": "Ten status nie jest jeszcze używany jako kolumna w żadnym projekcie.",
+      "unnamed": "Status bez nazwy",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Postęp",
+        "Tasks": "Zadania",
+        "Time": "Czas",
+        "Markers": "Znaczniki",
+        "Alerts": "Alerty",
+        "Actions": "Akcje"
+      }
     }
   },
   "templates": {
@@ -1079,7 +1111,12 @@
       "replace_failed": "Nie udało się zastąpić kolumny statusu",
       "repair_status_columns": "Napraw kolumny statusu",
       "unresolved_apply_guard": "Kolumny statusu wymagają naprawy ({{count}})",
-      "pending_row_hint": "Wypełnij pustą kolumnę statusu, zanim dodasz kolejną."
+      "pending_row_hint": "Wypełnij pustą kolumnę statusu, zanim dodasz kolejną.",
+      "add_failed": "Nie udało się dodać kolumny statusu",
+      "remove_failed": "Nie udało się usunąć kolumny statusu",
+      "reorder_failed": "Nie udało się zmienić kolejności kolumn statusów",
+      "copy_failed": "Nie udało się skopiować ustawień domyślnych szablonu",
+      "revert_failed": "Nie udało się przywrócić statusów fazy"
     },
     "list": {
       "title": "Szablony projektów",
@@ -1306,7 +1343,8 @@
       "additionalAgentsLabel": "Dodatkowi agenci",
       "additionalAgentsHelp": "Dodatkowi członkowie zespołu do przypisania do tego zadania",
       "assignedWhenApplied": "Ten użytkownik zostanie przypisany po zastosowaniu szablonu",
-      "dependenciesLabel": "Zależności"
+      "dependenciesLabel": "Zależności",
+      "newDependency": "Nowa"
     },
     "wizard": {
       "next": "Dalej",
@@ -1403,7 +1441,11 @@
         "estimatedHours": "Szac. Godziny",
         "taskDetailsByPhase": "Szczegóły zadania według etapów",
         "readyToCreate": "Gotowy do tworzenia",
-        "readyDescription": "Po utworzeniu tego szablonu będziesz mógł go użyć, aby szybko rozpoczynać nowe projekty o tej strukturze. Kliknij „{{action}}\", aby zakończyć."
+        "readyDescription": "Po utworzeniu tego szablonu będziesz mógł go użyć, aby szybko rozpoczynać nowe projekty o tej strukturze. Kliknij „{{action}}\", aby zakończyć.",
+        "itemCount_one": "{{count}} element",
+        "itemCount_other": "{{count}} elementów",
+        "itemCount_many": "{{count}} elementów",
+        "itemCount_few": "{{count}} elementy"
       },
       "clientPortal": {
         "title": "Widoczność portalu klienta",
@@ -1472,7 +1514,8 @@
     "onHold": "Wstrzymany",
     "cancelled": "Anulowany",
     "active": "Aktywny",
-    "inactive": "Nieaktywny"
+    "inactive": "Nieaktywny",
+    "planning": "Planowanie"
   },
   "messages": {
     "noProjects": "Brak projektów",
@@ -1548,7 +1591,13 @@
     "loading": "Ładowanie...",
     "empty": "Brak komentarzy. Bądź pierwszym, który skomentuje!",
     "loadError": "Nie udało się wczytać komentarzy.",
-    "retry": "Spróbuj ponownie"
+    "retry": "Spróbuj ponownie",
+    "audiences": {
+      "requester": "Zgłaszający i IT",
+      "shared_it": "Udostępnione zespołom IT",
+      "organization_private": "Tylko nasza organizacja"
+    },
+    "deletedPlaceholder": "[usunięto]"
   },
   "clientPortal": {
     "clientsWillSee": "Klienci zobaczą:",
@@ -1616,7 +1665,8 @@
     "nameRequired": "Nazwa statusu jest wymagana",
     "duplicateName": "Status o tej nazwie już istnieje",
     "createdSuccess": "Status \"{{name}}\" utworzono pomyślnie",
-    "createFailed": "Nie udało się utworzyć statusu"
+    "createFailed": "Nie udało się utworzyć statusu",
+    "clickToChangeColor": "Kliknij, aby zmienić kolor"
   },
   "dependencies": {
     "dependsOn": "Zależy od",
@@ -2071,7 +2121,10 @@
     "notConfigured": "Inteligentne wyszukiwanie nie jest skonfigurowane na tym serwerze",
     "failedCount": "Nie udało się ocenić {{count}} projektów",
     "unscored": "Nieocenione",
-    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI"
+    "addOnRequired": "Inteligentne wyszukiwanie wymaga dodatku Asystent AI",
+    "failed": "Inteligentne wyszukiwanie nie powiodło się",
+    "endedEarly": "Wyszukiwanie zakończyło się, zanim wszystko zostało ocenione",
+    "interrupted": "Połączenie zostało zamknięte przed zakończeniem wyszukiwania"
   },
   "dependencyGuard": {
     "blockedTitle": "To zadanie jest zablokowane",
@@ -2279,5 +2332,11 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  }
+  },
+  "allOpenProjects": "Wszystkie otwarte projekty",
+  "allClosedProjects": "Wszystkie zamknięte projekty",
+  "taskList": {
+    "clickToEdit": "Kliknij, aby edytować"
+  },
+  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"
 }

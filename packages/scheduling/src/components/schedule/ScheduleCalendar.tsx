@@ -264,16 +264,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       work_week: 'Work week',
     };
 
-    const keyMap: Partial<Record<View, string>> = {
-      month: 'month',
-      week: 'week',
-      day: 'day',
-    };
-
-    const key = keyMap[calendarView];
-    return key
-      ? t(`calendar.toolbar.views.${key}`, { defaultValue: fallbackMap[calendarView] })
-      : fallbackMap[calendarView];
+    return t(`calendar.toolbar.views.${calendarView}`, { defaultValue: fallbackMap[calendarView] });
   }, [t]);
 
   const getWorkItemLabel = useScheduleWorkItemLabel();
@@ -611,7 +602,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
         dependencies: [],
         alternatives: []
       };
-      setError(fallback.error ?? fallback.message ?? 'An error occurred while deleting the schedule entry');
+      setError(fallback.error ?? fallback.message ?? t('calendar.errors.deleteUnexpected', { defaultValue: 'An error occurred while deleting the schedule entry' }));
       return fallback;
     }
   };
