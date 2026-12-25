@@ -2058,15 +2058,15 @@
           },
           "sample-ticket-time-detail": {
             "label": "Tydbesonderhede per ondersteuningskaartjie",
-            "description": "Gefaktureerde tyd gekoppel aan ondersteuningskaartjies, met groepering per ondersteuningskaartjie, ’n ondersteuningskaartjie met verskillende tariewe en tyd vir projektake."
+            "description": "Gefaktureerde tyd wat per ondersteuningskaartjie gegroepeer is, insluitend ’n ondersteuningskaartjie met verskillende tariewe, asook tyd vir projektake."
           },
           "sample-high-line-count": {
             "label": "Baie reëlitems",
-            "description": "Groot faktuur om die weergawe van digte tabelle en totale te valideer."
+            "description": "Groot faktuur om te kontroleer hoe digte tabelle en totale vertoon word."
           },
           "sample-managed-services-bundles": {
-            "label": "Bundels vir bestuurde dienste",
-            "description": "Vaste bundels met komponentrye: aantal gebruikersplekke, +/- verandering teenoor die vorige tydperk en ’n gemengde bundel met gebruikersplekke en toegewysde hoeveelhede."
+            "label": "Bondels vir bestuurde dienste",
+            "description": "Vaste bondels met komponentrye: aantal gebruikersplekke, verandering (+/-) teenoor die vorige tydperk en ’n gemengde bondel met pryse per gebruikersplek en ’n verdeelde bondelprys."
           },
           "sample-simple-quote": {
             "label": "Eenvoudige kwotasie",
@@ -2078,7 +2078,7 @@
           },
           "sample-large-quote": {
             "label": "Groot onderneming",
-            "description": "Kwotasie met baie reëlitems vir implementering in ’n onderneming."
+            "description": "Kwotasie met baie reëlitems vir implementering in ’n groot onderneming."
           }
         }
       },
