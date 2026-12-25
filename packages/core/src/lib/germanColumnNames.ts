@@ -71,7 +71,7 @@ export type GermanColumnMeaning = keyof typeof NAMES;
 const MEANINGS = Object.keys(NAMES) as GermanColumnMeaning[];
 
 /** Ignores case, spaces and signs, and reads `ß` and umlauts like their spelling in ASCII. */
-function normalizeName(name: string): string {
+export function normalizeGermanName(name: string): string {
   return name.normalize('NFC').toLowerCase()
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .replace(/[^\p{L}\p{N}]/gu, '');
@@ -79,10 +79,10 @@ function normalizeName(name: string): string {
 
 const RANKS: ReadonlyMap<GermanColumnMeaning, ReadonlyMap<string, number>> = new Map(MEANINGS.map((meaning) => {
   const names: readonly string[] = NAMES[meaning];
-  return [meaning, new Map(names.map((name, rank) => [normalizeName(name), rank]))];
+  return [meaning, new Map(names.map((name, rank) => [normalizeGermanName(name), rank]))];
 }));
 
-const PERSON_NAME = normalizeName('Name');
+const PERSON_NAME = normalizeGermanName('Name');
 
 /**
  * Says for every column which field it holds: `known` first, then its German name. `null` when neither says so.
@@ -98,7 +98,7 @@ export function mapGermanColumns<Field extends string>(
   fields: Partial<Record<GermanColumnMeaning, Field | null>>,
   known: (header: string) => Field | null | undefined,
 ): Array<Field | null> {
-  const names = headers.map(normalizeName);
+  const names = headers.map(normalizeGermanName);
   const has = (meaning: GermanColumnMeaning) => names.some((name) => RANKS.get(meaning)!.has(name));
   const nameIsLastName = 'last_name' in fields && has('first_name') && !has('last_name');
 
@@ -123,6 +123,6 @@ export function mapGermanColumns<Field extends string>(
 
 /** True for a listed German name, so that a loose English rule does not see "name" in "Firmenname". */
 export function isGermanColumnName(header: string): boolean {
-  const name = normalizeName(header);
+  const name = normalizeGermanName(header);
   return MEANINGS.some((meaning) => RANKS.get(meaning)!.has(name));
 }

@@ -135,11 +135,11 @@ describe('ClientsImportDialog with a background import', () => {
   });
 
   it('recognizes the column names of a German file', async () => {
-    await importCsv(windows1252('Firma;E-Mail;Straße;PLZ;Ort;Bemerkungen;Umsatz\nMüller GmbH;info@mueller.example;Hauptstr. 1;50667;Köln;VIP;viel\n'));
+    await importCsv(windows1252('Firma;E-Mail;Straße;PLZ;Ort;Land;Bemerkungen;Umsatz\nMüller GmbH;info@mueller.example;Hauptstr. 1;50667;Köln;Deutschland;VIP;viel\n'));
     const [header, row] = await uploaded();
     const values = Object.fromEntries(header.split(',').map((name, index) => [JSON.parse(name), JSON.parse(row.split(',')[index])]));
     expect(values).toMatchObject({
-      client_name: 'Müller GmbH', email: 'info@mueller.example', address_line1: 'Hauptstr. 1', postal_code: '50667', city: 'Köln', notes: 'VIP',
+      client_name: 'Müller GmbH', email: 'info@mueller.example', address_line1: 'Hauptstr. 1', postal_code: '50667', city: 'Köln', country: 'Deutschland', notes: 'VIP',
     });
     expect(row).not.toContain('viel');
   });
