@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { maskCoManagedSnapshot, CO_MANAGED_TASK_NAME_ALIASES, CO_MANAGED_PROJECT_NAME_ALIASES, CO_MANAGED_TASK_RESOURCE_ALIASES, isCoManagedTaskResourceHidden,
-  CO_MANAGED_ORGANIZATION_NAME_ALIASES, CO_MANAGED_ORGANIZATION_NAME_FIELD_NAMES, CO_MANAGED_ASSIGNEE_NAME_ALIASES,
+  CO_MANAGED_ORGANIZATION_NAME_ALIASES, CO_MANAGED_ASSIGNEE_NAME_ALIASES,
   CO_MANAGED_PROJECT_FIELD_SOURCE, CO_MANAGED_PHASE_FIELD_SOURCE, CO_MANAGED_TASK_FIELD_SOURCE } from '../sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from '../sharedWorkRedaction';
 import { projectCoManagedNotificationSnapshot } from '../sharedWorkProjection';
@@ -110,8 +110,11 @@ describe('organization-name aliases', () => {
     expect(isCoManagedReadFieldHidden([spelling], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(true);
     expect(isCoManagedReadFieldHidden([`fields.${spelling}`], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(true);
   });
-  it('is the canonical field-name list, so the cached mask and the live read share one set', () => {
-    expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toBe(CO_MANAGED_ORGANIZATION_NAME_FIELD_NAMES);
+  it('keeps the supported organization name aliases in one canonical list', () => {
+    expect(CO_MANAGED_ORGANIZATION_NAME_ALIASES).toEqual([
+      'client_name', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'tenants',
+      'organizations.organization_name', 'project_tasks.organization_name', 'co_managed_project_task_references.organization_name',
+    ]);
   });
   it('is not hidden by unrelated redactions', () => {
     expect(isCoManagedReadFieldHidden(['task_name', 'project_name', 'assignee_name'], CO_MANAGED_ORGANIZATION_NAME_ALIASES)).toBe(false);

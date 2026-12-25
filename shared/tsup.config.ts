@@ -125,6 +125,8 @@ export default defineConfig({
     'models/ticketModel': 'models/ticketModel.ts',
     'models/userModel': 'models/userModel.ts',
     'utils/recurrenceUtils': 'utils/recurrenceUtils.ts',
+    'utils/scheduleReadCursor': 'utils/scheduleReadCursor.ts',
+    'utils/scheduleHolidayRead': 'utils/scheduleHolidayRead.ts',
     'extensions/domain': 'extensions/domain.ts',
     'extensions/installs': 'extensions/installs.ts',
     'extensions/types': 'extensions/types.ts',
@@ -221,6 +223,9 @@ export default defineConfig({
   ],
   noExternal: [
     /^@shared\//,
+    // The bounded recurrence iterator uses rrule's ESM internals, whose
+    // extensionless imports need bundling before native Node can load them.
+    /^rrule(?:\/|$)/,
     // Pure and sandbox-safe; bundled so the worker image needs no extra package dist.
     /^@alga-psa\/predicates/,
     ...SOURCE_ONLY_ALGA_IMPORTS,
