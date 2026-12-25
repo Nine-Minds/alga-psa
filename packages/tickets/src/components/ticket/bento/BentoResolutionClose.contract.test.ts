@@ -53,21 +53,24 @@ describe('resolution comment close contract', () => {
     expect(details).toContain('await closeTicketForResolution(closeStatusId, options)');
     expect(details).toContain('await handleBatchSaveChanges({ status_id: closeStatusId }, options)');
     expect(details).toContain("await handleSelectChange('status_id', closeStatusId)");
-    const controller = read('../composer/useTicketCommentComposer.ts');
-    expect(tile).toContain('const success = await onAddNewComment(...composerState.buildSubmitArgs())');
-    expect(controller).toContain('const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;');
-    expect(controller).toContain('const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;');
+    expect(tile).toContain('const success = await onAddNewComment(');
+    // A closed pick always shows the suppression control, so its value is what
+    // the send forwards (an unticked box forwards {false,false}, which the
+    // close path reads the same way it read `undefined`).
+    expect(tile).toContain('const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;');
+    expect(tile).toContain('const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;');
   });
 
   it('T054: entry resolution composer exposes and forwards the same suppression control', () => {
     const conversation = read('../TicketConversation.tsx');
-    const controller = read('../composer/useTicketCommentComposer.ts');
 
     expect(conversation).toContain('TicketNotificationSuppressionControl');
+    // The control is no longer resolution-only (an internal note paired with a
+    // status shows it too), so its ids follow the picker it governs.
     expect(conversation).toContain('idPrefix={`${compId}-status-after-posting-suppression`}');
-    expect(conversation).toContain('await onAddNewComment(...composer.buildSubmitArgs())');
-    expect(controller).toContain('suppressionOptions');
-    expect(controller).toContain('setNotificationSuppression(defaultNotificationSuppression())');
+    expect(conversation).toContain('const suppressionOptions =');
+    expect(conversation).toContain('suppressionOptions');
+    expect(conversation).toContain('setNotificationSuppression(defaultNotificationSuppression())');
   });
 
   it('bento composer keeps visibility and resolution independent, like the legacy composer', () => {
@@ -75,12 +78,11 @@ describe('resolution comment close contract', () => {
 
     // Two-way visibility segment only: resolution rides along as its own toggle
     // so an internal note can also be the resolution.
-    const controller = read('../composer/useTicketCommentComposer.ts');
-    expect(tile).toContain("const composerVisibility: 'client' | 'internal'");
-    expect(controller).toContain('const isInternal = snapshot.isInternal ?? initialVisibility;');
+    expect(tile).toContain("useState<'client' | 'internal'>");
     expect(tile).not.toContain("'resolution'");
     expect(tile).toContain('id={`${id}-composer-resolution-toggle`}');
-    expect(controller).toContain('isInternal,\n      isResolution,');
+    expect(tile).toContain("composerVisibility === 'internal',");
+    expect(tile).toContain('const isResolution = isResolutionToggle;');
     expect(tile).toContain('setIsResolutionToggle(false)');
   });
 
@@ -89,10 +91,9 @@ describe('resolution comment close contract', () => {
     const tile = read('./BentoTimelineTile.tsx');
 
     expect(conversation).toContain('value: NO_STATUS_CHANGE');
+    expect(conversation).toContain(': null;');
     expect(tile).toContain('value: NO_STATUS_CHANGE');
-    const controller = read('../composer/useTicketCommentComposer.ts');
-    expect(controller).toContain('const selectedStatusId = showStatusAfterPostingSuppression ? statusAfterPostingSelection : null;');
-    expect(controller).toContain('isResolution,\n      selectedStatusId,');
+    expect(tile).toContain(': null;');
   });
 
   it('T037: suppression controls default back to unchecked on each operation surface', () => {
@@ -115,16 +116,13 @@ describe('resolution comment close contract', () => {
     expect(defaults).toContain('suppressContactNotifications: false');
     expect(defaults).toContain('suppressInternalNotifications: false');
 
-    // The classic and Bento composers take theirs from the shared composer controller.
-    const controller = read('../composer/useTicketCommentComposer.ts');
-    expect(controller).toContain('const defaultNotificationSuppression = useDefaultNotificationSuppression();');
-    expect(controller).toContain('defaultNotificationSuppression()');
-    for (const source of sources.filter((candidate) => !candidate.includes('useTicketCommentComposer'))) {
+    for (const source of sources) {
       expect(source).toContain('const defaultNotificationSuppression = useDefaultNotificationSuppression();');
       expect(source).toContain('defaultNotificationSuppression()');
     }
 
-    expect(controller).toContain('setNotificationSuppression(defaultNotificationSuppression())');
+    expect(read('../TicketConversation.tsx')).toContain('setNotificationSuppression(defaultNotificationSuppression())');
+    expect(read('./BentoTimelineTile.tsx')).toContain('setNotificationSuppression(defaultNotificationSuppression())');
     expect(read('./BentoHero.tsx')).toContain('setNotificationSuppression(defaultNotificationSuppression())');
     expect(read('../../TicketingDashboard.tsx')).toContain('setBulkMoveNotificationSuppression(defaultNotificationSuppression())');
   });

@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from 'react-hot-toast';
+import { useDefaultNotificationSuppression } from '../../lib/notificationSuppressionDefaults';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import React, { useState, useMemo, useEffect, useCallback, useRef, useImperativeHandle, Suspense, type Ref } from 'react';
 import dynamic from 'next/dynamic';
@@ -223,6 +224,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const showTimeLog = canLogTimeWithComment && !hideInternalTab && !readOnly && dataSource.capabilities.commentTimeEntry;
   const timeLog = useCommentTimeLog(showTimeLog);
   const resetTimeLog = timeLog.reset;
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const useAudienceComposer = configuredAudiences != null && !hideInternalTab;
   const showEmailRecipients = allowEmailRecipients && !hideInternalTab;
   const resolutionOnOpen = !hideInternalTab && activeTab === RESOLUTION_TAB_ID;
@@ -235,7 +237,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     [hideInternalTab, activeTab, defaultReplyInternal],
   );
   const composer = useTicketCommentComposer({
-    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly,
+    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly, defaultNotificationSuppression,
     audienceSelectable: useAudienceComposer,
     allowEmailRecipients: showEmailRecipients,
     portalSubmit: hideInternalTab,
@@ -251,11 +253,12 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     isResolution: isResolutionToggle,
     isSchedule: isScheduleToggle,
     scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid: scheduleIsValid,
-    statusAfterPostingSelection, showStatusAfterPostingSuppression, handleStatusAfterPostingChange,
+    statusAfterPostingSelection, handleStatusAfterPostingChange,
     applyResolutionToggle, handleScheduleToggleChange, defaultAudience,
     notificationSuppression, setNotificationSuppression,
     emailRecipients,
   } = composer;
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   // One-off Cc/Bcc for the comment being composed. Separate drafts for the main
   // composer and the reply composer so one never leaks into the other.
   const replyEmailRecipients = useCommentEmailRecipientsDraft();
@@ -293,8 +296,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   }, []);
 
   const { snapshot: draftSnapshot, stagedFiles } = composer.draft;
-  const composeHasContent = draftSnapshot.hasContent || stagedFiles.length > 0;
-  useRegisterComposerDirty(showEditor || stagedFiles.length > 0, composeHasContent, `${compId}-compose`);
+  const { hasContent: composeHasContent } = draftSnapshot;
+  const restoreComposerContent = Boolean(draftSnapshot.prefill || draftSnapshot.restoreOnMount || draftSnapshot.pendingResolution);
+  useRegisterComposerDirty(showEditor, composeHasContent, `${compId}-compose`);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
   const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
     composer: composer, readOnly, hasContent: composeHasContent, resolutionOnOpen, editorRef: composeEditorRef,
@@ -316,10 +320,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     dataSource.screen.onComposerCancel?.();
   });
 
-  const localUploadSession = useTicketRichTextUploadSession({
+  const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'TicketConversation',
-    ticketId: commentDraft?.uploads ? undefined : ticket.ticket_id,
+    ticketId: ticket.ticket_id,
+    ownerSession: commentDraft?.uploads,
     userId: currentUser?.id,
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
@@ -330,7 +335,6 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
     deleteDocumentFn: deleteDocument,
   });
-  const composeUploadSession = commentDraft?.uploads ?? localUploadSession;
 
   const existingCommentUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
@@ -372,9 +376,13 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     await composer.runDraftOperation('submitting', async (complete) => {
       setIsSubmittingComment(true);
       try {
-        const success = await onAddNewComment(...composer.buildSubmitArgs());
+        const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
+        const success = await onAddNewComment(...composer.buildSubmitArgs(
+          isInternalToggle, isResolutionToggle, suppressionOptions,
+        ));
         if (success) complete(() => {
           composer.resetAfterSubmit();
+          setNotificationSuppression(defaultNotificationSuppression());
           resetTimeLog();
           if (!hideInternalTab) setIsInternalToggle(audienceIsInternal(defaultAudience));
           composeUploadSession.resetDraftTracking();
@@ -934,9 +942,9 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             {...withDataAutomationId({ id: `${compId}-editor` })}
             key={`${editorKey}-${draftSnapshot.generation}`}
             roomName={`ticket-${ticket.ticket_id}`}
-            initialContent={(draftSnapshot.prefill || draftSnapshot.restoreOnMount || stagedFiles.length > 0)
+            initialContent={(restoreComposerContent || stagedFiles.length > 0)
               ? draftSnapshot.blocks ?? DEFAULT_BLOCK : DEFAULT_BLOCK}
-            preserveInitialBlocks={draftSnapshot.prefill !== null || draftSnapshot.restoreOnMount}
+            preserveInitialBlocks={restoreComposerContent}
             preserveNestedContent={composer.preservePrefilledDescendants}
             editorRef={composeEditorRef}
             onContentChange={onEditorContentChange}

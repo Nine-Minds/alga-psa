@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from 'react-hot-toast';
+import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 import { useComposerAudiences, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
 import React, { use, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import dynamic from 'next/dynamic';
@@ -509,6 +510,7 @@ export function BentoTimelineTile({
   const showTimeLog = canLogTimeWithComment && !readOnly && dataSource.capabilities.commentTimeEntry;
   const timeLog = useCommentTimeLog(showTimeLog);
   const resetTimeLog = timeLog.reset;
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const seedComposerVisibility = useCallback(
     (wasOpen: boolean) => (!wasOpen && defaultReplyInternal ? 'internal' as const : null),
     [defaultReplyInternal],
@@ -516,15 +518,17 @@ export function BentoTimelineTile({
   const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
   const bottomOccupied = Boolean(replyingToCommentId);
   const surfaceVisible = useContext(BentoBoardMainVisibleContext);
+  // Keep the mounted composer on its initial visibility while preferences load.
+  const [initialComposerVisibility] = useState<'client' | 'internal'>(() => defaultReplyInternal ? 'internal' : 'client');
   const composerState = useTicketCommentComposer({
-    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly, bottomOccupied, surfaceVisible,
+    configuredAudiences, preferredAudience, statusAfterPostingOptions, timeLog, readOnly, defaultNotificationSuppression, bottomOccupied, surfaceVisible,
     audienceSelectable: configuredAudiences != null,
     allowEmailRecipients,
     seedVisibility: seedComposerVisibility,
     draft: commentDraft,
     editorKey,
     stagedAttachments: dataSource.screen.stagedCommentAttachments,
-    initialInternal: defaultReplyInternal,
+    initialInternal: initialComposerVisibility === 'internal',
   });
   const {
     isOpen: showComposer, setIsOpen: setShowComposer, open: openComposer,
@@ -533,11 +537,12 @@ export function BentoTimelineTile({
     isResolution: isResolutionToggle, setIsResolution: setIsResolutionToggle,
     isSchedule: isScheduleToggle, setIsSchedule: setIsScheduleToggle,
     scheduledPublishAt, setScheduledPublishAt, scheduledInstant,
-    statusAfterPostingSelection, showStatusAfterPostingSuppression, handleStatusAfterPostingChange,
+    statusAfterPostingSelection, handleStatusAfterPostingChange,
     applyResolutionToggle, handleScheduleToggleChange,
     notificationSuppression, setNotificationSuppression,
     emailRecipients,
   } = composerState;
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   const composerVisibility: 'client' | 'internal' = composerState.isInternal ? 'internal' : 'client';
   const setComposerVisibility = (next: 'client' | 'internal') => setComposerInternal(next === 'internal');
   const isClientComposer = composerVisibility === 'client';
@@ -549,8 +554,9 @@ export function BentoTimelineTile({
   // Composer is collapsed until asked for. Both slots are sticky, so a
   // half-typed draft follows the reader down a long timeline either way.
   const { snapshot: draftSnapshot, stagedFiles } = composerState.draft;
-  const composeHasContent = draftSnapshot.hasContent || stagedFiles.length > 0;
-  useRegisterComposerDirty(showComposer || stagedFiles.length > 0, composeHasContent, `${id}-compose`);
+  const { hasContent: composeHasContent } = draftSnapshot;
+  const restoreComposerContent = Boolean(draftSnapshot.prefill || draftSnapshot.restoreOnMount || draftSnapshot.pendingResolution);
+  useRegisterComposerDirty(showComposer, composeHasContent, `${id}-compose`);
   const composeEditorRef = useRef<BlockNoteEditor<any, any, any> | null>(null);
   const { handle: composerPrefill, onEditorContentChange, canSubmit } = useComposerPrefill({
     composer: composerState, readOnly, hasContent: composeHasContent, editorRef: composeEditorRef,
@@ -575,10 +581,11 @@ export function BentoTimelineTile({
   }, []);
 
   const { deleteDocument } = useDocumentsCrossFeature();
-  const localUploadSession = useTicketRichTextUploadSession({
+  const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile-compose',
-    ticketId: commentDraft?.uploads ? undefined : ticketId,
+    ticketId: ticketId,
+    ownerSession: commentDraft?.uploads,
     userId: currentUser?.id,
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
@@ -600,7 +607,6 @@ export function BentoTimelineTile({
     resolveDocumentViewUrl: resolveTicketAttachmentViewUrl,
     deleteDocumentFn: deleteDocument,
   });
-  const composeUploadSession = commentDraft?.uploads ?? localUploadSession;
   const editUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile',
@@ -828,9 +834,14 @@ export function BentoTimelineTile({
     if (composeUploadSession.isUploading || isSubmitting || timeLog.blocksSubmit || !canSubmit(committedCommentContent)) return;
     return composerState.runDraftOperation('submitting', async (complete) => {
       try {
-        const success = await onAddNewComment(...composerState.buildSubmitArgs());
+        const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
+        const isResolution = isResolutionToggle;
+        const success = await onAddNewComment(...composerState.buildSubmitArgs(
+          composerVisibility === 'internal', isResolution, suppressionOptions,
+        ));
         if (success) complete(() => {
           composerState.resetAfterSubmit();
+          setNotificationSuppression(defaultNotificationSuppression());
           resetTimeLog();
           setShowComposer(false);
           composeUploadSession.resetDraftTracking();
@@ -961,9 +972,9 @@ export function BentoTimelineTile({
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
         key={`${editorKey}-${draftSnapshot.generation}`}
         roomName={`ticket-${ticketId}`}
-        initialContent={(draftSnapshot.prefill || draftSnapshot.restoreOnMount || stagedFiles.length > 0)
+        initialContent={(restoreComposerContent || stagedFiles.length > 0)
           ? draftSnapshot.blocks ?? DEFAULT_BLOCK : DEFAULT_BLOCK}
-        preserveInitialBlocks={draftSnapshot.prefill !== null || draftSnapshot.restoreOnMount}
+        preserveInitialBlocks={restoreComposerContent}
         preserveNestedContent={composerState.preservePrefilledDescendants}
         editorRef={composeEditorRef}
         onContentChange={onEditorContentChange}

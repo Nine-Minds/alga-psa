@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { PartialBlock } from '@blocknote/core';
 import { useComposerDirtyGuard } from '@alga-psa/ui/editor/useComposerDirtyGuard';
 import { useTicketCommentComposer, useComposerPrefill, type PrefillEditor } from './useTicketCommentComposer';
+import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 import type { ComposerAudience } from '../CommentAudienceControl';
 
 const text = (value: string): PartialBlock[] => [{ type: 'paragraph', content: [{ type: 'text', text: value, styles: {} }] } as PartialBlock];
@@ -18,6 +19,7 @@ function setup(opts: {
       configuredAudiences: opts.configuredAudiences ?? null,
       audienceSelectable: opts.audienceSelectable ?? false,
       allowEmailRecipients: false,
+      defaultNotificationSuppression: useDefaultNotificationSuppression(),
       portalSubmit: opts.portalSubmit,
     });
     const guard = useComposerDirtyGuard(composer.isOpen, 'test-compose');
@@ -175,7 +177,7 @@ describe('composer prefill handle', () => {
       })).toEqual({ ok: true });
     });
     expect(onContentChange).toHaveBeenCalledExactlyOnceWith(text('Public portal draft'));
-    expect(result.current.composer.buildSubmitArgs()).toEqual([false, false]);
+    expect(result.current.composer.buildSubmitArgs(false, false, undefined)).toEqual([false, false]);
   });
 
   it('refuses an unavailable resolution destination when the picker has no valid choices', () => {
@@ -196,6 +198,7 @@ describe('composer prefill handle', () => {
     const { result, rerender } = renderHook(({ audiences }: { audiences: ComposerAudience[] | null }) => {
       const composer = useTicketCommentComposer({
         configuredAudiences: audiences, audienceSelectable: audiences != null, allowEmailRecipients: false,
+        defaultNotificationSuppression: useDefaultNotificationSuppression(),
       });
       return useComposerPrefill({ composer, readOnly: false, hasContent: false, editorRef, onContentChange: vi.fn() });
     }, { initialProps: { audiences: ['organization_private', 'requester'] } });
@@ -233,7 +236,11 @@ describe('composer prefill handle', () => {
       byHand.result.current.composer.setIsResolution(true);
       byHand.result.current.composer.handleAudienceChange('requester');
     });
-    expect(viaPrefill.result.current.composer.buildSubmitArgs()).toEqual(byHand.result.current.composer.buildSubmitArgs());
+    expect(viaPrefill.result.current.composer.buildSubmitArgs(
+      viaPrefill.result.current.composer.isInternal, viaPrefill.result.current.composer.isResolution, undefined,
+    )).toEqual(byHand.result.current.composer.buildSubmitArgs(
+      byHand.result.current.composer.isInternal, byHand.result.current.composer.isResolution, undefined,
+    ));
   });
 });
 
@@ -242,6 +249,7 @@ it('keeps an open ordinary draft on its original visibility when the host prefer
     configuredAudiences: null,
     audienceSelectable: false,
     allowEmailRecipients: false,
+    defaultNotificationSuppression: useDefaultNotificationSuppression(),
     initialInternal,
   }), { initialProps: { initialInternal: false } });
 
@@ -257,6 +265,7 @@ it('blocks a retained ordinary draft until the replacement editor displays conte
       configuredAudiences: null,
       audienceSelectable: false,
       allowEmailRecipients: false,
+      defaultNotificationSuppression: useDefaultNotificationSuppression(),
     });
     return {
       draft: composer.draft,

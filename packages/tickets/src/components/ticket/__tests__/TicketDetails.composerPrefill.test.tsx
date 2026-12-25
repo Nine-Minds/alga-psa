@@ -6,7 +6,7 @@ import type { CannedResponseMergeContext, IComment } from '@alga-psa/types';
 import { hasAuthoredEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { emptyMergeContext } from '../../../lib/cannedResponses/mergeFields';
 import type { ComposerAudience } from '../CommentAudienceControl';
-import { cannedEnabled, createStagingFixture, composerHandleRef, getEditor, inlineText, loadMergeContext, paragraph, reportDraft, setup, ticket } from './ticketDetailsComposerFixture';
+import { cannedEnabled, createStagingFixture, composerHandleRef, getEditor, inlineText, loadMergeContext, installRangeGeometry, observeGridWidth, paragraph, pasteText, reportDraft, setup, ticket } from './ticketDetailsComposerFixture';
 
 describe.each(['Add Comment', 'Ctrl+Enter'])('TicketDetails Classic prefill via %s', (path) => {
   it.each([
@@ -442,26 +442,6 @@ async function openReply(composer: ReturnType<typeof setup>, content: string) {
   pasteText(replyEditor, content);
   expect(replyEditor).toHaveTextContent(content);
   return replyEditor;
-}
-
-function pasteText(editor: HTMLElement, content: string) {
-  vi.stubGlobal('ClipboardEvent', Event);
-  fireEvent.paste(editor, {
-    clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? content : '' },
-  });
-}
-
-function installRangeGeometry() {
-  // BlockNote measures the selection when focus moves between editors. JSDOM has no range geometry.
-  if (typeof Range.prototype.getClientRects === 'function') return;
-  Object.defineProperties(Range.prototype, {
-    getClientRects: { configurable: true, value: () => [] },
-    getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
-  });
-  onTestFinished(() => {
-    Reflect.deleteProperty(Range.prototype, 'getClientRects');
-    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
-  });
 }
 
 describe.each(['entry', 'grid'] as const)('TicketDetails %s top composer Reply ownership', (layout) => {
@@ -1586,32 +1566,6 @@ describe.each(['entry', 'grid'] as const)('ordinary comment sent from %s before 
     expect(composer.dismissIsGuarded()).toBe(false);
   });
 });
-
-function observeGridWidth() {
-  let notify: (() => void) | undefined;
-  vi.stubGlobal('ResizeObserver', class {
-    constructor(private readonly update: () => void) {}
-    observe(target: Element) {
-      if (target.hasAttribute('data-tier')) notify = this.update;
-    }
-    unobserve() {}
-    disconnect() {
-      if (notify === this.update) notify = undefined;
-    }
-  });
-
-  return async (width: number, tier: 'narrow' | 'medium' | 'wide') => {
-    const board = document.querySelector('[data-tier]')!;
-    expect(notify).toBeDefined();
-    const bounds = vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, 600));
-    try {
-      await act(async () => { notify!(); });
-      expect(board).toHaveAttribute('data-tier', tier);
-    } finally {
-      bounds.mockRestore();
-    }
-  };
-}
 
 describe('Grid composer across responsive tiers', () => {
   beforeEach(installRangeGeometry);

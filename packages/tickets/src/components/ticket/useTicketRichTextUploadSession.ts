@@ -8,11 +8,18 @@ import { toast } from 'react-hot-toast';
 
 export type TicketRichTextDraftClipboardImage = RichTextDraftClipboardImage;
 
+type RichTextUploadSession = ReturnType<typeof useRichTextUploadSession>;
+type TicketRichTextUploadSession = Omit<RichTextUploadSession, 'uploadFile'> & {
+  uploadFile: RichTextUploadSession['uploadFile'] | undefined;
+};
+
 interface UseTicketRichTextUploadSessionOptions {
   componentLabel: string;
   commentAttachments?: boolean;
   ticketId?: string | null;
   sessionKey?: number;
+  /** Composer surfaces can use the session owned by the ticket across remounts. */
+  ownerSession?: TicketRichTextUploadSession;
   userId?: string | null;
   trackDraftUploads: boolean;
   onDocumentsChanged?: () => Promise<void> | void;
@@ -26,10 +33,10 @@ interface UseTicketRichTextUploadSessionOptions {
   toastApi?: Pick<typeof toast, 'error' | 'success'>;
 }
 
-export function useTicketRichTextUploadSession(options: UseTicketRichTextUploadSessionOptions) {
+export function useTicketRichTextUploadSession(options: UseTicketRichTextUploadSessionOptions): TicketRichTextUploadSession {
   const source = useTicketDataSource();
   const { t } = useTranslation('features/tickets');
-  const scope = options.ticketId ? { entityType: 'ticket' as const, entityId: options.ticketId } : null;
+  const scope = !options.ownerSession && options.ticketId ? { entityType: 'ticket' as const, entityId: options.ticketId } : null;
   const uploadDocumentAction = async (formData: FormData, params: { userId: string; ticketId?: string; projectTaskId?: string }) => {
     if (!params.ticketId) throw new Error('Ticket upload requires a ticket scope.');
     if (options.uploadDocumentAction) return options.uploadDocumentAction(formData, { userId: params.userId, ticketId: params.ticketId });
@@ -73,6 +80,7 @@ export function useTicketRichTextUploadSession(options: UseTicketRichTextUploadS
     return session.uploadFile(file);
   } : undefined, [options.ticketId, session.uploadFile]);
   const { runDiscard } = options;
+  if (options.ownerSession) return options.ownerSession;
   if (!runDiscard) return { ...session, uploadFile };
   return {
     ...session,

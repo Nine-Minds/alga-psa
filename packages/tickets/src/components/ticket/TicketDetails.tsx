@@ -41,7 +41,7 @@ import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
 import { useTicketRichTextUploadSession } from './useTicketRichTextUploadSession';
-import { DEFAULT_BLOCK, useTicketCommentDraft } from './composer/useTicketCommentComposer';
+import { DEFAULT_BLOCK, useTicketCommentDraft, type PendingResolutionClose, type PendingComposerResolution } from './composer/useTicketCommentComposer';
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
 import { TicketActivityTimeline } from "./TicketActivityTimeline";
 import { useInboundEmailViewPreference } from "../../hooks/useInboundEmailViewPreference";
@@ -143,19 +143,6 @@ import {
 interface PendingCommentDelete {
     commentId: string;
     imageDocuments: CommentImageDocumentReference[];
-}
-
-/** A resolution typed for a close that has not been written yet (the two are saved together). */
-interface PendingResolutionClose {
-    content: string;
-    suppression: TicketNotificationSuppressionValue;
-    isInternal: boolean;
-    emailRecipients?: CommentEmailRecipientsPayload;
-    audienceId?: NativeComposerAudience | null;
-    /** Typed in the conversation composer, whose draft is cleared once the write lands. */
-    composerContent?: PartialBlock[];
-    /** Time to log with the resolution; an override re-submit still carries it. */
-    timeEntry?: TicketCommentTimeEntryInput;
 }
 
 /**
@@ -565,22 +552,35 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [isDeleteTicketDialogOpen, setIsDeleteTicketDialogOpen] = useState(false);
 
     // Close rules: blocked-close dialog + checklist + auto-close banner state
-    const [closeBlockedDialog, setCloseBlockedDialog] = useState<{
+    interface CloseBlockedDialogState {
         isOpen: boolean;
         statusId: string | null;
         failures: CloseRuleFailure[];
         canOverride: boolean;
         suppression: TicketNotificationSuppressionValue | null;
-        /**
-         * The resolution the operator typed for this close, still unsaved: the resolution and the
-         * close are written in one transaction, so an override re-submits both together rather
-         * than closing a ticket whose resolution was never kept. Absent for every other close
-         * surface, which changes the status alone.
-         */
         resolution?: PendingResolutionClose | null;
-    }>({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+        usesComposerResolution?: boolean;
+    }
+    const [closeBlockedDialog, renderCloseBlockedDialog] = useState<CloseBlockedDialogState>({
+        isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null,
+    });
+    const currentCloseBlockedDialog = useRef(closeBlockedDialog);
+    const setCloseBlockedDialog = (
+        dialog: Omit<CloseBlockedDialogState, 'usesComposerResolution'>,
+        resolution: PendingComposerResolution | null = null,
+    ) => {
+        const nextDialog = { ...dialog, usesComposerResolution: resolution !== null };
+        commentDraft.update({ pendingResolution: resolution });
+        currentCloseBlockedDialog.current = nextDialog;
+        renderCloseBlockedDialog(nextDialog);
+    };
+    const closeOverrideInFlight = useRef(false);
     const [closeOverrideReason, setCloseOverrideReason] = useState('');
     const [isSubmittingCloseOverride, setIsSubmittingCloseOverride] = useState(false);
+    const dismissCloseBlockedDialog = () => {
+        setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+        setCloseOverrideReason('');
+    };
     const [isResolutionCloseDialogOpen, setIsResolutionCloseDialogOpen] = useState(false);
     const [isSubmittingResolutionClose, setIsSubmittingResolutionClose] = useState(false);
     // Flagging an existing comment as the resolution while editing it offers the
@@ -719,27 +719,35 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     );
 
     const submitCloseOverride = async () => {
-        if (!closeBlockedDialog.statusId || !ticket.ticket_id || dataSource.screen.readOnly) return;
-        const pendingResolution = closeBlockedDialog.resolution;
-        if (pendingResolution?.composerContent) {
-            if (pendingResolution.composerContent !== commentDraft.read().writeContent || composerUploads.hasPendingWork()) return;
+        if (closeOverrideInFlight.current || currentCloseBlockedDialog.current !== closeBlockedDialog ||
+            !closeBlockedDialog.canOverride || !closeBlockedDialog.statusId || !ticket.ticket_id || dataSource.screen.readOnly) return;
+        const pendingResolution = commentDraft.read().pendingResolution;
+        if (closeBlockedDialog.usesComposerResolution) {
+            if (!pendingResolution || !ownsComposerResolution(pendingResolution)) return;
             await commentDraft.runDraftOperation('submitting', (complete) => performCloseOverride(complete));
         } else {
             await performCloseOverride();
         }
     };
 
+    const ownsComposerResolution = (resolution: PendingComposerResolution) => {
+        const draft = commentDraft.read();
+        return draft.pendingResolution === resolution && draft.writeContent === resolution.composerContent &&
+            !commentDraft.hasPendingUpload() && !composerUploads.hasPendingWork();
+    };
+
     const performCloseOverride = async (complete?: (cleanup: () => void) => void) => {
-        if (!closeBlockedDialog.statusId || !ticket.ticket_id) return;
-        const pendingResolution = closeBlockedDialog.resolution;
+        const composerResolution = complete ? commentDraft.read().pendingResolution : null;
+        if (!closeBlockedDialog.statusId || !ticket.ticket_id || (complete && !composerResolution)) return;
+        const pendingResolution = composerResolution ?? closeBlockedDialog.resolution;
+        closeOverrideInFlight.current = true;
         setIsSubmittingCloseOverride(true);
         try {
             // Close rules were already overridden, so only the propagation
             // choice remains before we write.
             const propagationDecision = await confirmBundlePropagation(closeBlockedDialog.statusId);
-            if (!propagationDecision.proceed) {
-                return;
-            }
+            if (!propagationDecision.proceed || currentCloseBlockedDialog.current !== closeBlockedDialog) return;
+            if (composerResolution && !ownsComposerResolution(composerResolution)) return;
             setIsSubmittingBundlePropagation(true);
             if (pendingResolution) {
                 // The resolution the operator typed for this close, written with it in one
@@ -765,12 +773,10 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
                 // The composer still holds the text this write just published; clear it so the
                 // same resolution cannot be posted a second time.
-                if (pendingResolution.composerContent) {
-                    complete?.(() => {
-                        composerUploads.resetDraftTracking();
-                        resetCommentComposer(true);
-                    });
-                }
+                complete?.(() => {
+                    composerUploads.resetDraftTracking();
+                    resetCommentComposer(true);
+                });
             } else {
                 const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
                     overrideCloseRules: true,
@@ -788,13 +794,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
             }
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
-            setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-            setCloseOverrideReason('');
+            if (currentCloseBlockedDialog.current === closeBlockedDialog) dismissCloseBlockedDialog();
             toast.success(t('messages.ticketClosed', 'Ticket closed successfully'));
             onSaved?.();
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
         } finally {
+            closeOverrideInFlight.current = false;
             setIsSubmittingCloseOverride(false);
             setIsSubmittingBundlePropagation(false);
         }
@@ -1086,7 +1092,11 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     } = commentDraft;
     const handleComposerSurfaceChange = useCallback(() => {
         const current = readCommentDraft();
-        if (current.prefill || current.restoreOnMount || stagedCommentAttachments.getSnapshot().length > 0 || pendingCommentOperation.current) {
+        // The dialog itself retains an ordinary draft. Once it closes, the
+        // next responsive transition can reset that draft as usual.
+        if (current.pendingResolution) {
+            updateCommentDraft({ generation: current.generation + 1 });
+        } else if (current.prefill || current.restoreOnMount || stagedCommentAttachments.getSnapshot().length > 0 || pendingCommentOperation.current) {
             updateCommentDraft({ generation: current.generation + 1, restoreOnMount: true });
         } else {
             resetCommentDraft();
@@ -2442,17 +2452,15 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                             failures: check.failures,
                             canOverride: check.canOverride,
                             suppression: closeSuppression.suppressContactNotifications ? closeSuppression : null,
-                            resolution: {
-                                content: contentStr,
-                                suppression: closeSuppression,
-                                isInternal,
-                                emailRecipients,
-                                // Only a native source offers this picker, so the audience is one
-                                // of its own values.
-                                audienceId: (audienceId ?? null) as NativeComposerAudience | null,
-                                composerContent: newCommentContent,
-                                timeEntry,
-                            },
+                        }, {
+                            content: contentStr,
+                            suppression: closeSuppression,
+                            isInternal,
+                            emailRecipients,
+                            // Only a native source offers this picker.
+                            audienceId: (audienceId ?? null) as NativeComposerAudience | null,
+                            composerContent: newCommentContent,
+                            timeEntry,
                         });
                         // Nothing is written; the draft stays in the composer until the override
                         // publishes it or the operator abandons the close.
@@ -4716,10 +4724,7 @@ const handleClose = () => {
                 <Dialog
                     id={`${id}-close-blocked-dialog`}
                     isOpen={closeBlockedDialog.isOpen}
-                    onClose={() => {
-                        setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                        setCloseOverrideReason('');
-                    }}
+                    onClose={dismissCloseBlockedDialog}
                     title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
                 >
                     <DialogContent>
@@ -4784,10 +4789,7 @@ const handleClose = () => {
                                 id={`${id}-close-blocked-cancel`}
                                 type="button"
                                 variant="outline"
-                                onClick={() => {
-                                    setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                                    setCloseOverrideReason('');
-                                }}
+                                onClick={dismissCloseBlockedDialog}
                             >
                                 {t('actions.cancel', 'Cancel')}
                             </Button>

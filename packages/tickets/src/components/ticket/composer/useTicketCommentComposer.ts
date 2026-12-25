@@ -8,13 +8,12 @@ import type { CommentTimeLogState } from '../CommentTimeLogControl';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { splitEmbeddedNewlineBlocks } from '@alga-psa/formatting/normalizeBlocks';
 import { hasAuthoredEditorContent, hasEditorContent, type EditorContentBlock } from '@alga-psa/ui/editor/hasEditorContent';
-import { audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, type ComposerAudience } from '../CommentAudienceControl';
+import { audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, type ComposerAudience, type NativeComposerAudience } from '../CommentAudienceControl';
 import { commentEmailRecipientsDraftHasErrors, commentEmailRecipientsPayload, emptyCommentEmailRecipientsDraft, type CommentEmailRecipientsDraft, type CommentEmailRecipientsPayload } from '../CommentEmailRecipientsControl';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
 import { preservePrefilledComment } from '../../../lib/commentNoise';
 import type { useTicketRichTextUploadSession } from '../useTicketRichTextUploadSession';
 import type { StagedCommentAttachments } from '../../../lib/ticketDataSource';
-import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 
 export const NO_STATUS_CHANGE = '__no_status_change__';
 
@@ -49,6 +48,7 @@ export interface TicketCommentComposerParams {
   audienceSelectable: boolean;
   /** Whether the host offers one-off Cc/Bcc on this composer. */
   allowEmailRecipients: boolean;
+  defaultNotificationSuppression: () => TicketNotificationSuppressionValue;
   /** Preferred audience from the host's conversation configuration. */
   preferredAudience?: ComposerAudience | null;
   statusAfterPostingOptions?: readonly { value: string; is_closed?: boolean }[];
@@ -94,7 +94,22 @@ interface DraftDestination {
   isInternal: boolean;
 }
 
+/** A resolution and its close are committed together after any close-rule override. */
+export interface PendingResolutionClose {
+  content: string;
+  suppression: TicketNotificationSuppressionValue;
+  isInternal: boolean;
+  emailRecipients?: CommentEmailRecipientsPayload;
+  audienceId?: NativeComposerAudience | null;
+  timeEntry?: TicketCommentTimeEntryInput;
+}
+
+export interface PendingComposerResolution extends PendingResolutionClose {
+  composerContent: PartialBlock[];
+}
+
 interface DraftRecord {
+  pendingResolution: PendingComposerResolution | null;
   generation: number;
   restoreOnMount: boolean;
   blocks?: PartialBlock[];
@@ -115,11 +130,15 @@ interface DraftRecord {
   recipientsExpanded: boolean;
 }
 
+function emptyDraftRecipients() {
+  return { recipients: emptyCommentEmailRecipientsDraft(), recipientsExpanded: false };
+}
+
 function emptyDraft(generation: number): DraftRecord {
   return {
     generation, restoreOnMount: false, writeContent: DEFAULT_BLOCK, hasContent: false, hasEditorChanges: false,
     prefill: null, isOpen: false, placement: 'top', isResolution: false, isSchedule: false,
-    statusAfterPostingId: NO_STATUS_CHANGE, recipients: emptyCommentEmailRecipientsDraft(), recipientsExpanded: false,
+    statusAfterPostingId: NO_STATUS_CHANGE, pendingResolution: null, ...emptyDraftRecipients(),
   };
 }
 
@@ -186,6 +205,8 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
     update({
       generation: current.current.generation + 1,
       restoreOnMount: false,
+      pendingResolution: null,
+      ...emptyDraftRecipients(),
       blocks: undefined, writeContent: DEFAULT_BLOCK, prefill: null, hasContent: false, hasEditorChanges: false,
     });
   }, [update]);
@@ -205,6 +226,7 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
   const pendingOperation = useRef<DraftOperation | null>(null);
   const pendingUploads = useRef(0);
   const pendingSnippets = useRef(0);
+  const hasPendingUpload = () => pendingUploads.current > 0;
   const beginUploadOperation = useCallback(() => {
     pendingUploads.current += 1;
     return () => { pendingUploads.current -= 1; };
@@ -222,7 +244,8 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
     };
   }, []);
   const getPrefillOperation = () => pendingOperation.current?.phase
-    ?? (pendingUploads.current > 0 ? 'uploading' : pendingSnippets.current > 0 ? 'inserting-snippet' : undefined);
+    ?? (hasPendingUpload() ? 'uploading' : pendingSnippets.current > 0 ? 'inserting-snippet' : undefined)
+    ?? (current.current.pendingResolution ? 'submitting' : undefined);
 
   const [completedOperation, setCompletedOperation] = useState<DraftOperation | null>(null);
   const completeOperation = (operation: DraftOperation, cleanup: () => void) => {
@@ -261,7 +284,7 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
   return {
     snapshot, read, update, reset, clearContent, trackEditorChange, stagedAttachments, stagedFiles,
     trackStagedDestinations, clearStagingForDestination,
-    pendingOperation, getPrefillOperation, beginUploadOperation, beginSnippetOperation, runDraftOperation, completeDiscard,
+    pendingOperation, getPrefillOperation, hasPendingUpload, beginUploadOperation, beginSnippetOperation, runDraftOperation, completeDiscard,
   };
 }
 
@@ -277,7 +300,7 @@ export type TicketCommentDraft = ReturnType<typeof useTicketCommentDraft> & {
 export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const { configuredAudiences, audienceSelectable: hasAudiencePicker, allowEmailRecipients, portalSubmit = false, seedVisibility, initialInternal = false,
     preferredAudience, statusAfterPostingOptions, timeLog, readOnly = false, bottomOccupied = false,
-    surfaceVisible = true } = params;
+    surfaceVisible = true, defaultNotificationSuppression } = params;
   const audienceSelectable = hasAudiencePicker && !portalSubmit;
   const defaultAudience = defaultAudienceAmong(configuredAudiences ?? [], preferredAudience);
   const resetTimeLog = timeLog?.reset;
@@ -292,11 +315,8 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     if (!params.draft) draft.clearContent();
   }
   const { isOpen, placement, isResolution, isSchedule, scheduledPublishAt, statusAfterPostingId } = snapshot;
-  // Preserve the mounted composer's initial lane while viewer preferences load.
-  const initialVisibility = useRef(initialInternal).current;
-  const isInternal = snapshot.isInternal ?? initialVisibility;
+  const isInternal = snapshot.isInternal ?? initialInternal;
   const composerAudience = snapshot.audience === undefined ? defaultAudience : snapshot.audience;
-  const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const notificationSuppression = snapshot.notificationSuppression ?? defaultNotificationSuppression();
   const latestNotificationSuppressionDefault = useRef(defaultNotificationSuppression);
 
@@ -312,7 +332,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const setNotificationSuppression = useCallback((notificationSuppression: DraftUpdate<TicketNotificationSuppressionValue>) => {
     update({ notificationSuppression: resolveUpdate(notificationSuppression, read().notificationSuppression ?? latestNotificationSuppressionDefault.current()) });
   }, [read, update]);
-  const resetEmailRecipients = useCallback(() => update({ recipients: emptyCommentEmailRecipientsDraft(), recipientsExpanded: false }), [update]);
+  const resetEmailRecipients = useCallback(() => update(emptyDraftRecipients()), [update]);
   const setEmailRecipients = useCallback((recipients: DraftUpdate<CommentEmailRecipientsDraft>) => {
     update({ recipients: resolveUpdate(recipients, read().recipients) });
   }, [read, update]);
@@ -320,7 +340,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     update({ recipientsExpanded: resolveUpdate(recipientsExpanded, read().recipientsExpanded) }), [read, update]);
   const emailRecipients = {
     draft: snapshot.recipients, expanded: snapshot.recipientsExpanded,
-    payload: commentEmailRecipientsPayload(snapshot.recipients), hasErrors: commentEmailRecipientsDraftHasErrors(snapshot.recipients),
+    hasErrors: commentEmailRecipientsDraftHasErrors(snapshot.recipients),
     setDraft: setEmailRecipients, setExpanded: setEmailRecipientsExpanded, reset: resetEmailRecipients,
   };
   const preservePrefilledDescendants = useMemo(() => ({
@@ -332,7 +352,10 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   const editorVisible = surfaceVisible && showEditorAt(placement);
   const canPrefill = surfaceVisible && !readOnly && (isOpen ? editorVisible : !bottomOccupied);
 
-  const canSubmitInCurrentSurface = () => !read().prefill || editorVisible;
+  const canSubmitInCurrentSurface = () => {
+    const current = read();
+    return !current.pendingResolution && (!current.prefill || editorVisible);
+  };
   const canSubmitByShortcut = (event: KeyboardEvent, composerRoot: HTMLElement | null) => {
     if (!read().prefill) return true;
     if (!editorVisible || !composerRoot) return false;
@@ -349,7 +372,6 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
   // A selection can become invalid when the ticket moves to another board or the screen locks.
   const selectedStatusAfterPostingOption = statusAfterPostingOptions?.find((option) => option.value === statusAfterPostingId);
   const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
-  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
   // Paired status and time writes travel on the native comment path.
   const timeLogActive = Boolean(timeLog?.isActive);
   const audiencesFor = useCallback((draft: DraftRecord) => getOfferedAudiences(
@@ -372,11 +394,11 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     // changed earlier in the same turn is already reflected here.
     const current = read();
     if (!audienceSelectable) {
-      return { audience: null, isInternal: portalSubmit ? false : current.isInternal ?? initialVisibility };
+      return { audience: null, isInternal: portalSubmit ? false : current.isInternal ?? initialInternal };
     }
     const audience = chooseAudience(current, audiencesFor(current));
     return audience == null ? null : { audience, isInternal: audienceIsInternal(audience) };
-  }), [trackStagedDestinations, read, audienceSelectable, portalSubmit, initialVisibility, chooseAudience, audiencesFor]);
+  }), [trackStagedDestinations, read, audienceSelectable, portalSubmit, initialInternal, chooseAudience, audiencesFor]);
   useEffect(() => {
     if (audienceSelectable && chosenAudience != null) setIsInternal(audienceIsInternal(chosenAudience));
   }, [audienceSelectable, chosenAudience]);
@@ -461,9 +483,10 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     } else {
       const seed = seedVisibility?.(isOpen) ?? null;
       if (seed) setIsInternal(seed === 'internal');
+      else if (!isOpen) setIsInternal(read().isInternal ?? initialInternal);
     }
     update({ placement: nextPlacement, isOpen: true });
-  }, [audienceSelectable, defaultAudience, isOpen, seedVisibility, setComposerAudience, setIsInternal, update]);
+  }, [audienceSelectable, defaultAudience, isOpen, seedVisibility, read, initialInternal, setComposerAudience, setIsInternal, update]);
 
   const preparePrefillDestination = (prefill: TicketComposerPrefill, resolutionOnOpen?: boolean) => {
     const preceding = read();
@@ -476,7 +499,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
       prefill, resolution, wasOpen, portalSubmit, audienceSelectable,
       destinations: audienceSelectable ? getOfferedAudiences(configuredAudiences, resolution || keepsStatus || Boolean(timeLog?.isActive)) : ['requester'],
       audience: preceding.audience === undefined ? defaultAudience : preceding.audience,
-      internal: preceding.isInternal ?? initialVisibility,
+      internal: preceding.isInternal ?? initialInternal,
       seedVisibility,
       previouslyRequiredPicker: preceding.prefill?.requiresAudiencePicker === true,
     });
@@ -492,6 +515,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     const { audience, isInternal, isResolution, ownership } = destination;
     const previous = read();
     update({
+      ...emptyDraftRecipients(),
       blocks, writeContent, hasContent: hasDraft, hasEditorChanges: hasDraft,
       prefill: ownership, audience, isInternal, isResolution, isOpen: true,
       statusAfterPostingId: !isResolution && isClosedStatusValue(previous.statusAfterPostingId)
@@ -516,10 +540,13 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     );
   };
 
-  const buildSubmitArgs = (): ComposerSubmitArgs => {
+  const buildSubmitArgs = (
+    isInternal: boolean,
+    isResolution: boolean,
+    suppressionOptions: TicketNotificationSuppressionValue | undefined,
+  ): ComposerSubmitArgs => {
     if (portalSubmit) return [false, false];
-    const selectedStatusId = showStatusAfterPostingSuppression ? statusAfterPostingSelection : null;
-    const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
+    const selectedStatusId = statusAfterPostingSelection === NO_STATUS_CHANGE ? null : statusAfterPostingSelection;
     const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput] = timeEntry
       ? [audienceSelectable ? chosenAudience : undefined, timeEntry]
       : audienceSelectable ? [chosenAudience] : [];
@@ -532,7 +559,7 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
         ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
         : null,
       // Never sent with an internal note, even though the draft is kept.
-      allowEmailRecipients && !isInternal ? emailRecipients.payload : undefined,
+      allowEmailRecipients && !isInternal ? commentEmailRecipientsPayload(read().recipients) : undefined,
       ...audienceAndTime,
     ];
   };
@@ -543,12 +570,11 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     emailRecipients.reset();
     setIsResolution(false);
     setStatusAfterPostingId(NO_STATUS_CHANGE);
-    setNotificationSuppression(defaultNotificationSuppression());
     setIsSchedule(false);
     setScheduledPublishAt(undefined);
     if (!params.draft) draft.clearContent();
-  }, [params.draft, emailRecipients.reset, defaultAudience, defaultNotificationSuppression, draft.clearContent,
-    setComposerAudience, setIsResolution, setStatusAfterPostingId, setNotificationSuppression, setIsSchedule, setScheduledPublishAt]);
+  }, [params.draft, emailRecipients.reset, defaultAudience, draft.clearContent,
+    setComposerAudience, setIsResolution, setStatusAfterPostingId, setIsSchedule, setScheduledPublishAt]);
 
   return {
     isOpen, setIsOpen, placement, open, showEditorAt, editorVisible, canPrefill,
@@ -557,9 +583,9 @@ export function useTicketCommentComposer(params: TicketCommentComposerParams) {
     configuredAudiences, audienceSelectable, portalSubmit, offeredAudiences, chosenAudience, audienceMissing,
     composerAudience, setComposerAudience, handleAudienceChange,
     isResolution, setIsResolution,
-    statusAfterPostingSelection, showStatusAfterPostingSuppression, handleStatusAfterPostingChange,
+    statusAfterPostingSelection, handleStatusAfterPostingChange,
     applyResolutionToggle, handleScheduleToggleChange, defaultAudience,
-    notificationSuppression, setNotificationSuppression, defaultNotificationSuppression,
+    notificationSuppression, setNotificationSuppression,
     isSchedule, setIsSchedule, scheduledPublishAt, setScheduledPublishAt, scheduledInstant, scheduleInstantValid,
     emailRecipients,
     draft,
@@ -610,7 +636,7 @@ export interface ComposerPrefillParams {
   composer: TicketCommentComposer;
   /** A read-only screen refuses. */
   readOnly: boolean;
-  /** The guard's tracked state: whether the editor holds typed text. */
+  /** Whether the editor holds content tracked by the host. Staged files are checked separately. */
   hasContent: boolean;
   /** The host's normal resolution default when opening a closed composer, if it has one. */
   resolutionOnOpen?: boolean;

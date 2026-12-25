@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { composerHandleRef, paragraph, setup } from '../../../../../packages/tickets/src/components/ticket/__tests__/ticketDetailsComposerFixture';
+import { composerHandleRef, getEditor, paragraph, setup } from '../../../../../packages/tickets/src/components/ticket/__tests__/ticketDetailsComposerFixture';
 import SharedCommentAttachmentPicker from '../../../components/co-managed/SharedCommentAttachmentPicker';
 import { createAttachmentStaging, type AttachmentStaging } from '../../../lib/co-managed/attachmentStaging';
 
@@ -37,7 +37,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s with the co-managed 
       fireEvent.change(document.getElementById('co-shared-comment-files')!, { target: { files: [file] } });
       const handle = composerHandleRef.current!;
       expect(handle.hasContent()).toBe(true);
-      expect(composer.dismissIsGuarded()).toBe(true);
+      expect(composer.dismissIsGuarded()).toBe(withText);
       if (changeAudience) fireEvent.change(audienceControl(composer), { target: { value: 'requester' } });
       act(() => { expect(handle.prefill(requester)).toEqual({ ok: false, reason: 'dirty' }); });
       expect(staging.getSnapshot().map((entry) => entry.file)).toEqual([file]);
@@ -51,6 +51,27 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s with the co-managed 
       expect(filesAtWrite).toHaveReturnedWith([]);
     },
   );
+
+  it('registers ordinary guards only while the open editor contains content', async () => {
+    const staging = createAttachmentStaging(() => 'file-only');
+    const composer = setup(layout, undefined, true, { staging, renderSibling: renderPicker(staging), withHandle: false });
+    const checkGuards = (active: boolean) => {
+      expect.soft(composer.dismissIsGuarded()).toBe(active);
+      expect.soft(composer.navigationIsGuarded()).toBe(active);
+    };
+    fireEvent.change(document.getElementById('co-shared-comment-files')!, {
+      target: { files: [new File(['file'], 'file.txt')] },
+    });
+    checkGuards(false);
+    await composer.open();
+    checkGuards(false);
+    pasteText(composer.editor(), 'Ordinary draft');
+    checkGuards(true);
+    const editor = getEditor()!;
+    act(() => { editor.updateBlock(editor.document[0].id, { content: [] }); });
+    checkGuards(false);
+    expect(staging.getSnapshot()).toHaveLength(1);
+  });
 
   it('keeps a freshly selected Requester file through a same-destination replacement', async () => {
     const staging = createAttachmentStaging(() => 'selected-file');
@@ -87,7 +108,7 @@ describe.each(['entry', 'grid'] as const)('TicketDetails %s with the co-managed 
       target: { files: [file] },
     });
     chooseFile();
-    expect(composer.dismissIsGuarded()).toBe(true);
+    expect(composer.dismissIsGuarded()).toBe(false);
     await composer.open();
     fireEvent.change(audienceControl(composer), { target: { value: 'shared_it' } });
     pasteText(composer.editor(), 'Ordinary shared note');

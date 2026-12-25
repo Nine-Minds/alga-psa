@@ -31,10 +31,7 @@ describe('ticket clipboard image flow end-to-end contract', () => {
     const conversationPath = path.resolve(__dirname, './TicketConversation.tsx');
     const source = fs.readFileSync(conversationPath, 'utf-8');
 
-    const details = fs.readFileSync(path.resolve(__dirname, './TicketDetails.tsx'), 'utf-8');
-    expect(source).toContain('const composeUploadSession = commentDraft?.uploads ?? localUploadSession;');
-    expect(details).toContain('const composerUploads = useTicketRichTextUploadSession({');
-    expect(details).toContain('uploads: composerUploads');
+    expect(source).toContain('const composeUploadSession = useTicketRichTextUploadSession({');
     expect(source).toContain('trackDraftUploads: true');
     expect(source).toContain('composeUploadSession.requestDiscard()');
     expect(source).toContain('onConfirm={composeUploadSession.deleteTrackedDraftClipboardImages}');

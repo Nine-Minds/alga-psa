@@ -1,12 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, vi } from 'vitest';
 import type { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { CannedResponseMergeContext, IComment, ITicket } from '@alga-psa/types';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
 import { DismissGuardProvider, useDismissGuard } from '@alga-psa/ui/components/DismissGuard';
-import { UnsavedChangesProvider } from '@alga-psa/ui/context/UnsavedChangesContext';
+import { UnsavedChangesProvider, useUnsavedChanges } from '@alga-psa/ui/context/UnsavedChangesContext';
 import type { useRichTextUploadSession } from '@alga-psa/ui/editor/useRichTextUploadSession';
 import { composeTicketDataSource, type StagedCommentAttachments } from '../../../lib/ticketDataSource';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
@@ -257,6 +257,11 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     dismissRegistry.current = registry;
     return <DismissGuardProvider value={registry}>{children}</DismissGuardProvider>;
   }
+  let navigationIsGuarded: (() => boolean) | undefined;
+  function NavigationGuardProbe() {
+    navigationIsGuarded = useUnsavedChanges().hasAnyUnsavedChanges;
+    return null;
+  }
   const renderScreen = (readOnly: boolean) => {
     const screenView = (
       <KeyboardShortcutsProvider platform={options.platform ?? 'other'}>
@@ -281,9 +286,9 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     );
     return multipleAudiences ? (
       <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:co-managed': true }}>
-        <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider>
+        <UnsavedChangesProvider><DismissGuardHarness><NavigationGuardProbe />{screenView}</DismissGuardHarness></UnsavedChangesProvider>
       </FeatureFlagBootstrapProvider>
-    ) : options.native ? <UnsavedChangesProvider><DismissGuardHarness>{screenView}</DismissGuardHarness></UnsavedChangesProvider> : screenView;
+    ) : options.native ? <UnsavedChangesProvider><DismissGuardHarness><NavigationGuardProbe />{screenView}</DismissGuardHarness></UnsavedChangesProvider> : screenView;
   };
   handleEnabled.current = options.withHandle ?? true;
   const view = render(renderScreen(false));
@@ -311,6 +316,7 @@ export function setup(layout: 'entry' | 'grid' = 'entry', initialComment?: IComm
     draftContent: () => getDraftContent(),
     unmount: view.unmount,
     setReadOnly: (readOnly: boolean) => view.rerender(renderScreen(readOnly)),
+    navigationIsGuarded: () => navigationIsGuarded?.(),
     dismissIsGuarded: () => dismissRegistry.current?.hasDirty(),
     send: () => control(layout === 'entry' ? 'add-comment-btn' : 'composer-send'),
     async open() {
@@ -374,5 +380,51 @@ export function createStagingFixture() {
     },
     clear: () => update([]),
     add: (file: File) => update([...files, file]),
+  };
+}
+
+export function pasteText(editor: HTMLElement, content: string) {
+  vi.stubGlobal('ClipboardEvent', Event);
+  fireEvent.paste(editor, {
+    clipboardData: { types: ['text/plain'], getData: (type: string) => type === 'text/plain' ? content : '' },
+  });
+}
+
+export function installRangeGeometry() {
+  // BlockNote measures the selection when focus moves between editors. JSDOM has no range geometry.
+  if (typeof Range.prototype.getClientRects === 'function') return;
+  Object.defineProperties(Range.prototype, {
+    getClientRects: { configurable: true, value: () => [] },
+    getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Range.prototype, 'getClientRects');
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+  });
+}
+
+export function observeGridWidth() {
+  let notify: (() => void) | undefined;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly update: () => void) {}
+    observe(target: Element) {
+      if (target.hasAttribute('data-tier')) notify = this.update;
+    }
+    unobserve() {}
+    disconnect() {
+      if (notify === this.update) notify = undefined;
+    }
+  });
+
+  return async (width: number, tier: 'narrow' | 'medium' | 'wide') => {
+    const board = document.querySelector('[data-tier]')!;
+    expect(notify).toBeDefined();
+    const bounds = vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, 600));
+    try {
+      await act(async () => { notify!(); });
+      expect(board).toHaveAttribute('data-tier', tier);
+    } finally {
+      bounds.mockRestore();
+    }
   };
 }
