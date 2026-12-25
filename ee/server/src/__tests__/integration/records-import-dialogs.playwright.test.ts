@@ -190,6 +190,17 @@ test.describe('records import dialogs', () => {
       await preview(page, screen, Buffer.from(text, 'latin1'), async () => {
         await expect(page.locator(`#${screen}-import-csv-uneven-rows`)).toContainText('Row 3 has the wrong number of columns: 1 instead of');
         await shot(page, `${screen}-windows-1252`);
+        if (screen !== 'clients') return;
+        // A wrong encoding is refused and says so. Going back to the one in use takes the message away.
+        const encoding = page.locator('#clients-import-csv-encoding');
+        await encoding.click();
+        await page.getByRole('option', { name: 'UTF-8', exact: true }).click();
+        await expect(page.locator('#clients-import-csv-format-error')).toContainText('The text encoding of this file could not be read');
+        await expect(encoding).toContainText('Windows-1252');
+        await encoding.click();
+        await page.getByRole('option', { name: 'Windows-1252' }).click();
+        await expect(page.locator('#clients-import-csv-format-error')).toHaveCount(0);
+        await expect(page.locator('#clients-import-csv-sample')).toContainText('Grün & Söhne');
       });
       // Clients starts with a bad row in the file only when the user allows leaving it out; Contacts always leaves it out.
       if (screen === 'clients') {

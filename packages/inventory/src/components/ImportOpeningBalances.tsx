@@ -111,9 +111,9 @@ export function ImportOpeningBalances({
     try {
       csv.change(format);
       clearPreview();
-      setReadError(null);
+      return null;
     } catch (error) {
-      setReadError(csv.errorText(error) ?? readFailed());
+      return csv.errorText(error) ?? readFailed();
     }
   };
 

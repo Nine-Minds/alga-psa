@@ -284,8 +284,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
       setColumnMappings(prev => prev.length === headers.length && prev.every((mapping, index) => mapping.csvHeader === headers[index])
         ? prev
         : autoMapColumns(headers));
+      return null;
     } catch (error) {
-      setErrors([csv.errorText(error) ?? importT('readCsvError', 'Error reading CSV file')]);
+      return csv.errorText(error) ?? importT('readCsvError', 'Error reading CSV file');
     }
   }, [csv, importT]);
 

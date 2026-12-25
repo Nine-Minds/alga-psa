@@ -195,20 +195,24 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
     return tImport(key, { defaultValue, megabytes: MAX_PRICE_BOOK_UPLOAD_BYTES / 1024 / 1024, row, found, expected });
   };
 
-  /** Reads the header row and sample rows; with `change`, once more the way the user says. */
-  const inspect = async (change?: Partial<CsvFormat>) => {
-    if (!file) return;
+  /** Reads the header row and sample rows; with `change`, once more the way the user says. Returns why a change failed. */
+  const inspect = async (change?: Partial<CsvFormat>): Promise<string | null> => {
+    if (!file) return null;
+    const failed = (message: string) => {
+      if (change) return message;
+      setError(message);
+      return null;
+    };
     const chosen = change ? { ...csvFormat?.chosen, ...change } : {};
     const generation = ++responseGeneration.current;
     setBusy(true); setError(null);
     try {
       const response = await fetch('/api/migrations/price-books/inspect', { method: 'POST', headers: headerFor(csvFormatHeader(chosen)), body: file });
       const body = await response.json();
-      if (generation !== responseGeneration.current) return;
+      if (generation !== responseGeneration.current) return null;
       if (!response.ok) {
         if (!String(body.error).startsWith('AMP_CSV_')) throw new Error(body.error ?? 'AMP_SPREADSHEET_FAILED');
-        setError(uploadErrorText(body));
-        return;
+        return failed(uploadErrorText(body));
       }
       setHeaders(body.headers); setSampleRows(body.sampleRows);
       // Columns that are still there keep what the user mapped them to.
@@ -222,9 +226,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
         : null);
       if (body.marketplaceEnabled === true) setServerMarketplaceEnabled(true);
       setStep('map');
+      return null;
     } catch {
-      if (generation !== responseGeneration.current) return;
-      setError(t('priceBooks.import.errors.unreadable', { defaultValue: 'That file could not be read. Check that it is a CSV or XLSX file with a header row.' }));
+      if (generation !== responseGeneration.current) return null;
+      return failed(t('priceBooks.import.errors.unreadable', { defaultValue: 'That file could not be read. Check that it is a CSV or XLSX file with a header row.' }));
     } finally { if (generation === responseGeneration.current) setBusy(false); }
   };
 
@@ -600,7 +605,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             {csvFormat && (
               <CsvFileFormatControls
                 id="price-book-import"
-                format={csvFormat.current} detected={csvFormat.detected} onChange={(change) => void inspect(change)}
+                format={csvFormat.current} detected={csvFormat.detected} onChange={inspect}
                 sampleRows={sampleRows.map((row) => headers.map((header) => row[header] ?? ''))}
                 showDecimalMark disabled={busy}
               />

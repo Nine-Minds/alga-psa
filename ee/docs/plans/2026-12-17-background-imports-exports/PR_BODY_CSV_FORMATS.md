@@ -4,7 +4,8 @@
 commas, and often an older text encoding that turned "Müller" into "M�ller". AlgaPSA recognizes all three by itself.
 
 - **Import windows** (clients, contacts, tickets, project tasks, opening stock) show how the file was read: text encoding and
-  column separator, and the decimal mark where the import has number columns. The user can change each of them.
+  column separator, and the decimal mark where the import has number columns. The user can change each of them. If the file cannot
+  be read that way, a message next to the choices says why and the former reading stays. The message goes when a list is opened again.
 - **Price books** show the same choices in the step where columns are mapped.
 - **Imports in Settings** recognize the format too. The import's page says what was used; it cannot be changed there yet.
 - **Tax and Xero files and the asset import** get the encoding only. Tax and Xero files still need commas.
@@ -40,8 +41,9 @@ file still stops at the first such row, and the message now names it.
 - Slash dates outside project tasks are read as before.
 - No mapping step in Settings, no exports.
 
-**What was checked.** Automated tests, some of them with a real database. The browser tests for the new cases are written but **were
-not run**: this work had no running app. See the end.
+**What was checked.** Automated tests, some of them with a real database. In a running app: a Windows-1252 file with semicolons
+through the Clients and Contacts windows and through Settings, with correct umlauts in the saved records. The automated browser tests
+for the new cases are written but **were not run**. See the end.
 
 **What needs a decision.** Nothing.
 
@@ -85,11 +87,11 @@ not run**: this work had no running app. See the end.
 - Unit, dialog and route tests of the touched code, including the real conversion thread.
 - Database tests of the import pipeline, price books, marketplace price lists and HaloPSA on a private Postgres. One of them imports a Windows-1252 clients
   file with semicolons, as Settings does, and finds the umlauts in the saved name.
+- By hand in a headless browser: the imports named above, and in the Clients window the change to UTF-8, its message, and the way back.
 - Type checks of the server (Community and Enterprise) and of the touched packages. The i18n checks.
 
 **Not run**
 
 - The two new cases in `records-import-dialogs.playwright.test.ts`: "files that Excel saves in Europe" for the Clients and Contacts
-  windows, and "the same kind of clients file through Settings > Import/Export". They need a running app. There are no screenshots for
-  the same reason.
+  windows, and "the same kind of clients file through Settings > Import/Export".
 - `price-book-csv-import.playwright.test.ts` and `opening-stock-import-dialog.playwright.test.ts`, where the expected row numbers changed.

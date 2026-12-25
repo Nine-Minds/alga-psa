@@ -58,7 +58,15 @@ vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ __esModule: true, def
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/SpreadsheetColumnMappingStep', () => ({ SpreadsheetColumnMappingStep: ({ mapping }: any) => <output data-testid="mapping">{JSON.stringify(mapping)}</output> }));
 vi.mock('@alga-psa/ui/components/csvFile/CsvFileFormatControls', () => ({
-  CsvFileFormatControls: ({ format, detected, onChange, showDecimalMark }: any) => <button data-testid="csv-format" onClick={() => onChange({ delimiter: '\t' })}>{JSON.stringify({ format, detected, showDecimalMark })}</button>,
+  CsvFileFormatControls: ({ format, detected, onChange, showDecimalMark }: any) => {
+    const [failure, setFailure] = React.useState<string | null>(null);
+    return (
+      <>
+        <button data-testid="csv-format" onClick={async () => setFailure(await onChange({ delimiter: '\t' }))}>{JSON.stringify({ format, detected, showDecimalMark })}</button>
+        <p data-testid="csv-format-error">{failure}</p>
+      </>
+    );
+  },
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: (namespace: string) => ({ t: (key: string, options?: any) => {
   const texts = namespace === 'msp/settings' ? settings : namespace === 'common' ? common : mocks.translations;
@@ -156,8 +164,9 @@ it('shows how a CSV file is read, reads it again as the user says, and uploads i
 
   // A reading that fails leaves the previous one in place.
   fireEvent.click(controls);
-  await waitFor(() => expect(document.getElementById('price-book-import-error'))
+  await waitFor(() => expect(screen.getByTestId('csv-format-error'))
     .toHaveTextContent(errors.csvColumnCount.replace('{{row}}', '7').replace('{{found}}', '3').replace('{{expected}}', '5')));
+  expect(document.getElementById('price-book-import-error')).toBeNull();
   expect(JSON.parse(screen.getByTestId('csv-format').textContent!).format).toEqual(detected);
 
   fireEvent.click(screen.getByTestId('csv-format'));

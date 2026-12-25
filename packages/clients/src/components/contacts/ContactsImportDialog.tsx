@@ -188,8 +188,9 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
       setColumnMappings(prev => prev.length === headers.length && prev.every((mapping, index) => mapping.csvHeader === headers[index])
         ? prev
         : autoMapColumns(headers));
+      return null;
     } catch (error) {
-      setErrors([readErrorText(error)]);
+      return readErrorText(error);
     }
   };
 

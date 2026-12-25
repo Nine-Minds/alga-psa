@@ -25,7 +25,11 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant: _v, ...props }: any) => <button type="button" {...props}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input data-testid="csv-file" {...props} /> }));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
+// The format lists are the real ones: they do not report a pick of the value they already have.
+vi.mock('@alga-psa/ui/components/CustomSelect', async (importOriginal) => {
+  const { default: CustomSelect } = await importOriginal<typeof import('@alga-psa/ui/components/CustomSelect')>();
+  return { default: (props: any) => (props.id?.includes('-csv-') ? <CustomSelect {...props} /> : null) };
+});
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data, columns }: any) => (
     <table id={id}><tbody>{data.map((row: any, index: number) => (
@@ -152,6 +156,28 @@ describe('ClientsImportDialog with a background import', () => {
       '"Björk AB","","b, c","4"',
       '',
     ]);
+  });
+
+  it('drops the message of a failed format change when the user goes back to the format in use', async () => {
+    render(open());
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), {
+        target: { files: [{ name: 'c.csv', arrayBuffer: async () => windows1252('client_name;notes\nMüller GmbH;a\nKurz\n').buffer }] },
+      });
+    });
+    const pickEncoding = async (name: RegExp) => {
+      await act(async () => { fireEvent.keyDown(document.getElementById('clients-import-csv-encoding')!, { key: 'Enter' }); });
+      await act(async () => { fireEvent.keyDown(screen.getByRole('option', { name }), { key: 'Enter' }); });
+    };
+    await pickEncoding(/^UTF-8$/);
+    expect(screen.getByText(/text encoding of this file could not be read/)).toBeInTheDocument();
+    await pickEncoding(/^Windows-1252/);
+    expect(screen.queryByText(/text encoding of this file could not be read/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Row 3 has the wrong number of columns: 1 instead of 2/)).toBeInTheDocument();
+
+    await click('mapping-preview-btn');
+    await waitFor(() => expect(document.getElementById('preview-import-btn')).toBeInTheDocument());
+    expect(screen.getByText('Müller GmbH')).toBeInTheDocument();
   });
 
   it('says what is wrong with a file, and does not start without a usable row', async () => {

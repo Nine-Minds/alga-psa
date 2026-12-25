@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CSV_DELIMITERS, CSV_ENCODINGS, type CsvDelimiter, type CsvEncoding, type CsvFormat, type CsvUnevenRow } from '@alga-psa/core/csvFile';
 import { Alert, AlertDescription } from '../Alert';
 import CustomSelect from '../CustomSelect';
@@ -11,7 +11,8 @@ export interface CsvFileFormatControlsProps {
   id: string;
   format: CsvFormat;
   detected: Pick<CsvFormat, 'encoding' | 'delimiter'>;
-  onChange(change: Partial<CsvFormat>): void;
+  /** Reads the file the way the user says. Returns why that failed, or null; the format in use then stays. */
+  onChange(change: Partial<CsvFormat>): string | null | Promise<string | null>;
   /** For imports with number columns. */
   showDecimalMark?: boolean;
   /** Rows of the file; one of them is shown so that wrong letters or columns are noticed. */
@@ -32,6 +33,11 @@ export function CsvFileFormatControls({
   id, format, detected, onChange, showDecimalMark = false, sampleRows = NO_ROWS, disabled = false,
 }: CsvFileFormatControlsProps): React.JSX.Element {
   const { t } = useTranslation('common');
+  const [failure, setFailure] = useState<string | null>(null);
+  const change = async (next: Partial<CsvFormat>) => setFailure(await onChange(next));
+  // After a failed change the lists still show the format in use. Picking that one again is no change of value, so the
+  // message goes as soon as a list is opened.
+  const forgetFailure = (open: boolean) => { if (open) setFailure(null); };
   const delimiters: Record<CsvDelimiter, string> = {
     ',': t('csvFile.format.comma', { defaultValue: 'Comma (,)' }),
     ';': t('csvFile.format.semicolon', { defaultValue: 'Semicolon (;)' }),
@@ -56,7 +62,8 @@ export function CsvFileFormatControls({
           label={t('csvFile.format.encoding', { defaultValue: 'Text encoding' })}
           options={CSV_ENCODINGS.map((encoding) => option(encoding, ENCODING_NAMES[encoding], encoding === detected.encoding))}
           value={format.encoding}
-          onValueChange={(encoding) => onChange({ encoding: encoding as CsvEncoding })}
+          onOpenChange={forgetFailure}
+          onValueChange={(encoding) => void change({ encoding: encoding as CsvEncoding })}
           disabled={disabled}
         />
         <CustomSelect
@@ -64,7 +71,8 @@ export function CsvFileFormatControls({
           label={t('csvFile.format.delimiter', { defaultValue: 'Column separator' })}
           options={offered.map((delimiter) => option(delimiter, delimiters[delimiter], delimiter === detected.delimiter))}
           value={format.delimiter}
-          onValueChange={(delimiter) => onChange({ delimiter: delimiter as CsvDelimiter })}
+          onOpenChange={forgetFailure}
+          onValueChange={(delimiter) => void change({ delimiter: delimiter as CsvDelimiter })}
           disabled={disabled}
         />
         {showDecimalMark && (
@@ -76,11 +84,15 @@ export function CsvFileFormatControls({
               { value: 'comma', label: t('csvFile.format.decimalComma', { defaultValue: 'Comma (12,50)' }) },
             ]}
             value={format.decimalMark}
-            onValueChange={(mark) => onChange({ decimalMark: mark as CsvFormat['decimalMark'] })}
+            onOpenChange={forgetFailure}
+            onValueChange={(mark) => void change({ decimalMark: mark as CsvFormat['decimalMark'] })}
             disabled={disabled}
           />
         )}
       </div>
+      {failure && (
+        <Alert id={`${id}-csv-format-error`} variant="destructive"><AlertDescription>{failure}</AlertDescription></Alert>
+      )}
       <p className="mt-2 text-xs text-[rgb(var(--color-text-500))]">
         {t('csvFile.format.help', { defaultValue: 'Change these if letters look wrong or the columns do not match.' })}
       </p>
