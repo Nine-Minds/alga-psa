@@ -196,7 +196,7 @@ export class TransferGaps {
 }
 
 /**
- * Record types an import writes cancelled, ended or switched off, so that nothing fires because
+ * Record types an import writes cancelled, ended, paused or switched off, so that nothing fires because
  * of it (`apply/workspaceAppliers.ts`). No package declares this: it is what an import does.
  */
 const CHANGED_ON_ARRIVAL = {
@@ -207,9 +207,14 @@ const CHANGED_ON_ARRIVAL = {
   workflow_tasks: 'ARRIVES_AS_HISTORY', workflow_history: 'ARRIVES_AS_HISTORY',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 
+/** The count, beside those of the record types, of tickets whose service level clock has not finished. They arrive paused. */
+export const UNFINISHED_CLOCKS = 'tickets.unfinished_clocks';
+/** The same tickets in a package. */
+export const hasUnfinishedClock = (ticket: Readonly<Record<string, unknown>>): boolean => ticket.policy_package_record_id != null && ticket.sla_resolution_at == null;
+
 export function changedOnArrival(counts: Readonly<Record<string, number | undefined>>): TransferGap[] {
-  return Object.entries(CHANGED_ON_ARRIVAL).flatMap(([entity, code]) => {
-    const count = counts[entity];
+  return [...Object.entries(CHANGED_ON_ARRIVAL), ['tickets', 'ARRIVES_PAUSED']].flatMap(([entity, code]) => {
+    const count = counts[code === 'ARRIVES_PAUSED' ? UNFINISHED_CLOCKS : entity];
     return count ? [{ category: 'changed' as const, reason: 'deferred', detail: `${entity}: ${code}`, code, entity, count }] : [];
   });
 }

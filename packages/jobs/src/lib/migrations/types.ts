@@ -492,6 +492,8 @@ export interface TenantImportReview {
   };
   /** Records that will exist twice under one name. */
   duplicates: NamedRecords[];
+  /** Active workflows of this tenant that start from a date a record carries. Absent when there are none. */
+  reminders?: string[];
   /** Absent when nothing here is written over. */
   replaces?: TenantImportReplacements;
   /** The list grew after the admin had agreed to it, so the start was withdrawn. */

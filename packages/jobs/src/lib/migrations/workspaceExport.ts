@@ -1,6 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
-import { declareUncarriedData } from './workspaceTableCoverage';
+import { CUSTOM_FIELD_DOCUMENTS, declareUncarriedData } from './workspaceTableCoverage';
 import { notCarriedId, statedId } from './transferBlockers';
 import { LOOKED_UP_TARGETS, jsonReferenceDocuments, mapJsonReferences } from './workspaceJsonReferences';
 import { RecordTypes, lookedUpColumns } from './lookedUpLinks';
@@ -8,7 +8,8 @@ import { ownRows } from './ownRows';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { readPricing } from './workspacePricing';
-import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX, TENANT_OWNER_DOCUMENT_TARGET_TYPES, UNCARRIED_DOCUMENT_OWNERS } from './apply/documentTargetTypes';
+import { packagedTenantSettings } from './workspaceSettings';
+import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX, TAG_REFERRER_TYPES, TAG_TARGET_TYPES, TENANT_OWNER_DOCUMENT_TARGET_TYPES, UNCARRIED_DOCUMENT_OWNERS, UNCARRIED_TAG_REFERRERS } from './apply/documentTargetTypes';
 export {
   DOCUMENT_TARGET_TYPES,
   NATIVE_FOLDER_RULE_KIND_PREFIX,
@@ -18,7 +19,7 @@ export {
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_SOURCE_REFERENCES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows, type WorkspaceField } from '@alga-psa/migration-spec';
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
@@ -242,7 +243,7 @@ export interface WorkspaceExportSignals {
 
 /**
  * Fields only a tenant's own export carries. The co-managed boundary keeps its
- * content as it was: billing attributes of operational records stay behind.
+ * content as it was: billing attributes of operational records stay behind, and so does all of `AMP_210_COLUMNS`.
  */
 const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
@@ -323,6 +324,22 @@ export function contentFieldTravels(value: string, json: boolean): boolean {
   }
 }
 
+/** One native value as the format writes it. `name` is `entity.field`: what an exact amount is refused by. */
+export function exportedValue(field: WorkspaceField, value: unknown, columnType: string | undefined, name: string): string | number | null {
+  if (value == null) return null;
+  const [entity, column] = name.split('.') as [AmpEntityType, string];
+  // A document can be nothing but a text. Fields of earlier minors are written as they were.
+  if (columnType === 'jsonb' && typeof value === 'string' && ((AMP_210_TABLES as readonly string[]).includes(entity) || AMP_210_COLUMNS[entity]?.includes(column))) return JSON.stringify(value);
+  if (field.kind === 'reference') return workspaceId(field.target!, value);
+  if (field.kind === 'json') return typeof value === 'string' ? value : JSON.stringify(value);
+  if (field.kind === 'flag') return value ? 1 : 0;
+  if (field.kind === 'number' || field.kind === 'integer') return Number(value);
+  if (field.kind === 'money') return exactMinorUnits(value, entity, column);
+  if (field.kind === 'currency') return String(value).toUpperCase();
+  if (field.kind === 'timestamp' || field.kind === 'date') return exportedDate(value, columnType, field.kind);
+  return String(value);
+}
+
 /** One explicit extractor map; every query shares the caller's tenant and MVCC snapshot. */
 export async function exportWorkspaceRecords(
   trx: Knex.Transaction,
@@ -359,7 +376,7 @@ export async function exportWorkspaceRecords(
     // A profile that withholds the billing domain simply does not read it. No
     // exclusion is recorded: the co-managed package's declared exclusions are
     // the boundary it has always declared, and `exclusions` is package content.
-    if (!profile.includeBilling && AMP_BILLING_TABLES.includes(entity)) continue;
+    if (!profile.includeBilling && [...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].includes(entity)) continue;
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
       if (profile.includeBilling && entity === 'handoff_activity') continue; // optional EE source domain
@@ -373,6 +390,7 @@ export async function exportWorkspaceRecords(
     if (entity === 'recurring_periods') columns.add('schedule_key');
     if (entity === 'financial_transactions' || entity === 'invoice_payments') columns.add('metadata');
     if (entity === 'project_states') columns.add('standard_status_id');
+    if (entity === 'work_categories' && profile.includeBilling) columns.add('standard_category_id');
     // Only declared columns are admitted; created/updated timestamps are optional on native catalogs.
     const info = await trx(mapping.table).columnInfo();
     for (const timestamp of ['created_at', 'updated_at']) if (info[timestamp]) columns.add(timestamp);
@@ -449,7 +467,7 @@ export async function exportWorkspaceRecords(
         if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') continue;
         const field = fields[column];
         let value = source[nativeColumn];
-        if (!profile.includeBilling && TENANT_OWNER_FIELDS[entity]?.includes(column)) value = null;
+        if (!profile.includeBilling && (TENANT_OWNER_FIELDS[entity]?.includes(column) || AMP_210_COLUMNS[entity]?.includes(column))) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
         if ((entity === 'time_records' || entity === 'calendar_entries') && nativeColumn === 'work_item_id') {
           // One native polymorphic edge becomes several typed, mutually exclusive AMP edges.
@@ -470,17 +488,9 @@ export async function exportWorkspaceRecords(
           if (!type && !named && column === link.first) linksToNothing.set(nativeColumn, (linksToNothing.get(nativeColumn) ?? 0) + 1);
           if (field.kind === 'reference' ? field.target !== type : !named) value = null;
         }
-        if (value == null) row[column] = null;
-        else if (field.kind === 'reference') row[column] = workspaceId(field.target!, value);
-        else if (documents.includes(column)) {
+        if (value != null && documents.includes(column)) {
           row[column] = JSON.stringify(mapJsonReferences(column, typeof value === 'string' ? JSON.parse(value) : value, workspaceId, () => { unplacedReferences += 1; }, recordTypes.of));
-        } else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
-        else if (field.kind === 'flag') row[column] = value ? 1 : 0;
-        else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
-        else if (field.kind === 'money') row[column] = exactMinorUnits(value, entity, column);
-        else if (field.kind === 'currency') row[column] = String(value).toUpperCase();
-        else if (field.kind === 'timestamp' || field.kind === 'date') row[column] = exportedDate(value, info[nativeColumn]?.type, field.kind);
-        else row[column] = String(value);
+        } else row[column] = exportedValue(field, value, info[nativeColumn]?.type, `${entity}.${column}`);
       }
       // An authored value the format cannot carry is dropped from its record,
       // which otherwise travels whole; the count is declared below. A required
@@ -515,7 +525,13 @@ export async function exportWorkspaceRecords(
     if (entity === 'contract_line_service_configs') {
       for (const row of output[entity]) row.extension_json = await readPricing(trx, tenant, String(row.source_record_id));
     }
+    if (profile.includeBilling && entity === 'work_categories') {
+      const standards = await own.unscoped('standard_categories', 'AMP names a global standard category this tenant copied').select('id', 'category_name');
+      const names = new Map(standards.map(row => [String(row.id), row.category_name]));
+      native.forEach((row, position) => { output[entity][position].standard_name = names.get(String(row.standard_category_id)) ?? null; });
+    }
     if (profile.includeBilling && entity === 'workspaces') {
+      Object.assign(output[entity][0] ?? {}, packagedTenantSettings(await own.table('tenant_settings').first('settings', 'ticket_display_settings'), workspaceId));
       const settings = await own.table('default_billing_settings').first('default_currency_code', 'credit_eligible_service_type_ids',
         ...tenantBillingDefaultFields, ...Object.keys(tenantBillingDefaultReferences));
       // Declarative tenant policy only. The tax source a client without an
@@ -572,6 +588,7 @@ export async function exportWorkspaceRecords(
         entity_package_record_id: workspaceId('assets', asset.asset_id), field_name: name, value_json: JSON.stringify(value) });
     }
   }
+  if (profile.includeBilling) await exportCustomFieldValues(trx, own, rows, exclude);
   // Imported workflow task history is inert audit evidence, not a live execution. Its canonical
   // fields and resolved native references are retained there so the next AMP export loses nothing.
   const historical = await own.table('audit_logs').where({ operation: 'amp_workflow_history_imported' }).select('audit_id', 'details');
@@ -628,10 +645,11 @@ export async function exportWorkspaceRecords(
   }
   const included = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
   const linkTargets = profile.includeBilling ? TENANT_OWNER_DOCUMENT_TARGET_TYPES : DOCUMENT_TARGET_TYPES;
-  for (const linkEntity of ['document_links', 'asset_links']) {
+  const links: Readonly<Record<string, Readonly<Record<string, AmpEntityType>>>> = { document_links: linkTargets, asset_links: linkTargets, tag_links: TAG_TARGET_TYPES };
+  for (const [linkEntity, targets] of Object.entries(links)) {
     let dangling = 0;
     output[linkEntity] = (output[linkEntity] ?? []).flatMap(row => {
-      const entity = linkTargets[String(row.target_type)];
+      const entity = targets[String(row.target_type)];
       const id = workspaceId(entity, row.target_id);
       if (!entity || !included.get(entity)?.has(id)) {
         // Every record of a known kind is in the output or declared as withheld, so
@@ -644,6 +662,13 @@ export async function exportWorkspaceRecords(
     });
     if (dangling) logger.info('[tenant_export] links to deleted or declared records were dropped', { entity: linkEntity, count: dangling });
   }
+  // What a tag is kept for: a setting that was deleted, or one whose area is declared, keeps nothing here.
+  output.tag_references = (output.tag_references ?? []).flatMap(row => {
+    const entity = TAG_REFERRER_TYPES[String(row.target_type)], id = entity && workspaceId(entity, row.target_id);
+    if (id && included.get(entity)?.has(id)) return [{ ...row, target_type: entity, target_id: id }];
+    if (!entity && !UNCARRIED_TAG_REFERRERS.has(String(row.target_type))) exclude('deferred', 'tag_references: the setting is unclassified.', { code: 'PARENT_UNAVAILABLE', entity: 'tag_references' });
+    return [];
+  });
   output.document_folder_rules = (output.document_folder_rules ?? []).flatMap(row => {
     const target = DOCUMENT_TARGET_TYPES[String(row.kind)];
     if (!target) {
@@ -669,7 +694,7 @@ export async function exportWorkspaceRecords(
   reconcileWorkspaceReferences(rows, exclude);
   // A record dropped for a missing parent was declared above; its links go with it.
   const remaining = new Map(Object.entries(output).map(([entity, records]) => [entity, new Set(records.map(row => String(row.package_record_id)))]));
-  for (const linkEntity of ['document_links', 'asset_links']) {
+  for (const linkEntity of Object.keys(links)) {
     output[linkEntity] = (output[linkEntity] ?? []).filter(row => remaining.get(String(row.target_type))?.has(String(row.target_id)));
   }
   if (profile.includeBilling) nameFolderOwners(output, remaining, exclude);
@@ -711,8 +736,8 @@ async function nameChosenLayouts(own: ReturnType<typeof tenantDb>, output: Recor
  */
 function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown>[]>): void {
   const introduced: Array<[AmpEntityType, (column: string) => boolean]> = [
-    ...[...AMP_28_TABLES, ...AMP_29_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
-    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
+    ...[...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES].map((entity): [AmpEntityType, () => boolean] => [entity, () => true]),
+    ...[...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS)].map(([entity, columns]): [AmpEntityType, (column: string) => boolean] => [entity as AmpEntityType, column => columns.includes(column)]),
   ];
   const ids = new Map<string, Set<string>>();
   const known = (entity: string) => {
@@ -748,6 +773,28 @@ function dropLinksToDeletedRecords(output: Record<string, Record<string, unknown
       for (const row of output[entity] ?? []) if (row[column] != null && !known(targetTable).has(String(row[column]))) { row[column] = null; count += 1; }
       if (count) logger.info('[tenant_export] links to deleted records were dropped', { entity, column, count });
     }
+  }
+}
+
+/**
+ * The named values a ticket and a client keep in a document of their own. Nothing declares these names: the
+ * product, an integration or an API client wrote them, and each travels under its own.
+ */
+async function exportCustomFieldValues(trx: Knex.Transaction, own: ReturnType<typeof tenantDb>, rows: AmpPackageRows, exclude: WorkspaceExclude): Promise<void> {
+  for (const [entity, { table, key, fields }] of Object.entries(CUSTOM_FIELD_DOCUMENTS)) {
+    let tooLarge = 0;
+    const page = (after?: string) => own.table(table).whereRaw(`jsonb_strip_nulls(${fields}) not in ('{}'::jsonb, 'null'::jsonb)`)
+      .modify(query => { if (after) query.where(key, '>', after); }).orderBy(key).limit(1000).select(key, trx.raw(`${fields} as fields`));
+    for (let records = await page(); records.length; records = await page(records.at(-1)![key])) for (const record of records) {
+      for (const [name, value] of Object.entries(mapJsonReferences('properties', record.fields, workspaceId) as Record<string, unknown>)) {
+        if (value === null) continue;
+        const text = JSON.stringify(value);
+        if (!name || Buffer.byteLength(name, 'utf8') > AMP_LIMITS.textBytes || Buffer.byteLength(text, 'utf8') > AMP_LIMITS.extensionJsonBytes || jsonDepth(value) > AMP_LIMITS.extensionJsonDepth) { tooLarge += 1; continue; }
+        appendRow(rows, 'custom_field_values', { package_record_id: `${entity}-field:${rows.custom_field_values?.length ?? 0}`, entity_type: entity as AmpEntityType,
+          entity_package_record_id: workspaceId(entity, record[key]), field_name: name, value_json: text });
+      }
+    }
+    if (tooLarge) exclude('deferred', `${tooLarge} additional ${entity} value(s) exceeded the AMP limit and were left out; the records themselves travel.`, { code: 'CONTENT_TOO_LARGE', entity, count: tooLarge });
   }
 }
 

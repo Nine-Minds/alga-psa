@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { dateTriggerSourceDefinitions } from '@alga-psa/event-schemas';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import { AMP_ENTITY_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { findOwnWork, receivedSources } from './tenantImportFreshness';
 import { findReplacements } from './tenantImportReplacements';
-import { changedOnArrival, sortedGaps } from './transferBlockers';
+import { UNFINISHED_CLOCKS, changedOnArrival, sortedGaps } from './transferBlockers';
 import { preflightWorkspaceTransfer } from './workspaceTransferPreflight';
 import { REVIEW_REPORT, type NamedRecords, type ReviewedRole, type TenantImportReview } from './types';
 
@@ -42,19 +43,34 @@ export async function reviewTenantImport(knex: Knex, tenant: string, input: {
     packageId: report.package.manifest?.package_id ?? '',
     exportedAt: report.package.manifest?.export_completed_at ?? report.package.manifest?.created_at ?? null,
     counts: Object.fromEntries(Object.entries(report.stagedCounts).filter((entry): entry is [string, number] => Number(entry[1]) > 0)),
-    gaps: sortedGaps([...report.gaps, ...changedOnArrival(report.stagedCounts)]),
+    gaps: sortedGaps([...report.gaps, ...changedOnArrival({ ...report.stagedCounts, [UNFINISHED_CLOCKS]: report.unfinishedClocks })]),
     blockers,
     found,
     people: { arriving: 0, matched: [], activeElsewhere: [] },
     duplicates: [],
     rolesChanging: [],
   };
-  if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath));
+  if (review.state === 'ready') Object.assign(review, await comparePeopleAndNames(knex, tenant, input.packagePath), await dateReminders(knex, tenant));
   return withFingerprint(review);
 }
 
 export function withFingerprint(review: Omit<TenantImportReview, 'fingerprint'>): TenantImportReview {
   return { ...review, fingerprint: createHash('sha256').update(JSON.stringify({ ...review, fingerprint: undefined })).digest('hex') };
+}
+
+/**
+ * What the daily scan can start on imported records. The packaged workflows arrive paused, and nothing but a
+ * workflow listens to the scan's events (a check-in that is due also sends email, but check-outs do not
+ * travel), so only the workflows that are active here already are left.
+ */
+async function dateReminders(knex: Knex, tenant: string): Promise<Pick<TenantImportReview, 'reminders'>> {
+  const events = new Set<unknown>(dateTriggerSourceDefinitions.flatMap(source => 'domainEvent' in source ? [source.domainEvent.eventType] : []));
+  const own = tenantDb(knex, tenant), reminders: string[] = [];
+  for (const { workflow_id, name } of await own.table('workflow_definitions').where({ status: 'published', is_paused: false }).orderBy('name').select('workflow_id', 'name')) {
+    const trigger = (await own.table('workflow_definition_versions').where({ workflow_id }).orderBy('version', 'desc').first('definition_json'))?.definition_json?.trigger;
+    if (trigger?.type === 'date' || (trigger?.type === 'event' && events.has(trigger.eventName))) reminders.push(String(name));
+  }
+  return reminders.length ? { reminders } : {};
 }
 
 /** An earlier import brought records of the same source; see `receivedSources`. */

@@ -35,8 +35,8 @@ describe('a tenant transfer accounts for every tenant table', () => {
   it('says why each area of money is not carried yet', () => {
     expect(Object.fromEntries(Object.entries(BLOCKING_AREAS).map(([area, { reason }]) => [area, reason]))).toEqual({
       price_list_drafts: 'stays behind; apply or discard the price book at the source, or import its file again here',
-      contract_templates: 'planned for AMP 2.10, after the buckets, blocks and discounts they copy',
-      marketplace_pricing: 'planned for AMP 2.11; needs a way to bind the connections made at the destination',
+      contract_templates: 'planned for a later minor, after the buckets, blocks and discounts they copy',
+      marketplace_pricing: 'planned for a later minor; needs a way to bind the connections made at the destination',
     });
   });
 

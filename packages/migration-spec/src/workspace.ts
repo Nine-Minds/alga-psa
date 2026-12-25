@@ -2484,6 +2484,8 @@ export const AMP_CORE_DETAIL_FIELDS = {
     timezone: { kind: 'text' },
     asset_prefix: { kind: 'text' },
     policy_package_record_id: { kind: 'reference', target: 'service_policies', deferred: true },
+    merged_into_package_record_id: { kind: 'reference', target: 'organizations', deferred: true },
+    merged_at: { kind: 'timestamp' },
   },
   locations: {
     notes: { kind: 'text' },
@@ -2501,6 +2503,8 @@ export const AMP_CORE_DETAIL_FIELDS = {
     work_arrangement: { kind: 'text' },
     kind: { kind: 'text' },
     client_admin: { kind: 'flag' },
+    email_kind: { kind: 'text' },
+    email_label_package_record_id: { kind: 'reference', target: 'contact_email_labels', deferred: true },
   },
   tickets: {
     due_at: { kind: 'timestamp' },
@@ -2536,6 +2540,7 @@ export const AMP_CORE_DETAIL_FIELDS = {
   },
   ticket_comments: {
     resolution: { kind: 'flag' },
+    automatic: { kind: 'flag' },
   },
   assets: {
     purchase_cost_minor: { kind: 'money' },
@@ -2543,6 +2548,7 @@ export const AMP_CORE_DETAIL_FIELDS = {
     order_number: { kind: 'text' },
     ownership: { kind: 'text' },
     last_audited_at: { kind: 'timestamp' },
+    audit_result: { kind: 'text' },
     requestable: { kind: 'flag' },
     location_text: { kind: 'text' },
   },

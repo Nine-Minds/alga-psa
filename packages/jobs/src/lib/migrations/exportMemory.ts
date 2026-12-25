@@ -16,7 +16,7 @@
 import { getHeapStatistics } from 'node:v8';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ownRows } from './ownRows';
 
@@ -80,7 +80,7 @@ export async function estimateExportMemory(
   const sources: Array<[string, string]> = [
     ...Object.entries(CORE_ENTITY_TABLES),
     ...AMP_WORKSPACE_TABLES
-      .filter(entity => options.includeBilling || !AMP_BILLING_TABLES.includes(entity))
+      .filter(entity => options.includeBilling || ![...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].includes(entity))
       .map((entity): [string, string] => [entity, WORKSPACE_MAPPING[entity].table]),
   ];
   const estimate: ExportMemoryEstimate = { heapBytes: 0, rows: 0, textBytes: 0, largestEntity: 'organizations' };
