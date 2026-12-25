@@ -10,7 +10,10 @@ commas, and often an older text encoding that turned "Müller" into "M�ller". 
 - **Tax and Xero files and the asset import** get the encoding only. Tax and Xero files still need commas.
 
 **Clear errors.** A file that cannot be read now says why: it is empty, it has no header row, row 7 has 3 columns instead of 5, a
-quotation mark in row 9 is not closed, or the encoding is unknown.
+quotation mark in row 9 is not closed, or the encoding is unknown. When an export has several files, the message names the file.
+
+**Row numbers match the file.** Notes, errors, the price book preview and its report count the header row and blank lines, as a
+spreadsheet does. Imports made before this change keep their old numbers.
 
 **Rows with the wrong number of columns.** In the import windows they no longer stop the file. The window lists them before the
 import starts, leaves them out and imports the rest. If no row fits, it says so and does not start. In Settings and price books the
@@ -22,7 +25,10 @@ file still stops at the first such row, and the message now names it.
 - Project tasks: a slash date such as 03/04/2026 is flagged in semicolon files. Files with commas or tabs keep month/day.
 - Dates with points, such as 24.12.2026, have the day first in every file.
 - Project tasks: a number that used to be cut short, such as `1,5` becoming 1, is now flagged in any file.
-- Settings and price books: `12,50` in a file with decimal points used to become 1250. It is now refused.
+- Marketplace price lists: a wholesale or retail amount such as `12,50` in a file with decimal points used to become 1250. It is now
+  refused. Other amounts in Settings and price books were already refused.
+- ConnectWise and MSP Manager: hours follow the file's decimal mark too, so `1,25` is 75 minutes. `1.234` hours in such a file is
+  flagged.
 
 **What was not done**
 
@@ -31,12 +37,10 @@ file still stops at the first such row, and the message now names it.
 - Slash dates outside project tasks are read as before.
 - No mapping step in Settings, no exports.
 
-**What was checked.** Automated tests only. The browser test for the new case is written but **was not run**: this work had no
-running app. See the end.
+**What was checked.** Automated tests, some of them with a real database. The browser tests for the new cases are written but **were
+not run**: this work had no running app. See the end.
 
 **What needs a decision.** Nothing.
-
-This PR is stacked on `feature/opening_stock_records_import` and shows its changes too until that merges.
 
 ## What changed
 
@@ -47,27 +51,34 @@ This PR is stacked on `feature/opening_stock_records_import` and shows its chang
 - **Streaming converter.** `streamSpreadsheet` still keeps the file on disk. It reads it once more to find the encoding, because the
   first umlaut can be far down. ConnectWise and MSP Manager files follow their file's decimal mark.
 - **Failures.** `SpreadsheetReadError` carries a code and the row. Five new job failure codes (`csv_*`) and five upload codes
-  (`AMP_CSV_*`) lead to translated messages. The import's page names the file when an export has several.
+  (`AMP_CSV_*`) lead to translated messages. The import's page names the file when an export has several,
+  also when the files were uploaded. A file with a header row and nothing below it is an error when it is imported on its own; in an
+  export of several files an empty one is normal.
 - **Notes on the import's page.** `CSV_FILE_FORMAT` says how the file was read when that was not UTF-8 with commas.
   `CSV_AMBIGUOUS_VALUE` names an amount with two meanings and hides it from users who may not see prices.
-- **Price book uploads.** The corrected format travels in the `x-amp-csv-format` header. It is part of the upload's identity only when
-  something was corrected, so that earlier uploads can still be resumed.
+- **Price book uploads.** The corrected format travels in the `x-amp-csv-format` header. The format is part of the upload's identity when
+  the user corrected it, when the text is not UTF-8 or when amounts have decimal commas. A file that was misread before this change
+  therefore starts a new job. Other earlier uploads can still be resumed.
 - **Translations** for all ten languages and the two pseudo-locales.
 
 ## Worth knowing in review
 
 - Opening stock row numbers now count the header row, as in the other windows and in the spreadsheet.
+- A price row's `source_record_id` is now its row in the file. Derived ids of other records still count data rows, so that importing a
+  file again finds the records it made before.
 - HaloPSA files are written by our own pull, always as UTF-8 with commas and decimal points. A copy saved again in another format is
   read and noted, but its numbers are still expected with a decimal point.
 - Not switched, because they do not go through these readers: the knowledge base and Stripe customer imports and the accounting API.
 
 ## Checked
 
-- Unit, dialog and route tests of the touched code, including the real conversion thread. Type checks of the server and of the core,
-  ui, clients, tickets, projects, inventory, jobs, integrations and migration-connectors packages. The i18n checks.
+- Unit, dialog and route tests of the touched code, including the real conversion thread.
+- Database tests of the import pipeline, price books and HaloPSA on a private Postgres. One of them imports a Windows-1252 clients
+  file with semicolons, as Settings does, and finds the umlauts in the saved name.
+- Type checks of the server (Community and Enterprise) and of the touched packages. The i18n checks.
 
 **Not run**
 
-- `records-import-dialogs.playwright.test.ts`, "files that Excel saves in Europe". It covers Clients and Contacts; Settings has no
-  browser case.
-- Tests that need a database, including a whole price book upload.
+- The two new cases in `records-import-dialogs.playwright.test.ts`: "files that Excel saves in Europe" for the Clients and Contacts
+  windows, and "the same kind of clients file through Settings > Import/Export". They need a running app.
+- `price-book-csv-import.playwright.test.ts`, where the expected row numbers changed.
