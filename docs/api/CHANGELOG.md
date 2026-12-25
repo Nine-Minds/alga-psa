@@ -2,6 +2,19 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-25 — Project tasks: deletes refused when time is logged, new task webhook events
+
+**Affected:** `DELETE /api/v1/projects/tasks/{taskId}`, `DELETE /api/v1/projects/{id}/phases/{phaseId}`; project webhooks
+
+**Changes:**
+
+- **Deletion with logged time.** Deleting a task that has time entries, or a phase with any such task, now fails with `409` and changes nothing. A successful delete removes the task's comments, checklist items, resources, dependencies, ticket links and tags with it.
+- **New webhook events.** `project.task.unassigned`, `project.task.deleted`, `project.task.comment.added`, `project.task.comment.updated` and `project.task.comment.deleted`. `project.task.deleted` carries a snapshot of the task as it was before deletion, and one is sent per task when a phase or project is deleted. In co-managed workspaces only comments on explicitly shared threads are delivered. See [Project Webhooks](api-rate-limiting-and-webhooks.md#project-webhooks).
+- **Every write path publishes.** Task events now fire for changes made through REST, the screens, My Activities, workflows, inbound webhooks, imports, templates and cascades. A patch that changes nothing, or only reorders tasks inside a status, sends nothing. A by-product assignee change (template applied, removed user's tasks reassigned, time logged on an unassigned task) sends `project.task.created` or `project.task.updated` without `project.task.assigned`.
+- **Inbound webhooks.** Mappings that create a record with an external ID no longer fail on upsert.
+
+**Migration note:** Integrations that delete tasks or phases should handle `409` by leaving the task in place or removing its time entries first. Subscribers that react to `project.task.assigned` will no longer see it for by-product assignee changes.
+
 ## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints
 
 **Affected endpoints:** `POST /api/v1/time-sheets/{id}/submit`, `PUT /api/v1/time-sheets/{id}` with `approval_status: "SUBMITTED"`, new `GET` and `POST /api/v1/time-sheets/{id}/comments`, `/api/v1/time-entries` (create, update, bulk, list, export, stop-tracking), `POST /api/v1/stopwatch/{id}/log`, `GET /api/v1/time-sheets`
