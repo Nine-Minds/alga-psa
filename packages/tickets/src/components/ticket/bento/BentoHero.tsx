@@ -26,6 +26,7 @@ import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { computeSlaClocks, formatSlaLabel, type TicketSlaFields } from './slaClocks';
+import { HeroField } from './HeroField';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import { useInboundEmailView } from '@alga-psa/ui/components/EmailHtmlViewer';
@@ -164,17 +165,6 @@ interface BentoHeroProps {
     documentIds: string[];
   }) => Promise<{ deletedDocumentIds: string[]; failures: Array<{ documentId: string; reason: string }> }>;
   resolveTicketAttachmentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
-}
-
-function HeroField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`min-w-0 ${className ?? ''}`}>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-0.5">
-        {label}
-      </div>
-      {children}
-    </div>
-  );
 }
 
 /**
@@ -1137,7 +1127,15 @@ export function BentoHero({
               </>
             ))}
           </HeroField>
-          <HeroField label={t('bento.hero.priority', 'Priority')} className="relative">
+          <HeroField
+            label={t('bento.hero.priority', 'Priority')}
+            // D5: changing the priority here clears Impact and Urgency, so say so when the ticket
+            // on an ITIL board carries no assessment.
+            note={itilAssessmentMissing
+              ? `${t('itil.impact', 'Impact')} × ${t('itil.urgency', 'Urgency')}: ${t('itil.notAssessed', 'Not assessed')}`
+              : undefined}
+            noteId={`${id}-itil-not-assessed`}
+          >
             {renderLiveField('priority_id', '', (
               <CustomSelect
                 id={`${id}-priority-select`}
@@ -1149,17 +1147,6 @@ export function BentoHero({
                 className="!w-full"
               />
             ))}
-            {/* D5: changing the priority here clears Impact and Urgency, so say so when the ticket
-                on an ITIL board carries no assessment. On a wide ticket the note stands beside the label:
-                under one field it opened an empty band under the three next to it. */}
-            {itilAssessmentMissing ? (
-              <p
-                className="mt-1 text-xs text-[rgb(var(--color-text-500))] @[1000px]/hero:absolute @[1000px]/hero:right-0 @[1000px]/hero:top-0 @[1000px]/hero:mt-0 @[1000px]/hero:max-w-[calc(100%-4rem)] @[1000px]/hero:truncate @[1000px]/hero:text-[11px] @[1000px]/hero:leading-[15px]"
-                id={`${id}-itil-not-assessed`}
-              >
-                {t('itil.impact', 'Impact')} × {t('itil.urgency', 'Urgency')}: {t('itil.notAssessed', 'Not assessed')}
-              </p>
-            ) : null}
           </HeroField>
           {responseStateTrackingEnabled ? (
             <HeroField label={t('bento.hero.replyStatus', 'Reply status')}>
