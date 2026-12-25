@@ -118,24 +118,33 @@ describeDb('ApiUserController.replaceRoles role-assignment policy', () => {
     await db('permissions').insert([
       perm('user', 'update'), perm('user', 'admin'), perm('user', 'read'),
       perm('security_settings', 'update'), perm('security_settings', 'read'), perm('ticket', 'read'),
+      perm('client', 'update'),
+      { tenant, permission_id: 'portal:read', resource: 'portal', action: 'read', msp: false, client: true },
     ]);
     await db('roles').insert([
       { tenant, role_id: 'r-admin', role_name: 'Admin', msp: true, client: false },
       { tenant, role_id: 'r-useradmin', role_name: 'UserManager', msp: true, client: false },
       { tenant, role_id: 'r-tech', role_name: 'Technician', msp: true, client: false },
+      { tenant, role_id: 'r-clientmgr', role_name: 'ClientManager', msp: true, client: false },
+      { tenant, role_id: 'r-portal', role_name: 'Portal User', msp: false, client: true },
     ]);
     const grant = (role: string, ...ids: string[]) => ids.map((permission_id) => ({ tenant, role_id: role, permission_id }));
     await db('role_permissions').insert([
       ...grant('r-admin', 'user:update', 'user:admin', 'user:read', 'security_settings:update', 'security_settings:read', 'ticket:read'),
       ...grant('r-useradmin', 'user:update', 'user:read', 'ticket:read'),
       ...grant('r-tech', 'ticket:read'),
+      // client:update (no user:update, no security_settings:*); user:read only for the response read-back
+      ...grant('r-clientmgr', 'client:update', 'user:read', 'ticket:read'),
+      ...grant('r-portal', 'portal:read'),
     ]);
-    await db('users').insert(['admin', 'admin2', 'manager', 'victim'].map((user_id) => ({ tenant, user_id, user_type: 'internal', hashed_password: 'x' })));
+    await db('users').insert(['admin', 'admin2', 'manager', 'victim', 'clientmgr'].map((user_id) => ({ tenant, user_id, user_type: 'internal', hashed_password: 'x' })));
+    await db('users').insert({ tenant, user_id: 'portaluser', user_type: 'client', hashed_password: 'x' });
     await db('user_roles').insert([
       { tenant, user_id: 'admin', role_id: 'r-admin' },
       { tenant, user_id: 'admin2', role_id: 'r-admin' },
       { tenant, user_id: 'manager', role_id: 'r-useradmin' }, // user:update only
       { tenant, user_id: 'victim', role_id: 'r-tech' },
+      { tenant, user_id: 'clientmgr', role_id: 'r-clientmgr' },
     ]);
   });
 
@@ -164,5 +173,19 @@ describeDb('ApiUserController.replaceRoles role-assignment policy', () => {
     expect(await rolesOf('victim')).toEqual(['r-tech']);
     expect((await put('admin', 'victim', ['r-useradmin'], 'admin2')).status).toBe(200);
     expect(await rolesOf('victim')).toEqual(['r-useradmin']);
+  });
+
+  it('lets an MSP user holding client:update (not user:update) assign a pure client role to a portal user', async () => {
+    const res = await put('clientmgr', 'portaluser', ['r-portal']);
+    expect(res.status).toBe(200);
+    expect(await rolesOf('portaluser')).toEqual(['r-portal']);
+  });
+
+  it('still refuses that client:update caller an MSP role', async () => {
+    const res = await put('clientmgr', 'victim', ['r-admin']);
+    expect(res.status).toBe(403);
+    expect(await rolesOf('victim')).toEqual(['r-tech']);
+    const self = await put('clientmgr', 'clientmgr', ['r-admin']);
+    expect(self.status).toBe(403);
   });
 });

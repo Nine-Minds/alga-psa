@@ -16,7 +16,12 @@ import { tenantDb } from './tenantDb';
  *    every role being added is a pure client-portal role — AND every role being added must
  *    have effective permissions that are a subset of the actor's own. A user can therefore
  *    never raise their own (or anyone's) authority above what they already hold, which
- *    rejects the "user:update-only user assigns themselves MSP Admin" escalation.
+ *    rejects the "user:update-only user assigns themselves MSP Admin" escalation;
+ *  - exception: an MSP principal's keys only cover MSP-flagged permissions, so the subset
+ *    check is skipped for PURE client-portal roles (client && !msp) when the holder is an MSP
+ *    principal. This lets MSP staff with `user:update` / `client:update` manage contacts'
+ *    portal roles. MSP roles, mixed roles and every role assigned by a client user stay
+ *    subset-checked; client users never get the exemption.
  *
  * The subject is the effective user plus, for act-as API calls, the via principal; BOTH must
  * satisfy the policy (same intersection semantics as hasApiContextPermission).
@@ -33,6 +38,7 @@ export type RoleAssignmentDecision =
 
 interface Holder {
   keys: Set<string>;
+  isMspPrincipal: boolean;
 }
 
 async function loadHolder(trx: Knex | Knex.Transaction, tenant: string, userId: string): Promise<Holder | null> {
@@ -53,7 +59,7 @@ async function loadHolder(trx: Knex | Knex.Transaction, tenant: string, userId: 
       keys.add(`${p.resource}:${p.action}`);
     }
   }
-  return { keys };
+  return { keys, isMspPrincipal: isMsp };
 }
 
 async function decideForSubject(
@@ -73,6 +79,8 @@ async function decideForSubject(
   if (!canDelegate) return { allowed: false, reason: 'permission_denied', subjectUserId };
 
   for (const role of addedRoles) {
+    // MSP principals' keys exclude client-only permissions, so pure client roles are exempt.
+    if (holder.isMspPrincipal && role.client && !role.msp) continue;
     const needed = rolePermissionKeys.get(role.role_id) ?? new Set<string>();
     for (const key of needed) {
       if (!holder.keys.has(key)) {
@@ -125,8 +133,10 @@ export async function authorizeRoleAssignment(
 
 /**
  * Which of `roles` the caller may be shown / may pick from. Holders of `security_settings:read`
- * or `:update` manage roles and see all of them; everyone else sees only roles whose effective
- * permissions are a subset of their own, so ids of privileged roles are not handed out.
+ * or `:update` manage roles and see all of them. MSP principals holding `user:update` or
+ * `client:update` also see every pure client-portal role (client && !msp). Everything else
+ * (MSP roles, mixed roles, and all roles for client users) is limited to roles whose effective
+ * permissions are a subset of the caller's own, so ids of privileged roles are not handed out.
  */
 export async function filterRolesVisibleToUser<T extends { role_id: string }>(
   trx: Knex | Knex.Transaction,
@@ -140,6 +150,14 @@ export async function filterRolesVisibleToUser<T extends { role_id: string }>(
   const ids = roles.map((r) => r.role_id);
   if (!ids.length) return [];
   const db = tenantDb(trx, tenant);
+  const exemptPureClient = new Set<string>();
+  if (holder.isMspPrincipal && (holder.keys.has('user:update') || holder.keys.has('client:update'))) {
+    const flags: Array<{ role_id: string; msp?: boolean; client?: boolean }> = await db
+      .table('roles')
+      .whereIn('role_id', ids)
+      .select('role_id', 'msp', 'client');
+    for (const f of flags) if (f.client && !f.msp) exemptPureClient.add(f.role_id);
+  }
   const query = db.table('role_permissions').whereIn('role_permissions.role_id', ids);
   db.tenantJoin(query, 'permissions', 'role_permissions.permission_id', 'permissions.permission_id');
   const rows: Array<{ role_id: string; resource: string; action: string }> = await query.select(
@@ -148,6 +166,9 @@ export async function filterRolesVisibleToUser<T extends { role_id: string }>(
     'permissions.action as action',
   );
   const exceeds = new Set<string>();
-  for (const r of rows) if (!holder.keys.has(`${r.resource}:${r.action}`)) exceeds.add(r.role_id);
+  for (const r of rows) {
+    if (exemptPureClient.has(r.role_id)) continue;
+    if (!holder.keys.has(`${r.resource}:${r.action}`)) exceeds.add(r.role_id);
+  }
   return roles.filter((r) => !exceeds.has(r.role_id));
 }
