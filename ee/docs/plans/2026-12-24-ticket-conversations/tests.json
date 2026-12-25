@@ -1,0 +1,299 @@
+[
+  {
+    "id": "T001",
+    "description": "Gate: a tenant with only release-v2-0-feature on sees nothing; the new flag admits; Pro entry points stay closed on Community and below Pro even with the flag on",
+    "implemented": false,
+    "featureIds": [
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Gate: with a named conversation stored, flag off still reads and receives; kill switch closes reads, writes, routes and jobs, and data is intact when lifted",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F004"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Migrated database: post into a named conversation, then assert that ticket stream, portal detail and dashboard, search index and ACL, REST, mobile, email export, counts and comment email exclude it while a main-stream comment on the same ticket still appears",
+    "implemented": false,
+    "featureIds": [
+      "F005",
+      "F006",
+      "F007"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Contract: every comment_threads reader uses the exclusion helper or is listed as conversation-aware; adding an unlisted reader fails",
+    "implemented": false,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Migrated database: action, REST, inbound, workflow and portal writers all refuse a reply to a named thread, and a main-stream reply is unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Migrated database: an unregistered kind cannot be created or posted to but still reads; a ticket shared between tenants refuses creation and its partner tenant sees no named content",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Migrated database: deleting a ticket and exporting or deleting a tenant handle every conversation table and file",
+    "implemented": false,
+    "featureIds": [
+      "F012",
+      "F021"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Migrated database: create, list, read, post and reply across staff, seat technician, other client's seat technician, other tenant and revoked user, including names and counts",
+    "implemented": false,
+    "featureIds": [
+      "F013",
+      "F014",
+      "F015",
+      "F016",
+      "F017"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Migrated database: a named post leaves response state, SLA, first response, status and bundles unchanged and sends no external email",
+    "implemented": false,
+    "featureIds": [
+      "F017",
+      "F018"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Edit, delete, react and download in a named conversation follow comment permissions, and a file URL from a private conversation is refused to a seat technician",
+    "implemented": false,
+    "featureIds": [
+      "F019",
+      "F020"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "REST: list, read, create and post succeed for an authorized key and answer 404 when the capability is closed",
+    "implemented": false,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Migrated database: draft save, conflict, discard, late autosave, author isolation, and publish-once with replay and conflicting reuse",
+    "implemented": false,
+    "featureIds": [
+      "F023",
+      "F025",
+      "F026"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Component: switching and reloading restores the draft; inserting a prepared draft into a composer with text asks first; Entry and Grid composers are otherwise unchanged",
+    "implemented": false,
+    "featureIds": [
+      "F024",
+      "F027"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Migrated database: unread moves forward per conversation only; follower, assignee and mention are notified once; a user revoked before delivery gets nothing; explicit unfollow sticks",
+    "implemented": false,
+    "featureIds": [
+      "F028",
+      "F029",
+      "F030"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Notification link opens the exact message; its email has no reply token; Done reopens on an outside reply and not on an internal post; close warning does not block; drafts, AI and automated mail stay silent",
+    "implemented": false,
+    "featureIds": [
+      "F031",
+      "F032",
+      "F033",
+      "F034"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Workflow: the event fires once per published message with kind, direction, audience and author type, carries no name or body, and filters to an inbound email reply",
+    "implemented": false,
+    "featureIds": [
+      "F035",
+      "F036"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Component: a plain ticket shows only New conversation; the navigator lists readable rows with audience text; both layouts, narrow width and drawer behave the same",
+    "implemented": false,
+    "featureIds": [
+      "F037",
+      "F038",
+      "F039",
+      "F040",
+      "F044",
+      "F045"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, open All activity, and open a denied link",
+    "implemented": false,
+    "featureIds": [
+      "F040",
+      "F041",
+      "F042",
+      "F043"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Query budget: ticket open, comment add, portal ticket view and inbound reply counts are unchanged for tenants with no named conversations",
+    "implemented": false,
+    "featureIds": [
+      "F039",
+      "F065"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Migrated database: share into the main stream and into a conversation; only chosen files copy; source edits do not propagate; a reader without source access sees no origin; an existing draft is protected",
+    "implemented": false,
+    "featureIds": [
+      "F046",
+      "F047",
+      "F048",
+      "F049",
+      "F050"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Test mailbox: two email conversations on one ticket send to separate recipients with separate threads, no ticket history, no customer copy and no new contacts or users",
+    "implemented": false,
+    "featureIds": [
+      "F051",
+      "F054",
+      "F055",
+      "F056"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "A change to sender, recipients, body or one file byte after review blocks the send and keeps the draft; double submit sends once; an unknown outcome is not retried; a seat technician cannot send",
+    "implemented": false,
+    "featureIds": [
+      "F052",
+      "F053",
+      "F057"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Test mailbox on both inbound paths: vendor reply, new colleague, duplicate delivery and files each land once in the right conversation; an automatic reply raises no attention",
+    "implemented": false,
+    "featureIds": [
+      "F058",
+      "F059",
+      "F060",
+      "F061",
+      "F062"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Forged, conflicting, expired and unauthenticated replies, and any conversation reply on Community or under the kill switch, create no comment and no ticket and are quarantined in every inbound runtime",
+    "implemented": false,
+    "featureIds": [
+      "F063",
+      "F064"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "An administrator releases a held reply once; a second release returns the first result; a non-administrator cannot see it; an unauthenticated one can only be dismissed",
+    "implemented": false,
+    "featureIds": [
+      "F066",
+      "F067",
+      "F068"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Every row of the closed-ticket policy: both switches, inside and past cutoff, automated, acknowledgment and rate limited; repeated late replies reuse one follow-up; existing customer reopen tests are unchanged",
+    "implemented": false,
+    "featureIds": [
+      "F069",
+      "F070",
+      "F071"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Migrated database: AI context per audience and asker, an injection fixture that cannot widen it, and a result discarded after an access change",
+    "implemented": false,
+    "featureIds": [
+      "F072",
+      "F073"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
+    "implemented": false,
+    "featureIds": [
+      "F074",
+      "F075",
+      "F076",
+      "F077",
+      "F078"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Community build: internal conversations, drafts, navigator, attention and sharing work end to end with no Pro entry point and no runtime import from ee",
+    "implemented": false,
+    "featureIds": [
+      "F002",
+      "F013",
+      "F017",
+      "F078"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "Complete journey on fixtures: vendor send and reply, share to the customer, AI recap, synthesis, held reply release, reopen, portal view, kill switch and restore, following the runbook",
+    "implemented": false,
+    "featureIds": [
+      "F079",
+      "F080"
+    ]
+  }
+]

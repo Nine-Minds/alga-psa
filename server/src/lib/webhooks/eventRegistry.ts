@@ -24,7 +24,7 @@
  * `classifyEventTypes` / `assertEventTypesAllowed`.
  */
 
-export type WebhookEntity = 'ticket' | 'project' | 'client' | 'contact' | 'client_location' | 'quote';
+export type WebhookEntity = 'ticket' | 'project' | 'client' | 'contact' | 'client_location' | 'quote' | 'asset' | 'checkout';
 
 export interface WebhookEventDefinition {
   readonly name: string;
@@ -36,7 +36,7 @@ export interface WebhookEventDefinition {
 const def = <const T extends WebhookEventDefinition>(d: T): T => d;
 
 export const WEBHOOK_EVENT_REGISTRY = [
-  // ---- ticket (unchanged) ------------------------------------------------
+  // ---- ticket ------------------------------------------------------------
   def({ name: 'ticket.created', entity: 'ticket', sourceEvents: ['TICKET_CREATED'], entityIdKeys: ['ticket_id'] }),
   def({ name: 'ticket.updated', entity: 'ticket', sourceEvents: ['TICKET_UPDATED'], entityIdKeys: ['ticket_id'] }),
   def({ name: 'ticket.assigned', entity: 'ticket', sourceEvents: ['TICKET_ASSIGNED'], entityIdKeys: ['ticket_id'] }),
@@ -47,6 +47,16 @@ export const WEBHOOK_EVENT_REGISTRY = [
     name: 'ticket.response_state_changed',
     entity: 'ticket',
     sourceEvents: ['TICKET_RESPONSE_STATE_CHANGED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({ name: 'ticket.priority_changed', entity: 'ticket', sourceEvents: ['TICKET_PRIORITY_CHANGED'], entityIdKeys: ['ticket_id'] }),
+  def({ name: 'ticket.unassigned', entity: 'ticket', sourceEvents: ['TICKET_UNASSIGNED'], entityIdKeys: ['ticket_id'] }),
+  def({ name: 'ticket.reopened', entity: 'ticket', sourceEvents: ['TICKET_REOPENED'], entityIdKeys: ['ticket_id'] }),
+  // Published when a ticket is closed after its resolution deadline, never while it is open.
+  def({
+    name: 'ticket.sla_stage_breached',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_SLA_STAGE_BREACHED'],
     entityIdKeys: ['ticket_id'],
   }),
 
@@ -70,6 +80,27 @@ export const WEBHOOK_EVENT_REGISTRY = [
   }),
   def({ name: 'project.task.assigned', entity: 'project', sourceEvents: ['PROJECT_TASK_ASSIGNED'], entityIdKeys: ['task_id'] }),
   def({ name: 'project.task.completed', entity: 'project', sourceEvents: ['PROJECT_TASK_COMPLETED'], entityIdKeys: ['task_id'] }),
+  def({ name: 'project.task.unassigned', entity: 'project', sourceEvents: ['PROJECT_TASK_UNASSIGNED'], entityIdKeys: ['task_id'] }),
+  def({ name: 'project.task.deleted', entity: 'project', sourceEvents: ['PROJECT_TASK_DELETED'], entityIdKeys: ['task_id'] }),
+  // The bus also carries TASK_COMMENT_* for the same writes; only this family is mapped, so nothing is delivered twice.
+  def({
+    name: 'project.task.comment.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_CREATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.comment.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_UPDATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.comment.deleted',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_COMMENT_DELETED'],
+    entityIdKeys: ['task_id'],
+  }),
 
   // ---- client ------------------------------------------------------------
   def({ name: 'client.created', entity: 'client', sourceEvents: ['CLIENT_CREATED'], entityIdKeys: ['client_id'] }),
@@ -126,6 +157,30 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'quote.conversion_reverted', entity: 'quote', sourceEvents: ['QUOTE_CONVERSION_REVERTED'], entityIdKeys: ['quote_id', 'client_id'] }),
   def({ name: 'quote.superseded', entity: 'quote', sourceEvents: ['QUOTE_SUPERSEDED'], entityIdKeys: ['quote_id', 'client_id'] }),
   def({ name: 'quote.cancelled', entity: 'quote', sourceEvents: ['QUOTE_CANCELLED'], entityIdKeys: ['quote_id', 'client_id'] }),
+
+  // ---- asset -------------------------------------------------------------
+  def({ name: 'asset.created', entity: 'asset', sourceEvents: ['ASSET_CREATED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.updated', entity: 'asset', sourceEvents: ['ASSET_UPDATED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.deleted', entity: 'asset', sourceEvents: ['ASSET_DELETED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.checked_out', entity: 'asset', sourceEvents: ['ASSET_CHECKED_OUT'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.checked_in', entity: 'asset', sourceEvents: ['ASSET_CHECKED_IN'], entityIdKeys: ['asset_id', 'client_id'] }),
+
+  // ---- checkout ----------------------------------------------------------
+  // ASSET_CHECKIN_DUE is emitted per checkout by the `asset.checkin_due` date source in `reminder`, `due` and `overdue`
+  // phases; webhookEntityPayload.ts delivers only the `overdue` phase, so checkout.overdue fires once, when the checkout
+  // is actually overdue and still open (not on its due date).
+  def({
+    name: 'checkout.overdue',
+    entity: 'checkout',
+    sourceEvents: ['ASSET_CHECKIN_DUE'],
+    entityIdKeys: ['checkout_id', 'asset_id', 'client_id'],
+  }),
+  def({ name: 'checkout.requested', entity: 'checkout', sourceEvents: ['CHECKOUT_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.approved', entity: 'checkout', sourceEvents: ['CHECKOUT_APPROVED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.rejected', entity: 'checkout', sourceEvents: ['CHECKOUT_REJECTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.accepted', entity: 'checkout', sourceEvents: ['CHECKOUT_ACCEPTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.declined', entity: 'checkout', sourceEvents: ['CHECKOUT_DECLINED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.checkin_requested', entity: 'checkout', sourceEvents: ['CHECKOUT_CHECKIN_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
 ] as const;
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_REGISTRY)[number]['name'];
@@ -184,6 +239,7 @@ export const LEGACY_WEBHOOK_EVENT_PREFIXES = ['time.entry.', 'invoice.', 'asset.
 export const LEGACY_WEBHOOK_EVENT_NAMES = ['custom.event'] as const;
 
 export function isKnownLegacyWebhookEvent(name: string): boolean {
+  if (isRegisteredWebhookEvent(name)) return false;
   return (
     (LEGACY_WEBHOOK_EVENT_NAMES as readonly string[]).includes(name) ||
     LEGACY_WEBHOOK_EVENT_PREFIXES.some((p) => name.startsWith(p))

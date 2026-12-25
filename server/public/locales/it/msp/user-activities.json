@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "print": "Stampa"
+      "print": "Stampa",
+      "loadingMore": "Caricamento…",
+      "loadMoreSchedule": "Carica altre attività di pianificazione"
     },
     "viewSwitcher": {
       "flat": "Piatta",
@@ -109,14 +111,10 @@
     "saveDocumentError": "Impossibile salvare il documento",
     "timeEntryUpdatedSuccess": "Inserimento ore aggiornato correttamente",
     "timeEntryUpdatedError": "Impossibile aggiornare l'inserimento ore",
-    "backToNotification": "Torna alla notifica",
     "documentTitleEdit": "Modifica documento",
     "documentTitleViewer": "Visualizzatore di documenti",
     "actions": {
-      "edit": "Modifica",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio in corso..."
+      "edit": "Modifica"
     },
     "menu": {
       "openMenu": "Apri menu",
@@ -124,6 +122,7 @@
       "dismissError": "Impossibile rifiutare l'attività: {{message}}"
     },
     "retryLater": "Riprova più tardi.",
+    "tryAgain": "Riprova",
     "adHoc": {
       "endBeforeStart": "L'ora di fine deve essere successiva all'ora di inizio.",
       "fields": {
@@ -157,7 +156,8 @@
     "contact": "Contatto",
     "linkedQuotes": "Preventivi collegati",
     "openOpportunity": "Apri opportunità",
-    "opportunityNotFound": "Opportunità non trovata."
+    "opportunityNotFound": "Opportunità non trovata.",
+    "scheduleEntrySearchTruncated": "I risultati del calendario sono incompleti. Apri il calendario per trovare questa voce."
   },
   "groupedView": {
     "addGroup": "Aggiungi gruppo",

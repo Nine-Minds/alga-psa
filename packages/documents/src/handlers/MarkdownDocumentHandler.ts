@@ -64,7 +64,7 @@ export class MarkdownDocumentHandler extends BaseDocumentHandler {
       const htmlContent = await marked(markdownSnippet, { async: true });
 
       // Generate preview image
-      const imageBuffer = await this.renderHtmlToPng(htmlContent);
+      const imageBuffer = await this.renderHtmlToPng({ kind: 'rich-html', html: htmlContent });
 
       // Save to cache
       await this.saveToCache(document.document_id, imageBuffer, tenant);
@@ -75,7 +75,7 @@ export class MarkdownDocumentHandler extends BaseDocumentHandler {
       return {
         success: true,
         previewImage: base64Image,
-        content: "Markdown Document"
+        content: "Markdown document"
       };
     } catch (error) {
       console.error(`[MarkdownDocumentHandler] Error generating preview for document ${document.document_id}:`, error);

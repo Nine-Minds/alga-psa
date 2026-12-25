@@ -19,12 +19,11 @@
       "requestChanges": "Poproś o zmiany",
       "resend": "Wyślij ponownie",
       "revise": "Poprawiać",
-      "save": "Ratować",
       "saveQuote": "Zapisz wycenę",
       "saveTemplate": "Zapisz szablon",
       "send": "Wysłać",
       "sendReminder": "Wyślij przypomnienie",
-      "sendToClient": "Wyślij do Klienta",
+      "sendToClient": "Wyślij do klienta",
       "setAsDefault": "Ustaw jako domyślny",
       "submitForApproval": "Prześlij do zatwierdzenia",
       "done": "Gotowe",
@@ -55,7 +54,7 @@
       "client": "Klient",
       "contact": "Kontakt",
       "currency": "Waluta",
-      "description": "Opis/Zakres",
+      "description": "Opis/zakres",
       "discounts": "Rabaty",
       "lineItems": "Elementy zamówienia",
       "poNumber": "Numer zamówienia",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generowanie...",
       "loading": "Załadunek...",
-      "saving": "Zapisywanie...",
       "sending": "Przesyłka..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Kolejka do zatwierdzenia",
       "closed": "Zamknięte ({{count}})",
       "sent": "Wysłano ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktywny",
+      "sent": "Wysłano",
+      "closed": "Zamknięte"
     },
     "filters": {
       "allClients": "Wszyscy klienci",
@@ -129,7 +132,7 @@
       "open": "Otwarte",
       "resend": "Wyślij ponownie",
       "sendReminder": "Wyślij przypomnienie",
-      "sendToClient": "Wyślij do Klienta"
+      "sendToClient": "Wyślij do klienta"
     }
   },
   "quoteForm": {
@@ -140,7 +143,6 @@
       "convertToInvoice": "Konwertuj na fakturę",
       "createNewRevision": "Utwórz nową wersję",
       "sendQuote": "Wyślij wycenę",
-      "saving": "Zapisywanie…",
       "saveTemplate": "Zapisz szablon",
       "saveQuote": "Zapisz ofertę",
       "requestApproval": "Poproś o zatwierdzenie",
@@ -156,8 +158,6 @@
       "moreActions": "Więcej akcji",
       "cancel": "Anuluj",
       "previewPdf": "Podgląd PDF",
-      "backToQuotes": "Powrót do wycen",
-      "backToTemplates": "Powrót do szablonów wycen",
       "convertToSalesOrder": "Konwertuj na zamówienie sprzedaży",
       "convert": "Przekształć w…",
       "markAccepted": "Oznacz jako zaakceptowaną"
@@ -174,7 +174,7 @@
     },
     "fields": {
       "additionalEmails": "Dodatkowe adresy e-mail (oddzielone przecinkami)",
-      "clientNotes": "Uwagi dla Klienta",
+      "clientNotes": "Uwagi dla klienta",
       "createFromTemplate": "Utwórz z szablonu",
       "messageOptional": "Wiadomość (opcjonalnie)",
       "quoteLayoutHelp": "Wybierz układ PDF dla tej wyceny. Pozostaw puste, aby użyć domyślnego.",
@@ -248,7 +248,8 @@
       "save": "Nie udało się zapisać wyceny",
       "saveFailed": "Zapisanie wyceny nie powiodło się",
       "workflowAction": "Nie udało się {{action}}",
-      "removeItem": "Nie udało się usunąć pozycji oferty"
+      "removeItem": "Nie udało się usunąć pozycji oferty",
+      "loadSenders": "Nie udało się załadować adresów nadawców."
     },
     "loading": "Ładowanie formularza wyceny...",
     "notices": {
@@ -262,12 +263,15 @@
       "resent": "Wycena została wysłana ponownie.",
       "sent": "Wycena wysłana do klienta.",
       "submittedForApproval": "Wycena została przesłana do wewnętrznego zatwierdzenia.",
-      "markedAccepted": "Wycena oznaczona jako zaakceptowana."
+      "markedAccepted": "Wycena oznaczona jako zaakceptowana.",
+      "imagesLeftOut": "Wycena została wysłana bez zdjęcia dla: {{lines}}"
     },
     "readOnlyNotice": "Ta wycena jest tylko do odczytu. Aby wprowadzić zmiany, utwórz nową wersję.",
     "validation": {
       "clientRequired": "Klient jest wymagany",
-      "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu"
+      "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu",
+      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone.",
+      "unnamedItem": "tej pozycji"
     },
     "header": {
       "editTemplate": "Edytuj szablon oferty",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Suma oferty"
     },
     "breadcrumb": {
-      "billing": "Rozliczenia",
-      "quoteTemplates": "Szablony ofert",
-      "quotes": "Oferty",
-      "newQuote": "Nowa oferta"
+      "newQuote": "Nowa oferta",
+      "newQuoteTemplate": "Nowy szablon oferty"
     },
     "subtitle": {
       "template": "Szablon · {{description}}",
@@ -303,7 +305,7 @@
       "title": "Podstawy",
       "subtitle": "Widoczne dla klienta w dokumencie oferty.",
       "titleField": "Tytuł",
-      "descriptionField": "Opis / Zakres",
+      "descriptionField": "Opis / zakres",
       "descriptionHelp": "Krótki akapit wyświetlany tuż pod tytułem na PDF.",
       "client": "Klient",
       "clientPlaceholder": "Wybierz klienta",
@@ -333,6 +335,16 @@
       "addLocation": "+ Dodaj lokalizację",
       "fromTemplate": "+ Z szablonu"
     },
+    "locations": {
+      "removeGroup": {
+        "title": "Usunąć tę lokalizację?",
+        "message": "Ta lokalizacja ma jeszcze {{count}} pozycji. Wybierz, co z nimi zrobić.",
+        "moveOption": "Przenieś te pozycje do {{location}}",
+        "ungroupOption": "Zachowaj te pozycje i zakończ grupowanie według lokalizacji",
+        "deleteOption": "Usuń te pozycje",
+        "confirm": "Usuń lokalizację"
+      }
+    },
     "clientFacing": {
       "title": "Tekst widoczny dla klienta",
       "subtitle": "Pojawia się na PDF, pod sumami.",
@@ -352,8 +364,16 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "saving": "Zapisywanie…",
-      "unsaved": "Niezapisane zmiany"
+      "unsaved": "Niezapisane zmiany",
+      "justNow": "przed chwilą",
+      "minutesAgo_one": "{{count}} min temu",
+      "minutesAgo_few": "{{count}} min temu",
+      "minutesAgo_many": "{{count}} min temu",
+      "minutesAgo_other": "{{count}} min temu",
+      "hoursAgo_one": "{{count}} godz. temu",
+      "hoursAgo_few": "{{count}} godz. temu",
+      "hoursAgo_many": "{{count}} godz. temu",
+      "hoursAgo_other": "{{count}} godz. temu"
     },
     "sidebar": {
       "quoteTotal": "Suma oferty",
@@ -396,7 +416,6 @@
       "openConvertedInvoice": "Otwórz przekonwertowaną fakturę",
       "preview": "Zapowiedź",
       "saveAsTemplate": "Zapisz jako szablon",
-      "back": "Wstecz",
       "openConvertedSalesOrder": "Przekonwertowano na {{number}}"
     },
     "sections": {
@@ -499,6 +518,44 @@
     },
     "availability": {
       "onHand": "Na stanie: {{count}}"
+    },
+    "activity": {
+      "viewedViaEmailLink": {
+        "description": "Ofertę wyświetlono przez link w e-mailu",
+        "descriptionWithRecipient": "Ofertę wyświetlono przez link w e-mailu ({{email}})",
+        "type": "Wyświetlono przez link w e-mailu"
+      },
+      "types": {
+        "created": "Utworzono",
+        "updated": "Zaktualizowano",
+        "createdRevision": "Utworzono rewizję",
+        "createdFromQuote": "Utworzono na podstawie oferty",
+        "duplicated": "Zduplikowano",
+        "statusChanged": "Zmieniono status",
+        "superseded": "Zastąpiono",
+        "sent": "Wysłano",
+        "resent": "Wysłano ponownie",
+        "reminderSent": "Wysłano przypomnienie",
+        "approvalSubmitted": "Przesłano do zatwierdzenia",
+        "approved": "Zatwierdzono",
+        "changesRequested": "Poproszono o zmiany",
+        "accepted": "Zaakceptowano",
+        "rejected": "Odrzucono",
+        "cancelled": "Anulowano",
+        "expired": "Wygasła",
+        "converted": "Przekształcono",
+        "convertedToContract": "Przekształcono w umowę",
+        "convertedToInvoice": "Przekształcono w fakturę",
+        "convertedToSalesOrder": "Przekształcono w zamówienie sprzedaży",
+        "convertedInvoiceDeleted": "Usunięto przekształconą fakturę",
+        "addedAsMaterials": "Dodano jako materiały",
+        "signerConfirmationClaimed": "Trwa wysyłanie potwierdzenia do podpisującego",
+        "signerConfirmationSent": "Wysłano potwierdzenie do podpisującego",
+        "signerConfirmationFailed": "Nie udało się wysłać potwierdzenia do podpisującego",
+        "imagesLeftOut": "Pominięto obrazy",
+        "viewed": "Wyświetlono",
+        "contractDeleted": "Usunięto przekształconą umowę"
+      }
     }
   },
   "quoteLineItems": {
@@ -511,7 +568,7 @@
       "remove": "Usunąć"
     },
     "billingMethods": {
-      "fixed": "Naprawił",
+      "fixed": "Stała",
       "hourly": "Cogodzinny",
       "perUnit": "Na jednostkę",
       "usage": "Oparte na użytkowaniu"
@@ -537,7 +594,12 @@
       "recurring": "Powtarzający się",
       "service": "praca",
       "setPrice": "Ustal cenę",
-      "ungroupedItems": "Rozgrupowane elementy"
+      "taxable": "Podlega opodatkowaniu",
+      "ungroupedItems": "Rozgrupowane elementy",
+      "itemCount_one": "{{count}} pozycja",
+      "itemCount_few": "{{count}} pozycje",
+      "itemCount_many": "{{count}} pozycji",
+      "itemCount_other": "{{count}} pozycji"
     },
     "placeholders": {
       "phaseSection": "np. Odkrycie, wdrożenie, w toku",
@@ -565,7 +627,7 @@
         "specificService": "na konkretną usługę"
       },
       "types": {
-        "fixed": "Naprawił",
+        "fixed": "Stały",
         "percentage": "Procent"
       }
     },
@@ -580,11 +642,19 @@
       "groupHeading": "Lokalizacja {{index}}",
       "pickerPlaceholder": "Wybierz lokalizację",
       "unassigned": "Pozycje bez lokalizacji są tu wymienione, dopóki nie zostanie wybrana.",
+      "quoteWide": "Cała oferta",
+      "quoteWideHint": "Rabaty obowiązują w całej ofercie, więc nie są powiązane z lokalizacją.",
       "removeGroup": "Usuń lokalizację",
       "subtotal": "Suma częściowa lokalizacji",
       "addLocationButton": "+ Dodaj lokalizację",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć oferty wielolokalizacyjne.",
+      "allLocationsInUse": "Każda aktywna lokalizacja tego klienta ma już grupę w tej ofercie.",
       "emptyGroup": "Brak pozycji dla tej lokalizacji."
+    },
+    "image": {
+      "afterSave": "Bieżące zdjęcie produktu zostanie użyte po zapisaniu.",
+      "none": "Bez zdjęcia",
+      "useProduct": "Użyj bieżącego zdjęcia produktu"
     }
   },
   "quoteRecipients": {
@@ -655,7 +725,7 @@
       "billedViaSalesOrder": "Fakturowane z zamówienia sprzedaży {{soNumber}} po realizacji",
       "converted": "Przekształcony",
       "discount": "Rabat",
-      "fixed": "naprawił",
+      "fixed": "stała",
       "monthlyTotal": "Suma miesięczna po rabatach",
       "notConverted": "Nie przekonwertowany"
     },
@@ -692,9 +762,6 @@
   "quoteApproval": {
     "title": "Akceptacje wycen",
     "description": "Przejrzyj oferty oczekujące na zatwierdzenie przez menedżera, zanim będą mogły zostać wysłane do klientów.",
-    "actions": {
-      "backToQuotes": "Powrót do wycen"
-    },
     "settings": {
       "label": "Wymagana akceptacja przed wysłaniem",
       "enabled": "Projekty ofert muszą zostać zatwierdzone przed wysłaniem.",
@@ -721,6 +788,12 @@
       "draftDescription": "Jesteś jedynym użytkownikiem, który może zatwierdzać wyceny. Po przesłaniu tej wyceny do zatwierdzenia możesz ją sam zatwierdzić, a następnie wysłać.",
       "pendingDescription": "Jesteś jedynym użytkownikiem, który może zatwierdzać wyceny, więc możesz sam zatwierdzić tę wycenę. Wybierz Zatwierdź, aby była gotowa do wysłania.",
       "dialogNote": "Jesteś jedyną osobą zatwierdzającą, więc zatwierdzenie własnej wyceny jest dozwolone. Zatwierdzenie zostanie zapisane jako samodzielne zatwierdzenie."
+    },
+    "emailLinkReview": {
+      "label": "Zezwalaj klientom na przeglądanie i zatwierdzanie wycen z linku w e-mailu bez logowania",
+      "lifetimeLabel": "Czas ważności linku (godziny)",
+      "lifetimePlaceholder": "Domyślnie: do wygaśnięcia wyceny",
+      "lifetimeHelp": "Od 24 do 2160 godzin. Pozostaw puste, aby użyć daty ważności wyceny (30 dni, gdy jej brak)."
     }
   },
   "quoteTemplates": {
@@ -769,7 +842,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Powrót do układów",
       "rerun": "Ponowne odtworzenie",
       "saveLayout": "Zapisz układ"
     },
@@ -778,8 +850,6 @@
       "copyOf": "Kopia {{name}}",
       "standardTemplate": "Standardowy szablon"
     },
-    "title": "Edytor układu wyceny",
-    "description": "Zaprojektuj układ oferty za pomocą edytora wizualnego, a następnie wyświetl podgląd z przykładowymi danymi.",
     "errors": {
       "exportAst": "Nie udało się wyeksportować szablonu AST z wizualnego obszaru roboczego: {{message}}",
       "load": "Nie udało się załadować edytora szablonów ofert",
@@ -792,16 +862,13 @@
       "quoteDetailLoad": "Nie udało się załadować szczegółów wyceny."
     },
     "fields": {
-      "layoutDetails": "Szczegóły układu",
+      "created": "Utworzono {{time}}",
+      "notSaved": "Jeszcze nie zapisano",
+      "savedAt": "Zapisano {{time}}",
       "templateName": "Nazwa szablonu",
       "version": "Wersja"
     },
-    "footer": {
-      "created": "Stworzony:",
-      "lastUpdated": "Ostatnia aktualizacja:"
-    },
     "headings": {
-      "editLayout": "Edytuj układ oferty",
       "newLayout": "Nowy układ wyceny"
     },
     "placeholders": {
@@ -823,14 +890,30 @@
       "noQuotesFound": "Brak wycen.",
       "selectQuote": "Wybierz wycenę",
       "selectQuoteHint": "Wybierz wycenę, aby zobaczyć podgląd z danymi.",
-      "loadingQuoteDetails": "Ładowanie szczegółów wyceny…"
+      "loadingQuoteDetails": "Ładowanie szczegółów wyceny…",
+      "frameTitle": "Podgląd oferty",
+      "zoom": {
+        "fit": "Dopasuj",
+        "actual": "100%",
+        "label": "Powiększenie podglądu",
+        "fitWithScale": "Dopasuj ({{percent}}%)"
+      }
     },
     "pipeline": {
       "render": "Renderowanie",
       "shape": "Kształt",
       "renderFailed": "Renderowanie nie powiodło się.",
       "shapeFailed": "Kształtowanie nie powiodło się.",
-      "shapingFailed": "Kształtowanie nie powiodło się."
+      "shapingFailed": "Kształtowanie nie powiodło się.",
+      "severities": {
+        "error": "Błąd"
+      },
+      "statuses": {
+        "idle": "Oczekuje",
+        "running": "W toku",
+        "success": "Sukces",
+        "error": "Błąd"
+      }
     },
     "tabs": {
       "code": "Kod",
@@ -838,6 +921,9 @@
       "preview": "Zapowiedź",
       "transforms": "Transformuje",
       "visual": "Wizualny"
+    },
+    "titles": {
+      "edit": "Edytuj układ: {{name}}"
     }
   },
   "templatesPage": {
@@ -889,7 +975,29 @@
       "missingField": "Brakuje wymaganego pola oferty.",
       "missingFieldNamed": "Brakuje wymaganego pola oferty: {{field}}.",
       "templateCannotBeAccepted": "Szablonów wycen nie można oznaczyć jako zaakceptowanych",
-      "onlySentCanBeAccepted": "Jako zaakceptowane można oznaczyć tylko wysłane wyceny"
+      "onlySentCanBeAccepted": "Jako zaakceptowane można oznaczyć tylko wysłane wyceny",
+      "priceRequired": "Przed zapisaniem podaj jawną cenę pozycji w walucie oferty. Wpisz 0, jeśli cena zero jest zamierzona."
+    },
+    "emailLinkReview": {
+      "invalidLifetime": "Czas ważności linku musi być liczbą całkowitą godzin od 24 do 2160"
     }
+  },
+  "quoteDecision": {
+    "accepted": {
+      "emailLink": "Zaakceptowano przez {{signer}} za pomocą linku w e-mailu, {{date}}",
+      "portal": "Zaakceptowano przez {{signer}} w portalu klienta, {{date}}",
+      "mspMarked": "Oznaczone jako zaakceptowane przez MSP w imieniu klienta, {{date}}",
+      "external": "Zamówiono przez {{signer}} w zewnętrznym narzędziu do ofert, {{date}}"
+    },
+    "rejected": {
+      "emailLink": "Odrzucono przez {{signer}} za pomocą linku w e-mailu, {{date}}",
+      "portal": "Odrzucono przez {{signer}} w portalu klienta, {{date}}"
+    },
+    "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Zamówiono w {{source}}, nr {{number}}",
+    "ordered": "Zamówiono w {{source}}",
+    "open": "Otwórz w {{source}}"
   }
 }

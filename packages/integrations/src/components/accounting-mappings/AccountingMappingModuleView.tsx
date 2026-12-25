@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { paymentRuleCompatibility, fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
@@ -28,6 +30,7 @@ import type { ColumnDefinition } from '@alga-psa/types';
 type DisplayMapping = ExternalEntityMapping & {
   algaName?: string;
   externalName?: string;
+  termCompatibility?: ReturnType<typeof paymentRuleCompatibility>;
   /**
    * Set only for modules with an externalTarget config: the stored target no
    * longer exists in the live provider catalog (legacy code that stopped
@@ -49,12 +52,16 @@ export function AccountingMappingModuleView({
   realmLabel
 }: AccountingMappingModuleViewProps) {
   const { t } = useTranslation('msp/integrations');
+  const { t: tBilling } = useTranslation('features/billing');
   const overrides = useOverrides(module, context);
 
   const [mappings, setMappings] = useState<DisplayMapping[]>([]);
   const [algaOptions, setAlgaOptions] = useState<AccountingMappingEntityOption[]>([]);
   const [externalOptions, setExternalOptions] = useState<AccountingMappingEntityOption[]>([]);
   const [bulkMode, setBulkMode] = useState(false);
+  // Searched modules read every Alga entity only for the bulk grid, whose rows are those entities.
+  const [bulkAlgaOptions, setBulkAlgaOptions] = useState<AccountingMappingEntityOption[] | null>(null);
+  const [bulkLoadError, setBulkLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -72,12 +79,30 @@ export function AccountingMappingModuleView({
         ? await overrides.loadData(context)
         : await module.load(context);
 
-      setAlgaOptions(result.algaEntities);
+      // A searched Alga side is named only for the entities that hold a mapping.
+      const algaEntities = module.algaSearch
+        ? await module.algaSearch.resolve(
+            Array.from(new Set(result.mappings.map((mapping) => mapping.alga_entity_id)))
+          )
+        : result.algaEntities;
+
+      const paymentLabels = module.algaEntityType === 'payment_term'
+        ? paymentTermsLabels(tBilling)
+        : null;
+      const labeledEntities = module.algaEntityType === 'payment_term'
+        ? algaEntities.map(term => {
+            const baseName = paymentLabels?.[term.id] ?? term.name;
+            return term.active === false
+              ? { ...term, name: `${baseName} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
+              : { ...term, name: baseName };
+          })
+        : algaEntities;
+      setAlgaOptions(labeledEntities);
       setExternalOptions(result.externalEntities);
 
       const display = enrichMappings(
         result.mappings,
-        result.algaEntities,
+        labeledEntities,
         result.externalEntities,
         module
       );
@@ -87,11 +112,29 @@ export function AccountingMappingModuleView({
     } finally {
       if (!options?.silent) setIsLoading(false);
     }
-  }, [context, module, overrides, t]);
+  }, [context, module, overrides, t, tBilling]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const algaSearch = module.algaSearch;
+  useEffect(() => {
+    if (!bulkMode || !algaSearch || bulkAlgaOptions) return;
+    let cancelled = false;
+    setBulkLoadError(null);
+    algaSearch
+      .loadAll(context)
+      .then((options) => {
+        if (!cancelled) setBulkAlgaOptions(options);
+      })
+      .catch((loadError) => {
+        if (!cancelled) setBulkLoadError(getErrorMessage(loadError));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bulkMode, algaSearch, bulkAlgaOptions, context]);
 
   const handleCreateOrUpdate = useCallback(
     async (rawInput: {
@@ -255,6 +298,12 @@ export function AccountingMappingModuleView({
           const name =
             record.externalName ?? record.external_entity_id ??
             t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' });
+          if (record.termCompatibility === 'partial') {
+            return <div>{name}<p className="text-xs text-muted-foreground">{tBilling('namedTerms.partialMatch', { defaultValue: 'The payment term is exported when both rules give the same due date. Otherwise, only the due date is exported.' })}</p></div>;
+          }
+          if (record.termCompatibility === 'none') {
+            return <div>{name}<p className="text-xs text-[rgb(var(--badge-warning-text))]">{tBilling('namedTerms.incompatible', { defaultValue: 'The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again.' })}</p></div>;
+          }
           if (record.externalTargetMissing && module.externalTarget) {
             return (
               <div className="space-y-1" data-testid={`${module.id}-invalid-target-${record.id}`}>
@@ -332,7 +381,7 @@ export function AccountingMappingModuleView({
         }
       }
     ],
-    [module.labels, module.elements, module.id, module.metadata?.fields, t]
+    [module.labels, module.elements, module.id, module.metadata?.fields, t, tBilling]
   );
 
   if (isLoading) {
@@ -380,10 +429,14 @@ export function AccountingMappingModuleView({
         </Button>
       </div>
 
-      {bulkMode ? (
+      {bulkMode && algaSearch && bulkLoadError ? (
+        <div className="text-destructive">{bulkLoadError}</div>
+      ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
+        <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
+      ) : bulkMode ? (
         <AccountingMappingBulkGrid
           module={module}
-          algaEntities={algaOptions}
+          algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
           externalEntities={externalOptions}
           mappings={mappings}
           onSave={handleBulkSave}
@@ -453,6 +506,12 @@ function enrichMappings(
     return {
       ...mapping,
       algaName: algaLookup.get(mapping.alga_entity_id),
+      termCompatibility: module.algaEntityType === 'payment_term' ? paymentRuleCompatibility(
+        algaEntities.find(option => option.id === mapping.alga_entity_id)?.rule,
+        module.adapterType === 'quickbooks_online'
+          ? externalEntities.find(option => option.id === lookupId)?.rule
+          : fileTermRule(lookupId, mapping.metadata?.paymentTermRule, mapping.alga_entity_id),
+      ) : undefined,
       // The live catalog wins — it is the current truth. The name captured when
       // the mapping was saved is the fallback, and it is the only thing standing
       // between the user and a bare QuickBooks id once the catalog stops carrying

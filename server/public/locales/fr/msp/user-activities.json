@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Actualiser",
-      "print": "Imprimer"
+      "print": "Imprimer",
+      "loadingMore": "Chargement…",
+      "loadMoreSchedule": "Charger plus d’activités du planning"
     },
     "viewSwitcher": {
       "flat": "Plat",
@@ -109,14 +111,10 @@
     "saveDocumentError": "Échec de l'enregistrement du document",
     "timeEntryUpdatedSuccess": "Saisie de temps mise à jour avec succès",
     "timeEntryUpdatedError": "Échec de la mise à jour de la saisie de temps",
-    "backToNotification": "Retour à la notification",
     "documentTitleEdit": "Modifier le document",
     "documentTitleViewer": "Visionneuse de documents",
     "actions": {
-      "edit": "Modifier",
-      "cancel": "Annuler",
-      "save": "Enregistrer",
-      "saving": "Enregistrement..."
+      "edit": "Modifier"
     },
     "menu": {
       "openMenu": "Ouvrir le menu",
@@ -124,6 +122,7 @@
       "dismissError": "Échec du rejet de la tâche : {{message}}"
     },
     "retryLater": "Veuillez réessayer plus tard.",
+    "tryAgain": "Réessayer",
     "adHoc": {
       "endBeforeStart": "L'heure de fin doit être postérieure à l'heure de début.",
       "fields": {
@@ -157,7 +156,8 @@
     "contact": "Contact",
     "linkedQuotes": "Devis liés",
     "openOpportunity": "Ouvrir l'opportunité",
-    "opportunityNotFound": "Opportunité introuvable."
+    "opportunityNotFound": "Opportunité introuvable.",
+    "scheduleEntrySearchTruncated": "Les résultats du calendrier sont incomplets. Ouvrez le calendrier pour trouver cette entrée."
   },
   "groupedView": {
     "addGroup": "Ajouter un groupe",

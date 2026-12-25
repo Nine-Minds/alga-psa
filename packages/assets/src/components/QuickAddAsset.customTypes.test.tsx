@@ -16,6 +16,22 @@ import { QuickAddAsset } from './QuickAddAsset';
 
 const mockCreateAsset = vi.fn();
 const mockGetAssetTypes = vi.fn();
+const mockPreviewAssetNumber = vi.fn();
+
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('./custody/custodyClient', () => ({ useCustodyUsers: () => [] }));
+vi.mock('../actions/assetCheckoutActions', () => ({
+  getAssetCheckouts: vi.fn(async () => ({ open_checkout: null, checkouts: [] })),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+
+vi.mock('../actions/assetNumberingActions', () => ({
+  previewAssetNumber: (...args: unknown[]) => mockPreviewAssetNumber(...args),
+}));
 
 vi.mock('../actions/assetActions', () => ({
   createAsset: (...args: unknown[]) => mockCreateAsset(...args),
@@ -198,10 +214,11 @@ if (!HTMLFormElement.prototype.requestSubmit) {
   };
 }
 
-async function renderQuickAdd() {
+async function renderQuickAdd(automaticTag = false) {
   render(<QuickAddAsset clientId={CLIENT_ID} onAssetAdded={vi.fn()} defaultOpen />);
   const typeSelect = (await screen.findByLabelText('asset-type-select')) as HTMLSelectElement;
   await waitFor(() => expect(mockGetAssetTypes).toHaveBeenCalled());
+  if (!automaticTag) await userEvent.click(screen.getByLabelText('Assign automatically'));
   return { typeSelect };
 }
 
@@ -209,10 +226,50 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockGetAssetTypes.mockResolvedValue(REGISTRY);
   mockCreateAsset.mockResolvedValue({ asset_id: 'created-1' });
+  mockPreviewAssetNumber.mockResolvedValue({ tag: 'FTS00001' });
 });
 
 afterEach(() => {
   cleanup();
+});
+
+describe('Quick Add asset numbering', () => {
+  it('previews and cancels without creating an asset', async () => {
+    await renderQuickAdd(true);
+    await screen.findByText('FTS00001');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockCreateAsset).not.toHaveBeenCalled();
+  });
+
+  it('requests automatic tags and refreshes the preview after reopening for repeated intake', async () => {
+    const user = userEvent.setup();
+    await renderQuickAdd(true);
+    await screen.findByText('FTS00001');
+    await user.type(screen.getByLabelText('asset-name-input'), 'Equipment one');
+    await user.selectOptions(screen.getByLabelText('asset-type-select'), 'printer');
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
+    await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Create asset' })).toBeNull());
+    mockPreviewAssetNumber.mockResolvedValue({ tag: 'FTS00002' });
+    await user.click(screen.getByRole('button', { name: 'Add asset' }));
+    await screen.findByText('FTS00002');
+    expect((screen.getByLabelText('asset-name-input') as HTMLInputElement).value).toBe('');
+    await user.type(screen.getByLabelText('asset-name-input'), 'Equipment two');
+    await user.selectOptions(screen.getByLabelText('asset-type-select'), 'printer');
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
+    await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(2));
+    expect(mockCreateAsset.mock.calls.map(([payload]) => payload.asset_tag)).toEqual(['', '']);
+  });
+
+  it('preserves a deliberate scanned tag verbatim', async () => {
+    const user = userEvent.setup();
+    await renderQuickAdd();
+    await user.type(screen.getByLabelText('asset-name-input'), 'Existing equipment');
+    await user.type(screen.getByLabelText('asset-tag-input'), ' old-FTS-0042 ');
+    await user.selectOptions(screen.getByLabelText('asset-type-select'), 'printer');
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
+    await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ asset_tag: ' old-FTS-0042 ' })));
+  });
 });
 
 describe('QuickAddAsset custom asset types', () => {
@@ -268,7 +325,7 @@ describe('QuickAddAsset custom asset types', () => {
     expect((screen.getByLabelText('MFA Enabled') as HTMLInputElement).type).toBe('checkbox');
 
     // Required enforcement blocks submit with an inline error.
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     expect(mockCreateAsset).not.toHaveBeenCalled();
     expect(
       document.getElementById('quick-add-asset-field-account_name-error')?.textContent
@@ -279,7 +336,7 @@ describe('QuickAddAsset custom asset types', () => {
     await user.selectOptions(screen.getByLabelText('quick-add-asset-field-environment'), 'prod');
     await user.type(screen.getByLabelText('quick-add-asset-field-seats'), '25');
     await user.click(screen.getByLabelText('MFA Enabled'));
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
 
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset).toHaveBeenCalledWith(
@@ -300,7 +357,7 @@ describe('QuickAddAsset custom asset types', () => {
     expect(payload.workstation).toBeUndefined();
   });
 
-  it('T312: built-in flow regression — workstation extension fields render and submit unchanged, no attributes key', async () => {
+  it('T312: workstation uses the shared OS dropdown and submits its canonical value, no attributes key', async () => {
     const user = userEvent.setup();
     const { typeSelect } = await renderQuickAdd();
 
@@ -311,15 +368,15 @@ describe('QuickAddAsset custom asset types', () => {
     const osTypeInput = await screen.findByLabelText('workstation-os-type-input');
     expect(screen.queryByLabelText('quick-add-asset-field-account_name')).toBeNull();
 
-    await user.type(osTypeInput, 'Windows');
+    await user.selectOptions(osTypeInput, 'windows');
     await user.type(screen.getByLabelText('workstation-os-version-input'), '11');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
 
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     const payload = mockCreateAsset.mock.calls[0][0];
     expect(payload.asset_type).toBe('workstation');
     expect(payload.workstation).toEqual({
-      os_type: 'Windows',
+      os_type: 'windows',
       os_version: '11',
       cpu_model: '',
       cpu_cores: null,
@@ -346,7 +403,7 @@ describe('QuickAddAsset custom asset types', () => {
     expect(screen.getByText('Assigned to')).toBeTruthy();
     await waitFor(() => expect(picker.options.length).toBeGreaterThan(1));
     await user.selectOptions(picker, CONTACT_ID);
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
 
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset.mock.calls[0][0].contact_name_id).toBe(CONTACT_ID);
@@ -363,7 +420,7 @@ describe('QuickAddAsset custom asset types', () => {
     await user.selectOptions(typeSelect, 'workstation');
     expect(await screen.findByLabelText('workstation-os-type-input')).toBeTruthy();
     await user.type(screen.getByLabelText('quick-add-asset-additional-field-sc_session'), 'sess-2562-abc');
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset.mock.calls[0][0].attributes).toEqual({ sc_session: 'sess-2562-abc' });
   });
@@ -388,7 +445,7 @@ describe('QuickAddAsset custom asset types', () => {
     )) as HTMLInputElement;
     expect(restored.value).toBe('Kept Value');
 
-    await user.click(screen.getByRole('button', { name: 'Create Asset' }));
+    await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     expect(mockCreateAsset.mock.calls[0][0].attributes).toEqual({ account_name: 'Kept Value' });
   });

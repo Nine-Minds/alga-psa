@@ -1,29 +1,24 @@
 'use server';
 
 import type { Knex } from 'knex';
-import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import { z } from 'zod';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
-import type { IOpportunity, IOpportunityDetail, IOpportunityEvidence, IOpportunityHandoff, IQuote, OpportunityListFilters } from '@alga-psa/types';
-import { createOpportunitySchema, updateOpportunitySchema, loseOpportunitySchema, completeNextActionSchema, opportunityListFiltersSchema, recordDeclaredEvidenceSchema, winOpportunitySchema } from '../schemas/opportunitySchemas';
+import type { IOpportunity, IOpportunityDetail, IOpportunityEvidence, IOpportunityHandoff, IQuote, OpportunityCheckpoint, OpportunityListFilters } from '@alga-psa/types';
+import { createOpportunitySchema, updateOpportunitySchema, loseOpportunitySchema, completeNextActionSchema, opportunityListFiltersSchema, recordDeclaredEvidenceSchema, declarationCitationSchema, winOpportunitySchema } from '../schemas/opportunitySchemas';
 import { OpportunityModel } from '../models/opportunityModel';
-import { correctEvidence, declareStage, recordEvidence } from '../lib/stageEngine';
+import { OPPORTUNITY_REF_REFUSAL, OpportunityDeclarationError, OpportunityEvidenceRefError, amendDeclaration, correctEvidence, declareStage, type DeclarationContent, type DeclarationRef } from '../lib/stageEngine';
 import { onQuoteAccepted, onQuoteSent, recomputeAcceptedQuoteValues } from '../lib/quoteLifecycleHooks';
-import { buildOpportunityCreatedPayload, buildOpportunityStageChangedPayload, buildOpportunityStatusChangedPayload } from '../lib/opportunityEventBuilders';
+import { buildOpportunityCreatedPayload } from '../lib/opportunityEventBuilders';
 import { publishOpportunityEventAfterCommit } from '../lib/opportunityEvents';
 import { completeOpportunityNextAction, removeOpportunityStepScheduleEntries } from '../lib/opportunitySteps';
 import type { OpportunityListResult } from '../models/opportunityModel';
 import { getOpportunityDetail } from '../lib/opportunityDetail';
-import {
-  ensureEnterpriseOpportunityCloseGatesRegistered,
-  runOpportunityCloseGates,
-} from '../lib/closeGates';
-import { prepareOpportunityWinConversions, type WinOpportunityOptions } from '../lib/opportunityWin';
+import type { WinOpportunityOptions } from '../lib/opportunityWin';
+import { closeOpportunity, winOpportunityInTransaction } from '../lib/opportunityWinCore';
 import { getOpportunityHandoffData } from '../lib/opportunityHandoff';
-import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { buildProjectCreatedPayload } from '@alga-psa/workflow-streams';
-import { promoteProspectClientAfterWin } from '../lib/clientLifecyclePromotion';
 
 export interface LinkableOpportunityQuote {
   quote_id: string;
@@ -106,24 +101,62 @@ export const completeNextAction = withAuth(async (user, { tenant }, opportunityI
   ));
 });
 
+/** The engine's typed refusals are already user-facing; anything else propagates. */
+function mapDeclarationError(error: unknown): never {
+  if (error instanceof OpportunityEvidenceRefError) throw new Error(OPPORTUNITY_REF_REFUSAL);
+  if (error instanceof OpportunityDeclarationError) throw new Error(error.message);
+  throw error;
+}
+
+const declarationContentInputSchema = z.object({
+  note: z.string().nullable().optional(),
+  citations: z.array(declarationCitationSchema).optional(),
+}).optional();
+
+function toDeclarationContent(input: unknown): DeclarationContent | undefined {
+  const parsed = declarationContentInputSchema.parse(input);
+  if (!parsed) return undefined;
+  // Unsupported types reach the engine on purpose: its guard refuses them.
+  return { note: parsed.note, citations: parsed.citations as DeclarationRef[] | undefined };
+}
+
 export const declareOpportunityStage = withAuth(async (
   user,
   { tenant },
   opportunityId: string,
   stage: 'identified' | 'qualified' | 'assessment' | 'proposed' | 'verbal',
-  detail?: string,
+  content?: DeclarationContent,
 ): Promise<IOpportunity> => {
   await requirePermission(user, 'update');
-  const data = recordDeclaredEvidenceSchema.parse({ checkpoint: stage, detail });
+  const checkpoint = recordDeclaredEvidenceSchema.shape.checkpoint.parse(stage);
+  const declaration = toDeclarationContent(content);
   const { knex } = await createTenantKnex();
-  return withTransaction(knex, (trx) => declareStage(
-    trx,
-    tenant,
-    opportunityId,
-    data.checkpoint,
-    actorId(user),
-    data.detail,
-  ));
+  try {
+    return await withTransaction(knex, (trx) => declareStage(trx, tenant, opportunityId, checkpoint, actorId(user), declaration));
+  } catch (error) {
+    return mapDeclarationError(error);
+  }
+});
+
+/**
+ * Edits the note and sources of a reached stage's declaration. The deal does
+ * not change stage and no stage-changed event is published.
+ */
+export const amendOpportunityDeclaration = withAuth(async (
+  user,
+  { tenant },
+  opportunityId: string,
+  checkpoint: Exclude<OpportunityCheckpoint, 'won'>,
+  content: DeclarationContent,
+): Promise<IOpportunity> => {
+  await requirePermission(user, 'update');
+  const declaration = toDeclarationContent(content) ?? {};
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, (trx) => amendDeclaration(trx, tenant, opportunityId, checkpoint, actorId(user), declaration));
+  } catch (error) {
+    return mapDeclarationError(error);
+  }
 });
 
 /** @deprecated Use declareOpportunityStage so every open stage follows one path. */
@@ -136,7 +169,7 @@ export const declareQualified = withAuth(async (user, { tenant }, opportunityId:
     opportunityId,
     'qualified',
     actorId(user),
-    detail || 'Decision-maker and budget conversation confirmed',
+    { note: detail || 'Decision-maker and budget conversation confirmed' },
   ));
 });
 
@@ -145,24 +178,6 @@ export const correctOpportunityEvidence = withAuth(async (user, { tenant }, evid
   const { knex } = await createTenantKnex();
   return withTransaction(knex, (trx) => correctEvidence(trx, tenant, evidenceId, correctionNote, actorId(user)));
 });
-
-async function closeOpportunity(trx: Knex.Transaction, tenant: string, opportunityId: string, status: 'won' | 'lost', patch: Partial<IOpportunity>, actorUserId: string): Promise<IOpportunity> {
-  const current = await tenantDb(trx, tenant).table('opportunities').where({ opportunity_id: opportunityId }).forUpdate().first<IOpportunity>();
-  if (!current) throw new Error('Opportunity not found');
-  if (current.status !== 'open') throw new Error('Only open opportunities can be closed');
-  // The steps stay as plan history, but a closed deal holds no calendar time.
-  await removeOpportunityStepScheduleEntries(trx, tenant, opportunityId, actorUserId);
-  const changedAt = new Date().toISOString();
-  const updated = await OpportunityModel.update(trx, tenant, opportunityId, { ...patch, status, stage: status, next_action: null, next_action_due: null });
-  if (current.stage !== status) {
-    publishOpportunityEventAfterCommit(trx, tenant, 'OPPORTUNITY_STAGE_CHANGED', buildOpportunityStageChangedPayload({
-      opportunityId, clientId: current.client_id, previousStage: current.stage, newStage: status, changedAt,
-    }), `opportunity_stage_changed:${opportunityId}:${status}:${changedAt}`);
-  }
-  const payload = buildOpportunityStatusChangedPayload({ opportunityId, clientId: current.client_id, previousStatus: current.status, newStatus: status, changedAt });
-  publishOpportunityEventAfterCommit(trx, tenant, 'OPPORTUNITY_STATUS_CHANGED', payload, `opportunity_status_changed:${opportunityId}:${status}:${changedAt}`);
-  return updated;
-}
 
 export const winOpportunity = withAuth(async (
   user,
@@ -177,48 +192,7 @@ export const winOpportunity = withAuth(async (
     if (data.project_template_id && !await hasPermission(user as any, 'project', 'create', trx)) {
       throw new Error('Permission denied: project create required');
     }
-    await ensureEnterpriseOpportunityCloseGatesRegistered();
-    await runOpportunityCloseGates(trx, tenant, opportunityId);
-    const conversions = await prepareOpportunityWinConversions(
-      trx,
-      tenant,
-      opportunityId,
-      actorId(user),
-      data,
-    );
-    const now = new Date().toISOString();
-    const updated = await closeOpportunity(trx, tenant, opportunityId, 'won', {
-      won_at: now,
-      ...conversions,
-    }, actorId(user));
-    if (conversions.converted_project_id) {
-      const projectId = conversions.converted_project_id;
-      const createdAt = new Date();
-      registerAfterCommit(trx, () => publishWorkflowEvent({
-        eventType: 'PROJECT_CREATED',
-        ctx: {
-          tenantId: tenant,
-          occurredAt: createdAt,
-          actor: { actorType: 'USER', actorUserId: actorId(user) },
-        },
-        payload: buildProjectCreatedPayload({
-          projectId,
-          createdByUserId: actorId(user),
-          createdAt,
-        }),
-      }), `project_created_from_opportunity:${opportunityId}:${projectId}`);
-    }
-    await recordEvidence(trx, tenant, {
-      opportunityId,
-      checkpoint: 'won',
-      source: 'user_declared',
-      detail: conversions.converted_project_id
-        ? `Opportunity marked won; project ${conversions.converted_project_id} created from template`
-        : 'Opportunity marked won',
-      recordedBy: actorId(user),
-    });
-    await promoteProspectClientAfterWin(trx, tenant, updated.client_id, now);
-    return updated;
+    return winOpportunityInTransaction(trx, tenant, opportunityId, actorId(user), data);
   });
 });
 
@@ -308,6 +282,45 @@ export const linkQuoteToOpportunity = withAuth(async (user, { tenant }, opportun
     if (linked.status === 'accepted' || linked.status === 'converted') await onQuoteAccepted(trx, linked);
     return linked;
   });
+});
+
+export interface CitableOpportunitySource {
+  type: 'interaction' | 'document';
+  id: string;
+  /** Interaction title or document name. */
+  label: string;
+  /** ISO date the interaction happened / the document was filed. */
+  date: string | null;
+}
+
+/**
+ * The interactions and documents that belong to this deal, for the declare
+ * dialog's "Supporting source" picker. Scoped by the opportunity and tenant;
+ * the engine re-checks whatever the client sends back.
+ */
+export const listCitableSourcesForOpportunity = withAuth(async (
+  user,
+  { tenant },
+  opportunityId: string,
+): Promise<CitableOpportunitySource[]> => {
+  await requirePermission(user, 'read');
+  const { knex } = await createTenantKnex();
+  const db = tenantDb(knex, tenant);
+  const interactions = await db.table('interactions')
+    .where({ opportunity_id: opportunityId })
+    .select('interaction_id', 'title', 'interaction_date')
+    .orderBy('interaction_date', 'desc');
+  const documentQuery = db.table('document_associations as da')
+    .where({ 'da.entity_type': 'opportunity', 'da.entity_id': opportunityId });
+  db.tenantJoin(documentQuery, 'documents', 'documents.document_id', 'da.document_id');
+  const documents = await documentQuery
+    .select('documents.document_id', 'documents.document_name', 'documents.entered_at', 'documents.updated_at')
+    .orderBy('documents.updated_at', 'desc');
+  const toIso = (value: unknown): string | null => (value ? new Date(value as string | Date).toISOString() : null);
+  return [
+    ...interactions.map((row: any): CitableOpportunitySource => ({ type: 'interaction', id: String(row.interaction_id), label: String(row.title ?? ''), date: toIso(row.interaction_date) })),
+    ...documents.map((row: any): CitableOpportunitySource => ({ type: 'document', id: String(row.document_id), label: String(row.document_name ?? ''), date: toIso(row.entered_at ?? row.updated_at) })),
+  ];
 });
 
 export const listLinkableQuotesForOpportunity = withAuth(async (

@@ -38,7 +38,7 @@ export async function validateShareToken(
   token: string
 ): Promise<IValidateShareTokenResult> {
   if (!token) {
-    return { valid: false, error: 'Token is required' };
+    return { valid: false, error: 'Token is required', code: 'invalid' };
   }
 
   const knex = await getConnection();
@@ -50,7 +50,7 @@ export async function validateShareToken(
     .first<{ tenant: string }>();
 
   if (!discovery?.tenant) {
-    return { valid: false, error: 'Invalid share link' };
+    return { valid: false, error: 'Invalid share link', code: 'invalid' };
   }
 
   const db = tenantDb(knex, discovery.tenant);
@@ -67,22 +67,22 @@ export async function validateShareToken(
   const shareLink = await shareLinkQuery.first();
 
   if (!shareLink) {
-    return { valid: false, error: 'Invalid share link' };
+    return { valid: false, error: 'Invalid share link', code: 'invalid' };
   }
 
   if (shareLink.is_revoked) {
-    return { valid: false, error: 'Share link has been revoked' };
+    return { valid: false, error: 'Share link has been revoked', code: 'revoked' };
   }
 
   if (shareLink.expires_at && new Date(shareLink.expires_at) < new Date()) {
-    return { valid: false, error: 'Share link has expired' };
+    return { valid: false, error: 'Share link has expired', code: 'expired' };
   }
 
   if (
     shareLink.max_downloads !== null &&
     shareLink.download_count >= shareLink.max_downloads
   ) {
-    return { valid: false, error: 'Download limit exceeded' };
+    return { valid: false, error: 'Download limit exceeded', code: 'download_limit_reached' };
   }
 
   return {

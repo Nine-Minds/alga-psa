@@ -30,6 +30,7 @@ import { HighlightedSlot } from '@alga-psa/types';
 import { DropEvent } from '@alga-psa/types';
 import { addDays, addWeeks, addMonths, startOfDay, subDays, subWeeks, subMonths, endOfDay, startOfWeek, endOfWeek } from 'date-fns';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Button } from '@alga-psa/ui/components/Button';
 import { AlertCircle } from 'lucide-react';
 import EntryPopup from '@alga-psa/scheduling/components/schedule/EntryPopup';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -66,6 +67,10 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
   const [selectedPriority, setSelectedPriority] = useState('All');
   const [users, setUsers] = useState<Omit<IUser, 'tenant'>[]>([]); // Changed type here
   const [events, setEvents] = useState<Omit<IScheduleEntry, 'tenant'>[]>([]);
+  const [scheduleResultsTruncated, setScheduleResultsTruncated] = useState(false);
+  const [scheduleNextCursor, setScheduleNextCursor] = useState<string | null>(null);
+  const [loadingScheduleContinuation, setLoadingScheduleContinuation] = useState(false);
+  const scheduleRequestRef = useRef(0);
   const [workItems, setWorkItems] = useState<Omit<IExtendedWorkItem, "tenant">[]>([]);
   const [date, setDate] = useState(startOfDay(new Date()));
   
@@ -178,11 +183,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           setStatusFilterOptions([
             {
               value: 'all_open',
-              label: t('dashboard.filters.allOpen', { defaultValue: 'All Open' }),
+              label: t('dashboard.filters.allOpen', { defaultValue: 'All open' }),
             },
             {
               value: 'all_closed',
-              label: t('dashboard.filters.allClosed', { defaultValue: 'All Closed' }),
+              label: t('dashboard.filters.allClosed', { defaultValue: 'All closed' }),
             },
           ]);
           return;
@@ -194,11 +199,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         setStatusFilterOptions([
           {
             value: 'all_open',
-            label: t('dashboard.filters.allOpen', { defaultValue: 'All Open' }),
+            label: t('dashboard.filters.allOpen', { defaultValue: 'All open' }),
           },
           {
             value: 'all_closed',
-            label: t('dashboard.filters.allClosed', { defaultValue: 'All Closed' }),
+            label: t('dashboard.filters.allClosed', { defaultValue: 'All closed' }),
           },
         ]);
       }
@@ -212,11 +217,16 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
       await performSearch(searchQuery);
 
       const { start, end } = calculateDateRange(date, viewMode);
-
+      const requestId = ++scheduleRequestRef.current;
+      setEvents([]); setScheduleNextCursor(null); setScheduleResultsTruncated(false);
+      setLoadingScheduleContinuation(false);
       const scheduleResult = await getScheduleEntries(start, end);
-      if (scheduleResult.success && scheduleResult.entries) {
+      if (requestId === scheduleRequestRef.current && scheduleResult.success && scheduleResult.entries) {
         setEvents(scheduleResult.entries);
+        setScheduleResultsTruncated(scheduleResult.hasMore === true);
+        setScheduleNextCursor(scheduleResult.nextCursor ?? null);
       } else {
+        if (requestId !== scheduleRequestRef.current) return;
          const message = t('dashboard.errors.refreshScheduleEntries', { defaultValue: 'Failed to refresh schedule entries' });
          setError(message);
          toast.error(message);
@@ -294,6 +304,9 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
     if (isLoadingPermissions || !canView) return;
 
     const fetchInitialData = async () => {
+      const requestId = ++scheduleRequestRef.current;
+      setEvents([]); setScheduleNextCursor(null); setScheduleResultsTruncated(false);
+      setLoadingScheduleContinuation(false);
       try {
         if (canEdit || canView) {
           // Fetch all users including inactive ones - we'll filter them in the display logic
@@ -306,21 +319,50 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         const { start, end } = calculateDateRange(date, viewMode);
 
         const scheduleResult = await getScheduleEntries(start, end);
-        if (scheduleResult.success && scheduleResult.entries) {
+        if (requestId === scheduleRequestRef.current && scheduleResult.success && scheduleResult.entries) {
           setEvents(scheduleResult.entries);
+          setScheduleResultsTruncated(scheduleResult.hasMore === true);
+          setScheduleNextCursor(scheduleResult.nextCursor ?? null);
         } else {
+          if (requestId !== scheduleRequestRef.current) return;
           setError(t('dashboard.errors.fetchScheduleEntries', { defaultValue: 'Failed to fetch schedule entries' }));
         }
         await performSearch(searchQuery);
 
       } catch (err) {
+        if (requestId !== scheduleRequestRef.current) return;
         console.error('Error fetching data:', err);
         setError(t('dashboard.errors.fetchData', { defaultValue: 'Failed to fetch data' }));
       }
     };
 
     fetchInitialData();
+    return () => { scheduleRequestRef.current++; };
   }, [date, viewMode, isLoadingPermissions, canView, canEdit, performSearch, searchQuery, t]);
+
+  const loadMoreScheduleEntries = useCallback(async () => {
+    const cursor = scheduleNextCursor;
+    if (!cursor || loadingScheduleContinuation) return;
+    const requestId = scheduleRequestRef.current;
+    const { start, end } = calculateDateRange(date, viewMode);
+    setLoadingScheduleContinuation(true);
+    try {
+      const result = await getScheduleEntries(start, end, undefined, undefined, cursor);
+      if (requestId !== scheduleRequestRef.current) return;
+      if (!result.success || !result.entries) {
+        setError(t('dashboard.errors.fetchScheduleEntries', { defaultValue: 'Failed to fetch schedule entries' }));
+        return;
+      }
+      setEvents(existing => {
+        const seen = new Set(existing.map(entry => entry.entry_id));
+        return [...existing, ...result.entries.filter(entry => !seen.has(entry.entry_id))];
+      });
+      setScheduleNextCursor(result.nextCursor ?? null);
+      setScheduleResultsTruncated(result.hasMore === true);
+    } finally {
+      if (requestId === scheduleRequestRef.current) setLoadingScheduleContinuation(false);
+    }
+  }, [scheduleNextCursor, loadingScheduleContinuation, date, viewMode, t]);
 
 
   useEffect(() => {
@@ -625,7 +667,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         return {
           ...option,
           label: t('dashboard.filters.allOpen', {
-            defaultValue: option.label || 'All Open',
+            defaultValue: option.label || 'All open',
           }),
         };
       }
@@ -634,7 +676,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
         return {
           ...option,
           label: t('dashboard.filters.allClosed', {
-            defaultValue: option.label || 'All Closed',
+            defaultValue: option.label || 'All closed',
           }),
         };
       }
@@ -774,8 +816,9 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
                        event.assigned_user_ids[0] === session?.user?.id;
       const isPrivateNonOwner = isPrivateEvent && !isCreator;
       
-      // If this is a private event and the user is not the creator, show the entry popup in view-only mode with "Busy" title
-      if (isPrivateNonOwner) {
+      // A private event the user does not own, or busy time (the server masked an entry the viewer may not read):
+      // show the entry popup in view-only mode with the "Busy" title, without looking up its work item.
+      if (isPrivateNonOwner || event.access === 'busy') {
         // Create a modified version of the event with "Busy" title for non-owners
         const privateEvent = {
           ...event,
@@ -910,7 +953,7 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             {t('dashboard.messages.accessDenied', {
-              defaultValue: 'Access Denied: You do not have permission to view the Technician Dispatch dashboard.',
+              defaultValue: 'Access denied: You do not have permission to view the Technician dispatch dashboard.',
             })}
           </AlertDescription>
         </Alert>
@@ -920,6 +963,11 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
 
   return (
     <div className="flex flex-col h-screen">
+      {error && (
+        <div role="alert" className="mx-4 mt-2 rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-destructive">
+          {error}
+        </div>
+      )}
       {filterWorkItemId && (
         <div className="p-2 mx-4 mt-2 rounded border bg-[rgb(var(--color-primary-50))] border-[rgb(var(--color-primary-200))]">
           <p className="text-[rgb(var(--color-primary-800))] font-medium">
@@ -962,6 +1010,14 @@ const TechnicianDispatchDashboard: React.FC<TechnicianDispatchDashboardProps> = 
           canEdit={canEdit ?? false}
         />
 
+        {scheduleResultsTruncated && (
+          <div role="status" className="mb-2 rounded border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+            {t('dashboard.scheduleResultsTruncated', { defaultValue: 'More schedule entries are available. Load the next page to see them.' })}
+            <Button id="dispatch-load-more-schedule" type="button" size="xs" variant="link" className="ml-2" onClick={loadMoreScheduleEntries} disabled={loadingScheduleContinuation}>
+              {loadingScheduleContinuation ? t('dashboard.loading', { defaultValue: 'Loading…' }) : t('dashboard.loadMore', { defaultValue: 'Load more' })}
+            </Button>
+          </div>
+        )}
         <ScheduleViewPanel
           viewMode={viewMode}
           date={date}

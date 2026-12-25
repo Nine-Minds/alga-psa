@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Termini di pagamento personalizzati",
+    "help": "Le modifiche si applicano alle fatture future. I termini archiviati restano validi dove già assegnati. Puoi riutilizzare un nome archiviato.",
+    "add": "Aggiungi termine",
+    "name": "Nome",
+    "rule": "Regola di scadenza",
+    "days": "Giorni dopo la fattura",
+    "month_day": "Giorno del mese corrente o del successivo se già trascorso",
+    "next_month_day": "Giorno del mese successivo",
+    "month_end": "Fine del mese corrente",
+    "next_month_end": "Fine del mese successivo",
+    "after_month_end": "Giorni dopo fine mese",
+    "day": "Giorno del mese (1–31)",
+    "count": "Numero di giorni (0–3650)",
+    "issue": "Data fattura",
+    "calculated": "Scadenza calcolata",
+    "edit": "Modifica",
+    "archive": "Archivia",
+    "archived": "Archiviato",
+    "invalid": "Scegli un nome univoco e una regola valida.",
+    "loadFailed": "Impossibile caricare i termini di pagamento. Controlla il cliente e il profilo di fatturazione e riprova.",
+    "failed": "Impossibile salvare il termine di pagamento.",
+    "system": "Predefinito di sistema (30 giorni netti)",
+    "inherit": "Eredita termini di pagamento",
+    "restore": "Ripristina data calcolata",
+    "term": "Termini di pagamento",
+    "partialMatch": "Il termine di pagamento viene esportato se entrambe le regole danno la stessa data di scadenza. Altrimenti viene esportata solo la data di scadenza.",
+    "incompatible": "La regola associata è diversa o sconosciuta. Verrà esportata solo la data di scadenza. Verifica che le regole coincidano e salva di nuovo la mappatura.",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "reorderInvalid": "Scegli un elenco valido di termini di pagamento personalizzati da riordinare.",
+    "legacyTitle": "Termini di pagamento legacy non riconosciuti",
+    "legacyHelp": "Questi valori usano attualmente i termini di pagamento predefiniti. Associali a un termine attivo oppure rimuovili per ereditare il valore predefinito. Le fatture emesse non vengono modificate.",
+    "legacyCounts": "{{clients}} clienti, {{profiles}} profili di fatturazione",
+    "legacyTargetLabel": "Associa a",
+    "legacyTargetPlaceholder": "Scegli termine di pagamento...",
+    "legacyClearOption": "Cancella (eredita predefinito)",
+    "legacyMapButton": "Associa",
+    "legacyMapSuccess": "Termine di pagamento legacy associato per le fatture future.",
+    "legacyMapFailed": "Impossibile associare il termine di pagamento legacy.",
+    "legacyMapInvalid": "Scegli un termine di pagamento valido per associare questo valore legacy."
+  },
   "title": "Fatturazione",
   "overview": "Panoramica",
   "tabs": {
@@ -47,6 +89,8 @@
     "partial": "Parziale",
     "draft": "Bozza",
     "finalized": "Finalizzata",
+    "voided": "Annullata",
+    "voidedNotPayable": "Annullata – non pagabile",
     "sendEmail": "Invia tramite email",
     "sendEmailFailed": "Impossibile inviare la fattura via email. Riprova.",
     "loadFailed": "Impossibile caricare i dettagli della fattura. Riprova.",
@@ -80,14 +124,31 @@
     "arrearsTiming": "Posticipato",
     "paymentSummaryServicePeriods": "Il pagamento salda il saldo della fattura per questi periodi di servizio ricorrenti. Apri i dettagli della fattura di seguito per la ripartizione completa riga per riga.",
     "creditNote": "Nota di credito",
-    "prepayment": "Pagamento anticipato"
+    "prepayment": "Pagamento anticipato",
+    "licenceBreakdown": {
+      "title": "Dettaglio licenze",
+      "billingPeriod": "Periodo di fatturazione",
+      "product": "Prodotto",
+      "serviceDates": "Date di servizio",
+      "quantity": "Quantità",
+      "unitPrice": "Prezzo unitario",
+      "total": "Totale",
+      "adjustment": "Rettifica",
+      "prorated": "Proporzionale",
+      "proratedDays": "Proporzionale · {{coveredDays}}/{{periodDays}} giorni"
+    },
+    "creditAppliedAmount": "Credito applicato: {{amount}}",
+    "sending": "Invio in corso...",
+    "preparing": "Preparazione...",
+    "productBadge": "Prodotto",
+    "sendEmailShort": "Invia e-mail"
   },
   "frequency": {
     "monthly": "Mensile",
     "quarterly": "Trimestrale",
     "annual": "Annuale",
     "weekly": "Settimanale",
-    "biweekly": "Quindicinale"
+    "biweekly": "Ogni due settimane"
   },
   "contractLine": {
     "detailsTitle": "Dettagli della linea di contratto",
@@ -119,6 +180,8 @@
     "status": "Stato"
   },
   "bucket": {
+    "allServices": "Tutti i servizi",
+    "pool": "Pacchetto ore",
     "title": "Banca ore servizio",
     "remaining": "Ore rimanenti",
     "used": "Ore utilizzate",
@@ -153,7 +216,8 @@
     "backToBilling": "Torna alla fatturazione",
     "retryFailed": "Non è ancora stato possibile avviare il pagamento. Riprova tra un momento.",
     "loading": "Caricamento...",
-    "offlinePaymentMethod": "Questa fattura si paga con assegno o bonifico bancario, quindi il pagamento online non è disponibile. Segui le istruzioni di pagamento riportate in fattura."
+    "offlinePaymentMethod": "Questa fattura si paga con assegno o bonifico bancario, quindi il pagamento online non è disponibile. Segui le istruzioni di pagamento riportate in fattura.",
+    "provisioningPending": "Il tuo link di pagamento è ancora in preparazione. Riprova tra un momento."
   },
   "quotes": {
     "pendingQuotes": "Preventivi in sospeso",
@@ -163,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Posizione del preventivo",
       "changeButton": "Modifica",
-      "cancelChange": "Annulla",
       "notSet": "Nessuna posizione selezionata",
       "groupHeading": "Posizione",
       "pickerPlaceholder": "Seleziona una posizione",
@@ -184,7 +247,6 @@
       "acceptQuote": "Accetta preventivo",
       "acceptedBanner": "Preventivo accettato.",
       "acceptedBannerOptional": "Preventivo accettato. Le voci opzionali selezionate sono state condivise con il tuo fornitore di servizi.",
-      "backToQuotes": "Torna ai preventivi",
       "cancel": "Annulla",
       "columns": {
         "amount": "Importo",
@@ -203,6 +265,7 @@
       "exclude": "Escludi",
       "excluded": "Esclusa",
       "fallbackTitle": "Preventivo {{id}}",
+      "unnumberedTitle": "Preventivo",
       "include": "Includi",
       "included": "Inclusa",
       "lineItems": "Voci",
@@ -229,14 +292,96 @@
       "tax": "Imposta",
       "termsAndConditions": "Termini e condizioni",
       "total": "Totale",
-      "validUntil": "Valido fino al"
+      "validUntil": "Valido fino al",
+      "loadFailed": "Impossibile caricare i dettagli del preventivo. Potresti non avere accesso a questo preventivo.",
+      "acceptFailed": "Impossibile accettare il preventivo. Riprova.",
+      "rejectFailed": "Impossibile rifiutare il preventivo. Riprova."
+    },
+    "publicDecision": {
+      "accepted": {
+        "title": "Preventivo accettato",
+        "body": "Grazie. La sua accettazione è stata registrata e siamo stati avvisati."
+      },
+      "rejected": {
+        "title": "Preventivo rifiutato",
+        "body": "La sua risposta è stata registrata e siamo stati avvisati."
+      },
+      "already": {
+        "title": "A questo preventivo è già stata data risposta",
+        "accepted": "Questo preventivo è stato accettato il {{date}}.",
+        "rejected": "Questo preventivo è stato rifiutato il {{date}}."
+      },
+      "changed": {
+        "title": "Questo preventivo è cambiato",
+        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di contattarci."
+      },
+      "optionalItems": "Voci facoltative",
+      "optionalHint": "Scelga le voci facoltative desiderate. La sua scelta viene inviata all'accettazione.",
+      "subtotal": "Subtotale",
+      "tax": "Imposte",
+      "total": "Totale",
+      "fullName": "Nome completo",
+      "titleOptional": "Qualifica (facoltativa)",
+      "agreementVersion": "Versione dell'accordo {{version}}",
+      "accept": "Accetta preventivo",
+      "reject": "Rifiuta preventivo",
+      "submitting": "Invio in corso...",
+      "rejectTitle": "Rifiuta preventivo",
+      "rejectHint": "Ci indichi cosa deve cambiare. Potremmo rivedere e inviare di nuovo il preventivo.",
+      "rejectConfirm": "Rifiuta",
+      "cancel": "Annulla",
+      "errors": {
+        "generic": "Si è verificato un errore. Riprovi.",
+        "nameRequired": "Inserisca il suo nome completo.",
+        "agreementRequired": "Confermi l'accordo per accettare questo preventivo.",
+        "agreementOutdated": "Il testo dell'accordo è stato aggiornato. Ricarichi la pagina e riprovi.",
+        "commentRequired": "Aggiunga un breve commento prima di rifiutare questo preventivo.",
+        "tooLong": "Uno dei suoi inserimenti è troppo lungo.",
+        "reload": "Ricarichi questa pagina e riprovi."
+      }
+    },
+    "public": {
+      "metaTitle": "Revisione del preventivo",
+      "notice": {
+        "accepted": "Questo preventivo è stato accettato. È mostrato qui per tua informazione.",
+        "declined": "Questo preventivo è stato rifiutato. È mostrato qui per tua informazione.",
+        "converted": "Questo preventivo è stato accettato ed è in corso di evasione. È mostrato qui per tua informazione.",
+        "readOnly": "Questa è una vista di sola lettura del tuo preventivo."
+      },
+      "outcome": {
+        "unavailable": {
+          "title": "Questo link non è disponibile",
+          "body": "Il link potrebbe essere stato digitato in modo errato o non essere più attivo."
+        },
+        "expired": {
+          "title": "Questo link è scaduto",
+          "body": "Per sicurezza, i link dei preventivi smettono di funzionare dopo un certo periodo."
+        },
+        "superseded": {
+          "title": "Questo preventivo è stato sostituito",
+          "body": "È stata inviata una versione più recente. Usa il link nell'ultima email."
+        },
+        "decided": {
+          "title": "Questo preventivo è già stato deciso",
+          "body": "È già stata registrata una risposta, quindi non può più essere aperto da questo link."
+        },
+        "help": "Hai bisogno di aiuto? Rispondi all'email in cui hai ricevuto questo link.",
+        "signIn": "Accedi al portale clienti",
+        "signInHint": "Hai già un account sul portale clienti?"
+      }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Data non valida"
     }
   },
   "enums": {
     "billingFrequency": {
       "weekly": "Settimanale",
+      "bi-weekly": "Ogni due settimane",
       "monthly": "Mensile",
       "quarterly": "Trimestrale",
+      "semi-annually": "Semestrale",
       "annually": "Annuale"
     },
     "contractLineType": {
@@ -293,6 +438,7 @@
     },
     "billingPeriod": {
       "weekly": "a settimana",
+      "bi-weekly": "ogni due settimane",
       "monthly": "al mese",
       "quarterly": "a trimestre",
       "semi-annually": "a semestre",
@@ -325,10 +471,8 @@
       "pdf": "PDF",
       "duplicate": "Duplica",
       "back": "Indietro",
-      "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
       "moreActions": "Altre azioni",
-      "saving": "Salvataggio…",
       "saveQuote": "Salva preventivo",
       "saveTemplate": "Salva modello",
       "sendToClient": "Invia al cliente",
@@ -358,7 +502,7 @@
       "title": "Essenziali",
       "subtitle": "Mostrato al cliente nel documento del preventivo.",
       "titleField": "Titolo",
-      "descriptionField": "Descrizione / Ambito",
+      "descriptionField": "Descrizione / ambito",
       "descriptionHelp": "Un breve paragrafo che appare proprio sotto il titolo nel PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleziona cliente",
@@ -398,7 +542,6 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "saving": "Salvataggio…",
       "unsaved": "Modifiche non salvate"
     },
     "sidebar": {
@@ -481,5 +624,11 @@
       "creditCard": "Carta di credito"
     },
     "tenantDefault": "Predefinito del tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data non valida",
+    "unknownStart": "Inizio sconosciuto",
+    "unknownEnd": "Fine sconosciuta"
   }
 }

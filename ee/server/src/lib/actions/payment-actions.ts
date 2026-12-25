@@ -15,11 +15,12 @@ import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
 import { createStripeClient } from '../payments/stripeClient';
 import {
-  STRIPE_WEBHOOK_EVENTS, bindLegacyStripeWebhookConfig, deleteStripeWebhookEndpoint,
-  reconcileStripeWebhookEvents, stageStripeWebhook, stripeConfigQuery, verifyStripeWebhookConfig,
+  STRIPE_WEBHOOK_EVENTS, StripeWebhookEndpointCreationError, bindLegacyStripeWebhookConfig,
+  deleteStripeWebhookEndpoint, getStripeBaseUrl, listTenantStripeWebhookEndpointIds,
+  reconcileStripeWebhookEvents, stageStripeWebhook, stripeConfigQuery, stripeWebhookUrls,
+  verifyStripeWebhookConfig,
 } from '../payments/stripeWebhookEvents';
 import { stripeCredentialFingerprint, verifyNonPlatformStripeAccount, verifyStripeTenantConfiguration } from '../payments/stripeTenantAccount';
-import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { stripeTenantSecretName } from '../payments/stripeTenantConfig';
@@ -30,45 +31,6 @@ import {
   validatePaymentSettingsInput,
   stripeWebhookSecretName,
 } from '@alga-psa/types';
-
-// Path to ngrok URL file (written by ngrok-sync container)
-const NGROK_URL_FILE = '/app/ngrok/url';
-
-// Check if running in development mode
-const isDevelopment = process.env.NODE_ENV === 'development' || process.env.APP_ENV === 'development';
-
-/**
- * Gets the base URL for Stripe webhooks.
- * Priority:
- * 1. Explicit STRIPE_WEBHOOK_BASE_URL override
- * 2. ngrok URL file in development mode
- * 3. NEXT_PUBLIC_APP_URL / NEXTAUTH_URL / APP_BASE_URL fallback
- */
-const getStripeBaseUrl = (): string => {
-  // If explicitly set, use that
-  if (process.env.STRIPE_WEBHOOK_BASE_URL) {
-    return process.env.STRIPE_WEBHOOK_BASE_URL;
-  }
-
-  // In development mode, check for ngrok URL file first
-  if (isDevelopment) {
-    try {
-      if (fs.existsSync(NGROK_URL_FILE)) {
-        const ngrokUrl = fs.readFileSync(NGROK_URL_FILE, 'utf-8').trim();
-        if (ngrokUrl) {
-          console.log(`[PaymentActions] Using ngrok URL for Stripe webhook: ${ngrokUrl}`);
-          return ngrokUrl;
-        }
-      }
-    } catch (error) {
-      // Ignore file read errors, fall back to env vars
-      console.debug('[PaymentActions] Could not read ngrok URL file, using environment variables');
-    }
-  }
-
-  // Fall back to environment variables
-  return process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || process.env.APP_BASE_URL || 'http://localhost:3000';
-};
 
 /**
  * Result of a payment action.
@@ -124,7 +86,7 @@ export const getPaymentConfigAction = withAuth(async (user, { tenant }): Promise
 
     // Get webhook URL for display
     const baseUrl = getStripeBaseUrl();
-    const webhookUrl = `${baseUrl}/api/webhooks/stripe/payments`;
+    const { tenantUrl: webhookUrl } = stripeWebhookUrls(baseUrl, tenant);
 
     // Determine webhook status - verify the secret actually exists, not just the path
     const configuration = config.configuration as any;
@@ -237,15 +199,20 @@ export const connectStripeAction = withAuth(async (
     const keyPath = `tenant/${tenant}/${keyName}`;
     let webhook: Awaited<ReturnType<typeof stageStripeWebhook>> | undefined;
     let commitAttempted = false;
+    let superseded: string[] = [];
     try {
       await secrets.setTenantSecret(tenant, keyName, credentials.secretKey);
+      const baseUrl = getStripeBaseUrl();
+      superseded = await listTenantStripeWebhookEndpointIds(tenant, stripe, baseUrl);
       try {
-        webhook = await stageStripeWebhook(tenant, stripe, `${getStripeBaseUrl()}/api/webhooks/stripe/payments`);
+        webhook = await stageStripeWebhook(tenant, stripe, stripeWebhookUrls(baseUrl, tenant).tenantUrl);
       } catch (error) {
-        // A new connection may use manual setup when Stripe denies endpoint creation.
-        // Keep a published connection intact and fail on any signing-secret write failure.
-        if (existing?.webhook_secret_vault_path || (error as { code?: string }).code !== 'more_permissions_required') throw error;
-        logger.warn('[PaymentActions] Stripe webhook creation needs additional permissions');
+        // A first connection may fall back to manual setup when Stripe will not create the
+        // endpoint. A published webhook stays intact, and a secret write failure always fails.
+        if (existing?.webhook_secret_vault_path || !(error instanceof StripeWebhookEndpointCreationError)) throw error;
+        logger.warn('[PaymentActions] Stripe webhook endpoint creation failed; manual setup required', {
+          tenantId: tenant, code: (error.cause as { code?: string } | undefined)?.code,
+        });
       }
 
       await knex.transaction(async (trx) => {
@@ -286,8 +253,9 @@ export const connectStripeAction = withAuth(async (
       }
       throw error;
     }
-    if (existingAccountId === accountId) {
-      await deleteStripeWebhookEndpoint(stripe, existing?.configuration?.webhook_endpoint_id);
+    const previousId = existingAccountId === accountId ? existing?.configuration?.webhook_endpoint_id : undefined;
+    for (const endpointId of new Set([previousId, ...(webhook ? superseded : [])])) {
+      await deleteStripeWebhookEndpoint(stripe, endpointId);
     }
     logger.info('[PaymentActions] Stripe connected successfully', { tenantId: tenant, userId: user.user_id });
     return { success: true, data: { publishableKey: credentials.publishableKey, webhookConfigured: !!webhook } };
@@ -415,7 +383,7 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
 export const getStripeWebhookUrlAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ webhookUrl: string }>> => {
   try {
     const baseUrl = getStripeBaseUrl();
-    const webhookUrl = `${baseUrl}/api/webhooks/stripe/payments`;
+    const { tenantUrl: webhookUrl } = stripeWebhookUrls(baseUrl, tenant);
 
     console.log('[PaymentActions] Generated Stripe webhook URL:', webhookUrl);
 
@@ -490,7 +458,9 @@ export const retryStripeWebhookConfigurationAction = withAuth(async (user, { ten
         const config = await stripeConfigQuery(trx, tenant).forUpdate().first();
         const { stripe } = await verifyStripeWebhookConfig(trx, tenant, config);
         if (!config) throw new Error('Stripe is not configured');
-        webhook = await stageStripeWebhook(tenant, stripe, `${getStripeBaseUrl()}/api/webhooks/stripe/payments`);
+        const baseUrl = getStripeBaseUrl();
+        const superseded = await listTenantStripeWebhookEndpointIds(tenant, stripe, baseUrl);
+        webhook = await stageStripeWebhook(tenant, stripe, stripeWebhookUrls(baseUrl, tenant).tenantUrl);
         const updated = await stripeConfigQuery(trx, tenant).where({ config_id: config.config_id }).update({
           configuration: { ...config.configuration, ...webhook.configuration },
           webhook_secret_vault_path: webhook.path,
@@ -498,9 +468,11 @@ export const retryStripeWebhookConfigurationAction = withAuth(async (user, { ten
         });
         if (!updated) throw new Error('Could not publish Stripe webhook');
         commitAttempted = true;
-        return { stripe, endpointId: config.configuration.webhook_endpoint_id };
+        return { stripe, endpointIds: new Set([config.configuration.webhook_endpoint_id, ...superseded]) };
       });
-      await deleteStripeWebhookEndpoint(previous.stripe, previous.endpointId);
+      for (const endpointId of previous.endpointIds) {
+        await deleteStripeWebhookEndpoint(previous.stripe, endpointId);
+      }
     } catch (error) {
       if (webhook && (!commitAttempted || await isStageUnpublished(knex, tenant, webhook.path, 'webhook_secret_vault_path'))) {
         await webhook.discard();

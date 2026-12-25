@@ -16,7 +16,8 @@
     "textColor": "Couleur du texte",
     "preview": "Aperçu",
     "sampleTag": "Exemple d’étiquette",
-    "resetToDefault": "Rétablir les valeurs par défaut"
+    "resetToDefault": "Rétablir les valeurs par défaut",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Aucun client"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} réactions",
     "ariaYouReacted": ", vous avez réagi",
     "ariaSummary_few": "{{emoji}} {{count}} réactions",
-    "ariaSummary_many": "{{emoji}} {{count}} réactions"
+    "ariaSummary_many": "{{emoji}} {{count}} réactions",
+    "someone": "Quelqu'un",
+    "namesAndMore_one": "{{names}} et {{count}} de plus",
+    "namesAndMore_other": "{{names}} et {{count}} de plus",
+    "addReaction": "Ajouter une réaction"
   },
   "credits": {
     "expiresInDaysOn_one": "Expire dans {{count}} jour, le {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Expire dans {{count}} jours, le {{date}}",
     "expiresInDaysOn_many": "Expire dans {{count}} jours, le {{date}}",
     "expiringForClient_few": "{{count}} crédits pour {{clientName}} expireront bientôt",
-    "expiringForClient_many": "{{count}} crédits pour {{clientName}} expireront bientôt"
+    "expiringForClient_many": "{{count}} crédits pour {{clientName}} expireront bientôt",
+    "expiringSoon": "Expire bientôt",
+    "expired": "Expiré",
+    "noExpiration": "Aucune expiration",
+    "noExpirationDate": "Ce crédit n’a pas de date d’expiration",
+    "expiredOn": "Expiré le {{date}}",
+    "expiredOnUnknownDate": "Expiré à une date inconnue",
+    "expiresOn": "Expire le {{date}}",
+    "expiringTitle": "Crédits expirant bientôt",
+    "totalAmount": "Montant total :",
+    "earliestExpiration": "Première expiration :",
+    "expiringBetween_one": "{{count}} crédit expirera entre le {{start}} et le {{end}}",
+    "expiringBetween_other": "{{count}} crédits expireront entre le {{start}} et le {{end}}",
+    "viewCredits": "Voir les crédits"
   },
   "staleAction": {
     "message": "Cette page n’est plus à jour. Actualisez-la pour rétablir les mises à jour et les actions."
@@ -56,6 +74,19 @@
     "manageLicense": "Gérer la licence",
     "ariaLabel": "Statut de la licence",
     "dismiss": "Masquer",
+    "subscriptionEnding": "Votre abonnement Pro a été annulé. Pro prend fin le {{date}}. Réabonnez-vous pour conserver Pro.",
+    "subscriptionEndingNoDate": "Votre abonnement Pro a été annulé. Réabonnez-vous pour conserver Pro.",
+    "subscriptionLapsed": "Vous utilisez maintenant l'édition gratuite. Réabonnez-vous pour rétablir Pro.",
+    "resubscribe": "Se réabonner",
+    "termEnds": "Votre accès Pro se termine le {{date}}. Renouvelez pour conserver Pro.",
+    "termEndsNoDate": "Votre période Pro touche à sa fin. Renouvelez pour conserver Pro.",
+    "paymentFailed": "Échec du paiement — nouvelle tentative le {{date}}. Mettez à jour votre moyen de paiement pour conserver Pro.",
+    "paymentFailedNoRetry": "Échec du paiement. Mettez à jour votre moyen de paiement pour conserver Pro.",
+    "paymentFailedEndsOn": "Pro prend fin le {{date}} si le paiement échoue encore.",
+    "paymentFailedEnded": "Pro a pris fin — échec du paiement. Votre appliance fonctionne avec Essentials.",
+    "paymentFailedEndedEnding": "Votre abonnement Pro a pris fin — échec du paiement. Pro reste actif jusqu’au {{date}}. Réabonnez-vous pour conserver Pro.",
+    "paymentFailedEndedEndingNoDate": "Votre abonnement Pro a pris fin — échec du paiement. Réabonnez-vous pour conserver Pro.",
+    "updatePaymentMethod": "Mettre à jour le moyen de paiement",
     "licenseExpiresIn_few": "La licence expire dans {{count}} jours. Renouvelez pour éviter toute interruption de service.",
     "licenseExpiresIn_many": "La licence expire dans {{count}} jours. Renouvelez pour éviter toute interruption de service.",
     "trialDaysRemaining_few": "Essai Pro actif — {{count}} jours restants.",
@@ -104,7 +135,7 @@
     "duplicate": "Dupliquer",
     "openMenu": "Ouvrir le menu",
     "confirmDeletion": "Confirmer la suppression",
-    "saving": "Enregistrement...",
+    "saving": "Enregistrement…",
     "print": "Imprimer",
     "printSelected_one": "Imprimer la sélection ({{count}})",
     "printSelected_other": "Imprimer la sélection ({{count}})",
@@ -125,7 +156,10 @@
     "completing": "Finalisation...",
     "more": "Plus",
     "closeDialog": "Fermer la boîte de dialogue",
-    "clearSearch": "Effacer la recherche"
+    "insertField": "Insérer un champ",
+    "clearSearch": "Effacer la recherche",
+    "exportCsv": "Exporter en CSV",
+    "dismiss": "Ignorer"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -133,7 +167,6 @@
   },
   "status": {
     "loading": "Chargement...",
-    "saving": "Enregistrement...",
     "success": "Succès",
     "error": "Erreur",
     "warning": "Avertissement",
@@ -224,7 +257,8 @@
       "textTooLong": "Texte d’étiquette trop long (50 caractères maximum)",
       "textInvalidCharacters": "Le texte de l’étiquette contient des caractères non valides",
       "backgroundColorInvalid": "Format de couleur d’arrière-plan non valide. Il doit s’agir d’un code couleur hexadécimal valide (par ex. #FF0000)",
-      "textColorInvalid": "Format de couleur de texte non valide. Il doit s’agir d’un code couleur hexadécimal valide (par ex. #FFFFFF)"
+      "textColorInvalid": "Format de couleur de texte non valide. Il doit s’agir d’un code couleur hexadécimal valide (par ex. #FFFFFF)",
+      "creationRestricted": "Vous ne pouvez appliquer que des étiquettes existantes."
     }
   },
   "time": {
@@ -257,7 +291,7 @@
       "cleared": "Préférence de langue réinitialisée. Langue par défaut utilisée...",
       "updating": "Mise à jour de la préférence de langue...",
       "notSet": "Non défini",
-      "notSetWithSource": "Non défini (Paramètre par défaut du {{source}} : {{languageName}} - {{locale}})",
+      "notSetWithSource": "Non défini (paramètre par défaut du {{source}} : {{languageName}} - {{locale}})",
       "source": {
         "client": "paramètre par défaut de l'entreprise",
         "tenant": "paramètre par défaut du locataire",
@@ -343,7 +377,7 @@
         "addressLine3": "Adresse (ligne 3)",
         "city": "Ville",
         "cityHelper": "Nom de la ville (obligatoire)",
-        "stateProvince": "État/Province",
+        "stateProvince": "État/province",
         "stateProvinceHelper": "Nom de l'état ou de la province",
         "postalCode": "Code postal",
         "postalCodeHelper": "Code postal ou ZIP",
@@ -535,6 +569,8 @@
     "totalItems": "{{count}} {{itemLabel}} au total",
     "totalRecordsInline": "({{count}} enregistrements au total)",
     "pageOf": "Page {{current}} sur {{total}}",
+    "pageNumber": "Page n° {{current}}",
+    "totalCountIncomplete": "Nombre total incomplet",
     "itemsLabel_one": "élément",
     "itemsLabel_other": "éléments",
     "itemsLabel_few": "éléments",
@@ -569,6 +605,7 @@
     "videoUnsupported": "Format vidéo ({{mimeType}}) non pris en charge pour la lecture dans le navigateur",
     "videoTagUnsupported": "Votre navigateur ne prend pas en charge la balise vidéo.",
     "unnamed": "Sans titre",
+    "untitledDocument": "Document sans titre",
     "videoDownloadInfo": "La vidéo sera téléchargée et pourra être lue avec le lecteur vidéo par défaut de votre système.",
     "previewUnavailableNoId": "Aperçu indisponible (aucun identifiant)",
     "previewLoadFailed": "Échec du chargement de l'aperçu",
@@ -595,7 +632,10 @@
       "bulkDeleteSuccess_few": "{{count}} documents ont été supprimés avec succès",
       "bulkDeleteSuccess_many": "{{count}} documents ont été supprimés avec succès",
       "moveDocumentsSuccess_few": "{{count}} documents ont été déplacés vers {{destination}}",
-      "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}"
+      "moveDocumentsSuccess_many": "{{count}} documents ont été déplacés vers {{destination}}",
+      "deleteValidationFailed": "Échec de la validation de la suppression. Veuillez réessayer.",
+      "openFailed": "Impossible d’ouvrir le document",
+      "visibilityToggleFailed": "Échec de la mise à jour de la visibilité"
     },
     "empty": {
       "default": "Aucun document trouvé",
@@ -652,7 +692,8 @@
       "showAllFolders": "Afficher tous les dossiers",
       "showEntityFolders": "Afficher les dossiers de l'entité",
       "bulkMoveDescription_few": "Sélectionnez le dossier de destination pour {{count}} documents",
-      "bulkMoveDescription_many": "Sélectionnez le dossier de destination pour {{count}} documents"
+      "bulkMoveDescription_many": "Sélectionnez le dossier de destination pour {{count}} documents",
+      "createTitle": "Créer un nouveau dossier"
     },
     "filters": {
       "searchLabel": "Rechercher des documents",
@@ -711,8 +752,11 @@
       },
       "clientVisibilityLabel": "Visibilité pour le client",
       "entityOptions": {
-        "all": "Toutes les entités"
-      }
+        "all": "Toutes les entités",
+        "allTypes": "Tous les types d’entité"
+      },
+      "show": "Afficher les filtres",
+      "collapse": "Réduire les filtres"
     },
     "selector": {
       "title": "Sélectionner des documents",
@@ -720,7 +764,6 @@
       "searchPlaceholder": "Rechercher des documents...",
       "foldersLabel": "Dossiers",
       "folderHint": "dans le dossier \"{{folder}}\"",
-      "saving": "Enregistrement...",
       "selectDocument": "Sélectionner un document",
       "associateSelected": "Associer la sélection",
       "errors": {
@@ -741,6 +784,7 @@
       "pending": "En attente",
       "error": "Impossible de téléverser le document",
       "fileError": "Impossible de téléverser le fichier",
+      "fileTooLarge": "Ce fichier fait {{size}}. La limite actuelle est de {{limit}} par fichier.",
       "associatedEntityTypeLabel": "Associer à",
       "noAssociation": "Aucune association",
       "selectAssociatedEntityError": "Sélectionnez une entité associée avant de téléverser.",
@@ -752,7 +796,16 @@
       "emptyDropMessage": "Aucun fichier n'a été reçu. Enregistrez la pièce jointe ou l'e-mail sur votre ordinateur, puis glissez le fichier enregistré ici ou utilisez « Parcourir les fichiers ».",
       "uploadInProgress": "Un téléversement est déjà en cours. Attendez qu'il se termine avant d'ajouter d'autres fichiers.",
       "refreshFailed": "Vos fichiers ont été téléversés, mais la liste des documents n'a pas pu être actualisée. Rechargez la page pour les voir.",
-      "clearResults": "Effacer les résultats"
+      "clearResults": "Effacer les résultats",
+      "typeNotAllowed": "Ce type de fichier n'est pas autorisé. Choisissez un autre fichier.",
+      "permissionDenied": "Vous n'avez pas l'autorisation de téléverser des documents ici.",
+      "networkFailed": "La connexion a été interrompue et le téléversement n'a pas pu reprendre. Vérifiez votre connexion et réessayez.",
+      "sessionGone": "Ce téléversement a expiré avant d'être terminé. Relancez-le.",
+      "cancelled": "Annulé",
+      "cancelUpload": "Annuler le téléversement",
+      "tryAgain": "Réessayer",
+      "progress": "{{committed}} sur {{total}}",
+      "progressLabel": "Progression du téléversement de {{name}}"
     },
     "folders": {
       "root": "Racine",
@@ -766,7 +819,8 @@
       "collapse": "Replier les dossiers",
       "allDocuments": "Tous les documents",
       "expand": "Afficher les dossiers",
-      "deleteTitle": "Supprimer le dossier"
+      "deleteTitle": "Supprimer le dossier",
+      "show": "Afficher les dossiers"
     },
     "folderManager": {
       "title": "Créer un nouveau dossier",
@@ -812,6 +866,27 @@
     "downloadAsPdf": "Télécharger en PDF",
     "downloadAsMarkdown": "Télécharger en Markdown",
     "move": "Déplacer",
+    "entityTypes": {
+      "ticket": "Ticket",
+      "projectTask": "Tâche de projet",
+      "client": "Client",
+      "contact": "Contact",
+      "asset": "Actif",
+      "contract": "Contrat",
+      "product": "Produit",
+      "quote": "Devis",
+      "opportunity": "Opportunité",
+      "invoice": "Facture",
+      "salesOrder": "Commande client",
+      "document": "Document",
+      "user": "Utilisateur",
+      "tenant": "Locataire",
+      "team": "Équipe",
+      "interaction": "Interaction",
+      "project": "Projet",
+      "scheduleEntry": "Entrée de planning",
+      "kbArticle": "Article de la base de connaissances"
+    },
     "associatedEntityPicker": {
       "allEntities": "Toutes les entités",
       "loadingClients": "Chargement des clients...",
@@ -823,12 +898,62 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Sélectionner {{entityType}}",
       "entitySearchPlaceholder": "Rechercher {{entityType}}...",
-      "noEntities": "Aucun {{entityType}} trouvé"
+      "noEntities": "Aucun résultat pour {{entityType}}",
+      "entityNouns": {
+        "client": "client",
+        "contact": "contact",
+        "ticket": "ticket",
+        "asset": "actif",
+        "projectTask": "tâche de projet",
+        "contract": "contrat",
+        "quote": "devis",
+        "opportunity": "opportunité",
+        "product": "produit"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Documents",
       "tabLabel": "Hudu"
-    }
+    },
+    "fallbackUserName": "Utilisateur",
+    "selectOrCreate": "Sélectionnez un document ou créez-en un nouveau.",
+    "actions": {
+      "markdown": "Markdown",
+      "print": "Imprimer",
+      "edit": "Modifier",
+      "upload": "Téléverser",
+      "closePreview": "Fermer l’aperçu",
+      "cancel": "Annuler"
+    },
+    "viewMode": {
+      "grid": "Grille",
+      "list": "Liste"
+    },
+    "unsavedChanges": {
+      "title": "Modifications non enregistrées",
+      "message": "Voulez-vous vraiment annuler ? Les modifications non enregistrées seront perdues.",
+      "confirm": "Abandonner les modifications",
+      "cancel": "Continuer la modification"
+    },
+    "productImage": {
+      "current": "Image du produit",
+      "deleteMessage": "Voulez-vous vraiment supprimer \"{{name}}\" ? Cette action est irréversible. Les devis qui utilisent déjà cette image continueront de l’afficher.",
+      "use": "Utiliser comme image du produit",
+      "setFailed": "Impossible de définir l’image du produit"
+    },
+    "page": {
+      "noCurrentUser": "Aucun utilisateur actuel trouvé",
+      "initializeFailed": "Échec de l’initialisation",
+      "defaultFolders": "Dossiers par défaut",
+      "configureDefaultFolders": "Configurer les dossiers par défaut"
+    },
+    "card": {
+      "userWithId": "Utilisateur {{id}}...",
+      "unknownUser": "Utilisateur inconnu",
+      "type": "Type : {{type}}",
+      "size": "Taille : {{size}} Ko"
+    },
+    "offlineManualSave": "Hors ligne — enregistrement manuel"
   },
   "fields": {
     "notes": "Notes",
@@ -860,7 +985,22 @@
       "verify": "Vérifier",
       "title": "Rien de plus simple",
       "instructions": "Saisissez le code à 6 chiffres de votre application d’authentification.",
-      "digitsLeft": "{{count}} chiffres restants"
+      "digitsLeft": "{{count}} chiffres restants",
+      "enroll": {
+        "title": "Configurer l’authentification à deux facteurs",
+        "instructions": "Votre organisation exige l’authentification à deux facteurs. Scannez le code QR avec une application d’authentification, puis saisissez le code à 6 chiffres.",
+        "qrAlt": "Code QR pour votre application d’authentification",
+        "manualKey": "Ou saisissez cette clé manuellement :",
+        "cancel": "Annuler",
+        "errors": {
+          "invalid_credentials": "Votre adresse e-mail ou votre mot de passe n’est plus valide. Veuillez vous reconnecter.",
+          "enrollment_not_required": "La configuration n’est pas nécessaire pour ce compte. Veuillez vous reconnecter.",
+          "invalid_code": "Ce code n’est pas valide. Veuillez réessayer.",
+          "rate_limited": "Trop de tentatives. Veuillez patienter quelques minutes et réessayer.",
+          "captcha_required": "Veuillez d’abord effectuer la vérification sur la page de connexion.",
+          "unavailable": "La configuration est indisponible pour le moment. Veuillez réessayer."
+        }
+      }
     },
     "messages": {
       "handoffMissingToken": "Le jeton de transfert de connexion est manquant ou invalide. Veuillez vous reconnecter.",
@@ -870,8 +1010,23 @@
     "checkEmail": {
       "resendSuccess": "E-mail envoyé ! Veuillez consulter votre boîte de réception.",
       "resendFailed": "Échec de l'envoi de l'e-mail. Veuillez réessayer.",
+      "rateLimited_one": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer.",
       "whatsNext": "Et maintenant ?",
-      "didntReceive": "Vous n'avez pas reçu l'e-mail ?"
+      "didntReceive": "Vous n'avez pas reçu l'e-mail ?",
+      "logoAlt": "Logo de l'entreprise",
+      "title": "Consultez votre boîte de réception",
+      "subtitle": "Nous vous avons envoyé un lien de réinitialisation du mot de passe",
+      "linkNote": "Si un compte existe avec l’adresse e-mail {{email}}, vous recevrez sous peu un lien de réinitialisation du mot de passe.",
+      "stepInbox": "Consultez votre boîte de réception",
+      "stepLink": "Cliquez sur le lien de réinitialisation dans l’e-mail",
+      "stepPassword": "Définissez votre nouveau mot de passe",
+      "hintSpam": "Vérifiez votre dossier de courrier indésirable",
+      "hintAddress": "Assurez-vous d’avoir saisi la bonne adresse e-mail",
+      "hintExpiry": "Le lien expire dans 1 heure",
+      "sending": "Envoi...",
+      "requestAnother": "Demander un autre lien",
+      "backToSignIn": "Retour à la connexion"
     },
     "sso": {
       "signInWithMicrosoft": "Se connecter avec Microsoft",
@@ -899,6 +1054,16 @@
         "tooCommon": "Le mot de passe est trop courant. Veuillez en choisir un plus robuste",
         "sequentialCharacters": "Le mot de passe ne peut pas contenir de caractères qui se suivent"
       }
+    },
+    "handoff": {
+      "missingToken": "Le jeton de connexion est manquant ou non valide. Veuillez vous reconnecter.",
+      "networkIssue": "Un problème réseau est survenu lors de la finalisation de votre connexion.",
+      "sessionFailed": "Impossible de créer une session sur ce domaine. Veuillez vous reconnecter.",
+      "tokenExpired": "Le jeton d’accès à usage unique n’est plus valide. Veuillez revenir à la page de connexion et réessayer.",
+      "failedTitle": "Impossible de finaliser votre connexion",
+      "redirectHint": "Vous allez être redirigé vers notre page de connexion sécurisée pour recommencer.",
+      "preparing": "Préparation de votre session sécurisée",
+      "preparingHint": "Un instant, cela ne prend généralement qu’une seconde."
     }
   },
   "share": {
@@ -911,16 +1076,22 @@
       "downloadFailed": "Échec du téléchargement",
       "linkNotAvailable": "Lien indisponible",
       "linkExpired": "Ce lien de partage a expiré.",
-      "downloadLimitReached": "La limite de téléchargements a été atteinte."
+      "downloadLimitReached": "La limite de téléchargements a été atteinte.",
+      "linkRevoked": "Ce lien de partage a été révoqué.",
+      "linkInvalid": "Lien de partage invalide",
+      "fileNotFound": "Fichier introuvable"
     },
     "downloadStarted": "Téléchargement démarré avec succès !",
     "enterPassword": "Saisir le mot de passe",
     "downloadsUsed": "{{used}} téléchargements sur {{max}} utilisés",
-    "expiresAt": "Expire le : {{date}}"
+    "expiresAt": "Expire le : {{date}}",
+    "loginRequired": "Ce fichier nécessite une authentification. Veuillez vous connecter pour le télécharger.",
+    "downloading": "Téléchargement...",
+    "downloadFile": "Télécharger le fichier"
   },
   "tickets": {
     "responseSource": {
-      "clientPortal": "Reçu via le Portail Client",
+      "clientPortal": "Reçu via le portail client",
       "inboundEmail": "Reçu via e-mail"
     },
     "origin": {
@@ -1002,7 +1173,6 @@
         },
         "actions": {
           "create": "Créer le modèle",
-          "save": "Enregistrer",
           "delete": "Supprimer le modèle"
         }
       },
@@ -1064,7 +1234,6 @@
         },
         "actions": {
           "create": "Créer le déclencheur",
-          "save": "Enregistrer",
           "delete": "Supprimer le déclencheur"
         },
         "triggerTypes": {
@@ -1312,7 +1481,6 @@
     "inactive": "Inactif",
     "loading": "Chargement...",
     "error": "Une erreur est survenue",
-    "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",
     "edit": "Modifier",
@@ -1351,8 +1519,7 @@
     "deleteCommentConfirmation": "Êtes-vous sûr de vouloir supprimer ce commentaire ? Cette action est irréversible.",
     "update": "Mettre à jour",
     "create": "Créer",
-    "replyComment": "Répondre au commentaire",
-    "saving": "Enregistrement..."
+    "replyComment": "Répondre au commentaire"
   },
   "enums": {
     "locale": {
@@ -1377,7 +1544,17 @@
       "messages": "Messages",
       "projects": "Projets",
       "system": "Système",
-      "appointments": "Rendez-vous"
+      "appointments": "Rendez-vous",
+      "assets": "Actifs",
+      "inventory": "Inventaire",
+      "opportunities": "Opportunités",
+      "quotes": "Devis",
+      "sla": "SLA",
+      "schedule": "Planning",
+      "workflow": "Workflow",
+      "co-managed": "Cogestion",
+      "prepaid-alerts": "Alertes de prépaiement",
+      "rmm-alerts": "Alertes RMM"
     },
     "theme": {
       "light": "Clair",
@@ -1392,10 +1569,15 @@
     "toDate": "Au",
     "noResults": "Aucun résultat trouvé",
     "searchPlaceholder": "Rechercher...",
-    "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner"
+    "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner",
+    "selected": "Sélectionné",
+    "selectedOption": "{{label}} sélectionné",
+    "useCustomValue": "Utiliser \"{{value}}\"",
+    "addNew": "Ajouter un nouveau"
   },
   "pickers": {
     "addNewClient": "Ajouter un nouveau client",
+    "clientsSelectedCount": "{{count}} clients",
     "addNewContact": "Ajouter un nouveau contact",
     "loadingUsers": "Chargement des utilisateurs...",
     "errorLoadingUsers": "Erreur lors du chargement des utilisateurs",
@@ -1410,7 +1592,40 @@
     "unnamedUser": "Utilisateur sans nom",
     "unnamedTeam": "Équipe sans nom",
     "userPicker": "Sélecteur d’utilisateurs",
-    "noUsersFound": "Aucun utilisateur trouvé"
+    "noUsersFound": "Aucun utilisateur trouvé",
+    "contactRemoteLocation": "À distance",
+    "selectBoard": "Sélectionner un tableau",
+    "activeBoards": "Tableaux actifs",
+    "inactiveBoards": "Tableaux inactifs",
+    "allBoards": "Tous les tableaux",
+    "boardPicker": "Sélecteur de tableaux",
+    "filterByStatus": "Filtrer par statut",
+    "statusFilter": "Filtre de statut",
+    "boards": "Tableaux",
+    "inactiveSuffix": "(Inactif)",
+    "searchClients": "Rechercher des clients...",
+    "noClientsFound": "Aucun client trouvé.",
+    "hasActiveContract": "A un contrat actif",
+    "selectClient": "Sélectionner un client",
+    "activeClients": "Clients actifs",
+    "inactiveClients": "Clients inactifs",
+    "allClients": "Tous les clients",
+    "allClientTypes": "Tous les types",
+    "companies": "Entreprises",
+    "individuals": "Particuliers",
+    "clientType": "Type",
+    "selectContact": "Sélectionner un contact",
+    "none": "Aucun",
+    "searchContacts": "Rechercher des contacts...",
+    "contacts": "Contacts",
+    "noContactsFound": "Aucun contact trouvé",
+    "selectUsers": "Sélectionner des utilisateurs...",
+    "teams": "Équipes",
+    "team": "Équipe",
+    "unknownLead": "Responsable inconnu",
+    "teamMembersAndLead_one": "{{count}} membre · Responsable : {{lead}}",
+    "teamMembersAndLead_other": "{{count}} membres · Responsable : {{lead}}",
+    "clearAll": "Tout effacer"
   },
   "serviceTypeSelect": {
     "placeholder": "Sélectionner un type de service...",
@@ -1479,6 +1694,10 @@
       "templateNotFoundDetail": "Le modèle que vous recherchez n'existe pas ou a été supprimé.",
       "teamLeadAccessDetail": "Pour approuver les feuilles de temps des membres de votre équipe, vous devez être chef d'équipe.",
       "teamsTabEnableHint": "Demandez à un administrateur PSA d'activer l'intégration Teams pour ce tenant avant de rouvrir l'onglet.",
+      "ssoSettingsLoadFailed": "Une erreur inattendue s’est produite lors du chargement des paramètres SSO",
+      "ssoAccountsLoadFailed": "Impossible de charger vos comptes SSO liés. Veuillez réessayer.",
+      "teamsProOnly": "L’intégration Microsoft Teams est uniquement disponible dans Pro.",
+      "withMessage": "Erreur : {{message}}",
       "teamsSetupNotFinished": "Configuration Teams non terminée",
       "teamsSetupNotFinishedHint": "Demandez à un administrateur PSA de finaliser la configuration Teams, puis rouvrez l'onglet personnel.",
       "teamsTabAdminHint": "Demandez à un administrateur PSA de finaliser la configuration Teams, puis rouvrez l'onglet."
@@ -1500,7 +1719,8 @@
       "editAsset": "Modifier l'actif",
       "slaSettings": "Paramètres SLA",
       "documentEditor": "Éditeur de document",
-      "accountManagement": "Gestion du compte"
+      "accountManagement": "Gestion du compte",
+      "activityFeedFor": "Fil d’activité de {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Connecté en tant que {{name}}",
@@ -1569,10 +1789,18 @@
       "finished": "Configuration terminée. Vous pouvez fermer cette fenêtre.",
       "notFinished": "La configuration n’a pas abouti. Revenez dans AlgaPSA pour consulter l’erreur.",
       "returnLink": "Revenir dans AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Consultez l'activité des e-mails sortants et dépannez la livraison des notifications."
     }
   },
   "feedback": {
-    "providePlaceholder": "Veuillez fournir un commentaire"
+    "providePlaceholder": "Veuillez fournir un commentaire",
+    "sent": "Merci pour vos commentaires. Votre message a été envoyé.",
+    "sendFailed": "Erreur lors de l’envoi des commentaires. Veuillez réessayer.",
+    "thumbUp": "Pouce vers le haut",
+    "thumbDown": "Pouce vers le bas",
+    "send": "Envoyer"
   },
   "presence": {
     "noOneElseEditing": "Personne d’autre ne modifie",
@@ -1581,7 +1809,8 @@
       "remoteValue": "Valeur distante :",
       "keepYours": "Conserver la vôtre",
       "takeTheirs": "Utiliser la distante"
-    }
+    },
+    "unnamedUser": "Utilisateur"
   },
   "labels": {
     "printColumns": "Colonnes à imprimer",
@@ -1611,14 +1840,49 @@
       "printing": "Préparation…",
       "print": "Imprimer",
       "reason": "Motif",
+      "sizeMismatch": "Cette mise en page est plus petite que l'étiquette pour laquelle ce modèle est conçu. Imprimez plutôt à la taille propre du modèle.",
       "skipFailures": "Ignorer ceux-ci et imprimer le reste",
       "skipped_one": "{{count}} enregistrement a été ignoré car il n'a pas pu être ouvert.",
       "skipped_other": "{{count}} enregistrements ont été ignorés car ils n'ont pas pu être ouverts.",
+      "missingImages_one": "{{count}} image des descriptions de tickets n'a pas pu être incluse. Elle est signalée sur la fiche.",
+      "missingImages_other": "{{count}} images des descriptions de tickets n'ont pas pu être incluses. Elles sont signalées sur les fiches.",
+      "unavailableImages_one": "{{count}} image des descriptions de tickets n'a pas pu être lue depuis le stockage. Elle est signalée sur la fiche ; réessayez l'impression plus tard.",
+      "unavailableImages_other": "{{count}} images des descriptions de tickets n'ont pas pu être lues depuis le stockage. Elles sont signalées sur les fiches ; réessayez l'impression plus tard.",
       "template": "Modèle",
       "ticketTitle": "Imprimer les étiquettes de travail",
       "tooMany": "Vous pouvez imprimer au maximum {{max}} étiquettes à la fois.",
       "unnamedAsset": "Actif sans nom",
-      "useTemplate": "Utiliser {{template}}"
+      "useTemplate": "Utiliser {{template}}",
+      "copiesPerAsset": "Exemplaires par actif",
+      "adjacentCopies": "Les exemplaires de chaque actif sont imprimés ensemble.",
+      "productTitle": "Imprimer les étiquettes de produits",
+      "quantityPerProduct": "Étiquettes par produit",
+      "quantityPerRow": "Ou définir une quantité par produit",
+      "adjacentQuantities": "Les étiquettes de chaque produit sont imprimées ensemble.",
+      "batches": "{{total}} étiquettes sont imprimées en {{batches}} lots de {{max}} au maximum, un PDF par lot, dans l’ordre.",
+      "confirmLargeJob": "Oui, imprimer les {{total}} étiquettes",
+      "openEachBatch": "Chaque lot est un PDF distinct et seul le premier s’est ouvert tout seul. Ouvrez les autres pour les imprimer.",
+      "openBatch": "Ouvrir le lot {{index}} sur {{total}}",
+      "templatePaperWarning": "Ce modèle s'imprime sur une feuille entière. Choisissez « Utiliser la taille du modèle » (ou une mise en page pleine feuille), sinon le contenu ne tiendra pas sur l'étiquette.",
+      "paperMismatchWarning": "Ce modèle est conçu pour du papier {{template}}, mais la mise en page sélectionnée imprime sur {{layout}}. Choisissez « Utiliser la taille du modèle » ou la mise en page plein format correspondante, sinon le contenu ne tiendra pas.",
+      "smallerThanLayoutWarning": "Ce modèle est conçu pour des étiquettes de {{template}}, mais la mise en page sélectionnée imprime des étiquettes de {{layout}}. Chaque étiquette s’imprimerait dans le coin de son emplacement, sans correspondre à aucune étiquette du support. Choisissez « Utiliser la taille du modèle » pour imprimer à la taille propre du modèle.",
+      "worksheetPageSizeError": "La feuille de travail ne correspond pas à la mise en page d’impression sélectionnée. Utilisez « Utiliser la taille du modèle » ou une mise en page utilisant le même papier que le modèle.",
+      "worksheetTextOverflowError": "Cette feuille de travail contient du texte qui ne tient pas. Ajustez la mise en page ou raccourcissez le contenu avant impression.",
+      "worksheetMixedBatchError": "Les feuilles de travail client ne peuvent pas être imprimées avec d'autres étiquettes. Imprimez-les séparément."
+    },
+    "layout": {
+      "template-preferred": "Utiliser la taille du modèle",
+      "roll-4x2": "Une par étiquette (rouleau 4 × 2 po)",
+      "letter-2x5": "Feuille Lettre US, 2 × 5 (style Avery 5163)",
+      "a4-2x7": "Feuille A4, 2 × 7 (style 99,1 × 38,1 mm)",
+      "a4-full": "Feuille A4, une par page",
+      "letter-full": "Feuille Lettre US, une par page"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Lettre US",
+      "legal": "Légal US",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1663,7 +1927,8 @@
       "range_few": "{{first}}–{{last}} sur {{count}} éléments",
       "range_many": "{{first}}–{{last}} sur {{count}} éléments",
       "perPage": "{{count}} par page"
-    }
+    },
+    "resizeColumn": "Redimensionner la colonne {{column}}"
   },
   "richTextEditorSkeleton": {
     "loading": "Chargement de l'éditeur…"
@@ -1681,6 +1946,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} non lues)",
+    "toastOpen": "Ouvrir",
+    "unreadDot": "Notifications non lues",
+    "reconnecting": "Reconnexion...",
+    "unreadCount_one": "{{count}} notification non lue",
+    "unreadCount_other": "{{count}} notifications non lues",
+    "unreadCount_few": "{{count}} notifications non lues",
+    "unreadCount_many": "{{count}} notifications non lues",
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "detail": {
@@ -1711,7 +1984,14 @@
       "assigned": "Attribué :",
       "performedBy": "par {{name}}",
       "internal": "Interne"
-    }
+    },
+    "title": "Notifications",
+    "reconnectingToServer": "Reconnexion au serveur...",
+    "refresh": "Actualiser",
+    "markAllAsRead": "Tout marquer comme lu",
+    "markAllRead": "Tout marquer comme lu",
+    "emptyTitle": "Aucune notification",
+    "emptyDescription": "Vous êtes à jour !"
   },
   "importConflicts": {
     "title": "Résoudre les conflits d'import",
@@ -1785,6 +2065,9 @@
       },
       "newTag": {
         "placeholder": "Nouvelle étiquette"
+      },
+      "existingTag": {
+        "placeholder": "Étiquette existante"
       }
     },
     "actions": {
@@ -1794,7 +2077,9 @@
     "errors": {
       "providerRequired": "useTags doit être utilisé au sein d’un TagProvider"
     },
-    "empty": "Aucune étiquette trouvée"
+    "empty": "Aucune étiquette trouvée",
+    "moreCount_one": "+{{count}} de plus",
+    "moreCount_other": "+{{count}} de plus"
   },
   "statusDialog": {
     "nameRequired": "Le nom du statut est obligatoire",
@@ -1820,9 +2105,16 @@
   },
   "callLink": {
     "teamsCall": "Appeler dans Microsoft Teams",
+    "zoomPhoneCall": "Appeler via Zoom Phone",
     "threecxCall": "Appeler via 3CX",
     "threecxDialing": "Numérotation depuis votre extension 3CX",
-    "threecxFailed": "Le PBX n'a pas pu passer l'appel"
+    "threecxFailed": "Le PBX n'a pas pu passer l'appel",
+    "yeastarCall": "Appeler via Yeastar",
+    "yeastarDialing": "Numérotation depuis votre extension Yeastar",
+    "yeastarFailed": "Le PBX n'a pas pu passer l'appel",
+    "callMenu": "Appeler ce numéro",
+    "notFiled": "Cet appel ne sera pas ajouté au ticket",
+    "notFiledOtherClient": "Le numéro appartient à un autre client."
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",
@@ -1840,7 +2132,8 @@
       "noUsername": "aucun nom d’utilisateur",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "mention"
-    }
+    },
+    "placeholder": "Commencez à écrire..."
   },
   "emailPreferences": {
     "loading": "Chargement des préférences e-mail…",
@@ -1878,7 +2171,6 @@
       "setDefault": "Définir comme ma vue par défaut",
       "clearDefault": "Retirer ma vue par défaut",
       "copyLink": "Copier le lien",
-      "saveChanges": "Enregistrer les modifications",
       "saveChangesTo": "Enregistrer les modifications dans « {{name}} »",
       "saveAsNew": "Enregistrer comme nouvelle vue…",
       "discardChanges": "Annuler les modifications"
@@ -1891,7 +2183,17 @@
       "visibilityLabel": "Qui peut la voir",
       "privateHint": "Vous seul pouvez voir cette vue.",
       "sharedHint": "Toutes les personnes qui peuvent ouvrir cette liste peuvent la voir et l’appliquer.",
-      "sharedDisabledHint": "Vous n’avez pas l’autorisation de partager des vues."
+      "sharedDisabledHint": "Vous n’avez pas l’autorisation de partager des vues.",
+      "keepsTitle": "Cette vue conserve",
+      "keeps": {
+        "filters": "Filtres",
+        "sort": "Ordre de tri",
+        "pageSize": "Taille de page",
+        "columnWidths": "Largeurs de colonnes",
+        "columns": "Colonnes affichées et leur ordre",
+        "density": "Densité des lignes"
+      },
+      "searchNotSaved": "Votre recherche « {{search}} » n’est pas enregistrée. Les vues ne conservent jamais le texte de recherche ; utilisez un filtre pour garder cette sélection."
     },
     "deleteDialog": {
       "title": "Supprimer la vue",
@@ -1921,7 +2223,8 @@
       "deleteFailed": "La vue n’a pas pu être supprimée.",
       "defaultFailed": "Votre vue par défaut n’a pas pu être modifiée.",
       "copyFailed": "Le lien n’a pas pu être copié."
-    }
+    },
+    "searchNotSavedNote": "Les vues ne conservent pas votre texte de recherche."
   },
   "unitOfMeasure": {
     "labels": {
@@ -2214,5 +2517,134 @@
   },
   "entityChip": {
     "moreTags": "{{count}} autres étiquettes : {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Mode focus",
+      "exit": "Quitter le mode focus"
+    }
+  },
+  "recordsImport": {
+    "rowFailed": "Cette ligne n’a pas pu être importée en raison d’une erreur inattendue.",
+    "rowNotPermitted": "Vous n’avez pas l’autorisation d’importer cette ligne.",
+    "rowNotProcessed": "Non importée : l’importation s’est terminée avant cette ligne.",
+    "tagsNotPermitted": "Vous n’avez pas l’autorisation de modifier ces étiquettes. La ligne n’a pas été importée.",
+    "tagsNotSaved": "Les étiquettes n’ont pas pu être enregistrées.",
+    "startFailed": "L’importation n’a pas pu démarrer. Veuillez réessayer.",
+    "stopFailed": "L'importation n'a pas pu être arrêtée. Veuillez réessayer.",
+    "statusUnavailable": "La progression n’a pas pu être chargée. L’importation elle-même n’est pas affectée.",
+    "resultsUnavailable": "Les résultats n’ont pas pu être chargés. Veuillez réessayer.",
+    "uploading": "Téléversement du fichier...",
+    "uploadingHint": "Gardez cette page ouverte jusqu'à la fin du téléversement du fichier.",
+    "preparing": "Lecture du fichier...",
+    "queued": "En attente de démarrage : {{total}} lignes",
+    "running": "Importation en cours : {{done}} lignes sur {{total}}",
+    "stopping": "Arrêt en cours...",
+    "backgroundHint": "Vous pouvez fermer cette fenêtre ou quitter la page. L’importation se poursuit et sa progression s’affichera lorsque vous rouvrirez cette fenêtre.",
+    "stop": "Arrêter l’importation",
+    "completed": "Importation terminée",
+    "completedWithErrors": "Importation terminée avec des erreurs",
+    "cancelled": "Importation arrêtée",
+    "failed": "L’importation n’a pas pu se terminer",
+    "summary": "{{created}} créés, {{updated}} mis à jour, {{skipped}} existaient déjà, {{failed}} en échec",
+    "notProcessed": "Lignes non traitées : {{rows}}",
+    "skippedHint": "Les enregistrements déjà existants n’ont pas été modifiés. Pour les modifier, importez à nouveau le fichier en activant la mise à jour des enregistrements existants.",
+    "resultsExpired": "Le détail des lignes de cette importation n’est plus conservé.",
+    "another": "Importer un autre fichier",
+    "showPrevious": "Afficher les résultats de la dernière importation",
+    "onlyProblems": "Afficher uniquement les lignes à vérifier",
+    "noRows": "Aucune ligne à afficher.",
+    "failure": {
+      "requester_unavailable": "L’utilisateur qui l’a lancée n’est plus actif.",
+      "permission_denied": "L’utilisateur qui l’a lancée n’a plus l’autorisation d’importer ces enregistrements.",
+      "interrupted": "Elle a été interrompue trop de fois. Importez à nouveau les lignes restantes.",
+      "unsupported": "Ce type d’importation n’est pas pris en charge.",
+      "file_unreadable": "Le fichier n'a pas pu être lu.",
+      "too_many_rows": "Un fichier peut contenir au maximum 100 000 lignes.",
+      "row_too_large": "Une ligne de ce fichier est trop volumineuse pour être importée."
+    },
+    "errors": {
+      "permission": "Vous n’avez pas l’autorisation d’importer ces enregistrements.",
+      "not_found": "Cette importation n’existe plus.",
+      "already_running": "Une autre importation de ce type est encore en cours. Veuillez attendre qu’elle soit terminée.",
+      "file_too_large": "Ce fichier est trop volumineux pour être importé. Divisez-le en fichiers plus petits."
+    },
+    "table": {
+      "row": "Ligne",
+      "status": "Statut",
+      "imported": "Importée",
+      "notImported": "Non importée",
+      "message": "Message"
+    }
+  },
+  "backTo": {
+    "previous": "Retour",
+    "tickets": "Retour aux tickets",
+    "cannedResponses": "Retour aux réponses prédéfinies",
+    "ticketTemplates": "Retour aux modèles de tickets",
+    "recurringTickets": "Retour aux tickets récurrents",
+    "customerTickets": "Retour aux tickets clients",
+    "boards": "Retour aux tableaux",
+    "clients": "Retour aux clients",
+    "contacts": "Retour aux contacts",
+    "assets": "Retour aux actifs",
+    "siteAudits": "Retour aux audits sur site",
+    "licenses": "Retour aux licences",
+    "projects": "Retour aux projets",
+    "project": "Retour au projet",
+    "sharedTasks": "Retour aux tâches partagées",
+    "projectTemplates": "Retour aux modèles de projet",
+    "contracts": "Retour aux contrats",
+    "contractTemplates": "Retour aux modèles de contrat",
+    "contractLinePresets": "Retour aux préréglages de ligne de contrat",
+    "invoiceLayouts": "Retour aux présentations de facture",
+    "quoteLayouts": "Retour aux présentations de devis",
+    "salesOrderLayouts": "Retour aux présentations de commande client",
+    "packingSlipLayouts": "Retour aux présentations de bon de livraison",
+    "pickListLayouts": "Retour aux présentations de liste de prélèvement",
+    "workTagLayouts": "Retour aux présentations d'étiquette de travail",
+    "rmaReturnSlipLayouts": "Retour aux présentations de bordereau de retour RMA",
+    "packingManifestLayouts": "Retour aux présentations de manifeste de colisage",
+    "documentLayouts": "Retour aux présentations de document",
+    "quotes": "Retour aux devis",
+    "portalQuotes": "Retour aux devis",
+    "quoteTemplates": "Retour aux modèles de devis",
+    "quoteApprovals": "Retour aux approbations de devis",
+    "taxRates": "Retour aux taux d'imposition",
+    "quickBooksSettings": "Retour aux paramètres QuickBooks",
+    "serviceRequests": "Retour aux demandes de service",
+    "myRequests": "Retour à mes demandes",
+    "knowledgeBase": "Retour à la base de connaissances",
+    "articles": "Retour aux articles",
+    "appointments": "Retour aux rendez-vous",
+    "appointmentRequests": "Retour aux demandes de rendez-vous",
+    "timeEntry": "Retour à la saisie du temps",
+    "opportunities": "Retour aux opportunités",
+    "opportunity": "Retour à l'opportunité",
+    "notification": "Retour à la notification",
+    "dashboard": "Retour au tableau de bord",
+    "integrations": "Retour aux intégrations",
+    "rmmIntegrations": "Retour aux intégrations RMM",
+    "emailSettings": "Retour aux paramètres e-mail",
+    "extensions": "Retour aux extensions",
+    "extension": "Retour à l'extension",
+    "credentials": "Retour aux mots de passe",
+    "authorizationBundles": "Retour aux bundles d'autorisation",
+    "slaPolicies": "Retour aux politiques SLA",
+    "webhooks": "Retour aux webhooks",
+    "inboundWebhooks": "Retour aux webhooks entrants",
+    "migrations": "Retour aux migrations",
+    "exports": "Retour aux exportations",
+    "coManaged": "Retour à l'IT cogérée",
+    "archives": "Retour aux archives",
+    "workflows": "Retour aux workflows",
+    "workflow": "Retour au workflow",
+    "workflowEvents": "Retour aux événements",
+    "deadLetter": "Retour aux messages en échec",
+    "tasks": "Retour aux tâches"
+  },
+  "treeSelect": {
+    "includeCategory": "Inclure la catégorie",
+    "excludeCategory": "Exclure la catégorie"
   }
 }

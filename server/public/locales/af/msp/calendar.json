@@ -1,0 +1,266 @@
+{
+  "calendar": {
+    "integrations": {
+      "loadError": "Die kalenderverskaffers kon nie gelaai word nie.",
+      "header": {
+        "title": "Kalenderintegrasies",
+        "description": "Koppel u persoonlike Google- of Microsoft-kalender om u toegewysde skedule-inskrywings te sinchroniseer. Wanneer u ’n gebeurtenis in Alga skep, verskyn dit op u eksterne kalender as dit aan u toegewys is."
+      },
+      "buttons": {
+        "googleCalendar": "Google Calendar",
+        "outlookCalendar": "Outlook Calendar",
+        "addGoogleCalendar": "Voeg Google Calendar by",
+        "addOutlookCalendar": "Voeg Outlook Calendar by"
+      },
+      "proTip": {
+        "label": "Nuttige wenk",
+        "body": "Plaas"
+      },
+      "proTipSuffix": "in die titel of beskrywing van ’n gebeurtenis op u eksterne kalender om dit in Alga in te voer.",
+      "empty": {
+        "title": "Geen kalenders gekoppel nie",
+        "description": "Koppel ’n kalender om u skedule outomaties te sinchroniseer sodat u nooit ’n toewysing misloop nie."
+      },
+      "providerLabels": {
+        "google": "Google",
+        "microsoft": "Microsoft",
+        "calendar": "Kalender"
+      },
+      "connectionStatus": {
+        "connected": "Gekoppel",
+        "error": "Fout",
+        "disconnected": "Ontkoppel",
+        "configuring": "Word opgestel"
+      },
+      "oauthStatus": {
+        "actionRequired": "Aksie vereis",
+        "complete": "OAuth voltooi"
+      },
+      "active": {
+        "active": "Aktief",
+        "inactive": "Onaktief"
+      },
+      "fields": {
+        "type": "Tipe:",
+        "calendarId": "Kalender-ID:",
+        "syncDirection": "Sinchronisasierigting:",
+        "lastSync": "Laas gesinchroniseer:"
+      },
+      "providerType": {
+        "google": "Google Calendar",
+        "microsoft": "Microsoft Outlook Calendar"
+      },
+      "syncDirection": {
+        "bidirectional": "In albei rigtings",
+        "toExternal": "Alga → Eksterne kalender",
+        "fromExternal": "Eksterne kalender → Alga"
+      },
+      "values": {
+        "notSet": "Nie ingestel nie",
+        "notYetRun": "Nog nie uitgevoer nie"
+      },
+      "syncing": {
+        "inProgress": "Sinchronisasie aan die gang..."
+      },
+      "actions": {
+        "syncing": "Sinchroniseer tans…",
+        "syncNow": "Sinchroniseer nou",
+        "edit": "Wysig",
+        "delete": "Skrap"
+      },
+      "toasts": {
+        "deleted": {
+          "title": "Kalenderverskaffer geskrap",
+          "description": "{{name}} is suksesvol verwyder."
+        },
+        "deleteFailed": {
+          "title": "Kalenderverskaffer kon nie geskrap word nie",
+          "fallback": "Die kalenderverskaffer kon nie geskrap word nie."
+        },
+        "syncStarted": {
+          "title": "Sinchronisasie het begin",
+          "descriptionWithName": "{{name}} word op die agtergrond gesinchroniseer.",
+          "descriptionGeneric": "Die kalender word op die agtergrond gesinchroniseer."
+        },
+        "syncStartedFeedback": "Sinchronisasie het begin. Kom oor ’n rukkie terug om die resultate te sien.",
+        "syncFailed": {
+          "title": "Sinchronisasie kon nie begin nie",
+          "fallback": "Sinchronisasie kon nie begin nie."
+        },
+        "syncException": {
+          "title": "Handmatige sinchronisasie het misluk",
+          "fallback": "Die kalenderverskaffer kon nie gesinchroniseer word nie."
+        }
+      },
+      "dialogs": {
+        "addTitle": "Voeg {{provider}} as kalenderverskaffer by",
+        "addDescription": "Koppel u persoonlike kalender om u toegewysde skedule-inskrywings te sinchroniseer.",
+        "editTitle": "Wysig die {{provider}}-kalenderverskaffer",
+        "editDescription": "Werk die verbindingsinstellings vir u persoonlike kalender by.",
+        "delete": {
+          "title": "Skrap kalenderverskaffer",
+          "messageWithName": "As u {{name}} skrap, staak Alga verdere sinchronisasie en verwyder die gekoppelde webhooks. U kan hierdie aksie nie ongedaan maak nie.",
+          "messageGeneric": "Is u seker u wil hierdie kalenderverskaffer skrap?",
+          "confirmLabel": "Skrap verskaffer",
+          "cancelLabel": "Behou verskaffer"
+        }
+      },
+      "errors": {
+        "notAuthorized": "OAuth-magtiging vir hierdie kalenderverskaffer is nog nie voltooi nie. Maak die verskaffer se instellings oop, klik op “Koppel” en sinchroniseer dan weer."
+      }
+    },
+    "sync": {
+      "compact": {
+        "syncing": "Sinchroniseer tans...",
+        "google": "Google",
+        "outlook": "Outlook"
+      },
+      "tooltip": {
+        "status": "Status: {{status}}",
+        "lastSync": "Laas gesinchroniseer: {{value}}",
+        "error": "Fout: {{message}}"
+      },
+      "status": {
+        "synced": "Gesinchroniseer",
+        "pending": "Hangende",
+        "conflict": "Konflik",
+        "error": "Fout",
+        "unknown": "Onbekend"
+      },
+      "header": {
+        "title": "Status van kalendersinchronisasie",
+        "refresh": "Verfris"
+      },
+      "empty": "Geen kalenderintegrasies opgestel nie",
+      "inactive": "Onaktief",
+      "fields": {
+        "syncDirection": "Sinchronisasierigting:",
+        "lastSync": "Laas gesinchroniseer:",
+        "externalId": "Eksterne ID:"
+      },
+      "loadError": "Die sinchronisasiestatus kon nie gelaai word nie.",
+      "conflictAlert": "’n Konflik is bespeur omdat albei kalenders gewysig is. Los die konflik onder “Kalenderinstellings” op."
+    },
+    "providers": {
+      "common": {
+        "oauth": {
+          "badge": {
+            "authorized": "Gemagtig",
+            "authorizing": "Word gemagtig",
+            "error": "Magtigingsfout",
+            "notAuthorized": "Nie gemagtig nie"
+          },
+          "status": "Verbindingsstatus",
+          "connecting": "Koppel tans...",
+          "connected": "Gekoppel",
+          "connect": "Koppel",
+          "popupBlocked": "Die opspringvenster is geblokkeer. Laat opspringvensters vir hierdie werf toe.",
+          "callbackFailed": "OAuth-magtiging het misluk.",
+          "initiateFailed": "OAuth kon nie begin nie."
+        },
+        "actions": {
+          "cancel": "Kanselleer",
+          "updateProvider": "Werk verskaffer by",
+          "createProvider": "Skep verskaffer"
+        },
+        "errors": {
+          "createFailed": "Die kalenderverskaffer kon nie geskep word nie.",
+          "saveFailed": "Die verskaffer kon nie gestoor word nie."
+        },
+        "syncDirections": {
+          "bidirectional": "In albei rigtings (aanbeveel)"
+        }
+      },
+      "google": {
+        "config": {
+          "title": "Opstelling van Google Calendar",
+          "description": "Koppel u Google Calendar om skedule-inskrywings te sinchroniseer."
+        },
+        "fields": {
+          "providerName": "Verskaffernaam *",
+          "providerNamePlaceholder": "bv. My Google Calendar",
+          "calendarId": "Kalender-ID *",
+          "calendarIdPlaceholder": "primary",
+          "calendarIdHint": "Gewoonlik “primary” vir u hoofkalender",
+          "syncDirection": "Sinchronisasierigting *",
+          "enableProvider": "Aktiveer hierdie verskaffer"
+        },
+        "syncDirections": {
+          "toExternal": "Slegs Alga → Google Calendar",
+          "fromExternal": "Slegs Google Calendar → Alga"
+        },
+        "oauth": {
+          "title": "Google OAuth-magtiging",
+          "description": "Magtig toegang tot u Google Calendar."
+        },
+        "configAlert": {
+          "title": "Google is nie vir hierdie huurder opgestel nie.",
+          "body": "Gaan na <strong>Instellings → Integrasies → Verskaffers</strong> en stel eers die huurder se eie Google OAuth op.",
+          "openSettings": "Maak Google-instellings oop"
+        },
+        "errors": {
+          "notConfigured": "Die Google-integrasie is nie vir hierdie huurder opgestel nie. Stel eers Google op en probeer dan weer."
+        },
+        "defaults": {
+          "providerName": "Google Calendar",
+          "calendarId": "primary"
+        }
+      },
+      "microsoft": {
+        "config": {
+          "title": "Opstelling van Microsoft Outlook Calendar",
+          "description": "Koppel u Microsoft Outlook Calendar om skedule-inskrywings te sinchroniseer."
+        },
+        "fields": {
+          "providerName": "Verskaffernaam *",
+          "providerNamePlaceholder": "bv. My Outlook Calendar",
+          "calendarId": "Kalender-ID *",
+          "calendarIdPlaceholder": "calendar",
+          "calendarIdHint": "Gewoonlik “calendar” vir u hoofkalender",
+          "syncDirection": "Sinchronisasierigting *",
+          "enableProvider": "Aktiveer hierdie verskaffer"
+        },
+        "syncDirections": {
+          "toExternal": "Slegs Alga → Outlook Calendar",
+          "fromExternal": "Slegs Outlook Calendar → Alga"
+        },
+        "oauth": {
+          "title": "Microsoft OAuth-magtiging",
+          "description": "Magtig toegang tot u Microsoft Outlook Calendar."
+        },
+        "configAlert": {
+          "title": "Microsoft is nog nie as verskaffer opgestel nie.",
+          "body": "Stel eers die verskaffers onder Instellings → Integrasies → Verskaffers op. Keer dan hierheen terug om Outlook Calendar te koppel.",
+          "openSettings": "Maak verskafferinstellings oop"
+        },
+        "setupReason": {
+          "unsupported_consumer": "Kalender ondersteun nie hierdie tipe Microsoft-integrasie nie.",
+          "binding_not_configured": "Kalender is nog nie aan ’n Microsoft-profiel gekoppel nie. Stel eers die verskaffers op en keer dan hierheen terug om Outlook Calendar te koppel.",
+          "profile_missing": "Die Microsoft-profiel wat aan Kalender gekoppel is, ontbreek of is geargiveer. Kies ’n aktiewe profiel onder “Verskaffers” en keer dan hierheen terug.",
+          "profile_credentials_missing": "Die vereiste aanmeldbesonderhede ontbreek in die Microsoft-profiel wat aan Kalender gekoppel is. Werk die profiel onder “Verskaffers” by en keer dan hierheen terug."
+        },
+        "defaults": {
+          "providerName": "Outlook Calendar",
+          "calendarId": "calendar"
+        },
+        "setup": {
+          "title": "Voordat u koppel",
+          "intro": "Voeg hierdie herleidings-URI by u programregistrasie in Microsoft Entra en verleen die volgende gedelegeerde toegangsregte.",
+          "redirectUri": "Redirect URI",
+          "copy": "Kopieer",
+          "copied": "Gekopieer",
+          "copyFailed": "Kon nie kopieer nie",
+          "unavailable": "Nie beskikbaar nie",
+          "permissions": "Gedelegeerde toegangsregte (Microsoft Graph)",
+          "tenancy": "Die program kan vir een of meer huurders opgestel word. By aanmelding gebruik Alga die gids-ID (huurder-ID) van die Microsoft-profiel wat aan Kalender gekoppel is.",
+          "openProviders": "Maak Microsoft-verskafferinstellings oop"
+        },
+        "adminConsentPending": {
+          "title": "Goedkeuring deur ’n administrateur is hangende.",
+          "body": "Die programregistrasie wat aan Kalender gekoppel is, moet nog goedgekeur word. Vra ’n Microsoft 365-administrateur om toestemming vir die toegangsregte hieronder te verleen. Keer dan hierheen terug om Outlook Calendar te koppel.",
+          "openSettings": "Maak Microsoft-verskafferinstellings oop"
+        }
+      }
+    }
+  }
+}

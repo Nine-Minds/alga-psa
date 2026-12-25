@@ -5,6 +5,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
@@ -40,6 +41,7 @@ interface KnowledgeBasePageProps {
 
 export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantEnabled = false }: KnowledgeBasePageProps) {
   const { t } = useTranslation('msp/knowledge-base');
+  const { t: tCommon } = useTranslation('common');
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
@@ -59,6 +61,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   // Article list data state
   const [articles, setArticles] = useState<IKBArticleWithDocument[]>([]);
   const [articleTags, setArticleTags] = useState<Record<string, ITag[]>>({});
+  const [articleClients, setArticleClients] = useState<Record<string, Array<{ client_id: string; client_name: string }>>>({});
+  const [articleSources, setArticleSources] = useState<Record<string, { integration: string; url: string | null; stale: boolean }>>({});
   const [availableTags, setAvailableTags] = useState<ITag[]>([]);
   const [categories, setCategories] = useState<IKBArticleCategory[]>([]);
   const [total, setTotal] = useState(0);
@@ -80,7 +84,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     router.push(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
   }, [router, pathname, searchParams]);
 
-  // Fetch articles when filters, page, pageSize, or listKey change
   const fetchArticles = useCallback(async () => {
     setIsLoadingArticles(true);
     try {
@@ -95,12 +98,16 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         totalPages: number;
         articleTags: Record<string, ITag[]>;
         availableTags: ITag[];
+        articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
+        articleSources: Record<string, { integration: string; url: string | null; stale: boolean }>;
       };
       setArticles(data.articles);
       setTotal(data.total);
       setTotalPages(data.totalPages);
       setArticleTags(data.articleTags);
       setAvailableTags(data.availableTags);
+      setArticleClients(data.articleClients ?? {});
+      setArticleSources(data.articleSources ?? {});
     } catch (error) {
       handleError(error, tRef.current('page.feedback.loadError', { defaultValue: 'Failed to load articles' }));
     } finally {
@@ -108,9 +115,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     }
   }, [currentPage, pageSize, filters]);
 
+  const isEditorOpen = Boolean(editingArticleId && userId);
+
+  // Closing the editor refetches the list, whichever link or button closed it.
   useEffect(() => {
-    fetchArticles();
-  }, [fetchArticles, listKey]);
+    if (!isEditorOpen) void fetchArticles();
+  }, [fetchArticles, listKey, isEditorOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -159,7 +169,9 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         if (user?.user_id) {
           setUserId(user.user_id);
           const nameParts = [user.first_name, user.last_name].filter(Boolean);
-          setUserName(nameParts.join(' ').trim() || user.email || 'User');
+          setUserName(nameParts.join(' ').trim() || user.email || tCommon('documents.fallbackUserName', {
+            defaultValue: 'User',
+          }));
           setTenantId(user.tenant ?? '');
         } else {
           setUserLoadError(t('page.feedback.userLoadError', { defaultValue: 'Failed to load user. Article editing is unavailable.' }));
@@ -183,7 +195,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const handleCreateNew = useCallback(async () => {
     try {
       const result = await createArticle({
-        title: t('page.newArticleTitle', { defaultValue: 'New Article' }),
+        title: t('page.newArticleTitle', { defaultValue: 'New article' }),
         articleType: 'how_to',
         audience: 'internal',
       });
@@ -206,7 +218,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
 
   const handleBack = useCallback(() => {
     router.push(KB_BASE_PATH);
-    setListKey((k) => k + 1);
   }, [router]);
 
   const handleClearFilters = useCallback(() => {
@@ -214,7 +225,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   }, []);
 
   // Render editor if article is selected
-  if (editingArticleId && userId) {
+  if (editingArticleId && isEditorOpen) {
     return (
       <div className="p-6">
         <KBArticleEditor
@@ -233,20 +244,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-8 h-8 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold">
-              {t('page.title', { defaultValue: 'Knowledge Base' })}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
-            </p>
-          </div>
-        </div>
-        {activeTab === 'articles' && (
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className="mb-6"
+        title={t('page.title', { defaultValue: 'Knowledge base' })}
+        subtitle={t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
+        actions={activeTab === 'articles' && (
+          <>
             <Button
               id="kb-import-articles"
               variant="outline"
@@ -258,11 +261,11 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
             </Button>
             <Button id="kb-new-article" onClick={handleCreateNew} disabled={!userId}>
               <Plus className="w-4 h-4 mr-2" />
-              {t('page.actions.newArticle', { defaultValue: 'New Article' })}
+              {t('page.actions.newArticle', { defaultValue: 'New article' })}
             </Button>
-          </div>
+          </>
         )}
-      </div>
+      />
 
       {userLoadError && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
@@ -279,7 +282,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
           </TabsTrigger>
           <TabsTrigger value="review">
             <Clock className="w-4 h-4 mr-2" />
-            {t('page.tabs.reviewDashboard', { defaultValue: 'Review Dashboard' })}
+            {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -305,6 +308,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               total={total}
               totalPages={totalPages}
               articleTags={articleTags}
+              articleClients={articleClients}
+              articleSources={articleSources}
               currentPage={currentPage}
               pageSize={pageSize}
               isLoading={isLoadingArticles}

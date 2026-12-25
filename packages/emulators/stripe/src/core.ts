@@ -1,4 +1,31 @@
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
+import {
+  ACCOUNT_LINK_TTL_SECONDS,
+  applyPresetAccountState,
+  buildBusinessProfile,
+  buildInitialRequirements,
+  computePreviousAttributes,
+  disabledReasonForReject,
+  emptyRequirements,
+  normalizeBusinessType,
+  normalizeCountry,
+  normalizeCurrency,
+  parseBoolFlag,
+  resolveAccountTypeAndController,
+  validateHttpUrl,
+  validateRejectReason,
+  type CreateAccountInput,
+  type HostedOnboardingSession,
+  type StoredAccountLink,
+  type StripeAccount,
+  type StripeAccountLink,
+  type StripeAccountLinkType,
+  type StripeAccountPresetState,
+  type StripeCapability,
+  type StripeCapabilityStatus,
+  type StripeLoginLink,
+  type UpdateAccountInput,
+} from './connect';
 
 /** Stripe-shaped error the wire shell serializes. */
 export class StripeWireError extends Error {
@@ -7,6 +34,7 @@ export class StripeWireError extends Error {
     message: string,
     public readonly errorType: 'invalid_request_error' | 'authentication_error' | 'api_error' | 'card_error' = 'invalid_request_error',
     public readonly code?: string,
+    public readonly param?: string,
     /** Additional Stripe error fields (decline_code, payment_intent, ...). */
     public readonly details: Record<string, unknown> = {},
   ) {
@@ -14,11 +42,12 @@ export class StripeWireError extends Error {
     this.name = 'StripeWireError';
   }
 
-  toEnvelope(): { error: { type: string; code?: string; message: string; [key: string]: unknown } } {
+  toEnvelope(): { error: { type: string; code?: string; param?: string; message: string; [key: string]: unknown } } {
     return {
       error: {
         type: this.errorType,
         ...(this.code ? { code: this.code } : {}),
+        ...(this.param ? { param: this.param } : {}),
         message: this.message,
         ...this.details,
       },
@@ -28,6 +57,7 @@ export class StripeWireError extends Error {
 
 export interface StripeEmulatorConfig {
   secretKey: string;
+  /** Account the secret key belongs to, as reported by `GET /v1/account`. */
   accountId: string;
   webhookSecret: string;
   publishableKey: string;
@@ -35,11 +65,47 @@ export interface StripeEmulatorConfig {
   hostedBaseUrl: string | null;
 }
 
+/** Stripe's Address object; every field is nullable, as Checkout may collect only country and postal code. */
+export interface StripeAddress {
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country: string | null;
+}
+
+export type StripeAddressInput = Partial<Record<keyof StripeAddress, string | null | undefined>>;
+
+/** Billing details a payer gives on the Checkout page. */
+export interface StripeBillingDetailsInput {
+  name?: string;
+  phone?: string;
+  address?: StripeAddressInput;
+}
+
+/** Normalizes partial input into a full Address, or null when no field carries a value. */
+export function toStripeAddress(input: StripeAddressInput | null | undefined): StripeAddress | null {
+  if (!input) return null;
+  const pick = (value: string | null | undefined) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  const address: StripeAddress = {
+    line1: pick(input.line1),
+    line2: pick(input.line2),
+    city: pick(input.city),
+    state: pick(input.state),
+    postal_code: pick(input.postal_code),
+    country: pick(input.country)?.toUpperCase() ?? null,
+  };
+  return Object.values(address).some((value) => value !== null) ? address : null;
+}
+
 export interface StripeCustomer {
   id: string;
   object: 'customer';
   email: string;
   name: string;
+  address: StripeAddress | null;
+  phone: string | null;
   metadata: Record<string, string>;
   invoice_settings: { default_payment_method: string | null };
   currency: string | null;
@@ -98,6 +164,15 @@ export interface StripeCheckoutSession {
   url: string;
   status: 'open' | 'complete' | 'expired';
   payment_status: 'unpaid' | 'paid' | 'no_payment_required';
+  /** 'auto' collects country and postal code only; 'required' collects the full address. */
+  billing_address_collection: 'auto' | 'required' | null;
+  /** Null until the payer completes the session, as in Stripe. */
+  customer_details: {
+    email: string | null;
+    name: string | null;
+    phone: string | null;
+    address: StripeAddress | null;
+  } | null;
   metadata: Record<string, string>;
   created: number;
   livemode: false;
@@ -117,18 +192,6 @@ export interface StripePaymentIntent {
   created: number;
   last_payment_error?: { type: string; code: string; message: string; decline_code?: string };
   [key: string]: unknown;
-}
-
-export interface StripeWebhookEndpoint {
-  id: string;
-  object: 'webhook_endpoint';
-  url: string;
-  enabled_events: string[];
-  status: 'enabled' | 'disabled';
-  description: string | null;
-  metadata: Record<string, string>;
-  created: number;
-  livemode: false;
 }
 
 export interface StripeProduct {
@@ -185,19 +248,32 @@ export interface StripeInvoice {
   customer: string;
   subscription: string | null;
   amount_due: number;
+  amount_paid?: number;
+  amount_remaining?: number;
   currency: string;
-  status: 'draft' | 'open' | 'paid';
+  status: 'draft' | 'open' | 'paid' | 'void';
   [key: string]: unknown;
 }
 
 export interface StripeEvent {
   id: string;
   object: 'event';
+  account?: string;
+  api_version?: string | null;
   type: string;
   created: number;
   livemode: false;
   pending_webhooks: number;
-  data: { object: StripeCheckoutSession | StripePaymentIntent | StripeSubscription | StripeInvoice };
+  data: {
+    object:
+      | StripeCheckoutSession
+      | StripePaymentIntent
+      | StripeSubscription
+      | StripeInvoice
+      | StripeAccount
+      | StripeCapability;
+    previous_attributes?: Record<string, unknown>;
+  };
   [key: string]: unknown;
 }
 
@@ -205,10 +281,40 @@ export interface WebhookDelivery {
   eventId: string;
   eventType: string;
   target: string;
+  /** Webhook endpoint that received the delivery; absent for config-level targets. */
+  endpointId?: string;
   attempt: number;
   status: number;
   response: string;
   deliveredAt: string;
+}
+
+/**
+ * Stripe webhook endpoint (`/v1/webhook_endpoints`). The signing secret is
+ * returned only by create, as in Stripe; deliveries to the endpoint are signed
+ * with it and follow the endpoint's current URL.
+ */
+export interface StripeWebhookEndpoint {
+  id: string;
+  object: 'webhook_endpoint';
+  url: string;
+  enabled_events: string[];
+  status: 'enabled' | 'disabled';
+  description: string | null;
+  metadata: Record<string, string>;
+  api_version: string | null;
+  application: null;
+  created: number;
+  livemode: false;
+  secret?: string;
+  [key: string]: unknown;
+}
+
+/** One place a signed event is sent: a config-level target or a webhook endpoint. */
+export interface WebhookDeliveryTarget {
+  url: string;
+  secret: string;
+  endpointId?: string;
 }
 
 export interface OperationFault {
@@ -227,7 +333,7 @@ export interface StripeList<T> {
 }
 
 const DEFAULT_SECRET_KEY = 'sk_test_algasim';
-const DEFAULT_ACCOUNT_ID = 'acct_algasim';
+const DEFAULT_ACCOUNT_ID = 'acct_platform_algasim';
 const DEFAULT_WEBHOOK_SECRET = 'whsec_algasim';
 const DEFAULT_PUBLISHABLE_KEY = 'pk_test_algasim';
 
@@ -243,7 +349,7 @@ export class StripeEmulatorCore implements EmulatorCore {
   accountId = DEFAULT_ACCOUNT_ID;
   webhookSecret = DEFAULT_WEBHOOK_SECRET;
   publishableKey = DEFAULT_PUBLISHABLE_KEY;
-  private configuredWebhookTargets = new Set<string>();
+  webhookTargets: string[] = [];
   hostedBaseUrl: string | null = null;
 
   readonly customers = new Map<string, StripeCustomer>();
@@ -251,7 +357,6 @@ export class StripeEmulatorCore implements EmulatorCore {
   readonly setupIntents = new Map<string, StripeSetupIntent>();
   readonly sessions = new Map<string, StripeCheckoutSession>();
   readonly paymentIntents = new Map<string, StripePaymentIntent>();
-  readonly webhookEndpoints = new Map<string, StripeWebhookEndpoint>();
   /** Idempotency-Key -> PaymentIntent id, so retried confirmations replay the first result. */
   private readonly paymentIntentIdempotency = new Map<string, string>();
   readonly products = new Map<string, StripeProduct>();
@@ -260,6 +365,16 @@ export class StripeEmulatorCore implements EmulatorCore {
   readonly events = new Map<string, StripeEvent>();
   /** Subscription-mode checkout inputs retained until completion creates the subscription. */
   private readonly checkoutSubscriptions = new Map<string, { priceId: string; quantity: number }>();
+  readonly webhookEndpoints = new Map<string, StripeWebhookEndpoint>();
+  /** Endpoint signing secrets, kept apart so retrieve/list never return them. */
+  private readonly endpointSecrets = new Map<string, string>();
+  /** Whether an endpoint listens to Connect account events (`connect: true`). */
+  private readonly endpointConnectFlags = new Map<string, boolean>();
+  readonly accounts = new Map<string, StripeAccount>();
+  private readonly accountCapabilityMeta = new Map<string, Map<string, { requested: boolean; requested_at: number | null }>>();
+  private readonly accountLinkCreated = new Set<string>();
+  readonly accountLinks = new Map<string, StoredAccountLink>();
+  readonly onboardingSessions = new Map<string, HostedOnboardingSession>();
   readonly deliveries: WebhookDelivery[] = [];
   readonly operationFaults = new Map<string, OperationFault>();
 
@@ -273,22 +388,29 @@ export class StripeEmulatorCore implements EmulatorCore {
     this.customers.clear();
     this.paymentMethods.clear();
     this.setupIntents.clear();
+    this.paymentIntentIdempotency.clear();
     this.sessions.clear();
     this.paymentIntents.clear();
-    this.paymentIntentIdempotency.clear();
-    this.webhookEndpoints.clear();
     this.products.clear();
     this.prices.clear();
     this.subscriptions.clear();
     this.events.clear();
     this.checkoutSubscriptions.clear();
+    this.webhookEndpoints.clear();
+    this.endpointSecrets.clear();
+    this.endpointConnectFlags.clear();
+    this.accounts.clear();
+    this.accountCapabilityMeta.clear();
+    this.accountLinkCreated.clear();
+    this.accountLinks.clear();
+    this.onboardingSessions.clear();
     this.deliveries.length = 0;
     this.operationFaults.clear();
     this.secretKey = DEFAULT_SECRET_KEY;
     this.accountId = DEFAULT_ACCOUNT_ID;
     this.webhookSecret = DEFAULT_WEBHOOK_SECRET;
     this.publishableKey = DEFAULT_PUBLISHABLE_KEY;
-    this.configuredWebhookTargets.clear();
+    this.webhookTargets = [];
     this.hostedBaseUrl = null;
     this.idCounter = 0;
   }
@@ -299,7 +421,7 @@ export class StripeEmulatorCore implements EmulatorCore {
       accountId: this.accountId,
       webhookSecret: this.webhookSecret,
       publishableKey: this.publishableKey,
-      webhookTargets: this.webhookTargets,
+      webhookTargets: [...this.webhookTargets],
       hostedBaseUrl: this.hostedBaseUrl,
     };
   }
@@ -309,7 +431,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     if (config.accountId !== undefined) this.accountId = config.accountId;
     if (config.webhookSecret !== undefined) this.webhookSecret = config.webhookSecret;
     if (config.publishableKey !== undefined) this.publishableKey = config.publishableKey;
-    if (config.webhookTargets !== undefined) this.configuredWebhookTargets = new Set(config.webhookTargets);
+    if (config.webhookTargets !== undefined) this.webhookTargets = [...config.webhookTargets];
     if (config.hostedBaseUrl !== undefined) this.hostedBaseUrl = config.hostedBaseUrl;
     return this.config();
   }
@@ -332,14 +454,6 @@ export class StripeEmulatorCore implements EmulatorCore {
     }
   }
 
-  retrieveAccount(): Record<string, unknown> {
-    return {
-      id: this.accountId, object: 'account', business_type: 'company', charges_enabled: true,
-      country: 'US', default_currency: 'usd', details_submitted: true,
-      email: 'billing@example.invalid', payouts_enabled: true, type: 'standard', livemode: false,
-    };
-  }
-
   // ── Customers ─────────────────────────────────────────────────────────────
 
   listCustomers(email?: string): StripeList<StripeCustomer> {
@@ -349,13 +463,23 @@ export class StripeEmulatorCore implements EmulatorCore {
     return { object: 'list', url: '/v1/customers', has_more: false, data };
   }
 
-  createCustomer(input: { id?: string; email: string; name?: string; metadata?: Record<string, string>; defaultPaymentMethod?: string }): StripeCustomer {
+  createCustomer(input: {
+    id?: string;
+    email: string;
+    name?: string;
+    metadata?: Record<string, string>;
+    address?: StripeAddressInput | null;
+    phone?: string | null;
+    defaultPaymentMethod?: string;
+  }): StripeCustomer {
     const id = input.id ?? this.newId('cus');
     const customer: StripeCustomer = {
       id,
       object: 'customer',
       email: input.email,
       name: input.name ?? '',
+      address: toStripeAddress(input.address),
+      phone: input.phone?.trim() || null,
       metadata: input.metadata ?? {},
       invoice_settings: { default_payment_method: input.defaultPaymentMethod ?? null },
       currency: 'usd',
@@ -480,64 +604,12 @@ export class StripeEmulatorCore implements EmulatorCore {
   private settleConfirmation(intent: StripePaymentIntent): StripePaymentIntent {
     const error = intent.last_payment_error;
     if (error && intent.status !== 'succeeded') {
-      throw new StripeWireError(402, error.message, 'card_error', error.code, {
+      throw new StripeWireError(402, error.message, 'card_error', error.code, undefined, {
         ...(error.decline_code ? { decline_code: error.decline_code } : {}),
         payment_intent: { ...intent },
       });
     }
     return { ...intent };
-  }
-
-  // ── Webhook endpoints ─────────────────────────────────────────────────────
-
-  get webhookTargets(): string[] {
-    const targets = new Set(this.configuredWebhookTargets);
-    for (const endpoint of this.webhookEndpoints.values()) {
-      if (endpoint.status === 'enabled') targets.add(endpoint.url);
-    }
-    return [...targets];
-  }
-
-  addWebhookTarget(url: string): void {
-    this.configuredWebhookTargets.add(url);
-  }
-
-  /**
-   * Registers a webhook endpoint. Its URL joins the delivery targets, and the create response
-   * carries the emulator's signing secret, which is the secret deliveries are actually signed with.
-   */
-  createWebhookEndpoint(input: { id?: string; url: string; enabled_events?: string[]; description?: string; metadata?: Record<string, string> }): StripeWebhookEndpoint & { secret: string } {
-    if (!input.url) throw new StripeWireError(400, 'Missing required param: url.', 'invalid_request_error', 'parameter_missing');
-    const endpoint: StripeWebhookEndpoint = {
-      id: input.id ?? this.newId('we'), object: 'webhook_endpoint', url: input.url, enabled_events: input.enabled_events ?? ['*'],
-      status: 'enabled', description: input.description ?? null, metadata: input.metadata ?? {}, created: this.nowUnix(), livemode: false,
-    };
-    this.webhookEndpoints.set(endpoint.id, endpoint);
-    return { ...endpoint, secret: this.webhookSecret };
-  }
-
-  getWebhookEndpoint(id: string): StripeWebhookEndpoint {
-    const endpoint = this.webhookEndpoints.get(id);
-    if (!endpoint) throw new StripeWireError(404, `No such webhook endpoint: '${id}'`, 'invalid_request_error', 'resource_missing');
-    return endpoint;
-  }
-
-  updateWebhookEndpoint(id: string, input: { url?: string; enabled_events?: string[]; disabled?: boolean }): StripeWebhookEndpoint {
-    const endpoint = this.getWebhookEndpoint(id);
-    if (input.url) endpoint.url = input.url;
-    if (input.enabled_events) endpoint.enabled_events = input.enabled_events;
-    if (input.disabled !== undefined) endpoint.status = input.disabled ? 'disabled' : 'enabled';
-    return { ...endpoint };
-  }
-
-  deleteWebhookEndpoint(id: string): { id: string; object: 'webhook_endpoint'; deleted: true } {
-    this.getWebhookEndpoint(id);
-    this.webhookEndpoints.delete(id);
-    return { id, object: 'webhook_endpoint', deleted: true };
-  }
-
-  listWebhookEndpoints(): StripeList<StripeWebhookEndpoint> {
-    return { object: 'list', url: '/v1/webhook_endpoints', has_more: false, data: [...this.webhookEndpoints.values()].map((endpoint) => ({ ...endpoint })) };
   }
 
   // ── Products ──────────────────────────────────────────────────────────────
@@ -648,7 +720,10 @@ export class StripeEmulatorCore implements EmulatorCore {
   private buildInvoice(input: { customer: string; price: StripePrice; quantity: number;
     metadata: Record<string, string>; status: StripeInvoice['status'] }): StripeInvoice {
     return { id: this.newId('in'), object: 'invoice', customer: input.customer, subscription: null,
-      amount_due: input.price.unit_amount * input.quantity, currency: input.price.currency, status: input.status,
+      amount_due: input.price.unit_amount * input.quantity,
+      amount_paid: input.status === 'paid' ? input.price.unit_amount * input.quantity : 0,
+      amount_remaining: input.status === 'paid' || input.status === 'void' ? 0 : input.price.unit_amount * input.quantity,
+      currency: input.price.currency, status: input.status,
       subscription_details: { metadata: { ...input.metadata } },
       lines: { object: 'list', data: [{ price: { id: input.price.id }, quantity: input.quantity }] } };
   }
@@ -705,6 +780,7 @@ export class StripeEmulatorCore implements EmulatorCore {
       expires_at?: number;
       currency?: string;
       amount?: number;
+      billing_address_collection?: 'auto' | 'required';
     },
     hostedBaseUrl: string,
   ): StripeCheckoutSession {
@@ -748,6 +824,8 @@ export class StripeEmulatorCore implements EmulatorCore {
       url: `${hostedBaseUrl}/checkout/sessions/${sessionId}`,
       status: 'open',
       payment_status: input.mode === 'subscription' ? 'no_payment_required' : 'unpaid',
+      billing_address_collection: input.billing_address_collection ?? null,
+      customer_details: null,
       metadata: { ...input.metadata, ...(input.subscription_data?.metadata ?? {}) },
       created: this.nowUnix(),
       livemode: false,
@@ -798,14 +876,25 @@ export class StripeEmulatorCore implements EmulatorCore {
     return intent;
   }
 
-  /** Complete a session and its payment intent; emits checkout.session.completed. */
-  completeSession(sessionId: string): StripeEvent {
+  /**
+   * Complete a session and its payment intent; emits checkout.session.completed.
+   * `billing` is what the payer typed on the Checkout page; it becomes the
+   * session's customer_details. The Stripe customer record is not changed.
+   */
+  completeSession(sessionId: string, billing?: StripeBillingDetailsInput): StripeEvent {
     const session = this.getCheckoutSession(sessionId);
     if (session.status === 'expired') {
       // Stripe rejects completion of an expired Checkout Session; an expired
       // session must never become payable again.
       throw new StripeWireError(400, 'This Checkout Session has expired and cannot be completed.');
     }
+    const customer = session.customer ? this.customers.get(session.customer) : undefined;
+    session.customer_details = {
+      email: customer?.email ?? null,
+      name: billing?.name?.trim() || customer?.name || null,
+      phone: billing?.phone?.trim() || null,
+      address: toStripeAddress(billing?.address),
+    };
     session.status = 'complete';
     session.payment_status = session.mode === 'subscription' ? 'no_payment_required' : 'paid';
 
@@ -871,19 +960,808 @@ export class StripeEmulatorCore implements EmulatorCore {
     return this.emitEvent('checkout.session.expired', session);
   }
 
+  // ── Connected accounts & Account Links ───────────────────────────────────
+
+  private cloneAccount(account: StripeAccount): StripeAccount {
+    return structuredClone(account);
+  }
+
+  private getCapabilityMetaMap(accountId: string): Map<string, { requested: boolean; requested_at: number | null }> {
+    let map = this.accountCapabilityMeta.get(accountId);
+    if (!map) {
+      map = new Map();
+      this.accountCapabilityMeta.set(accountId, map);
+    }
+    return map;
+  }
+
+  private buildCapabilityObject(account: StripeAccount, capId: string): StripeCapability {
+    const meta = this.getCapabilityMetaMap(account.id).get(capId);
+    const status = account.capabilities[capId];
+    return {
+      id: capId,
+      object: 'capability',
+      account: account.id,
+      future_requirements: emptyRequirements(),
+      requested: meta?.requested ?? Boolean(status),
+      requested_at: meta?.requested_at ?? (status ? account.created : null),
+      requirements: status === 'active' ? emptyRequirements() : structuredClone(account.requirements),
+      status: status ?? 'unrequested',
+    };
+  }
+
+  private emitAccountUpdateEvents(before: StripeAccount, after: StripeAccount): StripeEvent[] {
+    const events: StripeEvent[] = [];
+    const capNames = new Set([
+      ...Object.keys(before.capabilities),
+      ...Object.keys(after.capabilities),
+    ]);
+    for (const cap of capNames) {
+      if (before.capabilities[cap] !== after.capabilities[cap]) {
+        const capObj = this.buildCapabilityObject(after, cap);
+        const capPrev = {
+          status: before.capabilities[cap] ?? 'unrequested',
+        };
+        events.push(
+          this.emitEvent('capability.updated', capObj, {
+            account: after.id,
+            previous_attributes: capPrev,
+          }),
+        );
+      }
+    }
+    const previousAttributes = computePreviousAttributes(
+      before as unknown as Record<string, unknown>,
+      after as unknown as Record<string, unknown>,
+    );
+    events.push(
+      this.emitEvent('account.updated', after, {
+        account: after.id,
+        previous_attributes: Object.keys(previousAttributes).length > 0 ? previousAttributes : undefined,
+      }),
+    );
+    return events;
+  }
+
+  private requireAccount(id: string): StripeAccount {
+    const account = this.accounts.get(id);
+    if (!account) {
+      throw new StripeWireError(
+        404,
+        `No such account: '${id}'`,
+        'invalid_request_error',
+        'resource_missing',
+        'account',
+      );
+    }
+    return account;
+  }
+
+  createAccount(input: CreateAccountInput & { presetState?: StripeAccountPresetState }): StripeAccount {
+    const { type, controller } = resolveAccountTypeAndController(input.type, input.controller);
+    const country = normalizeCountry(input.country);
+    const defaultCurrency = normalizeCurrency(input.default_currency, country);
+    const businessType = normalizeBusinessType(input.business_type);
+    const now = this.nowUnix();
+    const id = input.id ?? this.newId('acct');
+
+    const capabilities: Record<string, StripeCapabilityStatus> = {};
+    const metaMap = new Map<string, { requested: boolean; requested_at: number | null }>();
+    if (input.capabilities && typeof input.capabilities === 'object') {
+      for (const [name, cfg] of Object.entries(input.capabilities)) {
+        const requested = parseBoolFlag(cfg?.requested);
+        if (requested) {
+          capabilities[name] = 'inactive';
+          metaMap.set(name, { requested: true, requested_at: now });
+        }
+      }
+    }
+
+    const tosDateRaw = input.tos_acceptance?.date;
+    const tosDate = tosDateRaw !== undefined && tosDateRaw !== null && tosDateRaw !== ''
+      ? Number(tosDateRaw)
+      : null;
+
+    const account: StripeAccount = {
+      id,
+      object: 'account',
+      business_profile: buildBusinessProfile(input.business_profile),
+      business_type: businessType,
+      capabilities,
+      charges_enabled: false,
+      controller,
+      country,
+      created: now,
+      default_currency: defaultCurrency,
+      details_submitted: false,
+      email: input.email?.trim() || null,
+      future_requirements: emptyRequirements(),
+      metadata: { ...(input.metadata ?? {}) },
+      payouts_enabled: false,
+      requirements: emptyRequirements(),
+      settings: {
+        branding: { icon: null, logo: null, primary_color: null, secondary_color: null },
+        card_payments: {
+          statement_descriptor_prefix: input.settings?.card_payments?.statement_descriptor_prefix ?? null,
+          statement_descriptor_prefix_kana: null,
+          statement_descriptor_prefix_kanji: null,
+        },
+        dashboard: {
+          display_name: input.settings?.dashboard?.display_name ?? input.business_profile?.name ?? null,
+          timezone: input.settings?.dashboard?.timezone ?? 'Etc/UTC',
+        },
+        payments: {
+          statement_descriptor: input.settings?.payments?.statement_descriptor ?? null,
+          statement_descriptor_kana: null,
+          statement_descriptor_kanji: null,
+        },
+        payouts: {
+          debit_negative_balances: controller.requirement_collection !== 'application',
+          schedule: { delay_days: 2, interval: 'daily' },
+          statement_descriptor: input.settings?.payouts?.statement_descriptor ?? null,
+        },
+      },
+      tos_acceptance: {
+        date: tosDate !== null && Number.isFinite(tosDate) ? tosDate : null,
+        ip: input.tos_acceptance?.ip?.trim() || null,
+        ...(input.tos_acceptance?.service_agreement ? { service_agreement: input.tos_acceptance.service_agreement } : {}),
+        user_agent: input.tos_acceptance?.user_agent?.trim() || null,
+      },
+      type,
+    };
+
+    account.requirements = buildInitialRequirements(account);
+    if (input.presetState && input.presetState !== 'unverified') {
+      applyPresetAccountState(account, input.presetState);
+    }
+
+    this.accounts.set(id, account);
+    this.accountCapabilityMeta.set(id, metaMap);
+    return this.cloneAccount(account);
+  }
+
+  getAccount(id: string): StripeAccount {
+    return this.cloneAccount(this.requireAccount(id));
+  }
+
+  getPlatformOrConnectedAccount(stripeAccountHeader?: string): StripeAccount {
+    const target = stripeAccountHeader?.trim();
+    if (target) {
+      return this.getAccount(target);
+    }
+    return {
+      id: this.accountId,
+      object: 'account',
+      business_profile: buildBusinessProfile({ name: 'AlgaSim Platform' }),
+      business_type: 'company',
+      capabilities: { card_payments: 'active', transfers: 'active' },
+      charges_enabled: true,
+      controller: { type: 'account', is_controller: false },
+      country: 'US',
+      created: this.nowUnix(),
+      default_currency: 'usd',
+      details_submitted: true,
+      email: 'platform@algasim.invalid',
+      future_requirements: emptyRequirements(),
+      metadata: {},
+      payouts_enabled: true,
+      requirements: emptyRequirements(),
+      settings: {
+        branding: { icon: null, logo: null, primary_color: null, secondary_color: null },
+        card_payments: {
+          statement_descriptor_prefix: null,
+          statement_descriptor_prefix_kana: null,
+          statement_descriptor_prefix_kanji: null,
+        },
+        dashboard: { display_name: 'AlgaSim Platform', timezone: 'Etc/UTC' },
+        payments: { statement_descriptor: null, statement_descriptor_kana: null, statement_descriptor_kanji: null },
+        payouts: {
+          debit_negative_balances: true,
+          schedule: { delay_days: 2, interval: 'daily' },
+          statement_descriptor: null,
+        },
+      },
+      tos_acceptance: { date: this.nowUnix(), ip: '127.0.0.1', user_agent: null },
+      type: 'standard',
+    };
+  }
+
+  listAccounts(limit?: number): StripeList<StripeAccount> {
+    const all = [...this.accounts.values()].map((account) => this.cloneAccount(account));
+    const data = limit !== undefined && limit > 0 ? all.slice(0, limit) : all;
+    return { object: 'list', url: '/v1/accounts', has_more: false, data };
+  }
+
+  updateAccount(id: string, input: UpdateAccountInput): { account: StripeAccount; events: StripeEvent[] } {
+    const account = this.requireAccount(id);
+    if (
+      this.accountLinkCreated.has(id) &&
+      account.controller.requirement_collection === 'stripe'
+    ) {
+      const restrictedParams: Array<[keyof UpdateAccountInput, string]> = [
+        ['business_type', 'business_type'],
+        ['company', 'company'],
+        ['individual', 'individual'],
+        ['tos_acceptance', 'tos_acceptance'],
+        ['external_account', 'external_account'],
+      ];
+      for (const [key, paramName] of restrictedParams) {
+        if (input[key] !== undefined) {
+          throw new StripeWireError(
+            400,
+            `Cannot update \`${paramName}\` for an account where \`controller.requirement_collection\` is \`stripe\` after an Account Link has been created.`,
+            'invalid_request_error',
+            'parameter_invalid_empty',
+            paramName,
+          );
+        }
+      }
+    }
+
+    const before = this.cloneAccount(account);
+    const now = this.nowUnix();
+
+    if (input.email !== undefined) account.email = input.email?.trim() || null;
+    if (input.default_currency !== undefined) {
+      account.default_currency = normalizeCurrency(input.default_currency, account.country);
+    }
+    if (input.business_type !== undefined) {
+      account.business_type = normalizeBusinessType(input.business_type);
+    }
+    if (input.business_profile) {
+      const bp = input.business_profile;
+      if (bp.name !== undefined) account.business_profile.name = bp.name?.trim() || null;
+      if (bp.url !== undefined) account.business_profile.url = bp.url?.trim() || null;
+      if (bp.mcc !== undefined) account.business_profile.mcc = bp.mcc?.trim() || null;
+      if (bp.product_description !== undefined) {
+        account.business_profile.product_description = bp.product_description?.trim() || null;
+      }
+      if (bp.support_email !== undefined) account.business_profile.support_email = bp.support_email?.trim() || null;
+      if (bp.support_phone !== undefined) account.business_profile.support_phone = bp.support_phone?.trim() || null;
+      if (bp.support_url !== undefined) account.business_profile.support_url = bp.support_url?.trim() || null;
+      if (bp.support_address !== undefined) {
+        account.business_profile.support_address = toStripeAddress(bp.support_address);
+      }
+    }
+    if (input.metadata !== undefined) {
+      if (input.metadata === '') {
+        account.metadata = {};
+      } else if (typeof input.metadata === 'object' && input.metadata !== null) {
+        for (const [k, v] of Object.entries(input.metadata)) {
+          if (v === '') delete account.metadata[k];
+          else account.metadata[k] = String(v);
+        }
+      }
+    }
+    if (input.settings?.dashboard) {
+      if (input.settings.dashboard.display_name !== undefined) {
+        account.settings.dashboard.display_name = input.settings.dashboard.display_name?.trim() || null;
+      }
+      if (input.settings.dashboard.timezone !== undefined) {
+        account.settings.dashboard.timezone = input.settings.dashboard.timezone?.trim() || null;
+      }
+    }
+    if (input.settings?.payments?.statement_descriptor !== undefined) {
+      account.settings.payments.statement_descriptor =
+        input.settings.payments.statement_descriptor?.trim() || null;
+    }
+    if (input.settings?.card_payments?.statement_descriptor_prefix !== undefined) {
+      account.settings.card_payments.statement_descriptor_prefix =
+        input.settings.card_payments.statement_descriptor_prefix?.trim() || null;
+    }
+    if (input.settings?.payouts?.statement_descriptor !== undefined) {
+      account.settings.payouts.statement_descriptor =
+        input.settings.payouts.statement_descriptor?.trim() || null;
+    }
+    if (input.tos_acceptance) {
+      if (input.tos_acceptance.date !== undefined) {
+        const parsed = input.tos_acceptance.date === null ? null : Number(input.tos_acceptance.date);
+        account.tos_acceptance.date = parsed !== null && Number.isFinite(parsed) ? parsed : null;
+      }
+      if (input.tos_acceptance.ip !== undefined) {
+        account.tos_acceptance.ip = input.tos_acceptance.ip?.trim() || null;
+      }
+      if (input.tos_acceptance.user_agent !== undefined) {
+        account.tos_acceptance.user_agent = input.tos_acceptance.user_agent?.trim() || null;
+      }
+    }
+    if (input.capabilities) {
+      const metaMap = this.getCapabilityMetaMap(id);
+      for (const [cap, cfg] of Object.entries(input.capabilities)) {
+        const requested = parseBoolFlag(cfg?.requested);
+        if (requested === true) {
+          metaMap.set(cap, { requested: true, requested_at: metaMap.get(cap)?.requested_at ?? now });
+          if (!(cap in account.capabilities)) {
+            account.capabilities[cap] = account.charges_enabled && !account.requirements.disabled_reason
+              ? 'active'
+              : 'inactive';
+          }
+        } else if (requested === false) {
+          delete account.capabilities[cap];
+          metaMap.delete(cap);
+        }
+      }
+    }
+
+    const events = this.emitAccountUpdateEvents(before, account);
+    return { account: this.cloneAccount(account), events };
+  }
+
+  deleteAccount(id: string): { id: string; object: 'account'; deleted: true } {
+    this.requireAccount(id);
+    this.accounts.delete(id);
+    this.accountCapabilityMeta.delete(id);
+    this.accountLinkCreated.delete(id);
+    return { id, object: 'account', deleted: true };
+  }
+
+  rejectAccount(id: string, reasonInput: unknown): { account: StripeAccount; events: StripeEvent[] } {
+    const account = this.requireAccount(id);
+    if (account.controller.losses?.payments !== 'application' && account.type === 'standard') {
+      throw new StripeWireError(
+        400,
+        'Only accounts where your platform is liable for negative balances can be rejected.',
+        'invalid_request_error',
+        undefined,
+        'account',
+      );
+    }
+    const reason = validateRejectReason(reasonInput);
+    const before = this.cloneAccount(account);
+    applyPresetAccountState(account, 'rejected', {
+      disabledReason: disabledReasonForReject(reason),
+    });
+    const events = this.emitAccountUpdateEvents(before, account);
+    return { account: this.cloneAccount(account), events };
+  }
+
+  listAccountCapabilities(accountId: string): StripeList<StripeCapability> {
+    const account = this.requireAccount(accountId);
+    const data = Object.keys(account.capabilities).map((capId) =>
+      this.buildCapabilityObject(account, capId),
+    );
+    return { object: 'list', url: `/v1/accounts/${accountId}/capabilities`, has_more: false, data };
+  }
+
+  getAccountCapability(accountId: string, capId: string): StripeCapability {
+    const account = this.requireAccount(accountId);
+    if (!(capId in account.capabilities)) {
+      throw new StripeWireError(
+        404,
+        `No such capability: '${capId}'`,
+        'invalid_request_error',
+        'resource_missing',
+        'capability',
+      );
+    }
+    return this.buildCapabilityObject(account, capId);
+  }
+
+  updateAccountCapability(
+    accountId: string,
+    capId: string,
+    requestedInput: unknown,
+  ): { capability: StripeCapability; events: StripeEvent[] } {
+    const account = this.requireAccount(accountId);
+    const requested = parseBoolFlag(requestedInput);
+    if (requested === undefined) {
+      throw new StripeWireError(
+        400,
+        'Missing or invalid param: requested.',
+        'invalid_request_error',
+        'parameter_missing',
+        'requested',
+      );
+    }
+    const before = this.cloneAccount(account);
+    const metaMap = this.getCapabilityMetaMap(accountId);
+    const now = this.nowUnix();
+    if (requested) {
+      metaMap.set(capId, { requested: true, requested_at: metaMap.get(capId)?.requested_at ?? now });
+      if (!(capId in account.capabilities)) {
+        account.capabilities[capId] = account.charges_enabled && !account.requirements.disabled_reason
+          ? 'active'
+          : 'inactive';
+      }
+    } else {
+      delete account.capabilities[capId];
+      metaMap.set(capId, { requested: false, requested_at: metaMap.get(capId)?.requested_at ?? null });
+    }
+    const capability = this.buildCapabilityObject(account, capId);
+    const events = this.emitAccountUpdateEvents(before, account);
+    return { capability, events };
+  }
+
+  createLoginLink(accountId: string, hostedBaseUrl: string): StripeLoginLink {
+    const account = this.requireAccount(accountId);
+    if (account.controller.stripe_dashboard?.type !== 'express') {
+      throw new StripeWireError(
+        400,
+        'Cannot create a login link for an account that does not have access to the Express Dashboard.',
+        'invalid_request_error',
+        undefined,
+        'account',
+      );
+    }
+    const token = this.newId('ll');
+    return {
+      object: 'login_link',
+      created: this.nowUnix(),
+      url: `${hostedBaseUrl}/connect/express/${account.id}/${token}`,
+    };
+  }
+
+  createAccountLink(
+    input: {
+      account?: string;
+      type?: string;
+      return_url?: string;
+      refresh_url?: string;
+      collection_options?: { fields?: string; future_requirements?: string };
+    },
+    hostedBaseUrl: string,
+  ): StripeAccountLink {
+    if (!input.account) {
+      throw new StripeWireError(400, 'Missing required param: account.', 'invalid_request_error', 'parameter_missing', 'account');
+    }
+    const account = this.requireAccount(input.account);
+
+    if (!input.type) {
+      throw new StripeWireError(400, 'Missing required param: type.', 'invalid_request_error', 'parameter_missing', 'type');
+    }
+    if (input.type !== 'account_onboarding' && input.type !== 'account_update') {
+      throw new StripeWireError(
+        400,
+        `Invalid account_link type: ${input.type}. Must be 'account_onboarding' or 'account_update'.`,
+        'invalid_request_error',
+        'parameter_invalid_string_empty',
+        'type',
+      );
+    }
+    if (input.type === 'account_update' && account.controller.requirement_collection !== 'application') {
+      throw new StripeWireError(
+        400,
+        'You cannot create an account link of type `account_update` for an account where `controller.requirement_collection` is `stripe`.',
+        'invalid_request_error',
+        undefined,
+        'type',
+      );
+    }
+
+    const refreshUrl = validateHttpUrl(input.refresh_url, 'refresh_url');
+    const returnUrl = validateHttpUrl(input.return_url, 'return_url');
+
+    const created = this.nowUnix();
+    const expiresAt = created + ACCOUNT_LINK_TTL_SECONDS;
+    const token = this.newId('al');
+    const url = `${hostedBaseUrl}/connect/setup/c/${account.id}/${token}`;
+
+    const stored: StoredAccountLink = {
+      token,
+      accountId: account.id,
+      type: input.type as StripeAccountLinkType,
+      return_url: returnUrl,
+      refresh_url: refreshUrl,
+      ...(input.collection_options ? {
+        collection_options: {
+          ...(input.collection_options.fields === 'currently_due' || input.collection_options.fields === 'eventually_due'
+            ? { fields: input.collection_options.fields }
+            : {}),
+          ...(input.collection_options.future_requirements === 'include' || input.collection_options.future_requirements === 'omit'
+            ? { future_requirements: input.collection_options.future_requirements }
+            : {}),
+        },
+      } : {}),
+      created,
+      expires_at: expiresAt,
+      url,
+      used: false,
+    };
+
+    this.accountLinkCreated.add(account.id);
+    this.accountLinks.set(token, stored);
+
+    return {
+      object: 'account_link',
+      created,
+      expires_at: expiresAt,
+      url,
+    };
+  }
+
+  /**
+   * Opens a single-use hosted AccountLink. Expired or previously-visited links
+   * redirect to `refresh_url`, matching Stripe Connect AccountLink semantics.
+   */
+  openAccountLink(
+    accountId: string,
+    token: string,
+  ):
+    | { status: 'redirect_refresh'; redirectUrl: string }
+    | { status: 'ready'; session: HostedOnboardingSession; account: StripeAccount; link: StoredAccountLink } {
+    const link = this.accountLinks.get(token);
+    if (!link || link.accountId !== accountId) {
+      throw new StripeWireError(404, `No such account link: ${token}`, 'invalid_request_error', 'resource_missing');
+    }
+    const account = this.requireAccount(accountId);
+    if (link.used || this.nowUnix() >= link.expires_at) {
+      return { status: 'redirect_refresh', redirectUrl: link.refresh_url };
+    }
+    link.used = true;
+    const sessionToken = this.newId('obs');
+    const session: HostedOnboardingSession = {
+      token: sessionToken,
+      linkToken: link.token,
+      accountId: account.id,
+      return_url: link.return_url,
+      refresh_url: link.refresh_url,
+      completed: false,
+    };
+    this.onboardingSessions.set(sessionToken, session);
+    return { status: 'ready', session, account: this.cloneAccount(account), link };
+  }
+
+  submitOnboardingSession(
+    sessionToken: string,
+    outcome: 'complete' | 'card-only' | 'pending' | 'exit' | 'reject' | 'refresh',
+    details?: {
+      email?: string;
+      business_name?: string;
+      business_url?: string;
+      mcc?: string;
+      reject_reason?: string;
+    },
+  ): { redirectUrl: string; events: StripeEvent[]; account: StripeAccount } {
+    const session = this.onboardingSessions.get(sessionToken);
+    if (!session) {
+      throw new StripeWireError(404, `No such onboarding session: ${sessionToken}`, 'invalid_request_error', 'resource_missing');
+    }
+    const account = this.requireAccount(session.accountId);
+    if (session.completed) {
+      return { redirectUrl: session.return_url, events: [], account: this.cloneAccount(account) };
+    }
+    session.completed = true;
+    if (outcome === 'refresh') {
+      return { redirectUrl: session.refresh_url, events: [], account: this.cloneAccount(account) };
+    }
+
+    const before = this.cloneAccount(account);
+    if (details?.email?.trim()) account.email = details.email.trim();
+    if (details?.business_name?.trim()) {
+      account.business_profile.name = details.business_name.trim();
+      account.settings.dashboard.display_name = details.business_name.trim();
+    }
+    if (details?.business_url?.trim()) account.business_profile.url = details.business_url.trim();
+    if (details?.mcc?.trim()) account.business_profile.mcc = details.mcc.trim();
+
+    if (outcome === 'complete') {
+      account.tos_acceptance = {
+        date: account.tos_acceptance.date ?? this.nowUnix(),
+        ip: account.tos_acceptance.ip ?? '127.0.0.1',
+        user_agent: account.tos_acceptance.user_agent ?? 'algasim-hosted-onboarding',
+      };
+      applyPresetAccountState(account, 'ready');
+    } else if (outcome === 'card-only') {
+      account.tos_acceptance = {
+        date: account.tos_acceptance.date ?? this.nowUnix(),
+        ip: account.tos_acceptance.ip ?? '127.0.0.1',
+        user_agent: account.tos_acceptance.user_agent ?? 'algasim-hosted-onboarding',
+      };
+      applyPresetAccountState(account, 'card-only');
+    } else if (outcome === 'pending') {
+      account.tos_acceptance = {
+        date: account.tos_acceptance.date ?? this.nowUnix(),
+        ip: account.tos_acceptance.ip ?? '127.0.0.1',
+        user_agent: account.tos_acceptance.user_agent ?? 'algasim-hosted-onboarding',
+      };
+      applyPresetAccountState(account, 'pending');
+    } else if (outcome === 'reject') {
+      const reason = details?.reject_reason?.trim() || 'rejected.fraud';
+      applyPresetAccountState(account, 'rejected', { disabledReason: reason });
+    }
+
+    const hasChanges = JSON.stringify(before) !== JSON.stringify(account);
+    const events = hasChanges ? this.emitAccountUpdateEvents(before, account) : [];
+    return { redirectUrl: session.return_url, events, account: this.cloneAccount(account) };
+  }
+
+  /** Direct control-plane account state transition; emits account.updated. */
+  setAccountState(
+    accountId: string,
+    state: StripeAccountPresetState,
+    overrides?: {
+      disabledReason?: string | null;
+      currentlyDue?: string[];
+      pastDue?: string[];
+      pendingVerification?: string[];
+      capabilities?: Record<string, StripeCapabilityStatus>;
+      chargesEnabled?: boolean;
+      payoutsEnabled?: boolean;
+      detailsSubmitted?: boolean;
+    },
+  ): { account: StripeAccount; events: StripeEvent[] } {
+    const account = this.requireAccount(accountId);
+    const before = this.cloneAccount(account);
+    applyPresetAccountState(account, state, overrides);
+    const events = this.emitAccountUpdateEvents(before, account);
+    return { account: this.cloneAccount(account), events };
+  }
+
+  /**
+   * Consumes an open AccountLink (by link URL or latest open link for accountId)
+   * and applies the requested onboarding outcome, honoring single-use and expiry.
+   */
+  completeAccountLink(input: {
+    url?: string;
+    accountId?: string;
+    outcome?: 'complete' | 'card-only' | 'pending' | 'exit' | 'reject' | 'refresh';
+  }):
+    | { status: 'redirect_refresh'; redirectUrl: string; accountId: string }
+    | { status: 'completed'; redirectUrl: string; account: StripeAccount; events: StripeEvent[] } {
+    let link: StoredAccountLink | undefined;
+    if (input.url) {
+      const match = /\/connect\/setup\/c\/(acct_[^/]+)\/([^/?#]+)/.exec(input.url);
+      if (!match) {
+        throw new StripeWireError(400, `Invalid AccountLink URL: ${input.url}`);
+      }
+      const [, accountId, token] = match;
+      const found = this.accountLinks.get(token);
+      if (!found || found.accountId !== accountId) {
+        throw new StripeWireError(404, `No such account link: ${token}`);
+      }
+      link = found;
+    } else if (input.accountId) {
+      const candidates = [...this.accountLinks.values()].filter((l) => l.accountId === input.accountId);
+      link = candidates.at(-1);
+      if (!link) {
+        throw new StripeWireError(404, `No account link found for account: ${input.accountId}`);
+      }
+    } else {
+      throw new StripeWireError(400, 'Provide either url or accountId');
+    }
+
+    const opened = this.openAccountLink(link.accountId, link.token);
+    if (opened.status === 'redirect_refresh') {
+      return { status: 'redirect_refresh', redirectUrl: opened.redirectUrl, accountId: link.accountId };
+    }
+    const result = this.submitOnboardingSession(opened.session.token, input.outcome ?? 'complete');
+    return { status: 'completed', ...result };
+  }
+
+  // ── Webhook endpoints ─────────────────────────────────────────────────────
+
+  createWebhookEndpoint(input: {
+    id?: string;
+    url: string;
+    enabled_events: string[];
+    connect?: boolean;
+    description?: string | null;
+    metadata?: Record<string, string>;
+    api_version?: string | null;
+    secret?: string;
+  }): StripeWebhookEndpoint {
+    if (!input.url) throw new StripeWireError(400, 'Missing required param: url.');
+    if (!input.enabled_events?.length) throw new StripeWireError(400, 'Missing required param: enabled_events.');
+    const id = input.id ?? this.newId('we');
+    const endpoint: StripeWebhookEndpoint = {
+      id,
+      object: 'webhook_endpoint',
+      url: input.url,
+      enabled_events: [...input.enabled_events],
+      status: 'enabled',
+      description: input.description ?? null,
+      metadata: { ...(input.metadata ?? {}) },
+      api_version: input.api_version ?? null,
+      application: null,
+      created: this.nowUnix(),
+      livemode: false,
+    };
+    const secret = input.secret ?? `whsec_${this.newId('sim')}`;
+    this.webhookEndpoints.set(id, endpoint);
+    this.endpointSecrets.set(id, secret);
+    this.endpointConnectFlags.set(id, Boolean(input.connect));
+    return { ...endpoint, enabled_events: [...endpoint.enabled_events], secret };
+  }
+
+  private requireWebhookEndpoint(id: string): StripeWebhookEndpoint {
+    const endpoint = this.webhookEndpoints.get(id);
+    if (!endpoint) {
+      throw new StripeWireError(404, `No such webhook endpoint: '${id}'`, 'invalid_request_error', 'resource_missing');
+    }
+    return endpoint;
+  }
+
+  getWebhookEndpoint(id: string): StripeWebhookEndpoint {
+    const endpoint = this.requireWebhookEndpoint(id);
+    return { ...endpoint, enabled_events: [...endpoint.enabled_events], metadata: { ...endpoint.metadata } };
+  }
+
+  listWebhookEndpoints(): StripeList<StripeWebhookEndpoint> {
+    const data = [...this.webhookEndpoints.keys()].map((id) => this.getWebhookEndpoint(id));
+    return { object: 'list', url: '/v1/webhook_endpoints', has_more: false, data };
+  }
+
+  /** Stripe update semantics: only supplied fields change; the signing secret is kept. */
+  updateWebhookEndpoint(id: string, input: {
+    url?: string;
+    enabled_events?: string[];
+    disabled?: boolean;
+    description?: string | null;
+    metadata?: Record<string, string>;
+  }): StripeWebhookEndpoint {
+    const target = this.requireWebhookEndpoint(id);
+    if (input.url !== undefined) target.url = input.url;
+    if (input.enabled_events !== undefined) {
+      if (!input.enabled_events.length) throw new StripeWireError(400, 'enabled_events cannot be empty.');
+      target.enabled_events = [...input.enabled_events];
+    }
+    if (input.disabled !== undefined) target.status = input.disabled ? 'disabled' : 'enabled';
+    if (input.description !== undefined) target.description = input.description;
+    if (input.metadata !== undefined) target.metadata = { ...target.metadata, ...input.metadata };
+    return this.getWebhookEndpoint(id);
+  }
+
+  deleteWebhookEndpoint(id: string): { id: string; object: 'webhook_endpoint'; deleted: true } {
+    this.requireWebhookEndpoint(id);
+    this.webhookEndpoints.delete(id);
+    this.endpointSecrets.delete(id);
+    this.endpointConnectFlags.delete(id);
+    return { id, object: 'webhook_endpoint', deleted: true };
+  }
+
+  /**
+   * Where an event of this type is delivered: every config-level target
+   * (signed with the account webhook secret) plus every enabled endpoint
+   * subscribed to the type or to '*' and matching the Connect/platform scope.
+   */
+  webhookDeliveryTargets(eventType: string, options?: { isConnectEvent?: boolean }): WebhookDeliveryTarget[] {
+    const isConnectEvent = Boolean(options?.isConnectEvent);
+    const targets: WebhookDeliveryTarget[] = this.webhookTargets.map((url) => ({ url, secret: this.webhookSecret }));
+    for (const endpoint of this.webhookEndpoints.values()) {
+      if (endpoint.status !== 'enabled') continue;
+      const endpointIsConnect = this.endpointConnectFlags.get(endpoint.id) ?? false;
+      if (endpointIsConnect !== isConnectEvent) continue;
+      if (!endpoint.enabled_events.includes('*') && !endpoint.enabled_events.includes(eventType)) continue;
+      targets.push({ url: endpoint.url, secret: this.endpointSecrets.get(endpoint.id) ?? '', endpointId: endpoint.id });
+    }
+    return targets;
+  }
+
   // ── Events & webhook deliveries ───────────────────────────────────────────
 
-  emitEvent(type: string, object: StripeCheckoutSession | StripePaymentIntent | StripeSubscription | StripeInvoice): StripeEvent {
+  emitEvent(
+    type: string,
+    object:
+      | StripeCheckoutSession
+      | StripePaymentIntent
+      | StripeSubscription
+      | StripeInvoice
+      | StripeAccount
+      | StripeCapability,
+    options?: {
+      account?: string;
+      api_version?: string | null;
+      previous_attributes?: Record<string, unknown>;
+    },
+  ): StripeEvent {
+    const isConnectEvent = Boolean(options?.account);
     const event: StripeEvent = {
       id: this.newId('evt'),
       object: 'event',
+      ...(options?.account ? { account: options.account } : {}),
+      ...(options?.api_version !== undefined ? { api_version: options.api_version } : {}),
       type,
       created: this.nowUnix(),
       livemode: false,
-      pending_webhooks: this.webhookTargets.length,
+      pending_webhooks: this.webhookDeliveryTargets(type, { isConnectEvent }).length,
       // Snapshot v1 event data at emission. Retries must retain the original
       // state even when the live PaymentIntent or Checkout Session changes.
-      data: { object: structuredClone(object) },
+      data: {
+        object: structuredClone(object),
+        ...(options?.previous_attributes !== undefined
+          ? { previous_attributes: structuredClone(options.previous_attributes) }
+          : {}),
+      },
     };
     this.events.set(event.id, event);
     return event;

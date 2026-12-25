@@ -2,17 +2,19 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Header from '../../../components/layout/Header';
+import { useRecordCrumb, useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { QuickAskProvider } from '../../../components/layout/QuickAskContext';
 
 const routerPush = vi.fn();
 const signOut = vi.fn();
 const themeToggleSpy = vi.fn();
 let pathname = '/msp/tickets';
+let search = '';
 let translations: Record<string, string> = {};
 let isAlgaDeskProduct = false;
 
@@ -21,6 +23,7 @@ const interpolate = (template: string, values: Record<string, unknown> = {}) =>
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({
     push: routerPush,
   }),
@@ -59,10 +62,10 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
     ...props
   }: {
     children: React.ReactNode;
-    onSelect?: () => void;
+    onSelect?: (event: Event) => void;
     asChild?: boolean;
   }) => (asChild ? <>{children}</> : (
-    <button type="button" onClick={onSelect} {...props}>
+    <button type="button" onClick={(event) => onSelect?.(event.nativeEvent)} {...props}>
       {children}
     </button>
   )),
@@ -139,7 +142,12 @@ vi.mock('../../../components/layout/PaymentFailedBanner', () => ({
   PaymentFailedBanner: () => <div>Payment failed banner</div>,
 }));
 
+vi.mock('../../../lib/auth/currentUserGrants', () => ({
+  resolveCurrentUserGrants: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
+  getCurrentUserPermissions: vi.fn().mockResolvedValue([]),
   getCurrentUser: vi.fn().mockResolvedValue({
     user_id: 'user-1',
     user_type: 'internal',
@@ -193,6 +201,7 @@ describe('Header i18n wiring', () => {
 
   beforeEach(() => {
     pathname = '/msp/tickets';
+    search = '';
     routerPush.mockReset();
     signOut.mockReset();
     themeToggleSpy.mockReset();
@@ -229,7 +238,9 @@ describe('Header i18n wiring', () => {
       'header.breadcrumb.dashboard': 'Tableau de bord FR',
       'nav.tickets': 'Tickets traduits',
       'nav.ticketsAll': 'Tous les tickets traduits',
-      'header.tenantBadge.ariaLabel': 'Locataire actif {{tenant}}',
+      'header.tenantId.label': 'ID du locataire',
+      'header.tenantId.copyAriaLabel': 'Copier l ID du locataire',
+      'header.tenantId.copied': 'Copie',
       'header.themeToggle.ariaLabel': 'Basculer le theme',
       'header.themeToggle.light': 'Clair',
       'header.themeToggle.dark': 'Sombre',
@@ -277,7 +288,7 @@ describe('Header i18n wiring', () => {
     expect(screen.getByText('Ajouter un produit au catalogue')).toBeInTheDocument();
   });
 
-  it('opens documentation and support in new tabs and the Nine Minds ticket dialog in place', () => {
+  it('opens documentation and support in new tabs and the Nine Minds ticket dialog in place', async () => {
     render(
       <Header
         sidebarOpen={true}
@@ -306,7 +317,8 @@ describe('Header i18n wiring', () => {
     expect(screen.queryByText('Vendor support dialog')).not.toBeInTheDocument();
 
     fireEvent.click(submitTicket);
-    expect(screen.getByText('Vendor support dialog')).toBeInTheDocument();
+    // The dialog's code loads on first open.
+    expect(await screen.findByText('Vendor support dialog')).toBeInTheDocument();
   });
 
   it('shows the workflow Quick Ask trigger in the header when AI is available on workflow editor routes', () => {
@@ -370,7 +382,7 @@ describe('Header i18n wiring', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir le centre des taches' })).toBeInTheDocument();
   });
 
-  it('T027-T029: breadcrumb home label, translated nav name, and tenant badge aria-label are localized', async () => {
+  it('T027-T029: breadcrumb home label, translated nav name, and tenant ID menu block are localized', async () => {
     render(
       <Header
         sidebarOpen={true}
@@ -383,9 +395,146 @@ describe('Header i18n wiring', () => {
     expect(screen.getByRole('link', { name: 'Accueil fil' })).toBeInTheDocument();
     expect(screen.getByText('Tous les tickets traduits')).toBeInTheDocument();
 
+    // Tenant ID is no longer in the header bar; it lives inside the avatar menu.
+    const headerEl = screen.getByRole('banner');
     await waitFor(() => {
-      expect(screen.getByLabelText('Locataire actif Acme MSP')).toBeInTheDocument();
+      expect(screen.getByText('ID du locataire')).toBeInTheDocument();
     });
+    expect(screen.getByText('Acme MSP')).toHaveAttribute('title', 'Acme MSP');
+    expect(screen.getAllByText('Acme MSP')).toHaveLength(1);
+    expect(headerEl).toContainElement(screen.getByText('ID du locataire'));
+    expect(screen.queryByLabelText('Locataire actif Acme MSP')).not.toBeInTheDocument();
+  });
+
+  it('copies the tenant ID and shows Copied feedback', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    render(
+      <Header
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    const button = await screen.findByRole('button', { name: 'Copier l ID du locataire' });
+    expect(screen.queryByText('Copie')).not.toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByText('Copie')).toBeInTheDocument());
+    expect(writeText).toHaveBeenCalledWith('Acme MSP');
+  });
+
+  it('copies the tenant ID on a plain-http origin without the Clipboard API', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+
+    render(
+      <Header
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copier l ID du locataire' }));
+    await waitFor(() => expect(screen.getByText('Copie')).toBeInTheDocument());
+    expect(execCommand).toHaveBeenCalledWith('copy');
+  });
+
+  it('links every breadcrumb except the current page', () => {
+    const renderTrail = (path: string) => {
+      cleanup();
+      pathname = path;
+      render(
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      );
+      const trail = screen.getByRole('navigation', { name: 'breadcrumbs.ariaLabel' });
+      return {
+        links: within(trail).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+        current: trail.querySelector('[aria-current="page"]')?.textContent ?? null,
+      };
+    };
+
+    expect(renderTrail('/msp/tickets')).toEqual({
+      links: [['Accueil fil', '/']],
+      current: 'Tous les tickets traduits',
+    });
+    expect(renderTrail('/msp/tickets/ticket-1')).toEqual({
+      links: [['Accueil fil', '/'], ['Tous les tickets traduits', '/msp/tickets']],
+      current: null,
+    });
+
+    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/'], ['Documents', '/msp/documents']]);
+    // AlgaDesk has no All Documents page: the group lands on the open page, so it is not a link.
+    isAlgaDeskProduct = true;
+    expect(renderTrail('/msp/knowledge-base').links).toEqual([['Accueil fil', '/']]);
+  });
+
+  it.each([
+    { selfHostLicensing: false, href: null },
+    { selfHostLicensing: true, href: '/msp/licenses' },
+  ])('links License on the purchase page only on self-host ($selfHostLicensing)', ({ selfHostLicensing, href }) => {
+    pathname = '/msp/licenses/purchase';
+    render(
+      <Header
+        selfHostLicensing={selfHostLicensing}
+        sidebarOpen={true}
+        setSidebarOpen={vi.fn()}
+        rightSidebarOpen={false}
+        setRightSidebarOpen={vi.fn()}
+      />
+    );
+
+    const trail = screen.getByRole('navigation', { name: 'breadcrumbs.ariaLabel' });
+    expect(within(trail).getByText('License').closest('a')?.getAttribute('href') ?? null).toBe(href);
+  });
+
+  it('puts the open record last and links the page it belongs to', () => {
+    pathname = '/msp/co-managed/archive';
+    const Page = () => { useRecordCrumb('Emerald City'); return null; };
+    render(
+      <>
+        <Page />
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      </>
+    );
+
+    expect(screen.getByRole('link', { name: 'Co-managed archive' })).toHaveAttribute('href', '/msp/co-managed/archive');
+    expect(screen.getByText('Emerald City')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('names the screen and the tab the query string opens', () => {
+    pathname = '/msp/settings';
+    search = 'tab=ticketing&section=boards';
+    const Page = () => { useTabCrumb('Boards'); return null; };
+    render(
+      <>
+        <Page />
+        <Header
+          sidebarOpen={true}
+          setSidebarOpen={vi.fn()}
+          rightSidebarOpen={false}
+          setRightSidebarOpen={vi.fn()}
+        />
+      </>
+    );
+
+    expect(screen.getByRole('link', { name: 'Ticketing' })).toHaveAttribute('href', '/msp/settings?tab=ticketing');
+    expect(screen.getByText('Boards')).toHaveAttribute('aria-current', 'page');
   });
 
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {

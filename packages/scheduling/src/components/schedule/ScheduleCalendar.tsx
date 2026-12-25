@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { momentLocalizer, NavigateAction, View, ToolbarProps } from 'react-big-calendar';
 import moment from 'moment';
 import CalendarSkeleton from '@alga-psa/ui/components/skeletons/CalendarSkeleton';
+import { useScheduleWorkItemLabel } from './useScheduleWorkItemLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Dynamic import for react-big-calendar
@@ -27,13 +28,16 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import EntryPopup from './EntryPopup';
+import type { ScheduleEntryDeepLink } from '@alga-psa/core';
+import { deepLinkFetchId, resolveScheduleDeepLinkTarget } from '../../lib/scheduleEntryDeepLink';
 import { CalendarStyleProvider } from './CalendarStyleProvider';
 import TechnicianSidebar from './TechnicianSidebar';
 import WeeklyScheduleEvent from './WeeklyScheduleEvent';
 import MonthScheduleChip from './MonthScheduleChip';
 import { ScheduleCalendarEventContext, ScheduleCalendarEventRenderer } from './ScheduleCalendarEventRenderer';
 import { workItemFills } from '../../lib/scheduleChipInk';
-import { getScheduleEntries, addScheduleEntry, updateScheduleEntry as updateScheduleEntryAction, deleteScheduleEntry, getAppointmentRequestById, IAppointmentRequest, getCalendarsVisibleToMe, getShareableUsers } from '@alga-psa/scheduling/actions';
+import { getScheduleEntries, getScheduleEntryById, addScheduleEntry, updateScheduleEntry as updateScheduleEntryAction, deleteScheduleEntry, getAppointmentRequestById, IAppointmentRequest, getCalendarsVisibleToMe, getShareableUsers } from '@alga-psa/scheduling/actions';
+import type { ScheduleEntryUrlSelection } from '../../lib/scheduleEntryUrl';
 import { IEditScope, IScheduleEntry, DeletionValidationResult, IScheduleViewerCapabilities, IVisibleCalendar, IUser } from '@alga-psa/types';
 import ShareCalendarDialog from './sharing/ShareCalendarDialog';
 import GroupCalendarDialog from './sharing/GroupCalendarDialog';
@@ -77,6 +81,10 @@ interface ScheduleOverlayPreference {
 
 const EMPTY_OVERLAYS: ScheduleOverlayPreference = { people: [], groups: [] };
 
+function calendarDateKey(value: Date): string {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
+
 function normalizeOverlayPreference(value: unknown): ScheduleOverlayPreference {
   if (!value || typeof value !== 'object') return EMPTY_OVERLAYS;
   const candidate = value as Partial<ScheduleOverlayPreference>;
@@ -86,16 +94,20 @@ function normalizeOverlayPreference(value: unknown): ScheduleOverlayPreference {
 
 interface ScheduleCalendarProps {
   headerActionsSlot?: HTMLElement | null;
+  /** `?entryId=` deep link: open this entry (or one occurrence of it) on its date. */
+  deepLink?: ScheduleEntryDeepLink | null;
+  /** Called once the deep link has been acted on, so the page does not replay it. */
+  onDeepLinkHandled?: () => void;
+  entrySelection?: ScheduleEntryUrlSelection | null;
+  onEntrySelectionChange?: (selection: ScheduleEntryUrlSelection | null) => void;
 }
 
-const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }): React.ReactElement | null => {
+const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, deepLink = null, onDeepLinkHandled, entrySelection = null, onEntrySelectionChange }): React.ReactElement | null => {
   const { t } = useTranslation('msp/schedule');
   const { formatDate } = useFormatters();
-  // Use the custom hook for schedule view preference
-  const { 
-    value: view, 
-    setValue: setView,
-    isLoading: isViewPreferenceLoading 
+  const {
+    value: preferredView,
+    setValue: setPreferredView,
   } = useUserPreference<View>(
     'defaultScheduleView',
     {
@@ -104,15 +116,34 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       debounceMs: 300
     }
   );
+
+  // Preferences supply the default; explicit navigation owns this page's view.
+  // A late preference load must not replace a URL or a user's view choice.
+  const [navigationView, setNavigationView] = useState<View | null>(entrySelection?.view ?? null);
+  const view = navigationView ?? preferredView;
+  const setView = useCallback((nextView: View) => {
+    setNavigationView(nextView);
+    setPreferredView(nextView);
+  }, [setPreferredView]);
   
   const [events, setEvents] = useState<IScheduleEntry[]>([]);
+  const [scheduleCursor, setScheduleCursor] = useState<string | null>(null);
+  const [scheduleHasMore, setScheduleHasMore] = useState(false);
+  const [isLoadingMoreSchedules, setIsLoadingMoreSchedules] = useState(false);
+  const scheduleQueryGeneration = useRef(0);
+  const entrySelectionGeneration = useRef(0);
+  const previousEntrySelectionKey = useRef('');
+  const locallyOpenedEntrySelectionKey = useRef('');
+  const locallyDismissedEntrySelectionKey = useRef('');
+  const pageRequestInFlight = useRef(false);
+  const fetchEventsRef = useRef<() => Promise<void>>(async () => {});
   const [showEntryPopup, setShowEntryPopup] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<IScheduleEntry | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingPreferences, setIsLoadingPreferences] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [date, setDate] = useState(new Date());
+  const [date, setDate] = useState(() => entrySelection ? new Date(`${entrySelection.date}T12:00:00`) : new Date());
   const [focusedTechnicianId, setFocusedTechnicianId] = useState<string | null>(null);
   // Shared calendars: what the viewer can see, computed on the server.
   const [capabilities, setCapabilities] = useState<IScheduleViewerCapabilities | null>(null);
@@ -257,38 +288,10 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       work_week: 'Work week',
     };
 
-    const keyMap: Partial<Record<View, string>> = {
-      month: 'month',
-      week: 'week',
-      day: 'day',
-    };
-
-    const key = keyMap[calendarView];
-    return key
-      ? t(`calendar.toolbar.views.${key}`, { defaultValue: fallbackMap[calendarView] })
-      : fallbackMap[calendarView];
+    return t(`calendar.toolbar.views.${calendarView}`, { defaultValue: fallbackMap[calendarView] });
   }, [t]);
 
-  const getWorkItemLabel = useCallback((type: WorkItemType) => {
-    switch (type) {
-      case 'ticket':
-        return t('calendar.legend.types.ticket', { defaultValue: 'Ticket' });
-      case 'project_task':
-        return t('calendar.legend.types.projectTask', { defaultValue: 'Project task' });
-      case 'non_billable_category':
-        return t('calendar.legend.types.nonBillableCategory', { defaultValue: 'Non-billable category' });
-      case 'ad_hoc':
-        return t('calendar.legend.types.adHoc', { defaultValue: 'Ad-Hoc Entry' });
-      case 'interaction':
-        return t('calendar.legend.types.interaction', { defaultValue: 'Interaction' });
-      case 'appointment_request':
-        return t('calendar.legend.types.appointmentRequest', { defaultValue: 'Appointment Request' });
-      case 'opportunity_step':
-        return t('calendar.legend.types.opportunityStep', { defaultValue: 'Deal step' });
-      default:
-        return type;
-    }
-  }, [t]);
+  const getWorkItemLabel = useScheduleWorkItemLabel();
 
   const Legend = () => (
     <div className="flex justify-between items-center mb-4 p-2 rounded-lg bg-opacity-50">
@@ -299,7 +302,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
               className="w-4 h-4 mr-2 rounded"
               style={{ backgroundColor: `rgb(var(${fill}))` }}
             ></div>
-            <span className="capitalize text-sm font-medium text-[rgb(var(--color-text-900))]">
+            <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
               {getWorkItemLabel(type as WorkItemType)}
             </span>
           </div>
@@ -308,7 +311,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       {canViewOthers && (
         <div className="flex items-center">
           <SwitchWithLabel
-            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show Inactive Users' })}
+            label={t('calendar.legend.showInactiveUsers', { defaultValue: 'Show inactive users' })}
             checked={showInactiveUsers}
             onCheckedChange={setShowInactiveUsers}
           />
@@ -489,15 +492,29 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
     return Array.from(techIds);
   }, [focusedTechnicianId, comparisonTechnicianIds]);
 
+  const scheduleQueryKey = JSON.stringify([
+    date.getTime(), view, [...viewingTechnicianIds].sort(), [...selectedGroupCalendarIds].sort(),
+  ]);
+  const activeScheduleQueryKey = useRef(scheduleQueryKey);
+  activeScheduleQueryKey.current = scheduleQueryKey;
+
   const fetchEvents = useCallback(async () => {
+    const generation = ++scheduleQueryGeneration.current;
+    const queryKey = scheduleQueryKey;
+    pageRequestInFlight.current = false;
+    setIsLoadingMoreSchedules(false);
     if (viewingTechnicianIds.length === 0 && selectedGroupCalendarIds.length === 0) {
       setEvents([]);
+      setScheduleCursor(null);
+      setScheduleHasMore(false);
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
     setError(null);
+    setScheduleCursor(null);
+    setScheduleHasMore(false);
 
     let rangeStart, rangeEnd;
     if (view === 'month') {
@@ -533,22 +550,156 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       selectedGroupCalendarIds
     );
 
+    if (generation !== scheduleQueryGeneration.current || queryKey !== activeScheduleQueryKey.current) return;
+
     if (result.success) {
       console.log('Fetched entries:', {
         count: result.entries.length,
       });
       setEvents(result.entries);
+      setScheduleCursor(result.nextCursor ?? null);
+      setScheduleHasMore(result.hasMore === true && !!result.nextCursor);
     } else {
       console.error('Failed to fetch schedule entries:', result.error);
       setError(result.error || t('calendar.errors.unknown', { defaultValue: 'An unknown error occurred' }));
       setEvents([]);
+      setScheduleCursor(null);
+      setScheduleHasMore(false);
     }
     setIsLoading(false);
-  }, [date, t, view, viewingTechnicianIds, selectedGroupCalendarIds]);
+  }, [date, t, view, viewingTechnicianIds, selectedGroupCalendarIds, scheduleQueryKey]);
+  fetchEventsRef.current = fetchEvents;
+
+  const loadMoreSchedules = useCallback(async () => {
+    if (!scheduleHasMore || !scheduleCursor || pageRequestInFlight.current) return;
+    const generation = scheduleQueryGeneration.current;
+    const queryKey = scheduleQueryKey;
+    let rangeStart: Date, rangeEnd: Date;
+    if (view === 'month') {
+      const firstDay = new Date(date.getFullYear(), date.getMonth(), 1);
+      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+      rangeStart = new Date(firstDay); rangeStart.setDate(1 - firstDay.getDay());
+      rangeEnd = new Date(lastDay); rangeEnd.setDate(lastDay.getDate() + (6 - lastDay.getDay()));
+    } else {
+      rangeStart = new Date(date); rangeEnd = new Date(date);
+      if (view === 'week') { rangeStart.setDate(date.getDate() - date.getDay()); rangeEnd.setDate(rangeStart.getDate() + 6); }
+    }
+    rangeStart.setHours(0, 0, 0, 0); rangeEnd.setHours(23, 59, 59, 999);
+    pageRequestInFlight.current = true;
+    setIsLoadingMoreSchedules(true);
+    try {
+      const result = await getScheduleEntries(rangeStart, rangeEnd, viewingTechnicianIds, selectedGroupCalendarIds, scheduleCursor);
+      if (generation !== scheduleQueryGeneration.current || queryKey !== activeScheduleQueryKey.current) return;
+      if (result.success) {
+        setEvents(current => [...current, ...result.entries]);
+        setScheduleCursor(result.nextCursor ?? null);
+        setScheduleHasMore(result.hasMore === true && !!result.nextCursor);
+      } else {
+        setError(result.error || t('calendar.errors.unknown', { defaultValue: 'An unknown error occurred' }));
+      }
+    } finally {
+      if (generation === scheduleQueryGeneration.current) {
+        pageRequestInFlight.current = false;
+        setIsLoadingMoreSchedules(false);
+      }
+    }
+  }, [date, scheduleCursor, scheduleHasMore, selectedGroupCalendarIds, t, view, viewingTechnicianIds, scheduleQueryKey]);
 
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
+
+  const entrySelectionKey = entrySelection ? `${entrySelection.entryId}:${entrySelection.occurrenceStart ?? ''}:${entrySelection.date}:${entrySelection.view}` : '';
+  useEffect(() => {
+    const generation = ++entrySelectionGeneration.current;
+    const selectionChanged = previousEntrySelectionKey.current !== entrySelectionKey;
+    previousEntrySelectionKey.current = entrySelectionKey;
+    if (locallyOpenedEntrySelectionKey.current && locallyOpenedEntrySelectionKey.current !== entrySelectionKey) {
+      locallyOpenedEntrySelectionKey.current = '';
+    }
+    // A calendar click already has the authorized event in memory. Keep that
+    // editor mounted when its URL selection arrives; replacing it with a
+    // second lookup can discard an in-progress edit or confirmation dialog.
+    if (entrySelectionKey && locallyOpenedEntrySelectionKey.current === entrySelectionKey) {
+      const selectedDate = new Date(`${entrySelection!.date}T12:00:00`);
+      if (Number.isFinite(selectedDate.getTime())) {
+        if (calendarDateKey(date) !== entrySelection!.date) setDate(selectedDate);
+        if (view !== entrySelection!.view) setNavigationView(entrySelection!.view);
+      }
+      return;
+    }
+    if (locallyDismissedEntrySelectionKey.current && locallyDismissedEntrySelectionKey.current !== entrySelectionKey) {
+      locallyDismissedEntrySelectionKey.current = '';
+    }
+    if (selectionChanged) {
+      setBusyEntry(null);
+      setShowEntryPopup(false);
+      setSelectedEvent(null);
+    }
+    // Local navigation and dismissal can clear the URL asynchronously. Until
+    // the parent commits that change, the old props must not restore the
+    // selection or allow an in-flight lookup to reopen its dialog.
+    if (entrySelectionKey && locallyDismissedEntrySelectionKey.current === entrySelectionKey) return;
+    if (!entrySelection) {
+      // A query change without URL selection must preserve a manually opened
+      // entry (including the legacy deep-link path). Selection removal was
+      // already handled above when the key changed.
+      return;
+    }
+
+    const selectedDate = new Date(`${entrySelection.date}T12:00:00`);
+    if (!Number.isFinite(selectedDate.getTime())) {
+      onEntrySelectionChange?.(null);
+      return;
+    }
+    const dateNeedsChange = calendarDateKey(date) !== entrySelection.date;
+    const viewNeedsChange = view !== entrySelection.view;
+    // URL date/view are applied when accepting a new selection. Query changes
+    // for the same selection (such as filters) may retry its bounded lookup,
+    // but must not undo local navigation while URL replacement is pending.
+    if (selectionChanged && dateNeedsChange) setDate(selectedDate);
+    if (selectionChanged) setNavigationView(entrySelection.view);
+    // Wait for the requested date and view to become the active query before
+    // starting the lookup. Otherwise the initial request is immediately stale
+    // and can race a second request for the settled query.
+    if (dateNeedsChange || viewNeedsChange) return;
+    const queryKey = scheduleQueryKey;
+
+    void getScheduleEntryById(entrySelection.entryId, entrySelection.occurrenceStart).then((entry) => {
+      if (generation !== entrySelectionGeneration.current || queryKey !== activeScheduleQueryKey.current) return;
+      if (!entry || 'success' in entry || 'actionError' in entry || 'permissionError' in entry) {
+        toast.error(t('errors.entry.notFound', { defaultValue: 'Schedule entry not found.' }));
+        onEntrySelectionChange?.(null);
+        return;
+      }
+      if (entry.access === 'busy') {
+        setBusyEntry(entry);
+        setShowEntryPopup(false);
+        return;
+      }
+      setSelectedEvent(entry);
+      setSelectedSlot(null);
+      setShowEntryPopup(true);
+    }).catch((error) => {
+      if (generation !== entrySelectionGeneration.current || queryKey !== activeScheduleQueryKey.current) return;
+      console.error('Failed to load linked schedule entry:', error);
+      toast.error(t('errors.entry.notFound', { defaultValue: 'Schedule entry not found.' }));
+      onEntrySelectionChange?.(null);
+    });
+
+    return () => {
+      if (generation === entrySelectionGeneration.current) entrySelectionGeneration.current++;
+    };
+  }, [entrySelectionKey, scheduleQueryKey]);
+
+  const invalidateCurrentEntrySelection = useCallback(() => {
+    if (entrySelectionKey) locallyDismissedEntrySelectionKey.current = entrySelectionKey;
+    entrySelectionGeneration.current++;
+    setBusyEntry(null);
+    setShowEntryPopup(false);
+    setSelectedEvent(null);
+    setSelectedSlot(null);
+  }, [entrySelectionKey]);
 
   // Load the popup's assignee candidates when it opens. The entry's stored
   // assignees are passed through so their real names resolve even when they are
@@ -623,7 +774,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
         dependencies: [],
         alternatives: []
       };
-      setError(fallback.error ?? fallback.message ?? 'An error occurred while deleting the schedule entry');
+      setError(fallback.error ?? fallback.message ?? t('calendar.errors.deleteUnexpected', { defaultValue: 'An error occurred while deleting the schedule entry' }));
       return fallback;
     }
   };
@@ -654,7 +805,20 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       return;
     }
 
-    // Busy blocks carry no details: show time only, read-only.
+    const entryId = scheduleEvent.original_entry_id ?? scheduleEvent.entry_id;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entryId)) {
+      const selection = {
+        entryId,
+        ...(scheduleEvent.original_entry_id ? { occurrenceStart: new Date(scheduleEvent.scheduled_start).toISOString() } : {}),
+        date: calendarDateKey(new Date(scheduleEvent.scheduled_start)),
+        view: view === 'day' || view === 'month' ? view : 'week',
+      } satisfies ScheduleEntryUrlSelection;
+      locallyOpenedEntrySelectionKey.current = `${selection.entryId}:${selection.occurrenceStart ?? ''}:${selection.date}:${selection.view}`;
+      onEntrySelectionChange?.(selection);
+    }
+
+    // Busy blocks carry no details: show time only, read-only. Their URL uses
+    // the same stable master plus exact occurrence identity as full entries.
     if (scheduleEvent.access === 'busy') {
       setBusyEntry(scheduleEvent);
       return;
@@ -664,10 +828,53 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
     setShowEntryPopup(true);
   };
 
+  // `?entryId=` deep link. The read goes through getScheduleEntryById, which applies permissions and
+  // private-entry masking; a missing or unreadable entry leaves the page as it was, with a toast.
+  useEffect(() => {
+    if (!deepLink) return;
+    let active = true;
+    const unavailable = () => toast.error(t('calendar.errors.deepLinkEntryUnavailable', {
+      defaultValue: 'That schedule entry could not be opened. It may have been deleted, or you may not have access to it.',
+    }));
+    (async () => {
+      try {
+        const result = await getScheduleEntryById(deepLinkFetchId(deepLink.entryId));
+        if (!active) return;
+        // Null (not found / not visible) and action errors both lack an entry id.
+        if (!result || !('entry_id' in result)) {
+          unavailable();
+        } else {
+          const target = resolveScheduleDeepLinkTarget(result, deepLink);
+          setDate(target.date);
+          if (target.entry.access === 'busy') {
+            setBusyEntry(target.entry);
+          } else {
+            setSelectedEvent(target.entry);
+            setShowEntryPopup(true);
+          }
+        }
+      } catch (error) {
+        if (!active) return;
+        console.error('Failed to open schedule entry from deep link:', error);
+        unavailable();
+      }
+      onDeepLinkHandled?.();
+    })();
+    return () => {
+      active = false;
+    };
+    // The link is identified by its entry and occurrence, not by object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLink?.entryId, deepLink?.occurrence?.getTime()]);
+
   const handleEntryPopupClose = () => {
-    setShowEntryPopup(false);
-    setSelectedEvent(null);
-    setSelectedSlot(null);
+    invalidateCurrentEntrySelection();
+    onEntrySelectionChange?.(null);
+  };
+
+  const handleBusyEntryClose = () => {
+    invalidateCurrentEntrySelection();
+    onEntrySelectionChange?.(null);
   };
 
   const handleTaskUpdate = async (updated: any) => {
@@ -737,8 +944,9 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
         await fetchEvents();
       }
 
-      setShowEntryPopup(false);
-      setSelectedEvent(null);
+      // Saving dismisses the entry like Cancel does, including its URL
+      // selection; otherwise a reload reopens the editor over the calendar.
+      handleEntryPopupClose();
     } catch (error) {
       console.error('Error saving schedule entry:', error);
       alert(t('calendar.errors.saveUnexpected', {
@@ -773,11 +981,15 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
   };
 
   const handleNavigate = useCallback((newDate: Date, view: View, action: NavigateAction) => {
+    if (entrySelectionKey) invalidateCurrentEntrySelection();
     setDate(newDate);
-  }, [setDate]);
+    if (entrySelectionKey) onEntrySelectionChange?.(null);
+  }, [entrySelectionKey, invalidateCurrentEntrySelection, onEntrySelectionChange]);
 
   const goToToday = () => {
+    if (entrySelectionKey) invalidateCurrentEntrySelection();
     setDate(new Date());
+    if (entrySelection) onEntrySelectionChange?.(null);
   };
 
   const goBack = () => {
@@ -787,7 +999,9 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
     } else {
       newDate.setDate(date.getDate() - 7);
     }
+    if (entrySelectionKey) invalidateCurrentEntrySelection();
     setDate(newDate);
+    if (entrySelection) onEntrySelectionChange?.(null);
   };
 
   const goNext = () => {
@@ -797,7 +1011,9 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
     } else {
       newDate.setDate(date.getDate() + 7);
     }
+    if (entrySelectionKey) invalidateCurrentEntrySelection();
     setDate(newDate);
+    if (entrySelection) onEntrySelectionChange?.(null);
   };
 
   const updateEventLocally = (updatedEvent: IScheduleEntry) => {
@@ -851,13 +1067,12 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
 
       if (weekOffset !== 0) {
         setDate(moment(date).add(weekOffset, 'weeks').toDate());
-        setTimeout(async () => {
-          const result = await updateScheduleEntry(event.entry_id, updatedEvent);
-          if (!result.success) {
-            console.error("Drop failed:", result.error);
-          }
-          await fetchEvents();
-        }, 150);
+        await new Promise<void>(resolve => setTimeout(resolve, 150));
+        const result = await updateScheduleEntry(event.entry_id, updatedEvent);
+        if (!result.success) {
+          console.error("Drop failed:", result.error);
+        }
+        await fetchEventsRef.current();
         return;
       }
     }
@@ -1304,7 +1519,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       {isPreparingSchedulePrint && (
         <div className="app-print-root app-print-only">
           <PrintableTable
-            title={t('calendar.print.title', { defaultValue: 'Schedule Agenda' })}
+            title={t('calendar.print.title', { defaultValue: 'Schedule agenda' })}
             subtitle={t('calendar.print.subtitle', {
               defaultValue: '{{count}} scheduled entries',
               count: events.length,
@@ -1359,6 +1574,13 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
         
         {/* Calendar container */}
         <div className="flex-grow relative" ref={calendarRef}>
+          {scheduleHasMore && (
+            <div className="absolute right-3 top-3 z-20">
+              <Button id="schedule-load-more" size="sm" variant="outline" disabled={isLoading || isLoadingMoreSchedules} onClick={loadMoreSchedules}>
+                {isLoadingMoreSchedules ? t('calendar.loading.overlay', { defaultValue: 'Loading...' }) : t('calendar.loadMore', { defaultValue: 'Load more schedules' })}
+              </Button>
+            </div>
+          )}
           {isLoading && (
             <div className="absolute inset-0 bg-[rgb(var(--color-card))] bg-opacity-50 flex items-center justify-center z-10">
               {t('calendar.loading.overlay', { defaultValue: 'Loading...' })}
@@ -1405,6 +1627,10 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
                     scrollToTime={scrollToTime}
                     onView={(newView) => {
                       setView(newView);
+                      if (entrySelection) {
+                        invalidateCurrentEntrySelection();
+                        onEntrySelectionChange?.(null);
+                      }
                     }}
                     onNavigate={handleNavigate}
                     selectable
@@ -1455,12 +1681,12 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
       <Dialog
         id="busy-entry-dialog"
         isOpen={busyEntry !== null}
-        onClose={() => setBusyEntry(null)}
+        onClose={handleBusyEntryClose}
         title={t('calendar.busyDialog.title', { defaultValue: 'Busy' })}
         className="max-w-sm"
         footer={
           <div className="flex justify-end">
-            <Button id="busy-entry-close" onClick={() => setBusyEntry(null)}>
+            <Button id="busy-entry-close" onClick={handleBusyEntryClose}>
               {t('calendar.busyDialog.close', { defaultValue: 'Close' })}
             </Button>
           </div>
@@ -1486,7 +1712,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot }
           setSelectedEvent(null);
           setPendingDeleteScope(undefined);
         }}
-        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete Schedule Entry' })}
+        title={t('calendar.deleteDialog.title', { defaultValue: 'Delete schedule entry' })}
         message={selectedEvent?.is_recurring
           ? t('calendar.deleteDialog.messageRecurring', {
               defaultValue: 'Select which events to delete:',

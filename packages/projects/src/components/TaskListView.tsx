@@ -39,6 +39,7 @@ import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTaskSelection } from './TaskSelectionContext';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
 // Auto-scroll configuration for drag operations
 const SCROLL_THRESHOLD = 80; // Pixels from edge to start scrolling
@@ -90,6 +91,7 @@ const taskTypeIcons: Record<string, React.ComponentType<any>> = {
 // Click-to-edit hours cell: shows hours (stored value is in minutes); on click
 // becomes a number input, committing on blur/Enter and cancelling on Escape.
 function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onCommit: (minutes: number | null) => void }) {
+  const { t } = useTranslation('features/projects');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const display = minutes != null ? (minutes / 60).toFixed(1) : '-';
@@ -117,7 +119,7 @@ function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onComm
         type="button"
         onClick={(e) => { e.stopPropagation(); begin(); }}
         className="text-[13px] text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-primary-700))] cursor-text text-left w-full"
-        title="Click to edit"
+        title={t('taskList.clickToEdit', 'Click to edit')}
       >
         {display}
       </button>
@@ -193,14 +195,16 @@ interface TaskListViewProps {
   /** Inline-edit handler. When provided, status/priority/type/due/hours cells
    *  become editable pickers/inputs that persist via a partial task update. */
   onTaskUpdate?: (taskId: string, updates: Partial<IProjectTask>) => void;
+  /** Only the status cell stays an inline editor; every other cell renders read-only (shared sources admit status only). */
+  statusOnlyUpdate?: boolean;
   taskResources: Record<string, ITaskResource[]>;
   taskTags: Record<string, ITag[]>;
   taskDependencies?: Record<string, { predecessors: IProjectTaskDependency[]; successors: IProjectTaskDependency[] }>;
   checklistItems: Record<string, { total: number; completed: number; items?: Array<{ item_name: string; completed: boolean }> }>;
   documentCounts?: Record<string, number>;
   onTaskClick: (task: IProjectTask) => void;
-  onTaskDelete: (task: IProjectTask) => void;
-  onTaskDuplicate: (task: IProjectTask) => void;
+  onTaskDelete?: (task: IProjectTask) => void;
+  onTaskDuplicate?: (task: IProjectTask) => void;
   onTaskMove?: (taskId: string, newStatusMappingId: string, newPhaseId: string, beforeTaskId: string | null, afterTaskId: string | null) => Promise<void>;
   onAddPhase?: () => void;
   onAddTask?: (phaseId: string) => void;
@@ -256,6 +260,7 @@ export default function TaskListView({
   priorities = [],
   taskTypes = [],
   onTaskUpdate,
+  statusOnlyUpdate = false,
   taskResources,
   taskTags,
   taskDependencies = {},
@@ -291,6 +296,7 @@ export default function TaskListView({
   searchCaseSensitive = false
 }: TaskListViewProps) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const projectSource = useProjectDataSource();
   const taskTypeLabel = useTaskTypeLabel();
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
@@ -546,9 +552,9 @@ export default function TaskListView({
     tags: t('projectList.columns.tags', 'Tags'),
     assignee: t('tasks.assignee', 'Assignee'),
     est_hours: t('tasks.estHours', 'Est. Hours'),
-    actual_hours: t('tasks.actualHours', 'Actual Hours'),
-    start_date: t('startDate', 'Start Date'),
-    due_date: t('tasks.dueDate', 'Due Date'),
+    actual_hours: t('tasks.actualHours', 'Actual hours'),
+    start_date: t('startDate', 'Start date'),
+    due_date: t('tasks.dueDate', 'Due date'),
     attachments: t('tasks.attachments', 'Attachments'),
   }), [t]);
 
@@ -1177,24 +1183,24 @@ export default function TaskListView({
     },
     {
       key: 'actual_hours',
-      label: t('tasks.actualHours', 'Actual Hours'),
-      header: t('tasks.actualHours', 'Actual Hours'),
+      label: t('tasks.actualHours', 'Actual hours'),
+      header: t('tasks.actualHours', 'Actual hours'),
       render: ({ task }) => task.actual_hours != null
         ? (task.actual_hours / 60).toFixed(1)
         : t('projectPrint.tasks.emptyValue', '-'),
     },
     {
       key: 'startDate',
-      label: t('startDate', 'Start Date'),
-      header: t('startDate', 'Start Date'),
+      label: t('startDate', 'Start date'),
+      header: t('startDate', 'Start date'),
       render: ({ task }) => task.start_date
         ? format(new Date(task.start_date), 'PP')
         : t('projectPrint.tasks.emptyValue', '-'),
     },
     {
       key: 'dueDate',
-      label: t('tasks.dueDate', 'Due Date'),
-      header: t('tasks.dueDate', 'Due Date'),
+      label: t('tasks.dueDate', 'Due date'),
+      header: t('tasks.dueDate', 'Due date'),
       render: ({ task }) => task.due_date
         ? format(new Date(task.due_date), 'PP')
         : t('projectPrint.tasks.emptyValue', '-'),
@@ -1248,7 +1254,7 @@ export default function TaskListView({
       `}</style>
       <div className="app-print-root app-print-only">
         <PrintableTable
-          title={t('projectPrint.tasks.title', 'Project Tasks')}
+          title={t('projectPrint.tasks.title', 'Project tasks')}
           subtitle={
             selectedTaskIds.size > 0
               ? t('projectPrint.tasks.subtitleSelected', '{{count}} selected tasks', {
@@ -1334,7 +1340,7 @@ export default function TaskListView({
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${label} column`}
+                            aria-label={t('common:dataTable.resizeColumn', { defaultValue: 'Resize {{column}} column', column: label })}
                             onPointerDown={(e) => handleResizeStart(e, col)}
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); handleResizeReset(col.key); }}
@@ -1366,7 +1372,7 @@ export default function TaskListView({
                   onClick={onAddPhase}
                 >
                   <Plus className="h-4 w-4 mr-2" />
-                  {t('projectPhases.addPhase', 'Add Phase')}
+                  {t('projectPhases.addPhase', 'Add phase')}
                 </Button>
               )}
             </div>
@@ -1402,7 +1408,7 @@ export default function TaskListView({
                               <div className="flex items-center gap-3">
                                 <h4 className="font-semibold text-[rgb(var(--color-text-900))]">{phaseGroup.phase.phase_name}</h4>
                                 <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
-                                  {phaseGroup.totalTasks} {t(phaseGroup.totalTasks === 1 ? 'task' : 'tasks.title', phaseGroup.totalTasks === 1 ? 'task' : 'tasks')}
+                                  {phaseGroup.totalTasks} {t(phaseGroup.totalTasks === 1 ? 'task' : 'tasks.title', phaseGroup.totalTasks === 1 ? 'task' : 'Tasks')}
                                 </span>
                                 {phaseBillingBadges?.[phaseGroup.phase.phase_id] && (
                                   <Tooltip content={money(
@@ -1442,13 +1448,13 @@ export default function TaskListView({
                                   {phaseGroup.phase.start_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar className="w-3.5 h-3.5" />
-                                      {t('startDate', 'Start Date')}: {format(new Date(phaseGroup.phase.start_date), 'PP')}
+                                      {t('startDate', 'Start date')}: {format(new Date(phaseGroup.phase.start_date), 'PP')}
                                     </span>
                                   )}
                                   {phaseGroup.phase.end_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar className="w-3.5 h-3.5" />
-                                      {t('endDate', 'End Date')}: {format(new Date(phaseGroup.phase.end_date), 'PP')}
+                                      {t('endDate', 'End date')}: {format(new Date(phaseGroup.phase.end_date), 'PP')}
                                     </span>
                                   )}
                                 </div>
@@ -1503,7 +1509,7 @@ export default function TaskListView({
                                   }}
                                 >
                                   <Plus className="h-4 w-4 mr-1" />
-                                  {t('projectPhases.addTask', 'Add Task')}
+                                  {t('projectPhases.addTask', 'Add task')}
                                 </Button>
                               )}
                             </div>
@@ -1753,7 +1759,7 @@ export default function TaskListView({
                                     }
                                     case 'priority': {
                                       const taskPriority = task.priority_id ? priorityById.get(task.priority_id) : null;
-                                      if (onTaskUpdate) {
+                                      if (onTaskUpdate && !statusOnlyUpdate) {
                                         const priorityOptions = priorities.map(p => ({
                                           value: p.priority_id,
                                           label: p.priority_name,
@@ -1786,7 +1792,7 @@ export default function TaskListView({
                                     case 'task_type': {
                                       const taskType = taskTypeByKey.get(task.task_type_key);
                                       const TaskTypeIcon = taskTypeIcons[task.task_type_key] || ClipboardList;
-                                      if (onTaskUpdate && taskTypes.length > 0) {
+                                      if (onTaskUpdate && !statusOnlyUpdate && taskTypes.length > 0) {
                                         return (
                                           <td key="task_type" className={`py-2.5 px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <TaskTypeSelector
@@ -1843,6 +1849,13 @@ export default function TaskListView({
                                                     </>
                                                   );
                                                 }
+                                                // Shared mode: the assignee is a display name only (no user id), shown as read-only text.
+                                                const sharedAssigneeName = projectSource.kind !== 'native' && !task.assigned_to
+                                                  ? (task as { assigned_to_name?: string | null }).assigned_to_name?.trim()
+                                                  : undefined;
+                                                if (sharedAssigneeName) {
+                                                  return <span className="text-[13px] text-[rgb(var(--color-text-700))] truncate" data-shared-assignee-name>{sharedAssigneeName}</span>;
+                                                }
                                                 return (
                                                   <span className="text-[13px] text-[rgb(var(--color-text-400))]">{t('projectList.unassigned', 'Unassigned')}</span>
                                                 );
@@ -1864,7 +1877,7 @@ export default function TaskListView({
                                               <Tooltip
                                                 content={
                                                   <div className="text-xs space-y-1.5">
-                                                    <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional Agents')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                                                     {resources.map((resource, i) => {
                                                       const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                                                       const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
@@ -1901,7 +1914,7 @@ export default function TaskListView({
                                         </td>
                                       );
                                     case 'start_date':
-                                      if (onTaskUpdate) {
+                                      if (onTaskUpdate && !statusOnlyUpdate) {
                                         return (
                                           <td key="start_date" className={`py-2.5 px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <DatePicker
@@ -1909,7 +1922,7 @@ export default function TaskListView({
                                               onChange={(date) => onTaskUpdate(task.task_id, { start_date: date ?? null })}
                                               maxDate={task.due_date ? new Date(task.due_date) : undefined}
                                               clearable
-                                              placeholder={t('startDate', 'Start Date')}
+                                              placeholder={t('startDate', 'Start date')}
                                             />
                                           </td>
                                         );
@@ -1924,14 +1937,14 @@ export default function TaskListView({
                                         </td>
                                       );
                                     case 'due_date':
-                                      if (onTaskUpdate) {
+                                      if (onTaskUpdate && !statusOnlyUpdate) {
                                         return (
                                           <td key="due_date" className={`py-2.5 px-3 align-middle ${tdBorder}`} onClick={(e) => e.stopPropagation()}>
                                             <DatePicker
                                               value={task.due_date ? new Date(task.due_date) : undefined}
                                               onChange={(date) => onTaskUpdate(task.task_id, { due_date: date ?? null })}
                                               clearable
-                                              placeholder={t('tasks.dueDate', 'Due Date')}
+                                              placeholder={t('tasks.dueDate', 'Due date')}
                                             />
                                           </td>
                                         );
@@ -1969,7 +1982,7 @@ export default function TaskListView({
                                     case 'est_hours':
                                       return (
                                         <td key="est_hours" className={`py-2.5 px-3 align-middle ${tdBorder}`}>
-                                          {onTaskUpdate ? (
+                                          {onTaskUpdate && !statusOnlyUpdate ? (
                                             <InlineHoursEdit
                                               minutes={task.estimated_hours}
                                               onCommit={(mins) => onTaskUpdate(task.task_id, { estimated_hours: mins ?? 0 })}
@@ -1997,7 +2010,7 @@ export default function TaskListView({
                                               content={
                                                 checklist.items && checklist.items.length > 0 ? (
                                                   <div className="text-xs space-y-1 max-w-xs">
-                                                    <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist Items:')}</div>
+                                                    <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                                                     {checklist.items.map((item, i) => (
                                                       <div key={i} className="flex items-center gap-1.5">
                                                         {item.completed ? (
@@ -2104,7 +2117,7 @@ export default function TaskListView({
               onClick={onAddPhase}
             >
               <Plus className="h-4 w-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add Phase')}
+              {t('projectPhases.addPhase', 'Add phase')}
             </Button>
           </div>
         )}

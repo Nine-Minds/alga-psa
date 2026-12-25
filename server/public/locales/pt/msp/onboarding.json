@@ -9,8 +9,6 @@
       "invite": "Convidar",
       "next": "Próximo",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "skip": "Pular",
       "submit": "Enviar"
     },
@@ -54,14 +52,13 @@
     },
     "debug": {
       "title": "Informações de depuração:",
-      "currentStep": "Etapa Atual: {{stepIndex}} ({{stepName}})",
+      "currentStep": "Etapa atual: {{stepIndex}} ({{stepName}})",
       "isValid": "É válido: {{value}}",
       "isRequired": "É obrigatório: {{value}}",
       "viewData": "Ver dados"
     },
     "actions": {
       "finish": "Concluir configuração",
-      "saving": "Salvando...",
       "completing": "Concluindo..."
     },
     "shell": {
@@ -139,7 +136,7 @@
       },
       "actions": {
         "manage": "Gerenciar tipos de serviço",
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar novo",
         "confirmAdd": "Adicionar tipo de serviço"
       },
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nome *",
-            "placeholder": "por exemplo, Suporte Premium"
+            "placeholder": "por exemplo, Suporte premium"
           },
           "description": {
             "label": "Descrição",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Função/Título",
+        "label": "Função/título",
         "placeholder": "Gerente de TI"
       }
     },
@@ -334,7 +331,8 @@
     },
     "address": {
       "title": "Endereço da empresa",
-      "description": "Preenchido com os seus dados de faturação — reveja e corrija se necessário. Este endereço aparece nas suas faturas e orçamentos.",
+      "description": "Este endereço aparece nas suas faturas e orçamentos.",
+      "prefilledFromBilling": "Alguns destes valores foram preenchidos com os seus dados de faturação. Reveja-os.",
       "fields": {
         "addressLine1": {
           "label": "Endereço linha 1",
@@ -348,7 +346,7 @@
           "label": "Cidade"
         },
         "stateProvince": {
-          "label": "Estado/Província"
+          "label": "Estado/província"
         },
         "postalCode": {
           "label": "Código postal"
@@ -368,7 +366,7 @@
       "description": "Defina uma nova senha para substituir sua senha temporária.",
       "fields": {
         "newPassword": {
-          "label": "Nova Senha",
+          "label": "Nova senha",
           "placeholder": "Crie uma senha forte"
         },
         "confirmPassword": {
@@ -395,6 +393,17 @@
     },
     "footer": {
       "note": "Todos os campos desta página são obrigatórios para prosseguir."
+    },
+    "validation": {
+      "email": {
+        "required": "O endereço de e-mail é obrigatório",
+        "spacesOnly": "O endereço de e-mail não pode conter apenas espaços",
+        "noEmoji": "O endereço de e-mail não pode conter emojis",
+        "invalid": "Por favor insira um endereço de e-mail válido",
+        "permanentBusiness": "Use um endereço de e-mail comercial permanente",
+        "business": "Informe um endereço de e-mail comercial válido",
+        "domain": "Informe um domínio de e-mail válido"
+      }
     }
   },
   "teamMembersStep": {
@@ -441,8 +450,6 @@
       "createdBadge": "Criado",
       "invitedBadge": "Convidado",
       "actions": {
-        "saving": "Salvando...",
-        "save": "Salvar",
         "sending": "Enviando...",
         "sendInvite": "Enviar convite"
       }
@@ -523,7 +530,7 @@
       "description": "Os quadros ajudam a organizar tickets por departamento, equipe ou tipo de fluxo de trabalho. Quando os clientes criam tickets através do portal do cliente, eles serão automaticamente atribuídos ao quadro marcado como padrão.",
       "tip": "Clique na estrela na coluna Padrão para alterar qual quadro é padrão.",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar novo quadro",
         "confirmAdd": "Adicionar quadro"
       },
@@ -531,7 +538,7 @@
         "title": "Adicionar novo quadro",
         "fields": {
           "name": {
-            "label": "Nome do Quadro *",
+            "label": "Nome do quadro *",
             "placeholder": "Digite o nome do quadro"
           },
           "description": {
@@ -554,7 +561,8 @@
         "success": {
           "one": "1 quadro importado com sucesso.",
           "other": "Quadros {{count}} importados com sucesso."
-        }
+        },
+        "empty": "Todos os quadros padrão já foram importados."
       },
       "table": {
         "headers": {
@@ -565,7 +573,7 @@
         }
       },
       "current": {
-        "title": "Quadros Atuais",
+        "title": "Quadros atuais",
         "defaultTitle": "Quadro padrão",
         "setDefaultTitle": "Definir como quadro padrão",
         "removeTitle": "Remover quadro"
@@ -584,9 +592,11 @@
           "placeholder": "Selecione um quadro para categorias importadas",
           "help": "Todas as categorias importadas serão atribuídas a este quadro"
         },
-        "parentAutoSelectTitle": "A categoria pai será selecionada automaticamente"
+        "parentAutoSelectTitle": "A categoria pai será selecionada automaticamente",
+        "empty": "Este quadro já tem todas as categorias padrão."
       },
       "errors": {
+        "import": "Não foi possível importar as categorias. Tente novamente.",
         "missingParents": "Não é possível importar subcategorias sem suas categorias principais. Selecione também: {{parents}}",
         "duplicate": "A categoria já existe neste fórum",
         "create": "Falha ao criar categoria. Por favor, tente novamente.",
@@ -602,7 +612,7 @@
       "requiresBoard": "(requer quadro)",
       "description": "As categorias ajudam a organizar os tickets por tipo de problema ou solicitação. Você pode criar categorias principais com subcategorias para melhor organização. Os exemplos incluem Suporte Técnico (com subcategorias como Hardware, Software, Rede) ou Solicitações de Serviço.",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar nova categoria",
         "confirmAdd": "Adicionar categoria"
       },
@@ -670,7 +680,7 @@
       },
       "noBoardWarning": "Crie ou importe um quadro antes de configurar status. Cada quadro precisa de seu próprio status padrão aberto.",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar novo status",
         "confirmAdd": "Adicionar status"
       },
@@ -678,7 +688,7 @@
         "title": "Adicionar novo status",
         "fields": {
           "name": {
-            "label": "Nome do Estado *",
+            "label": "Nome do estado *",
             "placeholder": "Insira o nome do status"
           },
           "displayOrder": {
@@ -689,7 +699,7 @@
           },
           "state": {
             "label": "Tipo de status",
-            "closedLabel": "Status Fechado",
+            "closedLabel": "Status fechado",
             "openLabel": "Status aberto",
             "closedHelp": "Este status indica que o ticket foi resolvido e fechado",
             "openHelp": "Este status indica que o ticket ainda está aberto e precisa de atenção"
@@ -702,7 +712,8 @@
         "success": {
           "one": "1 status importado com sucesso.",
           "other": "Status {{count}} importados com sucesso."
-        }
+        },
+        "empty": "Este quadro já tem todos os status padrão."
       },
       "table": {
         "headers": {
@@ -744,7 +755,7 @@
       "title": "Prioridades",
       "description": "As prioridades ajudam a determinar a urgência de tickets e acordos de nível de serviço (SLAs). Cada prioridade possui uma cor para rápida identificação visual. As prioridades típicas incluem Crítica (vermelho), Alta (laranja), Média (azul) e Baixa (verde).",
       "actions": {
-        "import": "Importar do Padrão",
+        "import": "Importar do padrão",
         "add": "Adicionar nova prioridade",
         "confirmAdd": "Adicionar prioridade"
       },
@@ -752,7 +763,7 @@
         "title": "Adicionar nova prioridade",
         "fields": {
           "name": {
-            "label": "Nome da Prioridade *",
+            "label": "Nome da prioridade *",
             "placeholder": "Insira o nome da prioridade"
           },
           "displayOrder": {
@@ -771,7 +782,8 @@
         "success": {
           "one": "1 prioridade importada com sucesso.",
           "other": "Prioridades {{count}} importadas com sucesso."
-        }
+        },
+        "empty": "Todas as prioridades padrão já foram importadas."
       },
       "table": {
         "headers": {
@@ -781,7 +793,7 @@
         }
       },
       "current": {
-        "title": "Prioridades Atuais",
+        "title": "Prioridades atuais",
         "removeTitle": "Remover prioridade"
       }
     },
@@ -797,6 +809,9 @@
       },
       "table": {
         "actions": "Ações"
+      },
+      "import": {
+        "loading": "Carregando itens disponíveis..."
       }
     },
     "header": {
@@ -879,21 +894,21 @@
         }
       },
       "matrix": {
-        "title": "Matriz de Prioridades ITIL (Impacto × Urgência)",
+        "title": "Matriz de prioridades ITIL (impacto × urgência)",
         "urgency": {
           "high": "Alto",
           "label": "Urgência",
           "mediumHigh": "Médio-alto",
           "medium": "Médio",
-          "mediumLow": "Médio-Baixo",
+          "mediumLow": "Médio-baixo",
           "low": "Baixo"
         },
         "impact": {
-          "high": "Alto Impacto (1)",
-          "mediumHigh": "Impacto Médio-Alto (2)",
-          "medium": "Impacto Médio (3)",
-          "mediumLow": "Impacto Médio-Baixo (4)",
-          "low": "Baixo Impacto (5)"
+          "high": "Alto impacto (1)",
+          "mediumHigh": "Impacto médio-alto (2)",
+          "medium": "Impacto médio (3)",
+          "mediumLow": "Impacto médio-baixo (4)",
+          "low": "Baixo impacto (5)"
         },
         "priority": {
           "critical": "Crítico (1)",
@@ -905,14 +920,14 @@
         "explanation": {
           "impact": "Impacto: Quantos usuários/funções de negócios são afetados?",
           "urgency": "Urgência: Com que rapidez isso precisa ser resolvido?",
-          "priority": "Prioridade: Calculada automaticamente com base na matriz Impacto × Urgência acima."
+          "priority": "Prioridade: Calculada automaticamente com base na matriz impacto × urgência acima."
         }
       }
     },
     "supportEmail": {
       "label": "E-mail de suporte",
       "placeholder": "suporte@suaempresadeti.com.br",
-      "help": "Salvo como seu endereço de contato de suporte — exibido aos clientes no portal e usado nos e-mails de compromissos. Para transformar automaticamente e-mails recebidos em tickets, conecte uma caixa de correio depois em Configurações > E-mail."
+      "help": "Salvo como seu endereço de contato de suporte — usado nos e-mails de compromissos e exibido no painel “Precisa de ajuda?” do portal do cliente quando você o seleciona em Configurações > Portal do cliente > Marca. Para transformar automaticamente e-mails recebidos em tickets, conecte uma caixa de correio depois em Configurações > E-mail."
     },
     "finalRequirement": {
       "label": "Obrigatório:",

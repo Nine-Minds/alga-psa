@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Własne terminy płatności",
+    "help": "Zmiany dotyczą przyszłych faktur. Zarchiwizowane terminy pozostają w mocy tam, gdzie je przypisano. Nazwy zarchiwizowanego terminu można użyć ponownie.",
+    "add": "Dodaj termin",
+    "name": "Nazwa",
+    "rule": "Reguła terminu płatności",
+    "days": "Dni od wystawienia faktury",
+    "month_day": "Dzień bieżącego miesiąca lub następnego, jeśli już minął",
+    "next_month_day": "Dzień następnego miesiąca",
+    "month_end": "Koniec bieżącego miesiąca",
+    "next_month_end": "Koniec następnego miesiąca",
+    "after_month_end": "Dni od końca miesiąca",
+    "day": "Dzień miesiąca (1–31)",
+    "count": "Liczba dni (0–3650)",
+    "issue": "Data faktury",
+    "calculated": "Obliczony termin płatności",
+    "edit": "Edytuj",
+    "archive": "Archiwizuj",
+    "archived": "Zarchiwizowano",
+    "invalid": "Wybierz unikalną nazwę i prawidłową regułę.",
+    "loadFailed": "Nie udało się wczytać terminów płatności. Sprawdź klienta i profil rozliczeniowy, a następnie spróbuj ponownie.",
+    "failed": "Nie udało się zapisać terminu płatności.",
+    "system": "Domyślny termin systemowy (30 dni)",
+    "inherit": "Dziedzicz termin płatności",
+    "restore": "Przywróć obliczoną datę",
+    "term": "Termin płatności",
+    "partialMatch": "Warunek płatności jest eksportowany, gdy obie reguły wyznaczają tę samą datę płatności. W przeciwnym razie eksportowana jest tylko data płatności.",
+    "incompatible": "Powiązana reguła jest inna lub nieznana. Wyeksportowana zostanie tylko data płatności. Sprawdź, czy reguły są zgodne, a następnie ponownie zapisz powiązanie.",
+    "moveUp": "Przesuń w górę",
+    "moveDown": "Przesuń w dół",
+    "reorderInvalid": "Wybierz prawidłową listę niestandardowych terminów płatności do zmiany kolejności.",
+    "legacyTitle": "Nierozpoznane starsze terminy płatności",
+    "legacyHelp": "Te wartości korzystają obecnie z domyślnych terminów płatności. Przypisz je do aktywnego terminu lub wyczyść, aby dziedziczyć domyślny. Wystawione faktury nie ulegają zmianie.",
+    "legacyCounts": "{{clients}} klientów, {{profiles}} profili rozliczeniowych",
+    "legacyTargetLabel": "Przypisz do",
+    "legacyTargetPlaceholder": "Wybierz termin płatności...",
+    "legacyClearOption": "Wyczyść (dziedzicz domyślny)",
+    "legacyMapButton": "Przypisz",
+    "legacyMapSuccess": "Starszy termin płatności został przypisany dla przyszłych faktur.",
+    "legacyMapFailed": "Nie udało się przypisać starszego terminu płatności.",
+    "legacyMapInvalid": "Wybierz prawidłowy termin płatności, aby przypisać tę starszą wartość."
+  },
   "title": "Rozliczenia",
   "overview": "Przegląd",
   "tabs": {
@@ -47,6 +89,8 @@
     "partial": "Częściowa",
     "draft": "Wersja robocza",
     "finalized": "Sfinalizowana",
+    "voided": "Anulowana",
+    "voidedNotPayable": "Anulowana – nie podlega płatności",
     "sendEmail": "Wyślij e-mailem",
     "sendEmailFailed": "Nie udało się wysłać faktury e-mailem. Spróbuj ponownie.",
     "loadFailed": "Nie udało się wczytać szczegółów faktury. Spróbuj ponownie.",
@@ -80,7 +124,24 @@
     "arrearsTiming": "Z dołu",
     "paymentSummaryServicePeriods": "Płatność rozlicza saldo faktury dla tych cyklicznych okresów usług. Otwórz poniżej szczegóły faktury, aby zobaczyć pełny podział wiersz po wierszu.",
     "creditNote": "Nota kredytowa",
-    "prepayment": "Przedpłata"
+    "prepayment": "Przedpłata",
+    "licenceBreakdown": {
+      "title": "Zestawienie licencji",
+      "billingPeriod": "Okres rozliczeniowy",
+      "product": "Produkt",
+      "serviceDates": "Daty usługi",
+      "quantity": "Ilość",
+      "unitPrice": "Cena jednostkowa",
+      "total": "Suma",
+      "adjustment": "Korekta",
+      "prorated": "Proporcjonalnie",
+      "proratedDays": "Proporcjonalnie · {{coveredDays}}/{{periodDays}} dni"
+    },
+    "creditAppliedAmount": "Zastosowany kredyt: {{amount}}",
+    "sending": "Wysyłanie...",
+    "preparing": "Przygotowywanie...",
+    "productBadge": "Produkt",
+    "sendEmailShort": "Wyślij e-mail"
   },
   "frequency": {
     "monthly": "Miesięcznie",
@@ -119,6 +180,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Wszystkie usługi",
+    "pool": "Pula godzin",
     "title": "Godziny usługi",
     "remaining": "Pozostałe godziny",
     "used": "Wykorzystane godziny",
@@ -153,7 +216,8 @@
     "backToBilling": "Wróć do rozliczeń",
     "retryFailed": "Nadal nie udało się rozpocząć płatności. Spróbuj ponownie za chwilę.",
     "loading": "Ładowanie...",
-    "offlinePaymentMethod": "Ta faktura jest opłacana czekiem lub przelewem bankowym, więc płatność online jest niedostępna. Postępuj zgodnie z instrukcjami płatności na fakturze."
+    "offlinePaymentMethod": "Ta faktura jest opłacana czekiem lub przelewem bankowym, więc płatność online jest niedostępna. Postępuj zgodnie z instrukcjami płatności na fakturze.",
+    "provisioningPending": "Twój link do płatności jest jeszcze przygotowywany. Spróbuj ponownie za chwilę."
   },
   "quotes": {
     "pendingQuotes": "Oczekujące oferty",
@@ -163,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Lokalizacja oferty",
       "changeButton": "Zmień",
-      "cancelChange": "Anuluj",
       "notSet": "Nie wybrano lokalizacji",
       "groupHeading": "Lokalizacja",
       "pickerPlaceholder": "Wybierz lokalizację",
@@ -184,7 +247,6 @@
       "acceptQuote": "Zaakceptuj ofertę",
       "acceptedBanner": "Oferta zaakceptowana.",
       "acceptedBannerOptional": "Oferta zaakceptowana. Wybrane pozycje opcjonalne zostały przekazane usługodawcy.",
-      "backToQuotes": "Powrót do ofert",
       "cancel": "Anuluj",
       "columns": {
         "amount": "Kwota",
@@ -203,6 +265,7 @@
       "exclude": "Pomiń",
       "excluded": "Pominięta",
       "fallbackTitle": "Oferta {{id}}",
+      "unnumberedTitle": "Oferta",
       "include": "Uwzględnij",
       "included": "Uwzględniona",
       "lineItems": "Pozycje",
@@ -229,14 +292,96 @@
       "tax": "Podatek",
       "termsAndConditions": "Warunki i postanowienia",
       "total": "Razem",
-      "validUntil": "Ważne do"
+      "validUntil": "Ważne do",
+      "loadFailed": "Nie udało się załadować szczegółów oferty. Możesz nie mieć dostępu do tej oferty.",
+      "acceptFailed": "Nie udało się zaakceptować oferty. Spróbuj ponownie.",
+      "rejectFailed": "Nie udało się odrzucić oferty. Spróbuj ponownie."
+    },
+    "publicDecision": {
+      "accepted": {
+        "title": "Oferta zaakceptowana",
+        "body": "Dziękujemy. Twoja akceptacja została zapisana, a my zostaliśmy powiadomieni."
+      },
+      "rejected": {
+        "title": "Oferta odrzucona",
+        "body": "Twoja odpowiedź została zapisana, a my zostaliśmy powiadomieni."
+      },
+      "already": {
+        "title": "Na tę ofertę już udzielono odpowiedzi",
+        "accepted": "Ta oferta została zaakceptowana dnia {{date}}.",
+        "rejected": "Ta oferta została odrzucona dnia {{date}}."
+      },
+      "changed": {
+        "title": "Ta oferta uległa zmianie",
+        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Skontaktuj się z nami."
+      },
+      "optionalItems": "Pozycje opcjonalne",
+      "optionalHint": "Wybierz pozycje opcjonalne, które chcesz uwzględnić. Twój wybór zostanie wysłany po akceptacji.",
+      "subtotal": "Suma częściowa",
+      "tax": "Podatek",
+      "total": "Razem",
+      "fullName": "Imię i nazwisko",
+      "titleOptional": "Stanowisko (opcjonalnie)",
+      "agreementVersion": "Wersja zgody {{version}}",
+      "accept": "Zaakceptuj ofertę",
+      "reject": "Odrzuć ofertę",
+      "submitting": "Wysyłanie...",
+      "rejectTitle": "Odrzuć ofertę",
+      "rejectHint": "Napisz, co należy zmienić. Możemy poprawić i ponownie wysłać ofertę.",
+      "rejectConfirm": "Odrzuć",
+      "cancel": "Anuluj",
+      "errors": {
+        "generic": "Coś poszło nie tak. Spróbuj ponownie.",
+        "nameRequired": "Wpisz swoje imię i nazwisko.",
+        "agreementRequired": "Potwierdź zgodę, aby zaakceptować tę ofertę.",
+        "agreementOutdated": "Treść zgody została zaktualizowana. Odśwież stronę i spróbuj ponownie.",
+        "commentRequired": "Dodaj krótki komentarz przed odrzuceniem tej oferty.",
+        "tooLong": "Jedno z wpisanych pól jest zbyt długie.",
+        "reload": "Odśwież tę stronę i spróbuj ponownie."
+      }
+    },
+    "public": {
+      "metaTitle": "Przegląd oferty",
+      "notice": {
+        "accepted": "Ta oferta została zaakceptowana. Wyświetlamy ją tutaj w celach informacyjnych.",
+        "declined": "Ta oferta została odrzucona. Wyświetlamy ją tutaj w celach informacyjnych.",
+        "converted": "Ta oferta została zaakceptowana i jest realizowana. Wyświetlamy ją tutaj w celach informacyjnych.",
+        "readOnly": "To jest widok oferty tylko do odczytu."
+      },
+      "outcome": {
+        "unavailable": {
+          "title": "Ten link jest niedostępny",
+          "body": "Link mógł zostać błędnie wpisany lub nie jest już aktywny."
+        },
+        "expired": {
+          "title": "Ten link wygasł",
+          "body": "Ze względów bezpieczeństwa linki do ofert przestają działać po pewnym czasie."
+        },
+        "superseded": {
+          "title": "Ta oferta została zastąpiona",
+          "body": "Wysłano nowszą wersję. Użyj linku z najnowszej wiadomości e-mail."
+        },
+        "decided": {
+          "title": "W sprawie tej oferty podjęto już decyzję",
+          "body": "Odpowiedź została już zapisana, więc nie można jej otworzyć z tego linku."
+        },
+        "help": "Potrzebujesz pomocy? Odpowiedz na wiadomość e-mail, w której otrzymano ten link.",
+        "signIn": "Zaloguj się do portalu klienta",
+        "signInHint": "Masz już konto w portalu klienta?"
+      }
+    },
+    "document": {
+      "notAvailable": "Nie dotyczy",
+      "invalidDate": "Nieprawidłowa data"
     }
   },
   "enums": {
     "billingFrequency": {
       "weekly": "Tygodniowo",
+      "bi-weekly": "Co dwa tygodnie",
       "monthly": "Miesięcznie",
       "quarterly": "Kwartalnie",
+      "semi-annually": "Półrocznie",
       "annually": "Rocznie"
     },
     "contractLineType": {
@@ -293,6 +438,7 @@
     },
     "billingPeriod": {
       "weekly": "tygodniowo",
+      "bi-weekly": "co dwa tygodnie",
       "monthly": "miesięcznie",
       "quarterly": "kwartalnie",
       "semi-annually": "półrocznie",
@@ -325,10 +471,8 @@
       "pdf": "PDF",
       "duplicate": "Duplikuj",
       "back": "Wstecz",
-      "cancel": "Anuluj",
       "previewPdf": "Podgląd PDF",
       "moreActions": "Więcej akcji",
-      "saving": "Zapisywanie…",
       "saveQuote": "Zapisz ofertę",
       "saveTemplate": "Zapisz szablon",
       "sendToClient": "Wyślij do klienta",
@@ -358,7 +502,7 @@
       "title": "Podstawy",
       "subtitle": "Widoczne dla klienta w dokumencie oferty.",
       "titleField": "Tytuł",
-      "descriptionField": "Opis / Zakres",
+      "descriptionField": "Opis / zakres",
       "descriptionHelp": "Krótki akapit wyświetlany tuż pod tytułem na PDF.",
       "client": "Klient",
       "clientPlaceholder": "Wybierz klienta",
@@ -398,7 +542,6 @@
     },
     "footer": {
       "savedAgo": "Zmiany zapisane · {{ago}}",
-      "saving": "Zapisywanie…",
       "unsaved": "Niezapisane zmiany"
     },
     "sidebar": {
@@ -481,5 +624,11 @@
       "creditCard": "Karta kredytowa"
     },
     "tenantDefault": "Domyślne dla organizacji ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Brak",
+    "invalidDate": "Nieprawidłowa data",
+    "unknownStart": "Nieznany początek",
+    "unknownEnd": "Nieznany koniec"
   }
 }

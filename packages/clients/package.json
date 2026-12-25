@@ -20,6 +20,11 @@
       "types": "./src/actions/interactionCreateHelper.ts",
       "import": "./src/actions/interactionCreateHelper.ts"
     },
+    "./actions/interactionActions": {
+      "types": "./src/actions/interactionActions.ts",
+      "import": "./dist/actions/interactionActions.js",
+      "require": "./dist/actions/interactionActions.js"
+    },
     "./actions/clientNoteActions": {
       "types": "./src/actions/clientNoteActions.ts",
       "import": "./src/actions/clientNoteActions.ts"
@@ -29,10 +34,28 @@
       "import": "./dist/components/index.js",
       "require": "./dist/components/index.js"
     },
+    "./components/clients/ClientDetails": {
+      "types": "./src/components/clients/ClientDetails.tsx",
+      "import": "./dist/components/clients/ClientDetails.js",
+      "require": "./dist/components/clients/ClientDetails.js"
+    },
+    "./components/interactions/InteractionDetails": {
+      "types": "./src/components/interactions/InteractionDetails.tsx",
+      "import": "./dist/components/interactions/InteractionDetails.js",
+      "require": "./dist/components/interactions/InteractionDetails.js"
+    },
     "./models": {
       "types": "./src/models/index.ts",
       "import": "./dist/models/index.js",
       "require": "./dist/models/index.js"
+    },
+    "./lib/durationHelpers": {
+      "types": "./src/lib/durationHelpers.ts",
+      "import": "./src/lib/durationHelpers.ts"
+    },
+    "./lib/callArtifactAccess": {
+      "types": "./src/lib/callArtifactAccess.ts",
+      "import": "./src/lib/callArtifactAccess.ts"
     },
     "./lib/onlineMeetingArtifactCapture": {
       "types": "./src/lib/onlineMeetingArtifactCapture.ts",
@@ -70,6 +93,10 @@
       "import": "./src/lib/clientWebsiteUpdate.ts",
       "types": "./src/lib/clientWebsiteUpdate.ts"
     },
+    "./lib/credentialsVaultProbe": {
+      "import": "./src/lib/credentialsVaultProbe.ts",
+      "types": "./src/lib/credentialsVaultProbe.ts"
+    },
     "./context/ClientCrossFeatureContext": {
       "types": "./src/context/ClientCrossFeatureContext.tsx",
       "import": "./dist/context/ClientCrossFeatureContext.js",
@@ -83,6 +110,10 @@
     "./providers/*": {
       "import": "./src/providers/*.tsx",
       "types": "./src/providers/*.tsx"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {
@@ -92,6 +123,7 @@
   },
   "dependencies": {
     "@alga-psa/auth": "*",
+    "@alga-psa/authorization": "*",
     "@alga-psa/block-content": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",

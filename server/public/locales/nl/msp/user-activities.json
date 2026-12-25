@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "print": "Afdrukken"
+      "print": "Afdrukken",
+      "loadingMore": "Laden…",
+      "loadMoreSchedule": "Meer planningsactiviteiten laden"
     },
     "viewSwitcher": {
       "flat": "Plat",
@@ -109,14 +111,10 @@
     "saveDocumentError": "Document kon niet worden opgeslagen",
     "timeEntryUpdatedSuccess": "Tijdregistratie succesvol bijgewerkt",
     "timeEntryUpdatedError": "Tijdregistratie kon niet worden bijgewerkt",
-    "backToNotification": "Terug naar melding",
     "documentTitleEdit": "Document bewerken",
     "documentTitleViewer": "Documentviewer",
     "actions": {
-      "edit": "Bewerken",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
-      "saving": "Opslaan..."
+      "edit": "Bewerken"
     },
     "menu": {
       "openMenu": "Menu openen",
@@ -124,6 +122,7 @@
       "dismissError": "Taak kon niet worden afgewezen: {{message}}"
     },
     "retryLater": "Probeer het later opnieuw.",
+    "tryAgain": "Opnieuw proberen",
     "adHoc": {
       "endBeforeStart": "De eindtijd moet na de starttijd liggen.",
       "fields": {
@@ -157,7 +156,8 @@
     "contact": "Contact",
     "linkedQuotes": "Gekoppelde offertes",
     "openOpportunity": "Opportunity openen",
-    "opportunityNotFound": "Opportunity niet gevonden."
+    "opportunityNotFound": "Opportunity niet gevonden.",
+    "scheduleEntrySearchTruncated": "De agendaresultaten zijn onvolledig. Open de agenda om dit item te vinden."
   },
   "groupedView": {
     "addGroup": "Groep toevoegen",

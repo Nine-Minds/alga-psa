@@ -11,10 +11,10 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // EE server actions
-import { extFinalizeUpload, extAbortUpload, extUploadProxy } from '../../../lib/actions/extBundleActions';
+import { extFinalizeUpload, extAbortUpload, extUploadProxy, extGetUploadLimit } from '../../../lib/actions/extBundleActions';
 import { installExtensionForCurrentTenantV2 } from '../../../lib/actions/extRegistryV2Actions';
 
 type UploadProxyResponse = {
@@ -41,6 +41,9 @@ const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
 
 export default function InstallerPanel() {
   const { t } = useTranslation('msp/extensions');
+  const { formatNumber } = useFormatters();
+  const formatBundleBytes = (bytes: number) =>
+    `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
   // Core UI state (minimal)
   const [file, setFile] = useState<File | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -119,6 +122,18 @@ export default function InstallerPanel() {
     setNeedsManifest(false);
 
     try {
+      // 0) Refuse a bundle over the server's limit before sending it
+      const { maxBytes } = await extGetUploadLimit();
+      if (file.size > maxBytes) {
+        setError({
+          error: t('messages.bundleTooLarge', { size: formatBundleBytes(file.size), limit: formatBundleBytes(maxBytes) }),
+          code: 'UPLOAD_SIZE_LIMIT_EXCEEDED',
+          details: { size: file.size, maxBytes },
+        });
+        setInstalling(false);
+        return;
+      }
+
       // 1) Upload via server action proxy (FormData)
       const fd = new FormData();
       fd.set('file', file);
@@ -235,11 +250,15 @@ export default function InstallerPanel() {
           version: fin.version.version,
         });
         if (!installResult?.success) {
-          throw new Error('Extension finalized, but install did not complete');
+          throw new Error(t('installer.installCompleteError', {
+            defaultValue: 'Extension finalized, but install did not complete',
+          }));
         }
       } catch (installErr: any) {
         setError({
-          error: installErr?.message ?? 'Extension finalized, but install did not complete',
+          error: installErr?.message ?? t('installer.installCompleteError', {
+            defaultValue: 'Extension finalized, but install did not complete',
+          }),
           code: installErr?.code,
           details: installErr?.details,
         });

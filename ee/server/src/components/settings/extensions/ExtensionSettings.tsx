@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Plus, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import { Plus, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -10,10 +10,13 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   fetchExtensionById,
   getExtensionApiEndpoints,
@@ -40,8 +43,12 @@ const automationId = (id: string) => ({ 'data-automation-id': id });
 
 export default function ExtensionSettings() {
   const { t } = useTranslation('msp/extensions');
+  const scheduleStatusLabels: Record<string, string> = {
+    success: t('settings.schedules.statuses.success'),
+    error: t('settings.schedules.statuses.error'),
+    skipped: t('settings.schedules.statuses.skipped'),
+  };
   const params = useParams();
-  const router = useRouter();
   const extensionId = params?.id as string;
 
   const [isLoading, setIsLoading] = useState(true);
@@ -221,7 +228,9 @@ export default function ExtensionSettings() {
           }
         } catch (scheduleErr) {
           console.warn('Failed to load extension schedules', scheduleErr);
-          setSchedulesError('Failed to load extension schedules');
+          setSchedulesError(t('messages.loadSchedulesFailed', {
+            defaultValue: 'Failed to load extension schedules',
+          }));
         } finally {
           setSchedulesLoading(false);
         }
@@ -248,7 +257,7 @@ export default function ExtensionSettings() {
       setSchedules(scheduleRows);
     } catch (e) {
       console.error('Failed to refresh schedules', e);
-      setSchedulesError('Failed to refresh schedules');
+      setSchedulesError(t('messages.refreshSchedulesFailed', { defaultValue: 'Failed to refresh schedules.' }));
       toast.error(t('messages.refreshSchedulesFailed'));
     } finally {
       setSchedulesLoading(false);
@@ -386,7 +395,9 @@ export default function ExtensionSettings() {
           toast.error(updateResult.message || t('messages.saveSettingsFailed'));
           return;
         }
-        configMessage = updateResult.message || 'Extension settings saved successfully.';
+        configMessage = updateResult.message || t('messages.settingsSaved', {
+          defaultValue: 'Extension settings saved successfully.',
+        });
       }
 
       const secretsPayload = secretDefinitions.reduce<Record<string, string>>((acc, definition) => {
@@ -618,18 +629,11 @@ export default function ExtensionSettings() {
 
   if (!extension) {
     return (
-      <div className="p-6">
-        <div className="text-center">
+      <div className="flex items-start gap-3 p-6">
+        <BackNav id="back-to-extensions-button" href="/msp/settings/extensions" backTo="extensions" />
+        <div className="flex-1 text-center">
           <h2 className="text-xl font-medium">{t('settings.notFound')}</h2>
           <p className="text-gray-500 mt-2">{t('settings.notFoundDescription')}</p>
-          <Button
-            id="back-to-extensions-button"
-            variant="outline"
-            className="mt-4"
-            onClick={() => router.push('/msp/settings/extensions')}
-          >
-            {t('settings.backToExtensions')}
-          </Button>
         </div>
       </div>
     );
@@ -640,40 +644,36 @@ export default function ExtensionSettings() {
   return (
     <ReflectionContainer id={`extension-settings-${extensionId}`} label={t('settings.heading')}>
       <div className="p-6" {...automationIdProps}>
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center">
-            <Button
+        <PageHeader
+          className="mb-6"
+          back={
+            <BackNav
               id="back-to-extension-button"
-              variant="ghost"
-              size="sm"
-              className="mr-2"
-              onClick={() => router.push(`/msp/settings/extensions/${extensionId}`)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              {t('settings.nameSuffix', { name: extension.name })}
-            </h1>
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              id="reset-to-defaults-button"
-              variant="outline"
-              onClick={handleResetToDefaults}
-              disabled={isLoading}
-            >
-              {t('settings.resetToDefaults')}
-            </Button>
-            <Button
-              id="save-settings-button"
-              onClick={handleSaveSettings}
-              disabled={isLoading || (!hasChanges && !secretChanged)}
-            >
-              {t('settings.saveChanges')}
-            </Button>
-          </div>
-        </div>
+              href={`/msp/settings/extensions/${extensionId}`}
+              backTo="extension"
+            />
+          }
+          title={t('settings.nameSuffix', { name: extension.name })}
+          actions={
+            <>
+              <Button
+                id="reset-to-defaults-button"
+                variant="outline"
+                onClick={handleResetToDefaults}
+                disabled={isLoading}
+              >
+                {t('settings.resetToDefaults')}
+              </Button>
+              <FormActions
+                id="extension-settings"
+                saveId="save-settings-button"
+                mode="edit"
+                saveDisabled={isLoading || !hasChanges && !secretChanged}
+                onSave={handleSaveSettings}
+              />
+            </>
+          }
+        />
 
         <Card>
           <CardHeader>
@@ -692,7 +692,7 @@ export default function ExtensionSettings() {
                 <TabsList>
                   {categories.map((category) => (
                     <TabsTrigger key={category} value={category}>
-                      {category}
+                      {category === 'General' ? t('settings.generalCategory', { defaultValue: 'General' }) : category}
                     </TabsTrigger>
                   ))}
                 </TabsList>
@@ -960,6 +960,14 @@ export default function ExtensionSettings() {
                               />
                               <div className="flex gap-2">
                                 <Button
+                                  id={`cancel-edit-schedule-${s.id}`}
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setEditingScheduleId(null)}
+                                >
+                                  {t('settings.schedules.cancel')}
+                                </Button>
+                                <Button
                                   id={`save-schedule-${s.id}`}
                                   size="sm"
                                   variant="outline"
@@ -991,15 +999,7 @@ export default function ExtensionSettings() {
                                     await refreshSchedules();
                                   }}
                                 >
-                                  {t('settings.schedules.save')}
-                                </Button>
-                                <Button
-                                  id={`cancel-edit-schedule-${s.id}`}
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setEditingScheduleId(null)}
-                                >
-                                  {t('settings.schedules.cancel')}
+                                  {t('common:actions.save')}
                                 </Button>
                               </div>
                             </div>
@@ -1009,7 +1009,7 @@ export default function ExtensionSettings() {
                                 {s.endpoint_method} {s.endpoint_path}
                               </div>
                               <div className="text-xs text-gray-500 truncate">
-                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: s.last_run_status }) : ''}
+                                {s.cron} ({s.timezone}){s.last_run_status ? t('settings.schedules.lastStatus', { status: scheduleStatusLabels[s.last_run_status] ?? s.last_run_status }) : ''}
                               </div>
                             </>
                           )}

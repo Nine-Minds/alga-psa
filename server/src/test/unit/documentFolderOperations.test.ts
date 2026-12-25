@@ -24,14 +24,23 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => {
       tenantScopeSpy(t, tenant);
-      // Folder documents here carry no entity associations; authorization's
-      // association lookups must not receive the documents' own rows.
-      return t === 'document_associations' ? createQueryBuilder() : conn(t);
+      // These folder documents have no associations, template owners or upload sessions.
+      if (['document_associations', 'project_template_task_images', 'project_task_description_upload_sessions'].includes(t)) {
+        return createQueryBuilder();
+      }
+      return conn(t);
     },
     unscoped: (t: string) => conn(t),
     tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
       o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),
   }),
+}));
+
+// These tests mock the query builder, not the authorization tables. Nothing narrows the subject here
+// (the S2 fast path), so the read scope resolves to "no clause".
+vi.mock('@alga-psa/authorization/readScope', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/readScope')>()),
+  resolveNarrowedReadScope: vi.fn(async () => null),
 }));
 
 vi.mock('@alga-psa/auth', () => {
@@ -479,9 +488,8 @@ describe('Document Folder Operations', () => {
 
       await getDocumentsByFolder(null, false, 1, 15);
 
-      // Should query for documents with null folder_path
-      // This is verified by the mock being called
-      expect(mockKnex.where).toHaveBeenCalled();
+      // The root folder holds the documents with no folder_path.
+      expect(mockKnex.whereNull).toHaveBeenCalledWith('d.folder_path');
     });
 
     it('should support sorting by document_name', async () => {

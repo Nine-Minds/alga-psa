@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Wybrany typ interakcji jest niedostępny. Wybierz inny typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -423,6 +424,7 @@
       "typeMismatches": "Niezgodności typów",
       "typeMismatchLine": "{{field}}: zdarzenie {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Wybrane zdarzenie ({{selectedEventType}}) może nie pasować do wyzwalacza tego workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "brak",
       "matchOptional": "Referencje schematu są zgodne; mapowanie wyzwalacza zostanie zastosowane (opcjonalnie).",
       "matchIdentity": "Referencje schematu są zgodne; zostanie użyte mapowanie tożsamościowe (mapowanie nie jest wymagane).",
       "diffWillApply": "Referencje schematu różnią się ({{eventSchemaRef}} → {{payloadSchemaRef}}); mapowanie wyzwalacza zostanie zastosowane.",
@@ -475,6 +477,7 @@
       "launchFailedTitle": "Nie udało się rozpocząć uruchomienia",
       "launchFailedDescription": "Uruchomienie zostało zapisane i oznaczone jako nieudane. Otwórz je, aby zobaczyć błąd.",
       "genericTitle": "Uruchomienie nie rozpoczęło się",
+      "missingRunId": "Serwer nie zwrócił ID uruchomienia dla rozpoczętego uruchomienia.",
       "technicalDetails": "Szczegóły techniczne"
     },
     "startProgress": "Łączenie z silnikiem workflow…",
@@ -535,7 +538,10 @@
         "renewal": "data decyzji o odnowieniu umowy",
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
+        "licenseExpiration": "data wygaśnięcia licencji (lub data przypomnienia)",
         "maintenanceDue": "data terminu przeglądu zasobu",
+        "checkinDue": "oczekiwana data zwrotu zasobu",
+        "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
       }
     }
@@ -552,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Nazwa zdarzenia",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nazwa zdarzenia…",
       "correlationKeyLabel": "Klucz korelacji",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Klucz korelacji…",
       "statusLabel": "Status",
       "fromLabel": "Od",
       "toLabel": "Do",
@@ -566,8 +572,7 @@
       "exportCsv": "Eksportuj CSV",
       "exportJson": "Eksportuj JSON",
       "close": "Zamknij",
-      "viewRunDetails": "Zobacz szczegóły uruchomienia",
-      "backToEvents": "Wróć do zdarzeń"
+      "viewRunDetails": "Zobacz szczegóły uruchomienia"
     },
     "table": {
       "schemaConflict": "katalog ≠ zgłoszenie",
@@ -629,8 +634,7 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "loadMore": "Załaduj więcej",
-      "backToList": "Wróć do kolejki martwych komunikatów"
+      "loadMore": "Załaduj więcej"
     },
     "table": {
       "columns": {
@@ -715,14 +719,13 @@
         "title": "Akcje workflow",
         "unavailable": "Niedostępne",
         "unlimitedPlan": "Plan bez limitu",
-        "unlimitedRemaining": "Bez limitu"
+        "unlimitedRemaining": "Bez limitu",
+        "unlimited": "Bez limitu"
       }
     },
     "toolbar": {
-      "backToList": "Wróć do workflow",
       "newWorkflow": "Nowy workflow",
       "saveDraft": "Zapisz wersję roboczą",
-      "saving": "Zapisywanie...",
       "publish": "Opublikuj",
       "publishing": "Publikowanie...",
       "run": "Uruchom",
@@ -739,6 +742,7 @@
       "pauseTitle": "Aktywny: nowe zdarzenia rozpoczynają uruchomienia. Kliknij, aby wstrzymać.",
       "pausedBadge": "Wstrzymany",
       "activeBadge": "Aktywny",
+      "autoPausedTitle": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień). Kliknij, aby aktywować.",
       "runPausedReason": "Wstrzymany: wznów workflow, aby go uruchomić.",
       "pauseTitleDate": "Aktywny: uruchomienia rozpoczynają się w datach śledzonych przez ten workflow. Kliknij, aby wstrzymać.",
       "resumeTitleDate": "Wstrzymany: śledzone daty nie rozpoczynają uruchomień. Kliknij, aby aktywować.",
@@ -796,7 +800,9 @@
       "dateSourceRenewal": "Data decyzji o odnowieniu umowy",
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
+      "dateSourceLicenseExpiration": "Wygaśnięcie licencji",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
+      "dateSourceCheckinDue": "Termin zwrotu zasobu",
       "dateOffset": "Dni",
       "dateDirection": "Moment",
       "before": "Przed",
@@ -819,6 +825,7 @@
       "tenantTimezoneOption": "Strefa czasowa organizacji (domyślna)",
       "searchTimezones": "Szukaj stref czasowych",
       "inputDataEventPending": "Wybierz powyższe zdarzenie; kroki będą odczytywać dane wysyłane przez to zdarzenie.",
+      "dateSourceTicketDueDate": "Termin zgłoszenia",
       "dateSourceTicketStatusAge": "Zgłoszenie w statusie przez N dni",
       "statusAgeStatus": "Status",
       "statusAgeStatusPlaceholder": "Wybierz status",
@@ -831,7 +838,11 @@
       "statusAgeRepeat": "Powtarzaj, dopóki zgłoszenie jest w statusie",
       "statusAgeRepeatEvery": "Powtarzaj co (dni)",
       "statusAgeNoActivity": "Tylko jeśli w tym czasie nie było aktywności (komentarzy ani zmian wprowadzonych przez osoby)",
-      "statusAgeSummary": "Uruchamiany codziennie o {{time}} ({{timezone}}) dla każdego zgłoszenia, które jest w wybranym statusie przez ustaloną liczbę dni"
+      "statusAgeSummary": "Uruchamiany codziennie o {{time}} ({{timezone}}) dla każdego zgłoszenia, które jest w wybranym statusie przez ustaloną liczbę dni",
+      "saveSettings": "Zapisz ustawienia",
+      "eventCategoryOther": "Inne",
+      "eventCategoryUnknown": "Nieznane zdarzenie",
+      "unknownEventOption": "Nieznane zdarzenie ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Dostęp tylko do odczytu: edycja kroków jest wyłączona.",
@@ -877,7 +888,13 @@
       "durationSummary": "Czeka {{duration}}.",
       "durationEmpty": "Wpisz, jak długo czekać, w dowolnej z tych jednostek.",
       "notFoundInTry": "Ten krok znajduje się wewnątrz Try. Jeśli nic nie zostanie znalezione, działanie obecnie jest kontynuowane, więc gałąź Catch nie zostanie uruchomiona. Zamiast tego spraw, aby krok kończył się błędem, by Catch mógł obsłużyć brakujący rekord.",
-      "notFoundFailAction": "Zakończ błędem, aby Catch mógł to obsłużyć"
+      "notFoundFailAction": "Zakończ błędem, aby Catch mógł to obsłużyć",
+      "operatorLabel": "Operator",
+      "removeFilter": "Usuń",
+      "valuesCommaSeparated": "Wartości (oddzielone przecinkami)",
+      "valueLabel": "Wartość",
+      "absoluteTimestampHint": "Zapisywane jako bezwzględny znacznik czasu z użyciem bieżącej strefy czasowej przeglądarki.",
+      "saveAsConflict": "„{{saveAs}}” koliduje z istniejącą ścieżką wyniku kroku"
     },
     "mappingExpr": {
       "add": "Dodaj",
@@ -889,7 +906,9 @@
     "schemaForm": {
       "sectionTitle": "Konfiguracja węzła",
       "stepSettings": "Ustawienia kroku",
-      "missingRequired": "Brakujące wymagane pola: {{fields}}"
+      "missingRequired": "Brakujące wymagane pola: {{fields}}",
+      "advancedOptions": "Opcje zaawansowane",
+      "invalidJson": "Nieprawidłowy JSON"
     },
     "fieldMetadata": {
       "actionId": {
@@ -1014,6 +1033,30 @@
         "label": "Wyświetl przestrzenie nazw powiązań",
         "description": "Wyświetl przestrzenie nazw powiązań encji workflow używane przez tego dzierżawcę."
       },
+      "assets.get_maintenance": {
+        "label": "Pobierz konserwację zasobu",
+        "description": "Znajdź plan i wystąpienie według planu, wystąpienia lub powiązanego zgłoszenia."
+      },
+      "assets.create_maintenance_ticket": {
+        "label": "Utwórz zgłoszenie konserwacji",
+        "description": "Utwórz i powiąż zgłoszenie dla otwartego wystąpienia konserwacji."
+      },
+      "assets.complete_maintenance": {
+        "label": "Zakończ konserwację zasobu",
+        "description": "Zapisz konserwację i otwórz następne wystąpienie."
+      },
+      "assets.skip_maintenance": {
+        "label": "Pomiń konserwację zasobu",
+        "description": "Pomiń wystąpienie z podaniem powodu i otwórz następne."
+      },
+      "assets.set_maintenance_paused": {
+        "label": "Wstrzymaj lub wznów konserwację",
+        "description": "Wstrzymaj lub wznów plan konserwacji."
+      },
+      "assets.find": {
+        "label": "Wyszukaj zasoby",
+        "description": "Wybierz urządzenia spełniające warunek: oczekujące aktualizacje, nieudane aktualizacje, status agenta, przestarzałe ostatnie połączenie, czas od ostatniego ponownego uruchomienia, gwarancja, wykorzystanie dysku lub status antywirusa."
+      },
       "ai": {
         "infer": {
           "label": "Wnioskuj ustrukturyzowane dane wyjściowe",
@@ -1067,26 +1110,6 @@
           "label": "Wyświetl przestrzenie nazw powiązań",
           "description": "Wyświetl przestrzenie nazw powiązań encji workflow używane przez tego tenanta."
         }
-      },
-      "assets.get_maintenance": {
-        "label": "Pobierz konserwację zasobu",
-        "description": "Znajdź plan i wystąpienie według planu, wystąpienia lub powiązanego zgłoszenia."
-      },
-      "assets.create_maintenance_ticket": {
-        "label": "Utwórz zgłoszenie konserwacji",
-        "description": "Utwórz i powiąż zgłoszenie dla otwartego wystąpienia konserwacji."
-      },
-      "assets.complete_maintenance": {
-        "label": "Zakończ konserwację zasobu",
-        "description": "Zapisz konserwację i otwórz następne wystąpienie."
-      },
-      "assets.skip_maintenance": {
-        "label": "Pomiń konserwację zasobu",
-        "description": "Pomiń wystąpienie z podaniem powodu i otwórz następne."
-      },
-      "assets.set_maintenance_paused": {
-        "label": "Wstrzymaj lub wznów konserwację",
-        "description": "Wstrzymaj lub wznów plan konserwacji."
       }
     },
     "validation": {
@@ -1096,7 +1119,10 @@
         "valid": "Prawidłowy",
         "unknown": "Nieznany"
       },
-      "errors": "Błędy walidacji"
+      "errors": "Błędy walidacji",
+      "errorsHeading": "Błędy walidacji",
+      "warningsHeading": "Ostrzeżenia walidacji",
+      "stepFallbackName": "Krok {{index}}"
     },
     "discardDialog": {
       "title": "Odrzucić niezapisane zmiany?",
@@ -1152,7 +1178,7 @@
           "description": "Iteruj po elementach"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Obsługa błędów"
         },
         "control.callWorkflow": {
@@ -1173,7 +1199,7 @@
             "description": "Iteruj po elementach"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Obsługa błędów"
           },
           "callWorkflow": {
@@ -1271,6 +1297,10 @@
           "label": "Zgłoszenie",
           "description": "Akcje zgłoszenia"
         },
+        "asset": {
+          "label": "Zasób",
+          "description": "Wybierz urządzenia spełniające warunek, na przykład oczekujące aktualizacje lub przestarzałe ostatnie połączenie."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Akcje kontaktu"
@@ -1299,6 +1329,10 @@
           "label": "CRM",
           "description": "Akcje CRM"
         },
+        "activities": {
+          "label": "Aktywności",
+          "description": "Rozpoznawaj grupy aktywności użytkowników i przypisuj do nich aktywności, takie jak zgłoszenia."
+        },
         "transform": {
           "label": "Przekształć",
           "description": "Akcje transformacji"
@@ -1314,6 +1348,10 @@
         "maintenance": {
           "label": "Konserwacja",
           "description": "Znajduj konserwacje, łącz zgłoszenia, kończ lub pomijaj wystąpienia oraz wstrzymuj lub wznawiaj plany."
+        },
+        "tags": {
+          "label": "Tagi",
+          "description": "Dodawaj lub usuwaj tagi w zgłoszeniach, u klientów, w kontaktach i innych rekordach obsługujących tagi."
         }
       },
       "noMatches": {
@@ -1365,7 +1403,8 @@
       "publishFailed": "Nie udało się opublikować workflow",
       "publishValidationErrors": "Publikacja nie powiodła się — proszę naprawić błędy walidacji",
       "systemEventMissingSchema": "To zdarzenie systemowe nie ma prawidłowego schematu i nie może zostać wybrane do czasu naprawy.",
-      "publishedVersion": "Opublikowano wersję {{version}}. Nowe uruchomienia używają tej wersji."
+      "publishedVersion": "Opublikowano wersję {{version}}. Nowe uruchomienia używają tej wersji.",
+      "copiedPath": "Skopiowano: {{path}}"
     },
     "propsPanel": {
       "resizeAria": "Zmień rozmiar panelu właściwości",
@@ -1378,6 +1417,7 @@
       "autoPauseFailureRate": "Automatyczna pauza przy wskaźniku błędów",
       "failureRateThreshold": "Próg wskaźnika błędów",
       "minRunsBeforeAutoPause": "Minimalna liczba uruchomień przed automatyczną pauzą",
+      "autoPausedNotice": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień).",
       "resizeHint": "Przeciągnij, aby zmienić rozmiar. Kliknij dwukrotnie, aby poszerzyć lub zwęzić."
     },
     "trigger": {
@@ -1391,7 +1431,30 @@
       "mappingTitle": "Mapowanie wyzwalacza",
       "mappingNotRequired": "Mapowanie: Niewymagane.",
       "mappingErrors": "Błędy mapowania",
-      "mappingWarnings": "Ostrzeżenia mapowania"
+      "mappingWarnings": "Ostrzeżenia mapowania",
+      "eventSchemaTitle": "Schemat zdarzenia wyzwalającego",
+      "effectiveSourceSchemaTitle": "Obowiązujący schemat źródłowy wyzwalacza",
+      "eventMissingSchemaRef": "To zdarzenie nie ma prawidłowego odniesienia do schematu. Publikowanie i uruchamianie są wyłączone do czasu naprawienia tego błędu.",
+      "eventNotInCatalogPrefix": "Zdarzenie wyzwalające",
+      "eventNotInCatalogSuffix": "nie występuje w katalogu zdarzeń. Publikowanie i uruchamianie są wyłączone do czasu naprawienia tego błędu.",
+      "eventCatalogLoadFailed": "Nie udało się załadować katalogu zdarzeń. Publikowanie i uruchamianie workflow wyzwalanych zdarzeniami są wyłączone do czasu załadowania katalogu.",
+      "mappingCustomActive": "Niestandardowe mapowanie wyzwalacza jest aktywne.",
+      "mappingRequired": "Mapowanie wyzwalacza jest wymagane do uruchomienia tego workflow.",
+      "mappingOptionalActive": "Opcjonalne mapowanie wyzwalacza jest aktywne.",
+      "usingTriggerPayload": "Ładunek wyzwalacza jest używany jako dane wejściowe workflow.",
+      "triggerLabel": "Wyzwalacz:",
+      "noSourceSchemaPrefix": "Schemat źródłowy dla tego zdarzenia nie jest jeszcze dostępny. Dodaj",
+      "noSourceSchemaSuffix": "w katalogu zdarzeń lub ustaw schemat zastępczy.",
+      "mappingRequiredMismatch": "Mapowanie jest wymagane, ponieważ schemat wyzwalacza i schemat danych wejściowych workflow nie są zgodne.",
+      "useEventSchema": "Użyj schematu zdarzenia",
+      "configureMapping": "Skonfiguruj mapowanie",
+      "hideMapping": "Ukryj mapowanie",
+      "showMapping": "Pokaż mapowanie",
+      "mapDataFromPrefix": "Mapuj dane z",
+      "mapDataFromSuffix": "na dane wejściowe workflow.",
+      "viewSchema": "Zobacz schemat",
+      "viewEffective": "Zobacz obowiązujący schemat",
+      "moreIssues": "+{{count}} więcej"
     },
     "schemaSettings": {
       "lockVersion": "Zablokuj wersję schematu",
@@ -1406,12 +1469,42 @@
       "notLoaded": "Schemat jeszcze nie załadowany.",
       "loadPreviewFailed": "Nie udało się załadować podglądu schematu.",
       "selectVersionPlaceholder": "Wybierz wersję schematu…",
-      "payloadRefAdvanced": "Odniesienie do schematu ładunku (zaawansowane)"
+      "payloadRefAdvanced": "Odniesienie do schematu ładunku (zaawansowane)",
+      "triggerSchemaTitle": "Schemat wyzwalacza",
+      "clockTriggerPinned": "Wyzwalacze zegarowe są zawsze przypięte do stałego kontraktu zegara workflow.",
+      "hide": "Ukryj",
+      "edit": "Edytuj",
+      "clear": "Wyczyść",
+      "hideFields": "Ukryj pola",
+      "previewFields": "Podgląd pól",
+      "viewJsonSchema": "Zobacz schemat JSON",
+      "viewPublished": "Zobacz opublikowany schemat",
+      "noTopLevelProperties": "Brak właściwości najwyższego poziomu.",
+      "hideAdvanced": "Ukryj zaawansowane ustawienia schematu",
+      "modeLabel": "Tryb:",
+      "modePinned": "Przypięty",
+      "modeInferred": "Wywnioskowany",
+      "close": "Zamknij",
+      "loadingSchema": "Ładowanie schematu…",
+      "publishedContractSchema": "Opublikowany schemat kontraktu",
+      "publishedSnapshot": "Opublikowana migawka schematu.",
+      "publishedSnapshotMissing": "Brak opublikowanej migawki schematu; wyświetlane są bieżące dane z rejestru schematów.",
+      "publishedLoadFailed": "Nie udało się załadować opublikowanego schematu.",
+      "noPublishedSnapshot": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}.",
+      "noPublishedSnapshotWithRef": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Podgląd schematu będzie dostępny po jego załadowaniu.",
+      "unknownSchema": "{{schema}} (nieznany)",
+      "moreFields": "+{{count}} więcej"
     },
     "expression": {
       "insertField": "Wstaw pole",
       "enterPlaceholder": "Wprowadź wyrażenie...",
-      "conditionPlaceholder": "np. payload.status = \"open\" and payload.count > 3"
+      "conditionPlaceholder": "np. payload.status = \"open\" and payload.count > 3",
+      "errorsHeading": "Błędy wyrażenia",
+      "warningsHeading": "Ostrzeżenia",
+      "infoHeading": "Informacje o wyrażeniu",
+      "invalid": "Nieprawidłowe wyrażenie",
+      "invalidWithReason": "Nieprawidłowe wyrażenie: {{reason}}"
     },
     "dataContext": {
       "availableDataAtStep": "Dostępne dane w tym kroku",
@@ -1422,7 +1515,16 @@
       "outputSchemaUnavailable": "Schemat wyjścia niedostępny",
       "noFields": "Brak pól",
       "copyAllPaths": "Kopiuj wszystkie ścieżki",
-      "copyAllFieldPaths": "Kopiuj wszystkie ścieżki pól"
+      "copyAllFieldPaths": "Kopiuj wszystkie ścieżki pól",
+      "copyPath": "Kopiuj {{path}}",
+      "copied": "Skopiowano!",
+      "noPreviousSteps": "Brak wcześniejszych kroków ze skonfigurowaną opcją „Zapisz wynik jako”",
+      "globals": "Zmienne globalne",
+      "transformedObject": "Wynik przekształconego obiektu",
+      "environmentVariables": "Zmienne środowiskowe",
+      "workflowSecrets": "Sekrety workflow",
+      "caughtErrorStep": "Błąd przechwycony przez ten blok try/catch",
+      "caughtErrorOption": "error (przechwycony przez ten blok try/catch)"
     },
     "logoAlt": "Logo edytora workflow",
     "nodes": {
@@ -1503,9 +1605,11 @@
         "lt": "jest mniejsze niż",
         "lte": "jest co najwyżej",
         "contains": "zawiera",
+        "not_contains": "nie zawiera",
+        "contains_ci": "zawiera bez rozróżniania wielkości liter",
+        "not_contains_ci": "nie zawiera bez rozróżniania wielkości liter",
         "starts_with": "zaczyna się od",
         "ends_with": "kończy się na",
-        "not_contains": "nie zawiera",
         "not_starts_with": "nie zaczyna się od",
         "not_ends_with": "nie kończy się na",
         "is_empty": "jest puste",
@@ -1578,6 +1682,42 @@
         "loadError": "Nie udało się wczytać pominiętych zdarzeń.",
         "empty": "Brak pominiętych zdarzeń w tym przedziale czasu."
       }
+    },
+    "waitFilterOperators": {
+      "equals": "równa się",
+      "notEquals": "nie równa się",
+      "in": "należy do",
+      "notIn": "nie należy do",
+      "exists": "istnieje",
+      "notExists": "nie istnieje",
+      "greaterThan": "większe niż",
+      "greaterThanOrEqual": "większe lub równe",
+      "lessThan": "mniejsze niż",
+      "lessThanOrEqual": "mniejsze lub równe",
+      "contains": "zawiera",
+      "startsWith": "zaczyna się od",
+      "endsWith": "kończy się na"
+    },
+    "schemaPolicy": {
+      "dateTriggerMismatch": "Schemat ładunku wyzwalacza daty musi być zgodny z wybranym źródłem.",
+      "eventCatalogLoadFailed": "Nie udało się załadować katalogu zdarzeń. Publikowanie i uruchamianie są wyłączone do czasu załadowania katalogu.",
+      "triggerEventMissing": "Zdarzenie wyzwalające „{{eventName}}” nie występuje w katalogu zdarzeń.",
+      "eventSchemaInvalid": "{{sourceLabel}} „{{eventName}}” {{schemaLabel}}. Przed opublikowaniem lub uruchomieniem popraw wpis w katalogu zdarzeń, aby zawierał prawidłowy schemat.",
+      "timeTriggerFixedContract": "Workflow wyzwalane czasowo korzystają ze stałego kontraktu ładunku zegara i nie mogą wywnioskować ani zastosować innego schematu jako zastępczego.",
+      "manualMustPin": "Workflow uruchamiane ręcznie wymagają przypięcia schematu ładunku przed opublikowaniem lub uruchomieniem.",
+      "registryLoadFailed": "Nie udało się załadować rejestru schematów. Publikowanie i uruchamianie są wyłączone do czasu załadowania rejestru.",
+      "noSchemaForEvent": "Brak schematu dla zdarzenia wyzwalającego „{{eventName}}”. Publikowanie i uruchamianie są wyłączone do czasu naprawienia tego błędu.",
+      "unknownSchemaRef": "Odniesienie do schematu ładunku workflow „{{ref}}” jest nieznane. Publikowanie i uruchamianie są wyłączone do czasu naprawienia tego błędu.",
+      "fixMappingErrors": "Popraw błędy mapowania workflow przed opublikowaniem lub uruchomieniem.",
+      "fixValidationErrors": "Popraw błędy walidacji workflow przed opublikowaniem lub uruchomieniem.",
+      "eventCatalogLoading": "Trwa ładowanie katalogu zdarzeń. Uruchamianie jest wyłączone do czasu załadowania katalogu.",
+      "registryLoading": "Trwa ładowanie rejestru schematów. Uruchamianie jest wyłączone do czasu załadowania rejestru.",
+      "eventCatalogLoadingPublish": "Trwa ładowanie katalogu zdarzeń. Publikowanie jest wyłączone do czasu załadowania katalogu.",
+      "registryLoadingPublish": "Trwa ładowanie rejestru schematów. Publikowanie jest wyłączone do czasu załadowania rejestru.",
+      "systemEvent": "Zdarzenie systemowe",
+      "tenantEvent": "Zdarzenie organizacji",
+      "missingSchemaRef": "nie ma odniesienia do schematu",
+      "unknownSchemaRefShort": "ma nieznane odniesienie do schematu"
     }
   },
   "actionInputFieldInfo": {
@@ -1608,7 +1748,9 @@
       "client": "Wybierz klienta",
       "contact": "Wybierz kontakt",
       "user": "Wybierz użytkownika",
-      "userOrTeam": "Wybierz użytkownika lub zespół"
+      "userOrTeam": "Wybierz użytkownika lub zespół",
+      "field": "Wybierz: {{field}}",
+      "users": "Wybierz użytkowników"
     },
     "errors": {
       "loadTicket": "Nie udało się wczytać zgłoszenia",
@@ -1635,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Proszę najpierw wybrać stałą tablicę, aby wczytać opcje podkategorii.",
         "category_id": "Proszę najpierw wybrać stałą kategorię, aby wczytać opcje podkategorii."
+      },
+      "project-phase": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz."
+        }
+      },
+      "project-task": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+        "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+        "target_phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+          "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+        "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+        "target_phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+          "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów."
+        }
       }
     },
     "ticketNoMatches": "Brak pasujących zgłoszeń. Spróbuj numeru zgłoszenia (na przykład 1122) lub słów z tytułu.",
@@ -1647,7 +1816,9 @@
       "noEndDate": "Brak daty zakończenia",
       "warrantyEndsOn": "Gwarancja kończy się {{date}}",
       "noWarrantyEnd": "Brak daty zakończenia gwarancji",
-      "anyBoardStatus": "{{name}} (dowolna tablica)"
+      "anyBoardStatus": "{{name}} (dowolna tablica)",
+      "user": "Użytkownik: {{name}}",
+      "team": "Zespół: {{name}}"
     },
     "clientScope": {
       "showingAll": "Wyświetlani są wszyscy klienci",
@@ -1711,7 +1882,6 @@
   },
   "taskInbox": {
     "title": "Skrzynka zadań",
-    "backToList": "← Wróć do listy zadań",
     "tabs": {
       "pending": "Oczekujący",
       "claimed": "Przypisane",
@@ -1806,8 +1976,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Moje zadania",
-    "viewAll": "Zobacz wszystko",
-    "backToTasks": "← Wróć do zadań"
+    "viewAll": "Zobacz wszystko"
   },
   "actionButton": {
     "processing": "Przetwarzanie...",
@@ -1822,7 +1991,13 @@
     "toggleLabel": "Zapisz wyjście",
     "placeholder": "np. ticketDefaults",
     "copyPathTitle": "Kopiuj pełną ścieżkę",
-    "accessibleAs": "Dostępne jako:"
+    "accessibleAs": "Dostępne jako:",
+    "validation": {
+      "reservedName": "„{{name}}” to zastrzeżona nazwa zmiennej",
+      "pointerField": "Ścieżki zapisu ze wskaźnikiem JSON muszą wskazywać pole ładunku",
+      "pathShape": "Ścieżka wyjścia musi być nazwą zmiennej lub ścieżką z zakresem, np. payload.result",
+      "segmentNames": "Segmenty ścieżki powinny zaczynać się od litery i zawierać tylko litery, cyfry i podkreślenia"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format odpowiedzi AI",
@@ -1875,7 +2050,17 @@
       "noCodeBlock": "Nie można wstawiać referencji wewnątrz bloków kodu. Proszę przenieść kursor do innego bloku i spróbować ponownie."
     },
     "placeholder": "Napisz tekst w formacie Markdown…",
-    "referenceHint": "Odwołania są wyświetlane jako wstawki w tekście i zapisywane jako węzły odwołań bezpieczne dla workflow."
+    "referenceHint": "Odwołania są wyświetlane jako wstawki w tekście i zapisywane jako węzły odwołań bezpieczne dla workflow.",
+    "blockTypes": {
+      "paragraph": "Akapit",
+      "heading1": "Nagłówek 1",
+      "heading2": "Nagłówek 2",
+      "heading3": "Nagłówek 3",
+      "bulletList": "Lista punktowana",
+      "numberedList": "Lista numerowana",
+      "quote": "Blok przytoczenia",
+      "codeBlock": "Blok kodu"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1899,7 +2084,15 @@
     "emptyActivePrompt": "Nowe kroki trafiają tutaj. Wybierz jeden z palety.",
     "stepCount": "(kroków: {{count}})",
     "stepCount_few": "({{count}} kroki)",
-    "stepCount_many": "({{count}} kroków)"
+    "stepCount_many": "({{count}} kroków)",
+    "summary": {
+      "iterateAs": "iteruj jako",
+      "catchAs": "przechwyć jako",
+      "filters": "filtry: {{total}}",
+      "timeout": "limit czasu: {{ms}} ms",
+      "waitFor": "przez {{duration}}",
+      "untilExpression": "do wyrażenia"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Edytor wyrażeń",
@@ -1961,12 +2154,44 @@
         }
       },
       "functionsHeading": "Funkcje",
-      "transformsPointer": "Do bardziej złożonej pracy z tekstem dodaj zamiast tego krok Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace i inne. Wyszukaj w palecie „text” lub „regex”."
+      "transformsPointer": "Do bardziej złożonej pracy z tekstem dodaj zamiast tego krok Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace i inne. Wyszukaj w palecie „text” lub „regex”.",
+      "functions": {
+        "nowIso": "Bieżący znacznik czasu jako ciąg ISO 8601.",
+        "coalesce": "Pierwszy argument, który nie jest null ani undefined, w przeciwnym razie null.",
+        "len": "Długość ciągu lub tablicy; 0 dla wszystkich innych wartości.",
+        "toString": "Dowolna wartość w postaci ciągu; pusty ciąg dla null/undefined.",
+        "append": "Dołącza wartości do listy. Listy niebędące tablicami są opakowywane w tablicę ([] dla null/undefined); elementy tablic są dodawane pojedynczo.",
+        "contains": "Prawda, gdy text zawiera part (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "containsCI": "Prawda, gdy text istnieje i zawiera part, bez uwzględniania wielkości liter.",
+        "notContainsCI": "Prawda, gdy text istnieje i nie zawiera part, bez uwzględniania wielkości liter.",
+        "startsWith": "Prawda, gdy text zaczyna się od prefix (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "endsWith": "Prawda, gdy text kończy się na suffix (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "notContains": "Prawda, chyba że text zawiera part (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie zawiera part.",
+        "notStartsWith": "Prawda, chyba że text zaczyna się od prefix (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie zaczyna się od prefix.",
+        "notEndsWith": "Prawda, chyba że text kończy się na suffix (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie kończy się na suffix.",
+        "lower": "Tekst małymi literami; pusty ciąg dla null/undefined. Używaj do porównań bez uwzględniania wielkości liter.",
+        "upper": "Tekst wielkimi literami; pusty ciąg dla null/undefined.",
+        "truncate": "Tekst skrócony do maksymalnie length znaków, zakończony „...” (lub własnym zakończeniem), jeśli został ucięty. Pusty ciąg dla null/undefined.",
+        "substring": "Część tekstu od start (0 to pierwszy znak; wartości ujemne liczone są od końca), do length znaków. Pusty ciąg dla null/undefined."
+      }
     },
     "preview": {
       "title": "Podgląd na danych przykładowych",
       "emptyResult": "(puste)",
       "cannotPreview": "Podgląd jeszcze niemożliwy: {{message}}"
+    },
+    "metaFields": {
+      "state": "Stan workflow",
+      "traceId": "Identyfikator śledzenia",
+      "tags": "Tagi workflow"
+    },
+    "errorFields": {
+      "message": "Co poszło nie tak",
+      "code": "Kod błędu akcji, która się nie powiodła, np. NOT_FOUND",
+      "category": "Rodzaj błędu, np. ActionError lub ValidationError",
+      "nodePath": "Który krok się nie powiódł",
+      "at": "Kiedy wystąpił błąd (ISO 8601)",
+      "details": "Dodatkowe szczegóły akcji, która się nie powiodła"
     }
   },
   "sourceDataTree": {
@@ -2020,7 +2245,7 @@
     "askAi": {
       "ariaLabel": "Poproś AI o pomoc dotyczącą transformacji",
       "title": "Zapytaj AI",
-      "shortcutHint": "Otwórz Quick Ask, aby uzyskać pomoc dotyczącą transformacji"
+      "shortcutHint": "Otwórz szybkie pytanie, aby uzyskać pomoc dotyczącą transformacji"
     },
     "applySuggestions": "Zastosuj sugestie ({{count}})",
     "applySuggestionTitle": "Zastosuj sugestię: {{sourcePath}}",
@@ -2047,7 +2272,32 @@
     },
     "primitiveList": {
       "placeholder": "Wprowadź jedną wartość na wiersz lub rozdzielone przecinkami",
-      "helperText": "Proszę użyć separatorów: nowa linia, przecinek lub średnik."
+      "helperText": "Proszę użyć separatorów: nowa linia, przecinek lub średnik.",
+      "errors": {
+        "number": "Element {{index}} nie jest prawidłową liczbą",
+        "integer": "Element {{index}} musi być liczbą całkowitą",
+        "minimum": "Element {{index}} musi być >= {{value}}",
+        "maximum": "Element {{index}} musi być <= {{value}}",
+        "boolean": "Element {{index}} musi mieć wartość true/false",
+        "email": "Element {{index}} nie jest prawidłowym adresem e-mail",
+        "minLength_one": "Element {{index}} musi mieć co najmniej {{count}} znak",
+        "minLength_few": "Element {{index}} musi mieć co najmniej {{count}} znaki",
+        "minLength_many": "Element {{index}} musi mieć co najmniej {{count}} znaków",
+        "minLength_other": "Element {{index}} musi mieć co najmniej {{count}} znaku",
+        "maxLength_one": "Element {{index}} może mieć maksymalnie {{count}} znak",
+        "maxLength_few": "Element {{index}} może mieć maksymalnie {{count}} znaki",
+        "maxLength_many": "Element {{index}} może mieć maksymalnie {{count}} znaków",
+        "maxLength_other": "Element {{index}} może mieć maksymalnie {{count}} znaku",
+        "pattern": "Element {{index}} nie spełnia wymaganego formatu",
+        "minItems_one": "Wymagana jest co najmniej {{count}} wartość",
+        "minItems_few": "Wymagane są co najmniej {{count}} wartości",
+        "minItems_many": "Wymagane jest co najmniej {{count}} wartości",
+        "minItems_other": "Wymagane jest co najmniej {{count}} wartości",
+        "maxItems_one": "Dozwolona jest maksymalnie {{count}} wartość",
+        "maxItems_few": "Dozwolone są maksymalnie {{count}} wartości",
+        "maxItems_many": "Dozwolone jest maksymalnie {{count}} wartości",
+        "maxItems_other": "Dozwolone jest maksymalnie {{count}} wartości"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Zwiń {{title}}",
@@ -2120,7 +2370,14 @@
     "partialMatchSuffix": "(podobna nazwa: sprawdź przed użyciem)",
     "kindMatchSuffix": "(ten sam rodzaj rekordu)",
     "kindMatchSuffixAn": "(także: {{kind}})",
-    "kindMatchSuffixA": "(także: {{kind}})"
+    "kindMatchSuffixA": "(także: {{kind}})",
+    "compatibility": {
+      "exact": "Dokładne dopasowanie",
+      "coercible": "Można przekonwertować",
+      "incompatible": "Niezgodne typy",
+      "unknown": "Nieznana zgodność",
+      "unknownType": "nieznany"
+    }
   },
   "schemaReference": {
     "selectAction": "Proszę wybrać akcję, aby zobaczyć jej schemat wejścia/wyjścia",
@@ -2142,7 +2399,10 @@
     "copyAllPaths": "Kopiuj wszystkie ścieżki",
     "copyAllPathsTitle": "Kopiuj wszystkie ścieżki pól",
     "copied": "Skopiowano!",
-    "pathsCopied": "Skopiowano {{count}} ścieżek",
+    "pathsCopied_one": "Skopiowano {{count}} ścieżkę",
+    "pathsCopied_few": "Skopiowano {{count}} ścieżki",
+    "pathsCopied_many": "Skopiowano {{count}} ścieżek",
+    "pathsCopied_other": "Skopiowano {{count}} ścieżki",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Wartości: {{list}}{{suffix}}",
@@ -2238,7 +2498,6 @@
     },
     "actions": {
       "replay": "Powtórz",
-      "cancel": "Anuluj",
       "refresh": "Odśwież"
     },
     "status": {
@@ -2363,9 +2622,9 @@
     },
     "stepLabels": {
       "action": "Akcja: {{actionId}}",
-      "ifCondition": "Warunek If",
+      "ifCondition": "Warunek if",
       "forEach": "Dla każdego",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Czekaj na zdarzenie",
       "waitForTime": "Czekaj na czas",
       "humanTask": "Zadanie dla człowieka",
@@ -2405,12 +2664,8 @@
     "lastRefreshed": "Ostatnio odświeżono {{time}}",
     "navigation": {
       "backToRuns": "← Powrót do uruchomień workflow",
-      "breadcrumbLabel": "Lokalizacja uruchomienia",
-      "workflows": "Workflow",
-      "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
-      "currentRun": "Uruchomienie {{id}}",
-      "backToWorkflow": "Wróć do workflow"
+      "currentRun": "Uruchomienie {{id}}"
     },
     "title": "Studio uruchamiania workflow",
     "communityEdition": {
@@ -2436,8 +2691,6 @@
       "resume": "Wznów",
       "delete": "Usuń",
       "cancel": "Anuluj",
-      "saving": "Zapisywanie…",
-      "saveChanges": "Zapisz zmiany",
       "create": "Utwórz harmonogram",
       "rowMenu": "Akcje harmonogramu dla {{name}}"
     },
@@ -3356,5 +3609,30 @@
     "includeCustomFieldsCount": "Pola niestandardowe ({{n}})",
     "includeChecklistCount": "Lista kontrolna ({{total}} pozycji: {{templates}} z szablonów / {{adHoc}} doraźnych)",
     "checklistTemplateNote": "Pozycje z szablonów są stosowane ponownie z bieżącego szablonu, więc zmiany wprowadzone w tym zgłoszeniu nie są przenoszone."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Wpisz payload., vars. lub meta., aby użyć autouzupełniania"
+  },
+  "recordKinds": {
+    "asset": "zasób",
+    "board": "tablica",
+    "client": "klient",
+    "clientLocation": "lokalizacja klienta",
+    "contact": "kontakt",
+    "contract": "umowa",
+    "emailSender": "nadawca wiadomości e-mail",
+    "opportunity": "szansa sprzedaży",
+    "project": "projekt",
+    "projectPhase": "faza projektu",
+    "projectTask": "zadanie projektowe",
+    "projectTaskStatus": "status zadania projektowego",
+    "role": "rola",
+    "ticket": "zgłoszenie",
+    "ticketCategory": "kategoria zgłoszenia",
+    "ticketPriority": "priorytet zgłoszenia",
+    "ticketStatus": "status zgłoszenia",
+    "ticketSubcategory": "podkategoria zgłoszenia",
+    "user": "użytkownik",
+    "userOrTeam": "użytkownik lub zespół"
   }
 }

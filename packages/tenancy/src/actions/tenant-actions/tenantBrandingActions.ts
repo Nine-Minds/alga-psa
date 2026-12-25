@@ -7,6 +7,14 @@ import { isEnterprise } from '@alga-psa/core/features';
 import { withAuth, withOptionalAuth, type AuthContext } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
+import { requireTenantSettingsUpdate } from './tenantSettingsAuthorization';
+import { sanitizePortalBranding } from '../../lib/sanitizePortalBranding';
+import {
+  fetchTenantCompanyContact,
+  parseSupportContactDisplay,
+  selectPublishedSupportLines,
+  type TenantSupportContactDisplay,
+} from '../../lib/tenantSupportContact';
 
 export type PortalHeroGradient = 'primary-shades' | 'primary-secondary';
 export type PortalSidebarStyle = 'default' | 'primary' | 'secondary' | 'custom';
@@ -52,6 +60,36 @@ export interface TenantBranding {
   portalFollowsTheme?: boolean;
   supportEmail?: string;
   supportPhone?: string;
+  /**
+   * Which "Need help?" lines the admin ticked in the settings form. Opt-in, so
+   * a tenant that never saved these shows no panel at all.
+   */
+  supportContactDisplay?: TenantSupportContactDisplay;
+  /**
+   * The support contact the client portal prints under "Need help?", already
+   * resolved: what the admin typed wins per field, anything left blank falls
+   * back to the tenant's default company location, and unticked lines are left
+   * out. Kept apart from the raw supportEmail/supportPhone above so the
+   * settings form still shows exactly what was typed. Never stored — resolved
+   * on read.
+   */
+  supportContact?: {
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  };
+  /**
+   * The tenant's own company location, whatever the ticks say: what a blank
+   * support field falls back to, and the address the panel would print. Set
+   * only for an internal user reading their own tenant, so the settings form's
+   * portal preview can show what a box publishes before it is saved. A client
+   * portal session never receives it, published or not.
+   */
+  supportContactFallback?: {
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  };
   computedStyles?: string; // Cached CSS styles
 }
 
@@ -59,22 +97,81 @@ const tenantSettingsQuery = (knex: Knex, tenant: string) =>
   tenantDb(knex, tenant).table('tenant_settings');
 
 /**
- * Which image each square mark is re-cut from is bookkeeping for the settings
- * screens, not branding — and it names a document, so it stays out of a payload
- * the portal and the sign-in page also read.
+ * Branding as the session's own tenant sees it: the stored allow-list plus the
+ * resolved support contact. A tenant that never saved branding still gets the
+ * contact, so the portal's "Need help?" block does not depend on a branding
+ * record.
+ *
+ * `includeAdminFields` is what keeps the opt-in honest. This action is granted
+ * to any session in the tenant, client portal contacts included, so the ticks,
+ * the unpublished company fallback and the raw support fields the admin typed
+ * are attached only for internal users — the portal gets the published lines
+ * and nothing else.
  */
-const withoutMarkProvenance = (branding: TenantBranding): TenantBranding => {
-  const rest = { ...branding } as TenantBranding & Record<string, unknown>;
-  delete rest.logoMarkSource;
-  delete rest.logoDarkMarkSource;
-  return rest;
-};
+async function projectBrandingWithSupportContact(
+  knex: Knex,
+  tenant: string,
+  settings: Record<string, any> | undefined,
+  { includeAdminFields }: { includeAdminFields: boolean },
+): Promise<TenantBranding | null> {
+  const branding = settings?.branding
+    ? scopeBrandingToEdition(
+        sanitizePortalBranding(
+          includeAdminFields
+            ? {
+                ...settings.branding,
+                supportEmail: settings.supportEmail ?? '',
+                supportPhone: settings.supportPhone ?? '',
+              }
+            : settings.branding,
+        ),
+        isEnterprise,
+      )
+    : null;
+
+  const display = parseSupportContactDisplay(settings?.supportContactDisplay);
+  const publishesAnyLine = display.phone || display.email || display.address;
+
+  // One lookup serves both the published lines and the settings form's preview
+  // of the lines nobody ticked yet. A portal session with nothing published
+  // needs neither, so it costs no query.
+  const companyContact = includeAdminFields || publishesAnyLine
+    ? await fetchTenantCompanyContact(knex, tenant)
+        .catch((error) => {
+          console.error('[tenantBranding] Failed to resolve support contact:', error);
+          return null;
+        })
+    : null;
+  const supportContact = selectPublishedSupportLines(settings ?? {}, companyContact);
+  const adminFallback = includeAdminFields ? companyContact : null;
+
+  // A tenant that never saved branding still has a settings form to serve: the
+  // ticks and the fallback are exactly what its portal preview needs before
+  // anything is published, so null here would leave the form unable to answer
+  // "what would ticking Address print?".
+  if (!branding && !supportContact && !adminFallback) {
+    return null;
+  }
+
+  return {
+    ...(branding ?? {}),
+    ...(includeAdminFields
+      ? {
+          // The admin's own choice, so the settings form can tick the right boxes.
+          supportContactDisplay: display,
+          ...(adminFallback ? { supportContactFallback: adminFallback } : {}),
+        }
+      : {}),
+    ...(supportContact ? { supportContact } : {}),
+  } as TenantBranding;
+}
 
 /**
  * Update tenant's branding settings
  */
 export const updateTenantBrandingAction = withAuth(async (user: IUserWithRoles, { tenant }: AuthContext, branding: TenantBranding) => {
-  // Check if user has admin permissions
+  await requireTenantSettingsUpdate(user, tenant);
+  // Preserve the existing internal-user restriction in addition to settings:update.
   if (user.user_type !== 'internal') {
     throw new Error('Only internal users can update tenant branding');
   }
@@ -117,10 +214,15 @@ export const updateTenantBrandingAction = withAuth(async (user: IUserWithRoles, 
   // Build updated settings with branding and computed styles.
   // supportEmail/supportPhone live at the top level of `settings` because
   // that's what appointmentHelpers.getTenantSettings reads (contactEmail/Phone fallbacks).
+  // The display choice sits beside them, since it governs those two values plus
+  // the company address they fall back to.
   const updatedSettings = {
     ...existingSettings,
     supportEmail: branding.supportEmail ?? existingSettings.supportEmail ?? '',
     supportPhone: branding.supportPhone ?? existingSettings.supportPhone ?? '',
+    supportContactDisplay: parseSupportContactDisplay(
+      branding.supportContactDisplay ?? existingSettings.supportContactDisplay,
+    ),
     branding: {
       logoUrl: branding.logoUrl,
       logoDarkUrl,
@@ -176,19 +278,19 @@ export const getTenantBrandingAction = withOptionalAuth(async (user: IUserWithRo
   const tenantSettings = await tenantSettingsQuery(knex, tenant)
     .first();
 
-  if (!tenantSettings?.settings?.branding) {
-    return null;
-  }
-
-  return scopeBrandingToEdition({
-    ...withoutMarkProvenance(tenantSettings.settings.branding),
-    supportEmail: tenantSettings.settings.supportEmail ?? '',
-    supportPhone: tenantSettings.settings.supportPhone ?? '',
-  }, isEnterprise);
+  return projectBrandingWithSupportContact(knex, tenant, tenantSettings?.settings, {
+    // Any session in the tenant may read branding, portal contacts included, so
+    // only an internal user is handed the ticks and the unpublished fallback.
+    includeAdminFields: user.user_type === 'internal',
+  });
 });
 
 /**
  * Get tenant's branding settings by tenant ID (for public access)
+ *
+ * Unauthenticated and answers for any tenant id, so it deliberately stays on
+ * the stored branding allow-list: no support contact, and nothing at all for a
+ * tenant that never saved branding.
  */
 export async function getTenantBrandingByIdAction(tenantId: string): Promise<TenantBranding | null> {
   const knex = await getConnection(tenantId);
@@ -200,9 +302,10 @@ export async function getTenantBrandingByIdAction(tenantId: string): Promise<Ten
     return null;
   }
 
-  return scopeBrandingToEdition({
-    ...withoutMarkProvenance(tenantSettings.settings.branding),
+  const branding = sanitizePortalBranding({
+    ...tenantSettings.settings.branding,
     supportEmail: tenantSettings.settings.supportEmail ?? '',
     supportPhone: tenantSettings.settings.supportPhone ?? '',
-  }, isEnterprise);
+  });
+  return scopeBrandingToEdition(branding, isEnterprise);
 }

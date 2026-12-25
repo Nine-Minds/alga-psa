@@ -23,6 +23,8 @@ interface DraftInvoiceAdjustmentsCardProps {
   invoice: InvoiceViewModel;
   /** Supplied when the invoice cannot accept manual adjustments. */
   blockedReason?: string | null;
+  /** Incremented by the parent after external draft updates (e.g. header profile save). */
+  refreshKey?: number;
   onUpdated?: () => void | Promise<void>;
 }
 
@@ -37,6 +39,7 @@ interface DraftInvoiceAdjustmentsCardProps {
 const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = ({
   invoice,
   blockedReason = null,
+  refreshKey,
   onUpdated,
 }) => {
   const { t } = useTranslation('msp/invoicing');
@@ -97,7 +100,9 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
       } catch (error) {
         if (!cancelled) {
           if (isAuthenticationFailure(error)) setAuthenticationExpired(true);
-          else setLoadError(error instanceof Error ? error.message : 'Failed to load adjustment data.');
+          else setLoadError(error instanceof Error ? error.message : t('draftInvoiceAdjustments.errors.load', {
+            defaultValue: 'Failed to load adjustment data.',
+          }));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -183,6 +188,7 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
         services={services}
         invoice={invoice}
         variant="draftAdjustments"
+        refreshKey={refreshKey}
         onGenerateSuccess={() => { /* refresh handled via onSaved */ }}
         onSaved={onUpdated}
       />

@@ -20,7 +20,11 @@ import HuduLayoutCreateTypeButton from './HuduLayoutCreateTypeButton';
 // Import the pure constants/types from the client-safe shared module, not
 // './assetLayoutMap' (which imports huduIntegrationRepository -> @alga-psa/db
 // and would pull the server chain into this client component's bundle).
-import { ALGA_ASSET_TYPES, HUDU_LAYOUT_EXCLUDED } from '../../../../lib/integrations/hudu/assetLayoutMapShared';
+import {
+  ALGA_ASSET_TYPES,
+  HUDU_LAYOUT_CONTACTS,
+  HUDU_LAYOUT_EXCLUDED,
+} from '../../../../lib/integrations/hudu/assetLayoutMapShared';
 import type {
   HuduAssetLayoutTypeMap,
   HuduLayoutAssignment,
@@ -61,6 +65,8 @@ const HuduAssetLayoutMapManager: React.FC = () => {
         return t('integrations.hudu.layoutMap.types.printer', { defaultValue: 'Printer' });
       case HUDU_LAYOUT_EXCLUDED:
         return t('integrations.hudu.layoutMap.excludeOption', { defaultValue: "Don't import" });
+      case HUDU_LAYOUT_CONTACTS:
+        return t('integrations.hudu.layoutMap.contactsOption', { defaultValue: 'Import as contacts' });
       default:
         return t('integrations.hudu.layoutMap.types.unknown', { defaultValue: 'Unknown' });
     }
@@ -78,6 +84,9 @@ const HuduAssetLayoutMapManager: React.FC = () => {
           value: assignment as string,
           label: assetTypeLabel(assignment),
         }))),
+    // Phase 3: a People layout is owned by the contact sync, not the asset
+    // import — so "Import as contacts" sits alongside "Don't import".
+    { value: HUDU_LAYOUT_CONTACTS as string, label: assetTypeLabel(HUDU_LAYOUT_CONTACTS) },
     { value: HUDU_LAYOUT_EXCLUDED as string, label: assetTypeLabel(HUDU_LAYOUT_EXCLUDED) },
   ];
 
@@ -170,7 +179,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <LayoutGrid className="h-5 w-5" />
-            {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset Layouts' })}
+            {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset layouts' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -187,7 +196,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <LayoutGrid className="h-5 w-5" />
-          {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset Layouts' })}
+          {t('integrations.hudu.layoutMap.title', { defaultValue: 'Asset layouts' })}
         </CardTitle>
         <CardDescription>
           {t('integrations.hudu.layoutMap.description', {
@@ -223,10 +232,10 @@ const HuduAssetLayoutMapManager: React.FC = () => {
                 <thead>
                   <tr className="border-b bg-muted/50">
                     <th className="px-4 py-3 text-left text-sm font-medium">
-                      {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu Layout' })}
+                      {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu layout' })}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-medium w-64">
-                      {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA Asset Type' })}
+                      {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA asset type' })}
                     </th>
                   </tr>
                 </thead>
@@ -281,7 +290,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
                 {isSaving ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    {t('integrations.hudu.layoutMap.buttons.saving', { defaultValue: 'Saving...' })}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   <>

@@ -16,7 +16,9 @@
     "description": "Choisissez le service pour lequel vous avez besoin d'assistance",
     "selectService": "Sélectionnez un service",
     "serviceLabel": "Service",
-    "ticketLabel": "Lier à un ticket existant (Optionnel)",
+    "preselectedServiceNotice": "Ce service est déjà sélectionné pour vous — passez au choix de la date.",
+    "serviceReadOnlyLabel": "Service sélectionné",
+    "ticketLabel": "Lier à un ticket existant (optionnel)",
     "selectTicket": "Sélectionnez un ticket",
     "noTicket": "Aucun ticket",
     "ticketHint": "Liez éventuellement ce rendez-vous à un ticket de support existant",
@@ -123,7 +125,8 @@
     "teamsMeeting": "Réunion Teams",
     "joinTeamsMeeting": "Rejoindre la réunion Teams",
     "downloadRecording": "Télécharger l'enregistrement",
-    "viewTranscript": "Voir la transcription"
+    "viewTranscript": "Voir la transcription",
+    "approvedBy": "Approuvé : {{date}} par {{name}}"
   },
   "cancel": {
     "title": "Annuler le rendez-vous",
@@ -156,7 +159,8 @@
     "nextMonth": "Mois suivant",
     "cellWithCount": "{{date}}, {{count}} rendez-vous",
     "moreAria": "Afficher {{count}} de plus le {{date}}",
-    "requestOnDate": "Demander un rendez-vous le {{date}}"
+    "requestOnDate": "Demander un rendez-vous le {{date}}",
+    "eventAtTime": "{{name}} à {{time}}"
   },
-  "backToAppointments": "Retour aux rendez-vous"
+  "notAvailable": "N/D"
 }

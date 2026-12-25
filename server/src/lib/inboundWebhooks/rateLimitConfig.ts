@@ -11,11 +11,21 @@ export const DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT_CONFIG: BucketConfig = {
   refillRate: DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT_PER_MIN / 60,
 };
 
+const INBOUND_WEBHOOK_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function inboundWebhookRateLimitConfigGetter(
   tenantId: string,
   inboundWebhookId?: string,
 ): Promise<BucketConfig> {
-  if (!inboundWebhookId) {
+  // Provider routes (the telephony receivers) pass a fixed bucket name rather
+  // than an `inbound_webhooks` row id: there is no per-webhook override to
+  // read, and asking a uuid column for one fails and drops the bucket to the
+  // limiter's own default instead of this one. That also raises the existing
+  // 3CX receiver's ceiling from the limiter's 60/min fallback to the 600/min
+  // meant for inbound webhooks, which is the intent for a PBX that pushes
+  // several events per call.
+  if (!inboundWebhookId || !INBOUND_WEBHOOK_ID_PATTERN.test(inboundWebhookId)) {
     return DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT_CONFIG;
   }
 

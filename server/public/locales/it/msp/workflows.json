@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Il tipo di interazione selezionato non è disponibile. Scegli un altro tipo.",
     "common": {
       "emptyValue": "—"
     },
@@ -423,6 +424,7 @@
       "typeMismatches": "Mancata corrispondenza di tipo",
       "typeMismatchLine": "{{field}}: evento {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "L’evento selezionato ({{selectedEventType}}) potrebbe non corrispondere al trigger di questo workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "nessuno",
       "matchOptional": "I riferimenti dello schema corrispondono; la mappatura del trigger verrà applicata (opzionale).",
       "matchIdentity": "I riferimenti dello schema corrispondono; verrà utilizzata la mappatura identità (nessuna mappatura richiesta).",
       "diffWillApply": "I riferimenti dello schema sono diversi ({{eventSchemaRef}} → {{payloadSchemaRef}}); la mappatura del trigger verrà applicata.",
@@ -475,6 +477,7 @@
       "launchFailedTitle": "Impossibile avviare l’esecuzione",
       "launchFailedDescription": "L’esecuzione è stata registrata e contrassegnata come non riuscita. Aprila per vedere l’errore.",
       "genericTitle": "L’esecuzione non è stata avviata",
+      "missingRunId": "Il server non ha restituito un ID esecuzione per l’esecuzione avviata.",
       "technicalDetails": "Dettagli tecnici"
     },
     "startProgress": "Connessione al motore dei workflow…",
@@ -535,7 +538,10 @@
         "renewal": "la data di decisione sul rinnovo del contratto",
         "contractEnd": "la data di fine del contratto",
         "warrantyEnd": "la data di fine garanzia dell’asset",
+        "licenseExpiration": "la data di scadenza della licenza (o la sua data di promemoria)",
         "maintenanceDue": "la data di scadenza della manutenzione dell’asset",
+        "checkinDue": "la data di restituzione prevista dell’asset",
+        "ticketDueDate": "la scadenza del ticket",
         "ticketStatusAge": "il giorno in cui il ticket raggiunge il numero di giorni nello stato"
       }
     }
@@ -552,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Nome evento",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nome evento…",
       "correlationKeyLabel": "Chiave di correlazione",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Chiave di correlazione…",
       "statusLabel": "Stato",
       "fromLabel": "Da",
       "toLabel": "A",
@@ -566,8 +572,7 @@
       "exportCsv": "Esporta CSV",
       "exportJson": "Esporta JSON",
       "close": "Chiudi",
-      "viewRunDetails": "Visualizza dettagli esecuzione",
-      "backToEvents": "Torna agli eventi"
+      "viewRunDetails": "Visualizza dettagli esecuzione"
     },
     "table": {
       "schemaConflict": "catalogo ≠ invio",
@@ -629,8 +634,7 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "loadMore": "Carica altri",
-      "backToList": "Torna ai messaggi non recapitabili"
+      "loadMore": "Carica altri"
     },
     "table": {
       "columns": {
@@ -715,14 +719,13 @@
         "title": "Azioni del workflow",
         "unavailable": "Non disponibile",
         "unlimitedPlan": "Piano illimitato",
-        "unlimitedRemaining": "Illimitate"
+        "unlimitedRemaining": "Illimitate",
+        "unlimited": "Illimitato"
       }
     },
     "toolbar": {
-      "backToList": "Torna ai workflow",
       "newWorkflow": "Nuovo workflow",
       "saveDraft": "Salva bozza",
-      "saving": "Salvataggio...",
       "publish": "Pubblica",
       "publishing": "Pubblicazione...",
       "run": "Esegui",
@@ -739,6 +742,7 @@
       "pauseTitle": "Attivo: i nuovi eventi avviano esecuzioni. Fai clic per metterlo in pausa.",
       "pausedBadge": "In pausa",
       "activeBadge": "Attivo",
+      "autoPausedTitle": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}). Fai clic per attivarlo.",
       "runPausedReason": "In pausa: riprendi il workflow per eseguirlo.",
       "pauseTitleDate": "Attivo: le esecuzioni partono nelle date osservate da questo workflow. Fai clic per metterlo in pausa.",
       "resumeTitleDate": "In pausa: le date osservate non avviano esecuzioni. Fai clic per attivarlo.",
@@ -796,7 +800,9 @@
       "dateSourceRenewal": "Data di decisione sul rinnovo del contratto",
       "dateSourceContractEnd": "Data di fine del contratto",
       "dateSourceWarranty": "Fine garanzia dell’asset",
+      "dateSourceLicenseExpiration": "Scadenza della licenza",
       "dateSourceMaintenanceDue": "Manutenzione dell’asset in scadenza",
+      "dateSourceCheckinDue": "Restituzione dell’asset in scadenza",
       "dateOffset": "Giorni",
       "dateDirection": "Tempistica",
       "before": "Prima",
@@ -819,6 +825,7 @@
       "tenantTimezoneOption": "Fuso orario del tenant (predefinito)",
       "searchTimezones": "Cerca fusi orari",
       "inputDataEventPending": "Scegli l’evento qui sopra; i tuoi passaggi leggeranno i dati inviati da quell’evento.",
+      "dateSourceTicketDueDate": "Scadenza del ticket",
       "dateSourceTicketStatusAge": "Ticket nello stato da N giorni",
       "statusAgeStatus": "Stato",
       "statusAgeStatusPlaceholder": "Seleziona uno stato",
@@ -831,7 +838,11 @@
       "statusAgeRepeat": "Ripeti finché nello stato",
       "statusAgeRepeatEvery": "Ripeti ogni (giorni)",
       "statusAgeNoActivity": "Solo se non c'è stata alcuna attività (commenti o modifiche da parte di persone) per quel periodo",
-      "statusAgeSummary": "Viene eseguito ogni giorno alle {{time}} ({{timezone}}) per ogni ticket che è rimasto nello stato scelto per il numero di giorni impostato"
+      "statusAgeSummary": "Viene eseguito ogni giorno alle {{time}} ({{timezone}}) per ogni ticket che è rimasto nello stato scelto per il numero di giorni impostato",
+      "saveSettings": "Salva impostazioni",
+      "eventCategoryOther": "Altro",
+      "eventCategoryUnknown": "Evento sconosciuto",
+      "unknownEventOption": "Evento sconosciuto ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Accesso in sola lettura: la modifica dei passaggi è disabilitata.",
@@ -877,7 +888,13 @@
       "durationSummary": "Attende {{duration}}.",
       "durationEmpty": "Inserisci per quanto attendere, in una qualsiasi di queste unità.",
       "notFoundInTry": "Questo passaggio si trova in un blocco Try. Se non viene trovato nulla, attualmente prosegue, quindi il ramo Catch non verrà eseguito. Fallo fallire per lasciare che Catch gestisca un record mancante.",
-      "notFoundFailAction": "Fallisci per lasciare gestire a Catch"
+      "notFoundFailAction": "Fallisci per lasciare gestire a Catch",
+      "operatorLabel": "Operatore",
+      "removeFilter": "Rimuovi",
+      "valuesCommaSeparated": "Valori (separati da virgole)",
+      "valueLabel": "Valore",
+      "absoluteTimestampHint": "Salvato come timestamp assoluto in base al fuso orario attuale del tuo browser.",
+      "saveAsConflict": "\"{{saveAs}}\" è in conflitto con un percorso di output di un passaggio esistente"
     },
     "mappingExpr": {
       "add": "Aggiungi",
@@ -889,7 +906,9 @@
     "schemaForm": {
       "sectionTitle": "Configurazione nodo",
       "stepSettings": "Impostazioni passaggio",
-      "missingRequired": "Campi obbligatori mancanti: {{fields}}"
+      "missingRequired": "Campi obbligatori mancanti: {{fields}}",
+      "advancedOptions": "Opzioni avanzate",
+      "invalidJson": "JSON non valido"
     },
     "fieldMetadata": {
       "actionId": {
@@ -1087,6 +1106,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {
@@ -1096,7 +1119,10 @@
         "valid": "Valido",
         "unknown": "Sconosciuto"
       },
-      "errors": "Errori di validazione"
+      "errors": "Errori di validazione",
+      "errorsHeading": "Errori di validazione",
+      "warningsHeading": "Avvisi di validazione",
+      "stepFallbackName": "Passaggio {{index}}"
     },
     "discardDialog": {
       "title": "Annullare le modifiche non salvate?",
@@ -1152,7 +1178,7 @@
           "description": "Itera sugli elementi"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Gestisci errori"
         },
         "control.callWorkflow": {
@@ -1173,7 +1199,7 @@
             "description": "Itera sugli elementi"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Gestisce gli errori"
           },
           "callWorkflow": {
@@ -1271,6 +1297,10 @@
           "label": "Ticket",
           "description": "Azioni ticket"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Seleziona i dispositivi che soddisfano una condizione, ad esempio patch in sospeso o un ultimo collegamento non recente."
+        },
         "contact": {
           "label": "Contatto",
           "description": "Azioni contatto"
@@ -1299,6 +1329,10 @@
           "label": "CRM",
           "description": "Azioni CRM"
         },
+        "activities": {
+          "label": "Attività",
+          "description": "Risolvi i gruppi di attività degli utenti e archivia al loro interno attività come i ticket."
+        },
         "transform": {
           "label": "Trasforma",
           "description": "Azioni di trasformazione"
@@ -1314,6 +1348,10 @@
         "maintenance": {
           "label": "Manutenzione",
           "description": "Trova manutenzioni, collega ticket, completa o salta occorrenze e sospendi o riprendi piani."
+        },
+        "tags": {
+          "label": "Tag",
+          "description": "Aggiungi o rimuovi tag su ticket, clienti, contatti e altri record con tag."
         }
       },
       "noMatches": {
@@ -1365,7 +1403,8 @@
       "publishFailed": "Impossibile pubblicare il workflow",
       "publishValidationErrors": "Pubblicazione non riuscita – correggere gli errori di validazione",
       "systemEventMissingSchema": "A questo evento di sistema manca uno schema valido e non può essere selezionato finché non viene corretto.",
-      "publishedVersion": "Versione {{version}} pubblicata. Le nuove esecuzioni usano questa versione."
+      "publishedVersion": "Versione {{version}} pubblicata. Le nuove esecuzioni usano questa versione.",
+      "copiedPath": "Copiato: {{path}}"
     },
     "propsPanel": {
       "resizeAria": "Ridimensiona pannello proprietà",
@@ -1378,6 +1417,7 @@
       "autoPauseFailureRate": "Pausa automatica sul tasso di errore",
       "failureRateThreshold": "Soglia del tasso di errore",
       "minRunsBeforeAutoPause": "Esecuzioni minime prima della pausa automatica",
+      "autoPausedNotice": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}).",
       "resizeHint": "Trascina per ridimensionare. Fai doppio clic per allargare o restringere."
     },
     "trigger": {
@@ -1391,7 +1431,30 @@
       "mappingTitle": "Mappatura trigger",
       "mappingNotRequired": "Mappatura: Non richiesta.",
       "mappingErrors": "Errori di mappatura",
-      "mappingWarnings": "Avvisi di mappatura"
+      "mappingWarnings": "Avvisi di mappatura",
+      "eventSchemaTitle": "Schema dell'evento trigger",
+      "effectiveSourceSchemaTitle": "Schema di origine effettivo del trigger",
+      "eventMissingSchemaRef": "Questo evento non ha un riferimento a uno schema valido. La pubblicazione e l'esecuzione sono disabilitate finché il problema non viene risolto.",
+      "eventNotInCatalogPrefix": "L'evento trigger",
+      "eventNotInCatalogSuffix": "non è presente nel catalogo degli eventi. La pubblicazione e l'esecuzione sono disabilitate finché il problema non viene risolto.",
+      "eventCatalogLoadFailed": "Impossibile caricare il catalogo degli eventi. La pubblicazione e l'esecuzione dei workflow attivati da eventi sono disabilitate finché il catalogo non viene caricato.",
+      "mappingCustomActive": "La mappatura personalizzata del trigger è attiva.",
+      "mappingRequired": "Per eseguire questo workflow è necessaria una mappatura del trigger.",
+      "mappingOptionalActive": "La mappatura facoltativa del trigger è attiva.",
+      "usingTriggerPayload": "Il payload del trigger viene usato come input del workflow.",
+      "triggerLabel": "Trigger:",
+      "noSourceSchemaPrefix": "Non è ancora disponibile uno schema di origine per questo evento. Aggiungi",
+      "noSourceSchemaSuffix": "nel catalogo degli eventi oppure imposta uno schema alternativo.",
+      "mappingRequiredMismatch": "La mappatura è necessaria perché lo schema del trigger e lo schema di input del workflow non corrispondono.",
+      "useEventSchema": "Usa schema dell'evento",
+      "configureMapping": "Configura mappatura",
+      "hideMapping": "Nascondi mappatura",
+      "showMapping": "Mostra mappatura",
+      "mapDataFromPrefix": "Mappa i dati da",
+      "mapDataFromSuffix": "all'input del workflow.",
+      "viewSchema": "Visualizza schema",
+      "viewEffective": "Visualizza schema effettivo",
+      "moreIssues": "+{{count}} altri"
     },
     "schemaSettings": {
       "lockVersion": "Blocca versione schema",
@@ -1406,12 +1469,42 @@
       "notLoaded": "Schema non ancora caricato.",
       "loadPreviewFailed": "Caricamento dell'anteprima dello schema non riuscito.",
       "selectVersionPlaceholder": "Seleziona versione schema…",
-      "payloadRefAdvanced": "Riferimento schema payload (avanzato)"
+      "payloadRefAdvanced": "Riferimento schema payload (avanzato)",
+      "triggerSchemaTitle": "Schema del trigger",
+      "clockTriggerPinned": "I trigger temporali restano sempre bloccati sul contratto fisso dell'orologio del workflow.",
+      "hide": "Nascondi",
+      "edit": "Modifica",
+      "clear": "Cancella",
+      "hideFields": "Nascondi campi",
+      "previewFields": "Anteprima campi",
+      "viewJsonSchema": "Visualizza schema JSON",
+      "viewPublished": "Visualizza schema pubblicato",
+      "noTopLevelProperties": "Nessuna proprietà di primo livello.",
+      "hideAdvanced": "Nascondi impostazioni avanzate dello schema",
+      "modeLabel": "Modalità:",
+      "modePinned": "Bloccato",
+      "modeInferred": "Dedotto",
+      "close": "Chiudi",
+      "loadingSchema": "Caricamento dello schema…",
+      "publishedContractSchema": "Schema del contratto pubblicato",
+      "publishedSnapshot": "Snapshot dello schema pubblicato.",
+      "publishedSnapshotMissing": "Snapshot dello schema pubblicato mancante; viene mostrato lo schema attualmente restituito dal registro degli schemi.",
+      "publishedLoadFailed": "Impossibile caricare lo schema pubblicato.",
+      "noPublishedSnapshot": "Nessuno snapshot dello schema pubblicato salvato per la versione {{version}}.",
+      "noPublishedSnapshotWithRef": "Nessuno snapshot dello schema pubblicato salvato per la versione {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "L'anteprima dello schema è disponibile dopo il caricamento.",
+      "unknownSchema": "{{schema}} (sconosciuto)",
+      "moreFields": "+{{count}} altri"
     },
     "expression": {
       "insertField": "Inserisci campo",
       "enterPlaceholder": "Inserisci espressione...",
-      "conditionPlaceholder": "ad es. payload.status = \"open\" and payload.count > 3"
+      "conditionPlaceholder": "ad es. payload.status = \"open\" and payload.count > 3",
+      "errorsHeading": "Errori dell'espressione",
+      "warningsHeading": "Avvisi",
+      "infoHeading": "Informazioni sull'espressione",
+      "invalid": "Espressione non valida",
+      "invalidWithReason": "Espressione non valida: {{reason}}"
     },
     "dataContext": {
       "availableDataAtStep": "Dati disponibili in questo passaggio",
@@ -1422,7 +1515,16 @@
       "outputSchemaUnavailable": "Schema di output non disponibile",
       "noFields": "Nessun campo",
       "copyAllPaths": "Copia tutti i percorsi",
-      "copyAllFieldPaths": "Copia tutti i percorsi dei campi"
+      "copyAllFieldPaths": "Copia tutti i percorsi dei campi",
+      "copyPath": "Copia {{path}}",
+      "copied": "Copiato!",
+      "noPreviousSteps": "Nessun passaggio precedente con \"Salva risultato come\" configurato",
+      "globals": "Variabili globali",
+      "transformedObject": "Output dell'oggetto trasformato",
+      "environmentVariables": "Variabili d'ambiente",
+      "workflowSecrets": "Segreti del workflow",
+      "caughtErrorStep": "Errore intercettato da questo try/catch",
+      "caughtErrorOption": "error (intercettato da questo try/catch)"
     },
     "logoAlt": "Logo dell'editor di workflow",
     "nodes": {
@@ -1503,9 +1605,11 @@
         "lt": "è minore di",
         "lte": "è al massimo",
         "contains": "contiene",
+        "not_contains": "non contiene",
+        "contains_ci": "contiene senza distinzione tra maiuscole e minuscole",
+        "not_contains_ci": "non contiene senza distinzione tra maiuscole e minuscole",
         "starts_with": "inizia con",
         "ends_with": "termina con",
-        "not_contains": "non contiene",
         "not_starts_with": "non inizia con",
         "not_ends_with": "non termina con",
         "is_empty": "è vuoto",
@@ -1578,6 +1682,42 @@
         "loadError": "Impossibile caricare gli eventi saltati.",
         "empty": "Nessun evento saltato in questo periodo."
       }
+    },
+    "waitFilterOperators": {
+      "equals": "uguale a",
+      "notEquals": "diverso da",
+      "in": "incluso in",
+      "notIn": "non incluso in",
+      "exists": "esiste",
+      "notExists": "non esiste",
+      "greaterThan": "maggiore di",
+      "greaterThanOrEqual": "maggiore o uguale a",
+      "lessThan": "minore di",
+      "lessThanOrEqual": "minore o uguale a",
+      "contains": "contiene",
+      "startsWith": "inizia con",
+      "endsWith": "termina con"
+    },
+    "schemaPolicy": {
+      "dateTriggerMismatch": "Lo schema del payload del trigger di data deve corrispondere all'origine selezionata.",
+      "eventCatalogLoadFailed": "Impossibile caricare il catalogo degli eventi. La pubblicazione e l'esecuzione sono disabilitate finché il catalogo non viene caricato.",
+      "triggerEventMissing": "L'evento trigger \"{{eventName}}\" non è presente nel catalogo degli eventi.",
+      "eventSchemaInvalid": "{{sourceLabel}} \"{{eventName}}\" {{schemaLabel}}. Correggi la voce nel catalogo degli eventi inserendo uno schema valido prima di pubblicare o eseguire il workflow.",
+      "timeTriggerFixedContract": "I workflow con trigger temporali usano il contratto fisso del payload dell'orologio e non possono dedurre né impostare uno schema diverso.",
+      "manualMustPin": "Per i workflow manuali occorre bloccare uno schema del payload prima della pubblicazione o dell'esecuzione.",
+      "registryLoadFailed": "Impossibile caricare il registro degli schemi. La pubblicazione e l'esecuzione sono disabilitate finché il registro non viene caricato.",
+      "noSchemaForEvent": "Nessuno schema disponibile per l'evento trigger \"{{eventName}}\". La pubblicazione e l'esecuzione sono disabilitate finché il problema non viene risolto.",
+      "unknownSchemaRef": "Il riferimento \"{{ref}}\" allo schema del payload del workflow è sconosciuto. La pubblicazione e l'esecuzione sono disabilitate finché il problema non viene risolto.",
+      "fixMappingErrors": "Correggi gli errori di mappatura del workflow prima di pubblicarlo o eseguirlo.",
+      "fixValidationErrors": "Correggi gli errori di validazione del workflow prima di pubblicarlo o eseguirlo.",
+      "eventCatalogLoading": "Il catalogo degli eventi è ancora in caricamento. L'esecuzione è disabilitata fino al termine del caricamento.",
+      "registryLoading": "Il registro degli schemi è ancora in caricamento. L'esecuzione è disabilitata fino al termine del caricamento.",
+      "eventCatalogLoadingPublish": "Il catalogo degli eventi è ancora in caricamento. La pubblicazione è disabilitata fino al termine del caricamento.",
+      "registryLoadingPublish": "Il registro degli schemi è ancora in caricamento. La pubblicazione è disabilitata fino al termine del caricamento.",
+      "systemEvent": "L'evento di sistema",
+      "tenantEvent": "L'evento del tenant",
+      "missingSchemaRef": "non ha un riferimento allo schema",
+      "unknownSchemaRefShort": "ha un riferimento schema sconosciuto"
     }
   },
   "actionInputFieldInfo": {
@@ -1608,7 +1748,9 @@
       "client": "Seleziona cliente",
       "contact": "Seleziona contatto",
       "user": "Seleziona utente",
-      "userOrTeam": "Seleziona utente o team"
+      "userOrTeam": "Seleziona utente o team",
+      "field": "Seleziona {{field}}",
+      "users": "Seleziona utenti"
     },
     "errors": {
       "loadTicket": "Impossibile caricare il ticket",
@@ -1635,6 +1777,33 @@
       "ticket-subcategory": {
         "board_id": "Scegli prima una bacheca fissa per caricare le opzioni di sottocategoria.",
         "category_id": "Scegli prima una categoria fissa per caricare le opzioni di sottocategoria."
+      },
+      "project-phase": {
+        "project_id": "Scegli prima un progetto fisso per caricare le opzioni di fase.",
+        "target_project_id": "Scegli prima un progetto fisso per caricare le opzioni di fase.",
+        "filters": {
+          "project_id": "Scegli prima un progetto fisso per caricare le opzioni di fase."
+        }
+      },
+      "project-task": {
+        "project_id": "Scegli prima un progetto fisso per caricare le opzioni di attività.",
+        "phase_id": "Scegli prima una fase fissa per caricare le opzioni di attività.",
+        "target_project_id": "Scegli prima un progetto fisso per caricare le opzioni di attività.",
+        "target_phase_id": "Scegli prima una fase fissa per caricare le opzioni di attività.",
+        "filters": {
+          "project_id": "Scegli prima un progetto fisso per caricare le opzioni di attività.",
+          "phase_id": "Scegli prima una fase fissa per caricare le opzioni di attività."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Scegli prima un progetto fisso per caricare le opzioni di stato.",
+        "phase_id": "Scegli prima una fase fissa per caricare le opzioni di stato.",
+        "target_project_id": "Scegli prima un progetto fisso per caricare le opzioni di stato.",
+        "target_phase_id": "Scegli prima una fase fissa per caricare le opzioni di stato.",
+        "filters": {
+          "project_id": "Scegli prima un progetto fisso per caricare le opzioni di stato.",
+          "phase_id": "Scegli prima una fase fissa per caricare le opzioni di stato."
+        }
       }
     },
     "ticketNoMatches": "Nessun ticket corrisponde. Prova il numero del ticket (ad esempio 1122) o parole del titolo.",
@@ -1647,7 +1816,9 @@
       "noEndDate": "Nessuna data di fine",
       "warrantyEndsOn": "Garanzia fino al {{date}}",
       "noWarrantyEnd": "Nessuna data di fine garanzia",
-      "anyBoardStatus": "{{name}} (qualsiasi bacheca)"
+      "anyBoardStatus": "{{name}} (qualsiasi bacheca)",
+      "user": "Utente: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Tutti i clienti visualizzati",
@@ -1711,7 +1882,6 @@
   },
   "taskInbox": {
     "title": "Casella attività",
-    "backToList": "← Torna all’elenco attività",
     "tabs": {
       "pending": "In attesa",
       "claimed": "Assegnato",
@@ -1806,8 +1976,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Le mie attività",
-    "viewAll": "Vedi tutto",
-    "backToTasks": "← Torna alle attività"
+    "viewAll": "Vedi tutto"
   },
   "actionButton": {
     "processing": "Elaborazione...",
@@ -1822,7 +1991,13 @@
     "toggleLabel": "Salva output",
     "placeholder": "es. ticketDefaults",
     "copyPathTitle": "Copia percorso completo",
-    "accessibleAs": "Accessibile come:"
+    "accessibleAs": "Accessibile come:",
+    "validation": {
+      "reservedName": "\"{{name}}\" è un nome di variabile riservato",
+      "pointerField": "I percorsi di salvataggio con puntatore JSON devono indicare un campo payload",
+      "pathShape": "Il percorso di output deve essere un nome di variabile o un percorso con ambito come payload.result",
+      "segmentNames": "I segmenti del percorso devono iniziare con una lettera e contenere solo lettere, numeri e trattini bassi"
+    }
   },
   "aiSchemaSection": {
     "heading": "Formato risposta AI",
@@ -1875,7 +2050,17 @@
       "noCodeBlock": "Non è possibile inserire riferimenti all’interno dei blocchi di codice. Sposti il cursore in un altro blocco e riprovi."
     },
     "placeholder": "Scrivi testo Markdown…",
-    "referenceHint": "I riferimenti vengono visualizzati come chip inline e salvati come nodi di riferimento compatibili con il workflow."
+    "referenceHint": "I riferimenti vengono visualizzati come chip inline e salvati come nodi di riferimento compatibili con il workflow.",
+    "blockTypes": {
+      "paragraph": "Paragrafo",
+      "heading1": "Titolo 1",
+      "heading2": "Titolo 2",
+      "heading3": "Titolo 3",
+      "bulletList": "Elenco puntato",
+      "numberedList": "Elenco numerato",
+      "quote": "Testo riportato",
+      "codeBlock": "Blocco di codice"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1899,7 +2084,15 @@
     "emptyActivePrompt": "I nuovi passaggi vanno qui. Scegline uno dalla palette.",
     "stepCount": "({{count}} passaggi)",
     "stepCount_few": "({{count}} passaggi)",
-    "stepCount_many": "({{count}} passaggi)"
+    "stepCount_many": "({{count}} passaggi)",
+    "summary": {
+      "iterateAs": "itera come",
+      "catchAs": "intercetta come",
+      "filters": "filtri: {{total}}",
+      "timeout": "timeout: {{ms}} ms",
+      "waitFor": "per {{duration}}",
+      "untilExpression": "fino all'espressione"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Editor di espressioni",
@@ -1961,12 +2154,44 @@
         }
       },
       "functionsHeading": "Funzioni",
-      "transformsPointer": "Per elaborazioni di testo più complesse, aggiungi invece un passaggio Trasforma: Tronca testo, Componi testo, Dividi testo, Estrai con regex, Sostituisci con regex e altro. Cerca “text” o “regex” nella palette."
+      "transformsPointer": "Per elaborazioni di testo più complesse, aggiungi invece un passaggio Trasforma: Tronca testo, Componi testo, Dividi testo, Estrai con regex, Sostituisci con regex e altro. Cerca “text” o “regex” nella palette.",
+      "functions": {
+        "nowIso": "Data e ora correnti come stringa ISO 8601.",
+        "coalesce": "Primo argomento diverso da null e undefined, altrimenti null.",
+        "len": "Lunghezza di una stringa o di un array; 0 per qualsiasi altro valore.",
+        "toString": "Forma di stringa di qualsiasi valore; stringa vuota per null/undefined.",
+        "append": "Aggiunge valori a un elenco. Gli elenchi che non sono array vengono racchiusi in un array ([] per null/undefined); gli elementi degli array vengono aggiunti uno a uno.",
+        "contains": "Vero quando text include part (distingue maiuscole e minuscole). Falso quando manca uno dei due.",
+        "containsCI": "Vero quando text è presente e include part, senza distinguere maiuscole e minuscole.",
+        "notContainsCI": "Vero quando text è presente e non include part, senza distinguere maiuscole e minuscole.",
+        "startsWith": "Vero quando text inizia con prefix (distingue maiuscole e minuscole). Falso quando manca uno dei due.",
+        "endsWith": "Vero quando text termina con suffix (distingue maiuscole e minuscole). Falso quando manca uno dei due.",
+        "notContains": "Vero a meno che text includa part (distingue maiuscole e minuscole). Vero quando text manca o non è una stringa. Con un elenco, vero quando nessun elemento include part.",
+        "notStartsWith": "Vero a meno che text inizi con prefix (distingue maiuscole e minuscole). Vero quando text manca o non è una stringa. Con un elenco, vero quando nessun elemento inizia con prefix.",
+        "notEndsWith": "Vero a meno che text termini con suffix (distingue maiuscole e minuscole). Vero quando text manca o non è una stringa. Con un elenco, vero quando nessun elemento termina con suffix.",
+        "lower": "Testo in minuscolo; stringa vuota per null/undefined. Usalo per confronti che non distinguono maiuscole e minuscole.",
+        "upper": "Testo in maiuscolo; stringa vuota per null/undefined.",
+        "truncate": "Testo abbreviato a un massimo di length caratteri, che termina con «...» (o con un finale a scelta) se è stato tagliato. Stringa vuota per null/undefined.",
+        "substring": "Parte del testo a partire da start (0 è il primo carattere; i valori negativi contano dalla fine), fino a length caratteri. Stringa vuota per null/undefined."
+      }
     },
     "preview": {
       "title": "Anteprima con dati di esempio",
       "emptyResult": "(vuoto)",
       "cannotPreview": "Anteprima non ancora disponibile: {{message}}"
+    },
+    "metaFields": {
+      "state": "Stato del workflow",
+      "traceId": "ID traccia",
+      "tags": "Tag del workflow"
+    },
+    "errorFields": {
+      "message": "Che cosa è andato storto",
+      "code": "Codice di errore dell'azione non riuscita, ad es. NOT_FOUND",
+      "category": "Tipo di errore, ad es. ActionError o ValidationError",
+      "nodePath": "Quale passaggio non è riuscito",
+      "at": "Quando si è verificato l'errore (ISO 8601)",
+      "details": "Dettagli aggiuntivi dell'azione non riuscita"
     }
   },
   "sourceDataTree": {
@@ -2020,7 +2245,7 @@
     "askAi": {
       "ariaLabel": "Chiedi aiuto all’IA per le trasformazioni",
       "title": "Chiedi all’IA",
-      "shortcutHint": "Apri Quick Ask per la guida sulle trasformazioni"
+      "shortcutHint": "Apri \"Domanda rapida\" per la guida sulle trasformazioni"
     },
     "applySuggestions": "Applica suggerimenti ({{count}})",
     "applySuggestionTitle": "Applica suggerimento: {{sourcePath}}",
@@ -2047,7 +2272,24 @@
     },
     "primitiveList": {
       "placeholder": "Inserisci un valore per riga o separati da virgola",
-      "helperText": "Usa come separatore un ritorno a capo, una virgola o un punto e virgola."
+      "helperText": "Usa come separatore un ritorno a capo, una virgola o un punto e virgola.",
+      "errors": {
+        "number": "L'elemento {{index}} non è un numero valido",
+        "integer": "L'elemento {{index}} deve essere un numero intero",
+        "minimum": "L'elemento {{index}} deve essere >= {{value}}",
+        "maximum": "L'elemento {{index}} deve essere <= {{value}}",
+        "boolean": "L'elemento {{index}} deve essere true/false",
+        "email": "L'elemento {{index}} non è un indirizzo email valido",
+        "minLength_one": "L'elemento {{index}} deve contenere almeno {{count}} carattere",
+        "minLength_other": "L'elemento {{index}} deve contenere almeno {{count}} caratteri",
+        "maxLength_one": "L'elemento {{index}} deve contenere al massimo {{count}} carattere",
+        "maxLength_other": "L'elemento {{index}} deve contenere al massimo {{count}} caratteri",
+        "pattern": "L'elemento {{index}} non rispetta il formato richiesto",
+        "minItems_one": "È richiesto almeno {{count}} valore",
+        "minItems_other": "Sono richiesti almeno {{count}} valori",
+        "maxItems_one": "È consentito al massimo {{count}} valore",
+        "maxItems_other": "Sono consentiti al massimo {{count}} valori"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Comprimi {{title}}",
@@ -2120,7 +2362,14 @@
     "partialMatchSuffix": "(nome simile: verifica prima di usare)",
     "kindMatchSuffix": "(stesso tipo di record)",
     "kindMatchSuffixAn": "(anche di tipo {{kind}})",
-    "kindMatchSuffixA": "(anche di tipo {{kind}})"
+    "kindMatchSuffixA": "(anche di tipo {{kind}})",
+    "compatibility": {
+      "exact": "Corrispondenza esatta",
+      "coercible": "Può essere convertito",
+      "incompatible": "Tipi incompatibili",
+      "unknown": "Compatibilità sconosciuta",
+      "unknownType": "sconosciuto"
+    }
   },
   "schemaReference": {
     "selectAction": "Seleziona un’azione per vederne lo schema di input/output",
@@ -2142,7 +2391,8 @@
     "copyAllPaths": "Copia tutti i percorsi",
     "copyAllPathsTitle": "Copia tutti i percorsi dei campi",
     "copied": "Copiato!",
-    "pathsCopied": "{{count}} percorsi copiati",
+    "pathsCopied_one": "{{count}} percorso copiato",
+    "pathsCopied_other": "{{count}} percorsi copiati",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Valori: {{list}}{{suffix}}",
@@ -2238,7 +2488,6 @@
     },
     "actions": {
       "replay": "Ripeti",
-      "cancel": "Annulla",
       "refresh": "Aggiorna"
     },
     "status": {
@@ -2365,7 +2614,7 @@
       "action": "Azione: {{actionId}}",
       "ifCondition": "Condizione if",
       "forEach": "Per ciascuno",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Attendi evento",
       "waitForTime": "Attendi tempo",
       "humanTask": "Attività umana",
@@ -2405,12 +2654,8 @@
     "lastRefreshed": "Ultimo aggiornamento {{time}}",
     "navigation": {
       "backToRuns": "← Torna alle esecuzioni del workflow",
-      "breadcrumbLabel": "Posizione dell’esecuzione",
-      "workflows": "Workflow",
-      "runs": "Esecuzioni",
       "currentRunOf": "Esecuzione di {{workflow}}",
-      "currentRun": "Esecuzione {{id}}",
-      "backToWorkflow": "Torna al workflow"
+      "currentRun": "Esecuzione {{id}}"
     },
     "title": "Studio di esecuzione del workflow",
     "communityEdition": {
@@ -2436,8 +2681,6 @@
       "resume": "Riprendi",
       "delete": "Elimina",
       "cancel": "Annulla",
-      "saving": "Salvataggio…",
-      "saveChanges": "Salva modifiche",
       "create": "Crea pianificazione",
       "rowMenu": "Azioni di pianificazione per {{name}}"
     },
@@ -2469,7 +2712,7 @@
         "schedule": "Pianificazione",
         "workflow": "Workflow",
         "triggerType": "Tipo di trigger",
-        "nextFire": "Prossima esecuzione / Esegui alle",
+        "nextFire": "Prossima esecuzione / esegui alle",
         "lastFire": "Ultima esecuzione",
         "status": "Stato",
         "lastError": "Ultimo errore",
@@ -3242,7 +3485,7 @@
       "error": "Errore intercettato",
       "workflow": "Esecuzione del workflow"
     },
-    "chooseSpecific": "Scegli un {{entity}} specifico…",
+    "chooseSpecific": "Scegli un elemento specifico: {{entity}}…",
     "typeText": "Digita testo (inserisci i campi man mano)…",
     "enterValue": "Inserisci un valore fisso…",
     "tierSameName": "Stesso nome",
@@ -3252,7 +3495,7 @@
     "placeholder": "Scegli un campo dai passaggi precedenti o dal trigger",
     "noMatches": "Nessun campo adatto. Scegli un valore fisso o scrivi un’espressione.",
     "groupSuggested": "Suggeriti",
-    "currentSpecific": "Un {{entity}} specifico",
+    "currentSpecific": "Un elemento specifico: {{entity}}",
     "currentText": "Testo",
     "currentFixed": "Valore fisso",
     "currentExpression": "Espressione",
@@ -3356,5 +3599,30 @@
     "includeCustomFieldsCount": "Campi personalizzati ({{n}})",
     "includeChecklistCount": "Lista di controllo ({{total}} elementi: {{templates}} da modelli / {{adHoc}} ad hoc)",
     "checklistTemplateNote": "Gli elementi dei modelli vengono riapplicati dal modello attuale, quindi le modifiche fatte su questo ticket non vengono riportate."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Digita payload., vars. o meta. per il completamento automatico"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "bacheca",
+    "client": "cliente",
+    "clientLocation": "sede cliente",
+    "contact": "contatto",
+    "contract": "contratto",
+    "emailSender": "mittente email",
+    "opportunity": "opportunità",
+    "project": "progetto",
+    "projectPhase": "fase del progetto",
+    "projectTask": "attività di progetto",
+    "projectTaskStatus": "stato dell’attività di progetto",
+    "role": "ruolo",
+    "ticket": "ticket",
+    "ticketCategory": "categoria del ticket",
+    "ticketPriority": "priorità del ticket",
+    "ticketStatus": "stato del ticket",
+    "ticketSubcategory": "sottocategoria del ticket",
+    "user": "utente",
+    "userOrTeam": "utente o team"
   }
 }

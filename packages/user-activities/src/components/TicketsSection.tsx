@@ -18,12 +18,14 @@ interface TicketsSectionProps {
   targetUserId?: string;
   /** Viewing another user: no action menus. */
   readOnly?: boolean;
+  /** False while the saved filters are still resolving: hold the first query. */
+  filtersReady?: boolean;
 }
 
-export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '', readOnly = false }: TicketsSectionProps) {
+export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '', readOnly = false, filtersReady = true }: TicketsSectionProps) {
   const { t } = useTranslation('msp/user-activities');
   const { openActivityDrawer } = useActivityDrawer();
-  const feed = useActivitySectionFeed<TicketActivity>(ActivityType.TICKET, filters, targetUserId, limit);
+  const feed = useActivitySectionFeed<TicketActivity>(ActivityType.TICKET, filters, targetUserId, limit, undefined, { enabled: filtersReady });
   const { activities, loading } = feed;
   const error = feed.error
     ? t('sections.tickets.errors.loadFailed', { defaultValue: 'Failed to load ticket activities. Please try again later.' })
@@ -40,7 +42,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
             size="sm"
             onClick={feed.refresh}
             disabled={loading}
-            aria-label={t('sections.tickets.ariaLabels.refresh', { defaultValue: 'Refresh Tickets' })}
+            aria-label={t('sections.tickets.ariaLabels.refresh', { defaultValue: 'Refresh tickets' })}
           >
             {t('sections.tickets.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
@@ -50,7 +52,7 @@ export function TicketsSection({ limit = 5, onViewAll, filters, targetUserId = '
             size="sm"
             onClick={onViewAll}
           >
-            {t('sections.tickets.actions.viewAll', { defaultValue: 'View All' })}
+            {t('sections.tickets.actions.viewAll', { defaultValue: 'View all' })}
           </Button>
         </div>
       </CardHeader>

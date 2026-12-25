@@ -56,7 +56,10 @@
     "hint": "Bewegen Sie den Mauszeiger über eine Taste für eine Vorschau, klicken Sie zum Neubelegen. Schalten Sie oben die Modifikator-Ebenen um, um Kürzel mit Präfix zu sehen.",
     "modified": "Geändert",
     "notSet": "Nicht festgelegt",
-    "modHint": "mod entspricht auf diesem Gerät {{modKey}}"
+    "modHint": "mod entspricht auf diesem Gerät {{modKey}}",
+    "layers": {
+      "plain": "Ohne Modifikator"
+    }
   },
   "help": {
     "title": "Tastenkürzel",
@@ -127,7 +130,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "KI schnell fragen",
+        "label": "Schnelle Frage an die KI",
         "description": "Eine schnelle Anfrage an den KI-Assistenten starten."
       }
     },
@@ -396,6 +399,12 @@
         "label": "Linkhinweise in neuem Tab anzeigen",
         "description": "Tastaturhinweise anzeigen und Links nach Möglichkeit in einem neuen Tab öffnen."
       }
+    },
+    "designer": {
+      "toggleFocusMode": {
+        "label": "Fokusmodus umschalten",
+        "description": "Den Layout-Editor auf das ganze Fenster erweitern oder zum normalen Layout zurückkehren."
+      }
     }
   },
   "platform": {
@@ -426,5 +435,10 @@
       "recordPrompt": "Makro aufzeichnen: Register drücken",
       "playPrompt": "Makro abspielen: Register drücken"
     }
+  },
+  "profiles": {
+    "default": "Standard",
+    "vim": "Vim-Stil",
+    "emacs": "Emacs-Stil"
   }
 }

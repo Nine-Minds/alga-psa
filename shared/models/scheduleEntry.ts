@@ -23,7 +23,102 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences } from '../utils/recurrenceUtils';
+import { resolveScheduleWeekStarts } from '../utils/scheduleWeekStart';
+import {
+  addScheduleOccurrenceException, generateOccurrences, hasRemainingScheduleOccurrence,
+  partitionScheduleExceptions, remainingScheduleOccurrenceCount, rescheduleScheduleExceptions, rescheduleScheduleSeries,
+  type ScheduleRecurrenceEntry,
+} from '../utils/recurrenceUtils';
+import { MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange, type RecurrenceWorkBudget } from '../utils/recurrenceUtils';
+
+export class ScheduleOccurrenceChangedError extends Error {
+  constructor() {
+    super('The selected occurrence is no longer on the schedule. Refresh the schedule and try again.');
+    this.name = 'ScheduleOccurrenceChangedError';
+  }
+}
+
+function assertScheduleOccurrence(entry: IScheduleEntry, pattern: IRecurrencePattern, start?: Date): void {
+  if (!start || pattern.weekStartsOn == null) return;
+  const cadence = { ...pattern, exceptions: undefined, occurrenceExceptions: undefined };
+  if (!generateOccurrences({ ...entry, recurrence_pattern: cadence }, start, start, { includeMaster: true }).length) {
+    throw new ScheduleOccurrenceChangedError();
+  }
+}
+
+interface ScheduleDeliveryRange {
+  /** Inclusive UTC epoch milliseconds. Null covers times before the first boundary. */
+  startsAt: number | null;
+  entryId: string;
+}
+
+export interface ScheduleOccurrenceIdentity {
+  entry_id: string;
+  recurrence_series_id?: string | null;
+  recurrence_occurrence_start?: Date | string | null;
+  recurrence_delivery_ranges?: ScheduleDeliveryRange[] | null;
+}
+
+/**
+ * Resolve the delivery identity for a recurring slot or an unchanged Single extract.
+ * Split ranges distinguish segments at the same start. The ledger also keys on
+ * the start itself, so moving an existing segment keeps its ranges.
+ */
+export function getScheduleOccurrenceDeliveryEntryId(entry: ScheduleOccurrenceIdentity, start: Date): string {
+  const timestamp = start.getTime();
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  for (let index = ranges.length - 1; index >= 0; index--) {
+    const { startsAt, entryId } = ranges[index];
+    if (startsAt === null || startsAt <= timestamp) return entryId;
+  }
+  const originalSlot = entry.recurrence_occurrence_start;
+  if (originalSlot != null && new Date(originalSlot).getTime() !== timestamp) return entry.entry_id;
+  return entry.recurrence_series_id ?? entry.entry_id;
+}
+
+/** Materialize the fallback identity and any extracted slot before replacing a master. */
+function materializeScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity): ScheduleDeliveryRange[] {
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  const firstBoundary = ranges[0]?.startsAt;
+  if (firstBoundary === null) return ranges;
+
+  const originalSlot = entry.recurrence_occurrence_start;
+  const inheritedId = entry.recurrence_series_id;
+  const defaultId = originalSlot == null ? inheritedId ?? entry.entry_id : entry.entry_id;
+  const prefix: ScheduleDeliveryRange[] = [{ startsAt: null, entryId: defaultId }];
+
+  if (originalSlot != null && inheritedId) {
+    const startsAt = new Date(originalSlot).getTime();
+    if (startsAt < (firstBoundary ?? Infinity)) {
+      // Occurrence starts use integer milliseconds, so the inherited key covers one start.
+      prefix.push({ startsAt, entryId: inheritedId });
+      if (startsAt + 1 !== firstBoundary) {
+        prefix.push({ startsAt: startsAt + 1, entryId: defaultId });
+      }
+    }
+  }
+  return [...prefix, ...ranges];
+}
+
+function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: Date, newStart: Date) {
+  const startsAt = start.getTime();
+  const ranges = materializeScheduleDeliveryRanges(entry);
+  // A moved segment gets its own identity. The original keeps its entire map,
+  // including keys it will need if its recurrence later extends past the split.
+  if (newStart.getTime() !== startsAt) return { before: ranges, after: null };
+
+  // For an unchanged split, the continuation takes over keys from the split onward.
+  return {
+    before: [
+      ...ranges.filter((range) => range.startsAt === null || range.startsAt < startsAt),
+      { startsAt, entryId: uuidv4() },
+    ],
+    after: [
+      { startsAt, entryId: getScheduleOccurrenceDeliveryEntryId(entry, start) },
+      ...ranges.filter((range) => range.startsAt !== null && range.startsAt > startsAt),
+    ],
+  };
+}
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -60,6 +155,22 @@ export interface ScheduleEntryVisibilityFilter {
   includeUnassignedAppointmentRequests: boolean;
   excludeCalendarIds?: string[];
 }
+
+export interface ScheduleCalendarCandidateOptions {
+  start: Date;
+  end: Date;
+  afterEntryId?: string;
+  resumeEntryId?: string;
+  technicianIds?: string[];
+  calendarIds?: string[];
+  includeUnassignedAppointmentRequests: boolean;
+  visibility?: ScheduleEntryVisibilityFilter;
+  limit: number;
+}
+
+const MAX_CALENDAR_ASSIGNEES_PER_ENTRY = 100;
+const MAX_SCHEDULE_CANDIDATES = 500;
+const MAX_SCHEDULE_RESULTS = 2000;
 
 function applyVisibilityFilter(
   knexOrTrx: Knex | Knex.Transaction,
@@ -108,13 +219,76 @@ function applyVisibilityFilter(
  * All methods require an explicit tenant parameter for multi-tenant safety.
  */
 const ScheduleEntry = {
+  /** Select a bounded, deterministic calendar candidate page before recurrence work. */
+  getCalendarCandidates: async (
+    knexOrTrx: Knex | Knex.Transaction,
+    tenant: string,
+    options: ScheduleCalendarCandidateOptions
+  ): Promise<{ entries: IScheduleEntry[]; hasMore: boolean }> => {
+    if (!tenant || !Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 500) {
+      throw new Error('Invalid calendar candidate page.');
+    }
+    const query = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
+    applyVisibilityFilter(knexOrTrx, query, tenant, options.visibility);
+    query.whereNull('original_entry_id').where('scheduled_start', '<', options.end)
+      .andWhere(function () {
+        this.where(function () {
+          this.where('is_recurring', true).whereNotNull('recurrence_pattern')
+            .andWhere(function () {
+              // endDate bounds the final occurrence's start. Keep a master
+              // eligible when that occurrence's stored duration overlaps the
+              // requested window (the projection uses strict end > start).
+              this.whereRaw("((((recurrence_pattern->>'endDate')::date + ((scheduled_start AT TIME ZONE 'UTC')::time)) + (scheduled_end - scheduled_start)) AT TIME ZONE 'UTC') > ?", [options.start])
+                .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
+            });
+        }).orWhere(function () {
+          this.where(function () { this.where('is_recurring', false).orWhereNull('is_recurring'); })
+            .where('scheduled_end', '>', options.start);
+        });
+      });
+    if (options.resumeEntryId) query.where('entry_id', '>=', options.resumeEntryId);
+    else if (options.afterEntryId) query.where('entry_id', '>', options.afterEntryId);
+    if (options.calendarIds?.length || options.technicianIds?.length) {
+      const db = tenantDb(knexOrTrx, tenant);
+      query.where(function () {
+        if (options.technicianIds?.length) {
+          this.whereExists(db.subquery('schedule_entry_assignees as calendar_assignee')
+            .select(knexOrTrx.raw('1')).whereRaw('calendar_assignee.entry_id = schedule_entries.entry_id')
+            .whereIn('calendar_assignee.user_id', options.technicianIds));
+          if (options.includeUnassignedAppointmentRequests) this.orWhere(function () {
+            this.where('work_item_type', 'appointment_request').whereNotExists(
+              db.subquery('schedule_entry_assignees as any_calendar_assignee').select(knexOrTrx.raw('1'))
+                .whereRaw('any_calendar_assignee.entry_id = schedule_entries.entry_id')
+            );
+          });
+        }
+        if (options.calendarIds?.length) this.orWhereIn('calendar_id', options.calendarIds);
+      });
+    }
+    const rows = await query.orderBy('entry_id', 'asc').limit(options.limit + 1).select('*') as unknown as IScheduleEntry[];
+    const hasMore = rows.length > options.limit;
+    const entries = rows.slice(0, options.limit);
+    const assigneeRows = entries.length ? await tenantScopedTable(knexOrTrx, 'schedule_entry_assignees', tenant)
+      .whereIn('entry_id', entries.map(entry => entry.entry_id)).orderBy('entry_id').orderBy('user_id')
+      .limit(options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY + 1).select('entry_id', 'user_id') as Array<{ entry_id: string; user_id: string }> : [];
+    if (assigneeRows.length > options.limit * MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new ScheduleReadLimitError('Schedule assignees exceeded the calendar work limit.');
+    const assignments: Record<string, string[]> = {};
+    for (const row of assigneeRows) {
+      const list = assignments[row.entry_id] ?? (assignments[row.entry_id] = []);
+      if (list.length >= MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
+      list.push(row.user_id);
+    }
+    const resolvedEntries = await resolveScheduleWeekStarts(knexOrTrx, tenant, entries, { onUnresolved: 'keep' });
+    return { entries: resolvedEntries.map(entry => ({ ...entry, assigned_user_ids: assignments[entry.entry_id] ?? [] })), hasMore };
+  },
   /**
    * Helper method to fetch assigned user IDs for schedule entries.
    */
   getAssignedUserIds: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    entryIds: (string | undefined)[]
+    entryIds: (string | undefined)[],
+    maxAssignees = Number.MAX_SAFE_INTEGER
   ): Promise<Record<string, string[]>> => {
     if (!tenant) {
       throw new Error('Tenant context is required for getting schedule entry assignees');
@@ -142,11 +316,12 @@ const ScheduleEntry = {
     const assignmentsQuery = db.table('schedule_entry_assignees')
       .whereIn('entry_id', validEntryIds);
     db.tenantJoin(assignmentsQuery, 'users', 'schedule_entry_assignees.user_id', 'users.user_id');
-    const assignments = await assignmentsQuery
-      .select({
+    if (maxAssignees !== Number.MAX_SAFE_INTEGER) assignmentsQuery.limit(maxAssignees + 1);
+    const assignments = await assignmentsQuery.select({
         entry_id: 'schedule_entry_assignees.entry_id',
         user_id: 'schedule_entry_assignees.user_id',
       });
+    if (assignments.length > maxAssignees) throw new ScheduleReadLimitError('Schedule assignees exceeded the calendar work limit.');
 
     // Group by entry_id
     return assignments.reduce(
@@ -155,6 +330,9 @@ const ScheduleEntry = {
           acc[curr.entry_id] = [];
         }
         acc[curr.entry_id].push(curr.user_id);
+        if (maxAssignees !== Number.MAX_SAFE_INTEGER && acc[curr.entry_id].length > MAX_CALENDAR_ASSIGNEES_PER_ENTRY) {
+          throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
+        }
         return acc;
       },
       {}
@@ -207,7 +385,8 @@ const ScheduleEntry = {
     await assertHumanWorkAssignee(
       knexOrTrx,
       tenant,
-      userIds.filter((id) => !existingAssigneeIds.has(id))
+      userIds.filter((id) => !existingAssigneeIds.has(id)),
+      { kind: 'unscoped', surface: 'schedule_entry' }
     );
 
     // Delete existing assignments
@@ -242,11 +421,15 @@ const ScheduleEntry = {
     if (!tenant) {
       throw new Error('Tenant context is required for getting recurring entries');
     }
+    // Model callers also use an inclusive single-instant lookup.
+    const range = validateCalendarRange(start, end.getTime() === start.getTime() ? new Date(end.getTime() + 1) : end);
+    start = range.start;
+    // Preserve the inclusive endpoint, including point lookups.
 
     // Load holidays for the tenant (unified holidays table - shared with SLA system)
     // Include global holidays (schedule_id IS NULL) that apply to all schedules
-    const startDateStr = start.toISOString().split('T')[0];
-    const endDateStr = end.toISOString().split('T')[0];
+    const startDateStr = new Date(start.getTime() - 86400000).toISOString().split('T')[0];
+    const endDateStr = new Date(end.getTime() + 86400000).toISOString().split('T')[0];
     let holidays: IHoliday[] = [];
     try {
       const holidayRows = await tenantScopedTable(knexOrTrx, 'holidays', tenant)
@@ -255,7 +438,10 @@ const ScheduleEntry = {
           this.whereBetween('holiday_date', [startDateStr, endDateStr])
             .orWhere('is_recurring', true);
         })
+        .orderBy('holiday_id', 'asc')
+        .limit(501)
         .select('*') as Array<Omit<IHoliday, 'holiday_date'> & { holiday_date: string | Date }>;
+      if (holidayRows.length > 500) throw new RecurrenceOccurrenceLimitError(500, holidayRows.length);
       holidays = holidayRows.flatMap((holiday) => {
         let holidayDate: string | null;
         try {
@@ -266,29 +452,30 @@ const ScheduleEntry = {
         // LEVERAGE: pattern holiday-date-normalize — schedule-entry loader keeps the same DB boundary conversion.
         return holidayDate ? [{ ...holiday, holiday_date: holidayDate } as IHoliday] : [];
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof RecurrenceOccurrenceLimitError) throw error;
       // holidays table may not exist yet — proceed without holiday filtering
     }
 
     // Get master recurring entries that might have occurrences in the range
     const masterQuery = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
     applyVisibilityFilter(knexOrTrx, masterQuery, tenant, visibility);
-    const masterEntries = await masterQuery
-      .where('is_recurring', true)
-      .whereNotNull('recurrence_pattern')
-      .whereNull('original_entry_id')
-      .where('scheduled_start', '<=', end)
-      .andWhere(function () {
-        this.where('scheduled_end', '>=', start)
-          .orWhereRaw("(recurrence_pattern->>'endDate')::date >= ?", [start])
-          .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
-      })
+    const masterEntries = await constrainScheduleRecurrenceMasters(masterQuery, 'schedule_entries', start, end)
+      .orderBy('entry_id', 'asc')
+      .limit(MAX_SCHEDULE_CANDIDATES + 1)
       .select('*') as unknown as IScheduleEntry[];
+
+    if (masterEntries.length > MAX_SCHEDULE_CANDIDATES) {
+      throw new Error('Schedule recurrence candidates exceeded the calendar work limit.');
+    }
 
     if (masterEntries.length === 0) return [];
 
     // Only return virtual instances — master entries are already included in getAll()
-    return ScheduleEntry.getRecurringEntriesWithAssignments(knexOrTrx, tenant, masterEntries, start, end, holidays);
+    const entries = await ScheduleEntry.getRecurringEntriesWithAssignments(knexOrTrx, tenant, masterEntries, start, end, holidays,
+      { remaining: MAX_CALENDAR_RECURRENCE_WORK });
+    if (entries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
+    return entries;
   },
 
   /**
@@ -300,76 +487,50 @@ const ScheduleEntry = {
     entries: IScheduleEntry[],
     start: Date,
     end: Date,
-    holidays: IHoliday[] = []
+    holidays: IHoliday[] = [],
+    workBudget: RecurrenceWorkBudget = { remaining: MAX_CALENDAR_RECURRENCE_WORK }
   ): Promise<IScheduleEntry[]> => {
+    if (entries.length > MAX_SCHEDULE_CANDIDATES) throw new Error('Schedule recurrence candidates exceeded the calendar work limit.');
     const result: IScheduleEntry[] = [];
 
     // Get assigned user IDs for all master entries
     const entryIds = entries.map((e): string => e.entry_id);
-    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds);
+    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds,
+      entries.length * MAX_CALENDAR_ASSIGNEES_PER_ENTRY);
 
-    for (const entry of entries) {
+    for (const entry of await resolveScheduleWeekStarts(knexOrTrx, tenant, entries, { onUnresolved: 'keep' })) {
       if (!entry.recurrence_pattern) continue;
 
       try {
-        // If recurrence_pattern is a string (from DB), parse it
-        if (typeof entry.recurrence_pattern === 'string') {
-          const pattern = JSON.parse(entry.recurrence_pattern) as IRecurrencePattern;
-          if (!pattern || Object.keys(pattern).length === 0) continue;
-
-          pattern.startDate = new Date(pattern.startDate);
-          if (entry.is_all_day) pattern.startDate.setUTCHours(0, 0, 0, 0);
-          else pattern.startDate.setHours(0, 0, 0, 0);
-
-          if (pattern.endDate) {
-            pattern.endDate = new Date(pattern.endDate);
-            if (pattern.endDate < start) continue;
-          }
-          if (pattern.exceptions) {
-            pattern.exceptions = (pattern.exceptions || []).map((d): Date => new Date(d));
-          }
-          entry.recurrence_pattern = pattern;
-        }
-
-        // Calculate occurrences within the range, respecting endDate
-        const effectiveEnd =
-          entry.recurrence_pattern.endDate && entry.recurrence_pattern.endDate < end
-            ? entry.recurrence_pattern.endDate
-            : end;
-        const occurrences = generateOccurrences(entry, start, effectiveEnd, {
+        const pattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern);
+        if (!pattern || Object.keys(pattern).length === 0) continue;
+        entry.recurrence_pattern = pattern;
+        const occurrences = generateOccurrences(entry, start, end, {
           holidays,
-          // getAll excludes stored recurring masters, so all-day series must
-          // materialize their first date too (including newly split masters).
-          includeMaster: entry.is_all_day === true,
+          maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER,
+          workBudget,
+          includeMaster: true,
         });
 
         // Create virtual entries for each occurrence
         const duration =
           new Date(entry.scheduled_end).getTime() - new Date(entry.scheduled_start).getTime();
-        const virtualEntries = occurrences
-          .filter((occurrence) => {
-            const utcDate = new Date(occurrence);
-            utcDate.setUTCHours(0, 0, 0, 0);
-            return !entry.recurrence_pattern?.exceptions?.some((ex) => {
-              const exDate = new Date(ex);
-              exDate.setUTCHours(0, 0, 0, 0);
-              return exDate.getTime() === utcDate.getTime();
-            });
+        const virtualEntries = occurrences.map(
+          (occurrence): IScheduleEntry => ({
+            ...entry,
+            entry_id: `${entry.entry_id}_${occurrence.getTime()}`,
+            scheduled_start: occurrence,
+            scheduled_end: new Date(occurrence.getTime() + duration),
+            is_recurring: true,
+            original_entry_id: entry.entry_id,
+            assigned_user_ids: assignedUserIds[entry.entry_id] || [],
           })
-          .map(
-            (occurrence): IScheduleEntry => ({
-              ...entry,
-              entry_id: `${entry.entry_id}_${occurrence.getTime()}`,
-              scheduled_start: occurrence,
-              scheduled_end: new Date(occurrence.getTime() + duration),
-              is_recurring: true,
-              original_entry_id: entry.entry_id,
-              assigned_user_ids: assignedUserIds[entry.entry_id] || [],
-            })
-          );
+        );
 
         result.push(...virtualEntries);
+        if (result.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
       } catch (error) {
+        if (error instanceof RecurrenceOccurrenceLimitError) throw error;
         console.error('Error processing recurring entry:', error);
         continue;
       }
@@ -391,6 +552,10 @@ const ScheduleEntry = {
     if (!tenant) {
       throw new Error('Tenant context is required for getting schedule entries');
     }
+    // Model callers also use an inclusive single-instant lookup.
+    const range = validateCalendarRange(start, end.getTime() === start.getTime() ? new Date(end.getTime() + 1) : end);
+    start = range.start;
+    // Preserve the inclusive endpoint, including point lookups.
 
     // Get all non-virtual, non-recurring-master entries.
     // Recurring masters are excluded here because they are represented
@@ -410,7 +575,9 @@ const ScheduleEntry = {
         ]);
       })
       .select('*')
-      .orderBy('scheduled_start', 'asc')) as unknown as IScheduleEntry[];
+      .orderBy('scheduled_start', 'asc')
+      .limit(MAX_SCHEDULE_RESULTS + 1)) as unknown as IScheduleEntry[];
+    if (regularEntries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
 
     // Get recurring virtual instances
     const virtualEntries = await ScheduleEntry.getRecurringEntriesInRange(
@@ -421,12 +588,15 @@ const ScheduleEntry = {
       visibility
     );
 
-    const allEntries = [...regularEntries, ...virtualEntries];
+    const allEntries = [...regularEntries, ...virtualEntries].sort((a, b) =>
+      new Date(a.scheduled_start).getTime() - new Date(b.scheduled_start).getTime());
+    if (allEntries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
     if (allEntries.length === 0) return allEntries;
 
     // Get assigned user IDs for all non-virtual entries
     const entryIds = regularEntries.map((e): string => e.entry_id);
-    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds);
+    const assignedUserIds = await ScheduleEntry.getAssignedUserIds(knexOrTrx, tenant, entryIds,
+      entryIds.length * MAX_CALENDAR_ASSIGNEES_PER_ENTRY);
 
     // Merge assigned user IDs into entries
     return allEntries.map(
@@ -594,27 +764,29 @@ const ScheduleEntry = {
       return undefined;
     }
 
-    const isFutureSplit = updateType === 'future' && originalEntry.recurrence_pattern && virtualTimestamp;
-    const futureStart = entry.scheduled_start !== undefined ? entry.scheduled_start : virtualTimestamp;
-    const futureEnd = entry.scheduled_end !== undefined ? entry.scheduled_end :
-      (isFutureSplit && futureStart != null
-        ? new Date(new Date(futureStart).getTime() +
+    const occurrenceEdit = originalEntry.recurrence_pattern && (updateType === 'single' || updateType === 'future');
+    const editedOccurrenceStart = entry.scheduled_start !== undefined ? entry.scheduled_start :
+      (occurrenceEdit && virtualTimestamp ? virtualTimestamp : originalEntry.scheduled_start);
+    const editedOccurrenceEnd = entry.scheduled_end !== undefined ? entry.scheduled_end :
+      (occurrenceEdit && editedOccurrenceStart != null
+        ? new Date(new Date(editedOccurrenceStart).getTime() +
           new Date(originalEntry.scheduled_end).getTime() - new Date(originalEntry.scheduled_start).getTime())
         : originalEntry.scheduled_end);
 
     validateAllDayInterval({
       is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
-      scheduled_start: entry.scheduled_start !== undefined ? entry.scheduled_start :
-        (isFutureSplit ? virtualTimestamp : originalEntry.scheduled_start),
-      scheduled_end: isFutureSplit ? futureEnd :
-        (entry.scheduled_end !== undefined ? entry.scheduled_end : originalEntry.scheduled_end),
+      scheduled_start: editedOccurrenceStart,
+      scheduled_end: editedOccurrenceEnd,
     });
 
     // Handle recurring entries with scope
     if (originalEntry.recurrence_pattern && updateType) {
-      const originalPattern = ScheduleEntry.parseRecurrencePattern(originalEntry.recurrence_pattern);
+      const [resolved] = await resolveScheduleWeekStarts(knexOrTrx, tenant, [originalEntry]);
+      if (!resolved) throw new ScheduleOccurrenceChangedError();
+      const originalPattern = ScheduleEntry.parseRecurrencePattern(resolved.recurrence_pattern);
 
       if (originalPattern) {
+        if (occurrenceEdit) assertScheduleOccurrence(originalEntry, originalPattern, virtualTimestamp);
         switch (updateType) {
           case 'single': {
             // SINGLE: Create a standalone concrete entry and add exception to master
@@ -625,11 +797,12 @@ const ScheduleEntry = {
             );
 
             const standaloneId = uuidv4();
-            await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant).insert({
+            const occurrenceStart = virtualTimestamp ?? new Date(originalEntry.scheduled_start);
+            const standalone = {
               entry_id: standaloneId,
               title: entry.title || originalEntry.title,
-              scheduled_start: entry.scheduled_start || originalEntry.scheduled_start,
-              scheduled_end: entry.scheduled_end || originalEntry.scheduled_end,
+              scheduled_start: editedOccurrenceStart,
+              scheduled_end: editedOccurrenceEnd,
               notes: entry.notes || originalEntry.notes,
               status: entry.status || originalEntry.status,
               work_item_id: entry.work_item_id || originalEntry.work_item_id,
@@ -637,11 +810,15 @@ const ScheduleEntry = {
               tenant,
               is_recurring: false,
               original_entry_id: null,
+              recurrence_series_id: getScheduleOccurrenceDeliveryEntryId(originalEntry, occurrenceStart),
+              recurrence_occurrence_start: occurrenceStart,
+              recurrence_delivery_ranges: null,
               recurrence_pattern: null,
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
               calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
-            });
+            };
+            await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant).insert(standalone);
 
             // Copy assignments from master to standalone entry
             await ScheduleEntry.updateAssignees(
@@ -656,14 +833,7 @@ const ScheduleEntry = {
             // original occurrence timestamp; using a rescheduled start here would
             // leave the original generated occurrence visible alongside the
             // standalone override.
-            const exceptionDate = virtualTimestamp
-              ? new Date(virtualTimestamp)
-              : new Date(entry.scheduled_start || originalEntry.scheduled_start);
-            exceptionDate.setUTCHours(0, 0, 0, 0);
-            const updatedPattern = {
-              ...originalPattern,
-              exceptions: [...(originalPattern.exceptions || []), exceptionDate],
-            };
+            const updatedPattern = addScheduleOccurrenceException(originalPattern, occurrenceStart);
 
             await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
               .where('entry_id', masterEntryId)
@@ -673,19 +843,7 @@ const ScheduleEntry = {
 
             return {
               ...originalEntry,
-              entry_id: standaloneId,
-              title: entry.title || originalEntry.title,
-              scheduled_start: entry.scheduled_start || originalEntry.scheduled_start,
-              scheduled_end: entry.scheduled_end || originalEntry.scheduled_end,
-              notes: entry.notes || originalEntry.notes,
-              status: entry.status || originalEntry.status,
-              work_item_id: entry.work_item_id || originalEntry.work_item_id,
-              work_item_type: entry.work_item_type || originalEntry.work_item_type,
-              is_recurring: false,
-              original_entry_id: null,
-              is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
-              is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
-              calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
+              ...standalone,
               assigned_user_ids: entry.assigned_user_ids || assignedUserIds[masterEntryId] || [],
             };
           }
@@ -697,53 +855,56 @@ const ScheduleEntry = {
             }
 
             const newMasterId = uuidv4();
+            const originalSeries = { ...originalEntry, recurrence_pattern: originalPattern };
+            const exceptions = partitionScheduleExceptions(originalSeries, virtualTimestamp);
+            const updatedPattern = entry.recurrence_pattern ?? originalPattern;
+            const count = updatedPattern.count === originalPattern.count
+              ? remainingScheduleOccurrenceCount(originalSeries, virtualTimestamp)
+              : updatedPattern.count;
+            if (count === 0) throw new Error('Cannot split a schedule series after its last occurrence');
+
+            const newStartDate = editedOccurrenceStart!;
+            const deliveryRanges = splitScheduleDeliveryRanges(originalEntry, virtualTimestamp, new Date(newStartDate));
 
             // Truncate original master to end before the current instance
-            const originalEndDate = new Date(virtualTimestamp);
-            if (originalEntry.is_all_day) {
-              originalEndDate.setUTCDate(originalEndDate.getUTCDate() - 1);
-              originalEndDate.setUTCHours(23, 59, 59, 999);
-            } else {
-              originalEndDate.setDate(originalEndDate.getDate() - 1);
-              originalEndDate.setHours(23, 59, 59, 999);
-            }
-
             const futureOriginalPattern = {
               ...originalPattern,
-              endDate: originalEndDate,
-              exceptions: originalPattern.exceptions?.filter(
-                (d) => new Date(d) < virtualTimestamp
-              ),
+              endDate: new Date(virtualTimestamp.getTime() - 1),
+              endDateKind: 'instant',
+              ...exceptions.before,
             };
 
             await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
               .where('entry_id', masterEntryId)
               .update({
                 recurrence_pattern: JSON.stringify(futureOriginalPattern),
+                recurrence_series_id: null,
+                recurrence_occurrence_start: null,
+                recurrence_delivery_ranges: JSON.stringify(deliveryRanges.before),
               });
 
             // Create new master starting at the current instance
-            const newStartDate = futureStart!;
-            const newPattern = entry.recurrence_pattern
-              ? {
-                  ...entry.recurrence_pattern,
+            const newPattern = rescheduleScheduleExceptions(
+              { ...originalEntry, recurrence_pattern: { ...originalPattern, ...exceptions.after } },
+              virtualTimestamp,
+              {
+                scheduled_start: newStartDate,
+                is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
+                recurrence_pattern: {
+                  ...updatedPattern,
+                  count,
                   startDate: newStartDate,
-                  exceptions: [],
-                }
-              : {
-                  ...originalPattern,
-                  startDate: newStartDate,
-                  endDate: originalPattern.endDate,
-                  exceptions: originalPattern.exceptions?.filter(
-                    (d) => new Date(d) >= virtualTimestamp
-                  ),
-                };
+                  timeZone: entry.recurrence_pattern?.timeZone ?? originalPattern.timeZone,
+                  weekStartsOn: updatedPattern.weekStartsOn ?? originalPattern.weekStartsOn,
+                },
+              },
+            );
 
             const newMasterEntry = {
               entry_id: newMasterId,
               title: entry.title || originalEntry.title,
               scheduled_start: newStartDate,
-              scheduled_end: futureEnd,
+              scheduled_end: editedOccurrenceEnd,
               notes: entry.notes || originalEntry.notes,
               status: entry.status || originalEntry.status,
               work_item_id: entry.work_item_id || originalEntry.work_item_id,
@@ -752,6 +913,7 @@ const ScheduleEntry = {
               recurrence_pattern: JSON.stringify(newPattern),
               is_recurring: true,
               original_entry_id: null,
+              recurrence_delivery_ranges: deliveryRanges.after && JSON.stringify(deliveryRanges.after),
               is_private: entry.is_private !== undefined ? entry.is_private : originalEntry.is_private,
               is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
               calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
@@ -780,13 +942,17 @@ const ScheduleEntry = {
 
           case 'all': {
             // ALL: Update the master entry directly, preserving exceptions
+            const editedStart = entry.scheduled_start || originalEntry.scheduled_start;
+            const allDay = entry.is_all_day ?? originalEntry.is_all_day;
             const allUpdatePattern = entry.recurrence_pattern
               ? {
-                  frequency: entry.recurrence_pattern.frequency,
-                  interval: entry.recurrence_pattern.interval,
+                  ...entry.recurrence_pattern,
                   startDate: originalPattern.startDate,
                   endDate: entry.recurrence_pattern.endDate || originalPattern.endDate,
-                  exceptions: originalPattern.exceptions || [],
+                  endDateKind: entry.recurrence_pattern.endDate
+                    ? entry.recurrence_pattern.endDateKind : originalPattern.endDateKind,
+                  timeZone: entry.recurrence_pattern.timeZone ?? originalPattern.timeZone,
+                  weekStartsOn: entry.recurrence_pattern.weekStartsOn ?? originalPattern.weekStartsOn,
                   daysOfWeek: entry.recurrence_pattern.daysOfWeek || originalPattern.daysOfWeek,
                   dayOfMonth: entry.recurrence_pattern.dayOfMonth || originalPattern.dayOfMonth,
                   monthOfYear:
@@ -795,19 +961,27 @@ const ScheduleEntry = {
                 }
               : originalPattern;
 
+            const series = rescheduleScheduleSeries(
+              { ...originalEntry, recurrence_pattern: originalPattern },
+              entry.scheduled_start && virtualTimestamp ? virtualTimestamp : new Date(originalEntry.scheduled_start),
+              { scheduled_start: editedStart, is_all_day: allDay, recurrence_pattern: allUpdatePattern },
+            );
+            const duration = entry.scheduled_end
+              ? new Date(entry.scheduled_end).getTime() - new Date(editedStart).getTime()
+              : new Date(originalEntry.scheduled_end).getTime() - new Date(originalEntry.scheduled_start).getTime();
             const [updatedMasterEntry] = await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
               .where('entry_id', masterEntryId)
               .update({
                 title: entry.title || originalEntry.title,
-                scheduled_start: entry.scheduled_start || originalEntry.scheduled_start,
-                scheduled_end: entry.scheduled_end || originalEntry.scheduled_end,
+                scheduled_start: series.scheduled_start,
+                scheduled_end: new Date(series.scheduled_start.getTime() + duration),
                 notes: entry.notes || originalEntry.notes,
                 status: entry.status || originalEntry.status,
                 work_item_id: entry.work_item_id || originalEntry.work_item_id,
                 work_item_type: entry.work_item_type || originalEntry.work_item_type,
-                recurrence_pattern: JSON.stringify(allUpdatePattern),
+                recurrence_pattern: JSON.stringify(series.recurrence_pattern),
                 is_recurring: true,
-                is_all_day: entry.is_all_day ?? originalEntry.is_all_day,
+                is_all_day: allDay,
                 calendar_id: entry.calendar_id !== undefined ? entry.calendar_id : (originalEntry.calendar_id ?? null),
               })
               .returning('*');
@@ -940,21 +1114,18 @@ const ScheduleEntry = {
 
     // Handle recurring entries with scope
     if (originalEntry.recurrence_pattern && deleteType) {
-      const originalPattern = ScheduleEntry.parseRecurrencePattern(
-        originalEntry.recurrence_pattern
-      );
+      const [resolved] = deleteType === 'single' || deleteType === 'future'
+        ? await resolveScheduleWeekStarts(knexOrTrx, tenant, [originalEntry])
+        : [originalEntry];
+      if (!resolved) throw new ScheduleOccurrenceChangedError();
+      const originalPattern = ScheduleEntry.parseRecurrencePattern(resolved.recurrence_pattern);
 
       if (originalPattern) {
+        if (deleteType === 'single' || deleteType === 'future') assertScheduleOccurrence(originalEntry, originalPattern, virtualTimestamp);
         switch (deleteType) {
           case 'single': {
             if (virtualTimestamp) {
-              // Virtual instance: add exception date to master pattern
-              const exceptionDate = new Date(virtualTimestamp);
-              exceptionDate.setUTCHours(0, 0, 0, 0);
-              const updatedPattern = {
-                ...originalPattern,
-                exceptions: [...(originalPattern.exceptions || []), exceptionDate],
-              };
+              const updatedPattern = addScheduleOccurrenceException(originalPattern, virtualTimestamp);
 
               await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
                 .where('entry_id', masterEntryId)
@@ -986,14 +1157,14 @@ const ScheduleEntry = {
                   new Date(originalEntry.scheduled_end).getTime() -
                   new Date(originalEntry.scheduled_start).getTime();
 
-                const exceptionDate = new Date(originalEntry.scheduled_start);
-                exceptionDate.setUTCHours(0, 0, 0, 0);
-
-                const newPattern = {
-                  ...originalPattern,
-                  startDate: nextOccurrence,
-                  exceptions: [...(originalPattern.exceptions || []), exceptionDate],
-                };
+                const newPattern = addScheduleOccurrenceException(
+                  {
+                    ...originalPattern,
+                    startDate: nextOccurrence,
+                    count: remainingScheduleOccurrenceCount({ ...originalEntry, recurrence_pattern: originalPattern }, nextOccurrence),
+                  },
+                  new Date(originalEntry.scheduled_start),
+                );
 
                 await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant).insert({
                   entry_id: newMasterId,
@@ -1007,6 +1178,7 @@ const ScheduleEntry = {
                   tenant,
                   recurrence_pattern: JSON.stringify(newPattern),
                   is_recurring: true,
+                  recurrence_delivery_ranges: JSON.stringify(materializeScheduleDeliveryRanges(originalEntry)),
                   is_private: originalEntry.is_private,
                   calendar_id: originalEntry.calendar_id ?? null,
                   is_all_day: originalEntry.is_all_day,
@@ -1042,22 +1214,11 @@ const ScheduleEntry = {
           case 'future': {
             if (virtualTimestamp) {
               // Truncate series to end before this instance
-              const endDate = new Date(virtualTimestamp);
-              if (originalEntry.is_all_day) {
-                endDate.setUTCDate(endDate.getUTCDate() - 1);
-                endDate.setUTCHours(23, 59, 59, 999);
-              } else {
-                endDate.setDate(endDate.getDate() - 1);
-                endDate.setHours(23, 59, 59, 999);
-              }
-
               const updatedPattern = {
                 ...originalPattern,
-                endDate,
-                exceptions:
-                  originalPattern.exceptions?.filter(
-                    (d) => new Date(d) < virtualTimestamp
-                  ) || [],
+                endDate: new Date(virtualTimestamp.getTime() - 1),
+                endDateKind: 'instant',
+                ...partitionScheduleExceptions({ ...originalEntry, recurrence_pattern: originalPattern }, virtualTimestamp).before,
               };
 
               await tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)
@@ -1215,5 +1376,76 @@ const ScheduleEntry = {
     }
   },
 };
+
+/** Select candidate masters. The recurrence engine resolves their calendar bounds. */
+export function constrainScheduleRecurrenceMasters(
+  query: Knex.QueryBuilder,
+  table: string,
+  from: Date,
+  through: Date,
+): Knex.QueryBuilder {
+  // Allow for both UTC-to-calendar conversion of legacy bounds and
+  // calendar-to-UTC conversion of occurrences, including offset changes.
+  const earliestEndDay = new Date(from.getTime() - 3 * 86_400_000).toISOString().slice(0, 10);
+  return query.where(`${table}.is_recurring`, true)
+    .whereNotNull(`${table}.recurrence_pattern`)
+    .whereNull(`${table}.original_entry_id`)
+    .where(`${table}.scheduled_start`, '<=', through)
+    // Keep this expression aligned with idx_schedule_entries_recurrence_end_day.
+    // Unbounded and noncanonical values pass through to the recurrence engine.
+    .whereRaw(`
+      COALESCE(substring(??->>'endDate' FROM
+        '^([0-9]{4}-[0-9]{2}-[0-9]{2})(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+){0,1}Z){0,1}$'),
+        '9999-12-31') COLLATE "C" >= ?
+    `, [`${table}.recurrence_pattern`, earliestEndDay]);
+}
+
+/** Expand all virtual starts, including the first occurrence of a timed or all-day series. */
+export function expandScheduleEntryOccurrences(
+  entry: ScheduleRecurrenceEntry,
+  start: Date,
+  end: Date,
+  holidays: IHoliday[],
+): Date[] {
+  const pattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern ?? null);
+  if (!pattern || Object.keys(pattern).length === 0) return [];
+  return generateOccurrences({ ...entry, recurrence_pattern: pattern }, start, end, {
+    includeMaster: true,
+    holidays,
+  });
+}
+
+export function scheduleSeriesHasRemainingOccurrence(entry: ScheduleRecurrenceEntry, from: Date): boolean {
+  const pattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern ?? null);
+  return pattern !== null && hasRemainingScheduleOccurrence({ ...entry, recurrence_pattern: pattern }, from);
+}
+
+/** Global holidays apply to schedule recurrence. Holidays for a particular SLA schedule do not. */
+export async function getScheduleRecurrenceHolidays(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  start: Date,
+  end: Date,
+): Promise<IHoliday[]> {
+  // Recurrence expands whole calendar days, which can straddle the UTC date.
+  const dayMs = 24 * 60 * 60 * 1000;
+  const from = new Date(start.getTime() - dayMs).toISOString().slice(0, 10);
+  const through = new Date(end.getTime() + dayMs).toISOString().slice(0, 10);
+  const rows: Array<Omit<IHoliday, 'holiday_date'> & { holiday_date: string | Date }> = await tenantScopedTable(knexOrTrx, 'holidays', tenant)
+    .whereNull('schedule_id')
+    .where(function () {
+      this.whereBetween('holiday_date', [from, through]).orWhere('is_recurring', true);
+    })
+    .select('*');
+  return rows.flatMap((holiday) => {
+    try {
+      // LEVERAGE: pattern holiday-date-normalize — schedule-entry loader keeps the same DB boundary conversion.
+      const holidayDate = toCalendarDateString(holiday.holiday_date);
+      return holidayDate ? [{ ...holiday, holiday_date: holidayDate }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 export default ScheduleEntry;

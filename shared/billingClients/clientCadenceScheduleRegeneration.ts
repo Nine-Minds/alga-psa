@@ -1,3 +1,4 @@
+import { assignmentEndExclusive } from './assignmentEndBoundary';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
@@ -18,11 +19,13 @@ import { isRecurringLineExpectedInClientCadenceWindow } from './recurringTiming'
 import { whereLiveClientCadenceRecurringLine } from './liveClientCadenceRecurringLine';
 import { getClientBillingCycleAnchor } from './billingSchedule';
 import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
+import { lockTenantBilling } from './billingMutationLock';
 import {
   backfillRecurringServicePeriods,
   type IRecurringServicePeriodBackfillPlan,
 } from './backfillRecurringServicePeriods';
 import { contractLineRecurringStreams, streamForChargeFamily } from './contractLineTimingRule';
+import { getClientCadenceRateImpact } from './clientCadenceLineFrequency';
 
 type ClientCadenceRecurringObligationRow = {
   client_contract_line_id: string;
@@ -428,6 +431,8 @@ async function persistRecurringServicePeriodRegeneration(
     recordsToInsert: IRecurringServicePeriodRecord[];
   },
 ) {
+  if (params.recordsToSupersede.length === 0 && params.recordsToInsert.length === 0) return;
+  await lockTenantBilling(trx, params.tenant);
   const db = tenantDb(trx, params.tenant);
   for (const record of params.recordsToSupersede) {
     await db.table('recurring_service_periods')
@@ -509,7 +514,9 @@ async function computeClientCadenceRegeneration(
       billedBoundaryEnd,
       fallbackStart: materializedAt,
     });
-    const assignmentEnd = normalizeDateOnlyValue(obligation.end_date);
+    const assignmentEnd = normalizeDateOnlyValue(
+      assignmentEndExclusive(normalizeDateOnlyValue(obligation.end_date)),
+    );
     const lineEnd = normalizeDateOnlyValue(obligation.line_end_date);
     const obligationEnd = assignmentEnd && lineEnd
       ? (compareIsoDateOnly(lineEnd, assignmentEnd) < 0 ? lineEnd : assignmentEnd)
@@ -640,12 +647,26 @@ export type ClientCadenceChangePreview = {
   regenerationStart: ISO8601String | null;
   billedPeriodsInRange: boolean;
   affectedScheduleKeys: string[];
+  /**
+   * Contract lines that invoice on this client's billing schedule AND carry a
+   * per-period rate. Their rate does NOT scale with the cycle, so this is how
+   * many lines change what they bill per month.
+   *
+   * Includes cadence-issued prepaid blocks on Hourly lines. Consumption-only
+   * hourly/usage rates are not per-period fees and do not enter this count, and
+   * neither does dormant configuration: only lines the engine considers live
+   * (assignment, contract and line active) will charge anything per period.
+   */
+  clientCadenceLineCount: number;
+  /** An example of the non-scaling per-period rate, for the confirmation copy. */
+  exampleLinePeriodCents: number | null;
 };
 
 /**
  * Dry-run impact of changing a client's cadence: how many unbilled service
- * periods would be regenerated, across how many lines, from what date, and
- * whether billed periods sit in the affected range. Writes nothing.
+ * periods would be regenerated, across how many lines, from what date, whether
+ * billed periods sit in the affected range, and how many contract lines bill per
+ * client period (their rate does not scale with the cycle). Writes nothing.
  */
 export async function previewClientCadenceScheduleChange(
   trx: Knex.Transaction,
@@ -677,6 +698,11 @@ export async function previewClientCadenceScheduleChange(
     }
   }
 
+  const rateImpact = await getClientCadenceRateImpact(trx, {
+    tenant: params.tenant,
+    clientId: params.clientId,
+  });
+
   return {
     billingCycle: params.billingCycle,
     unbilledPeriodsToRegenerate,
@@ -684,6 +710,7 @@ export async function previewClientCadenceScheduleChange(
     regenerationStart,
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
+    ...rateImpact,
   };
 }
 
@@ -695,12 +722,16 @@ export async function retireFutureClientCadenceRowsForLine(
     retiredAt: string;
   },
 ): Promise<void> {
-  await tenantDb(trx, params.tenant).table('recurring_service_periods')
+  const query = tenantDb(trx, params.tenant).table('recurring_service_periods')
     .where({
       obligation_id: params.contractLineId,
       cadence_owner: 'client',
     })
-    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed'])
+    .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed']);
+  // Only a real retirement is a billing mutation.
+  if (!(await query.clone().first('record_id'))) return;
+  await lockTenantBilling(trx, params.tenant);
+  await query
     .update({
       lifecycle_state: 'superseded',
       updated_at: params.retiredAt,

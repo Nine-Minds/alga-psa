@@ -9,6 +9,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -20,7 +21,7 @@ import { toast } from 'react-hot-toast';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { recordPath, type ColumnDefinition, type IRmaCase, type IStockLocation, type IVendor, type RmaType } from '@alga-psa/types';
 import { RecordUnavailable } from './RecordUnavailable';
-import { RmaWarrantyPanel } from './rma/RmaWarrantyPanel';
+import { RmaWarrantyPanel, calendarYmd, fromYmd } from './rma/RmaWarrantyPanel';
 import { NewWarrantyClaimDialog } from './rma/NewWarrantyClaimDialog';
 import { isAssetTracked } from '../lib/rma/stateMachine';
 import {
@@ -130,7 +131,7 @@ export function RmaManager({
   const [vendorId, setVendorId] = useState('');
   const [vendorRef, setVendorRef] = useState('');
   const [actioning, setActioning] = useState(false);
-  const [rmaDetail, setRmaDetail] = useState<IRmaCase | null>(null);
+  const [rmaDetail, setRmaDetail] = useState<(IRmaCase & { calendar_today?: string; calendar_time_zone?: string }) | null>(null);
   const [rmaUnavailable, setRmaUnavailable] = useState(false);
   const [mirroredSystem, setMirroredSystem] = useState<string | undefined>(undefined);
 
@@ -162,6 +163,12 @@ export function RmaManager({
     closed: t('rma.status.closed', 'Closed'),
   };
   const statusLabel = (v?: string | null): string => (v && RMA_STATUS_LABELS[v]) || humanize(v);
+  // `dead_unit_owed` is shared with the stock-unit track (a client owes US a unit). On a client-asset warranty claim
+  // (no returned unit) it means the dead unit is on its way back to the VENDOR, so it gets its own label.
+  const caseStatusLabel = (rec: Pick<IRmaCase, 'status' | 'returned_unit_id'>): string =>
+    rec.status === 'dead_unit_owed' && !rec.returned_unit_id
+      ? t('rma.status.deadUnitToVendor', 'Dead unit to vendor')
+      : statusLabel(rec.status);
   const RMA_TYPE_LABELS: Record<string, string> = {
     standard: t('rma.types.standard', 'Standard'),
     advance_replacement: t('rma.types.advanceReplacement', 'Advance replacement'),
@@ -450,7 +457,7 @@ export function RmaManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
-      render: (v: any) => <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">{statusLabel(v)}</Badge>,
+      render: (v: any, rec: IRmaCase) => <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">{caseStatusLabel(rec)}</Badge>,
     },
     { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
     { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', render: (_: any, rec: IRmaCase) => unitLabel(rec) },
@@ -461,8 +468,8 @@ export function RmaManager({
       dataIndex: 'return_by',
       render: (_: any, rec: IRmaCase) => {
         if (!rec.return_by) return t('common.emptyValue', '—');
-        const [y, m, d] = rec.return_by.split('-').map(Number);
-        return new Date(y, m - 1, d).toLocaleDateString();
+        const day = fromYmd(calendarYmd(rec.return_by as string | Date | null));
+        return day ? day.toLocaleDateString() : t('common.emptyValue', '—');
       },
     },
     {
@@ -556,17 +563,19 @@ export function RmaManager({
 
   return (
     <div className="p-6 space-y-4" id="rma-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('rma.title', 'RMA')}</h1>
-        <div className="flex gap-2">
-          <Button id="rma-new-warranty-claim-button" variant="outline" onClick={() => { setClaimAssetId(null); setClaimOpen(true); }}>
-            {t('rma.warranty.claim.title', 'New warranty claim')}
-          </Button>
-          <Button id="rma-add-button" onClick={openCreate}>
-            {t('rma.openRma', 'Open RMA')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('rma.title', 'RMA')}
+        actions={
+          <>
+            <Button id="rma-new-warranty-claim-button" variant="outline" onClick={() => { setClaimAssetId(null); setClaimOpen(true); }}>
+              {t('rma.warranty.claim.title', 'New warranty claim')}
+            </Button>
+            <Button id="rma-add-button" onClick={openCreate}>
+              {t('rma.openRma', 'Open RMA')}
+            </Button>
+          </>
+        }
+      />
 
       <CustomTabs
         idPrefix="rma-tabs"
@@ -625,7 +634,7 @@ export function RmaManager({
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('rma.openRma', 'Open RMA')}
+              {saving ? t('common:actions.saving') : t('rma.openRma', 'Open RMA')}
             </Button>
           </div>
         </div>
@@ -720,7 +729,7 @@ export function RmaManager({
               </div>
               <div>
                 <div className="text-xs text-gray-500">{t('common.status', 'Status')}</div>
-                <Badge variant={STATUS_VARIANT[rmaDetail.status] ?? 'secondary'} size="sm">{statusLabel(rmaDetail.status)}</Badge>
+                <Badge variant={STATUS_VARIANT[rmaDetail.status] ?? 'secondary'} size="sm">{caseStatusLabel(rmaDetail)}</Badge>
               </div>
             </div>
             {rmaDetail.reason && (
@@ -737,7 +746,7 @@ export function RmaManager({
               vendorCaseSystems={vendorCaseSystems}
               selectedVendorCaseSystem={mirroredSystem}
               onChanged={async (updated) => {
-                setRmaDetail(updated);
+                setRmaDetail({ ...updated, calendar_today: rmaDetail.calendar_today, calendar_time_zone: rmaDetail.calendar_time_zone });
                 await reload();
               }}
             />
@@ -748,7 +757,7 @@ export function RmaManager({
             <div className="grid gap-3 text-sm sm:grid-cols-2">
               {([
                 [t('rma.columns.type', 'Type'), typeLabel(rmaDetail.rma_type)],
-                [t('common.status', 'Status'), statusLabel(rmaDetail.status)],
+                [t('common.status', 'Status'), caseStatusLabel(rmaDetail)],
                 [t('rma.columns.client', 'Client'), rmaDetail.client_name || t('common.emptyValue', '—')],
                 [t('rma.columns.vendor', 'Vendor'), rmaDetail.vendor_name || t('common.emptyValue', '—')],
                 [t('rma.detail.reference', 'RMA reference'), rmaDetail.rma_reference || t('common.emptyValue', '—')],

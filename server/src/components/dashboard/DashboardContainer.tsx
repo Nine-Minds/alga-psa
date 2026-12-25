@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { usePerformanceTracking } from '@alga-psa/analytics/client';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,9 +19,9 @@ import {
 // App shell: dashboard landing container (server-owned, uses analytics).
 import {
   Ticket,
-  BarChart3,
+  FileBarChart,
   Shield,
-  HeartPulse,
+  SquareActivity,
   ClipboardList,
   Calendar,
 } from 'lucide-react';
@@ -62,17 +62,18 @@ const featureCards: FeatureCardDefinition[] = [
     href: '/msp/tickets',
     analyticsName: 'ticket_management',
     titleKey: 'features.tickets.title',
-    titleDefault: 'Ticket Management',
+    titleDefault: 'Ticket management',
     descriptionKey: 'features.tickets.description',
     descriptionDefault: 'Streamline support with routing, SLA tracking, and guided workflows.',
   },
   {
     id: 'monitoring',
-    icon: HeartPulse,
+    // Same glyph the nav uses for System Monitoring.
+    icon: SquareActivity,
     href: '/msp/jobs',
     analyticsName: 'system_monitoring',
     titleKey: 'features.monitoring.title',
-    titleDefault: 'System Monitoring',
+    titleDefault: 'System monitoring',
     descriptionKey: 'features.monitoring.description',
     descriptionDefault: 'Watch critical signals across clients and trigger automation when needed.',
   },
@@ -82,7 +83,7 @@ const featureCards: FeatureCardDefinition[] = [
     href: '/msp/security-settings',
     analyticsName: 'security_management',
     titleKey: 'features.security.title',
-    titleDefault: 'Security Management',
+    titleDefault: 'Security management',
     descriptionKey: 'features.security.description',
     descriptionDefault: 'Manage policies, approvals, and audit responses in one place.',
   },
@@ -92,16 +93,18 @@ const featureCards: FeatureCardDefinition[] = [
     href: '/msp/projects',
     analyticsName: 'project_management',
     titleKey: 'features.projects.title',
-    titleDefault: 'Project Management',
+    titleDefault: 'Project management',
     descriptionKey: 'features.projects.description',
     descriptionDefault: 'Organize delivery plans, tasks, and milestones for every engagement.',
   },
   {
     id: 'reports',
-    icon: BarChart3,
+    // Same glyph the nav uses for Reports.
+    icon: FileBarChart,
+    href: '/msp/reports',
     analyticsName: 'reporting_analytics',
     titleKey: 'features.reports.title',
-    titleDefault: 'Reporting & Analytics',
+    titleDefault: 'Reporting & analytics',
     descriptionKey: 'features.reports.description',
     descriptionDefault: 'Build rollups on utilization, SLA attainment, and profitability.',
   },
@@ -111,14 +114,14 @@ const featureCards: FeatureCardDefinition[] = [
     href: '/msp/schedule',
     analyticsName: 'schedule_management',
     titleKey: 'features.schedule.title',
-    titleDefault: 'Schedule Management',
+    titleDefault: 'Schedule management',
     descriptionKey: 'features.schedule.description',
     descriptionDefault: 'Coordinate onsite visits and remote sessions with bi-directional sync.',
   },
 ];
 
 const FeatureCard = ({ icon: Icon, title, description, analyticsName }: FeatureCardProps) => {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
 
   const handleHover = () => {
     posthog?.capture('feature_card_hovered', {
@@ -154,7 +157,7 @@ const WelcomeDashboard = ({
   selfHost = false,
   welcomeCompanyName = null,
 }: DashboardContainerProps) => {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const { t } = useTranslation('msp/dashboard');
   const [mobileDismissed, setMobileDismissed] = useState(initialMobileAppCardDismissed);
   const [isMobilePending, startMobileTransition] = useTransition();
@@ -195,7 +198,7 @@ const WelcomeDashboard = ({
     ? [
         {
           id: 'mobile-app',
-          title: t('mobileApp.restore', { defaultValue: 'Get the mobile app' }),
+          title: t('mobileApp.restore', { defaultValue: 'Get AlgaPSA mobile app' }),
           onRestore: handleRestoreMobileApp,
           isRestoring: isMobilePending,
         },
@@ -223,11 +226,11 @@ const WelcomeDashboard = ({
 
   const welcomeTitle = welcomeCompanyName
     ? t('welcome.titleBranded', {
-        defaultValue: 'Welcome to the {{companyName}} Command Center',
+        defaultValue: 'Welcome to the {{companyName}} command center',
         companyName: welcomeCompanyName,
       })
     : t('welcome.title', {
-        defaultValue: 'Welcome to Your MSP Command Center',
+        defaultValue: 'Welcome to your MSP command center',
       });
   const welcomeDescription = t('welcome.description', {
     defaultValue: 'Track onboarding progress, configure critical services, and keep every client experience consistent.',
@@ -258,7 +261,7 @@ const WelcomeDashboard = ({
 
               <div>
                 <h2 className="text-xl font-semibold mb-4" style={{ color: 'rgb(var(--color-text-900))' }}>
-                  {t('features.heading', { defaultValue: 'Platform Features' })}
+                  {t('features.heading', { defaultValue: 'Platform features' })}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {translatedFeatureCards.map((feature) =>

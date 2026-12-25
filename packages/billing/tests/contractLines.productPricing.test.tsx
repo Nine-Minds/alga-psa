@@ -15,6 +15,7 @@ const actionMocks = vi.hoisted(() => ({
   deleteBucketOverlay: vi.fn(),
   listBucketPoolsForLine: vi.fn(),
   getActiveClientLocationsForBilling: vi.fn(),
+  getContractLineEditVersion: vi.fn(),
   getContractLineServicesWithConfigurations: vi.fn(),
   getDetailedContractLines: vi.fn(),
   getServices: vi.fn(),
@@ -22,6 +23,7 @@ const actionMocks = vi.hoisted(() => ({
   getServiceCatalogCostInfo: vi.fn(),
   getTemplateLineServicesWithConfigurations: vi.fn(),
   removeContractLine: vi.fn(),
+  saveContractLineEdit: vi.fn(),
   updateConfiguration: vi.fn(),
   getConfigurationWithDetails: vi.fn(),
   updateContractLine: vi.fn(),
@@ -58,6 +60,11 @@ vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
   applyContractLineServiceMembershipChanges: actionMocks.applyContractLineServiceMembershipChanges,
   getContractLineServicesWithConfigurations: actionMocks.getContractLineServicesWithConfigurations,
   getTemplateLineServicesWithConfigurations: actionMocks.getTemplateLineServicesWithConfigurations,
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineSaveAction', () => ({
+  getContractLineEditVersion: actionMocks.getContractLineEditVersion,
+  saveContractLineEdit: actionMocks.saveContractLineEdit,
 }));
 
 vi.mock('@alga-psa/billing/actions/contractLineAction', () => ({
@@ -135,10 +142,6 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant: _variant, size: _size, ...props }: any) => <button {...props}>{children}</button>,
@@ -208,6 +211,7 @@ vi.mock('../src/components/billing-dashboard/contracts/BucketPoolEditor', () => 
 }));
 
 import ContractLines from '../src/components/billing-dashboard/contracts/ContractLines';
+import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 
 import { resetProductCatalogRatesCache } from '../src/hooks/useProductCatalogRates';
 
@@ -256,6 +260,13 @@ describe('Contract Lines recurring product pricing', () => {
     resetProductCatalogRatesCache();
     actionMocks.checkContractHasInvoices.mockResolvedValue(false);
     actionMocks.getActiveClientLocationsForBilling.mockResolvedValue([]);
+    actionMocks.getContractLineEditVersion.mockResolvedValue('v1');
+    actionMocks.saveContractLineEdit.mockResolvedValue({
+      status: 'saved',
+      line: { contract_line_id: 'line-1' },
+      version: 'v2',
+      rematerialized: false,
+    });
     actionMocks.getTemplateLineServicesWithConfigurations.mockResolvedValue([]);
     actionMocks.listBucketPoolsForLine.mockResolvedValue([]);
     actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
@@ -361,5 +372,281 @@ describe('Contract Lines recurring product pricing', () => {
     expect((await screen.findByTestId('recurring-product-missing-price-config-unpriced')).textContent)
       .toBe('No AUD price in the catalog. Enter a unit price.');
     expect(screen.queryByText(/77\.77/)).toBeNull();
+  });
+
+  describe('edit mode recurring product rate handling', () => {
+    const setupStatefulMembers = (initialMembers: Array<ReturnType<typeof productMember>>) => {
+      let currentMembers = initialMembers.map((m) => ({
+        ...m,
+        configuration: { ...m.configuration },
+        typeConfig: { ...m.typeConfig },
+      }));
+
+      actionMocks.getContractLineServicesWithConfigurations.mockImplementation(async () =>
+        currentMembers.map((m) => ({
+          ...m,
+          configuration: { ...m.configuration },
+          typeConfig: { ...m.typeConfig },
+        })),
+      );
+
+      actionMocks.saveContractLineEdit.mockImplementation(async (_lineId, draft) => {
+        currentMembers = currentMembers.map((member) => {
+          const edited = draft.members.find((m: any) => m.config_id === member.configuration.config_id);
+          if (!edited) return member;
+          return {
+            ...member,
+            configuration: {
+              ...member.configuration,
+              quantity: edited.quantity ?? member.configuration.quantity,
+              custom_rate: edited.custom_rate !== undefined ? edited.custom_rate : member.configuration.custom_rate,
+            },
+            typeConfig: {
+              ...member.typeConfig,
+              base_rate: edited.base_rate !== undefined ? edited.base_rate : member.typeConfig.base_rate,
+            },
+          };
+        });
+        return {
+          status: 'saved',
+          line: { contract_line_id: 'line-1' },
+          version: 'v2',
+          rematerialized: false,
+        };
+      });
+    };
+
+    const openEdit = async () => {
+      renderContractLines();
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    };
+
+    it('opens Edit on a catalog-priced product with an empty rate input and visible contract-currency catalog price', async () => {
+      setupStatefulMembers([
+        productMember('svc-catalog', 'Catalog laptop', 'config-catalog', null),
+        productMember('svc-override', 'Overridden laptop', 'config-override', 4500),
+      ]);
+
+      await openEdit();
+
+      const catalogRateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-catalog') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      expect(catalogRateInput.value).toBe('');
+      expect(catalogRateInput.value).not.toBe('0.00');
+      expect((await screen.findByTestId('recurring-product-edit-catalog-price-config-catalog')).textContent)
+        .toBe('Catalog price in AUD: AUD 120.00');
+      expect(catalogRateInput.placeholder).toBe('120.00');
+
+      const overrideRateInput = document.getElementById('rate-config-override') as HTMLInputElement;
+      expect(overrideRateInput.value).toBe('45.00');
+    });
+
+    it('ignores a legacy fixed-config base_rate in Edit mode when a catalog-priced product has no override', async () => {
+      setupStatefulMembers([
+        productMember('svc-catalog', 'Quoted laptop', 'config-quoted', null, { baseRate: 7777 }),
+      ]);
+
+      await openEdit();
+
+      const rateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-quoted') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      expect(rateInput.value).toBe('');
+      expect((await screen.findByTestId('recurring-product-edit-catalog-price-config-quoted')).textContent)
+        .toBe('Catalog price in AUD: AUD 120.00');
+    });
+
+    it('saves without changes with null rate (not 0) so the product stays catalog-priced', async () => {
+      setupStatefulMembers([
+        productMember('svc-catalog', 'Catalog laptop', 'config-catalog', null),
+      ]);
+
+      await openEdit();
+      await waitFor(() => expect(document.getElementById('rate-config-catalog')).not.toBeNull());
+
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+      const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
+        (m: any) => m.config_id === 'config-catalog',
+      );
+      expect(submittedMember.base_rate).toBeNull();
+      expect(submittedMember.custom_rate).toBeNull();
+
+      const price = await screen.findByTestId('recurring-product-price-config-catalog');
+      expect(price.textContent).toBe('AUD 120.00');
+      expect(price.parentElement!.textContent).toContain('(catalog)');
+    });
+
+    it('saves a newly entered override (45.00 -> 4500) and displays it as an override in view mode', async () => {
+      setupStatefulMembers([
+        productMember('svc-catalog', 'Catalog laptop', 'config-catalog', null),
+      ]);
+
+      await openEdit();
+      const rateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-catalog') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+
+      fireEvent.change(rateInput, { target: { value: '45.00' } });
+      expect(rateInput.value).toBe('45.00');
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+      const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
+        (m: any) => m.config_id === 'config-catalog',
+      );
+      expect(submittedMember.base_rate).toBe(4500);
+      expect(submittedMember.custom_rate).toBe(4500);
+
+      const price = await screen.findByTestId('recurring-product-price-config-catalog');
+      expect(price.textContent).toBe('AUD 45.00');
+      expect(price.parentElement!.textContent).toContain('(override)');
+    });
+
+    it('saves an explicit 0.00 entry as 0 (not null) and displays the 0.00 override in view mode', async () => {
+      setupStatefulMembers([
+        productMember('svc-catalog', 'Catalog laptop', 'config-catalog', null),
+      ]);
+
+      await openEdit();
+      const rateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-catalog') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+
+      fireEvent.change(rateInput, { target: { value: '0.00' } });
+      expect(rateInput.value).toBe('0.00');
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+      const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
+        (m: any) => m.config_id === 'config-catalog',
+      );
+      expect(submittedMember.base_rate).toBe(0);
+      expect(submittedMember.custom_rate).toBe(0);
+
+      const price = await screen.findByTestId('recurring-product-price-config-catalog');
+      expect(price.textContent).toBe('AUD 0.00');
+      expect(price.parentElement!.textContent).toContain('(override)');
+    });
+
+    it('clears an existing override to empty and saves null so the product reverts to catalog pricing', async () => {
+      setupStatefulMembers([
+        productMember('svc-override', 'Overridden laptop', 'config-override', 4500, { baseRate: 4500 }),
+      ]);
+
+      await openEdit();
+      const rateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-override') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      expect(rateInput.value).toBe('45.00');
+
+      fireEvent.change(rateInput, { target: { value: '' } });
+      expect(rateInput.value).toBe('');
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+      const submittedMember = actionMocks.saveContractLineEdit.mock.calls[0][1].members.find(
+        (m: any) => m.config_id === 'config-override',
+      );
+      expect(submittedMember.base_rate).toBeNull();
+      expect(submittedMember.custom_rate).toBeNull();
+
+      const price = await screen.findByTestId('recurring-product-price-config-override');
+      expect(price.textContent).toBe('AUD 120.00');
+      expect(price.parentElement!.textContent).toContain('(catalog)');
+    });
+
+    it('shows missing-price guidance in Edit mode when no currency catalog price exists and no override is set', async () => {
+      setupStatefulMembers([
+        productMember('svc-unpriced', 'Unpriced laptop', 'config-unpriced', null),
+      ]);
+      actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-unpriced': null });
+      actionMocks.getServiceCatalogCostInfo.mockResolvedValue({
+        canViewCost: true,
+        items: { 'svc-unpriced': { default_rate: null, cost: null, cost_currency: null } },
+      });
+
+      await openEdit();
+
+      const rateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-unpriced') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      expect(rateInput.value).toBe('');
+      expect((await screen.findByTestId('recurring-product-edit-missing-price-config-unpriced')).textContent)
+        .toBe('No AUD price in the catalog. Enter a unit price.');
+    });
+
+    it('preserves partial typing in controlled state and formats on blur', async () => {
+      setupStatefulMembers([
+        productMember('svc-catalog', 'Catalog laptop', 'config-catalog', null),
+      ]);
+
+      await openEdit();
+      const rateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-catalog') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+
+      fireEvent.change(rateInput, { target: { value: '45' } });
+      expect(rateInput.value).toBe('45');
+      fireEvent.blur(rateInput);
+      expect(rateInput.value).toBe('45.00');
+
+      fireEvent.change(rateInput, { target: { value: '0' } });
+      expect(rateInput.value).toBe('0');
+      fireEvent.blur(rateInput);
+      expect(rateInput.value).toBe('0.00');
+
+      fireEvent.change(rateInput, { target: { value: '' } });
+      expect(rateInput.value).toBe('');
+      fireEvent.blur(rateInput);
+      expect(rateInput.value).toBe('');
+    });
+
+    it('initializes from effective boundary price_policy for catalog and override revisions', async () => {
+      const catalogRevised = productMember('svc-catalog', 'Catalog laptop', 'config-catalog', 4500);
+      const overrideRevised = productMember('svc-override', 'Overridden laptop', 'config-override', null);
+      setupStatefulMembers([catalogRevised, overrideRevised]);
+      vi.mocked(getNextContractServiceBoundary).mockResolvedValueOnce('2026-10-01');
+      actionMocks.getConfigurationWithDetails.mockImplementation(async (configId: string) => {
+        if (configId === 'config-catalog') {
+          return {
+            baseConfig: { ...catalogRevised.configuration },
+            typeConfig: { pricing_basis: 'unit', base_rate: null, price_policy: 'catalog' },
+          };
+        }
+        return {
+          baseConfig: { ...overrideRevised.configuration },
+          typeConfig: { pricing_basis: 'unit', base_rate: 6250, price_policy: 'override' },
+        };
+      });
+
+      await openEdit();
+
+      const catalogRateInput = await waitFor(() => {
+        const el = document.getElementById('rate-config-catalog') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      const overrideRateInput = document.getElementById('rate-config-override') as HTMLInputElement;
+
+      expect(catalogRateInput.value).toBe('');
+      expect(overrideRateInput.value).toBe('62.50');
+    });
   });
 });

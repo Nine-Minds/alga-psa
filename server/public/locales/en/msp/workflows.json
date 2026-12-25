@@ -86,7 +86,7 @@
       "empty": "No workflow runs match the current filters."
     },
     "bulk": {
-      "cancelTitle": "Cancel Selected Runs",
+      "cancelTitle": "Cancel selected runs",
       "cancelMessage": "Cancel {{count}} selected run(s)? This cannot be undone.",
       "reasonLabel": "Reason",
       "cancelReasonPlaceholder": "Provide a reason for canceling",
@@ -114,8 +114,8 @@
       "bulkActionFailed": "Bulk action failed"
     },
     "print": {
-      "title": "Workflow Runs",
-      "selectedTitle": "Selected Workflow Runs",
+      "title": "Workflow runs",
+      "selectedTitle": "Selected workflow runs",
       "subtitle": "{{count}} runs",
       "noRuns": "No workflow runs to print",
       "columns": {
@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "The selected interaction type is unavailable. Choose another type.",
     "common": {
       "emptyValue": "—"
     },
@@ -162,7 +163,7 @@
       "reset": "Reset",
       "exportCsv": "Export CSV",
       "loadMore": "Load more",
-      "exportAuditCsv": "Export Audit CSV"
+      "exportAuditCsv": "Export audit CSV"
     },
     "summary": {
       "statusLabel": "Status",
@@ -184,19 +185,19 @@
       "runSourceLabel": "Run source"
     },
     "stepTimeline": {
-      "title": "Step Timeline",
+      "title": "Step timeline",
       "description": "Attempts, durations, and errors per step.",
       "loading": "Loading...",
       "stepStatusLabel": "Step status",
       "nodeTypeLabel": "Node type",
       "collapseNestedLabel": "Collapse nested blocks",
       "columns": {
-        "stepPath": "Step Path",
+        "stepPath": "Step path",
         "type": "Type",
         "status": "Status",
         "attempt": "Attempt",
         "duration": "Duration",
-        "nextRetry": "Next Retry",
+        "nextRetry": "Next retry",
         "started": "Started",
         "error": "Error",
         "action": "Action"
@@ -205,28 +206,28 @@
       "neverStarted": "This run never reached the workflow engine, so no steps ran."
     },
     "stepDetails": {
-      "title": "Step Details",
+      "title": "Step details",
       "statusLabel": "Status",
       "attemptLabel": "Attempt",
       "startedLabel": "Started",
       "completedLabel": "Completed",
       "durationLabel": "Duration",
-      "nodeTypeLabel": "Node Type",
-      "definitionStepIdLabel": "Definition Step ID",
-      "nextRetryLabel": "Next Retry",
+      "nodeTypeLabel": "Node type",
+      "definitionStepIdLabel": "Definition step ID",
+      "nextRetryLabel": "Next retry",
       "errorTitle": "Error",
       "stepErrorFallback": "Step error",
       "errorCategoryFallback": "Error",
       "technicalDetailLabel": "Technical detail:"
     },
     "waitHistory": {
-      "title": "Wait History",
+      "title": "Wait history",
       "eventLine": "Event: {{event}} · Key: {{key}} · Filters: {{count}}",
       "timeLine": "Mode: {{mode}} · Scheduled resume: {{scheduledResume}}",
       "timeoutLine": "Timeout: {{timeout}} · Resolved: {{resolved}}"
     },
     "envelope": {
-      "title": "Envelope Data",
+      "title": "Envelope data",
       "description": "Payload, vars, meta, and error from the latest snapshot.",
       "redactedNotice": "Redacted values shown as {{marker}}.",
       "noSnapshot": "No snapshot available.",
@@ -239,7 +240,7 @@
       }
     },
     "invocations": {
-      "title": "Action Invocations",
+      "title": "Action invocations",
       "redactedNotice": "Redacted values shown as {{marker}}.",
       "empty": "No action calls recorded for this step.",
       "attemptLine": "Attempt {{count}}",
@@ -250,7 +251,7 @@
       "outputLabel": "Output"
     },
     "logs": {
-      "title": "Run Logs",
+      "title": "Run logs",
       "description": "Operational log events for this run.",
       "searchLabel": "Search",
       "searchPlaceholder": "Search log message",
@@ -267,7 +268,7 @@
       "loading": "Loading logs..."
     },
     "audit": {
-      "title": "Audit Trail",
+      "title": "Audit trail",
       "description": "Administrative actions for this run.",
       "empty": "No audit entries yet.",
       "systemUser": "system",
@@ -282,11 +283,11 @@
     },
     "dialogs": {
       "reasonLabel": "Reason",
-      "cancelTitle": "Cancel Workflow Run",
+      "cancelTitle": "Cancel workflow run",
       "cancelMessage": "Cancel this workflow run? This cannot be undone.",
       "cancelReasonPlaceholder": "Provide a reason for canceling",
       "cancelConfirm": "Cancel run",
-      "replayTitle": "Replay Workflow Run",
+      "replayTitle": "Replay workflow run",
       "replayMessage": "Replay this run with a new payload.",
       "replayReasonPlaceholder": "Provide a reason for replaying",
       "payloadLabel": "Payload (JSON)",
@@ -315,7 +316,7 @@
     }
   },
   "runDialog": {
-    "title": "Run Workflow",
+    "title": "Run workflow",
     "description": "Provide a synthetic payload to preview (and run) a workflow.",
     "descriptionEvent": "Event: {{name}}.",
     "draftWarning": "Draft version differs from published (v{{version}}).",
@@ -329,9 +330,9 @@
       "cloneLatestRun": "Clone latest run",
       "close": "Close",
       "copyPayload": "Copy payload",
-      "formBuilder": "Form Builder",
+      "formBuilder": "Form builder",
       "hide": "Hide",
-      "jsonEditor": "JSON Editor",
+      "jsonEditor": "JSON editor",
       "openEventCatalog": "Open event catalog",
       "publishDraft": "Publish draft",
       "publishLatest": "Publish latest",
@@ -340,7 +341,7 @@
       "resetToDefaults": "Reset to defaults",
       "savePreset": "Save preset",
       "show": "Show",
-      "startRun": "Start Run",
+      "startRun": "Start run",
       "starting": "Starting...",
       "viewRun": "View run",
       "viewFailedRun": "View failed run",
@@ -423,6 +424,7 @@
       "typeMismatches": "Type mismatches",
       "typeMismatchLine": "{{field}}: event {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Selected event ({{selectedEventType}}) may not match this workflow's trigger ({{triggerEventName}}). ",
+      "noTriggerEvent": "none",
       "matchOptional": "Schema refs match; trigger mapping will be applied (optional).",
       "matchIdentity": "Schema refs match; identity mapping will be used (no mapping required).",
       "diffWillApply": "Schema refs differ ({{eventSchemaRef}} → {{payloadSchemaRef}}); trigger mapping will be applied.",
@@ -442,8 +444,8 @@
       "exampleLabel": "Example {{count}}",
       "eventTemplates": "Event templates",
       "sampleTemplates": "Sample templates",
-      "emailTemplate": "Inbound Email",
-      "webhookTemplate": "Webhook Event"
+      "emailTemplate": "Inbound email",
+      "webhookTemplate": "Webhook event"
     },
     "toasts": {
       "confirmSystemRun": "Confirm you want to run this system workflow.",
@@ -461,13 +463,13 @@
     "validation": {
       "invalidJson": "Invalid JSON",
       "summaryTitle": "Some fields need attention before this run can start",
-      "summaryDescription": "Fix the fields below, switch to Form Builder, or use a sample payload button.",
+      "summaryDescription": "Fix the fields below, switch to Form builder, or use a sample payload button.",
       "moreErrors": "+{{count}} more…"
     },
     "sampleEmailBody": "Sample email body",
     "sections": {
-      "schemaAndEvents": "Schema & Events",
-      "payloadTools": "Payload Tools"
+      "schemaAndEvents": "Schema & events",
+      "payloadTools": "Payload tools"
     },
     "startFailure": {
       "engineUnavailableTitle": "The workflow engine could not be reached",
@@ -475,6 +477,7 @@
       "launchFailedTitle": "The run could not start",
       "launchFailedDescription": "The run was recorded and marked failed. Open it to see the error.",
       "genericTitle": "The run did not start",
+      "missingRunId": "The server did not return a run id for the started run.",
       "technicalDetails": "Technical details"
     },
     "startProgress": "Connecting to the workflow engine…",
@@ -535,7 +538,10 @@
         "renewal": "the contract's renewal decision date",
         "contractEnd": "the contract's end date",
         "warrantyEnd": "the asset's warranty end date",
+        "licenseExpiration": "the license's expiration date (or its reminder date)",
         "maintenanceDue": "the asset maintenance due date",
+        "checkinDue": "the asset's expected check-in date",
+        "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
       }
     }
@@ -552,9 +558,9 @@
     },
     "filters": {
       "eventNameLabel": "Event name",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Event name…",
       "correlationKeyLabel": "Correlation key",
-      "correlationKeyPlaceholder": "corr-123",
+      "correlationKeyPlaceholder": "Correlation key…",
       "statusLabel": "Status",
       "fromLabel": "From",
       "toLabel": "To",
@@ -566,8 +572,7 @@
       "exportCsv": "Export CSV",
       "exportJson": "Export JSON",
       "close": "Close",
-      "viewRunDetails": "View run details",
-      "backToEvents": "Back to events"
+      "viewRunDetails": "View run details"
     },
     "table": {
       "schemaConflict": "catalog ≠ submission",
@@ -576,7 +581,7 @@
         "correlation": "Correlation",
         "schema": "Schema",
         "status": "Status",
-        "matchedRun": "Matched Run",
+        "matchedRun": "Matched run",
         "payload": "Payload",
         "created": "Created"
       }
@@ -586,7 +591,7 @@
       "empty": "No workflow events found."
     },
     "detail": {
-      "title": "Event Detail",
+      "title": "Event detail",
       "loading": "Loading event detail...",
       "eventIdLabel": "Event ID",
       "statusLabel": "Status",
@@ -629,8 +634,7 @@
     },
     "actions": {
       "refresh": "Refresh",
-      "loadMore": "Load more",
-      "backToList": "Back to dead letter"
+      "loadMore": "Load more"
     },
     "table": {
       "columns": {
@@ -639,7 +643,7 @@
         "version": "Version",
         "status": "Status",
         "retries": "Retries",
-        "failedSteps": "Failed Steps",
+        "failedSteps": "Failed steps",
         "updated": "Updated"
       }
     },
@@ -656,7 +660,7 @@
       "emptyValue": "—"
     },
     "header": {
-      "title": "Workflow Audit"
+      "title": "Workflow audit"
     },
     "actions": {
       "exportCsv": "Export CSV",
@@ -689,11 +693,11 @@
   },
   "designer": {
     "page": {
-      "controlPanelTitle": "Workflow Control Panel",
+      "controlPanelTitle": "Workflow control panel",
       "controlPanelDescription": "Manage schedules, runs, events, and the event catalog.",
-      "designerTitle": "Workflow Designer",
+      "designerTitle": "Workflow designer",
       "designerDescription": "Build and maintain workflow automations.",
-      "editorTitle": "Workflow Editor",
+      "editorTitle": "Workflow editor",
       "editorDescription": "Choose a workflow to edit or create a new workflow."
     },
     "controlPanel": {
@@ -701,8 +705,8 @@
         "schedules": "Schedules",
         "runs": "Runs",
         "events": "Events",
-        "eventCatalog": "Event Catalog",
-        "deadLetter": "Dead Letter"
+        "eventCatalog": "Event catalog",
+        "deadLetter": "Dead letter"
       },
       "quota": {
         "consumedLabel": "Consumed",
@@ -715,14 +719,13 @@
         "title": "Workflow actions",
         "unavailable": "Unavailable",
         "unlimitedPlan": "Unlimited plan",
-        "unlimitedRemaining": "Unlimited"
+        "unlimitedRemaining": "Unlimited",
+        "unlimited": "Unlimited"
       }
     },
     "toolbar": {
-      "backToList": "Back to workflows",
-      "newWorkflow": "New Workflow",
-      "saveDraft": "Save Draft",
-      "saving": "Saving...",
+      "newWorkflow": "New workflow",
+      "saveDraft": "Save draft",
       "publish": "Publish",
       "publishing": "Publishing...",
       "run": "Run",
@@ -739,6 +742,7 @@
       "pauseTitle": "Active: new events start runs. Click to pause.",
       "pausedBadge": "Paused",
       "activeBadge": "Active",
+      "autoPausedTitle": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.",
       "runPausedReason": "Paused: resume the workflow to run it.",
       "pauseTitleDate": "Active: runs start on the dates this workflow watches. Click to pause.",
       "resumeTitleDate": "Paused: watched dates don’t start runs. Click to make it active.",
@@ -758,8 +762,8 @@
       "latestPublishedVersion": "Latest published version: {{version}}",
       "triggerTypeLabel": "Trigger type",
       "triggerTypePlaceholder": "Select trigger type",
-      "triggerTypeHelp": "Choose how this workflow starts: only when you run it, when an event happens, or on a date from a record (like a contract’s end date). Reusable schedules are managed in the Workflow Control Panel.",
-      "manualTriggerNote": "This workflow has no trigger. It can still be run manually and scheduled from the Workflow Control Panel once it has a pinned payload schema and a published version.",
+      "triggerTypeHelp": "Choose how this workflow starts: only when you run it, when an event happens, or on a date from a record (like a contract’s end date). Reusable schedules are managed in the Workflow control panel.",
+      "manualTriggerNote": "This workflow has no trigger. It can still be run manually and scheduled from the Workflow control panel once it has a pinned payload schema and a published version.",
       "eventCategoryLabel": "Event category",
       "eventLabel": "Event",
       "selectEventCategory": "Select event category",
@@ -786,7 +790,7 @@
       "inferredSchemaPrefix": "Current inferred schema:",
       "noSchemaInferred": "No schema inferred yet.",
       "unknownSchemaRef": "Unknown schema ref. Open Advanced schema settings and choose a valid schema version.",
-      "workflowStepsHeading": "Workflow Steps",
+      "workflowStepsHeading": "Workflow steps",
       "workflowStepsListHint": "Drag steps to reorder or move between pipes.",
       "workflowStepsGraphHint": "Pan/zoom the graph. Branches render as separate lanes.",
       "workflowStepsViewAria": "Workflow steps view",
@@ -796,7 +800,9 @@
       "dateSourceRenewal": "Contract renewal decision date",
       "dateSourceContractEnd": "Contract end date",
       "dateSourceWarranty": "Asset warranty end",
+      "dateSourceLicenseExpiration": "License expiration",
       "dateSourceMaintenanceDue": "Asset maintenance due",
+      "dateSourceCheckinDue": "Asset check-in due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
       "before": "Before",
@@ -819,6 +825,7 @@
       "tenantTimezoneOption": "Tenant timezone (default)",
       "searchTimezones": "Search timezones",
       "inputDataEventPending": "Choose the event above; your steps will read the data that event sends.",
+      "dateSourceTicketDueDate": "Ticket due date",
       "dateSourceTicketStatusAge": "Ticket in status for N days",
       "statusAgeStatus": "Status",
       "statusAgeStatusPlaceholder": "Select a status",
@@ -831,7 +838,11 @@
       "statusAgeRepeat": "Repeat while in status",
       "statusAgeRepeatEvery": "Repeat every (days)",
       "statusAgeNoActivity": "Only if there has been no activity (comments or changes by people) for that long",
-      "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days"
+      "statusAgeSummary": "Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days",
+      "saveSettings": "Save settings",
+      "eventCategoryOther": "Other",
+      "eventCategoryUnknown": "Unknown event",
+      "unknownEventOption": "Unknown event ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Read-only access: step editing is disabled.",
@@ -843,8 +854,8 @@
     "stepConfig": {
       "eventLabel": "Event",
       "selectEvent": "Select event",
-      "correlationKey": "Correlation Key Expression",
-      "payloadFilters": "Payload Filters",
+      "correlationKey": "Correlation key expression",
+      "payloadFilters": "Payload filters",
       "addFilter": "Add filter",
       "noFiltersConfigured": "No filters configured.",
       "loadingEventSchema": "Loading event schema fields...",
@@ -877,7 +888,13 @@
       "durationSummary": "Waits {{duration}}.",
       "durationEmpty": "Enter how long to wait, in any of these units.",
       "notFoundInTry": "This step is inside a Try. If nothing is found it currently continues, so the Catch branch won’t run. Make it fail instead to let Catch handle a missing record.",
-      "notFoundFailAction": "Fail so Catch can handle it"
+      "notFoundFailAction": "Fail so Catch can handle it",
+      "operatorLabel": "Operator",
+      "removeFilter": "Remove",
+      "valuesCommaSeparated": "Values (comma separated)",
+      "valueLabel": "Value",
+      "absoluteTimestampHint": "Stored as an absolute timestamp using your current browser timezone.",
+      "saveAsConflict": "\"{{saveAs}}\" conflicts with an existing step output path"
     },
     "mappingExpr": {
       "add": "Add",
@@ -887,9 +904,11 @@
       "expressionLabel": "Expression"
     },
     "schemaForm": {
-      "sectionTitle": "Node Configuration",
+      "sectionTitle": "Node configuration",
       "stepSettings": "Step settings",
-      "missingRequired": "Missing required: {{fields}}"
+      "missingRequired": "Missing required: {{fields}}",
+      "advancedOptions": "Advanced options",
+      "invalidJson": "Invalid JSON"
     },
     "fieldMetadata": {
       "actionId": {
@@ -901,31 +920,31 @@
         "description": "Action version number"
       },
       "inputMapping": {
-        "label": "Input Mapping",
+        "label": "Input mapping",
         "description": "Map data to action inputs"
       },
       "saveAs": {
-        "label": "Save Result As",
+        "label": "Save result as",
         "description": "Variable name or assignment path (e.g., result, vars.result, payload.result)"
       },
       "idempotencyKey": {
-        "label": "Idempotency Key",
+        "label": "Idempotency key",
         "description": "Expression that produces a unique key to prevent duplicate executions. If the same key is seen twice, the cached result is returned."
       },
       "onError": {
-        "label": "Error Handling",
+        "label": "Error handling",
         "description": "How to handle errors"
       },
       "eventName": {
-        "label": "Event Name",
+        "label": "Event name",
         "description": "Name of the event to wait for"
       },
       "correlationKey": {
-        "label": "Correlation Key",
+        "label": "Correlation key",
         "description": "Expression to match incoming events"
       },
       "filters": {
-        "label": "Payload Filters",
+        "label": "Payload filters",
         "description": "Optional event payload filters (AND semantics)"
       },
       "timeoutMs": {
@@ -933,7 +952,7 @@
         "description": "Maximum time to wait in milliseconds"
       },
       "mode": {
-        "label": "Wait Mode",
+        "label": "Wait mode",
         "description": "Duration or until time"
       },
       "durationMs": {
@@ -945,7 +964,7 @@
         "description": "Expression resolving to an absolute date/time"
       },
       "state": {
-        "label": "State Name",
+        "label": "State name",
         "description": "The state to transition to"
       },
       "assign": {
@@ -953,7 +972,7 @@
         "description": "Variables to assign"
       },
       "taskType": {
-        "label": "Task Type",
+        "label": "Task type",
         "description": "Type of human task"
       },
       "title": {
@@ -961,78 +980,82 @@
         "description": "Task title shown to assignee"
       },
       "contextData": {
-        "label": "Context Data",
+        "label": "Context data",
         "description": "Additional data to include with the task"
       }
     },
     "actions": {
       "ai.infer": {
-        "label": "Infer Structured Output",
+        "label": "Infer structured output",
         "description": "Generate structured workflow data from a prompt using the configured AI provider."
       },
       "store.get": {
-        "label": "Get Stored Value",
+        "label": "Get stored value",
         "description": "Read a value saved earlier, by namespace and key."
       },
       "store.set": {
-        "label": "Set Stored Value",
+        "label": "Set stored value",
         "description": "Save a value under a namespace and key so later runs can read it."
       },
       "store.delete": {
-        "label": "Delete Stored Value",
+        "label": "Delete stored value",
         "description": "Delete a saved value by namespace and key."
       },
       "store.increment": {
-        "label": "Increment Stored Number",
+        "label": "Increment stored number",
         "description": "Add to a saved number, such as a counter or tally, by namespace and key."
       },
       "store.list": {
-        "label": "List Stored Values",
+        "label": "List stored values",
         "description": "List the values saved in one namespace."
       },
       "store.list_namespaces": {
-        "label": "List Store Namespaces",
+        "label": "List store namespaces",
         "description": "List workflow data-store namespaces used by this tenant."
       },
       "links.upsert": {
-        "label": "Upsert Entity Link",
+        "label": "Upsert entity link",
         "description": "Create or update a persisted link between two workflow entities."
       },
       "links.lookup": {
-        "label": "Lookup Entity Links",
+        "label": "Lookup entity links",
         "description": "Find persisted entity links by source entity and direction."
       },
       "links.delete": {
-        "label": "Delete Entity Links",
+        "label": "Delete entity links",
         "description": "Delete persisted entity links by side and optional relation."
       },
       "links.list": {
-        "label": "List Entity Links",
+        "label": "List entity links",
         "description": "List persisted entity links in a namespace."
       },
       "links.list_namespaces": {
-        "label": "List Link Namespaces",
+        "label": "List link namespaces",
         "description": "List workflow entity-link namespaces used by this tenant."
       },
       "assets.get_maintenance": {
-        "label": "Get Asset Maintenance",
+        "label": "Get asset maintenance",
         "description": "Find a maintenance plan and occurrence by plan, occurrence, or linked ticket."
       },
       "assets.create_maintenance_ticket": {
-        "label": "Create Asset Maintenance Ticket",
+        "label": "Create asset maintenance ticket",
         "description": "Create and link a ticket for an open maintenance occurrence."
       },
       "assets.complete_maintenance": {
-        "label": "Complete Asset Maintenance",
+        "label": "Complete asset maintenance",
         "description": "Record completed maintenance and open the next occurrence."
       },
       "assets.skip_maintenance": {
-        "label": "Skip Asset Maintenance",
+        "label": "Skip asset maintenance",
         "description": "Skip an occurrence with a reason and open the next one."
       },
       "assets.set_maintenance_paused": {
-        "label": "Pause or Resume Asset Maintenance",
+        "label": "Pause or resume asset maintenance",
         "description": "Pause or resume a maintenance plan."
+      },
+      "assets.find": {
+        "label": "Find assets",
+        "description": "Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status."
       }
     },
     "validation": {
@@ -1042,7 +1065,10 @@
         "valid": "Valid",
         "unknown": "Unknown"
       },
-      "errors": "Validation errors"
+      "errors": "Validation errors",
+      "errorsHeading": "Validation errors",
+      "warningsHeading": "Validation warnings",
+      "stepFallbackName": "Step {{index}}"
     },
     "discardDialog": {
       "title": "Discard unsaved changes?",
@@ -1094,15 +1120,15 @@
           "description": "Conditional branching"
         },
         "control.forEach": {
-          "label": "For Each",
+          "label": "For each",
           "description": "Iterate over items"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Handle errors"
         },
         "control.callWorkflow": {
-          "label": "Call Workflow",
+          "label": "Call workflow",
           "description": "Invoke another workflow"
         },
         "control.return": {
@@ -1112,15 +1138,15 @@
       },
       "nodes": {
         "state.set": {
-          "label": "Set State",
+          "label": "Set state",
           "description": "Update the workflow state"
         },
         "event.wait": {
-          "label": "Wait for Event",
+          "label": "Wait for event",
           "description": "Wait for an external event"
         },
         "time.wait": {
-          "label": "Wait for Time",
+          "label": "Wait for time",
           "description": "Wait for a duration or until a date/time"
         },
         "transform.assign": {
@@ -1128,19 +1154,19 @@
           "description": "Set values in the payload or workflow variables"
         },
         "action.call": {
-          "label": "Call Action",
+          "label": "Call action",
           "description": "Invoke a registered action"
         },
         "email.parseBody": {
-          "label": "Parse Email Body",
+          "label": "Parse email body",
           "description": "Parse and sanitize email reply body"
         },
         "email.renderCommentBlocks": {
-          "label": "Render Comment Blocks",
+          "label": "Render comment blocks",
           "description": "Render comment blocks from email content"
         },
         "human.task": {
-          "label": "Human Task",
+          "label": "Human task",
           "description": "Pause for human task completion"
         }
       },
@@ -1148,6 +1174,10 @@
         "ticket": {
           "label": "Ticket",
           "description": "Ticket actions"
+        },
+        "asset": {
+          "label": "Asset",
+          "description": "Select the devices matching a condition, such as pending patches or a stale check-in."
         },
         "contact": {
           "label": "Contact",
@@ -1177,6 +1207,10 @@
           "label": "CRM",
           "description": "CRM actions"
         },
+        "activities": {
+          "label": "Activities",
+          "description": "Resolve user activity groups and file activities like tickets into them."
+        },
         "transform": {
           "label": "Transform",
           "description": "Transform actions"
@@ -1186,12 +1220,16 @@
           "description": "AI actions"
         },
         "data-store": {
-          "label": "Data Store",
+          "label": "Data store",
           "description": "Read and write durable workflow state across runs."
         },
         "maintenance": {
           "label": "Maintenance",
           "description": "Find asset maintenance, create linked tickets, complete or skip occurrences, and pause or resume plans."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Add or remove tags on tickets, clients, contacts, and other taggable records."
         }
       },
       "noMatches": {
@@ -1243,11 +1281,12 @@
       "publishFailed": "Failed to publish workflow",
       "publishValidationErrors": "Publish failed - fix validation errors",
       "systemEventMissingSchema": "This system event is missing a valid schema and cannot be selected until fixed.",
-      "publishedVersion": "Published version {{version}}. New runs use this version."
+      "publishedVersion": "Published version {{version}}. New runs use this version.",
+      "copiedPath": "Copied: {{path}}"
     },
     "propsPanel": {
       "resizeAria": "Resize properties panel",
-      "settingsTitle": "Workflow Settings",
+      "settingsTitle": "Workflow settings",
       "settingsSubtitle": "Visibility, pausing, and safety controls.",
       "visibleToUsers": "Visible to users",
       "paused": "Paused (stop new runs)",
@@ -1256,6 +1295,7 @@
       "autoPauseFailureRate": "Auto-pause on failure rate",
       "failureRateThreshold": "Failure rate threshold",
       "minRunsBeforeAutoPause": "Min runs before auto-pause",
+      "autoPausedNotice": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).",
       "resizeHint": "Drag to resize. Double-click to widen or narrow."
     },
     "trigger": {
@@ -1269,7 +1309,30 @@
       "mappingTitle": "Trigger mapping",
       "mappingNotRequired": "Mapping: Not required.",
       "mappingErrors": "Mapping errors",
-      "mappingWarnings": "Mapping warnings"
+      "mappingWarnings": "Mapping warnings",
+      "eventSchemaTitle": "Trigger event schema",
+      "effectiveSourceSchemaTitle": "Effective trigger source schema",
+      "eventMissingSchemaRef": "This event is missing a valid schema reference. Publishing and running are disabled until it is fixed.",
+      "eventNotInCatalogPrefix": "Trigger event",
+      "eventNotInCatalogSuffix": "is not present in the event catalog. Publishing and running are disabled until it is fixed.",
+      "eventCatalogLoadFailed": "Failed to load the event catalog. Publishing and running are disabled for event-triggered workflows until this loads.",
+      "mappingCustomActive": "Custom trigger mapping is active.",
+      "mappingRequired": "Trigger mapping is required to run this workflow.",
+      "mappingOptionalActive": "Optional trigger mapping is active.",
+      "usingTriggerPayload": "Using trigger payload as workflow input.",
+      "triggerLabel": "Trigger:",
+      "noSourceSchemaPrefix": "No source schema available for this event yet. Add",
+      "noSourceSchemaSuffix": "in the event catalog or set an override.",
+      "mappingRequiredMismatch": "Mapping is required because trigger schema and workflow input schema do not match.",
+      "useEventSchema": "Use event schema",
+      "configureMapping": "Configure mapping",
+      "hideMapping": "Hide mapping",
+      "showMapping": "Show mapping",
+      "mapDataFromPrefix": "Map data from",
+      "mapDataFromSuffix": "to workflow input.",
+      "viewSchema": "View schema",
+      "viewEffective": "View effective",
+      "moreIssues": "+{{count}} more"
     },
     "schemaSettings": {
       "lockVersion": "Lock schema version",
@@ -1284,32 +1347,71 @@
       "notLoaded": "Schema not loaded yet.",
       "loadPreviewFailed": "Failed to load schema preview.",
       "selectVersionPlaceholder": "Select schema version…",
-      "payloadRefAdvanced": "Payload schema ref (advanced)"
+      "payloadRefAdvanced": "Payload schema ref (advanced)",
+      "triggerSchemaTitle": "Trigger schema",
+      "clockTriggerPinned": "Clock triggers always stay pinned to the fixed workflow clock contract.",
+      "hide": "Hide",
+      "edit": "Edit",
+      "clear": "Clear",
+      "hideFields": "Hide fields",
+      "previewFields": "Preview fields",
+      "viewJsonSchema": "View JSON Schema",
+      "viewPublished": "View published",
+      "noTopLevelProperties": "No top-level properties.",
+      "hideAdvanced": "Hide advanced schema settings",
+      "modeLabel": "Mode:",
+      "modePinned": "Pinned",
+      "modeInferred": "Inferred",
+      "close": "Close",
+      "loadingSchema": "Loading schema…",
+      "publishedContractSchema": "Published contract schema",
+      "publishedSnapshot": "Published schema snapshot.",
+      "publishedSnapshotMissing": "Published schema snapshot missing; showing current schema registry output.",
+      "publishedLoadFailed": "Failed to load published schema.",
+      "noPublishedSnapshot": "No published schema snapshot is stored for version {{version}}.",
+      "noPublishedSnapshotWithRef": "No published schema snapshot is stored for version {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Schema preview is available once loaded.",
+      "unknownSchema": "{{schema}} (unknown)",
+      "moreFields": "+{{count}} more"
     },
     "expression": {
       "insertField": "Insert field",
       "enterPlaceholder": "Enter expression...",
-      "conditionPlaceholder": "e.g. payload.status = \"open\" and payload.count > 3"
+      "conditionPlaceholder": "e.g. payload.status = \"open\" and payload.count > 3",
+      "errorsHeading": "Expression errors",
+      "warningsHeading": "Warnings",
+      "infoHeading": "Expression info",
+      "invalid": "Invalid expression",
+      "invalidWithReason": "Invalid expression: {{reason}}"
     },
     "dataContext": {
-      "availableDataAtStep": "Available Data at This Step",
+      "availableDataAtStep": "Available data at this step",
       "payload": "Payload",
       "noPayloadFields": "No payload fields",
       "payloadSchemaRefHint": "Set 'Payload schema ref' to define payload structure",
-      "stepOutputs": "Step Outputs (vars)",
+      "stepOutputs": "Step outputs (vars)",
       "outputSchemaUnavailable": "Output schema not available",
       "noFields": "No fields",
       "copyAllPaths": "Copy all paths",
-      "copyAllFieldPaths": "Copy all field paths"
+      "copyAllFieldPaths": "Copy all field paths",
+      "copyPath": "Copy {{path}}",
+      "copied": "Copied!",
+      "noPreviousSteps": "No previous steps with \"Save output as\" configured",
+      "globals": "Globals",
+      "transformedObject": "Transformed object output",
+      "environmentVariables": "Environment variables",
+      "workflowSecrets": "Workflow secrets",
+      "caughtErrorStep": "Error caught by this try/catch",
+      "caughtErrorOption": "error (caught by this try/catch)"
     },
-    "logoAlt": "Workflow Editor Logo",
+    "logoAlt": "Workflow editor logo",
     "nodes": {
       "action": "Action:",
       "process": "Process:",
       "clientId": "Client ID:",
-      "clientSecret": "Client Secret:",
+      "clientSecret": "Client secret:",
       "tenantId": "Tenant ID:",
-      "userEmail": "User Email:"
+      "userEmail": "User email:"
     },
     "entityLookup": {
       "added": "Added “{{action}}”. Later steps can use its output under vars.{{saveAs}}.",
@@ -1381,9 +1483,11 @@
         "lt": "is less than",
         "lte": "is at most",
         "contains": "contains",
+        "not_contains": "does not contain",
+        "contains_ci": "contains, ignoring case",
+        "not_contains_ci": "does not contain, ignoring case",
         "starts_with": "starts with",
         "ends_with": "ends with",
-        "not_contains": "does not contain",
         "not_starts_with": "does not start with",
         "not_ends_with": "does not end with",
         "is_empty": "is empty",
@@ -1408,7 +1512,7 @@
     "firstPublish": {
       "messageEvent": "Publishing starts this workflow. From now on it runs every time “{{event}}” happens. You can pause it at any time.",
       "messageDate": "Publishing starts this workflow. From now on it runs on the dates its date trigger selects. You can pause it at any time.",
-      "messageManual": "Publishing makes this workflow available to run. Nothing starts it automatically: run it with Run, or add a schedule in the Workflow Control Panel.",
+      "messageManual": "Publishing makes this workflow available to run. Nothing starts it automatically: run it with Run, or add a schedule in the Workflow control panel.",
       "title": "Publish and start this workflow?",
       "confirm": "Publish",
       "cancel": "Cancel"
@@ -1456,6 +1560,42 @@
         "loadError": "Failed to load skipped events.",
         "empty": "No skipped events in this window."
       }
+    },
+    "waitFilterOperators": {
+      "equals": "equals",
+      "notEquals": "not equals",
+      "in": "in",
+      "notIn": "not in",
+      "exists": "exists",
+      "notExists": "not exists",
+      "greaterThan": "greater than",
+      "greaterThanOrEqual": "greater than or equal",
+      "lessThan": "less than",
+      "lessThanOrEqual": "less than or equal",
+      "contains": "contains",
+      "startsWith": "starts with",
+      "endsWith": "ends with"
+    },
+    "schemaPolicy": {
+      "dateTriggerMismatch": "Date trigger payload schema must match its selected source.",
+      "eventCatalogLoadFailed": "Event catalog failed to load. Publishing and running are disabled until it loads.",
+      "triggerEventMissing": "Trigger event \"{{eventName}}\" is not present in the event catalog.",
+      "eventSchemaInvalid": "{{sourceLabel}} \"{{eventName}}\" {{schemaLabel}}. Fix the event catalog entry to include a valid schema before publishing or running.",
+      "timeTriggerFixedContract": "Time-triggered workflows use the fixed clock payload contract and cannot infer or override a different schema.",
+      "manualMustPin": "Manual workflows must pin a payload schema before publishing or running.",
+      "registryLoadFailed": "Schema registry failed to load. Publishing and running are disabled until it loads.",
+      "noSchemaForEvent": "No schema is available for trigger event \"{{eventName}}\". Publishing and running are disabled until it is fixed.",
+      "unknownSchemaRef": "Workflow payload schema ref \"{{ref}}\" is unknown. Publishing and running are disabled until it is fixed.",
+      "fixMappingErrors": "Fix workflow mapping errors before publishing or running.",
+      "fixValidationErrors": "Fix workflow validation errors before publishing or running.",
+      "eventCatalogLoading": "Event catalog is still loading. Running is disabled until it loads.",
+      "registryLoading": "Schema registry is still loading. Running is disabled until it loads.",
+      "eventCatalogLoadingPublish": "Event catalog is still loading. Publishing is disabled until it loads.",
+      "registryLoadingPublish": "Schema registry is still loading. Publishing is disabled until it loads.",
+      "systemEvent": "System event",
+      "tenantEvent": "Tenant event",
+      "missingSchemaRef": "is missing a schema ref",
+      "unknownSchemaRefShort": "has an unknown schema ref"
     }
   },
   "actionInputFieldInfo": {
@@ -1482,11 +1622,13 @@
     "ticketSelect": "Select ticket",
     "ticketTypeAbove": "Type above to search tickets",
     "placeholders": {
-      "board": "Select Board",
-      "client": "Select Client",
-      "contact": "Select Contact",
-      "user": "Select User",
-      "userOrTeam": "Select User or Team"
+      "board": "Select board",
+      "client": "Select client",
+      "contact": "Select contact",
+      "user": "Select user",
+      "userOrTeam": "Select user or team",
+      "field": "Select {{field}}",
+      "users": "Select users"
     },
     "errors": {
       "loadTicket": "Failed to load ticket",
@@ -1495,24 +1637,51 @@
     },
     "dependencyHints": {
       "contact": {
-        "client_id": "Choose a fixed Client first to load contact options."
+        "client_id": "Choose a fixed client first to load contact options."
       },
       "client-location": {
-        "client_id": "Choose a fixed Client first to load location options."
+        "client_id": "Choose a fixed client first to load location options."
       },
       "ticket-category": {
-        "board_id": "Choose a fixed Board first to load category options."
+        "board_id": "Choose a fixed board first to load category options."
       },
       "ticket-category-any": {
-        "board_id": "Choose a fixed Board first to load category options."
+        "board_id": "Choose a fixed board first to load category options."
       },
       "ticket-status": {
-        "board_id": "Choose a fixed Board first to load status options.",
-        "ticket_id": "Choose a fixed Ticket first to load status options."
+        "board_id": "Choose a fixed board first to load status options.",
+        "ticket_id": "Choose a fixed ticket first to load status options."
       },
       "ticket-subcategory": {
-        "board_id": "Choose a fixed Board first to load subcategory options.",
-        "category_id": "Choose a fixed Category first to load subcategory options."
+        "board_id": "Choose a fixed board first to load subcategory options.",
+        "category_id": "Choose a fixed category first to load subcategory options."
+      },
+      "project-phase": {
+        "project_id": "Choose a fixed project first to load phase options.",
+        "target_project_id": "Choose a fixed project first to load phase options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load phase options."
+        }
+      },
+      "project-task": {
+        "project_id": "Choose a fixed project first to load task options.",
+        "phase_id": "Choose a fixed phase first to load task options.",
+        "target_project_id": "Choose a fixed project first to load task options.",
+        "target_phase_id": "Choose a fixed phase first to load task options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load task options.",
+          "phase_id": "Choose a fixed phase first to load task options."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Choose a fixed project first to load status options.",
+        "phase_id": "Choose a fixed phase first to load status options.",
+        "target_project_id": "Choose a fixed project first to load status options.",
+        "target_phase_id": "Choose a fixed phase first to load status options.",
+        "filters": {
+          "project_id": "Choose a fixed project first to load status options.",
+          "phase_id": "Choose a fixed phase first to load status options."
+        }
       }
     },
     "ticketNoMatches": "No tickets match. Try the ticket number (for example 1122) or words from the title.",
@@ -1525,7 +1694,9 @@
       "noEndDate": "No end date",
       "warrantyEndsOn": "Warranty ends {{date}}",
       "noWarrantyEnd": "No warranty end date",
-      "anyBoardStatus": "{{name}} (any board)"
+      "anyBoardStatus": "{{name}} (any board)",
+      "user": "User: {{name}}",
+      "team": "Team: {{name}}"
     },
     "clientScope": {
       "showingAll": "Showing every client",
@@ -1588,13 +1759,12 @@
     }
   },
   "taskInbox": {
-    "title": "Task Inbox",
-    "backToList": "← Back to Task List",
+    "title": "Task inbox",
     "tabs": {
       "pending": "Pending",
       "claimed": "Claimed",
       "completed": "Completed",
-      "all": "All Tasks"
+      "all": "All tasks"
     }
   },
   "taskList": {
@@ -1624,15 +1794,15 @@
     "retry": "Retry",
     "youPronoun": "You",
     "noForm": "No form available for this task.",
-    "contextData": "Context Data",
-    "responseData": "Response Data",
+    "contextData": "Context data",
+    "responseData": "Response data",
     "fields": {
       "status": "Status",
       "priority": "Priority",
       "created": "Created",
-      "dueDate": "Due Date",
-      "claimedBy": "Claimed By",
-      "completedBy": "Completed By"
+      "dueDate": "Due date",
+      "claimedBy": "Claimed by",
+      "completedBy": "Completed by"
     },
     "tabs": {
       "details": "Details",
@@ -1640,8 +1810,8 @@
       "history": "History"
     },
     "actions": {
-      "claim": "Claim Task",
-      "unclaim": "Unclaim Task"
+      "claim": "Claim task",
+      "unclaim": "Unclaim task"
     },
     "errors": {
       "loadFailed": "Failed to load task details. Please try again.",
@@ -1669,7 +1839,7 @@
   },
   "taskForm": {
     "actions": {
-      "complete": "Complete Task",
+      "complete": "Complete task",
       "cancel": "Cancel"
     }
   },
@@ -1683,15 +1853,14 @@
     }
   },
   "embeddedTaskInbox": {
-    "title": "My Tasks",
-    "viewAll": "View All",
-    "backToTasks": "← Back to Tasks"
+    "title": "My tasks",
+    "viewAll": "View all"
   },
   "actionButton": {
     "processing": "Processing...",
     "confirm": "Confirm",
     "cancel": "Cancel",
-    "confirmTitle": "Confirm Action"
+    "confirmTitle": "Confirm action"
   },
   "stepNameField": {
     "label": "Step name"
@@ -1700,7 +1869,13 @@
     "toggleLabel": "Save output",
     "placeholder": "e.g., ticketDefaults",
     "copyPathTitle": "Copy full path",
-    "accessibleAs": "Accessible as:"
+    "accessibleAs": "Accessible as:",
+    "validation": {
+      "reservedName": "\"{{name}}\" is a reserved variable name",
+      "pointerField": "JSON pointer save paths must target a payload field",
+      "pathShape": "Save output path must be a variable name or a scoped path such as payload.result",
+      "segmentNames": "Path segments should start with a letter and contain only letters, numbers, and underscores"
+    }
   },
   "aiSchemaSection": {
     "heading": "AI response format",
@@ -1753,7 +1928,17 @@
       "noCodeBlock": "References cannot be inserted inside code blocks. Move the cursor to another block and try again."
     },
     "placeholder": "Compose markdown text…",
-    "referenceHint": "References render as inline chips and persist as workflow-safe reference nodes."
+    "referenceHint": "References render as inline chips and persist as workflow-safe reference nodes.",
+    "blockTypes": {
+      "paragraph": "Paragraph",
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "bulletList": "Bullet list",
+      "numberedList": "Numbered list",
+      "quote": "Quote",
+      "codeBlock": "Code block"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -1777,7 +1962,15 @@
     "emptyActivePrompt": "New steps go here. Pick one from the palette.",
     "stepCount": "({{count}} steps)",
     "stepCount_few": "({{count}} steps)",
-    "stepCount_many": "({{count}} steps)"
+    "stepCount_many": "({{count}} steps)",
+    "summary": {
+      "iterateAs": "iterate as",
+      "catchAs": "catch as",
+      "filters": "filters: {{total}}",
+      "timeout": "timeout: {{ms}}ms",
+      "waitFor": "for {{duration}}",
+      "untilExpression": "until expression"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Expression editor",
@@ -1839,22 +2032,54 @@
         }
       },
       "functionsHeading": "Functions",
-      "transformsPointer": "For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for \"text\" or \"regex\"."
+      "transformsPointer": "For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for \"text\" or \"regex\".",
+      "functions": {
+        "nowIso": "Current timestamp as an ISO-8601 string.",
+        "coalesce": "First argument that is neither null nor undefined, else null.",
+        "len": "Length of a string or array; 0 for anything else.",
+        "toString": "String form of any value; empty string for null/undefined.",
+        "append": "Concatenate onto a list. Non-array lists are wrapped ([] for null/undefined); array values are spread.",
+        "contains": "True when text includes part (case-sensitive). False when either is missing.",
+        "containsCI": "True when present text includes part without case sensitivity.",
+        "notContainsCI": "True when present text does not include part without case sensitivity.",
+        "startsWith": "True when text begins with prefix (case-sensitive). False when either is missing.",
+        "endsWith": "True when text ends with suffix (case-sensitive). False when either is missing.",
+        "notContains": "True unless text includes part (case-sensitive). True when text is missing or is not a string. Given a list, true when no element includes part.",
+        "notStartsWith": "True unless text begins with prefix (case-sensitive). True when text is missing or is not a string. Given a list, true when no element begins with prefix.",
+        "notEndsWith": "True unless text ends with suffix (case-sensitive). True when text is missing or is not a string. Given a list, true when no element ends with suffix.",
+        "lower": "Text in lower case; empty string for null/undefined. Use it for case-insensitive comparisons.",
+        "upper": "Text in upper case; empty string for null/undefined.",
+        "truncate": "Text shortened to at most length characters, ending with \"...\" (or your own ending) when it was cut. Empty string for null/undefined.",
+        "substring": "Part of the text from start (0 is the first character; negative counts from the end), up to length characters. Empty string for null/undefined."
+      }
     },
     "preview": {
       "title": "Preview with sample data",
       "emptyResult": "(empty)",
       "cannotPreview": "Can’t preview yet: {{message}}"
+    },
+    "metaFields": {
+      "state": "Workflow state",
+      "traceId": "Trace ID",
+      "tags": "Workflow tags"
+    },
+    "errorFields": {
+      "message": "What went wrong",
+      "code": "Error code from the failing action, e.g. NOT_FOUND",
+      "category": "Kind of error, e.g. ActionError or ValidationError",
+      "nodePath": "Which step failed",
+      "at": "When it failed (ISO 8601)",
+      "details": "Extra details from the failing action"
     }
   },
   "sourceDataTree": {
     "searchPlaceholder": "Search fields...",
     "sections": {
       "payload": "Payload",
-      "vars": "Step Outputs (vars)",
-      "loopContext": "Loop Context",
-      "workflowMeta": "Workflow Meta",
-      "errorContext": "Error Context"
+      "vars": "Step outputs (vars)",
+      "loopContext": "Loop context",
+      "workflowMeta": "Workflow meta",
+      "errorContext": "Error context"
     },
     "vars": {
       "emptyPrefix": "No vars yet. Use",
@@ -1880,7 +2105,7 @@
       "incomplete": "Configure input mappings",
       "mappingCount": "{{mapped}} of {{required}} required fields mapped"
     },
-    "openEditor": "Open Mapping Editor",
+    "openEditor": "Open mapping editor",
     "errorsHeading": "Errors ({{count}})",
     "warningsHeading": "Warnings ({{count}})",
     "moreErrors": "+{{count}} more errors",
@@ -1898,7 +2123,7 @@
     "askAi": {
       "ariaLabel": "Ask AI for transform help",
       "title": "Ask AI",
-      "shortcutHint": "Open Quick Ask for transform guidance"
+      "shortcutHint": "Open Quick ask for transform guidance"
     },
     "applySuggestions": "Apply suggestions ({{count}})",
     "applySuggestionTitle": "Apply suggestion: {{sourcePath}}",
@@ -1925,7 +2150,24 @@
     },
     "primitiveList": {
       "placeholder": "Enter one value per line, or comma-separated",
-      "helperText": "Use newline, comma, or semicolon separators."
+      "helperText": "Use newline, comma, or semicolon separators.",
+      "errors": {
+        "number": "Item {{index}} is not a valid number",
+        "integer": "Item {{index}} must be an integer",
+        "minimum": "Item {{index}} must be >= {{value}}",
+        "maximum": "Item {{index}} must be <= {{value}}",
+        "boolean": "Item {{index}} must be true/false",
+        "email": "Item {{index}} is not a valid email address",
+        "minLength_one": "Item {{index}} must be at least {{count}} character",
+        "minLength_other": "Item {{index}} must be at least {{count}} characters",
+        "maxLength_one": "Item {{index}} must be at most {{count}} character",
+        "maxLength_other": "Item {{index}} must be at most {{count}} characters",
+        "pattern": "Item {{index}} does not match required format",
+        "minItems_one": "At least {{count}} value required",
+        "minItems_other": "At least {{count}} values required",
+        "maxItems_one": "At most {{count}} value allowed",
+        "maxItems_other": "At most {{count}} values allowed"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Collapse {{title}}",
@@ -1998,14 +2240,21 @@
     "partialMatchSuffix": "(similar name: check before using)",
     "kindMatchSuffix": "(same kind of record)",
     "kindMatchSuffixAn": "(also an {{kind}})",
-    "kindMatchSuffixA": "(also a {{kind}})"
+    "kindMatchSuffixA": "(also a {{kind}})",
+    "compatibility": {
+      "exact": "Exact match",
+      "coercible": "Can be converted",
+      "incompatible": "Incompatible types",
+      "unknown": "Unknown compatibility",
+      "unknownType": "unknown"
+    }
   },
   "schemaReference": {
     "selectAction": "Select an action to see its input/output schema",
     "viewDetails": "View schema details",
     "hideDetails": "Hide schema details",
-    "inputSchemaTitle": "Input Schema",
-    "outputSchemaTitle": "Output Schema",
+    "inputSchemaTitle": "Input schema",
+    "outputSchemaTitle": "Output schema",
     "noInputParameters": "No input parameters",
     "noOutputFields": "No output fields",
     "noFields": "No fields",
@@ -2014,13 +2263,14 @@
     "hideRawJson": "Hide raw JSON Schema",
     "exportSchema": "Export schema",
     "exportSchemaTitle": "Download schema as JSON file",
-    "rawInputComment": "// Input Schema",
-    "rawOutputComment": "// Output Schema",
+    "rawInputComment": "// Input schema",
+    "rawOutputComment": "// Output schema",
     "copyPathTitle": "Copy {{path}}",
     "copyAllPaths": "Copy all paths",
     "copyAllPathsTitle": "Copy all field paths",
     "copied": "Copied!",
-    "pathsCopied": "{{count}} paths copied",
+    "pathsCopied_one": "{{count}} path copied",
+    "pathsCopied_other": "{{count}} paths copied",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Values: {{list}}{{suffix}}",
@@ -2108,15 +2358,14 @@
   },
   "runStudio": {
     "header": {
-      "kicker": "Run Studio",
-      "fallbackTitle": "Workflow Run",
+      "kicker": "Run studio",
+      "fallbackTitle": "Workflow run",
       "version": "Version {{version}}",
       "updated": "Updated {{time}}",
-      "backToWorkflows": "← Back to Workflows"
+      "backToWorkflows": "← Back to workflows"
     },
     "actions": {
       "replay": "Replay",
-      "cancel": "Cancel",
       "refresh": "Refresh"
     },
     "status": {
@@ -2133,7 +2382,7 @@
       "lastSuccessfulStep": "Last successful step: {{label}}"
     },
     "pipeline": {
-      "title": "Execution Pipeline",
+      "title": "Execution pipeline",
       "emptyBranch": "No steps in this branch.",
       "view": {
         "graph": "Graph",
@@ -2148,18 +2397,18 @@
       "selectedStep": "Selected: {{label}}"
     },
     "details": {
-      "title": "Run Details",
+      "title": "Run details",
       "fields": {
-        "runId": "Run Id",
+        "runId": "Run ID",
         "started": "Started",
         "duration": "Duration",
         "tenant": "Tenant",
         "trigger": "Trigger",
-        "eventType": "Event Type",
-        "scheduleState": "Schedule State",
-        "scheduledFor": "Scheduled For",
+        "eventType": "Event type",
+        "scheduleState": "Schedule state",
+        "scheduledFor": "Scheduled for",
         "cron": "Cron",
-        "waitingFor": "Waiting For",
+        "waitingFor": "Waiting for",
         "counts": "Counts"
       },
       "values": {
@@ -2168,25 +2417,25 @@
       }
     },
     "errors": {
-      "title": "Run Errors",
-      "runErrorPayload": "Run Error Payload",
-      "resumeEventPayload": "Resume Event Payload"
+      "title": "Run errors",
+      "runErrorPayload": "Run error payload",
+      "resumeEventPayload": "Resume event payload"
     },
     "stepDetails": {
-      "title": "Step Details",
+      "title": "Step details",
       "empty": "Select a step in the pipeline to inspect inputs, outputs, and snapshots.",
       "fields": {
         "step": "Step"
       },
       "panels": {
-        "configuration": "Step Configuration",
-        "inputResolved": "Input (Resolved)",
+        "configuration": "Step configuration",
+        "inputResolved": "Input (resolved)",
         "output": "Output",
-        "envelopeSnapshot": "Envelope Snapshot"
+        "envelopeSnapshot": "Envelope snapshot"
       }
     },
     "timeline": {
-      "title": "Execution Timeline",
+      "title": "Execution timeline",
       "searchLabel": "Search timeline",
       "searchPlaceholder": "Search step path, wait type, status",
       "empty": "No timeline entries yet.",
@@ -2203,7 +2452,7 @@
       }
     },
     "logs": {
-      "title": "Run Logs",
+      "title": "Run logs",
       "searchLabel": "Search logs",
       "searchPlaceholder": "Search message or step path",
       "empty": "No logs yet.",
@@ -2213,12 +2462,12 @@
     },
     "dialog": {
       "title": {
-        "cancel": "Cancel Run",
-        "replay": "Replay Run"
+        "cancel": "Cancel run",
+        "replay": "Replay run"
       },
       "heading": {
-        "cancel": "Cancel Workflow Run",
-        "replay": "Replay Workflow Run"
+        "cancel": "Cancel workflow run",
+        "replay": "Replay workflow run"
       },
       "description": {
         "cancel": "Canceling will stop any in-progress or waiting steps for this run.",
@@ -2231,8 +2480,8 @@
       },
       "actions": {
         "close": "Close",
-        "confirmCancel": "Confirm Cancel",
-        "startReplay": "Start Replay",
+        "confirmCancel": "Confirm cancel",
+        "startReplay": "Start replay",
         "working": "Working..."
       },
       "errors": {
@@ -2241,16 +2490,16 @@
     },
     "stepLabels": {
       "action": "Action: {{actionId}}",
-      "ifCondition": "If Condition",
-      "forEach": "For Each",
-      "tryCatch": "Try/Catch",
-      "waitForEvent": "Wait for Event",
-      "waitForTime": "Wait for Time",
-      "humanTask": "Human Task",
-      "setState": "Set State",
+      "ifCondition": "If condition",
+      "forEach": "For each",
+      "tryCatch": "Try/catch",
+      "waitForEvent": "Wait for event",
+      "waitForTime": "Wait for time",
+      "humanTask": "Human task",
+      "setState": "Set state",
       "assign": "Set variables",
       "return": "Return",
-      "callWorkflow": "Call Workflow"
+      "callWorkflow": "Call workflow"
     },
     "stepCard": {
       "lastStatus": "Last status: {{status}} ({{timestamp}})",
@@ -2283,16 +2532,12 @@
     "lastRefreshed": "Last refreshed {{time}}",
     "navigation": {
       "backToRuns": "← Back to workflow runs",
-      "breadcrumbLabel": "Run location",
-      "workflows": "Workflows",
-      "runs": "Runs",
       "currentRunOf": "{{workflow}} run",
-      "currentRun": "Run {{id}}",
-      "backToWorkflow": "Back to workflow"
+      "currentRun": "Run {{id}}"
     },
-    "title": "Workflow Run Studio",
+    "title": "Workflow run studio",
     "communityEdition": {
-      "title": "Pro Feature",
+      "title": "Pro feature",
       "description": "Workflow run studio is only available in Pro.",
       "runId": "Run id: {{runId}}"
     }
@@ -2303,20 +2548,18 @@
       "entityName": "schedule"
     },
     "heading": {
-      "reflectionLabel": "Workflow Schedules",
+      "reflectionLabel": "Workflow schedules",
       "title": "Schedules",
       "description": "Manage reusable workflow schedules and their saved payloads."
     },
     "actions": {
-      "new": "New Schedule",
+      "new": "New schedule",
       "edit": "Edit",
       "pause": "Pause",
       "resume": "Resume",
       "delete": "Delete",
       "cancel": "Cancel",
-      "saving": "Saving…",
-      "saveChanges": "Save Changes",
-      "create": "Create Schedule",
+      "create": "Create schedule",
       "rowMenu": "Schedule actions for {{name}}"
     },
     "filters": {
@@ -2346,16 +2589,16 @@
       "columns": {
         "schedule": "Schedule",
         "workflow": "Workflow",
-        "triggerType": "Trigger Type",
-        "nextFire": "Next Fire / Run At",
-        "lastFire": "Last Fire",
+        "triggerType": "Trigger type",
+        "nextFire": "Next fire / run at",
+        "lastFire": "Last fire",
         "status": "Status",
-        "lastError": "Last Error",
+        "lastError": "Last error",
         "actions": "Actions"
       }
     },
     "states": {
-      "loadingReflection": "Workflow Schedules Loading",
+      "loadingReflection": "Workflow schedules loading",
       "loading": "Loading schedules…",
       "never": "Never",
       "calendarMisconfigured": "Calendar misconfigured",
@@ -2378,8 +2621,8 @@
     },
     "dialog": {
       "title": {
-        "edit": "Edit Schedule",
-        "create": "Create Schedule"
+        "edit": "Edit schedule",
+        "create": "Create schedule"
       },
       "description": "Configure timing and static payload data for a workflow schedule.",
       "states": {
@@ -2439,8 +2682,8 @@
       "recurring": {
         "title": "Recurring schedule",
         "description": "Choose a common recurrence pattern. Advanced cron is available for custom schedules.",
-        "builderMode": "Schedule Builder",
-        "advancedMode": "Advanced Cron",
+        "builderMode": "Schedule builder",
+        "advancedMode": "Advanced cron",
         "dailyHelper": "Runs every day at the selected time.",
         "weeklyHelper": "Choose one or more weekdays below.",
         "customCronWarning": "This schedule uses a custom cron expression. Keep editing it here, or switch back to the builder to replace it with a common pattern.",
@@ -2452,8 +2695,8 @@
         "rootLabel": "Payload",
         "rootKey": "payload",
         "mode": {
-          "form": "Form Mode",
-          "json": "JSON Mode"
+          "form": "Form mode",
+          "json": "JSON mode"
         },
         "actions": {
           "addItem": "Add item",
@@ -2631,11 +2874,11 @@
   },
   "automation": {
     "createWorkflow": {
-      "dialogTitle": "Create New Workflow",
+      "dialogTitle": "Create new workflow",
       "fields": {
-        "name": "Workflow Name",
-        "namePlaceholder": "e.g., Send Welcome Email",
-        "triggerType": "Trigger Type"
+        "name": "Workflow name",
+        "namePlaceholder": "e.g., Send welcome email",
+        "triggerType": "Trigger type"
       },
       "validation": {
         "nameRequired": "Workflow name is required",
@@ -2643,7 +2886,7 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create Workflow"
+        "create": "Create workflow"
       },
       "triggers": {
         "event": {
@@ -2669,9 +2912,9 @@
         "paused": "{{count}} paused"
       },
       "actions": {
-        "eventCatalog": "Event Catalog",
-        "newWorkflow": "New Workflow",
-        "createFirst": "Create Your First Workflow",
+        "eventCatalog": "Event catalog",
+        "newWorkflow": "New workflow",
+        "createFirst": "Create your first workflow",
         "retry": "Retry",
         "resetFilters": "Reset"
       },
@@ -2722,7 +2965,7 @@
         "status": "Status",
         "version": "Version",
         "trigger": "Trigger",
-        "lastModified": "Last Modified",
+        "lastModified": "Last modified",
         "actions": "Actions"
       },
       "statusLabels": {
@@ -2742,7 +2985,7 @@
         "resume": "Resume",
         "pause": "Pause",
         "duplicate": "Duplicate",
-        "viewRuns": "View Runs",
+        "viewRuns": "View runs",
         "delete": "Delete",
         "ariaLabelNamed": "Actions for {{name}}",
         "open": "Open in editor",
@@ -2769,14 +3012,14 @@
     },
     "eventsCatalog": {
       "header": {
-        "title": "Workflow Event Catalog",
+        "title": "Workflow event catalog",
         "subtitle": "Explore, manage, and design workflows for system events and triggers.",
-        "defineCustomEvent": "Define Custom Event",
+        "defineCustomEvent": "Define custom event",
         "managePermissionTitle": "Requires workflow:manage permission"
       },
       "filters": {
         "searchPlaceholder": "Search events (e.g., ticket.create, email.receive)...",
-        "allCategories": "All Categories",
+        "allCategories": "All categories",
         "status": "Status",
         "statusOptions": {
           "all": "All statuses",
@@ -3001,11 +3244,11 @@
         "ticketSearchPlaceholder": "Search tickets by number or title",
         "ticketSelect": "Select ticket",
         "ticketTypeAbove": "Type above to search tickets",
-        "selectBoard": "Select Board",
-        "selectClient": "Select Client",
-        "selectContact": "Select Contact",
-        "selectUser": "Select User",
-        "selectUserOrTeam": "Select User or Team"
+        "selectBoard": "Select board",
+        "selectClient": "Select client",
+        "selectContact": "Select contact",
+        "selectUser": "Select user",
+        "selectUserOrTeam": "Select user or team"
       },
       "errors": {
         "loadTicket": "Failed to load ticket",
@@ -3013,13 +3256,13 @@
         "loadOptions": "Failed to load options"
       },
       "dependencyHints": {
-        "contactClient": "Choose a fixed Client first to load contact options.",
-        "locationClient": "Choose a fixed Client first to load location options.",
-        "categoryBoard": "Choose a fixed Board first to load category options.",
-        "statusBoard": "Choose a fixed Board first to load status options.",
-        "statusTicket": "Choose a fixed Ticket first to load status options.",
-        "subcategoryBoard": "Choose a fixed Board first to load subcategory options.",
-        "subcategoryCategory": "Choose a fixed Category first to load subcategory options."
+        "contactClient": "Choose a fixed client first to load contact options.",
+        "locationClient": "Choose a fixed client first to load location options.",
+        "categoryBoard": "Choose a fixed board first to load category options.",
+        "statusBoard": "Choose a fixed board first to load status options.",
+        "statusTicket": "Choose a fixed ticket first to load status options.",
+        "subcategoryBoard": "Choose a fixed board first to load subcategory options.",
+        "subcategoryCategory": "Choose a fixed category first to load subcategory options."
       }
     }
   },
@@ -3028,7 +3271,7 @@
   },
   "flow": {
     "designer": {
-      "title": "Workflow Designer"
+      "title": "Workflow designer"
     },
     "sidebar": {
       "dragHint": "Drag these nodes to the canvas:"
@@ -3037,57 +3280,57 @@
       "searchPlaceholder": "Search..."
     },
     "fields": {
-      "selectInputField": "Select Input Field",
-      "customFieldReference": "Custom Field Reference",
+      "selectInputField": "Select input field",
+      "customFieldReference": "Custom field reference",
       "selectOrEnterReference": "Select or enter a field reference"
     },
     "delete": {
-      "confirmTitle": "Confirm Deletion",
+      "confirmTitle": "Confirm deletion",
       "confirmMessage": "Are you sure you want to delete this workflow?"
     },
     "topBar": {
-      "workflowName": "Workflow Name",
-      "workflowDescription": "Workflow Description"
+      "workflowName": "Workflow name",
+      "workflowDescription": "Workflow description"
     },
     "nodes": {
       "classifier": {
         "newClassification": "New classification"
       },
       "selector": {
-        "defaultInput": "Default Input"
+        "defaultInput": "Default input"
       },
       "decision": {
         "type": "Type",
         "conditionValue": "Condition value",
-        "defaultOutput": "Default Output",
+        "defaultOutput": "Default output",
         "defaultOutputProp": "Default output"
       },
       "ticketCreator": {
-        "ticketTitle": "Ticket Title:",
-        "ticketDescription": "Ticket Description:",
+        "ticketTitle": "Ticket title:",
+        "ticketDescription": "Ticket description:",
         "selectBoard": "Select or enter a board",
         "selectPriority": "Select or enter a priority"
       }
     },
     "proFeature": {
-      "title": "Pro Feature",
+      "title": "Pro feature",
       "description": "The workflow system is only available in Pro. Please upgrade your installation to access this feature."
     }
   },
   "toggle": {
-    "disableTitle": "Disable Workflow",
-    "enableTitle": "Enable Workflow",
+    "disableTitle": "Disable workflow",
+    "enableTitle": "Enable workflow",
     "confirmDisable": "Are you sure you want to disable this workflow?",
     "confirmEnable": "Are you sure you want to enable this workflow?"
   },
   "mappingEditor": {
     "error": {
-      "title": "Failed to Load Schema",
+      "title": "Failed to load schema",
       "retry": "Retry",
       "retryWithCount": "Retry ({{retryCount}}/{{maxRetries}})",
       "attemptOfMax": "Attempt {{retryCount}} of {{maxRetries}}",
       "maxRetriesReached": "Maximum retry attempts reached.",
-      "contactSupport": "Contact Support →"
+      "contactSupport": "Contact support →"
     }
   },
   "actionInputTypeHint": {
@@ -3234,5 +3477,30 @@
     "includeCustomFieldsCount": "Custom fields ({{n}})",
     "includeChecklistCount": "Checklist ({{total}} items: {{templates}} from templates / {{adHoc}} ad-hoc)",
     "checklistTemplateNote": "Items from templates are re-applied from the current template, so edits made on this ticket are not carried over."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Type payload., vars., or meta. for autocomplete"
+  },
+  "recordKinds": {
+    "asset": "asset",
+    "board": "board",
+    "client": "client",
+    "clientLocation": "client location",
+    "contact": "contact",
+    "contract": "contract",
+    "emailSender": "email sender",
+    "opportunity": "opportunity",
+    "project": "project",
+    "projectPhase": "project phase",
+    "projectTask": "project task",
+    "projectTaskStatus": "project task status",
+    "role": "role",
+    "ticket": "ticket",
+    "ticketCategory": "ticket category",
+    "ticketPriority": "ticket priority",
+    "ticketStatus": "ticket status",
+    "ticketSubcategory": "ticket subcategory",
+    "user": "user",
+    "userOrTeam": "user or team"
   }
 }

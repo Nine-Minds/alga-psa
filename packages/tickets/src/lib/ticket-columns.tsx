@@ -104,16 +104,18 @@ function slaMagnitude(minutes: number): string {
 }
 
 function formatSlaCell(
-  sla: { status: SlaTimerStatus; remainingMinutes: number | undefined; isPaused: boolean } | null
+  sla: { status: SlaTimerStatus; remainingMinutes: number | undefined; isPaused: boolean } | null,
+  t: (key: string, fallback: string) => string
 ): { text: string; tone: 'over' | 'soon' | 'ok' } | null {
   if (!sla) return null;
   if (sla.status === 'response_breached' || sla.status === 'resolution_breached') {
-    return { text: 'SLA breached', tone: 'over' };
+    return { text: t('sla.cell.breached', 'SLA breached'), tone: 'over' };
   }
-  if (sla.status === 'paused') return { text: 'SLA paused', tone: 'ok' };
+  if (sla.status === 'paused') return { text: t('sla.cell.paused', 'SLA paused'), tone: 'ok' };
   const mag = sla.remainingMinutes !== undefined ? slaMagnitude(sla.remainingMinutes) : null;
-  if (sla.status === 'at_risk') return { text: mag ? `${mag} left` : 'At risk', tone: 'soon' };
-  return { text: mag ? `${mag} left` : 'On track', tone: 'ok' };
+  const remaining = (magnitude: string) => t('sla.cell.remaining', '{{magnitude}} left').replace('{{magnitude}}', magnitude);
+  if (sla.status === 'at_risk') return { text: mag ? remaining(mag) : t('sla.cell.atRisk', 'At risk'), tone: 'soon' };
+  return { text: mag ? remaining(mag) : t('sla.cell.onTrack', 'On track'), tone: 'ok' };
 }
 
 type TicketListSettings = {
@@ -140,9 +142,16 @@ type TicketingDisplaySettings = {
 
 interface CreateTicketColumnsOptions {
   categories: ITicketCategory[];
+  /**
+   * R9 alias map (another board's copy of a standard category → the kept
+   * representative in `categories`). Lets the category subtitle resolve a
+   * ticket's own board-specific category id instead of reporting it unknown.
+   */
+  categoryAliases?: Readonly<Record<string, string>>;
   boards: IBoard[];
   displaySettings?: TicketingDisplaySettings;
   onTicketClick: (ticketId: string) => void;
+  isTicketChanged?: (ticketId: string) => boolean;
   ticketTagsRef?: React.MutableRefObject<Record<string, ITag[]>>;
   onTagsChange?: (ticketId: string, tags: ITag[]) => void;
   tagSize?: TagSize;
@@ -165,7 +174,8 @@ interface CreateTicketColumnsOptions {
   teamAvatarUrls?: Record<string, string | null>;
   isBundleExpanded?: (masterTicketId: string) => boolean;
   onToggleBundleExpanded?: (masterTicketId: string) => void;
-  t?: (key: string, fallback: string) => string;
+  /** Translator bound to `features/tickets`. Required: a missing one shows the whole table in English. */
+  t: (key: string, fallback: string) => string;
   /** App locale. Without it the Created column formats in the browser's. */
   locale?: string;
   /** Country date shape. Without it the Created column falls to the system default. */
@@ -181,9 +191,11 @@ interface CreateTicketColumnsOptions {
 export function createTicketColumns(options: CreateTicketColumnsOptions): ColumnDefinition<ITicketListItem>[] {
   const {
     categories,
+    categoryAliases,
     boards: _boards,
     displaySettings,
     onTicketClick,
+    isTicketChanged,
     ticketTagsRef,
     onTagsChange,
     tagSize = 'md',
@@ -197,13 +209,11 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     teamAvatarUrls = {},
     isBundleExpanded,
     onToggleBundleExpanded,
-    t: _t,
+    t,
     locale = 'en',
     dateFormat,
     columnOrder,
   } = options;
-
-  const t = _t ?? ((_key: string, fallback: string) => fallback);
 
   // Visibility + defaults come from the shared ticket-column catalog. Optional
   // columns honor the tenant's stored choice; folded columns (ticket number,
@@ -215,8 +225,8 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
 
   // Internal (MSP) response-state wording for the status-cell badge.
   const responseLabels = {
-    awaitingClient: t('responseState.awaitingClient', 'Awaiting Client'),
-    awaitingInternal: t('responseState.awaitingInternal', 'Awaiting Internal'),
+    awaitingClient: t('responseState.awaitingClient', 'Awaiting client'),
+    awaitingInternal: t('responseState.awaitingInternal', 'Awaiting internal'),
     awaitingClientTooltip: t('responseState.awaitingClientTooltip', 'Waiting for client to respond'),
     awaitingInternalTooltip: t('responseState.awaitingInternalTooltip', 'Client has responded, waiting for internal action'),
   };
@@ -239,7 +249,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       render: (value: string, record: ITicketListItem) => {
         const isBundleMaster = !record.master_ticket_id && (record.bundle_child_count ?? 0) > 0;
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
-        const categoryLabel = formatCategoryLabel(record, categories);
+        const categoryLabel = formatCategoryLabel(record, categories, categoryAliases);
         return (
           <div className="flex items-start gap-2 overflow-hidden">
             {showBundleToggle && (
@@ -251,7 +261,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   e.stopPropagation();
                   onToggleBundleExpanded!(record.ticket_id as string);
                 }}
-                aria-label="Toggle bundle children"
+                aria-label={t('bundle.toggleChildren', 'Toggle bundle children')}
               >
                 {isBundleExpanded && isBundleExpanded(record.ticket_id as string) ? (
                   <ChevronDown className="h-4 w-4 text-gray-600" />
@@ -261,6 +271,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               </button>
             )}
             <div className="flex flex-col gap-0.5 overflow-hidden">
+              <div className="flex min-w-0 items-center gap-2">
               <Link
                 href={`/msp/tickets/${record.ticket_id}`}
                 prefetch={false}
@@ -274,6 +285,8 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               >
                 {value}
               </Link>
+              {record.ticket_id && isTicketChanged?.(record.ticket_id) && <span className="chip-primary shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium">{t('live.updatedBadge', 'Updated')}</span>}
+              </div>
               {(showTicketNumberSubtitle || showCategorySubtitle) && (
                 <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
                   {showTicketNumberSubtitle && (
@@ -302,7 +315,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
                   style={{ color: 'rgb(var(--color-primary-700))', backgroundColor: 'rgb(var(--color-primary-100))' }}
                 >
-                  Bundled → {record.bundle_master_ticket_number || 'Master'}
+                  {t('bundle.bundledTo', 'Bundled → {{ticketNumber}}').replace('{{ticketNumber}}', record.bundle_master_ticket_number || t('bundle.master', 'Master'))}
                 </span>
               )}
               {showTicketNumberSubtitle && isBundleMaster && (
@@ -310,7 +323,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
                   style={{ color: 'rgb(var(--color-secondary-700))', backgroundColor: 'rgb(var(--color-secondary-100))' }}
                 >
-                  Bundle · {record.bundle_child_count}
+                  {t('bundle.masterCount', 'Bundle · {{childCount}}').replace('{{childCount}}', String(record.bundle_child_count))}
                 </span>
               )}
               {showTicketNumberSubtitle &&
@@ -369,7 +382,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
-                <span className="overflow-hidden text-ellipsis">{value || 'No Status'}</span>
+                <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No status')}</span>
               </span>
               {/* Response state degrades with the column width: full label → icon
                   → hidden. Thresholds are container queries on the status cell. */}
@@ -415,7 +428,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 className="h-3.5 w-[3px] shrink-0 rounded-full"
                 style={{ backgroundColor: record.priority_color || '#94a3b8' }}
               />
-              <span className="font-medium text-[rgb(var(--color-text-700))]">{value || 'No Priority'}</span>
+              <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', 'No priority')}</span>
             </div>
           );
         },
@@ -459,14 +472,14 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               imageUrl={record.client_logo_url ?? null}
               tags={record.client_tags}
               maxBadges={2}
-              emptyLabel="No Client"
+              emptyLabel={t('fields.noClient', 'No client')}
               onClick={onClientClick && record.client_id ? () => onClientClick(record.client_id!) : undefined}
               extra={multiClient ? (
                 <span
                   className="w-fit shrink-0 rounded px-2 py-0.5 text-[11px] font-medium"
                   style={{ color: 'rgb(var(--color-accent-700))', backgroundColor: 'rgb(var(--color-accent-100))' }}
                 >
-                  Multiple clients
+                  {t('fields.multipleClients', 'Multiple clients')}
                 </span>
               ) : null}
             />
@@ -502,12 +515,27 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
+  // Location (off by default; the catalog is the single source for that).
+  if (columnVisibility.location) {
+    columns.push({
+      key: 'location',
+      col: {
+        title: t('fields.location', 'Location'),
+        dataIndex: 'ticket_location_name',
+        width: '10%',
+        render: (value: string | null) => (
+          <span className="text-gray-700 truncate">{value || ''}</span>
+        ),
+      },
+    });
+  }
+
   // Assigned To
   if (columnVisibility.assigned_to) {
     columns.push({
       key: 'assigned_to',
       col: {
-        title: t('fields.assignedTo', 'Assigned To'),
+        title: t('fields.assignedTo', 'Assigned to'),
         dataIndex: 'assigned_to_name',
         width: '8%',
         render: (value: string | null, record: ITicketListItem) => {
@@ -527,7 +555,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   +
                 </span>
               )}
-              <span className="truncate">{value || 'Unassigned'}</span>
+              <span className="truncate">{value || t('filters.unassigned', 'Unassigned')}</span>
               {record.assigned_team_id && record.assigned_team_name && (
                 <Tooltip content={record.assigned_team_name}>
                   <span className="inline-flex items-center cursor-help">
@@ -544,7 +572,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 <Tooltip
                   content={
                     <div className="text-xs space-y-1.5">
-                      <div className="font-medium text-gray-300 mb-1">Additional Agents:</div>
+                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents.map((agent, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <UserAvatar
@@ -582,12 +610,12 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'due_date',
       col: {
-        title: `${t('fields.dueDate', 'Due Date')} / ${t('fields.sla', 'SLA')}`,
+        title: `${t('fields.dueDate', 'Due date')} / ${t('fields.sla', 'SLA')}`,
         dataIndex: 'due_date',
         width: '9%',
         render: (value: string | null, record: ITicketListItem) => {
           const now = new Date();
-          const sla = formatSlaCell(calculateSlaStatus(record));
+          const sla = formatSlaCell(calculateSlaStatus(record), t);
           const dueDate = value ? new Date(value) : null;
 
           const toneClass = (tone: 'over' | 'soon' | 'ok' | 'muted'): string =>
@@ -603,7 +631,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
             secondary = { text: sla.text, tone: sla.tone };
           } else if (dueDate && dueDate.getTime() >= now.getTime()) {
             const d = daysUntil(dueDate, now);
-            if (d >= 2) secondary = { text: `in ${d} days`, tone: 'muted' };
+            if (d >= 2) secondary = { text: t('fields.dueInDays', 'in {{count}} days').replace('{{count}}', String(d)), tone: 'muted' };
           }
 
           // Primary date colour: SLA urgency wins, then due-date urgency.
@@ -622,9 +650,9 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           } else {
             // No due date — still surface SLA below it if present.
             if (!secondary) {
-              return <div className="text-sm text-[rgb(var(--color-text-400))]">No due date</div>;
+              return <div className="text-sm text-[rgb(var(--color-text-400))]">{t('fields.noDueDate', 'No due date')}</div>;
             }
-            primaryText = 'No due date';
+            primaryText = t('fields.noDueDate', 'No due date');
           }
 
           return (
@@ -660,7 +688,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'created_by',
       col: {
-        title: t('fields.createdBy', 'Created By'),
+        title: t('fields.createdBy', 'Created by'),
         dataIndex: 'entered_by_name',
         width: '6%',
       }
@@ -672,7 +700,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'last_activity',
       col: {
-        title: t('fields.lastActivity', 'Last Activity'),
+        title: t('fields.lastActivity', 'Last activity'),
         dataIndex: 'latest_activity_at',
         width: '10%',
         render: (value: string | null, record: ITicketListItem) => {

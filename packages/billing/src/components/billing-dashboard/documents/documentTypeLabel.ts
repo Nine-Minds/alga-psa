@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import { isDocumentType } from '@alga-psa/billing/lib/document-templates/registry';
 
 /**
@@ -21,20 +22,40 @@ export function documentTypeLabel(documentType: string, t: TFunction): string {
 
   switch (documentType) {
     case 'sales-order':
-      return t('documentTemplates.types.salesOrder', { defaultValue: 'Sales Order' });
+      return t('documentTemplates.types.salesOrder', { defaultValue: 'Sales order' });
     case 'packing-slip':
-      return t('documentTemplates.types.packingSlip', { defaultValue: 'Packing Slip' });
+      return t('documentTemplates.types.packingSlip', { defaultValue: 'Packing slip' });
     case 'pick-list':
-      return t('documentTemplates.types.pickList', { defaultValue: 'Pick List' });
+      return t('documentTemplates.types.pickList', { defaultValue: 'Pick list' });
     case 'work-tag':
-      return t('documentTemplates.types.workTag', { defaultValue: 'Work Tag / Label' });
+      return t('documentTemplates.types.workTag', { defaultValue: 'Work tag / label' });
     case 'rma-return-slip':
-      return t('documentTemplates.types.rmaReturnSlip', { defaultValue: 'RMA Return Slip' });
+      return t('documentTemplates.types.rmaReturnSlip', { defaultValue: 'RMA return slip' });
     case 'staging-manifest':
-      return t('documentTemplates.types.stagingManifest', { defaultValue: 'Packing Manifest' });
+      return t('documentTemplates.types.stagingManifest', { defaultValue: 'Packing manifest' });
     default:
       // A type in the registry but not here: fall back to its English label
       // rather than a raw key, so a newly added type degrades gracefully.
       return t('documentTemplates.defaultTypeLabel', { defaultValue: 'Document' });
+  }
+}
+
+/** The back destination naming a type's layout list: one full string per type, never "{{type}} layouts". */
+export function documentLayoutsBackTo(documentType: string): BackToKey {
+  switch (documentType) {
+    case 'sales-order':
+      return 'salesOrderLayouts';
+    case 'packing-slip':
+      return 'packingSlipLayouts';
+    case 'pick-list':
+      return 'pickListLayouts';
+    case 'work-tag':
+      return 'workTagLayouts';
+    case 'rma-return-slip':
+      return 'rmaReturnSlipLayouts';
+    case 'staging-manifest':
+      return 'packingManifestLayouts';
+    default:
+      return 'documentLayouts';
   }
 }

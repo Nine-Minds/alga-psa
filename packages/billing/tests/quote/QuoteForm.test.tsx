@@ -5,6 +5,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('react-hot-toast', () => ({ toast: toastMock }));
 
 const senderActions = vi.hoisted(() => ({ list: vi.fn(async () => ({ senders: [], effectiveSenderId: null, effectiveSenderAddress: 'provider@example.test', allowOverride: false })) }));
@@ -98,10 +103,6 @@ vi.mock('@alga-psa/ui/context', () => ({
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: any) => React.createElement('div', null, children),
-  Box: ({ children }: any) => React.createElement('div', null, children),
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, id, onClick, disabled }: any) =>
@@ -217,7 +218,15 @@ vi.mock('../../src/components/billing-dashboard/quotes/QuoteSendRecipientsField'
 vi.mock('../../src/components/billing-dashboard/quotes/QuoteStatusBadge', () => ({
   default: () => null,
 }));
+// The location remove-group confirmation is covered in
+// QuoteForm.locations.test.tsx; stub it here so this suite keeps its minimal
+// Dialog mock (the real component also needs DialogFooter and RadioGroup).
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: ({ id, isOpen }: any) =>
+    (isOpen ? React.createElement('div', { id }) : null),
+}));
 vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () => ({
+  buildDraftLocalId: () => `local-${Math.random().toString(36).slice(2, 10)}`,
   createDraftQuoteItemFromQuoteItem: (item: any) => ({
     local_id: item.quote_item_id,
     quote_item_id: item.quote_item_id,
@@ -341,16 +350,16 @@ describe('QuoteForm template instantiation', () => {
     });
     const view = renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
-    expect(screen.getByRole('link', { name: 'Open Converted Invoice' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'Open converted invoice' }).getAttribute('href'))
       .toBe('/msp/billing?tab=invoicing&subtab=drafts&invoiceId=invoice-1');
     expect(screen.queryByText('Convert to…')).toBeNull();
 
     view.unmount();
     actions.getQuote.mockResolvedValue(convertedQuote);
     renderForm({ quoteId: 'quote-1' });
-    await screen.findByRole('link', { name: 'Open Converted Invoice' });
+    await screen.findByRole('link', { name: 'Open converted invoice' });
     expect(screen.queryByText('Convert to…')).toBeNull();
   });
 
@@ -362,10 +371,10 @@ describe('QuoteForm template instantiation', () => {
     actions.convertQuoteToInvoice.mockRejectedValue(new Error('Invoice creation failed'));
     renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Invoice creation failed'));
-    expect(screen.getByText('Create Draft Invoice').hasAttribute('disabled')).toBe(false);
-    expect(screen.queryByRole('link', { name: 'Open Converted Invoice' })).toBeNull();
+    expect(screen.getByText('Create draft invoice').hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByRole('link', { name: 'Open converted invoice' })).toBeNull();
   });
 
   it('T002: deep link prefills terms, notes, description, PO number, currency and line items', async () => {
@@ -401,6 +410,17 @@ describe('QuoteForm template instantiation', () => {
       po_number: 'PO-123',
       currency_code: 'EUR',
     });
+  });
+
+  it('keeps "No image" of a template line and makes no choice for the other lines', async () => {
+    const [plain, other] = template.quote_items;
+    actions.getQuote.mockResolvedValue({ ...template, quote_items: [{ ...plain, image_hidden: true }, other] });
+    renderForm({ initialContext: { clientId: 'client-1', sourceTemplateId: 'tmpl-1' } });
+    await waitFor(() => expect(lineItemsEditorMock.current?.items).toHaveLength(2));
+    fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+    await waitFor(() => expect(actions.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    const [, payload] = actions.createQuoteFromTemplate.mock.calls[0];
+    expect(payload.items.map((item: any) => item.image_choice)).toEqual(['none', undefined]);
   });
 
   it('T003: deep-linked create routes through createQuoteFromTemplate without re-persisting line items', async () => {
@@ -490,7 +510,7 @@ describe('QuoteForm template instantiation', () => {
     expect(payload.title).toBe('Opportunity Title');
   });
 
-  it('T007: the "+ From template" picker still prefills after the rename', async () => {
+  it('T007: the "Create from template" picker still prefills after the rename', async () => {
     actions.getQuote.mockResolvedValue(template);
     renderForm({ initialContext: { clientId: 'client-1' } });
 
@@ -707,7 +727,7 @@ describe('QuoteForm quote status change callback', () => {
     fireEvent.click(document.getElementById('quote-form-send') as HTMLButtonElement);
     const senderSelect = await screen.findByLabelText('From') as HTMLSelectElement;
     expect(senderSelect.value).toBe('__default__');
-    expect(screen.getByRole('option', { name: 'Use default (provider@example.test)' })).not.toBeNull();
+    expect(screen.getByRole('option', { name: 'Use default sender (provider@example.test)' })).not.toBeNull();
     await waitFor(() => expect(document.getElementById('quote-form-send-confirm')).not.toBeNull());
     fireEvent.click(document.getElementById('quote-form-send-confirm') as HTMLButtonElement);
 

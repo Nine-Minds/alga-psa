@@ -39,10 +39,8 @@
     "heading": "Paramètres de l'extension",
     "notFound": "Extension introuvable",
     "notFoundDescription": "L'extension que vous recherchez n'existe pas ou vous n'y avez pas accès.",
-    "backToExtensions": "Retour aux extensions",
     "nameSuffix": "Paramètres de {{name}}",
     "resetToDefaults": "Réinitialiser aux valeurs par défaut",
-    "saveChanges": "Enregistrer les modifications",
     "confirmReset": "Voulez-vous vraiment réinitialiser tous les paramètres à leurs valeurs par défaut ?",
     "cardTitle": "Paramètres de l'extension",
     "cardDescription": "Configurez les paramètres de cette extension. Ces paramètres seront utilisés par l'extension pour personnaliser son comportement.",
@@ -73,12 +71,16 @@
       "refresh": "Actualiser",
       "empty": "Aucun planning configuré.",
       "lastStatus": " • dernier : {{status}}",
-      "save": "Enregistrer",
       "cancel": "Annuler",
       "edit": "Modifier",
       "runNow": "Exécuter maintenant",
       "delete": "Supprimer",
-      "confirmDelete": "Supprimer ce planning ?"
+      "confirmDelete": "Supprimer ce planning ?",
+      "statuses": {
+        "success": "Succès",
+        "error": "Erreur",
+        "skipped": "Ignoré"
+      }
     },
     "secrets": {
       "title": "Valeurs des secrets",
@@ -89,7 +91,8 @@
       "valuePlaceholder": "Saisissez la valeur du secret",
       "storedHint": "Secret enregistré présent. Saisissez une nouvelle valeur pour le faire tourner."
     },
-    "selectOption": "Sélectionnez une option"
+    "selectOption": "Sélectionnez une option",
+    "generalCategory": "Général"
   },
   "communityEdition": {
     "listUnavailable": "Les extensions ne sont pas disponibles dans cette édition",
@@ -201,7 +204,9 @@
     "removeTitle": "Supprimer l'extension",
     "removeMessage": "Voulez-vous vraiment supprimer cette extension ? Cette action ne peut pas être annulée.",
     "confirmRemove": "Supprimer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "versionsLoadFailed": "Impossible de charger les versions",
+    "loadDetailsFailed": "Impossible de charger les détails de l’extension"
   },
   "detailsModal": {
     "description": "Description",
@@ -340,7 +345,6 @@
   "clientPortal": {
     "loadError": "Impossible de charger les informations d'exécution de l'extension",
     "notFoundTitle": "Extension introuvable.",
-    "backToDashboard": "Retour au tableau de bord",
     "bundleUnavailableTitle": "Package d'extension indisponible.",
     "bundleUnavailableDescription": "Le package de l'extension est manquant ou n'a pas été téléversé.",
     "runtimeDomainUnavailableTitle": "Le domaine d'exécution de l'extension est indisponible.",
@@ -376,12 +380,53 @@
     "extensionRemoved": "Extension supprimée",
     "reprovisionFailed": "Échec du reprovisionnement",
     "manifestReadFailed": "Échec de la lecture du fichier manifeste",
-    "invalidBundleExtension": "Le fichier doit se terminer par \".tar.zst\" : {{filename}}"
+    "invalidBundleExtension": "Le fichier doit se terminer par \".tar.zst\" : {{filename}}",
+    "bundleTooLarge": "Ce paquet fait {{size}}. La limite actuelle est de {{limit}} par paquet.",
+    "loadSchedulesFailed": "Impossible de charger les planifications de l’extension"
   },
   "debug": {
     "scopeToOneInstall": "Limiter à une installation",
     "overrideTenantContext": "Remplacer le contexte tenant",
-    "matchRequestId": "Faire correspondre x-request-id / context.request_id"
+    "matchRequestId": "Faire correspondre x-request-id / context.request_id",
+    "title": "Console de débogage des extensions",
+    "description": "Sortie stdout/stderr en direct et journaux structurés diffusés par l’exécuteur pour cette extension. Utilisez les filtres ci-dessous pour cibler un locataire, une installation ou un flux de requête précis.",
+    "extensionId": "ID de l'extension",
+    "installIdLabel": "ID d’installation (facultatif, filtre côté client)",
+    "tenantIdLabel": "ID du locataire (facultatif, remplacement par l’administrateur)",
+    "requestIdLabel": "ID de requête (facultatif, filtre côté client)",
+    "stop": "Arrêter",
+    "clear": "Effacer",
+    "empty": "Aucun événement de débogage pour le moment. Démarrez le flux et appelez votre extension.",
+    "emptyHelp": "Assurez-vous que le flux de débogage de l’exécuteur est activé et que votre extension journalise via les API de journalisation fournies (alga.log) ou stderr pour les erreurs.",
+    "event": {
+      "truncated": "[tronqué]",
+      "request": "requête :",
+      "tenant": "locataire :",
+      "install": "installation :"
+    },
+    "help": {
+      "title": "Comment utiliser cette console",
+      "runner": "Démarrez l’exécuteur d’extensions avec le flux de débogage activé et le jeton de service configuré afin que `/api/ext-debug/stream` puisse s’y abonner. Si une erreur de connexion s’affiche ci-dessus, vérifiez que `RUNNER_BASE_URL` (ou le point de terminaison configuré de l’exécuteur) est accessible depuis ce serveur.",
+      "logging": "Utilisez les fonctions de journalisation des extensions (par ex. `alga.log`) plutôt que d’afficher des secrets ; les journaux apparaissent dans cette vue lorsque cela est autorisé.",
+      "requestFlow": "Pour suivre un flux de requête précis, copiez son ID de requête (par ex. `x-request-id` ou `context.request_id`) dans le filtre ID de requête et redémarrez le flux.",
+      "scope": "Cette console n’affiche que les journaux du contexte de locataire de l’appelant, tel qu’appliqué par le serveur ; l’accès à d’autres locataires est impossible depuis cette interface."
+    },
+    "sseFallback": "La connexion SSE a échoué. Passage au mode d’interrogation. Cliquez sur « Démarrer le flux » pour continuer avec l’interrogation.",
+    "openFailed": "Impossible d’ouvrir le flux de débogage : {{error}}",
+    "sseUnavailable": "SSE non disponible - interrogation utilisée",
+    "selectMode": "Sélectionner le mode de connexion",
+    "sseUnavailableOption": "SSE (non disponible)",
+    "polling": "Interrogation",
+    "connecting": "Connexion…",
+    "startStream": "Démarrer le flux",
+    "showLogs": "journaux",
+    "autoScroll": "défilement automatique",
+    "status": {
+      "polling": "interrogation",
+      "connected": "connecté",
+      "connecting": "connexion en cours",
+      "idle": "inactif"
+    }
   },
   "permissions": {
     "severity": {

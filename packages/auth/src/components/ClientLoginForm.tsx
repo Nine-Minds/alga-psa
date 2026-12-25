@@ -9,9 +9,11 @@ import { useRegisterUIComponent, withDataAutomationId } from '@alga-psa/ui/ui-re
 import type { FormComponent, FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection';
 import { useTranslation } from '@alga-psa/ui/lib';
 import SsoProviderButtons from '@alga-psa/auth/sso/entry';
+import type { SsoProviderId } from '../lib/sso/types';
 import CaptchaChallenge from './CaptchaChallenge';
 import { useLoginCaptcha } from './useLoginCaptcha';
 import { appendPortalDomain } from '../lib/portalDomain';
+import PolicyTwoFactorFlow, { type PolicyTwoFactorStep } from './PolicyTwoFactorFlow';
 
 interface ClientLoginFormProps {
   callbackUrl: string;
@@ -19,15 +21,18 @@ interface ClientLoginFormProps {
   onTwoFactorRequired: () => void;
   tenantSlug?: string;
   portalDomain?: string;
+  /** SSO providers the tenant offers, from the server-rendered sign-in page. */
+  offeredProviders?: readonly SsoProviderId[];
 }
 
-export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequired, tenantSlug, portalDomain }: ClientLoginFormProps) {
+export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequired, tenantSlug, portalDomain, offeredProviders }: ClientLoginFormProps) {
   const { t } = useTranslation('client-portal');
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [twoFactorStep, setTwoFactorStep] = useState<PolicyTwoFactorStep>(null);
   const [tenantRequired, setTenantRequired] = useState(false);
   const captcha = useLoginCaptcha();
 
@@ -35,7 +40,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateForm = useRegisterUIComponent<FormComponent>({
     id: 'client-login-form',
     type: 'form',
-    label: 'Client Login'
+    label: 'Client login'
   });
 
   // Register email field as child of form
@@ -64,7 +69,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   const updateSignInButton = useRegisterUIComponent<ButtonComponent>({
     id: 'client-sign-in-button',
     type: 'button',
-    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+    label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
     disabled: isLoading,
     parentId: 'client-login-form'
   });
@@ -76,13 +81,17 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     updateEmailField({ value: email });
     updatePasswordField({ value: password });
     updateSignInButton({ 
-      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In'),
+      label: isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in'),
       disabled: isLoading 
     });
   }, [email, password, isLoading, updateEmailField, updatePasswordField, updateSignInButton]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    await attemptSignIn();
+  }
+
+  async function attemptSignIn(twoFactorCode?: string) {
     setIsLoading(true)
     setTenantRequired(false)
 
@@ -110,11 +119,19 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         signInPayload.captchaToken = captcha.token;
       }
 
+      if (twoFactorCode) {
+        signInPayload.twoFactorCode = twoFactorCode;
+      }
+
       const result = (await signIn('credentials', signInPayload)) as unknown as { error?: string; code?: string; url?: string } | null
 
       if (result?.error) {
         if (result.error === '2FA_REQUIRED') {
           onTwoFactorRequired();
+        } else if (result.code === 'TWO_FACTOR_REQUIRED') {
+          setTwoFactorStep('code');
+        } else if (result.code === 'TWO_FACTOR_ENROLLMENT_REQUIRED') {
+          setTwoFactorStep('enroll');
         } else if (result.code === 'CAPTCHA_REQUIRED') {
           await captcha.requireCaptcha();
           onError(t('auth.captchaRequired', 'Please complete the verification below, then sign in again.'))
@@ -146,8 +163,9 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
   }
 
   return (
+    <>
     <form 
-      onSubmit={onSubmit} 
+      onSubmit={onSubmit}
       method="POST"
       className="space-y-4" 
       {...withDataAutomationId({ id: 'client-login-form' })}
@@ -249,7 +267,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
         className="w-full"
         disabled={isLoading || (captcha.required && !!captcha.config?.siteKey && !captcha.token)}
       >
-        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign In')}
+        {isLoading ? t('auth.signingIn', 'Signing in...') : t('auth.signIn', 'Sign in')}
       </Button>
 
       {(tenantSlug || portalDomain) ? (
@@ -260,8 +278,27 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
           email={email}
           onError={onError}
           authSurface="client_portal"
+          offeredProviders={offeredProviders}
         />
       ) : null}
     </form>
+    <PolicyTwoFactorFlow
+      idPrefix="client-login"
+      step={twoFactorStep}
+      credentials={{
+        email,
+        password,
+        userType: 'client',
+        tenant: tenantSlug,
+        portalDomain,
+        captchaToken: captcha.token || undefined,
+      }}
+      onCancel={() => setTwoFactorStep(null)}
+      onCode={(code) => {
+        setTwoFactorStep(null);
+        void attemptSignIn(code);
+      }}
+    />
+    </>
   )
 }

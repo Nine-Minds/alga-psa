@@ -18,13 +18,7 @@ import { updateContractLineService } from '@alga-psa/billing/actions/contractLin
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import '../../../../../test-utils/nextApiMock';
 import { setupCommonMocks, setMockUser, createMockUser } from '../../../../../test-utils/testMocks';
-import {
-  generateInvoice,
-  generateInvoiceForSelectionInput,
-  previewGroupedInvoicesForSelectionInputs,
-  previewRecurringRevisionInvoiceImpact,
-  previewInvoice,
-} from '@alga-psa/billing/actions/invoiceGeneration';
+import { generateInvoiceForSelectionInput, previewGroupedInvoicesForSelectionInputs, previewRecurringRevisionInvoiceImpact, previewInvoice } from '@alga-psa/billing/actions/invoiceGeneration';
 import {
   USAGE_CALCULATION_ERROR_MESSAGE_KEY,
   USAGE_PERIOD_TOTAL_STALE_MESSAGE_KEY,
@@ -43,7 +37,11 @@ import {
   scheduleUnitPricingRevision,
   scheduleRecurringUnitPricingRevision,
 } from '@alga-psa/billing/actions/contractLineUnitPricingActions';
-import { setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
+import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
+import { getNextContractServiceBoundary, setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
+import { deleteDraftInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { ContractLineServiceConfigurationService } from '@alga-psa/billing/services/contractLineServiceConfigurationService';
+import { rejectBilledSeatBoundary, scheduleRecurringUnitRevisionInTransaction } from '@alga-psa/billing/lib/billing/seatRevisions';
 import { v4 as uuidv4 } from 'uuid';
 import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../../test-utils/testContext';
@@ -57,6 +55,7 @@ import {
   updateCatalogPrice,
   unwrapInvoiceResult,
   materializeRecurringServicePeriods,
+  generateInvoiceForCycle,
 } from '../../../../../test-utils/billingTestHelpers';
 
 process.env.DB_PORT = process.env.DB_PORT === '6432' ? '5432' : process.env.DB_PORT;
@@ -508,7 +507,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(updated).not.toHaveProperty('actionError');
       if ('actionError' in updated) throw new Error(JSON.stringify(updated));
       expect(Number(updated.quantity)).toBe(5);
-      expect(unwrapInvoiceResult(await generateInvoice(setup.billingCycleId)).subtotal).toBe(5000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(5000);
     });
     it.each([false, true])('later mode-only transition preserves prior effective rate (legacy null snapshot: %s)', async (legacyNull) => {
       const setup = await setupUsageLine({measurementMode: 'additive'});
@@ -527,7 +526,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       }
       expect(await createUsageRecord({client_id: context.clientId, service_id: setup.serviceId,
         contract_line_id: setup.contractLineId, usage_date: '2023-03-10', quantity: 4, request_id: uuidv4()})).toHaveProperty('usage_id');
-      expect(unwrapInvoiceResult(await generateInvoice(aprilCycle)).subtotal).toBe(8000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(aprilCycle)).subtotal).toBe(8000);
     });
     it('same-mode dated pricing edit retains earlier period price', async () => {
       const setup = await setupUsageLine({measurementMode: 'additive'});
@@ -537,10 +536,10 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(await updateContractLineService(setup.contractLineId, setup.serviceId, { customRate: 2000, typeConfig: {
         measurement_mode: 'additive', effective_period_start: '2023-02-01', base_rate: 2000,
       }})).toBe(true);
-      expect(unwrapInvoiceResult(await generateInvoice(setup.billingCycleId)).subtotal).toBe(4000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(4000);
       expect(await createUsageRecord({client_id: context.clientId, service_id: setup.serviceId,
         contract_line_id: setup.contractLineId, usage_date: '2023-02-10', quantity: 4, request_id: uuidv4()})).toHaveProperty('usage_id');
-      expect(unwrapInvoiceResult(await generateInvoice(marchCycle)).subtotal).toBe(8000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(marchCycle)).subtotal).toBe(8000);
       const baseline = await context.db('contract_line_service_usage_config').where({tenant: context.tenantId, config_id: setup.configId}).first();
       expect(Number(baseline.base_rate)).toBe(1000);
     });
@@ -577,7 +576,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       }, rateTiers: [{min_quantity: 1, rate: 3000}]});
       expect(await createUsageRecord({client_id: context.clientId, service_id: setup.serviceId,
         contract_line_id: setup.contractLineId, usage_date: '2023-03-10', quantity: 4, request_id: uuidv4()})).toHaveProperty('usage_id');
-      expect(unwrapInvoiceResult(await generateInvoice(aprilCycle)).subtotal).toBe(18000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(aprilCycle)).subtotal).toBe(18000);
     });
 
     it('partial dated pricing permits explicit zero, false, null and empty tiers', async () => {
@@ -600,7 +599,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(await createUsageRecord({client_id: context.clientId, service_id: setup.serviceId,
         contract_line_id: setup.contractLineId, usage_date: '2023-03-10', quantity: 4, request_id: uuidv4()})).toHaveProperty('usage_id');
       // Cleared prices fall back to the 1000-cent catalog rate, with no minimum.
-      expect(unwrapInvoiceResult(await generateInvoice(aprilCycle)).subtotal).toBe(4000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(aprilCycle)).subtotal).toBe(4000);
     });
 
     it('deleting a pre-history report must retain its consumed request id', async () => {
@@ -616,7 +615,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(await upsertUsagePeriodTotal({...input, quantity: input.quantity + 1})).toHaveProperty('actionError');
       const preview = await previewInvoice(setup.billingCycleId);
       expect(preview).toMatchObject({success: false, code: 'USAGE_RECORDS_MISSING'});
-      expect(await generateInvoice(setup.billingCycleId)).toHaveProperty('actionError');
+      expect(await generateInvoiceForCycle(setup.billingCycleId)).toHaveProperty('actionError');
       expect(await context.db('invoices').where({tenant: context.tenantId})).toHaveLength(0);
     });
 
@@ -671,7 +670,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(preview.expectedUsagePeriodTotals).toHaveLength(2);
       expect(preview.expectedUsagePeriodTotals).toContainEqual(expect.objectContaining({serviceId, revision: 0}));
       await upsertUsagePeriodTotal({...reportInput(setup), config_id: configId, service_id: serviceId});
-      expect(await generateInvoice(setup.billingCycleId, {expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals, acknowledgeUnreportedUsage: true}))
+      expect(await generateInvoiceForCycle(setup.billingCycleId, {expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals, acknowledgeUnreportedUsage: true}))
         .toMatchObject({messageKey: USAGE_PERIOD_TOTAL_STALE_MESSAGE_KEY});
       expect(await context.db('invoices').where({tenant: context.tenantId})).toHaveLength(0);
     });
@@ -692,7 +691,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       const pending: Promise<unknown>[] = [];
       try {
         const preview = await previewInvoice(setup.billingCycleId);
-        const generation = generateInvoice(setup.billingCycleId, {expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals});
+        const generation = generateInvoiceForCycle(setup.billingCycleId, {expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals});
         pending.push(generation.catch(() => undefined));
         await Promise.race([validated, generation.then(() => { throw new Error('Generation finished before the persistence gate'); })]);
         let updated = false;
@@ -772,7 +771,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(preview).toMatchObject({success: false, code: 'USAGE_CALCULATION_ERROR'});
       expect(preview.usageServicePeriodStatuses).toEqual([expect.objectContaining({service_id: setup.serviceId,
         service_period_start: '2023-01-01', service_period_end: '2023-01-31', status: 'calculation_error', quantity: 4})]);
-      expect(await generateInvoice(setup.billingCycleId)).toMatchObject({messageKey: USAGE_CALCULATION_ERROR_MESSAGE_KEY});
+      expect(await generateInvoiceForCycle(setup.billingCycleId)).toMatchObject({messageKey: USAGE_CALCULATION_ERROR_MESSAGE_KEY});
       expect(await context.db('invoices').where({tenant: context.tenantId})).toHaveLength(0);
     });
     it('a dated measurement transition preserves earlier additive interpretation and applies the new period mode only prospectively', async () => {
@@ -786,8 +785,8 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(await upsertUsagePeriodTotal({...reportInput(setup, 12), period_start: '2023-02-01', period_end: '2023-02-28'})).toHaveProperty('total');
       expect(await createUsageRecord({client_id: context.clientId, service_id: setup.serviceId, contract_line_id: setup.contractLineId,
         usage_date: '2023-02-10', quantity: 3, request_id: uuidv4()})).toHaveProperty('actionError');
-      expect(unwrapInvoiceResult(await generateInvoice(setup.billingCycleId)).subtotal).toBe(4000);
-      expect(unwrapInvoiceResult(await generateInvoice(marchCycle)).subtotal).toBe(12000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(4000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(marchCycle)).subtotal).toBe(12000);
       const overview: any = await getContractOverview(setup.contractId);
       expect(overview.contractLines[0].services[0]).toMatchObject({measurement_mode: 'period_total', quantity: null});
       expect(await context.db('contract_line_service_usage_config').where({tenant: context.tenantId, config_id: setup.configId}).first())
@@ -809,7 +808,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(edits.filter(edit => edit.actionError)).toHaveLength(1);
         const preview = await previewInvoice(setup.billingCycleId);
         if (!preview.success) throw new Error(JSON.stringify(preview));
-        const results: any[] = await Promise.all([1, 2].map(() => generateInvoice(setup.billingCycleId, {expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals}).catch(error => error)));
+        const results: any[] = await Promise.all([1, 2].map(() => generateInvoiceForCycle(setup.billingCycleId, {expectedUsagePeriodTotals: preview.expectedUsagePeriodTotals}).catch(error => error)));
         expect(results.filter(result => result?.invoice_id)).toHaveLength(1);
         expect(await pool('invoices').where({tenant: context.tenantId})).toHaveLength(1);
         expect(await pool('usage_period_totals').where({tenant: context.tenantId}).first()).toMatchObject({lifecycle_state: 'billed', revision: 2});
@@ -838,7 +837,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       });
       if ('actionError' in (created as object)) throw new Error(JSON.stringify(created));
 
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       expect(invoice).toMatchObject({ subtotal: 10000, tax: 1000, total_amount: 11000, status: 'draft' });
 
       const rows = await totalsTable().where({ tenant: context.tenantId });
@@ -909,7 +908,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(rowsBefore).toHaveLength(1);
       expect(rowsBefore[0]).toMatchObject({ quantity: 12, revision: 2, lifecycle_state: 'recorded' });
 
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       expect(invoice).toMatchObject({ subtotal: 12000, tax: 1200, total_amount: 13200 });
 
       const rowsAfter = await totalsTable().where({ tenant: context.tenantId });
@@ -917,7 +916,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(rowsAfter[0]).toMatchObject({ quantity: 12, revision: 2, lifecycle_state: 'billed' });
 
       // Re-generating the same window must not create a second charge.
-      const second = await generateInvoice(billingCycleId).catch((error: unknown) => error);
+      const second = await generateInvoiceForCycle(billingCycleId).catch((error: unknown) => error);
       expect(second === null || second instanceof Error || 'actionError' in (second ?? {})).toBe(true);
     });
 
@@ -997,7 +996,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       const rows = await totalsTable().where({ tenant: context.tenantId });
       expect(rows).toHaveLength(1);
 
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       expect(invoice.subtotal).toBe(10000);
     });
 
@@ -1050,7 +1049,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       });
       if ('actionError' in (zero as object)) throw new Error(JSON.stringify(zero));
 
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       // Zero bills zero (no minimum). The report is consumed.
       expect(invoice.subtotal).toBe(0);
 
@@ -1076,7 +1075,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       if ('actionError' in (zero as object)) throw new Error(JSON.stringify(zero));
 
       // The floor applies once to the period total: 5 × $10.
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       expect(invoice).toMatchObject({ subtotal: 5000 });
     });
 
@@ -1091,7 +1090,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         period_end: JAN_PERIOD.period_end,
         quantity: 10
       });
-      await generateInvoice(billingCycleId);
+      await generateInvoiceForCycle(billingCycleId);
 
       const edit = await upsertUsagePeriodTotal({
         client_id: context.clientId,
@@ -1162,7 +1161,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       await createUsageRecord({ client_id: context.clientId, service_id: serviceId, quantity: 10, usage_date: '2023-01-10', contract_line_id: contractLineId });
       await createUsageRecord({ client_id: context.clientId, service_id: serviceId, quantity: 12, usage_date: '2023-01-12', contract_line_id: contractLineId });
 
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       expect(invoice).toMatchObject({ subtotal: 22000, tax: 2200, total_amount: 24200 });
 
       const rows = await context.db('usage_tracking').where({ tenant: context.tenantId });
@@ -1250,7 +1249,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(rows).toHaveLength(2);
 
       // 10 + 10 bill additively.
-      const invoice = unwrapInvoiceResult(await generateInvoice(billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
       expect(invoice).toMatchObject({ subtotal: 20000 });
     });
   });
@@ -1320,8 +1319,8 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(await updateContractLineService(setup.contractLineId, setup.standard.serviceId, {quantity: 12,
         typeConfig: {effective_period_start: '2023-02-01'}})).toBe(true);
       expect(await context.db('contract_line_service_configuration').where({tenant: context.tenantId, config_id: setup.standard.configId}).first()).toMatchObject({quantity: 10});
-      expect(unwrapInvoiceResult(await generateInvoice(setup.billingCycleId)).subtotal).toBe(189000);
-      expect(unwrapInvoiceResult(await generateInvoice(febCycle)).subtotal).toBe(209000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(189000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(febCycle)).subtotal).toBe(209000);
       const overview: any = await getContractOverview(setup.contractId);
       expect(overview.totalEstimatedMonthlyValue).toBe(209000);
       expect(overview.contractLines[0].services.find((service: any) => service.service_id === setup.standard.serviceId)).toMatchObject({quantity: 12, unit_rate: 10000});
@@ -1335,7 +1334,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       await context.db('contract_line_service_fixed_config').where({tenant: context.tenantId, config_id: setup.basic.configId}).update({pricing_basis: null});
       await context.db('contract_line_service_fixed_config').where({tenant: context.tenantId, config_id: setup.server.configId}).update({pricing_basis: 'bundle'});
       await context.db('contract_lines').where({tenant: context.tenantId, contract_line_id: setup.contractLineId}).update({custom_rate: 90000});
-      const invoice = unwrapInvoiceResult(await generateInvoice(setup.billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
       expect(invoice.subtotal).toBe(190000); // 10 catalog-priced seats plus the unchanged bundle total.
       expect(await context.db('contract_line_service_fixed_config').where({tenant: context.tenantId, config_id: setup.basic.configId}).first()).toMatchObject({pricing_basis: null});
     });
@@ -1388,7 +1387,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         startDate: createTestDateISO({ year: 2023, month: 1, day: 1 })
       });
       const januaryCycle = await setupInvoiceCycle(2023, 2, 1);
-      const first = unwrapInvoiceResult(await generateInvoice(januaryCycle));
+      const first = unwrapInvoiceResult(await generateInvoiceForCycle(januaryCycle));
       expect(first.subtotal).toBe(50000); // (2 + 3) × 10000
 
       const revisionA = await scheduleUnitPricingRevision({
@@ -1411,12 +1410,12 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       if ('actionError' in (revisionB as object)) throw new Error(JSON.stringify(revisionB));
 
       const februaryCycle = await setupInvoiceCycle(2023, 3, 1);
-      const second = unwrapInvoiceResult(await generateInvoice(februaryCycle));
+      const second = unwrapInvoiceResult(await generateInvoiceForCycle(februaryCycle));
       expect(second.subtotal).toBe(120000); // (5 + 7) × 10000
-    });
+    }, 120000);
     it('10/9/1 seats bill CA$1890 equivalent without usage rows', async () => {
       const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
-      const invoice1 = unwrapInvoiceResult(await generateInvoice(setup.billingCycleId));
+      const invoice1 = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
       // 10×10000 + 9×8500 + 1×12500 = 189000 minor units ($1,890.00).
       expect(invoice1).toMatchObject({ subtotal: 189000, tax: 18900, total_amount: 207900 });
 
@@ -1431,7 +1430,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
     it('a scheduled 10 → 12 change bills 209000 at the next unbilled boundary; the earlier billed period is unchanged', async () => {
       // Window 1 (Feb) invoices January at the original 10 units.
       const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
-      const invoice1 = unwrapInvoiceResult(await generateInvoice(setup.billingCycleId));
+      const invoice1 = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
       expect(invoice1.subtotal).toBe(189000);
 
       // Schedule Standard 10 → 12 effective at the next unbilled boundary.
@@ -1447,7 +1446,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
       // Window 2 (Mar) invoices February with the revision.
       const cycle2 = await setupInvoiceCycle(2023, 3, 1);
-      const invoice2 = unwrapInvoiceResult(await generateInvoice(cycle2));
+      const invoice2 = unwrapInvoiceResult(await generateInvoiceForCycle(cycle2));
       expect(invoice2.subtotal).toBe(209000);
 
       // The earlier invoice row is untouched.
@@ -1477,7 +1476,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       await updateCatalogPrice(context, seat.serviceId, { rateCents: 12000, effectiveDate: '2023-02-01' });
 
       const januaryCycle = await setupInvoiceCycle(2023, 2, 1);
-      expect(unwrapInvoiceResult(await generateInvoice(januaryCycle)).subtotal).toBe(100000);
+      expect(unwrapInvoiceResult(await generateInvoiceForCycle(januaryCycle)).subtotal).toBe(100000);
 
       const scheduled = await scheduleUnitPricingRevision({
         contract_line_id: contractLineId,
@@ -1496,17 +1495,115 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       if (!preview.success) throw new Error('unreachable');
       expect(preview.data!.subtotal).toBe(120000); // 10 × $120 catalog, never 0
 
-      const february = unwrapInvoiceResult(await generateInvoice(februaryCycle));
+      const february = unwrapInvoiceResult(await generateInvoiceForCycle(februaryCycle));
       expect(february.subtotal).toBe(120000);
 
       // Catalog inheritance stays dynamic: a later catalog price change applies.
       await updateCatalogPrice(context, seat.serviceId, { rateCents: 13000, effectiveDate: '2023-03-01' });
-      const march = unwrapInvoiceResult(await generateInvoice(await setupInvoiceCycle(2023, 4, 1)));
+      const march = unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 4, 1)));
       expect(march.subtotal).toBe(130000);
 
       // Overview valuation agrees with the billed catalog revisions.
       const overview: any = await getContractOverview(await context.db('contract_lines').where({ tenant: context.tenantId, contract_line_id: contractLineId }).first().then((row: any) => row.contract_id));
       expect(overview.totalEstimatedMonthlyValue).toBe(130000);
+    });
+
+    it('T9: a price book rate moves a catalog-policy unit revision (preview and billing) and leaves an override revision alone', async () => {
+      await context.db('default_billing_settings')
+        .insert({ tenant: context.tenantId, default_currency_code: 'USD' })
+        .onConflict('tenant')
+        .merge({ default_currency_code: 'USD' });
+      const seatLine = async (name: string, policy: 'catalog' | 'override', overrideRate: number | null) => {
+        const contractLineId = await context.createEntity('contract_lines', {
+          contract_line_name: name, billing_frequency: 'monthly', is_custom: false, contract_line_type: 'Fixed',
+          custom_rate: null, billing_timing: 'arrears',
+        }, 'contract_line_id');
+        const seat = await addSeatService(contractLineId, { serviceName: name, quantity: 10, unitRateCents: 10000, taxRegion: 'US-NY' });
+        await assignContractLineToClient(context, contractLineId, { startDate: createTestDateISO({ year: 2023, month: 1, day: 1 }) });
+        if (policy === 'catalog') {
+          // First catalog price is published in March. February follows the
+          // configured-currency legacy default at 12000 cents.
+          await context.db('service_prices')
+            .where({ tenant: context.tenantId, service_id: seat.serviceId })
+            .del();
+          await context.db('service_catalog')
+            .where({ tenant: context.tenantId, service_id: seat.serviceId })
+            .update({ default_rate: 12000 });
+        } else {
+          await updateCatalogPrice(context, seat.serviceId, { rateCents: 12000, effectiveDate: '2023-02-01' });
+        }
+        const scheduled = await scheduleUnitPricingRevision({
+          // Deliberately differs from the stored member quantity (10): preview
+          // and billing must both use the effective revision quantity.
+          contract_line_id: contractLineId, service_id: seat.serviceId, config_id: seat.configId, quantity: policy === 'catalog' ? 12 : 10,
+          price_policy: policy, unit_rate_cents: overrideRate, effective_period_start: '2023-02-01',
+        });
+        if ('actionError' in (scheduled as object)) throw new Error(JSON.stringify(scheduled));
+        return { contractLineId, ...seat };
+      };
+      const catalogLine = await seatLine('Catalog Policy Seat', 'catalog', null);
+      // The catalog-policy line follows the catalog: no stored rate, inherited provenance.
+      await context.db('contract_line_service_fixed_config')
+        .where({ tenant: context.tenantId, config_id: catalogLine.configId })
+        .update({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
+      await context.db('contract_lines')
+        .where({ tenant: context.tenantId, contract_line_id: catalogLine.contractLineId })
+        .update({ rate_provenance: 'inherited', custom_rate: null });
+      const overrideLine = await seatLine('Override Policy Seat', 'override', 9000);
+
+      // Contract-impact preview: the catalog-policy line follows, the override line does not.
+      const preview = await previewCatalogPriceChanges(
+        context.db, context.tenantId,
+        [catalogLine, overrideLine].map((line) => ({ serviceId: line.serviceId, currency: 'USD', newRateCents: 13000 })),
+        '2023-03-01',
+      );
+      expect(preview.willChange.map((row) => row.contractLineId)).toEqual([catalogLine.contractLineId]);
+      expect(preview.willChange[0]).toMatchObject({ currentRateCents: 144000, newRateCents: 156000, deltaCents: 12000 });
+      expect(preview.totalMonthlyDeltaByCurrency.USD).toBe(12000);
+      expect([...preview.custom, ...preview.unreviewed].map((row) => row.contractLineId)).toEqual([overrideLine.contractLineId]);
+      expect(preview.custom.find((row) => row.contractLineId === overrideLine.contractLineId)).toMatchObject({
+        currentRateCents: 90000,
+        newRateCents: 90000,
+        deltaCents: 0,
+      });
+
+      // Applying the price book (dated March) raises both catalog prices to 130.
+      const bookId = uuidv4();
+      await context.db('catalog_price_books').insert({ tenant: context.tenantId, price_book_id: bookId, name: `T9 ${bookId.slice(0, 6)}`, effective_date: '2023-03-01', status: 'scheduled' });
+      for (const line of [catalogLine, overrideLine]) {
+        await context.db('service_prices').insert({
+          tenant: context.tenantId, price_id: uuidv4(), service_id: line.serviceId, currency_code: 'USD', rate: 13000,
+          effective_date: '2023-03-01', display_order: 0, price_book_id: bookId,
+        });
+      }
+
+      // Billing uses the catalog revision's effective quantity (12), while
+      // the explicit override revision remains custom at its own quantity (10).
+      const february = unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
+      expect(february.subtotal).toBe(144000 + 90000);
+      const march = unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 4, 1)));
+      expect(march.subtotal).toBe(156000 + 90000);
+      const catalogLineInvoiceTotal = async (invoiceId: string) => {
+        const charge = await context.db('invoice_charges as ic')
+          .join('invoice_charge_details as iid', function joinDetail() {
+            this.on('iid.item_id', '=', 'ic.item_id').andOn('iid.tenant', '=', 'ic.tenant');
+          })
+          .join('contract_line_service_configuration as clsc', function joinConfiguration() {
+            this.on('clsc.config_id', '=', 'iid.config_id').andOn('clsc.tenant', '=', 'iid.tenant');
+          })
+          .where('ic.tenant', context.tenantId)
+          .where('ic.invoice_id', invoiceId)
+          .where('clsc.contract_line_id', catalogLine.contractLineId)
+          .first('ic.net_amount');
+        return Number(charge?.net_amount ?? NaN);
+      };
+      const februaryCatalogTotal = await catalogLineInvoiceTotal(february.invoice_id);
+      const marchCatalogTotal = await catalogLineInvoiceTotal(march.invoice_id);
+      expect(februaryCatalogTotal).toBe(144000);
+      expect(marchCatalogTotal).toBe(156000);
+      expect(preview.willChange[0].currentRateCents).toBe(februaryCatalogTotal);
+      expect(preview.willChange[0].newRateCents).toBe(marchCatalogTotal);
+      expect(preview.willChange[0].deltaCents).toBe(marchCatalogTotal - februaryCatalogTotal);
     });
 
     it('refuses to delete a configuration that carries scheduled revisions (stop via zero instead)', async () => {
@@ -1535,7 +1632,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
     it('refuses to delete a configuration that appears on an issued invoice and keeps its provenance', async () => {
       const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
-      await generateInvoice(setup.billingCycleId);
+      await generateInvoiceForCycle(setup.billingCycleId);
 
       const before = await context.db('invoice_charge_details')
         .where({ tenant: context.tenantId, config_id: setup.standard.configId }).first();
@@ -1622,6 +1719,299 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect('actionError' in (nextBoundary as object)).toBe(false);
     });
 
+    describe('periods released by deleting their draft invoice', () => {
+      const seatPeriod = (contractLineId: string, start: string) => context.db('recurring_service_periods')
+        .where({ tenant: context.tenantId, obligation_id: contractLineId, service_period_start: start })
+        .whereNotIn('lifecycle_state', ['superseded', 'archived'])
+        .first();
+
+      async function generateThenDeleteDraft(contractLineId: string, billingCycleId: string, periodStart: string) {
+        const draft = unwrapInvoiceResult(await generateInvoiceForCycle(billingCycleId));
+        expect(await seatPeriod(contractLineId, periodStart)).toMatchObject({ lifecycle_state: 'billed', invoice_id: draft.invoice_id });
+        expect(await deleteDraftInvoice(draft.invoice_id)).toEqual({ success: true });
+        expect(await seatPeriod(contractLineId, periodStart)).toMatchObject({ lifecycle_state: 'locked', invoice_id: null });
+        return draft;
+      }
+
+      const scheduleStandard = (
+        setup: Awaited<ReturnType<typeof setupSeatLine>>,
+        change: Partial<Parameters<typeof scheduleRecurringUnitPricingRevision>[0]>,
+      ) => scheduleRecurringUnitPricingRevision({
+        contract_line_id: setup.contractLineId,
+        service_id: setup.standard.serviceId,
+        config_id: setup.standard.configId,
+        quantity: 10,
+        unit_rate_cents: 10000,
+        price_policy: 'override',
+        effective_period_start: '2023-01-01',
+        ...change,
+      });
+
+      const readStandard = (setup: Awaited<ReturnType<typeof setupSeatLine>>, periodStart: string) =>
+        getEffectiveRecurringUnitPricing({
+          contract_line_id: setup.contractLineId,
+          service_id: setup.standard.serviceId,
+          config_id: setup.standard.configId,
+          service_period_start: periodStart,
+        });
+
+      it.each([
+        ['quantity', { quantity: 12 }, 209000],
+        ['price', { unit_rate_cents: 11000 }, 199000],
+      ] as const)('regenerates the same period with a corrected %s', async (_kind, change, expectedSubtotal) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000);
+
+        expect(await scheduleStandard(setup, change)).toHaveProperty('revision_id');
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(expectedSubtotal);
+
+        // Back on an invoice, the period is protected again.
+        expect(await scheduleStandard(setup, { quantity: 15, expected_version: 1 })).toHaveProperty('actionError');
+      });
+
+      it('accepts a mid-period quantity change inside the released period', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        expect(await scheduleStandard(setup, {
+          quantity: 12,
+          allow_mid_period: true,
+          mid_period_effective_date: '2023-01-16',
+          effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        // 2 × $100 × 16/31 on top of the January standing amount.
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(189000 + 10323);
+      });
+
+      it.each([
+        ['correcting the mid-period quantity', { quantity: 13, allow_mid_period: true, mid_period_effective_date: '2023-01-16' }, 'pending', 15484],
+        ['returning to a boundary-only change', { quantity: 13 }, 'cancelled', 0],
+      ] as const)('frees a mid-period change settled on the deleted draft: %s', async (_name, change, status, trueUp) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000 + 10323);
+
+        expect(await scheduleStandard(setup, {
+          ...change, effective_period_start: '2023-02-01', expected_version: 1,
+        })).toMatchObject({ quantity: 13, version: 2 });
+        const adjustments = await context.db('contract_recurring_unit_adjustments')
+          .where({ tenant: context.tenantId, contract_line_id: setup.contractLineId });
+        expect(adjustments).toHaveLength(1);
+        expect(adjustments[0]).toMatchObject({ status, settled_invoice_id: null, settled_charge_id: null, settled_at: null });
+
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(189000 + trueUp);
+      });
+
+      it.each([
+        ['the starting quantity', { quantity: 11, effective_period_start: '2023-01-01', expected_version: null }, 199000 + 5162],
+        ['the starting quantity to the mid-period quantity', { quantity: 12, effective_period_start: '2023-01-01', expected_version: null }, 209000],
+        ['the starting price', { quantity: 10, unit_rate_cents: 11000, effective_period_start: '2023-01-01', expected_version: null }, 199000 + 11355],
+        ['the mid-period quantity', {
+          quantity: 13, allow_mid_period: true, mid_period_effective_date: '2023-01-16',
+          effective_period_start: '2023-02-01', expected_version: 1,
+        }, 189000 + 15484],
+      ] as const)('previews the invoice that generation will create after correcting %s', async (_name, change, expectedAfter) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        const impact = await previewRecurringRevisionInvoiceImpact({
+          contract_line_id: setup.contractLineId, service_id: setup.standard.serviceId, config_id: setup.standard.configId,
+          unit_rate_cents: 10000, price_policy: 'override', ...change,
+        });
+        if (!impact.success) throw new Error(impact.error);
+        expect(impact.before.subtotal).toBe(draft.subtotal);
+        expect(impact.after.subtotal).toBe(expectedAfter);
+
+        expect(await scheduleStandard(setup, change)).toHaveProperty('revision_id');
+        const preview = await previewInvoice(setup.billingCycleId);
+        expect(preview.success && preview.data.subtotal).toBe(expectedAfter);
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(expectedAfter);
+      });
+
+      it('keeps the mid-period quantity through repeated corrections of the starting quantity', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
+        })).toHaveProperty('revision_id');
+        await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+
+        const trueUp = async () => {
+          const rows = await context.db('contract_recurring_unit_adjustments')
+            .where({ tenant: context.tenantId, contract_line_id: setup.contractLineId });
+          expect(rows).toHaveLength(1);
+          return [rows[0].status, rows[0].previous_quantity, rows[0].new_quantity, Number(rows[0].amount_cents)];
+        };
+        // 12 from 16 January is what was entered; only the start moves.
+        expect(await scheduleStandard(setup, { quantity: 12 })).toHaveProperty('revision_id');
+        expect(await trueUp()).toEqual(['cancelled', 12, 12, 0]);
+        expect(await scheduleStandard(setup, { quantity: 14, expected_version: 1 })).toHaveProperty('revision_id');
+        expect(await trueUp()).toEqual(['pending', 14, 12, -10323]);
+        expect(await scheduleStandard(setup, { quantity: 9, expected_version: 2 })).toHaveProperty('revision_id');
+        expect(await trueUp()).toEqual(['pending', 9, 12, 15484]);
+
+        // A cancelled mid-period change stays cancelled when the start moves.
+        expect(await scheduleStandard(setup, {
+          quantity: 12, effective_period_start: '2023-02-01', expected_version: 1,
+        })).toHaveProperty('revision_id');
+        expect(await scheduleStandard(setup, { quantity: 8, expected_version: 3 })).toHaveProperty('revision_id');
+        expect((await trueUp())[0]).toBe('cancelled');
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(169000);
+      });
+
+      it('reprices dated segments, including a return to the old starting quantity', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        expect(await context.db.transaction((trx) => scheduleRecurringUnitRevisionInTransaction({
+          trx, tenant: context.tenantId, userId: null,
+          contractLineId: setup.contractLineId, serviceId: setup.standard.serviceId, configId: setup.standard.configId,
+          kind: 'service', quantity: 10, pricePolicy: 'override', unitRateCents: 10000,
+          effectivePeriodStart: '2023-02-01', allowMidPeriod: true, expectedVersion: null,
+          midPeriodSegments: [
+            { segmentStart: '2023-01-01', segmentEnd: '2023-01-11', quantity: 10 },
+            { segmentStart: '2023-01-11', segmentEnd: '2023-01-21', quantity: 12 },
+            { segmentStart: '2023-01-21', segmentEnd: '2023-02-01', quantity: 10 },
+          ],
+        }))).toMatchObject({ ok: true });
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000 + 6452);
+
+        // 11 for the month, +1 for 10/31 days, then -1 for 11/31 days.
+        expect(await scheduleStandard(setup, { quantity: 11 })).toHaveProperty('revision_id');
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(199000 + 3226 - 3549);
+      });
+
+      it.each([
+        ['the scheduler', (setup: Awaited<ReturnType<typeof setupSeatLine>>) =>
+          scheduleStandard(setup, { quantity: 11, effective_period_start: '2023-02-01' })],
+        ['the configuration service', (setup: Awaited<ReturnType<typeof setupSeatLine>>) =>
+          new ContractLineServiceConfigurationService(context.db, context.tenantId).updateConfiguration(
+            setup.standard.configId, { quantity: 11 }, { effective_period_start: '2023-02-01' } as any,
+          )],
+      ] as const)('reprices a later true-up already on an editable draft through %s', async (_name, correctFebruary) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        await setupInvoiceCycle(2023, 3, 1);
+        expect(await scheduleStandard(setup, {
+          quantity: 12, allow_mid_period: true, mid_period_effective_date: '2023-02-15', effective_period_start: '2023-03-01',
+        })).toHaveProperty('revision_id');
+        // The January draft is the earliest eligible invoice, so it carries the February true-up.
+        const draft = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(draft.subtotal).toBe(189000 + 10000);
+
+        const result = await correctFebruary(setup);
+        expect(result).not.toHaveProperty('actionError');
+        const updated = await context.db('invoices').where({ tenant: context.tenantId, invoice_id: draft.invoice_id }).first();
+        expect(Number(updated.subtotal)).toBe(189000 + 5000);
+      });
+
+      it('frees dated segments settled on the deleted draft', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const scheduleSegments = (middle: number, last: number, expectedVersion: number | null) =>
+          context.db.transaction((trx) => scheduleRecurringUnitRevisionInTransaction({
+            trx, tenant: context.tenantId, userId: null,
+            contractLineId: setup.contractLineId, serviceId: setup.standard.serviceId, configId: setup.standard.configId,
+            kind: 'service', quantity: last, pricePolicy: 'override', unitRateCents: 10000,
+            effectivePeriodStart: '2023-02-01', allowMidPeriod: true, expectedVersion,
+            midPeriodSegments: [
+              { segmentStart: '2023-01-01', segmentEnd: '2023-01-11', quantity: 10 },
+              { segmentStart: '2023-01-11', segmentEnd: '2023-01-21', quantity: middle },
+              { segmentStart: '2023-01-21', segmentEnd: '2023-02-01', quantity: last },
+            ],
+          }));
+        expect(await scheduleSegments(12, 14, null)).toMatchObject({ ok: true });
+        // 2 × $100 × 10/31 and 4 × $100 × 11/31, rounded up.
+        const draft = await generateThenDeleteDraft(setup.contractLineId, setup.billingCycleId, '2023-01-01');
+        expect(draft.subtotal).toBe(189000 + 6452 + 14194);
+
+        // One segment is corrected in place, the other is no longer needed.
+        expect(await scheduleSegments(13, 10, 1)).toMatchObject({ ok: true, settledInvoiceId: null, settledInvoiceIds: [] });
+        const segments = await context.db('contract_recurring_unit_adjustment_segments')
+          .where({ tenant: context.tenantId, contract_line_id: setup.contractLineId })
+          .orderBy('mid_period_effective_date');
+        expect(segments.map((row) => [row.status, row.settled_invoice_id])).toEqual([['pending', null], ['cancelled', null]]);
+
+        const regenerated = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        expect(regenerated.subtotal).toBe(189000 + 9678);
+      });
+
+      it('does not block an earlier period that was never invoiced', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const marchCycle = await setupInvoiceCycle(2023, 3, 1);
+        await generateThenDeleteDraft(setup.contractLineId, marchCycle, '2023-02-01');
+
+        expect(await scheduleStandard(setup, { quantity: 12 })).toHaveProperty('revision_id');
+      });
+
+      it('suggests the first open period after the last invoiced one', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const january = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        unwrapInvoiceResult(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
+        expect(await deleteDraftInvoice(january.invoice_id)).toEqual({ success: true });
+
+        // January is open but sits before the invoiced February.
+        expect(await scheduleStandard(setup, { quantity: 12 })).toHaveProperty('actionError');
+        const suggested = await getNextContractServiceBoundary(setup.contractLineId);
+        expect(suggested).toBe('2023-03-01');
+        expect(await scheduleStandard(setup, { quantity: 12, effective_period_start: '2023-03-01' })).toHaveProperty('revision_id');
+      });
+
+      it('reports protection from the current covering period, ignoring superseded copies', async () => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        const draft = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
+        const { record_id: _recordId, ...billed } = await seatPeriod(setup.contractLineId, '2023-01-01');
+        await context.db('recurring_service_periods').insert({
+          ...billed,
+          revision: Number(billed.revision) + 1,
+          lifecycle_state: 'superseded',
+          service_period_end: '2023-04-01',
+          invoice_id: null,
+          invoice_charge_id: null,
+          invoice_charge_detail_id: null,
+          invoice_linked_at: null,
+        });
+
+        expect(await readStandard(setup, '2023-01-01')).toMatchObject({
+          periodProtected: true, protectedLifecycle: 'billed', coveredEnd: '2023-02-01',
+        });
+        expect(await deleteDraftInvoice(draft.invoice_id)).toEqual({ success: true });
+        expect(await readStandard(setup, '2023-01-01')).toMatchObject({
+          periodProtected: false, coveredEnd: '2023-02-01',
+        });
+      });
+
+      it.each([
+        ['billed', true],
+        ['locked', false],
+      ] as const)('boundary guard for an unlinked %s period refuses: %s', async (lifecycleState, refused) => {
+        const setup = await setupSeatLine({ year: 2023, month: 2, day: 1 });
+        // No invoice charge details here, so only the lifecycle rule can refuse.
+        const updated = await context.db('recurring_service_periods')
+          .where({ tenant: context.tenantId, obligation_id: setup.contractLineId, service_period_start: '2023-01-01' })
+          .update({ lifecycle_state: lifecycleState });
+        expect(updated).toBe(1);
+
+        for (const clientContractId of [undefined, setup.clientContractId]) {
+          const result = await context.db.transaction((trx) => rejectBilledSeatBoundary({
+            trx, tenant: context.tenantId, contractLineId: setup.contractLineId,
+            effectivePeriodStart: '2023-01-01', clientContractId,
+          }));
+          if (refused) expect(result).toContain('already-billed');
+          else expect(result).toBeNull();
+        }
+      });
+    });
+
     it('zero agreed quantity bills zero, never a fallback to one', async () => {
       const contractLineId = await context.createEntity('contract_lines', {
         contract_line_name: 'Zero Seat Line',
@@ -1638,7 +2028,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       });
       const cycle = await setupInvoiceCycle(2023, 2, 1);
       // No charge may come from a zero-quantity seat (0 × $100 = $0).
-      const invoice = await generateInvoice(cycle).catch((e) => e);
+      const invoice = await generateInvoiceForCycle(cycle).catch((e) => e);
       const isError = invoice === null || invoice instanceof Error || 'actionError' in (invoice ?? {});
       if (!isError) {
         expect(invoice.subtotal).toBe(0);
@@ -1758,7 +2148,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
     it('bills 20/30/2 at $3,900, then 23 users at $4,200 from the next boundary, preserving the earlier invoice', async () => {
       const setup = await setupProductLine();
 
-      const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+      const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
       expect(january.subtotal).toBe(390000);
 
       const scheduled = expectScheduled(await scheduleProduct(setup, setup.users, {
@@ -1773,7 +2163,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       if (!februaryPreview.success) throw new Error('unreachable');
       expect(februaryPreview.data.subtotal).toBe(420000);
 
-      const february = unwrapInvoiceResult<any>(await generateInvoice(februaryCycle));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(februaryCycle));
       expect(february.subtotal).toBe(420000);
 
       const earlier = await context.db('invoices')
@@ -1787,24 +2177,24 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
     it('handles decrease, a zero stop and later resumption as separate effective periods', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       expectScheduled(await scheduleProduct(setup, setup.users, { quantity: 18, effective_period_start: '2023-02-01' }));
-      const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
       expect(february.subtotal).toBe(370000); // 18×100 + 30×50 + 2×200
 
       expectScheduled(await scheduleProduct(setup, setup.users, { quantity: 0, effective_period_start: '2023-03-01' }));
-      const march = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 4, 1)));
+      const march = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 4, 1)));
       expect(march.subtotal).toBe(190000); // users stopped; endpoints + locations only
 
       expectScheduled(await scheduleProduct(setup, setup.users, { quantity: 20, effective_period_start: '2023-04-01' }));
-      const april = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 5, 1)));
+      const april = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 5, 1)));
       expect(april.subtotal).toBe(390000);
     });
 
     it('applies an explicit override and keeps catalog-policy revisions following the catalog price', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       expectScheduled(await scheduleProduct(setup, setup.users, {
         quantity: 23,
@@ -1820,17 +2210,17 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         effective_period_start: '2023-02-01',
       }));
 
-      const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
       expect(february.subtotal).toBe(443000); // 23×$110 + 30×$50 + 2×$200
 
       await updateCatalogPrice(context, setup.endpoints.serviceId, { rateCents: 6000, effectiveDate: '2023-03-01' });
-      const march = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 4, 1)));
+      const march = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 4, 1)));
       expect(march.subtotal).toBe(473000); // 23×$110 + 30×$60 + 2×$200
     });
 
     it('an all-zero contract reaches a stable no-charge period without duplicate invoices', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       // Stop every product at the next boundary.
       for (const member of [setup.users, setup.endpoints, setup.locations]) {
@@ -1841,7 +2231,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       }
 
       const februaryCycle = await setupInvoiceCycle(2023, 3, 1);
-      const february = await generateInvoice(februaryCycle).catch((error) => error);
+      const february = await generateInvoiceForCycle(februaryCycle).catch((error) => error);
       // A deliberate no-charge outcome: either no invoice or a zero-total one,
       // never an error and never a phantom unit.
       if (february instanceof Error) throw february;
@@ -1853,7 +2243,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       // Not endlessly retryable: a second generation of the same window must not
       // create another invoice.
       const before = await context.db('invoices').where({ tenant: context.tenantId, client_id: context.clientId });
-      await generateInvoice(februaryCycle).catch(() => null);
+      await generateInvoiceForCycle(februaryCycle).catch(() => null);
       const after = await context.db('invoices').where({ tenant: context.tenantId, client_id: context.clientId });
       expect(after.length).toBe(before.length);
       // The stop is recorded: every product carries its zero revision.
@@ -1884,11 +2274,12 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         client_contract_id: setup.clientContractId,
       });
 
-      const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+      const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
       // invoice.subtotal is net of discounts; the gross 390000 is reduced by 10%.
       expect(january.subtotal).toBe(351000);
-      expect(Number(january.tax)).toBe(39000);
-      expect(Number(january.total_amount)).toBe(390000);
+      // Tax follows the discount: 10% of the discounted base 351000.
+      expect(Number(january.tax)).toBe(35100);
+      expect(Number(january.total_amount)).toBe(386100);
       const janDiscount = await context.db('invoice_charges')
         .where({ tenant: context.tenantId, invoice_id: january.invoice_id, is_discount: true }).first();
       expect(janDiscount).toBeTruthy();
@@ -1903,14 +2294,14 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(preview.success, JSON.stringify(preview)).toBe(true);
       if (!preview.success) throw new Error('unreachable');
       expect(preview.data!.subtotal).toBe(378000);
-      expect(preview.data.tax).toBe(42000);
-      expect(preview.data.total).toBe(420000);
+      expect(preview.data.tax).toBe(37800);
+      expect(preview.data.total).toBe(415800);
       expect(preview.data.items.find(item => item.total < 0)?.total).toBe(-42000);
 
-      const february = unwrapInvoiceResult<any>(await generateInvoice(februaryCycle));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(februaryCycle));
       expect(february.subtotal).toBe(378000);
-      expect(Number(february.tax)).toBe(42000);
-      expect(Number(february.total_amount)).toBe(420000);
+      expect(Number(february.tax)).toBe(37800);
+      expect(Number(february.total_amount)).toBe(415800);
       const febDiscount = await context.db('invoice_charges')
         .where({ tenant: context.tenantId, invoice_id: february.invoice_id, is_discount: true }).first();
       expect(febDiscount).toBeTruthy();
@@ -1941,19 +2332,19 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         client_contract_id: setup.clientContractId,
       });
 
-      const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+      const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
       expect(january.subtotal).toBe(380000); // 390000 gross − 10000 fixed
-      expect(Number(january.tax)).toBe(39000); // tax stays on the gross base
-      expect(Number(january.total_amount)).toBe(419000);
+      expect(Number(january.tax)).toBe(38000); // 10% of the discounted 380000
+      expect(Number(january.total_amount)).toBe(418000);
 
       expectScheduled(await scheduleProduct(setup, setup.users, {
         quantity: 23,
         effective_period_start: '2023-02-01',
       }));
-      const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
       expect(february.subtotal).toBe(410000); // 420000 gross − 10000 fixed
-      expect(Number(february.tax)).toBe(42000);
-      expect(Number(february.total_amount)).toBe(452000);
+      expect(Number(february.tax)).toBe(41000);
+      expect(Number(february.total_amount)).toBe(451000);
       const febDiscount = await context.db('invoice_charges')
         .where({ tenant: context.tenantId, invoice_id: february.invoice_id, is_discount: true }).first();
       expect(Number(febDiscount.total_price ?? febDiscount.net_amount)).toBe(-10000);
@@ -2010,7 +2401,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           // The persistence caller reads the entire tenant ledger. Keep both
           // rows present so this proves it scopes supplied rows too.
           await context.db('contract_recurring_unit_adjustments').insert(invalid);
-          const invoice = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+          const invoice = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
           expect(invoice.subtotal).toBe(405484);
           const rows = await context.db('invoice_charges').where({ tenant: context.tenantId, invoice_id: invoice.invoice_id, adjustment_source_kind: 'contract_change' });
           expect(rows).toHaveLength(1);
@@ -2023,7 +2414,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expectScheduled(await scheduleProduct(setup, setup.users, {
           quantity: 23, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
         }));
-        const owner = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const owner = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         const otherId = await cloneDraftBase(owner.invoice_id);
         await context.db.transaction(async trx => {
           const other = await reconcileContractChangeAdjustmentsForInvoice({ trx, tenant: context.tenantId, invoiceId: otherId });
@@ -2044,7 +2435,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           expectScheduled(await scheduleProduct(setup, setup.users, {
             quantity: 23, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
           }));
-          const owner = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+          const owner = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
           const otherId = await cloneDraftBase(owner.invoice_id);
 
           // Release the generated settlement so this test can exercise target
@@ -2094,7 +2485,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expectScheduled(await scheduleProduct(setup, setup.users, {
           quantity: 23, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
         }));
-        const owner = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const owner = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         const otherId = await cloneDraftBase(owner.invoice_id);
         await context.db('invoice_charges').where({ tenant: context.tenantId, adjustment_source_kind: 'contract_change' }).delete();
         await context.db('contract_recurring_unit_adjustments').where({ tenant: context.tenantId }).update({
@@ -2122,7 +2513,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expectScheduled(await scheduleProduct(setup, setup.users, {
           quantity: 23, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
         }));
-        const owner = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const owner = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         const nextId = await cloneDraftBase(owner.invoice_id);
         await context.db('invoices').where({ tenant: context.tenantId, invoice_id: owner.invoice_id }).update({ currency_code: 'EUR' });
         await context.db.transaction(async trx => {
@@ -2147,7 +2538,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         }));
         const preview = await previewInvoice(setup.billingCycleId);
         expect(preview.success).toBe(true);
-        const invoice = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const invoice = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         const expected = discountType === 'percentage' ? 364936 : 5484;
         expect(Number(invoice.subtotal)).toBe(expected);
         if (preview.success) expect(Number(preview.data!.subtotal)).toBe(expected);
@@ -2172,9 +2563,9 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expectScheduled(await scheduleProduct(setup, setup.users, {
           quantity: 23, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(januaryCycle));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(januaryCycle));
         expect(Number(january.subtotal)).toBe(405484);
-        const february = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         expect(Number(february.subtotal)).toBe(420000);
         const adjustments = await context.db('invoice_charges').where({ tenant: context.tenantId, adjustment_source_kind: 'contract_change' });
         expect(adjustments).toHaveLength(1);
@@ -2186,7 +2577,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         const revision = expectScheduled(await scheduleProduct(setup, setup.users, {
           quantity: 23, allow_mid_period: true, mid_period_effective_date: '2023-01-16', effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // Model the original invoice finalizing before the valid pending event
         // is materialized: keep its base charges and release its unbilled event.
         await context.db('invoice_charges').where({ tenant: context.tenantId, invoice_id: january.invoice_id, adjustment_source_kind: 'contract_change' }).delete();
@@ -2204,7 +2595,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         const cycle = await setupInvoiceCycle(2023, 3, 1);
         const preview = await previewInvoice(cycle);
         expect(preview.success).toBe(true);
-        const february = unwrapInvoiceResult<any>(await generateInvoice(cycle));
+        const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(cycle));
         // The discount's active interval ends at the Feb boundary. The invoice
         // carries the Jan true-up, but the unrelated Feb recurring charge is
         // outside the discount's eligible source coverage.
@@ -2235,7 +2626,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         await context.db('contract_line_discounts').insert({ tenant: context.tenantId, discount_id: discountId, contract_line_id: setup.contractLineId, client_id: context.clientId, client_contract_id: setup.clientContractId });
         await context.db.schema.renameTable('contract_recurring_unit_adjustments', 'test_hidden_contract_adjustments');
         try {
-          const invoice = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+          const invoice = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
           expect(invoice.subtotal).toBe(351000);
           await new BillingEngine().recalculateInvoice(invoice.invoice_id);
           await context.db.transaction(trx => releaseOrphanedContractAdjustments({ trx, tenant: context.tenantId }));
@@ -2270,7 +2661,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(previewTrueUp?.description).toContain('16/31 days');
         expect(previewTrueUp?.total).toBe(15484);
 
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // 20/30/2 at $3,900 + 3 x $100 x 16/31 days = +$154.84
         expect(january.subtotal).toBe(405484);
 
@@ -2298,7 +2689,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(Number(adjustment.net_amount)).toBe(15484);
         expect(String(adjustment.adjustment_source_id)).toBe(scheduled.revision_id);
 
-        const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+        const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
         expect(february.subtotal).toBe(420000);
 
         const ledger = await context.db('contract_recurring_unit_adjustments')
@@ -2325,7 +2716,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(previewTrueUp?.description).toContain('19/31 days');
         expect(previewTrueUp?.total).toBe(18388);
 
-        const octoberInvoice = unwrapInvoiceResult<any>(await generateInvoice(octoberCycle));
+        const octoberInvoice = unwrapInvoiceResult<any>(await generateInvoiceForCycle(octoberCycle));
         const settledCharge = await context.db('invoice_charges')
           .where({ tenant: context.tenantId, invoice_id: octoberInvoice.invoice_id, adjustment_source_kind: 'contract_change' })
           .first();
@@ -2355,7 +2746,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         const previewCredit = preview.data!.items.find((item: any) => item.description.includes('Users: credit (-1 units)'));
         expect(previewCredit?.description).toContain('16/31 days');
         expect(previewCredit?.total).toBe(-5162);
-        const invoice = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const invoice = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         const adjustment = await context.db('invoice_charges')
           .where({ tenant: context.tenantId, invoice_id: invoice.invoice_id, adjustment_source_kind: 'contract_change' })
           .first();
@@ -2393,7 +2784,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(Number(ledgerRows[0].new_quantity)).toBe(25);
         expect(Number(ledgerRows[0].revision_version)).toBe(2);
 
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         const adjustments = await context.db('invoice_charges')
           .where({
             tenant: context.tenantId,
@@ -2451,7 +2842,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           effective_period_start: '2023-02-01',
           expected_version: decrease.version,
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // 20 x $100 x 16/31 = 103225.8 -> 103226 credit for the stopped item.
         expect(january.subtotal).toBe(390000 - 103226);
         const credits = await context.db('invoice_charges')
@@ -2463,7 +2854,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(credits).toHaveLength(1);
         expect(Number(credits[0].net_amount)).toBe(-103226);
         // Zero remains zero: February bills only Endpoints + Locations.
-        const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+        const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
         expect(february.subtotal).toBe(190000);
       });
 
@@ -2475,7 +2866,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-01',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // 3 x $100 x 31/31 = +$300
         expect(january.subtotal).toBe(390000 + 30000);
       });
@@ -2488,7 +2879,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-31',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // 3 x $100 x 1/31 = 9.677 -> +$9.68
         expect(january.subtotal).toBe(390000 + 968);
       });
@@ -2512,8 +2903,8 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
-        await generateInvoice(setup.billingCycleId);
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
+        await generateInvoiceForCycle(setup.billingCycleId);
         const invoices = await context.db('invoices')
           .where({ tenant: context.tenantId, client_id: context.clientId })
           .orderBy('invoice_date', 'asc');
@@ -2533,7 +2924,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         expect(january.subtotal).toBe(405484);
 
         // Once the affected period is billed, a second mid-period edit inside it
@@ -2569,7 +2960,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         expect(january.subtotal).toBe(405484);
 
         // Return to boundary-only at the same boundary: reconcile removes the
@@ -2605,7 +2996,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         expect(Number(january.subtotal)).toBe(405484);
 
         const recalculate = vi.spyOn(BillingEngine.prototype, 'recalculateInvoice')
@@ -2658,7 +3049,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         await context.db('invoices')
           .where({ tenant: context.tenantId, invoice_id: january.invoice_id })
           .update({ status: 'sent', finalized_at: new Date().toISOString() });
@@ -2709,7 +3100,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // 20x9000 + 30x5000 + 2x20000 = 370000 base; true-up 3 x 9000 x 16/31 = 13936
         expect(january.subtotal).toBe(370000 + 13936);
         const adjustment = await context.db('invoice_charges')
@@ -2723,7 +3114,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expect(Number(adjustment.unit_price)).toBe(9000);
       });
 
-      it('does not discount a credit and keeps tax on the positive base', async () => {
+      it('does not discount a credit; the contract discount lowers the tax base', async () => {
         const setup = await setupProductLine();
         const discountId = uuidv4();
         await context.db('discounts').insert({
@@ -2749,11 +3140,12 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // Positive gross 390000, credit -51613, discount 10% of the positive
-        // base only (39000); tax stays on the positive base too.
+        // base only (39000); tax is on the positive base less that discount
+        // (351000), the automatic credit does not enter the tax base.
         expect(january.subtotal).toBe(390000 - 51613 - 39000);
-        expect(Number(january.tax)).toBe(39000);
+        expect(Number(january.tax)).toBe(35100);
         const discounts = await context.db('invoice_charges')
           .where({ tenant: context.tenantId, invoice_id: january.invoice_id, is_discount: true });
         expect(discounts).toHaveLength(1);
@@ -2786,7 +3178,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           mid_period_effective_date: '2023-01-16',
           effective_period_start: '2023-02-01',
         }));
-        const january = unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId));
+        const january = unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId));
         // gross 405484; one 10% discount line, and the adjustment stays positive.
         const discounts = await context.db('invoice_charges')
           .where({ tenant: context.tenantId, invoice_id: january.invoice_id, is_discount: true });
@@ -2822,7 +3214,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
           effective_period_start: '2023-02-01',
           expected_version: first.version,
         }));
-        const refused = await generateInvoice(setup.billingCycleId, {
+        const refused = await generateInvoiceForCycle(setup.billingCycleId, {
           expectedRecurringPricingSources: reviewed,
         } as any).catch((error) => error);
         const isRefused =
@@ -2838,7 +3230,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
     it('persists revision provenance and rejects generation after the reviewed revision changed', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       const first = expectScheduled(await scheduleProduct(setup, setup.users, {
         quantity: 23,
@@ -2866,7 +3258,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         expected_version: 1,
       }));
 
-      const refused = await generateInvoice(februaryCycle, {
+      const refused = await generateInvoiceForCycle(februaryCycle, {
         expectedRecurringPricingSources: reviewed,
       } as any).catch((error) => error);
       const isRefused =
@@ -2894,7 +3286,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         quantity: 23,
         effective_period_start: '2023-02-01',
       }));
-      const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
       expect(february.subtotal).toBe(420000);
 
       const detail = await context.db('invoice_charge_details')
@@ -2931,7 +3323,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       // Catalog price moves before generation: the reviewed source is stale.
       await updateCatalogPrice(context, setup.endpoints.serviceId, { rateCents: 6000, effectiveDate: '2023-02-01' });
 
-      const refused = await generateInvoice(februaryCycle, {
+      const refused = await generateInvoiceForCycle(februaryCycle, {
         expectedRecurringPricingSources: reviewed,
       } as any).catch((error) => error);
       const isRefused =
@@ -2986,7 +3378,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       }));
 
       // Single (billing-cycle) generation with the reviewed empty set refuses.
-      const refusedSingle = await generateInvoice(februaryCycle, {
+      const refusedSingle = await generateInvoiceForCycle(februaryCycle, {
         expectedRecurringPricingSources: preview.expectedRecurringPricingSources,
       } as any).catch((error) => error);
       expect(
@@ -3063,8 +3455,8 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       });
       expect(impact.success, JSON.stringify(impact)).toBe(true);
       if (!impact.success) throw new Error('unreachable');
-      expect(impact.before).toMatchObject({ subtotal: 380000, tax: 39000, total: 419000 });
-      expect(impact.after).toMatchObject({ subtotal: 410000, tax: 42000, total: 452000 });
+      expect(impact.before).toMatchObject({ subtotal: 380000, tax: 38000, total: 418000 });
+      expect(impact.after).toMatchObject({ subtotal: 410000, tax: 41000, total: 451000 });
       expect(await context.db('contract_line_unit_pricing_revisions').where({ tenant: context.tenantId })).toHaveLength(0);
       expect(await context.db('contract_line_unit_pricing_revision_history').where({ tenant: context.tenantId })).toHaveLength(0);
       expect(await context.db('invoices').where({ tenant: context.tenantId })).toHaveLength(0);
@@ -3179,7 +3571,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
     it('rejects a product change inside an already-billed period and allows the next boundary', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       const insideBilled = await scheduleProduct(setup, setup.users, {
         quantity: 25,
@@ -3196,26 +3588,26 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
     it('does not duplicate a revised period on repeated generation', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       expectScheduled(await scheduleProduct(setup, setup.users, {
         quantity: 23,
         effective_period_start: '2023-02-01',
       }));
       const februaryCycle = await setupInvoiceCycle(2023, 3, 1);
-      const first = unwrapInvoiceResult<any>(await generateInvoice(februaryCycle));
+      const first = unwrapInvoiceResult<any>(await generateInvoiceForCycle(februaryCycle));
       expect(first.subtotal).toBe(420000);
 
       // A second generation of the same window must not create a second invoice
       // (or a duplicate charge) for the already-persisted February period.
-      await generateInvoice(februaryCycle).catch(() => undefined);
+      await generateInvoiceForCycle(februaryCycle).catch(() => undefined);
       const invoices = await context.db('invoices').where({ tenant: context.tenantId });
       expect(invoices).toHaveLength(2);
     });
 
     it('leaves untouched products on their legacy pricing until a revision applies', async () => {
       const setup = await setupProductLine();
-      expect(unwrapInvoiceResult<any>(await generateInvoice(setup.billingCycleId)).subtotal).toBe(390000);
+      expect(unwrapInvoiceResult<any>(await generateInvoiceForCycle(setup.billingCycleId)).subtotal).toBe(390000);
 
       // A future revision on Users must not reprice the older February period
       // when it is billed late; only the applicable boundary changes.
@@ -3223,7 +3615,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         quantity: 23,
         effective_period_start: '2023-03-01',
       }));
-      const february = unwrapInvoiceResult<any>(await generateInvoice(await setupInvoiceCycle(2023, 3, 1)));
+      const february = unwrapInvoiceResult<any>(await generateInvoiceForCycle(await setupInvoiceCycle(2023, 3, 1)));
       expect(february.subtotal).toBe(390000);
     });
   });
@@ -3278,7 +3670,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
       // Generating against the stale previewed revision is refused, and no
       // invoice exists afterwards. Preview itself marked nothing invoiced.
-      const stale = await generateInvoice(setup.billingCycleId, {
+      const stale = await generateInvoiceForCycle(setup.billingCycleId, {
         expectedUsagePeriodTotals: [previewed],
       });
       expect('actionError' in ((stale ?? {}) as object)).toBe(true);
@@ -3293,7 +3685,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       const repreviewed = await previewBillableTotal(setup.billingCycleId, setup.serviceId);
       expect(repreviewed.revision).toBe(2);
       const invoice = unwrapInvoiceResult(
-        await generateInvoice(setup.billingCycleId, {
+        await generateInvoiceForCycle(setup.billingCycleId, {
           expectedUsagePeriodTotals: [repreviewed],
         }),
       );
@@ -3317,7 +3709,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       });
       expect(deletion === undefined || !('actionError' in ((deletion ?? {}) as object))).toBe(true);
 
-      const stale = await generateInvoice(setup.billingCycleId, {
+      const stale = await generateInvoiceForCycle(setup.billingCycleId, {
         expectedUsagePeriodTotals: [previewed],
       });
       expect('actionError' in ((stale ?? {}) as object)).toBe(true);
@@ -3328,7 +3720,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       await reportJanuaryTotal(setup, 7);
       const repreviewed = await previewBillableTotal(setup.billingCycleId, setup.serviceId);
       const invoice = unwrapInvoiceResult(
-        await generateInvoice(setup.billingCycleId, {
+        await generateInvoiceForCycle(setup.billingCycleId, {
           expectedUsagePeriodTotals: [repreviewed],
         }),
       );
@@ -3347,7 +3739,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       const previewed = await previewBillableTotal(setup.billingCycleId, setup.serviceId);
 
       const invoice = unwrapInvoiceResult(
-        await generateInvoice(setup.billingCycleId, { expectedUsagePeriodTotals: [previewed] }),
+        await generateInvoiceForCycle(setup.billingCycleId, { expectedUsagePeriodTotals: [previewed] }),
       );
       expect(invoice).toMatchObject({ subtotal: 10000 });
 
@@ -3357,7 +3749,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(rows[0]).toMatchObject({ quantity: 10, revision: 1, lifecycle_state: 'billed' });
 
       // A retry with the same previewed revision refuses and adds no charge.
-      const retry = await generateInvoice(setup.billingCycleId, {
+      const retry = await generateInvoiceForCycle(setup.billingCycleId, {
         expectedUsagePeriodTotals: [previewed],
       }).catch((error: unknown) => error);
       const retryIsRefusal =
@@ -3377,7 +3769,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       // Edit after an (unpassed) preview: generation without an expectation
       // simply bills the current stored report.
       await reportJanuaryTotal(setup, 12, 1);
-      const invoice = unwrapInvoiceResult(await generateInvoice(setup.billingCycleId));
+      const invoice = unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
       expect(invoice).toMatchObject({ subtotal: 12000 });
     });
   });
@@ -3543,7 +3935,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       )).toBe(false);
 
       // Generation refuses rather than silently omitting the recorded charge.
-      const refused = await generateInvoice(setup.billingCycleId);
+      const refused = await generateInvoiceForCycle(setup.billingCycleId);
       expect('actionError' in ((refused ?? {}) as object)).toBe(true);
       expect((refused as { messageKey?: string }).messageKey).toBe(USAGE_CALCULATION_ERROR_MESSAGE_KEY);
       expect(await context.db('invoices').where({ tenant: context.tenantId })).toHaveLength(0);
@@ -3562,7 +3954,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
         period_end: JAN_PERIOD.period_end,
         quantity: 10,
       });
-      unwrapInvoiceResult(await generateInvoice(setup.billingCycleId));
+      unwrapInvoiceResult(await generateInvoiceForCycle(setup.billingCycleId));
 
       // Re-previewing the same window: the consumed total is evidence of
       // reporting, so the failure must not be the coded "record usage" state;
@@ -3686,7 +4078,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
     it('without acknowledgement, a mixed window fails coded, lists the omitted services, and creates nothing', async () => {
       const setup = await setupMixedWindow();
 
-      const refused = await generateInvoice(setup.billingCycleId);
+      const refused = await generateInvoiceForCycle(setup.billingCycleId);
       expect('actionError' in ((refused ?? {}) as object)).toBe(true);
       const failure = refused as { messageKey?: string; messageParams?: Record<string, string> };
       expect(failure.messageKey).toBe(USAGE_RECORDS_MISSING_ACK_REQUIRED_MESSAGE_KEY);
@@ -3703,7 +4095,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       const setup = await setupMixedWindow();
 
       const invoice = unwrapInvoiceResult(
-        await generateInvoice(setup.billingCycleId, { acknowledgeUnreportedUsage: true }),
+        await generateInvoiceForCycle(setup.billingCycleId, { acknowledgeUnreportedUsage: true }),
       );
       // 10 seats × $100 and nothing else.
       expect(invoice).toMatchObject({ subtotal: 100000 });

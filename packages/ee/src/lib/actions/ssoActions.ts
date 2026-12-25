@@ -115,7 +115,7 @@ export async function previewBulkSsoAssignmentAction(
 ): Promise<SsoBulkAssignmentActionResponse> {
   return {
     success: false,
-    error: 'Single Sign-On bulk assignment is available in the Enterprise edition.',
+    error: 'Single sign-on bulk assignment is available in the Enterprise edition.',
   };
 }
 
@@ -124,7 +124,7 @@ export async function executeBulkSsoAssignmentAction(
 ): Promise<SsoBulkAssignmentActionResponse> {
   return {
     success: false,
-    error: 'Single Sign-On bulk assignment is available in the Enterprise edition.',
+    error: 'Single sign-on bulk assignment is available in the Enterprise edition.',
   };
 }
 
@@ -133,6 +133,6 @@ export async function listSsoAssignableUsersAction(
 ): Promise<ListSsoAssignableUsersResponse> {
   return {
     success: false,
-    error: 'Single Sign-On bulk assignment is available in the Enterprise edition.',
+    error: 'Single sign-on bulk assignment is available in the Enterprise edition.',
   };
 }

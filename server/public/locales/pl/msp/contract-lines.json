@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Dodać",
-      "cancel": "Anulować",
       "configure": "Skonfiguruj",
       "delete": "Usuwać",
       "edit": "Redagować",
       "openMenu": "Otwórz menu",
       "remove": "Usunąć",
-      "reset": "Nastawić",
-      "save": "Ratować",
-      "saveChanges": "Zapisz zmiany",
-      "saveChangesDirty": "Zapisz zmiany *",
-      "saving": "Zapisywanie..."
+      "reset": "Nastawić"
     },
     "errors": {
       "errorWithMessage": "Błąd: {{message}}"
@@ -44,7 +39,7 @@
         "billingTimingPlaceholder": "Wybierz termin rozliczenia",
         "cadenceOwner": {
           "description": "Wybierz harmonogram określający okresy świadczenia usług tej linii cyklicznej.",
-          "label": "Właściciel Cadence",
+          "label": "Właściciel cadence",
           "options": {
             "client": {
               "description": "Użyj kalendarza rozliczeniowego klienta, aby ta powtarzająca się linia była zgodna z normalną częstotliwością fakturowania klienta.",
@@ -62,7 +57,10 @@
         "invoiceLineDescriptionLabel": "Opis pozycji faktury",
         "invoiceLineDescriptionPlaceholder": "np. Miesięczna konserwacja systemu telefonicznego zgodnie z umową z 2019 r.",
         "nameLabel": "Nazwa linii kontraktu *",
-        "namePlaceholder": "np. Zarządzane wsparcie — złoto"
+        "namePlaceholder": "np. Zarządzane wsparcie — złoto",
+        "invoiceLineSubtitleLabel": "Podtytuł pozycji faktury",
+        "invoiceLineSubtitlePlaceholder": "np. Zarządzane stacje końcowe i kopie zapasowe",
+        "invoiceLineSubtitleHelp": "Wyświetlany jako przyciemniona druga linia pod tytułem, gdy ta pozycja stała pojawia się na fakturze."
       },
       "cardTitle": "Edytuj linię kontraktu: {{name}} (naprawiono)",
       "errors": {
@@ -214,7 +212,6 @@
     "actions": {
       "cancel": "Anulować",
       "createPreset": "Utwórz ustawienie wstępne linii kontraktu",
-      "saving": "Zapisywanie...",
       "updatePreset": "Zaktualizuj ustawienie wstępne linii kontraktu"
     },
     "basics": {
@@ -266,7 +263,7 @@
       "addItem": "Dodaj element",
       "adjustForPartialPeriodsHelp": "Po włączeniu opłata cykliczna skaluje się do objętej części okresu świadczenia usługi, gdy umowa rozpoczyna się lub kończy w tym okresie.",
       "adjustForPartialPeriodsLabel": "Dostosuj do okresów częściowych",
-      "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; Ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
+      "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
       "alertTitle": "Usługi z opłatą stałą:",
       "baseRateHelp": "Sugerowana opłata cykliczna za wszystkie usługi stałe. Można go zastąpić podczas dodawania tego ustawienia wstępnego do kontraktu.",
       "baseRateLabel": "Cykliczna stawka podstawowa (opcjonalnie)",
@@ -699,7 +696,10 @@
         "defaultConfigType": "Domyślny",
         "standard": "Standardowa",
         "custom": "Niestandardowa",
-        "unreviewed": "Niezweryfikowana"
+        "unreviewed": "Niezweryfikowana",
+        "fixed": "Stała",
+        "hourly": "Godzinowa",
+        "usage": "Według zużycia"
       },
       "billingMethod": {
         "fixed": "Stała cena",
@@ -820,6 +820,9 @@
       "missingField": "Brakuje wymaganego pola linii umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola linii umowy: {{field}}.",
       "advanceTimingNotAllowed": "Rozliczanie z góry jest dostępne tylko dla stałych pozycji umowy. Pozycje godzinowe i rozliczane według zużycia są zawsze rozliczane z dołu, po wykonaniu pracy.",
+      "clientCadenceFrequencyNotAllowed": "Ta pozycja jest fakturowana zgodnie z harmonogramem rozliczeń klienta ({{cycle}}), więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać ją {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Częstotliwość {{frequency}} nie może być tutaj rozliczana: harmonogram rozliczeń klienta to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień harmonogram rozliczeń klienta.",
+      "clientCadenceFrequencyUnsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: harmonogram rozliczeń klienta to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień harmonogram rozliczeń klienta.",
       "versionConflict": "Ta pozycja umowy została zmieniona przez kogoś innego od momentu rozpoczęcia edycji. Załaduj ją ponownie i zastosuj swoje zmiany jeszcze raz."
     },
     "templateLine": {

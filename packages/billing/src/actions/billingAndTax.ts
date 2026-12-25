@@ -5,9 +5,9 @@ import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/c
 import { Temporal } from '@js-temporal/polyfill';
 import { createTenantKnex, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { ISO8601String, type ILateHourlyTimeNotice } from '@alga-psa/types';
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { whereLiveClientCadenceRecurringLine } from '@alga-psa/shared/billingClients/liveClientCadenceRecurringLine';
-import { paymentTermDays } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { resolveInvoiceProfileScope } from '../lib/billing/billingProfileInvoiceScope';
 import { resolveRecurringLineLandingProfile, type InvoiceProfileScope } from '@alga-psa/shared/billingClients/invoiceProfileScope';
 import { resolveInvoiceDueDate } from '../lib/billing/invoiceDueDate';
@@ -34,8 +34,10 @@ import {
 } from '@alga-psa/types';
 import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { fetchPrepaidBlockIssuanceDueWorkRows } from '../lib/prepaidBlockDueWork';
+import { findRecurringInvoiceBillingCycles } from '../lib/billing/recurringInvoiceBillingCycle';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { TaxService } from '../services/taxService';
+import { calculatePreviewTaxAfterDiscounts, type AutomaticDiscountInput, type TaxableChargeInput } from '../lib/billing/taxAfterDiscounts';
 import { fetchStrandedArrearsOnlyLineGaps } from './arrearsOnlyLineGaps';
 import { ITaxCalculationResult } from '@alga-psa/types';
 import {
@@ -741,6 +743,7 @@ async function attachInvoiceBillingProfileIds<T extends IRecurringDueWorkRow>(
         ] as const),
     );
     const scopeByClient = new Map<string, InvoiceProfileScope>();
+    const cycleRows: Array<{ index: number; isDefaultProfile: boolean }> = [];
     const result: T[] = [];
     for (const row of rows) {
         const lineId = lineIdOf(row);
@@ -754,14 +757,24 @@ async function attachInvoiceBillingProfileIds<T extends IRecurringDueWorkRow>(
             scope = await resolveInvoiceProfileScope(trx, tenant, row.clientId, null);
             scopeByClient.set(row.clientId, scope);
         }
-        result.push({
-            ...row,
-            invoiceBillingProfileId: resolveRecurringLineLandingProfile(
-                { lineProfileId: assignment.line, contractProfileId: assignment.contract },
-                scope,
-            ),
-        });
+        const invoiceBillingProfileId = resolveRecurringLineLandingProfile(
+            { lineProfileId: assignment.line, contractProfileId: assignment.contract }, scope,
+        );
+        if (row.executionWindow.kind === 'client_cadence_window' && row.chargeType !== 'PrepaidBlock') {
+            cycleRows.push({ index: result.length, isDefaultProfile: invoiceBillingProfileId === scope.billingProfileId });
+        }
+        result.push({ ...row, invoiceBillingProfileId });
     }
+    const cycleIds = await findRecurringInvoiceBillingCycles(trx, tenant, cycleRows.map(({ index, isDefaultProfile }) => ({
+        clientId: result[index].clientId,
+        windowStart: result[index].invoiceWindowStart,
+        windowEnd: result[index].invoiceWindowEnd,
+        billingProfileId: result[index].invoiceBillingProfileId!,
+        isDefaultProfile,
+    })));
+    cycleRows.forEach(({ index }, cycleIndex) => {
+        result[index] = { ...result[index], billingCycleId: cycleIds[cycleIndex] };
+    });
     return result;
 }
 
@@ -1010,6 +1023,7 @@ async function filterBillingPeriodsWithPotentialUnresolvedWork(
         potentialTimeEntriesQuery
             .where('time_entries.tenant', tenant)
             .where('time_entries.invoiced', false)
+            .whereRaw(commercialTimeEntrySql('time_entries'))
             .whereNull('time_entries.contract_line_id')
             .whereNotNull('time_entries.service_id')
             .where('time_entries.approval_status', 'APPROVED')
@@ -2286,10 +2300,6 @@ export const getAvailableRecurringDueWork = withAuth(async (
     }
 });
 
-export async function getPaymentTermDays(paymentTerms: string): Promise<number> {
-    return paymentTermDays(paymentTerms);
-}
-
 /**
  * Due date for an invoice dated `invoiceDate`, from the effective payment terms
  * of `billingProfileId` — or of the client's default profile when no profile
@@ -2381,7 +2391,12 @@ export async function calculatePreviewTax(
     clientId: string,
     cycleEnd: ISO8601String,
     defaultTaxRegion: string,
-    currencyCode: string
+    currencyCode: string,
+    adjustments?: {
+        discounts: AutomaticDiscountInput[];
+        /** Line id each charge's discount allocation resolves to (by charge index). */
+        chargeItemIds: string[];
+    }
 ): Promise<number> {
     const { getCurrentUserAsync } = await import('../lib/authHelpers');
     const currentUser = await getCurrentUserAsync();
@@ -2389,25 +2404,14 @@ export async function calculatePreviewTax(
         throw new Error('Permission denied');
     }
 
-    const taxService = new TaxService();
-    let totalTax = 0;
-
-    // Calculate tax only on positive taxable amounts before discounts
-    for (const charge of charges) {
-        if (charge.is_taxable && charge.total > 0) {
-            const taxResult = await taxService.calculateTax(
-                clientId,
-                charge.total,
-                cycleEnd,
-                charge.tax_region || defaultTaxRegion,
-                true,
-                currencyCode
-            );
-            totalTax += taxResult.taxAmount;
-        }
-    }
-
-    return totalTax;
+    return calculatePreviewTaxAfterDiscounts(
+        charges as unknown as TaxableChargeInput[],
+        clientId,
+        cycleEnd,
+        defaultTaxRegion,
+        currencyCode,
+        adjustments
+    );
 }
 
 export async function calculateChargeDetails(
@@ -2442,54 +2446,6 @@ export async function calculateChargeDetails(
 
     return { netAmount, taxCalculationResult };
 }
-// Interface for Payment Term options
-export interface IPaymentTermOption {
-  id: string; // e.g., 'net_15', 'net_30'
-  name: string; // e.g., 'Net 15', 'Net 30'
-}
-
-type PaymentTermOptionRow = IPaymentTermOption & {
-  is_active?: boolean;
-  sort_order?: number;
-};
-
-/**
- * Fetches the list of available payment terms.
- * TODO: Implement actual logic - query a table or return a predefined list.
- */
-export const getPaymentTermsList = withAuth(async (
-  user,
-  { tenant }
-): Promise<IPaymentTermOption[]> => {
-  console.log(`[Billing Action] Fetching available payment terms list.`);
-
-  try {
-    const { knex } = await createTenantKnex();
-
-    const terms = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).unscoped<PaymentTermOptionRow>(
-        'payment_terms',
-        'optional global payment terms reference table; current migrations store client payment_terms as a column'
-      )
-        .select({
-          id: 'term_code',
-          name: 'term_name',
-        })
-        // Assuming an 'is_active' flag exists for filtering relevant terms
-        .where('is_active', true)
-        // Assuming a 'sort_order' column exists for consistent ordering
-        .orderBy('sort_order', 'asc');
-    });
-
-    console.log(`[Billing Action] Found ${terms.length} active payment terms.`);
-    return terms;
-  } catch (error) {
-    console.error('[Billing Action] Error fetching payment terms:', error);
-    // Depending on requirements, might return empty array or re-throw
-    // Returning empty for now to avoid breaking UI if DB call fails
-    return [];
-  }
-});
 
 /**
  * Approved hourly time dated inside a service period an issued invoice already

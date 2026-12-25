@@ -48,6 +48,7 @@ import { ActivitiesTableSkeleton } from './ActivitiesTableSkeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_TABLE_TYPES } from './constants';
 import { collapseRecurringSeries } from '../lib/recurringSeries';
+import { sortActivityResults } from '../lib/activityOrdering';
 
 interface ActivitiesDataTableSectionProps {
   title?: string;
@@ -73,6 +74,7 @@ interface ActivitiesDataTableSectionProps {
 type ListViewMode = 'flat' | 'grouped';
 
 const PRINT_FALLBACK_PAGE_SIZE = 500;
+const MAX_SCHEDULE_RESULTS = 2000;
 
 // Single source for the loaded/current key comparison that gates deep-link focus.
 function buildLoadedKey(filters: ActivityFilters, viewMode: string): string {
@@ -120,7 +122,7 @@ function ControlledActivitiesDataTableSection({
   filterOptions,
 }: ControlledProps) {
   const { t } = useTranslation('msp/user-activities');
-  const effectiveTitle = title ?? t('table.title.all', { defaultValue: 'All Activities' });
+  const effectiveTitle = title ?? t('table.title.all', { defaultValue: 'All activities' });
 const LIST_VIEW_OPTIONS: ViewSwitcherOption<ListViewMode>[] = [
     { value: 'flat', label: t('table.viewSwitcher.flat', { defaultValue: 'Flat' }), icon: List },
     { value: 'grouped', label: t('table.viewSwitcher.grouped', { defaultValue: 'Grouped' }), icon: LayoutList },
@@ -133,6 +135,7 @@ function formatActivityPrintDate(dateString?: string): string {
   return date.toLocaleDateString();
 }
   const [activities, setActivities] = useState<Activity[]>([]);
+  const activitiesRef = useRef<Activity[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [adHocTitle, setAdHocTitle] = useState('');
   const [isAddingAdHoc, setIsAddingAdHoc] = useState(false);
@@ -231,6 +234,20 @@ function formatActivityPrintDate(dateString?: string): string {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalItems, setTotalItems] = useState(0);
+  const [scheduleContinuation, setScheduleContinuation] = useState<string | null>(null);
+  const [adHocContinuation, setAdHocContinuation] = useState<string | null>(null);
+  const [scheduleHasMore, setScheduleHasMore] = useState(false);
+  const [adHocHasMore, setAdHocHasMore] = useState(false);
+  const [scheduleSourceComplete, setScheduleSourceComplete] = useState(true);
+  const [adHocSourceComplete, setAdHocSourceComplete] = useState(true);
+  const [scheduleRangeStart, setScheduleRangeStart] = useState<string | undefined>();
+  const [scheduleRangeEnd, setScheduleRangeEnd] = useState<string | undefined>();
+  const [loadingScheduleContinuation, setLoadingScheduleContinuation] = useState(false);
+  const [scheduleBaseLoaded, setScheduleBaseLoaded] = useState(false);
+  const activityRequestGeneration = useRef(0);
+  const previousActivityQueryKey = useRef<string | null>(null);
+  const loadedKeyRef = useRef<string | null>(null);
+  const scheduleBaseLoadedRef = useRef(false);
 
   // Sort state (server-side)
   const [sortBy, setSortBy] = useState<ActivitySortBy | undefined>(undefined);
@@ -255,15 +272,54 @@ function formatActivityPrintDate(dateString?: string): string {
     targetUserId: targetUserId || undefined,
   }), [filters, sortBy, sortDirection, targetUserId]);
 
+  const activityQueryKey = useMemo(() => buildLoadedKey(getEffectiveFilters(), listViewMode), [getEffectiveFilters, listViewMode]);
+
   const loadActivities = useCallback(async () => {
+    let requestId: number | undefined;
     try {
       const effectiveFilters = getEffectiveFilters();
 
       const effectivePage = listViewMode === 'grouped' ? 1 : currentPage;
-      const effectivePageSize = listViewMode === 'grouped' ? 500 : pageSize;
+      const effectivePageSize = listViewMode === 'grouped' ? MAX_SCHEDULE_RESULTS : pageSize;
 
       // Compute the key before awaiting so it reflects exactly what was requested.
       const requestKey = buildLoadedKey(effectiveFilters, listViewMode);
+      if (listViewMode !== 'grouped' && scheduleBaseLoadedRef.current && loadedKeyRef.current === requestKey) {
+        // Once continuation mode has loaded a bounded base, ordinary table pages
+        // still read the remaining rows from that aggregation before schedule
+        // continuation advances its source cursor.
+        const requiredCount = effectivePage * effectivePageSize;
+        // A page change covered by the local buffer is a presentation-only
+        // transition. It must not invalidate a concurrent schedule continuation.
+        if (activitiesRef.current.length >= requiredCount) return;
+        requestId = ++activityRequestGeneration.current;
+        if (activitiesRef.current.length < requiredCount) {
+          const result = await getActivities(effectiveFilters, effectivePage, effectivePageSize);
+          if (requestId !== activityRequestGeneration.current) return;
+          const known = new Set(activitiesRef.current.map(activity => activity.id));
+          const combined = sortActivityResults([
+            ...activitiesRef.current,
+            ...result.activities.filter(activity => !known.has(activity.id)),
+          ], sortBy, sortDirection);
+          activitiesRef.current = combined;
+          setActivities(combined);
+          setTotalItems(result.totalCount);
+          if (result.scheduleContinuation !== undefined) setScheduleContinuation(result.scheduleContinuation ?? null);
+          if (result.adHocContinuation !== undefined) setAdHocContinuation(result.adHocContinuation ?? null);
+          if (result.scheduleRangeStart) setScheduleRangeStart(result.scheduleRangeStart);
+          if (result.scheduleRangeEnd) setScheduleRangeEnd(result.scheduleRangeEnd);
+          return;
+        }
+        return;
+      }
+      requestId = ++activityRequestGeneration.current;
+      scheduleBaseLoadedRef.current = false;
+      setScheduleBaseLoaded(false);
+      setScheduleContinuation(null);
+      setAdHocContinuation(null);
+      setScheduleHasMore(false);
+      setAdHocHasMore(false);
+      setLoadingScheduleContinuation(false);
 
       const result = await getActivities(
         effectiveFilters,
@@ -271,20 +327,149 @@ function formatActivityPrintDate(dateString?: string): string {
         effectivePageSize
       );
 
+      if (requestId !== activityRequestGeneration.current) return;
+
+      activitiesRef.current = result.activities;
       setActivities(result.activities);
       setTotalItems(result.totalCount);
+      setScheduleContinuation(result.scheduleContinuation ?? null);
+      setAdHocContinuation(result.adHocContinuation ?? null);
+      setScheduleRangeStart(result.scheduleRangeStart);
+      setScheduleRangeEnd(result.scheduleRangeEnd);
+      setScheduleHasMore(result.scheduleHasMore ?? !!result.scheduleContinuation);
+      setAdHocHasMore(result.adHocHasMore ?? !!result.adHocContinuation);
+      setScheduleSourceComplete(result.scheduleSourceComplete ?? !result.scheduleHasMore);
+      setAdHocSourceComplete(result.adHocSourceComplete ?? !result.adHocHasMore);
+      loadedKeyRef.current = requestKey;
       setLoadedKey(requestKey);
       setError(null);
     } catch (err) {
+      if (requestId !== undefined && requestId !== activityRequestGeneration.current) return;
       console.error(`Error loading activities:`, err);
       setError(t('table.errors.loadFailed', { defaultValue: 'Failed to load activities. Please try again later.' }));
     }
   }, [currentPage, pageSize, getActivities, getEffectiveFilters, listViewMode, t]);
 
+  const resetBufferedScheduleRead = useCallback(() => {
+    // Invalidate any in-flight base or continuation response before clearing the
+    // buffer. A late completion must not restore data from before a mutation.
+    activityRequestGeneration.current++;
+    scheduleBaseLoadedRef.current = false;
+    loadedKeyRef.current = null;
+    activitiesRef.current = [];
+    setActivities([]);
+    setTotalItems(0);
+    setScheduleBaseLoaded(false);
+    setScheduleContinuation(null);
+    setAdHocContinuation(null);
+    setScheduleHasMore(false);
+    setAdHocHasMore(false);
+    setScheduleSourceComplete(true);
+    setAdHocSourceComplete(true);
+    setScheduleRangeStart(undefined);
+    setScheduleRangeEnd(undefined);
+    setLoadingScheduleContinuation(false);
+  }, []);
+
+  const loadMoreScheduleActivities = useCallback(async () => {
+    if (loadingScheduleContinuation || (!scheduleHasMore && !adHocHasMore && !scheduleContinuation && !adHocContinuation)) return;
+    const requestId = activityRequestGeneration.current;
+    setLoadingScheduleContinuation(true);
+    try {
+      if (scheduleBaseLoaded && !scheduleContinuation && !adHocContinuation && activitiesRef.current.length < totalItems) {
+        // Finish ordinary aggregation pages before advancing the schedule source
+        // cursor; otherwise a schedule cursor could skip later ticket/task rows.
+        const aggregationPage = Math.floor(activitiesRef.current.length / MAX_SCHEDULE_RESULTS) + 1;
+        const page = await fetchActivities(getEffectiveFilters(), aggregationPage, MAX_SCHEDULE_RESULTS);
+        if (requestId !== activityRequestGeneration.current) return;
+        const seen = new Set(activitiesRef.current.map(activity => activity.id));
+        const combined = sortActivityResults([
+          ...activitiesRef.current,
+          ...page.activities.filter(activity => !seen.has(activity.id)),
+        ], sortBy, sortDirection);
+        activitiesRef.current = combined;
+        setActivities(combined);
+        setTotalItems(page.totalCount);
+        setScheduleContinuation(page.scheduleContinuation ?? null);
+        setAdHocContinuation(page.adHocContinuation ?? null);
+        setScheduleRangeStart(page.scheduleRangeStart ?? scheduleRangeStart);
+        setScheduleRangeEnd(page.scheduleRangeEnd ?? scheduleRangeEnd);
+        setScheduleHasMore(page.scheduleHasMore ?? !!page.scheduleContinuation);
+        setAdHocHasMore(page.adHocHasMore ?? !!page.adHocContinuation);
+        setScheduleSourceComplete(page.scheduleSourceComplete ?? !page.scheduleHasMore);
+        setAdHocSourceComplete(page.adHocSourceComplete ?? !page.adHocHasMore);
+        return;
+      }
+      if (!scheduleBaseLoaded) {
+        // Load one bounded aggregation page, retaining the other activity
+        // types and the current table page while exposing any source cursors.
+        const base = await fetchActivities(getEffectiveFilters(), 1, MAX_SCHEDULE_RESULTS);
+        if (requestId !== activityRequestGeneration.current) return;
+        activitiesRef.current = base.activities;
+        setActivities(base.activities);
+        setTotalItems(base.totalCount);
+        setScheduleContinuation(base.scheduleContinuation ?? null);
+        setAdHocContinuation(base.adHocContinuation ?? null);
+        setScheduleRangeStart(base.scheduleRangeStart);
+        setScheduleRangeEnd(base.scheduleRangeEnd);
+        setScheduleHasMore(base.scheduleHasMore ?? !!base.scheduleContinuation);
+        setAdHocHasMore(base.adHocHasMore ?? !!base.adHocContinuation);
+        setScheduleSourceComplete(base.scheduleSourceComplete ?? !base.scheduleHasMore);
+        setAdHocSourceComplete(base.adHocSourceComplete ?? !base.adHocHasMore);
+        scheduleBaseLoadedRef.current = true;
+        setScheduleBaseLoaded(true);
+        return;
+      }
+      const result = await fetchActivities({
+        ...getEffectiveFilters(),
+        types: [ActivityType.SCHEDULE],
+        scheduleRangeStart,
+        scheduleRangeEnd,
+        scheduleSourceComplete,
+        adHocSourceComplete,
+        scheduleContinuation: scheduleContinuation ?? undefined,
+        adHocContinuation: adHocContinuation ?? undefined,
+      }, 1, MAX_SCHEDULE_RESULTS);
+      if (requestId !== activityRequestGeneration.current) return;
+      let addedCount = 0;
+      setActivities(previous => {
+        const seen = new Set(previous.map(activity => activity.id));
+        const newActivities = result.activities.filter(activity => !seen.has(activity.id));
+        addedCount = newActivities.length;
+        const combined = sortActivityResults([...previous, ...newActivities], sortBy, sortDirection);
+        activitiesRef.current = combined;
+        return combined;
+      });
+      setScheduleContinuation(result.scheduleContinuation ?? null);
+      setAdHocContinuation(result.adHocContinuation ?? null);
+      setScheduleRangeStart(result.scheduleRangeStart ?? scheduleRangeStart);
+      setScheduleRangeEnd(result.scheduleRangeEnd ?? scheduleRangeEnd);
+      setScheduleHasMore(result.scheduleHasMore ?? !!result.scheduleContinuation);
+      setAdHocHasMore(result.adHocHasMore ?? !!result.adHocContinuation);
+      setScheduleSourceComplete(result.scheduleSourceComplete ?? !result.scheduleHasMore);
+      setAdHocSourceComplete(result.adHocSourceComplete ?? !result.adHocHasMore);
+      setTotalItems(previous => previous + addedCount);
+    } catch (err) {
+      if (requestId !== activityRequestGeneration.current) return;
+      console.error('Error continuing schedule activities:', err);
+      setError(t('table.errors.loadFailed', { defaultValue: 'Failed to load activities. Please try again later.' }));
+    } finally {
+      if (requestId === activityRequestGeneration.current) setLoadingScheduleContinuation(false);
+    }
+  }, [loadingScheduleContinuation, scheduleHasMore, adHocHasMore, scheduleContinuation, adHocContinuation, scheduleBaseLoaded,
+    getEffectiveFilters, scheduleRangeStart, scheduleRangeEnd, scheduleSourceComplete, adHocSourceComplete, sortBy, sortDirection, t]);
+
   // useEffect to trigger loadActivities when filters or pagination changes
   useEffect(() => {
-    loadActivities();
-  }, [loadActivities]); // Dependency is the memoized function itself
+    // Saved filters resolve in stages. Do not query with defaults while the
+    // authoritative preference is still loading; overrides are already ready.
+    if (!filterState.isReady) return;
+    const queryChanged = previousActivityQueryKey.current !== activityQueryKey;
+    previousActivityQueryKey.current = activityQueryKey;
+    if (queryChanged || !scheduleBaseLoaded) loadActivities();
+  }, [loadActivities, activityQueryKey, filterState.isReady]);
+
+  useEffect(() => () => { activityRequestGeneration.current++; }, []);
 
   // Memoize event handlers to prevent unnecessary re-renders
   const handleViewDetails = useCallback((activity: Activity) => {
@@ -293,9 +478,10 @@ function formatActivityPrintDate(dateString?: string): string {
 
   const handleRefresh = useCallback(() => {
     // Invalidate cache to ensure fresh data
+    resetBufferedScheduleRead();
     invalidateCache();
     loadActivities();
-  }, [loadActivities, invalidateCache]);
+  }, [loadActivities, invalidateCache, resetBufferedScheduleRead]);
 
   // Refetch when another consumer of the shared cache (the activity drawer) reports a change.
   // Skip the initial value so mounting doesn't trigger a duplicate load.
@@ -314,6 +500,7 @@ function formatActivityPrintDate(dateString?: string): string {
     try {
       await createAdHocActivity({ title });
       setAdHocTitle('');
+      resetBufferedScheduleRead();
       invalidateCache();
       await loadActivities();
     } catch (err) {
@@ -322,7 +509,7 @@ function formatActivityPrintDate(dateString?: string): string {
     } finally {
       setIsAddingAdHoc(false);
     }
-  }, [adHocTitle, isAddingAdHoc, invalidateCache, loadActivities, t]);
+  }, [adHocTitle, isAddingAdHoc, invalidateCache, loadActivities, resetBufferedScheduleRead, t]);
 
   const handleFilterChange = useCallback((newFilters: ActivityFilters) => {
     filterState.setFilters(newFilters);
@@ -375,6 +562,13 @@ function formatActivityPrintDate(dateString?: string): string {
   const filteredActivitiesForTable = useMemo(() => (
     collapseRecurringSeries(activities)
   ), [activities]);
+  const visibleActivitiesForTable = useMemo(() => {
+    // Server reads already return the requested page. Only the accumulated
+    // continuation buffer needs an offset for the visible table page.
+    if (!scheduleBaseLoaded) return filteredActivitiesForTable;
+    const start = (currentPage - 1) * pageSize;
+    return filteredActivitiesForTable.slice(start, start + pageSize);
+  }, [filteredActivitiesForTable, currentPage, pageSize, scheduleBaseLoaded]);
 
   // ---- Deep-link focus ------------------------------------------------------------------
   // Resolve only once everything the answer depends on is current: the activities for the
@@ -448,8 +642,8 @@ function formatActivityPrintDate(dateString?: string): string {
     },
     {
       key: 'dueDate',
-      label: t('table.columns.dueDate', { defaultValue: 'Due Date' }),
-      header: t('table.columns.dueDate', { defaultValue: 'Due Date' }),
+      label: t('table.columns.dueDate', { defaultValue: 'Due date' }),
+      header: t('table.columns.dueDate', { defaultValue: 'Due date' }),
       render: (activity) => formatActivityPrintDate(activity.dueDate) || t('table.values.noDueDate', { defaultValue: 'No due date' }),
       className: 'ua-print-date-column',
     },
@@ -534,7 +728,7 @@ function formatActivityPrintDate(dateString?: string): string {
                       void handleAddAdHoc();
                     }
                   }}
-                  placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add Activity' })}
+                  placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add activity' })}
                   className="h-9 max-w-sm text-sm"
                   disabled={isAddingAdHoc}
                 />
@@ -616,7 +810,7 @@ function formatActivityPrintDate(dateString?: string): string {
           />
         ) : (
           <ActivitiesDataTable
-            activities={filteredActivitiesForTable}
+            activities={visibleActivitiesForTable}
             onViewDetails={handleViewDetails}
             onActionComplete={handleRefresh}
             isLoading={isLoading}
@@ -629,6 +823,14 @@ function formatActivityPrintDate(dateString?: string): string {
             sortDirection={sortDirection}
             onSortChange={handleSortChange}
           />
+        )}
+        {(scheduleHasMore || adHocHasMore || scheduleContinuation || adHocContinuation ||
+          (scheduleBaseLoaded && activities.length < totalItems)) && (
+          <div className="flex justify-center py-3">
+            <Button id={`${id}-load-more-schedule`} variant="outline" onClick={loadMoreScheduleActivities} disabled={loadingScheduleContinuation}>
+              {loadingScheduleContinuation ? t('table.actions.loadingMore', { defaultValue: 'Loading…' }) : t('table.actions.loadMoreSchedule', { defaultValue: 'Load more schedule activities' })}
+            </Button>
+          </div>
         )}
         </ActivityGroupMenuScope>
       </CardContent>

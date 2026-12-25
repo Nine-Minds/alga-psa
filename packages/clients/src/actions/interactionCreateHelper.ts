@@ -12,6 +12,8 @@ import {
 } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { HumanWorkOwnerRequiredError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
 import { isLicensedUserType } from '@alga-psa/types';
+import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import InteractionModel from '../models/interactions';
 
 type InteractionInput = Partial<IInteraction> & {
@@ -32,6 +34,8 @@ export interface PublishInteractionSideEffectsParams {
   tenant: string;
   user?: unknown;
   interaction: IInteraction;
+  /** Background jobs have no Next.js request cache. */
+  revalidate?: boolean;
   changedFields?: string[];
 }
 
@@ -127,7 +131,7 @@ export async function createInteractionRecord({
   if ((user as { user_id?: string } | undefined)?.user_id === interactionData.user_id) {
     await assertHumanWorkOwner(trx, tenant, interactionData.user_id, 'user_id');
   } else {
-    await assertHumanWorkAssignee(trx, tenant, [interactionData.user_id]);
+    await assertHumanWorkAssignee(trx, tenant, [interactionData.user_id], { kind: 'unscoped', surface: 'interaction' });
   }
 
   if (!interactionData.client_id && !interactionData.contact_name_id) {
@@ -147,6 +151,16 @@ export async function createInteractionRecord({
 
   if (!resolvedClientId) {
     throw new Error('Interactions must be linked to a client');
+  }
+
+  // A signed-in caller may only log an interaction for a client in their scope. System callers pass no user.
+  if (user) {
+    await assertRecordCreateAllowed(trx, {
+      tenant,
+      user: user as SubjectUserInput,
+      resourceType: 'interaction',
+      record: { clientId: resolvedClientId, ownerUserId: interactionData.user_id },
+    }, 'interaction');
   }
 
   const { interaction_id: _ignoredInteractionId, ...insertData } = interactionData;
@@ -185,6 +199,7 @@ export async function publishInteractionCreatedSideEffects({
   tenant,
   user,
   interaction,
+  revalidate = true,
   changedFields = ['title', 'notes', 'client_id', 'contact_name_id', 'ticket_id', 'opportunity_id'],
 }: PublishInteractionSideEffectsParams): Promise<void> {
   const occurredAt =
@@ -222,8 +237,10 @@ export async function publishInteractionCreatedSideEffects({
     changedFields,
   });
 
-  revalidatePath('/msp/contacts/[id]', 'page');
-  revalidatePath('/msp/clients/[id]', 'page');
+  if (revalidate) {
+    revalidatePath('/msp/contacts/[id]', 'page');
+    revalidatePath('/msp/clients/[id]', 'page');
+  }
 }
 
 export async function createInteractionWithSideEffects(

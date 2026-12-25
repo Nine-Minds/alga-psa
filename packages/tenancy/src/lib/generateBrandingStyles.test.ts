@@ -104,10 +104,22 @@ describe('generateBrandingStyles portal theme opt-in', () => {
 });
 
 describe('scopeBrandingToEdition', () => {
-  it('preserves Enterprise theme-follow branding unchanged', () => {
+  it('preserves Enterprise theme-follow branding', () => {
     const branding = { ...baseBranding, portalFollowsTheme: true };
 
-    expect(scopeBrandingToEdition(branding, true)).toBe(branding);
+    expect(scopeBrandingToEdition(branding, true)).toEqual({ ...branding, computedStyles: '' });
+  });
+
+  it('rebuilds Enterprise CSS cached by an older build so new variables apply without a re-save', () => {
+    const staleCss = ':root { --color-primary-500: 139 92 246 !important; }';
+    const branding: TenantBranding = { ...baseBranding, computedStyles: staleCss };
+
+    const scoped = scopeBrandingToEdition(branding, true);
+
+    expect(scoped?.computedStyles).not.toBe(staleCss);
+    expect(scoped?.computedStyles).toBe(generateBrandingStyles(branding));
+    expect(scoped?.computedStyles).toContain('--color-alert-info-bg');
+    expect(scoped?.primaryColor).toBe('#8B5CF6');
   });
 
   it('keeps CE sidebar branding but removes organization-theme access', () => {
@@ -148,6 +160,46 @@ describe('scopeBrandingToEdition', () => {
     expect(scoped?.logoWideDarkUrl).toBeUndefined();
     expect(scoped?.faviconUrl).toBeUndefined();
     // Enterprise keeps everything it uploaded.
-    expect(scopeBrandingToEdition(branding, true)).toBe(branding);
+    expect(scopeBrandingToEdition(branding, true)).toMatchObject({
+      logoWideUrl: '/wide.png',
+      logoWideDarkUrl: '/wide-dark.png',
+      faviconUrl: '/favicon.png',
+    });
+  });
+});
+
+describe('generateBrandingStyles alert info fill', () => {
+  const blockOf = (css: string, selector: string) => {
+    const start = css.indexOf(selector);
+    return css.slice(start, css.indexOf('}', start));
+  };
+
+  it('emits the info fill in :root and html.dark when primary branding is set', () => {
+    const css = generateBrandingStyles(baseBranding);
+    const root = blockOf(css, ':root {');
+    const dark = blockOf(css, 'html.dark {');
+    expect(root).toMatch(/--color-alert-info-bg: \d+ \d+ \d+ !important;/);
+    expect(dark).toMatch(/--color-alert-info-bg: \d+ \d+ \d+ !important;/);
+    expect(root).not.toBe(dark);
+  });
+
+  it('uses primary-50 of the light palette and the inverted palette in dark', () => {
+    const css = generateBrandingStyles(baseBranding);
+    const fill = (block: string) => /--color-alert-info-bg: ([^;]+?) !important/.exec(block)![1];
+    const shade = (block: string, n: number) => new RegExp(`--color-primary-${n}: ([^;]+?) !important`).exec(block)![1];
+    const root = blockOf(css, ':root {');
+    const dark = blockOf(css, 'html.dark {');
+    expect(fill(root)).toBe(shade(root, 50));
+    expect(fill(dark)).toBe(shade(dark, 50));
+  });
+
+  it('does not emit it for secondary-only branding', () => {
+    const css = generateBrandingStyles({ ...baseBranding, primaryColor: '' });
+    expect(css).toContain('--color-secondary-50');
+    expect(css).not.toContain('--color-alert-info-bg');
+  });
+
+  it('does not emit it on the msp surface', () => {
+    expect(generateBrandingStyles(baseBranding, { surface: 'msp' })).toBe('');
   });
 });

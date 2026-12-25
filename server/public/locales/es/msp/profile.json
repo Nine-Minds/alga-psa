@@ -7,7 +7,8 @@
       "apiKeys": "Claves API",
       "notifications": "Notificaciones",
       "calendar": "Calendario",
-      "keyboardShortcuts": "Atajos de teclado"
+      "keyboardShortcuts": "Atajos de teclado",
+      "equipment": "Equipamiento"
     },
     "basicInfo": {
       "title": "Información básica"
@@ -31,9 +32,6 @@
       "timeZone": {
         "label": "Zona horaria"
       }
-    },
-    "actions": {
-      "saveChanges": "Guardar cambios"
     },
     "notifications": {
       "title": "Preferencias de notificaciones",
@@ -96,7 +94,8 @@
       "policies": "Políticas",
       "apiKeys": "Claves API",
       "webhooks": "Webhooks",
-      "userProvisioning": "Aprovisionamiento de usuarios"
+      "userProvisioning": "Aprovisionamiento de usuarios",
+      "servicePrincipals": "Principales de servicio"
     },
     "loading": {
       "roles": "Cargando configuración de roles...",
@@ -107,12 +106,13 @@
       "webhooks": "Cargando configuración de webhooks...",
       "sso": "Cargando herramientas de gestión de SSO...",
       "sessions": "Cargando sesiones activas...",
-      "userProvisioning": "Cargando el aprovisionamiento mediante SCIM..."
+      "userProvisioning": "Cargando el aprovisionamiento mediante SCIM...",
+      "servicePrincipals": "Cargando principales de servicio..."
     },
     "sso": {
       "advanced": {
         "title": "Avanzado: enrutamiento con proveedor de identidad personalizado",
-        "description": "Dirija el inicio de sesión SSO del MSP a su propio proveedor de identidad mediante dominios de inicio de sesión verificados. Solo se necesita en instalaciones personalizadas o locales.",
+        "description": "Dirija el inicio de sesión SSO del MSP a su propio proveedor de identidad mediante dominios de inicio de sesión verificados. Es necesario cuando el personal inicia sesión a través de su propio realm de Keycloak o de su propia aplicación de Google o Microsoft.",
         "inertNotice": "No hay ningún proveedor de identidad del inquilino configurado, por lo que las declaraciones de dominio actualmente no tienen efecto. Configure Keycloak arriba, o en la Enterprise Edition las credenciales de su aplicación de Google o Microsoft, y luego reclame aquí su dominio de inicio de sesión."
       }
     },
@@ -259,7 +259,6 @@
           "editTitle": "Editar webhook entrante",
           "cancel": "Cancelar",
           "create": "Crear webhook",
-          "save": "Guardar cambios",
           "saveUnavailable": "Continuar"
         },
         "identity": {
@@ -484,6 +483,93 @@
           "next_version": "Versión siguiente"
         }
       },
+      "assetPayload": {
+        "entity": "Activo",
+        "fields": {
+          "name": "Nombre",
+          "asset_tag": "Etiqueta del activo",
+          "serial_number": "Número de serie",
+          "asset_type": "Tipo de activo",
+          "status": "Estado",
+          "previous_status": "Estado anterior",
+          "location_id": "ID de ubicación",
+          "changed_fields": "Campos modificados",
+          "created_at": "Creado el",
+          "updated_at": "Actualizado el",
+          "deleted_at": "Eliminado el",
+          "client_id": "ID de cliente",
+          "checkout_id": "ID de asignación",
+          "item_kind": "Tipo de artículo",
+          "item_id": "ID de artículo",
+          "quantity": "Cantidad",
+          "holder_kind": "Tipo de titular",
+          "holder_id": "ID de titular",
+          "holder_name": "Nombre del titular",
+          "expected_checkin_at": "Devolución prevista el",
+          "checked_out_at": "Entregado el",
+          "checked_in_at": "Devuelto el",
+          "source": "Origen",
+          "acceptance_state": "Estado de aceptación",
+          "note": "Nota",
+          "transfer": "Transferencia",
+          "previous_checkout_id": "ID de asignación anterior",
+          "purchase_cost": "Costo de compra",
+          "purchase_cost_currency": "Moneda del costo de compra",
+          "purchase_date": "Fecha de compra",
+          "order_number": "Número de pedido",
+          "vendor_id": "ID de proveedor"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Asignación",
+        "fields": {
+          "asset_id": "ID de activo",
+          "name": "Nombre",
+          "asset_tag": "Etiqueta del activo",
+          "serial_number": "Número de serie",
+          "asset_type": "Tipo de activo",
+          "status": "Estado",
+          "previous_status": "Estado anterior",
+          "location_id": "ID de ubicación",
+          "changed_fields": "Campos modificados",
+          "created_at": "Creado el",
+          "updated_at": "Actualizado el",
+          "deleted_at": "Eliminado el",
+          "client_id": "ID de cliente",
+          "item_kind": "Tipo de artículo",
+          "item_id": "ID de artículo",
+          "quantity": "Cantidad",
+          "holder_kind": "Tipo de titular",
+          "holder_id": "ID de titular",
+          "holder_name": "Nombre del titular",
+          "expected_checkin_at": "Devolución prevista el",
+          "checked_out_at": "Entregado el",
+          "checked_in_at": "Devuelto el",
+          "source": "Origen",
+          "acceptance_state": "Estado de aceptación",
+          "note": "Nota",
+          "requested_by_user_id": "ID de usuario solicitante",
+          "requested_at": "Solicitado el",
+          "approved_by_user_id": "ID de usuario aprobador",
+          "approved_at": "Aprobado el",
+          "rejected_by_user_id": "ID de usuario que rechazó",
+          "rejected_at": "Rechazado el",
+          "rejection_note": "Nota de rechazo",
+          "checkin_requested_by_user_id": "ID de usuario solicitante de la devolución",
+          "checkin_requested_at": "Devolución solicitada el",
+          "method": "Método de decisión",
+          "signer_name": "Nombre del firmante",
+          "accepted_at": "Aceptado el",
+          "declined_at": "Rechazado el",
+          "transfer": "Transferencia",
+          "previous_checkout_id": "ID de asignación anterior",
+          "purchase_cost": "Costo de compra",
+          "purchase_cost_currency": "Moneda del costo de compra",
+          "purchase_date": "Fecha de compra",
+          "order_number": "Número de pedido",
+          "vendor_id": "ID de proveedor"
+        }
+      },
       "form": {
         "createTitle": "Crear webhook",
         "editTitle": "Editar webhook",
@@ -502,8 +588,6 @@
         "retryConfig": "Configuración de reintentos (JSON)",
         "verifySsl": "Verificar certificados SSL",
         "webhookActive": "El webhook está activo",
-        "save": "Guardar cambios",
-        "saving": "Guardando…",
         "create": "Crear webhook",
         "clear": "Limpiar",
         "delete": "Eliminar",
@@ -540,8 +624,7 @@
         "rotateSecret": "Rotar secreto",
         "rotating": "Rotando…",
         "retryFailed": "Reintentar entregas fallidas",
-        "retryingFailed": "Reintentando…",
-        "back": "Volver a webhooks"
+        "retryingFailed": "Reintentando…"
       },
       "deliveries": {
         "title": "Historial de entregas",
@@ -560,7 +643,31 @@
         "noResponseBody": "No se capturó cuerpo de respuesta.",
         "retry": "Reintentar",
         "previous": "Anterior",
-        "next": "Siguiente"
+        "next": "Siguiente",
+        "skipReasons": {
+          "connection_inactive": "El cliente se desconectó o su clave ya no es válida.",
+          "user_inactive": "La cuenta del propietario está inactiva.",
+          "user_type_refused": "Este tipo de usuario no puede recibir eventos.",
+          "principal_tier": "El plan actual no cubre este principal de servicio.",
+          "principal_archived": "El principal de servicio está archivado.",
+          "credentials_refused": "El propietario ya no puede usar credenciales de API.",
+          "ticket_read_refused": "El propietario ya no puede leer tickets.",
+          "edition_unavailable": "MCP no está disponible en esta edición.",
+          "events_disabled": "Las notificaciones de eventos MCP se desactivaron.",
+          "tenant_suspended": "El espacio de trabajo está suspendido.",
+          "tenant_awaiting_acceptance": "El espacio de trabajo cogestionado aún no se ha aceptado.",
+          "product_unavailable": "Los tickets no están disponibles en este producto.",
+          "unsupported_event": "Las suscripciones MCP no admiten este tipo de evento.",
+          "ticket_missing": "El ticket ya no existe.",
+          "board_refused": "El propietario no puede leer el tablero de este ticket.",
+          "ticket_refused": "El propietario no puede leer este ticket.",
+          "comment_refused": "El propietario no puede leer este comentario.",
+          "subscription_expired": "La suscripción había vencido."
+        },
+        "waitReasons": {
+          "rate_limited": "El webhook superó su límite por minuto durante demasiado tiempo, por lo que el evento no se envió.",
+          "lease_held": "Otra entrega del mismo evento lo retuvo durante demasiado tiempo, por lo que esta se abandonó."
+        }
       },
       "messages": {
         "loadFailed": "No se pudieron cargar los ajustes de webhook.",
@@ -599,7 +706,38 @@
         "delivered": "entregado",
         "retrying": "reintentando",
         "abandoned": "abandonado",
-        "pending": "pendiente"
+        "pending": "pendiente",
+        "failed": "fallido",
+        "rejected": "rechazado",
+        "skipped_access": "omitido, sin acceso",
+        "wait_expired": "no enviado, esperó demasiado"
+      },
+      "mcp": {
+        "title": "Suscripciones MCP",
+        "description": "Notificaciones de eventos de tickets que solicitaron los clientes MCP. AlgaPSA las envía a la dirección que se muestra en cada suscripción, que está fuera de su espacio de trabajo.",
+        "total": "Total de suscripciones",
+        "empty": "No hay suscripciones MCP.",
+        "ownerFilter": "Propietario",
+        "allOwners": "Todos los propietarios",
+        "unknownOwner": "Propietario desconocido",
+        "expired": "Venció el {{date}}",
+        "readOnly": "Un cliente MCP gestiona esta suscripción. Usted puede pausarla, reanudarla o eliminarla, pero no modificarla.",
+        "accessPaused": "Se pausó el {{date}} porque el propietario perdió el acceso. Restablezca el acceso antes de reanudarla.",
+        "scope": {
+          "label": "Tipo de webhook",
+          "webhooks": "Webhooks",
+          "subscriptions": "Suscripciones MCP"
+        },
+        "columns": {
+          "owner": "Propietario",
+          "connection": "Conexión del cliente",
+          "expires": "Vence"
+        },
+        "ownerKind": {
+          "mcp_user": "Usuario",
+          "mcp_agent": "Agente",
+          "mcp_api_key": "Clave de API"
+        }
       }
     },
     "apiKeys": {
@@ -618,7 +756,6 @@
         "actions": {
           "edit": "Editar",
           "override": "Anular",
-          "save": "Guardar",
           "cancel": "Cancelar",
           "reset": "Restablecer"
         },
@@ -759,7 +896,6 @@
   },
   "platformUpdates": {
     "detail": {
-      "back": "Volver",
       "labels": {
         "info": "Información",
         "warning": "Advertencia",
@@ -801,10 +937,11 @@
     "providers": {
       "title": "Conectar un proveedor",
       "description": "Elija un proveedor para finalizar el enlace SSO. Será redirigido a través del flujo de inicio de sesión del proveedor.",
-      "noneConfigured": "No hay proveedores SSO configurados para este entorno. Solicite a su administrador que configure las credenciales de Google o Microsoft.",
-      "noneConfiguredAdmin": "Aún no hay proveedores SSO configurados. Primero configure la aplicación de Google o Microsoft de su organización.",
-      "openProviderSetup": "Configurar un proveedor SSO",
+      "noneConfigured": "No hay proveedores SSO configurados para su organización. Solicite a su administrador que configure uno.",
+      "noneConfiguredAdmin": "Aún no hay proveedores SSO configurados. Use el enlace de configuración de uno de los proveedores de abajo para empezar.",
       "notConfigured": "No configurado",
+      "setUpProvider": "Configurar {{provider}}",
+      "askAdministrator": "Solicite a su administrador que lo configure.",
       "branding": {
         "google": "Continuar con Google",
         "microsoft": "Continuar con Microsoft",
@@ -830,6 +967,7 @@
     },
     "apiKeys": {
       "internalOnly": "Permiso denegado: la gestión de claves de API está reservada a los usuarios internos",
+      "notAvailableForAccount": "Las claves de API no están disponibles para esta cuenta.",
       "configInternalOnly": "Permiso denegado: la configuración de claves de API está reservada a los usuarios internos",
       "invalidExpiration": "Elija una fecha de caducidad válida para esta clave de API.",
       "notFound": "Clave de API no encontrada.",
@@ -841,9 +979,14 @@
       "signingSecretMissing": "Falta el secreto de firma del webhook. Rote el secreto de firma e inténtelo de nuevo.",
       "deliveryNotFound": "Entrega no encontrada.",
       "testNotRetryable": "Las entregas de prueba no se pueden reintentar.",
+      "managedByMcp": "Este webhook está gestionado por un cliente MCP. Solo puede pausarlo, reanudarlo o eliminarlo.",
+      "tenantImportActive": "No se envía ningún webhook hasta que se confirme la importación completa en este espacio de trabajo.",
       "payloadInvalid": "Esta entrega no se puede reintentar porque la carga útil almacenada no es válida.",
       "unsupportedEventType": "Tipo de evento no compatible: {{eventTypes}}",
-      "validation": { "unknownEntity": "Entidad de webhook desconocida «{{entity}}».", "unknownField": "Campo desconocido «{{field}}» para la entidad de webhook «{{entity}}»." }
+      "validation": {
+        "unknownEntity": "Entidad de webhook desconocida «{{entity}}».",
+        "unknownField": "Campo desconocido «{{field}}» para la entidad de webhook «{{entity}}»."
+      }
     },
     "inboundWebhooks": {
       "permissions": {
@@ -862,7 +1005,11 @@
       "deliveryNotFound": "Entrega entrante no encontrada.",
       "replayMissingConfig": "No se puede reenviar una entrega entrante sin una configuración de webhook.",
       "notFoundOrInactive": "Webhook entrante no encontrado o inactivo.",
-      "validation": { "slugReserved": "Este identificador está reservado para una integración incluida.", "authTypeMismatch": "El tipo de configuración de autenticación debe coincidir con el tipo de autenticación seleccionado.", "handlerTypeMismatch": "El tipo de configuración del controlador debe coincidir con el tipo de controlador seleccionado." }
+      "validation": {
+        "slugReserved": "Este identificador está reservado para una integración incluida.",
+        "authTypeMismatch": "El tipo de configuración de autenticación debe coincidir con el tipo de autenticación seleccionado.",
+        "handlerTypeMismatch": "El tipo de configuración del controlador debe coincidir con el tipo de controlador seleccionado."
+      }
     }
   }
 }

@@ -4,28 +4,117 @@ import { resolveUsageMeasurementRevision, setUsageMeasurementModeInTransaction }
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import {
   resolveNextUnbilledSeatBoundary,
+  resolveMidPeriodServicePeriod,
   resolveEffectiveRecurringUnitPricingInTransaction,
   scheduleRecurringUnitRevisionInTransaction,
   configurationDeletionGuard,
 } from '../lib/billing/seatRevisions';
 import { resolveRecurringUnitKind, type RecurringUnitKind } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import { createHash } from 'node:crypto';
 import { Knex } from 'knex';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
+  ContractLineServiceConfigurationMutableValues,
   IContractLineServiceConfiguration,
   IContractLineServiceFixedConfig,
   IContractLineServiceHourlyConfig,
   IContractLineServiceUsageConfig,
   IContractLineServiceBucketConfig,
   IContractLineServiceRateTier,
-  IUserTypeRate
+  IUserTypeRate,
+  IUserWithRoles
 } from '@alga-psa/types';
+import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import ContractLineServiceConfiguration from '../models/contractLineServiceConfiguration';
 import ContractLineServiceFixedConfig, { resolveFixedMemberRateWrite } from '../models/contractLineServiceFixedConfig';
 import ContractLineServiceHourlyConfig from '../models/contractLineServiceHourlyConfig';
 import ContractLineServiceUsageConfig from '../models/contractLineServiceUsageConfig';
 import ContractLineServiceBucketConfig from '../models/contractLineServiceBucketConfig';
+import {
+  assertServiceEligibleForContractLine,
+  resolveContractLineServiceConfigurationType,
+} from '../lib/contractLineServiceConfigPolicy';
+import {
+  RecurringUnitRevisionError,
+  isRecurringUnitRevisionError,
+} from '../lib/billing/recurringUnitRevisionError';
+
+export { RecurringUnitRevisionError, isRecurringUnitRevisionError };
+
+/** Machine-readable failures of a REST mid-period true-up. `status` is the intended HTTP status. */
+export type MidPeriodTrueUpErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'MID_PERIOD_DATE_NOT_ELIGIBLE'
+  | 'MID_PERIOD_BOUNDARY_MISMATCH'
+  | 'TRUE_UP_NOT_ELIGIBLE'
+  | 'REVISION_VERSION_CONFLICT'
+  | 'REVISION_EXISTS'
+  | 'IDEMPOTENCY_KEY_REUSED';
+
+const MID_PERIOD_ERROR_STATUS: Record<MidPeriodTrueUpErrorCode, number> = {
+  VALIDATION_ERROR: 400,
+  MID_PERIOD_DATE_NOT_ELIGIBLE: 422,
+  MID_PERIOD_BOUNDARY_MISMATCH: 422,
+  TRUE_UP_NOT_ELIGIBLE: 422,
+  REVISION_VERSION_CONFLICT: 409,
+  REVISION_EXISTS: 409,
+  IDEMPOTENCY_KEY_REUSED: 409,
+};
+
+export class MidPeriodTrueUpError extends Error {
+  readonly code: MidPeriodTrueUpErrorCode;
+  readonly status: number;
+  readonly details?: Record<string, unknown>;
+
+  constructor(code: MidPeriodTrueUpErrorCode, message: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'MidPeriodTrueUpError';
+    this.code = code;
+    this.status = MID_PERIOD_ERROR_STATUS[code];
+    this.details = details;
+  }
+}
+
+export type MidPeriodTrueUpRequest = {
+  allowMidPeriod?: boolean;
+  midPeriodEffectiveDate?: string;
+  /** The revision boundary (the end of the period containing the date), if the caller states it. */
+  effectivePeriodStart?: string;
+  expectedVersion?: number;
+  idempotencyKey?: string;
+  userId?: string | null;
+};
+
+export type UpdateConfigurationResult = {
+  updated: true;
+  /** Editable draft invoice whose materialized true-up changed; the caller must recalculate it. */
+  settledInvoiceId: string | null;
+  /** Every such draft, when the change reached true-ups on any. */
+  settledInvoiceIds?: string[];
+  replayed: boolean;
+  unchanged: boolean;
+  revision?: Record<string, unknown> | null;
+};
+
+const isDateOnly = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+};
+
+const dayString = (value: unknown): string | null =>
+  value == null ? null : value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+
+export type ConfigurationRebindInput = {
+  targetContractLineId: string;
+  targetServiceId: string;
+  configurationType?: IContractLineServiceConfiguration['configuration_type'];
+  mutableValues?: ContractLineServiceConfigurationMutableValues;
+  typeConfig?: Partial<IContractLineServiceFixedConfig | IContractLineServiceHourlyConfig | IContractLineServiceUsageConfig | IContractLineServiceBucketConfig>;
+  rateTiers?: IContractLineServiceRateTier[];
+};
 
 export class ContractLineServiceConfigurationService {
   private knex: Knex;
@@ -201,6 +290,7 @@ export class ContractLineServiceConfigurationService {
     
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, this.tenant);
       // Create models with transaction
       const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);
@@ -238,8 +328,8 @@ export class ContractLineServiceConfigurationService {
           await hourlyConfigModel.create({
             config_id: configId,
             hourly_rate: hourlyData.hourly_rate, // Use new field
-            minimum_billable_time: hourlyData.minimum_billable_time ?? 15, // Use new field
-            round_up_to_nearest: hourlyData.round_up_to_nearest ?? 15 // Use new field
+            minimum_billable_time: hourlyData.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+            round_up_to_nearest: hourlyData.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES
             // Removed plan-wide fields: enable_overtime, overtime_rate, etc.
           });
           
@@ -314,7 +404,7 @@ export class ContractLineServiceConfigurationService {
    */
   async updateConfiguration(
     configId: string,
-    baseConfig?: Partial<IContractLineServiceConfiguration>,
+    baseConfig?: ContractLineServiceConfigurationMutableValues,
     typeConfig?: Partial<IContractLineServiceFixedConfig | IContractLineServiceHourlyConfig | IContractLineServiceUsageConfig | IContractLineServiceBucketConfig>,
     rateTiers?: IContractLineServiceRateTier[], // Add rateTiers parameter
     // userTypeRates parameter removed as it's not used for hourly updates here
@@ -330,11 +420,46 @@ export class ContractLineServiceConfigurationService {
     expectedRevisionVersion: number | null | undefined = null,
   ): Promise<boolean> {
     await this.initKnex();
-    
+    await this.knex.transaction(async (trx) => {
+      const { settledInvoiceIds = [] } = await new ContractLineServiceConfigurationService(trx, this.tenant)
+        .updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+      if (settledInvoiceIds.length === 0) return;
+      // Same transaction: the revision, its true-ups and the drafts move together.
+      const { BillingEngine } = await import('../lib/billing/billingEngine');
+      for (const invoiceId of settledInvoiceIds) {
+        await new BillingEngine().recalculateInvoice(invoiceId, trx, this.tenant);
+      }
+    });
+    return true;
+  }
+
+  /**
+   * Same write as `updateConfiguration`, but reports the draft invoice whose
+   * true-up changed so the caller can recalculate it in the same transaction,
+   * and carries the optional REST mid-period request (quantity only, dated,
+   * idempotent, version-checked). Without `midPeriod.allowMidPeriod` the
+   * behavior is exactly `updateConfiguration`.
+   */
+  async updateConfigurationWithResult(
+    configId: string,
+    baseConfig?: ContractLineServiceConfigurationMutableValues,
+    typeConfig?: Partial<IContractLineServiceFixedConfig | IContractLineServiceHourlyConfig | IContractLineServiceUsageConfig | IContractLineServiceBucketConfig>,
+    rateTiers?: IContractLineServiceRateTier[],
+    expectedRevisionVersion: number | null | undefined = null,
+    midPeriod?: MidPeriodTrueUpRequest,
+  ): Promise<UpdateConfigurationResult> {
+    await this.initKnex();
+
     return await this.knex.transaction(async (trx) => {
       await lockTenantBilling(trx, this.tenant);
       const currentConfig = await new ContractLineServiceConfiguration(trx, this.tenant).getById(configId);
       if (!currentConfig) throw new Error(`Configuration with ID ${configId} not found`);
+      let settledInvoiceId: string | null = null;
+      let settledInvoiceIds: string[] | undefined;
+      let didWrite = false;
+      if (midPeriod?.allowMidPeriod) {
+        return await this.applyMidPeriodTrueUp(trx, currentConfig, baseConfig, typeConfig, rateTiers, midPeriod);
+      }
       if (currentConfig.configuration_type === 'Usage' && (typeConfig !== undefined || baseConfig?.custom_rate !== undefined || rateTiers !== undefined)) {
         const incoming = (typeConfig ?? {}) as Partial<IContractLineServiceUsageConfig>;
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant: this.tenant, input: {
@@ -356,7 +481,10 @@ export class ContractLineServiceConfigurationService {
         if (transition.ok === false) throw new Error(transition.error);
         if (transition.effective_period_start) {
           // The dated revision owns the new price and mode; retain the baseline.
-          return true;
+          return { updated: true as const, settledInvoiceId, replayed: false, unchanged: false };
+        }
+        if (incoming.measurement_mode !== undefined) {
+          didWrite = true;
         }
         const { measurement_mode, effective_period_start, ...rest } = incoming;
         typeConfig = rest;
@@ -394,18 +522,30 @@ export class ContractLineServiceConfigurationService {
               pricePolicy = effective.pricePolicy;
               unitRateCents = pricePolicy === 'override' ? effective.unitRateCents : null;
             }
-            const scheduled = await scheduleRecurringUnitRevisionInTransaction({
-              trx, tenant: this.tenant, userId: null,
-              contractLineId: currentConfig.contract_line_id, serviceId: currentConfig.service_id, configId,
-              kind, quantity: Number(baseConfig?.quantity ?? effective.quantity),
-              pricePolicy, unitRateCents, effectivePeriodStart: boundary,
-              // Default (null): create-only at an empty boundary; replacing a
-              // scheduled change then goes through the scheduling panel's
-              // compare-and-set. The transactional line save passes the version
-              // it read under the billing lock.
-              expectedVersion: expectedRevisionVersion,
-            });
-            if (scheduled.ok === false) throw new Error(scheduled.error);
+            const nextQuantity = Number(baseConfig?.quantity ?? effective.quantity);
+            const effectiveOverrideRate =
+              effective.pricePolicy === 'override' ? effective.unitRateCents : null;
+            const isUnchanged =
+              nextQuantity === Number(effective.quantity) &&
+              pricePolicy === effective.pricePolicy &&
+              (pricePolicy === 'catalog' || unitRateCents === effectiveOverrideRate);
+            if (!isUnchanged) {
+              const scheduled = await scheduleRecurringUnitRevisionInTransaction({
+                trx, tenant: this.tenant, userId: null,
+                contractLineId: currentConfig.contract_line_id, serviceId: currentConfig.service_id, configId,
+                kind, quantity: nextQuantity,
+                pricePolicy, unitRateCents, effectivePeriodStart: boundary,
+                // Default (null): create-only at an empty boundary; replacing a
+                // scheduled change then goes through the scheduling panel's
+                // compare-and-set. The transactional line save passes the version
+                // it read under the billing lock.
+                expectedVersion: expectedRevisionVersion,
+              });
+              if (scheduled.ok === false) throw new RecurringUnitRevisionError(scheduled.error);
+              settledInvoiceId = scheduled.settledInvoiceId ?? null;
+              settledInvoiceIds = scheduled.settledInvoiceIds;
+              didWrite = true;
+            }
             const { quantity, custom_rate, ...restBase } = baseConfig ?? {};
             baseConfig = restBase;
             const { base_rate, base_rate_basis, effective_period_start, ...restFixed } = incoming ?? {};
@@ -420,9 +560,10 @@ export class ContractLineServiceConfigurationService {
       const usageConfigModel = new ContractLineServiceUsageConfig(trx);
       const bucketConfigModel = new ContractLineServiceBucketConfig(trx, this.tenant);
       
-      // Update base configuration if provided
-      if (baseConfig) {
+      // Update base configuration only when at least one field remains to write.
+      if (baseConfig && Object.keys(baseConfig).length > 0 && Object.values(baseConfig).some((v) => v !== undefined)) {
         await planServiceConfigModel.update(configId, baseConfig);
+        didWrite = true;
       }
       
       // Update type-specific configuration if provided
@@ -436,10 +577,11 @@ export class ContractLineServiceConfigurationService {
             // delete fixedUpdateData.enable_proration; // Removed as property no longer exists
             // delete fixedUpdateData.billing_cycle_alignment; // Removed as property no longer exists
             // Only update if there are other fields left (e.g., base_rate)
-            if (Object.keys(fixedUpdateData).length > 0) {
+            if (Object.keys(fixedUpdateData).length > 0 && Object.values(fixedUpdateData).some((v) => v !== undefined)) {
               // Model.update recomputes basis + provenance with the rate and
               // keeps the stored basis when the patch does not state one.
               await fixedConfigModel.update(configId, fixedUpdateData as Parameters<typeof fixedConfigModel.update>[1]);
+              didWrite = true;
             }
             break;
             
@@ -459,15 +601,22 @@ export class ContractLineServiceConfigurationService {
             
             if (Object.keys(updatePayload).length > 0) {
                await hourlyConfigModel.update(configId, updatePayload);
+               didWrite = true;
             }
             break;
             
           case 'Usage':
-            await usageConfigModel.update(configId, typeConfig as Partial<IContractLineServiceUsageConfig>);
+            if (Object.keys(typeConfig).length > 0 && Object.values(typeConfig).some((v) => v !== undefined)) {
+              await usageConfigModel.update(configId, typeConfig as Partial<IContractLineServiceUsageConfig>);
+              didWrite = true;
+            }
             break;
             
           case 'Bucket':
-            await bucketConfigModel.update(configId, typeConfig as Partial<IContractLineServiceBucketConfig>);
+            if (Object.keys(typeConfig).length > 0 && Object.values(typeConfig).some((v) => v !== undefined)) {
+              await bucketConfigModel.update(configId, typeConfig as Partial<IContractLineServiceBucketConfig>);
+              didWrite = true;
+            }
             break;
         }
       }
@@ -486,10 +635,243 @@ export class ContractLineServiceConfigurationService {
             rate: tierData.rate
           });
         }
+        didWrite = true;
       }
       // User type rates are plan-wide and not updated here.
       
-      return true;
+      return { updated: true as const, settledInvoiceId, settledInvoiceIds, replayed: false, unchanged: !didWrite };
+    });
+  }
+
+  /**
+   * REST mid-period quantity true-up. Runs inside the caller's transaction
+   * (billing lock already held). Eligibility, proration and the one-time
+   * charge/credit all come from `scheduleRecurringUnitRevisionInTransaction`,
+   * the path the web scheduler uses; this method only resolves the target
+   * period, enforces the retry/conflict contract and stamps the idempotency
+   * key. Every rejection is thrown before any write.
+   */
+  private async applyMidPeriodTrueUp(
+    trx: Knex.Transaction,
+    currentConfig: IContractLineServiceConfiguration,
+    baseConfig: ContractLineServiceConfigurationMutableValues | undefined,
+    typeConfig: Partial<IContractLineServiceFixedConfig | IContractLineServiceHourlyConfig | IContractLineServiceUsageConfig | IContractLineServiceBucketConfig> | undefined,
+    rateTiers: IContractLineServiceRateTier[] | undefined,
+    request: MidPeriodTrueUpRequest,
+  ): Promise<UpdateConfigurationResult> {
+    const configId = currentConfig.config_id;
+    const lineId = currentConfig.contract_line_id;
+    const serviceId = currentConfig.service_id;
+    const midDate = request.midPeriodEffectiveDate;
+    const quantity = baseConfig?.quantity;
+
+    if (quantity === undefined || quantity === null || !Number.isInteger(Number(quantity)) || Number(quantity) < 0) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'A mid-period change requires quantity as a whole number of 0 or more.');
+    }
+    if (!isDateOnly(midDate)) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'mid_period_effective_date must be a valid date in YYYY-MM-DD format.');
+    }
+    if (request.effectivePeriodStart !== undefined && !isDateOnly(request.effectivePeriodStart)) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'effective_period_start must be a valid date in YYYY-MM-DD format.');
+    }
+    const priceFieldsSent =
+      baseConfig?.custom_rate !== undefined ||
+      (typeConfig !== undefined && Object.values(typeConfig).some((v) => v !== undefined)) ||
+      rateTiers !== undefined;
+    if (priceFieldsSent) {
+      throw new MidPeriodTrueUpError('VALIDATION_ERROR', 'Mid-period changes accept quantity only; price fields are not allowed.');
+    }
+    const requestedQuantity = Number(quantity);
+
+    if (currentConfig.configuration_type !== 'Fixed') {
+      throw new MidPeriodTrueUpError('TRUE_UP_NOT_ELIGIBLE', 'Only recurring unit-priced Fixed services can take a mid-period true-up.');
+    }
+    const fixed = await tenantDb(trx, this.tenant).table('contract_line_service_fixed_config').where('config_id', configId).first();
+    const kind = await this.resolveRecurringUnitKindForConfig(serviceId, fixed?.pricing_basis);
+    if (!kind) {
+      throw new MidPeriodTrueUpError('TRUE_UP_NOT_ELIGIBLE', 'This item is not a recurring product or unit-priced service, so it cannot take a mid-period true-up.');
+    }
+
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify({
+        contract_line_id: lineId,
+        service_id: serviceId,
+        config_id: configId,
+        quantity: requestedQuantity,
+        mid_period_effective_date: midDate,
+        effective_period_start: request.effectivePeriodStart ?? null,
+        expected_version: request.expectedVersion ?? null,
+      }))
+      .digest('hex');
+
+    const revisions = () => tenantDb(trx, this.tenant).table('contract_line_unit_pricing_revisions');
+    const scope = { tenant: this.tenant, contract_line_id: lineId, service_id: serviceId, config_id: configId };
+
+    // 1. Idempotent replay: same key + same fingerprint => the stored result, no new charge.
+    if (request.idempotencyKey) {
+      const keyed = await revisions().where({ ...scope, idempotency_key: request.idempotencyKey }).first();
+      if (keyed) {
+        if (keyed.request_fingerprint !== fingerprint) {
+          throw new MidPeriodTrueUpError('IDEMPOTENCY_KEY_REUSED', 'This idempotency_key was already used with a different request.');
+        }
+        return { updated: true, settledInvoiceId: null, replayed: true, unchanged: false, revision: keyed };
+      }
+    }
+
+    // 2. Locate the eligible unbilled period (reusing the web path's resolver).
+    const period = await resolveMidPeriodServicePeriod({ trx, tenant: this.tenant, contractLineId: lineId, midDate });
+    if (!period) {
+      throw new MidPeriodTrueUpError('MID_PERIOD_DATE_NOT_ELIGIBLE', 'That date is not inside an unbilled service period for this contract line.', { mid_period_effective_date: midDate });
+    }
+    if (request.effectivePeriodStart !== undefined && request.effectivePeriodStart !== period.end) {
+      throw new MidPeriodTrueUpError('MID_PERIOD_BOUNDARY_MISMATCH', `The date falls in a period whose standing quantity changes at ${period.end}, not ${request.effectivePeriodStart}.`, {
+        expected_effective_period_start: period.end,
+        period_start: period.start,
+      });
+    }
+
+    // 3. One revision per boundary: unchanged / exists / version conflict.
+    const existing = await revisions().where({ ...scope, effective_period_start: period.end }).first();
+    if (existing) {
+      const storedVersion = Number(existing.version ?? 1);
+      const identical =
+        Number(existing.quantity) === requestedQuantity && dayString(existing.mid_period_effective_date) === midDate;
+      if (identical) {
+        return { updated: true, settledInvoiceId: null, replayed: false, unchanged: true, revision: existing };
+      }
+      if (request.expectedVersion === undefined) {
+        throw new MidPeriodTrueUpError('REVISION_EXISTS', 'A different change already exists at this boundary. Resend with expected_version to replace it.', { current_revision: existing });
+      }
+      if (request.expectedVersion !== storedVersion) {
+        throw new MidPeriodTrueUpError('REVISION_VERSION_CONFLICT', 'The revision at this boundary was changed by someone else.', { current_revision: existing });
+      }
+    } else if (request.expectedVersion !== undefined) {
+      throw new MidPeriodTrueUpError('REVISION_VERSION_CONFLICT', 'No revision exists at this boundary for the supplied expected_version.', { expected_version: request.expectedVersion });
+    }
+
+    // 4. Quantity-only: keep the price policy and rate in force for the period.
+    const effective = await resolveEffectiveRecurringUnitPricingInTransaction({
+      trx, tenant: this.tenant, contractLineId: lineId, serviceId, configId, kind, boundary: period.start,
+    });
+    const scheduled = await scheduleRecurringUnitRevisionInTransaction({
+      trx, tenant: this.tenant, userId: request.userId ?? null,
+      contractLineId: lineId, serviceId, configId, kind,
+      quantity: requestedQuantity,
+      pricePolicy: effective.pricePolicy,
+      unitRateCents: effective.pricePolicy === 'override' ? effective.unitRateCents : null,
+      effectivePeriodStart: period.end,
+      allowMidPeriod: true,
+      midPeriodEffectiveDate: midDate,
+      expectedVersion: existing ? Number(existing.version ?? 1) : null,
+    });
+    if (scheduled.ok === false) {
+      throw new MidPeriodTrueUpError('TRUE_UP_NOT_ELIGIBLE', scheduled.error);
+    }
+
+    const [stamped] = await revisions()
+      .where({ tenant: this.tenant, revision_id: scheduled.revision.revision_id })
+      .update({ idempotency_key: request.idempotencyKey ?? null, request_fingerprint: fingerprint })
+      .returning('*');
+    return {
+      updated: true,
+      settledInvoiceId: scheduled.settledInvoiceId ?? null,
+      settledInvoiceIds: scheduled.settledInvoiceIds,
+      replayed: false,
+      unchanged: false,
+      revision: (stamped ?? scheduled.revision) as unknown as Record<string, unknown>,
+    };
+  }
+
+  /** Rebind a live configuration under the source-delete and target-create gates. */
+  async rebindConfiguration(user: IUserWithRoles, configId: string, input: ConfigurationRebindInput): Promise<string> {
+    await this.initKnex();
+    return this.knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, this.tenant);
+      const configModel = new ContractLineServiceConfiguration(trx, this.tenant);
+      const current = await tenantDb(trx, this.tenant).table('contract_line_service_configuration')
+        .where({ config_id: configId }).forUpdate().first() as IContractLineServiceConfiguration | undefined;
+      if (!current) throw new Error(`Configuration with ID ${configId} not found`);
+
+      if (!await hasPermission(user, 'billing', 'delete', trx)) {
+        throw new Error('Permission denied: billing:delete required to remove the configuration from its source line');
+      }
+      if (!await hasPermission(user, 'billing', 'create', trx)) {
+        throw new Error('Permission denied: billing:create required to attach the configuration to its target line');
+      }
+
+      const authorableLine = async (lineId: string) => {
+        const line = await tenantDb(trx, this.tenant).table('contract_lines')
+          .where({ contract_line_id: lineId }).forUpdate().first();
+        if (!line) throw new Error(`Contract line ${lineId} not found`);
+        if (line.contract_id) {
+          const contract = await tenantDb(trx, this.tenant).table('contracts')
+            .where({ contract_id: line.contract_id }).first('is_system_managed_default');
+          if (contract?.is_system_managed_default === true) {
+            throw new Error('System-managed default contracts are attribution-only; contract-line service configuration authoring is disabled.');
+          }
+        }
+        return line;
+      };
+      const checkedLines = new Map<string, any>();
+      for (const lineId of [...new Set([current.contract_line_id, input.targetContractLineId])].sort()) {
+        checkedLines.set(lineId, await authorableLine(lineId));
+      }
+
+      const targetService = await tenantDb(trx, this.tenant).table('service_catalog')
+        .where({ service_id: input.targetServiceId }).first();
+      if (!targetService) throw new Error(`Service ${input.targetServiceId} not found`);
+      assertServiceEligibleForContractLine(targetService, checkedLines.get(input.targetContractLineId).contract_line_type);
+      const targetConfig = await configModel.getByContractLineIdAndServiceId(input.targetContractLineId, input.targetServiceId);
+      if (targetConfig && targetConfig.config_id !== configId) {
+        const duplicate = new Error('This service configuration already exists for the selected contract line.') as Error & { code: string };
+        duplicate.code = '23505';
+        throw duplicate;
+      }
+
+      const targetType = input.configurationType ?? current.configuration_type;
+      const compatibleType = resolveContractLineServiceConfigurationType(
+        checkedLines.get(input.targetContractLineId).contract_line_type,
+        targetType,
+      );
+      const sourceMembership = { contract_line_id: current.contract_line_id, service_id: current.service_id };
+      const targetMembership = { contract_line_id: input.targetContractLineId, service_id: input.targetServiceId };
+      const identityChanges = sourceMembership.contract_line_id !== targetMembership.contract_line_id || sourceMembership.service_id !== targetMembership.service_id;
+      if (identityChanges || compatibleType !== current.configuration_type) {
+        const deletionGuard = await configurationDeletionGuard({ trx, tenant: this.tenant, configId });
+        if (deletionGuard) throw new Error(deletionGuard);
+      }
+
+      const membershipTable = () => tenantDb(trx, this.tenant).table('contract_line_services');
+      if (identityChanges) {
+        const targetMembershipRow = await membershipTable().where(targetMembership).first('service_id');
+        if (!targetMembershipRow) await membershipTable().insert({ tenant: this.tenant, ...targetMembership });
+        await membershipTable().where(sourceMembership).delete();
+      }
+
+      if (compatibleType !== current.configuration_type) {
+        const transactionService = new ContractLineServiceConfigurationService(trx, this.tenant);
+        await transactionService.deleteConfiguration(configId);
+        return transactionService.createConfiguration({
+          tenant: this.tenant,
+          contract_line_id: input.targetContractLineId,
+          service_id: input.targetServiceId,
+          configuration_type: compatibleType,
+          custom_rate: input.mutableValues?.custom_rate !== undefined ? input.mutableValues.custom_rate : current.custom_rate,
+          quantity: input.mutableValues?.quantity !== undefined ? input.mutableValues.quantity : current.quantity,
+        }, input.typeConfig ?? {}, input.rateTiers as any);
+      }
+
+      if (identityChanges) {
+        await configModel.rebindIdentity(configId, input.targetContractLineId, input.targetServiceId);
+      }
+      if (input.typeConfig || input.rateTiers) {
+        await new ContractLineServiceConfigurationService(trx, this.tenant)
+          .updateConfiguration(configId, input.mutableValues, input.typeConfig, input.rateTiers);
+      } else if (input.mutableValues) {
+        await new ContractLineServiceConfigurationService(trx, this.tenant)
+          .updateConfiguration(configId, input.mutableValues);
+      }
+      return configId;
     });
   }
 
@@ -565,11 +947,11 @@ export class ContractLineServiceConfigurationService {
   /**
    * Get configuration for a specific service within a plan
    */
-  async getConfigurationForService(contractLineId: string, serviceId: string): Promise<IContractLineServiceConfiguration | null> {
+  async getConfigurationForService(contractLineId: string, serviceId: string, mode: 'auto' | 'live' = 'auto'): Promise<IContractLineServiceConfiguration | null> {
     await this.initKnex();
 
     // LEVERAGE: pattern template-vs-live-branch — template lines live in separate tables keyed by template_line_id
-    if (await this.findTemplateLine(this.knex, contractLineId)) {
+    if (mode === 'auto' && await this.findTemplateLine(this.knex, contractLineId)) {
       const row = await this.templateTable(this.knex, 'contract_template_line_service_configuration')
         .where({ template_line_id: contractLineId, service_id: serviceId })
         .orderByRaw(`CASE WHEN configuration_type = 'Bucket' THEN 1 ELSE 0 END`)
@@ -626,7 +1008,10 @@ export class ContractLineServiceConfigurationService {
         'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest', 'enable_overtime',
         'overtime_rate', 'overtime_threshold', 'enable_after_hours_rate', 'after_hours_multiplier',
       ]);
-      createDefaults = { minimum_billable_time: 15, round_up_to_nearest: 15 };
+      createDefaults = {
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
+      };
     } else if (configurationType === 'Usage') {
       table = 'contract_template_line_service_usage_config';
       values = pick(['unit_of_measure', 'enable_tiered_pricing', 'minimum_usage', 'base_rate']);
@@ -795,7 +1180,8 @@ export class ContractLineServiceConfigurationService {
   async upsertPlanServiceBucketConfiguration(
     contractLineId: string,
     serviceId: string,
-    bucketConfigData: Partial<Omit<IContractLineServiceBucketConfig, 'config_id' | 'tenant' | 'created_at' | 'updated_at'>>
+    bucketConfigData: Partial<Omit<IContractLineServiceBucketConfig, 'config_id' | 'tenant' | 'created_at' | 'updated_at'>>,
+    actor?: IUserWithRoles,
   ): Promise<string> {
     await this.initKnex();
 
@@ -860,10 +1246,12 @@ export class ContractLineServiceConfigurationService {
         console.log(`Created base config with ID: ${configId}`);
       } else {
         configId = baseConfig.config_id;
-        // 3. Update base configuration type if it's not Bucket
         if (baseConfig.configuration_type !== 'Bucket') {
-          console.log(`Base config ${configId} type is ${baseConfig.configuration_type}. Updating to Bucket.`);
-          await planServiceConfigModel.update(configId, { configuration_type: 'Bucket' });
+          if (!actor) throw new Error('Permission denied: billing:delete and billing:create are required to change configuration type');
+          return new ContractLineServiceConfigurationService(trx, this.tenant).rebindConfiguration(actor, configId, {
+            targetContractLineId: contractLineId, targetServiceId: serviceId, configurationType: 'Bucket',
+            typeConfig: bucketConfigData,
+          });
         }
       }
 
@@ -906,7 +1294,8 @@ export class ContractLineServiceConfigurationService {
   async upsertPlanServiceHourlyConfiguration(
     contractLineId: string,
     serviceId: string,
-    hourlyConfigData: Partial<Omit<IContractLineServiceHourlyConfig, 'config_id' | 'tenant' | 'created_at' | 'updated_at'>>
+    hourlyConfigData: Partial<Omit<IContractLineServiceHourlyConfig, 'config_id' | 'tenant' | 'created_at' | 'updated_at'>>,
+    actor?: IUserWithRoles,
   ): Promise<string> {
     await this.initKnex();
 
@@ -939,10 +1328,11 @@ export class ContractLineServiceConfigurationService {
         console.log(`Created base config with ID: ${configId}`);
       } else {
         configId = baseConfig.config_id;
-        // 3. Update base configuration type if it's not Hourly
         if (baseConfig.configuration_type !== 'Hourly') {
-          console.log(`Base config ${configId} type is ${baseConfig.configuration_type}. Updating to Hourly.`);
-          await planServiceConfigModel.update(configId, { configuration_type: 'Hourly' });
+          if (!actor) throw new Error('Permission denied: billing:delete and billing:create are required to change configuration type');
+          return new ContractLineServiceConfigurationService(trx, this.tenant).rebindConfiguration(actor, configId, {
+            targetContractLineId: contractLineId, targetServiceId: serviceId, configurationType: 'Hourly', typeConfig: hourlyConfigData,
+          });
         }
       }
 
@@ -966,8 +1356,8 @@ export class ContractLineServiceConfigurationService {
         const createData: Omit<IContractLineServiceHourlyConfig, 'created_at' | 'updated_at'> = {
             config_id: configId,
             hourly_rate: hourlyConfigData.hourly_rate,
-            minimum_billable_time: hourlyConfigData.minimum_billable_time ?? 15, // Provide defaults
-            round_up_to_nearest: hourlyConfigData.round_up_to_nearest ?? 15, // Provide defaults
+            minimum_billable_time: hourlyConfigData.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+            round_up_to_nearest: hourlyConfigData.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
             tenant: this.tenant,
         };
         await hourlyConfigModel.create(createData);
@@ -991,7 +1381,8 @@ export class ContractLineServiceConfigurationService {
       unit_of_measure?: string;
       enable_tiered_pricing?: boolean;
       minimum_usage?: number | null;
-    }
+    },
+    actor?: IUserWithRoles,
   ): Promise<string> {
     await this.initKnex();
 
@@ -1032,13 +1423,15 @@ export class ContractLineServiceConfigurationService {
         configId = await planServiceConfigModel.create(newBaseConfig);
       } else {
         configId = baseConfig.config_id;
-        const updatePayload: Partial<IContractLineServiceConfiguration> = {
-          custom_rate: normalizedUnitRate,
-        };
         if (baseConfig.configuration_type !== 'Usage') {
-          updatePayload.configuration_type = 'Usage';
+          if (!actor) throw new Error('Permission denied: billing:delete and billing:create are required to change configuration type');
+          return new ContractLineServiceConfigurationService(trx, this.tenant).rebindConfiguration(actor, configId, {
+            targetContractLineId: contractLineId, targetServiceId: serviceId, configurationType: 'Usage',
+            mutableValues: { custom_rate: normalizedUnitRate },
+            typeConfig: { unit_of_measure: usageConfigData.unit_of_measure, enable_tiered_pricing: usageConfigData.enable_tiered_pricing, minimum_usage: usageConfigData.minimum_usage, base_rate: normalizedUnitRate },
+          });
         }
-        await planServiceConfigModel.update(configId, updatePayload);
+        await planServiceConfigModel.update(configId, { custom_rate: normalizedUnitRate });
       }
 
       const usagePayload = {

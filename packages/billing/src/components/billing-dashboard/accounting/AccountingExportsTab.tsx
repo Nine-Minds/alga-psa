@@ -5,11 +5,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -82,6 +84,12 @@ type BatchDetail = {
   artifacts?: Array<{ artifact_id: string; filename: string; content_type: string; storage_fallback: boolean }>;
 };
 
+/** Invoice copy recipients the QuickBooks Online adapter could not fit, once each. */
+function omittedCopyEmails(metadata: Record<string, unknown> | undefined): string[] {
+  const omissions = (metadata?.billEmailCcOmitted ?? []) as Array<{ emails: string[] }>;
+  return [...new Set(omissions.flatMap((omission) => omission.emails))];
+}
+
 function isAccountingExportActionError(value: unknown): value is AccountingExportActionError {
   const candidate = value as Partial<AccountingExportActionError> | null;
   return Boolean(
@@ -106,6 +114,9 @@ const DEFAULT_ADAPTERS = [
   { id: 'quickbooks_online', label: 'QuickBooks Online' },
   { id: 'quickbooks_desktop', label: 'QuickBooks Desktop' }
 ] as const;
+
+const adapterLabel = (adapterType: string): string =>
+  DEFAULT_ADAPTERS.find((adapter) => adapter.id === adapterType)?.label ?? adapterType;
 
 type LiveAccountingProvider = 'quickbooks_online' | 'xero';
 
@@ -165,7 +176,9 @@ export default function AccountingExportsTab(): React.JSX.Element {
   const [accessDenied, setAccessDenied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [batches, setBatches] = useState<AccountingExportBatch[]>([]);
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  // Deep link from the errored-ops list: /msp/billing?tab=accounting-exports&batchId=<id> opens that batch.
+  const searchParams = useSearchParams();
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(() => searchParams?.get('batchId') ?? null);
   const [selectedDetail, setSelectedDetail] = useState<BatchDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -444,6 +457,13 @@ export default function AccountingExportsTab(): React.JSX.Element {
       toast.success(t('accountingExports.toast.executing', {
         defaultValue: 'Batch execution started',
       }));
+      const omitted = omittedCopyEmails(result.metadata);
+      if (omitted.length > 0) {
+        toast(t('accountingExports.toast.copiesOmitted', {
+          emails: omitted.join(', '),
+          defaultValue: 'The copy field on QuickBooks invoices is full. Not added: {{emails}}',
+        }), { icon: '⚠️', duration: 10000 });
+      }
       await loadBatches();
       await loadBatchDetail(batchId);
     } catch (e) {
@@ -544,7 +564,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
-            <CardTitle>{t('accountingExports.title', { defaultValue: 'Accounting Exports' })}</CardTitle>
+            <CardTitle>{t('accountingExports.title', { defaultValue: 'Accounting exports' })}</CardTitle>
             <CardDescription>
               {t('accountingExports.description', {
                 defaultValue: 'Create export batches, validate mappings, and deliver files for manual import into your accounting system.',
@@ -561,7 +581,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               {t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
             <Button onClick={() => setCreateOpen(true)} id="accounting-exports-new-batch">
-              {t('accountingExports.actions.newExport', { defaultValue: 'New Export' })}
+              {t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
             </Button>
           </div>
         </CardHeader>
@@ -592,7 +612,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 {batches.map((batch) => (
                   <TableRow key={batch.batch_id}>
                     <TableCell className="font-mono text-xs">{batch.batch_id}</TableCell>
-                    <TableCell>{batch.adapter_type}</TableCell>
+                    <TableCell>{adapterLabel(batch.adapter_type)}</TableCell>
                     <TableCell>{getStatusLabel(batch.status)}</TableCell>
                     <TableCell>{formatIso(batch.created_at)}</TableCell>
                     <TableCell>{formatIso(batch.updated_at)}</TableCell>
@@ -630,7 +650,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
           if (creating) return;
           setCreateOpen(false);
         }}
-        title={t('accountingExports.createDialog.title', { defaultValue: 'New Accounting Export' })}
+        title={t('accountingExports.createDialog.title', { defaultValue: 'New accounting export' })}
         id="accounting-exports-create"
         footer={(
           <div className="flex justify-end space-x-2">
@@ -645,7 +665,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
             <Button onClick={() => void onCreate()} disabled={!canSubmit} id="accounting-export-create-submit">
               {creating
                 ? t('accountingExports.actions.creating', { defaultValue: 'Creating...' })
-                : t('accountingExports.actions.createBatch', { defaultValue: 'Create Batch' })}
+                : t('accountingExports.actions.createBatch', { defaultValue: 'Create batch' })}
             </Button>
           </div>
         )}
@@ -727,7 +747,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
             {showRealmPicker && !connectionError && (
               <div className="space-y-2" id="accounting-export-realm-picker">
                 <Label htmlFor="accounting-export-realm">
-                  {t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target Company (Realm)' })}
+                  {t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target company (realm)' })}
                 </Label>
                 <CustomSelect
                   id="accounting-export-realm"
@@ -749,12 +769,12 @@ export default function AccountingExportsTab(): React.JSX.Element {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="accounting-export-start-date">
-                  {t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })}
+                  {t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                 </Label>
                 <DatePicker
                   id="accounting-export-start-date"
-                  label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })}
-                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start Date' })}
+                  label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
+                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(startDate)}
@@ -763,12 +783,12 @@ export default function AccountingExportsTab(): React.JSX.Element {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="accounting-export-end-date">
-                  {t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })}
+                  {t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                 </Label>
                 <DatePicker
                   id="accounting-export-end-date"
-                  label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })}
-                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End Date' })}
+                  label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
+                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(endDate)}
@@ -779,21 +799,23 @@ export default function AccountingExportsTab(): React.JSX.Element {
 
             <div className="space-y-2">
               <Label htmlFor="accounting-export-client-search">
-                {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client Search' })}
+                {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })}
               </Label>
-              <Input
+              <SearchInput
                 id="accounting-export-client-search"
                 placeholder={t('accountingExports.createDialog.placeholders.clientSearch', {
                   defaultValue: 'Optional client name filter',
                 })}
                 value={clientSearch}
                 onChange={(e) => setClientSearch(e.target.value)}
+                onClear={() => setClientSearch('')}
+                className="w-full h-9 text-sm"
               />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="accounting-export-statuses">
-                {t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice Statuses' })}
+                {t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}
               </Label>
               <Input
                 id="accounting-export-statuses"
@@ -829,7 +851,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
           setSelectedBatchId(null);
           setSelectedDetail(null);
         }}
-        title={t('accountingExports.detailDialog.title', { defaultValue: 'Accounting Export Batch' })}
+        title={t('accountingExports.detailDialog.title', { defaultValue: 'Accounting export batch' })}
         id="accounting-exports-detail"
       >
         <DialogContent>
@@ -854,7 +876,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.fields.adapter', { defaultValue: 'Adapter' })}
                   </div>
-                  <div className="text-sm">{selectedBatch.adapter_type}</div>
+                  <div className="text-sm">{adapterLabel(selectedBatch.adapter_type)}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">
@@ -924,7 +946,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               {(selectedDetail?.errors?.length ?? 0) > 0 ? (
                 <div>
                   <div className="text-xs text-muted-foreground">
-                    {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error Details' })}
+                    {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error details' })}
                   </div>
                   <div className="mt-1 max-h-48 space-y-2 overflow-y-auto rounded-md border p-2">
                     {(selectedDetail?.errors ?? []).map((error) => (
@@ -955,7 +977,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                     variant="destructive"
                     onClick={() => void onCancel(selectedBatch.batch_id)}
                   >
-                    {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel Batch' })}
+                    {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel batch' })}
                   </Button>
                 )}
                 {QUICKBOOKS_FILE_ADAPTERS.includes(selectedBatch.adapter_type) &&

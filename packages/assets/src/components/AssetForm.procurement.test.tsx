@@ -11,15 +11,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import AssetForm from './AssetForm';
+import { projectAssetReadFields } from '../lib/projectAssetReadFields';
 
 const mockGetAsset = vi.fn();
 const mockUpdateAsset = vi.fn();
 const mockGetAssetTypes = vi.fn();
 const mockGetVendors = vi.fn();
 
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('./custody/custodyClient', () => ({ useCustodyUsers: () => [] }));
+vi.mock('../actions/assetCheckoutActions', () => ({
+  getAssetCheckouts: vi.fn(async () => ({ open_checkout: null, checkouts: [] })),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   getAsset: (...args: unknown[]) => mockGetAsset(...args),
   updateAsset: (...args: unknown[]) => mockUpdateAsset(...args),
+}));
+
+vi.mock('../actions/assetNumberingActions', () => ({
+  previewAssetNumber: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
@@ -29,6 +45,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 vi.mock('../actions/clientLookupActions', () => ({
   getClientLocationsForAssets: vi.fn(async () => []),
   getClientContactsForAssets: vi.fn(async () => []),
+  getClientBillingProfilesForAssets: vi.fn(async () => []),
   getVendorOptionsForAssets: (...args: unknown[]) => mockGetVendors(...args),
 }));
 
@@ -56,9 +73,6 @@ vi.mock('react-hot-toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => ({ openClientDrawer: vi.fn() }),
@@ -207,7 +221,7 @@ describe('AssetForm make & purchase fields', () => {
     fireEvent.change(manufacturer, { target: { name: 'manufacturer', value: 'Dell' } });
     fireEvent.change(screen.getByLabelText('asset-purchase-cost-input'), { target: { value: '2,000.50' } });
     fireEvent.change(screen.getByLabelText('asset-order-number-input'), { target: { name: 'order_number', value: 'PO-9' } });
-    fireEvent.submit(document.getElementById('asset-edit-form-element') ?? screen.getByRole('button', { name: /Save changes/i }).closest('form')!);
+    fireEvent.submit(document.getElementById('asset-edit-form-element') ?? screen.getByRole('button', { name: 'common:actions.saveChanges' }).closest('form')!);
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalled());
     const [, payload] = mockUpdateAsset.mock.calls[0];
@@ -223,11 +237,34 @@ describe('AssetForm make & purchase fields', () => {
 
     fireEvent.change(manufacturer, { target: { name: 'manufacturer', value: '' } });
     fireEvent.change(screen.getByLabelText('asset-purchase-cost-input'), { target: { value: '' } });
-    fireEvent.submit(screen.getByRole('button', { name: /Save changes/i }).closest('form')!);
+    fireEvent.submit(screen.getByRole('button', { name: 'common:actions.saveChanges' }).closest('form')!);
 
     await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalled());
     const [, payload] = mockUpdateAsset.mock.calls[0];
     expect(payload.manufacturer).toBeNull();
     expect(payload.purchase_cost).toBeNull();
+  });
+
+  it.each([
+    { label: 'cost only', hiddenFields: ['purchase_cost'] },
+    { label: 'all procurement fields', hiddenFields: ['purchase_cost', 'purchase_cost_currency', 'manufacturer', 'model', 'vendor_id', 'order_number'] },
+  ])('does not submit concealed procurement defaults on an unrelated save ($label)', async ({ hiddenFields }) => {
+    mockGetAsset.mockResolvedValue(projectAssetReadFields(asset, hiddenFields));
+    render(<AssetForm assetId={ASSET_ID} />);
+
+    await screen.findByLabelText('asset-purchase-cost-input');
+    expect((screen.getByLabelText('asset-purchase-cost-input') as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByDisplayValue('Reception PC'), {
+      target: { name: 'name', value: 'Renamed reception PC' },
+    });
+    fireEvent.submit(screen.getByRole('button', { name: 'common:actions.saveChanges' }).closest('form')!);
+
+    await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
+    const [assetId, payload] = mockUpdateAsset.mock.calls[0];
+    expect(assetId).toBe(ASSET_ID);
+    expect(payload.name).toBe('Renamed reception PC');
+    for (const field of hiddenFields) expect(payload).not.toHaveProperty(field);
+    // A readable nullable field still travels through the normal save path.
+    if (!hiddenFields.includes('manufacturer')) expect(payload.manufacturer).toBe('Lenovo');
   });
 });

@@ -31,6 +31,35 @@
       "import": "./dist/lib/index.mjs",
       "require": "./dist/lib/index.js"
     },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
+    },
+    "./lib/ticketCreateAuthorization": {
+      "types": "./dist/lib/ticketCreateAuthorization.d.ts",
+      "import": "./dist/lib/ticketCreateAuthorization.mjs",
+      "require": "./dist/lib/ticketCreateAuthorization.js"
+    },
+    "./lib/boardDefaultPriority": {
+      "types": "./dist/lib/boardDefaultPriority.d.ts",
+      "import": "./dist/lib/boardDefaultPriority.mjs",
+      "require": "./dist/lib/boardDefaultPriority.js"
+    },
+    "./lib/ticketLifecycleHooks": {
+      "types": "./dist/lib/ticketLifecycleHooks.d.ts",
+      "import": "./dist/lib/ticketLifecycleHooks.mjs",
+      "require": "./dist/lib/ticketLifecycleHooks.js"
+    },
+    "./lib/ticketResponsibility": {
+      "types": "./dist/lib/ticketResponsibility.d.ts",
+      "import": "./dist/lib/ticketResponsibility.mjs",
+      "require": "./dist/lib/ticketResponsibility.js"
+    },
+    "./lib/ticketListViews": {
+      "types": "./dist/lib/ticketListViews.d.ts",
+      "import": "./dist/lib/ticketListViews.mjs",
+      "require": "./dist/lib/ticketListViews.js"
+    },
     "./lib/liveUpdates": {
       "types": "./dist/lib/liveUpdates.d.ts",
       "import": "./dist/lib/liveUpdates.mjs",
@@ -45,6 +74,7 @@
   "dependencies": {
     "@alga-psa/auth": "*",
     "@alga-psa/authorization": "*",
+    "@alga-psa/conversations": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/inventory": "*",
@@ -60,6 +90,7 @@
     "@alga-psa/user-composition": "*",
     "@alga-psa/validation": "*",
     "date-fns": "^3.6.0",
+    "swr": "^2.3.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

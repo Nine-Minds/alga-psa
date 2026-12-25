@@ -62,7 +62,9 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
   const selected = filters.types ?? [];
   const shows = (type: ActivityType) => selected.length === 0 || selected.includes(type);
 
-  const common = { filters, targetUserId, readOnly };
+  // Sections stay in their loading state until the saved filters have resolved, so the first
+  // query is already the filtered one (Notifications has its own filter model and is exempt).
+  const common = { filters, targetUserId, readOnly, filtersReady: filterState.isReady };
 
   const filterBar = (
     <div className="mb-4">
@@ -134,7 +136,7 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
           <Card>
             <SectionHeader
               id="cards-projects-header"
-              title={t('sections.projects.title', { defaultValue: 'Project Tasks' })}
+              title={t('sections.projects.title', { defaultValue: 'Project tasks' })}
               expanded={expanded.projects}
               onToggle={() => toggle('projects')}
             />
@@ -147,7 +149,7 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
           <Card>
             <SectionHeader
               id="cards-workflow-tasks-header"
-              title={t('sections.workflowTasks.title', { defaultValue: 'Workflow Tasks' })}
+              title={t('sections.workflowTasks.title', { defaultValue: 'Workflow tasks' })}
               expanded={expanded.workflowTasks}
               onToggle={() => toggle('workflowTasks')}
             />

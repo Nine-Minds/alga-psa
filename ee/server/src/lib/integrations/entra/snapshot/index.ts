@@ -1,0 +1,32 @@
+export {
+  classifyDirectoryGroup,
+  collectRequestedGroupIds,
+  collectSiblingRequiredAttributeFields,
+  createSnapshotId,
+  createSnapshotRevision,
+  dedupeNormalizedIds,
+  dedupeReasons,
+  extractAssignedLicenseSkuIds,
+  indexCompletePriorUsers,
+  isSameOriginGraphUrl,
+  isUsablePriorSnapshot,
+  normalizeSnapshotId,
+  summarizeSnapshotCompleteness,
+} from './helpers';
+
+export type {
+  EntraCollectDirectorySnapshotInput,
+  EntraDirectoryGroupCatalogFact,
+  EntraDirectoryGroupKind,
+  EntraDirectoryGroupMetadata,
+  EntraDirectorySharedMailboxFact,
+  EntraDirectorySnapshot,
+  EntraDirectorySnapshotGroupMembership,
+  EntraDirectorySnapshotUser,
+  EntraDirectorySnapshotUsers,
+  EntraSnapshotDirectoryStatus,
+  EntraSnapshotIncompleteReason,
+  EntraSnapshotSiblingRuleInput,
+  EntraSnapshotUserAttributeField,
+  EntraSnapshotUserCompleteness,
+} from './types';

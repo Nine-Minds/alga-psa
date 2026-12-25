@@ -36,7 +36,9 @@ describe('server locale resolver registration', () => {
   const layout = read(ROOT_LAYOUT);
 
   it('registers the hierarchical resolver from the root layout', () => {
-    expect(layout).toMatch(/registerServerLocaleResolver\(\s*\(\)\s*=>\s*getHierarchicalLocaleAction\(\)\s*\)/);
+    expect(layout).toMatch(/registerServerLocaleResolver\(\s*\(\)\s*=>\s*getRenderHierarchicalLocale\(\)\s*\)/);
+    // The per-request cache wraps the same hierarchical action.
+    expect(read('server/src/lib/i18n/getRenderHierarchicalLocale.ts')).toMatch(/cache\(\(\)\s*=>\s*getHierarchicalLocaleAction\(\)\)/);
   });
 
   it('registers at module scope, not inside a component or generateMetadata', () => {
@@ -52,12 +54,21 @@ describe('server locale resolver registration', () => {
 
   it('imports the resolver and the action it registers', () => {
     expect(layout).toContain('registerServerLocaleResolver');
-    expect(layout).toMatch(/import \{[^}]*getHierarchicalLocaleAction[^}]*\} from/);
+    expect(layout).toMatch(/import \{[^}]*getRenderHierarchicalLocale[^}]*\} from/);
   });
 
   it('keeps getServerLocale driving the html lang attribute', () => {
     // The same resolution feeds screen-reader pronunciation and CSS :lang();
     // a hardcoded lang would mask a broken resolver in any visual check.
     expect(layout).toMatch(/<html\s+lang=\{locale\}/);
+  });
+
+  it("registers the public quote route locale at module scope, so <html lang> follows the recipient", () => {
+    // Same layer reasoning as above: registering from the page module would not
+    // be guaranteed to run before the root layout reads the locale.
+    const callIndex = layout.indexOf('registerPublicQuoteRouteLocale();');
+    expect(callIndex).toBeGreaterThan(-1);
+    const lineStart = layout.lastIndexOf('\n', callIndex) + 1;
+    expect(layout.slice(lineStart, callIndex)).toBe('');
   });
 });

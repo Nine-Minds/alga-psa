@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useMemo, useState } from 'react';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -14,12 +15,15 @@ import { Pencil, Info } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import ServiceCatalogPicker from '../contracts/ServiceCatalogPicker';
+import { QuoteLineImage } from './QuoteLineImage';
+import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import LocationPicker from '../locations/LocationPicker';
 import LocationAddress from '../locations/LocationAddress';
 import {
   buildLocationGroups,
   getLocationKey,
   pickDefaultLocation,
+  relocateLocationGroup,
   shouldShowLocationGroups,
   type LocationGroupEntry,
   type LocationSummary,
@@ -33,11 +37,12 @@ import {
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
   editValue: string;
-  onCommit: (value: string) => void;
+  onCommit: (value: string, edited: boolean) => void;
   disabled?: boolean;
   type?: 'number' | 'text';
   min?: string;
@@ -57,17 +62,19 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(editValue);
+  const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isEditing) {
       setDraft(editValue);
+      setEdited(false);
       setTimeout(() => inputRef.current?.select(), 0);
     }
   }, [isEditing]);
 
   const commit = () => {
-    onCommit(draft);
+    onCommit(draft, edited);
     setIsEditing(false);
   };
 
@@ -91,7 +98,10 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
       type="text"
       inputMode={type === 'number' ? 'decimal' : 'text'}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        setEdited(true);
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
@@ -163,6 +173,8 @@ interface QuoteLineItemsEditorProps {
   currencyCode: string;
   disabled?: boolean;
   onChange: (items: DraftQuoteItem[]) => void;
+  /** Pictures of saved lines as embedded data, by quote_item_id. */
+  lineImages?: Record<string, string>;
   /**
    * Client locations available for assignment. When a second location is
    * chosen via "Add location", this dropdown feeds every group picker.
@@ -183,8 +195,20 @@ interface QuoteLineItemsEditorProps {
   extraGroupLocationIds?: string[];
   /** Fires when the user asks to add a new empty location group. */
   onAddLocationGroup?: () => void;
-  /** Fires when a location group is deleted (used to auto-revert to flat). */
-  onRemoveLocationGroup?: (locationId: string | null) => void;
+  /**
+   * Fires when a group header's picker re-points that group at another
+   * location. The owner also tracks the empty (item-less) groups, so it — not
+   * this editor — decides where the placeholder goes; without a handler the
+   * editor falls back to moving its own items.
+   */
+  onChangeLocationGroup?: (fromLocationId: string | null, toLocationId: string) => void;
+  /**
+   * Fires when a location group goes away (used to auto-revert to flat).
+   * `source` tells the owner whether the user clicked "Remove location" —
+   * which must account for the group's items — or whether the group merely
+   * emptied out when its last item was removed here.
+   */
+  onRemoveLocationGroup?: (locationId: string | null, source: 'user' | 'empty-group') => void;
 }
 
 interface QuotePhaseSection {
@@ -249,17 +273,28 @@ function computeMarkupPercent(
 const UNGROUPED_PHASE_KEY = '__ungrouped__';
 
 const getPhaseKey = (phase?: string | null): string => phase?.trim() || UNGROUPED_PHASE_KEY;
-const getPhaseLabel = (phase?: string | null): string => phase?.trim() || 'Ungrouped Items';
+
+/**
+ * Discounts are deliberately never sited, so a band holding nothing but
+ * discounts belongs to the whole quote (the PDF names it the same way). It is
+ * not a location the user can pick or remove.
+ */
+const isQuoteWideGroup = (group: LocationGroupEntry<DraftQuoteItem>): boolean =>
+  group.location_id === null
+  && group.items.length > 0
+  && group.items.every((item) => item.is_discount);
 
 const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   items,
   currencyCode,
   disabled = false,
   onChange,
+  lineImages = {},
   locations = [],
   showLocationGroups = false,
   extraGroupLocationIds = [],
   onAddLocationGroup,
+  onChangeLocationGroup,
   onRemoveLocationGroup,
 }) => {
   const { t } = useTranslation('msp/quotes');
@@ -310,23 +345,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     [items]
   );
 
-  const formatBillingMethod = (billingMethod?: DraftQuoteItem['billing_method'] | null): string => {
-    switch (billingMethod) {
-      case 'fixed':
-        return t('quoteLineItems.billingMethods.fixed', { defaultValue: 'Fixed' });
-      case 'hourly':
-        return t('quoteLineItems.billingMethods.hourly', { defaultValue: 'Hourly' });
-      case 'usage':
-        return t('quoteLineItems.billingMethods.usage', { defaultValue: 'Usage Based' });
-      case 'per_unit':
-        return t('quoteLineItems.billingMethods.perUnit', { defaultValue: 'Per Unit' });
-      default:
-        return billingMethod ?? '—';
-    }
-  };
-
   const formatMoney = (minorUnits: number): string => (
-    formatCurrency((minorUnits || 0) / 100, currencyCode)
+    formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
   );
 
   const updateItem = (localId: string, patch: Partial<DraftQuoteItem>) => {
@@ -370,7 +390,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (showLocationGroups && removed?.location_id) {
       const locationStillInUse = next.some((item) => item.location_id === removed.location_id);
       if (!locationStillInUse) {
-        onRemoveLocationGroup?.(removed.location_id);
+        onRemoveLocationGroup?.(removed.location_id, 'empty-group');
       }
     }
   };
@@ -405,19 +425,25 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (Number.isNaN(numericValue) || numericValue <= 0) {
       return;
     }
+    // A fixed discount is money in the quote currency: parse it at that
+    // currency's exponent so zero-decimal currencies are not scaled by 100.
+    const fixedAmountMinor = discountType === 'fixed' ? parseRateTextToMinorUnits(discountValue, currencyCode) : 0;
+    if (fixedAmountMinor === null || (discountType === 'fixed' && fixedAmountMinor <= 0)) {
+      return;
+    }
 
     const discountItem = createDraftDiscountQuoteItem({
       description: discountType === 'percentage' ? `Discount (${numericValue}%)` : 'Discount',
       discount_type: discountType,
       discount_percentage: discountType === 'percentage' ? Math.round(numericValue) : null,
-      fixed_amount: discountType === 'fixed' ? Math.round(numericValue * 100) : 0,
+      fixed_amount: fixedAmountMinor,
       applies_to_item_id: discountTargetType === 'item' ? discountTargetValue || null : null,
       applies_to_service_id: discountTargetType === 'service' ? discountTargetValue || null : null,
     });
 
     onChange([...items, discountItem]);
 
-    setDiscountValue(discountType === 'percentage' ? '10' : '0.00');
+    setDiscountValue(discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode));
     setDiscountTargetType('quote');
     setDiscountTargetValue('');
   };
@@ -519,6 +545,14 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               }
             </div>
             {!isDiscount && (
+              <QuoteLineImage
+                item={item}
+                savedImage={item.quote_item_id ? lineImages[item.quote_item_id] : undefined}
+                disabled={disabled}
+                onChoose={(image_choice) => updateItem(item.local_id, { image_choice })}
+              />
+            )}
+            {!isDiscount && (
               <UnitOfMeasureInput
                 id={`quote-line-item-unit-${item.local_id}`}
                 value={{ code: item.unit_code || '', label: item.unit_of_measure || '' }}
@@ -531,7 +565,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             {!isDiscount && (
               <div className="space-y-1">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / Section' })}
+                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / section' })}
                 </div>
                 <PhaseSectionInput
                   id={`quote-line-phase-${item.local_id}`}
@@ -555,7 +589,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </span>
           ) : (
             <>
-              {formatBillingMethod(item.billing_method)}
+              {quoteBillingMethodLabel(item.billing_method, t) ?? '—'}
               {item.is_recurring && item.billing_frequency ? (
                 <div className="mt-2 text-xs text-muted-foreground">
                   {formatBillingFrequency(item.billing_frequency)}
@@ -590,6 +624,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                   onChange={(event) => updateItem(item.local_id, { is_selected: event.target.checked })}
                 />
               ) : null}
+              <Checkbox
+                id={`quote-line-taxable-${item.local_id}`}
+                checked={item.is_taxable !== false}
+                label={t('quoteLineItems.labels.taxable', { defaultValue: 'Taxable' })}
+                disabled={disabled}
+                onChange={(event) => updateItem(item.local_id, { is_taxable: event.target.checked })}
+              />
               <Checkbox
                 id={`quote-line-recurring-${item.local_id}`}
                 checked={item.is_recurring}
@@ -639,15 +680,17 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
                   : formatMoney(item.unit_price)}
-                editValue={(item.unit_price / 100).toFixed(2)}
+                editValue={minorUnitsToRateText(item.unit_price, currencyCode)}
                 type="number"
                 min="0"
-                step="0.01"
+                step={rateInputStep(currencyCode)}
                 disabled={disabled}
                 highlight={item.needs_price}
-                onCommit={(value) => {
-                  const nextValue = Math.round(Number.parseFloat(value || '0') * 100);
-                  updateItem(item.local_id, { unit_price: Number.isNaN(nextValue) || nextValue < 0 ? 0 : nextValue, needs_price: false });
+                onCommit={(value, edited) => {
+                  if (!edited) return;
+                  const unitPrice = parseRateTextToMinorUnits(value, currencyCode);
+                  if (unitPrice == null || unitPrice < 0) return;
+                  updateItem(item.local_id, { unit_price: unitPrice, needs_price: false });
                 }}
               />
               {item.needs_price && (
@@ -729,12 +772,22 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
-                <div className="text-sm font-semibold text-foreground">{section.label}</div>
+                <div className="text-sm font-semibold text-foreground">
+                  {section.label || t('quoteLineItems.labels.ungroupedItems', { defaultValue: 'Ungrouped items' })}
+                </div>
                 <div className="text-xs text-muted-foreground">
-                  {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
+                  {t('quoteLineItems.labels.itemCount', {
+                    count: section.items.length,
+                    defaultValue_one: '{{count}} item',
+                    defaultValue_other: '{{count}} items',
+                  })}
                 </div>
               </div>
-              <span className="text-sm text-muted-foreground">{isCollapsed ? 'Expand' : 'Collapse'}</span>
+              <span className="text-sm text-muted-foreground">{isCollapsed ? t('quoteLineItems.actions.expand', {
+                defaultValue: 'Expand',
+              }) : t('quoteLineItems.actions.collapse', {
+                defaultValue: 'Collapse',
+              })}</span>
             </button>
 
             {!isCollapsed ? (
@@ -747,7 +800,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit Price' })}</th>
+                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
@@ -773,59 +826,77 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         onAddCustom={(description) => handleAddCustomItemForLocation(description, locationId)}
         disabled={disabled}
         currencyCode={currencyCode}
+        showProductImages
         placeholder={t('quoteLineItems.placeholders.servicePicker', { defaultValue: 'Search or type custom item name...' })}
       />
     </div>
   );
 
-  const excludedLocationIds = useMemo(() => {
-    // Prevent the same location from being chosen twice across groups.
-    const seen = new Set<string>();
+  /**
+   * Every one of the client's locations already has a group, so "+ Add
+   * location" has nothing left to seed. Reported instead of letting the button
+   * swallow the click silently.
+   */
+  const allLocationsInUse = useMemo(() => {
+    if (locations.length === 0) return false;
+    const used = new Set<string>();
     for (const item of items) {
-      if (item.location_id) seen.add(item.location_id);
+      if (item.location_id) used.add(item.location_id);
     }
-    return Array.from(seen);
-  }, [items]);
+    for (const extraId of extraGroupLocationIds) {
+      if (extraId) used.add(extraId);
+    }
+    return locations.every((loc) => used.has(loc.location_id));
+  }, [items, locations, extraGroupLocationIds]);
 
   const renderLocationGroupHeader = (group: LocationGroupEntry<DraftQuoteItem>, index: number) => {
     const pickerId = `quote-location-picker-${group.location_id ?? 'unassigned'}`;
-    // Exclude locations that are already chosen by *other* groups.
-    const exclude = excludedLocationIds.filter((id) => id !== (group.location_id ?? undefined));
+    const isQuoteWideBand = isQuoteWideGroup(group);
+    // The quote-wide band carries no number, so the numbered bands stay 1..n.
+    const bandNumber = locationGroups
+      .slice(0, index)
+      .filter((candidate) => !isQuoteWideGroup(candidate)).length + 1;
 
     return (
       <div className="flex flex-col gap-3 rounded-t-md bg-muted/40 px-4 py-3 md:flex-row md:items-start md:justify-between">
         <div className="flex-1 space-y-2">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t('quoteLineItems.locations.groupHeading', {
-              defaultValue: 'Location {{index}}',
-              index: index + 1,
-            })}
+            {isQuoteWideBand
+              ? t('quoteLineItems.locations.quoteWide', { defaultValue: 'Quote-wide' })
+              : t('quoteLineItems.locations.groupHeading', {
+                  defaultValue: 'Location {{index}}',
+                  index: bandNumber,
+                })}
           </div>
-          <div className="max-w-md">
-            <LocationPicker
-              id={pickerId}
-              locations={locations}
-              value={group.location_id}
-              onChange={(nextLocationId) => {
-                // Reassign every item in this group to the new location.
-                const currentLocationId = group.location_id;
-                onChange(items.map((item) =>
-                  (item.location_id ?? null) === currentLocationId
-                    ? { ...item, location_id: nextLocationId }
-                    : item
-                ));
-              }}
-              placeholder={t('quoteLineItems.locations.pickerPlaceholder', { defaultValue: 'Select a location' })}
-              disabled={disabled}
-              excludeLocationIds={exclude}
-              allowClear={false}
-            />
-          </div>
+          {isQuoteWideBand ? null : (
+            <div className="max-w-md">
+              <LocationPicker
+                id={pickerId}
+                locations={locations}
+                value={group.location_id}
+                onChange={(nextLocationId) => {
+                  if (!nextLocationId || nextLocationId === group.location_id) return;
+                  if (onChangeLocationGroup) {
+                    onChangeLocationGroup(group.location_id, nextLocationId);
+                    return;
+                  }
+                  // Standalone fallback: move this band's items, swapping with
+                  // the target band rather than merging the two.
+                  onChange(relocateLocationGroup(items, group.location_id, nextLocationId));
+                }}
+                placeholder={t('quoteLineItems.locations.pickerPlaceholder', { defaultValue: 'Select a location' })}
+                disabled={disabled}
+                allowClear={false}
+              />
+            </div>
+          )}
           {group.location ? (
             <LocationAddress location={group.location} showName={false} />
           ) : (
             <p className="text-xs text-muted-foreground">
-              {t('quoteLineItems.locations.unassigned', { defaultValue: 'Items without a location are listed here until one is chosen.' })}
+              {isQuoteWideBand
+                ? t('quoteLineItems.locations.quoteWideHint', { defaultValue: 'Discounts apply across the quote, so they are not tied to a location.' })
+                : t('quoteLineItems.locations.unassigned', { defaultValue: 'Items without a location are listed here until one is chosen.' })}
             </p>
           )}
         </div>
@@ -836,7 +907,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => onRemoveLocationGroup(group.location_id)}
+              onClick={() => onRemoveLocationGroup(group.location_id, 'user')}
               disabled={disabled}
             >
               {t('quoteLineItems.locations.removeGroup', { defaultValue: 'Remove location' })}
@@ -862,7 +933,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   return (
     <section className="space-y-4 rounded-lg border border-border bg-background/40 p-4">
       <div className="space-y-3">
-        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line Items' })}</h3>
+        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
         {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -874,8 +945,8 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             disabled={disabled}
           >
             {isDiscountOpen
-              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide Discount' })
-              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
+              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })
+              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
           </Button>
           {onAddLocationGroup ? (
             <Button
@@ -884,7 +955,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               variant="outline"
               size="sm"
               onClick={() => onAddLocationGroup()}
-              disabled={disabled || locations.length < 2}
+              disabled={disabled || locations.length < 2 || allLocationsInUse}
             >
               {t('quoteLineItems.locations.addLocationButton', { defaultValue: '+ Add location' })}
             </Button>
@@ -894,6 +965,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           <p className="text-xs text-muted-foreground">
             {t('quoteLineItems.locations.needMoreLocations', {
               defaultValue: 'This client only has one active location. Add a second location in Client settings to enable multi-site quoting.',
+            })}
+          </p>
+        ) : null}
+        {onAddLocationGroup && locations.length >= 2 && allLocationsInUse ? (
+          <p id="quote-line-all-locations-in-use" className="text-xs text-muted-foreground">
+            {t('quoteLineItems.locations.allLocationsInUse', {
+              defaultValue: 'Every active location for this client already has a group on this quote.',
             })}
           </p>
         ) : null}
@@ -920,11 +998,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           <Input
             type="number"
             min="0"
-            step={discountType === 'percentage' ? '1' : '0.01'}
+            step={discountType === 'percentage' ? '1' : rateInputStep(currencyCode)}
             value={discountValue}
             onChange={(event) => setDiscountValue(event.target.value)}
             disabled={disabled}
-            placeholder={discountType === 'percentage' ? '10' : '0.00'}
+            placeholder={discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode)}
           />
           <CustomSelect
             id="quote-discount-target-type"
@@ -979,7 +1057,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
           <Button id="quote-line-add-discount" type="button" onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }} disabled={disabled}>
-            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
+            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
           </Button>
         </div>
       )}
@@ -996,7 +1074,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             <div key={group.key} className="overflow-hidden rounded-md border border-border">
               {renderLocationGroupHeader(group, index)}
               <div className="border-t border-border p-4 space-y-3">
-                {renderServicePicker(group.location_id ?? null, `loc-${group.key}`)}
+                {/* A catalog row added here would be sited anyway, so the
+                    quote-wide band offers no picker. */}
+                {isQuoteWideGroup(group) ? null : renderServicePicker(group.location_id ?? null, `loc-${group.key}`)}
                 {group.items.length === 0 ? (
                   <div className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
                     {t('quoteLineItems.locations.emptyGroup', { defaultValue: 'No items yet for this location.' })}
@@ -1005,7 +1085,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                   renderPhaseSections(buildPhaseSections(group.items), `loc-${group.key}`)
                 )}
               </div>
-              {group.items.length > 0 ? renderLocationGroupSubtotal(group) : null}
+              {group.items.length > 0 && !isQuoteWideGroup(group) ? renderLocationGroupSubtotal(group) : null}
             </div>
           ))}
         </div>
@@ -1023,7 +1103,7 @@ function buildPhaseSections(items: DraftQuoteItem[]): QuotePhaseSection[] {
     if (!grouped.has(key)) {
       grouped.set(key, {
         key,
-        label: getPhaseLabel(item.phase),
+        label: item.phase?.trim() || '',
         items: [],
       });
     }

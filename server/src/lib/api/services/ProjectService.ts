@@ -1,12 +1,22 @@
+import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 /**
  * Project API Service
  * Handles all project-related database operations for the REST API
  */
 
-import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { billableTicketProjectsQuery } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import { Knex } from 'knex';
-import { releaseStagingForTask, releaseStagingForTasks } from '@alga-psa/inventory/lib';
-import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
+import {
+  addMaterial,
+  deleteMaterial,
+  InsufficientStockError,
+  listMaterials,
+  MaterialValidationError,
+  releaseStagingForTask,
+} from '@alga-psa/inventory/lib';
+import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, registerAfterCommit, withViaPrincipal } from '@alga-psa/db';
 import { 
   IProject, 
   IProjectPhase, 
@@ -16,7 +26,7 @@ import {
   IProjectTicketLink,
   ProjectStatus
 } from 'server/src/interfaces/project.interfaces';
-import type { ProjectServiceSource } from '@alga-psa/types';
+import type { IUser, IProjectMaterial, ProjectServiceSource } from '@alga-psa/types';
 import {
   effectiveServiceIdSql,
   effectiveServiceNameSql,
@@ -27,6 +37,7 @@ import {
   UpdateProjectData,
   ProjectFilterData,
   CreateProjectPhaseData,
+  CreateProjectMaterialData,
   UpdateProjectPhaseData,
   CreateProjectTaskData,
   UpdateProjectTaskData,
@@ -36,25 +47,28 @@ import {
   ProjectSearchData,
   ProjectExportQuery
 } from '../schemas/project';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { createPredicateGuard } from '../controllers/authorizationKernel';
 import { ProjectModel, ProjectTaskModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
-import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { OrderingService } from 'server/src/lib/services/orderingService';
 import { SharedNumberingService } from '@shared/services/numberingService';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+import {
+  createProjectTask,
+  deleteProjectTasks,
+  ProjectTaskWriteError,
+  updateProjectTask,
+  type NewProjectTask,
+  type ProjectTaskPatch,
+} from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import {
   buildProjectCreatedPayload,
   buildProjectStatusChangedPayload,
   buildProjectUpdatedPayload,
   buildProjectAssignedPayload,
-} from '@alga-psa/workflow-streams';
-import {
-  buildProjectTaskAssignedPayload,
-  buildProjectTaskCompletedPayload,
-  buildProjectTaskCreatedPayload,
-  buildProjectTaskStatusChangedPayload,
 } from '@alga-psa/workflow-streams';
 
 type InternalUpdateProjectTaskData = UpdateProjectTaskData & {
@@ -77,44 +91,19 @@ export interface TicketProjectLink {
   is_closed: boolean;
   task_updated_at: Date | null;
   bill_under_project: boolean;
+  /**
+   * Whether this link actually carries the ticket's uninvoiced time, which the
+   * flag alone does not decide: the billing resolver also drops a link into
+   * another client's project and refuses a ticket flagged into more than one
+   * project. Same derivation as the ticket page's badge.
+   */
+  bills_as_project_time: boolean;
   created_at: Date;
   /** For record-level project authorization; not returned to API callers. */
   project_assigned_to: string | null;
   project_client_id: string | null;
   project_status: string | null;
   project_is_closed: boolean;
-}
-
-type DeferredTaskEventType =
-  | 'PROJECT_TASK_CREATED'
-  | 'PROJECT_TASK_ASSIGNED'
-  | 'PROJECT_TASK_STATUS_CHANGED'
-  | 'PROJECT_TASK_COMPLETED';
-
-type DeferredWorkflowEvent = {
-  [T in DeferredTaskEventType]: { eventType: T; payload: BuiltWorkflowPayload<T> };
-}[DeferredTaskEventType];
-
-// LEVERAGE: friction correlated-event-payload — BuiltWorkflowPayload<T> is contravariant, so a union of
-// {eventType, payload} pairs cannot be passed to the generic publishWorkflowEvent without narrowing per case.
-async function publishDeferredWorkflowEvent(
-  event: DeferredWorkflowEvent,
-  ctx: Parameters<typeof publishWorkflowEvent>[0]['ctx'],
-): Promise<void> {
-  switch (event.eventType) {
-    case 'PROJECT_TASK_CREATED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-    case 'PROJECT_TASK_ASSIGNED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-    case 'PROJECT_TASK_STATUS_CHANGED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-    case 'PROJECT_TASK_COMPLETED':
-      await publishWorkflowEvent({ eventType: event.eventType, payload: event.payload, ctx });
-      return;
-  }
 }
 
 /** Hierarchy and `service_catalog` aliases used by `getTaskById`'s service fallback. */
@@ -129,56 +118,56 @@ function scopedTable<Row extends object = Record<string, any>>(
   return tenantDb(conn, tenant).table<Row>(tableExpression) as Knex.QueryBuilder<any, any>;
 }
 
-async function resolveUserName(
-  trx: Knex.Transaction,
-  tenant: string,
-  userId: string | undefined
-): Promise<string | undefined> {
-  if (!userId) return undefined;
-  const user = await scopedTable<{ first_name: string; last_name: string }>(trx, tenant, 'users')
-    .where({ user_id: userId, is_inactive: false })
-    .select('first_name', 'last_name')
-    .first<{ first_name: string; last_name: string }>();
-  if (user?.first_name && user?.last_name) {
-    return `${user.first_name} ${user.last_name}`;
-  }
-  return undefined;
+/** rate is a bigint column (the driver returns a string); the REST contract documents integer minor units. */
+function normalizeProjectMaterial<T extends { rate?: unknown }>(material: T): T {
+  return { ...material, rate: Number(material.rate) };
 }
 
-async function resolveProjectStatusInfo(
-  trx: Knex.Transaction,
-  tenant: string,
-  projectStatusMappingId: string
-): Promise<{ status: string; isClosed: boolean }> {
-  const db = tenantDb(trx, tenant);
-  const query = db.table('project_status_mappings as psm');
-  db.tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
-  db.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-
-  const row = await query
-    .where({ 'psm.project_status_mapping_id': projectStatusMappingId })
-    .select(
-      trx.raw(
-        'COALESCE(psm.custom_name, s.name, ss.name, psm.project_status_mapping_id::text) as status_name'
-      ),
-      trx.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed')
-    )
-    .first<{ status_name: string; is_closed: boolean }>();
-
-  if (!row) {
-    return { status: projectStatusMappingId, isClosed: false };
+/** The shared write core's refusals as REST errors. */
+async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof ProjectTaskWriteError) {
+      if (error.code === 'has_time_entries') throw new ConflictError(error.message);
+      if (error.code === 'status_not_in_phase') throw new ValidationError(error.message);
+      throw new NotFoundError(error.code === 'phase_not_found' ? 'Project phase not found' : 'Project task not found');
+    }
+    throw error;
   }
-
-  return { status: row.status_name, isClosed: Boolean(row.is_closed) };
 }
 
 export class ProjectService extends BaseService<IProject> {
+  private async associateTaskDescriptionImages(
+    trx: Knex.Transaction, context: ServiceContext, task: IProjectTask, previous?: IProjectTask,
+  ): Promise<void> {
+    const loaded = await tenantDb(trx, context.tenant).table('users')
+      .where({ user_id: context.userId }).first<IUser>();
+    // Subject resolution reads apiKeyId from the actor for document rules and
+    // destination association rules. Verified transport identity takes priority.
+    const actor = loaded ? { ...loaded, user_id: context.userId, tenant: context.tenant, apiKeyId: context.apiKeyId } : undefined;
+    try {
+      await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, task.task_id, task, 'task', previous, {
+        hasPermission: (resource, action) => hasApiContextPermission({ ...context, user: actor }, resource, action, trx),
+        identify: async () => context.apiKeyId
+          ? { kind: 'api_key', tenant: context.tenant, userId: context.userId, apiKeyId: context.apiKeyId }
+          : resolveMeetingDocumentBrowserActor(actor!, context.tenant),
+      });
+    } catch (error) {
+      if (error instanceof TaskDescriptionImageError) {
+        if (error.kind === 'forbidden') throw new ForbiddenError(error.message);
+        throw new ValidationError(error.message);
+      }
+      throw error;
+    }
+  }
+
   constructor() {
     super({
       tableName: 'projects',
       primaryKey: 'project_id',
       tenantColumn: 'tenant',
-      searchableFields: ['project_name', 'description'],
+      searchableFields: ['project_name', 'project_number', 'description'],
       defaultSort: 'created_at',
       defaultOrder: 'desc',
       auditFields: {
@@ -209,52 +198,56 @@ export class ProjectService extends BaseService<IProject> {
       const knex = await this.getDbForContext(context);
       const query = scopedTable<IProject>(knex, context.tenant, this.tableName);
 
-      // Common + project-specific range filters (created_*, updated_*,
-      // start_date_*, end_date_*). Unsupported range keys fail loudly.
+      // Every predicate below goes through the policy guard: a filter or search over a column the caller's
+      // redactions hide matches nothing, so it cannot confirm a hidden value.
+      // LEVERAGE: pattern filter-key-to-response-field — each `if (filters.x) guard.filter(query, col, ...)` repeats the
+      // key->column->field mapping that TicketService keeps as a table; a shared filter-spec layer would remove it.
+      const guard = await createPredicateGuard(knex, context, 'project');
+      const col = (name: string) => `${this.tableName}.${name}`;
       if (filters) {
-        this.applyRangeFilters(query, filters);
-      }
-  
-      // Apply filters
-      if (filters) {
+        // All declared ranges use the same policy guard as scalar predicates, including the cloned count query.
+        this.applyRangeFilters(query, filters, undefined, (q, column, operator, value) => {
+          guard.filter(q, column, (builder, readableColumn) => {
+            if (operator === '>=') builder.where(readableColumn, '>=', value as any);
+            else builder.where(readableColumn, '<=', value as any);
+          });
+        });
         if (filters.project_name) {
-          query.where(`${this.tableName}.project_name`, 'ilike', `%${filters.project_name}%`);
+          guard.filter(query, col('project_name'), (q, c) => { q.where(c, 'ilike', `%${filters.project_name}%`); });
+        }
+        // Case-insensitive substring, the same semantics as the tickets API's ticket_number filter.
+        if (filters.project_number) {
+          guard.filter(query, col('project_number'), (q, c) => { q.where(c, 'ilike', `%${filters.project_number}%`); });
         }
         if (filters.client_id) {
-          query.where(`${this.tableName}.client_id`, filters.client_id);
+          guard.filter(query, col('client_id'), (q, c) => { q.where(c, filters.client_id); });
         }
         if (filters.status) {
-          query.where(`${this.tableName}.status`, filters.status);
+          guard.filter(query, col('status'), (q, c) => { q.where(c, filters.status); });
         }
         if (filters.is_inactive !== undefined) {
-          query.where(`${this.tableName}.is_inactive`, filters.is_inactive);
+          guard.filter(query, col('is_inactive'), (q, c) => { q.where(c, filters.is_inactive); });
         }
         if (filters.assigned_to) {
-        query.where(`${this.tableName}.assigned_to`, filters.assigned_to);
-      }
-      if (filters.contact_name_id) {
-        query.where(`${this.tableName}.contact_name_id`, filters.contact_name_id);
-      }
-      if (filters.is_closed !== undefined) {
-        query.where(`${this.tableName}.is_closed`, filters.is_closed);
-      }
-      if (filters.has_assignment !== undefined) {
-        if (filters.has_assignment) {
-          query.whereNotNull(`${this.tableName}.assigned_to`);
-        } else {
-          query.whereNull(`${this.tableName}.assigned_to`);
+          guard.filter(query, col('assigned_to'), (q, c) => { q.where(c, filters.assigned_to); });
+        }
+        if (filters.contact_name_id) {
+          guard.filter(query, col('contact_name_id'), (q, c) => { q.where(c, filters.contact_name_id); });
+        }
+        if (filters.is_closed !== undefined) {
+          guard.filter(query, col('is_closed'), (q, c) => { q.where(c, filters.is_closed); });
+        }
+        if (filters.has_assignment !== undefined) {
+          guard.filter(query, col('assigned_to'), (q, c) => {
+            if (filters.has_assignment) q.whereNotNull(c); else q.whereNull(c);
+          });
         }
       }
+
+      if (filters?.search) {
+        guard.search(query, [col('project_name'), col('project_number'), col('description')], String(filters.search));
       }
-  
-      // Apply search from filters
-    if (filters?.search) {
-      query.where(subQuery => {
-        subQuery.where(`${this.tableName}.project_name`, 'ilike', `%${filters.search}%`)
-          .orWhere(`${this.tableName}.description`, 'ilike', `%${filters.search}%`);
-      });
-    }
-  
+
       // Get total count for pagination
       const countQuery = query.clone().clearSelect().clearOrder().count('* as count');
   
@@ -377,7 +370,9 @@ export class ProjectService extends BaseService<IProject> {
         updated_at: new Date()
       };
 
-      const [project] = await db.table(this.tableName).insert(projectData).returning('*');
+      const [project] = await db.table(this.tableName)
+        .insert(await projectInsertWithCompletion(trx, context.tenant, projectData))
+        .returning('*');
       // Runs in this transaction so a project is never persisted without the
       // task-status mappings its board depends on.
       await this.setupDefaultStatusMappings(project.project_id, context, trx);
@@ -458,7 +453,7 @@ export class ProjectService extends BaseService<IProject> {
   
         const [project] = await db.table(this.tableName)
           .where({ [this.primaryKey]: id })
-          .update(updateData)
+          .update(await projectUpdateWithCompletion(trx, context.tenant, id, updateData))
           .returning('*');
   
         if (!project) {
@@ -539,14 +534,11 @@ export class ProjectService extends BaseService<IProject> {
 
       const result = await deleteEntityWithValidation('project', id, trx, context.tenant, async (deleteTrx, tenant) => {
         const db = tenantDb(deleteTrx, tenant);
-        const phaseIds = db.table('project_phases').where({ project_id: id }).select('phase_id');
-        const taskIds = db.table('project_tasks').whereIn('phase_id', phaseIds).select('task_id');
-        await db.table('tag_mappings').where({ tagged_type: 'project_task' }).whereIn('tagged_id', taskIds).delete();
         await db.table('tag_mappings').where({ tagged_type: 'project', tagged_id: id }).delete();
         await db.table('project_ticket_links').where({ project_id: id }).delete();
         await db.table('email_reply_tokens').where({ project_id: id }).delete();
         await db.table('user_preferences').where({ setting_name: projectKanbanHiddenStatusesKey(id) }).delete();
-        await ProjectModel.delete(deleteTrx, tenant, id);
+        await ProjectModel.delete(deleteTrx, tenant, id, { userId: context.userId });
       });
       if (!result.deleted) {
         throw new ConflictError(result.message ?? 'Project has blocking dependencies', { dependencies: result.dependencies });
@@ -659,21 +651,127 @@ export class ProjectService extends BaseService<IProject> {
   async deletePhase(phaseId: string, context: ServiceContext): Promise<void> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
-        // C6: tasks in the phase may carry staging claims/boxes; release them before the delete.
-        const taskIds = await scopedTable(trx, context.tenant, 'project_tasks')
+      await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const phase = await scopedTable(trx, context.tenant, 'project_phases')
           .where({ phase_id: phaseId })
-          .pluck('task_id');
-        await releaseStagingForTasks(trx, context.tenant, taskIds, context.userId ?? null);
-        return scopedTable(trx, context.tenant, 'project_phases')
-          .where({ phase_id: phaseId })
-          .del();
-      });
-  
-      if (result === 0) {
-        throw new NotFoundError('Project phase not found');
-      }
+          .first('phase_id');
+        if (!phase) {
+          throw new NotFoundError('Project phase not found');
+        }
+        await ProjectModel.deletePhase(trx, context.tenant, phaseId, { userId: context.userId });
+      }));
     }
+
+
+  // Project materials: thin callers of the shared inventory cores (packages/inventory/src/lib/materials.ts),
+  // the same ones the project server actions call. Stock, serialized-unit and validation rules live there.
+
+  /** Lists a project's materials with product name and SKU. Catalog unit cost is not part of the REST shape. */
+  async getProjectMaterials(projectId: string, context: ServiceContext): Promise<IProjectMaterial[]> {
+    const knex = await this.getDbForContext(context);
+    const rows = await listMaterials(knex, context.tenant, 'project', projectId);
+    // LEVERAGE: pattern rest-material-cost-strip — same strip as TicketService.getTicketMaterials.
+    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) =>
+      normalizeProjectMaterial(material)) as IProjectMaterial[];
+  }
+
+  /**
+   * Adds a material through the shared addMaterial core. client_id comes from the project inside the core
+   * (never from the body), and allow_reserved_override is never passed: reserved or held stock is refused.
+   */
+  async addProjectMaterial(
+    projectId: string,
+    data: CreateProjectMaterialData,
+    context: ServiceContext,
+  ): Promise<IProjectMaterial & { warnings?: string[] }> {
+    const knex = await this.getDbForContext(context);
+
+    let created: { project_material_id?: string };
+    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    const assetWarnings: string[] = [];
+    try {
+      created = (await addMaterial(
+        knex,
+        context.tenant,
+        {
+          parent_type: 'project',
+          parent_id: projectId,
+          service_id: data.service_id,
+          quantity: data.quantity,
+          rate: data.rate,
+          currency_code: data.currency_code,
+          description: data.description ?? null,
+          unit_id: data.unit_id ?? null,
+          billing_destination: data.billing_destination,
+          billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
+        },
+        context.userId ?? null,
+        { assetWarnings },
+      )) as { project_material_id?: string };
+    } catch (error) {
+      const name = (error as Error)?.name;
+      if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {
+        const e = error as MaterialValidationError;
+        if (e.path === 'project_id') {
+          throw new NotFoundError('Project not found');
+        }
+        throw new ValidationError('Validation failed', [{ path: [e.path], message: e.message }]);
+      }
+      // Stock that is short, reserved for or held by a sales order is a clean refusal on quantity.
+      if (error instanceof InsufficientStockError || name === 'InsufficientStockError') {
+        throw new ValidationError('Validation failed', [{ path: ['quantity'], message: (error as Error).message }]);
+      }
+      throw error;
+    }
+
+    const material = await this.getProjectMaterialById(created.project_material_id as string, context);
+    if (!material) {
+      throw new Error('Created material could not be loaded');
+    }
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
+  }
+
+  /**
+   * Deletes a material and restores its stock through the shared deleteMaterial core. The core takes only the
+   * material id, so ownership is confirmed here first: a material of another project (or tenant) is a 404 and
+   * is never touched.
+   */
+  async deleteProjectMaterial(projectId: string, materialId: string, context: ServiceContext): Promise<void> {
+    const knex = await this.getDbForContext(context);
+
+    const owned = await scopedTable(knex, context.tenant, 'project_materials')
+      .where({ project_material_id: materialId, project_id: projectId })
+      .first('project_material_id');
+    if (!owned) {
+      throw new NotFoundError('Project material not found');
+    }
+
+    let deleted: boolean;
+    try {
+      deleted = await deleteMaterial(knex, context.tenant, 'project', materialId, context.userId ?? null);
+    } catch (error) {
+      // LEVERAGE: friction material-billed-delete-untyped — deleteMaterial throws a bare Error for billed materials, so callers match its message text.
+      if ((error as Error)?.message === 'Cannot delete a billed material.') {
+        throw new ConflictError((error as Error).message);
+      }
+      throw error;
+    }
+    if (!deleted) {
+      throw new NotFoundError('Project material not found');
+    }
+  }
+
+  private async getProjectMaterialById(materialId: string, context: ServiceContext): Promise<IProjectMaterial | null> {
+    const knex = await this.getDbForContext(context);
+    const db = tenantDb(knex, context.tenant);
+    const query = db.table('project_materials as pm') as Knex.QueryBuilder<any, any>;
+    db.tenantJoin(query, 'service_catalog as sc', 'pm.service_id', 'sc.service_id', { type: 'left' });
+    const material = await query
+      .where({ 'pm.project_material_id': materialId })
+      .select('pm.*', 'sc.service_name as service_name', 'sc.sku as sku')
+      .first();
+    return material ? (normalizeProjectMaterial(material) as IProjectMaterial) : null;
+  }
 
 
   // Project tasks
@@ -714,7 +812,7 @@ export class ProjectService extends BaseService<IProject> {
   async createTask(phaseId: string, data: CreateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
+      return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
         const db = tenantDb(trx, context.tenant);
         const phase = await db.table('project_phases')
           .where({ phase_id: phaseId })
@@ -746,236 +844,58 @@ export class ProjectService extends BaseService<IProject> {
           throw new ValidationError('Task status is not in the selected phase\'s status scope');
         }
   
-        const tasks = await db.table('project_tasks')
-          .where({ phase_id: phaseId });
-  
-        // Generate WBS code
-        const taskNumbers = tasks
-          .map(task => {
-            const parts = task.wbs_code.split('.');
-            return parseInt(parts[parts.length - 1]);
-          })
-          .filter(num => !isNaN(num));
-  
-        const maxTaskNumber = taskNumbers.length > 0 ? Math.max(...taskNumbers) : 0;
-        const newWbsCode = `${phase.wbs_code}.${maxTaskNumber + 1}`;
-  
-        // Generate order key
-        let orderKey: string;
-        if (tasks.length === 0) {
-          orderKey = OrderingService.generateKeyForPosition(null, null);
-        } else {
-          const sortedTasks = [...tasks].sort((a, b) => {
-            if (a.order_key && b.order_key) {
-              return a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0;
-            }
-            return 0;
-          });
-          const lastTask = sortedTasks[sortedTasks.length - 1];
-          orderKey = OrderingService.generateKeyForPosition(lastTask.order_key || null, null);
-        }
-  
-        const taskData = {
-          ...data,
-          actual_hours: 0,
-          phase_id: phaseId,
-          wbs_code: newWbsCode,
-          order_key: orderKey,
-          tenant: context.tenant,
-          created_at: new Date(),
-          updated_at: new Date()
-        };
-  
-        // Human-work guard: a task's assignee must be an active internal user.
-        await assertHumanWorkAssignee(trx, context.tenant, [(taskData as { assigned_to?: string | null }).assigned_to]);
-
-        const [task] = await db.table('project_tasks')
-          .insert(taskData)
-          .returning('*');
-
-        const occurredAt = task.created_at instanceof Date ? task.created_at : new Date();
-        const ctx = {
-          tenantId: context.tenant,
-          occurredAt,
-          actor: { actorType: 'USER' as const, actorUserId: context.userId },
-        };
-
-        const statusInfo = await resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id);
-
-        const workflowEvents: DeferredWorkflowEvent[] = [
-          {
-            eventType: 'PROJECT_TASK_CREATED',
-            payload: buildProjectTaskCreatedPayload({
-              projectId: phase.project_id,
-              taskId: task.task_id,
-              title: task.task_name,
-              dueDate: task.due_date,
-              status: statusInfo.status,
-              createdByUserId: context.userId,
-              createdAt: occurredAt,
-            }),
-          },
-        ];
-
-        if (task.assigned_to) {
-          const assignedByName = await resolveUserName(trx, context.tenant, context.userId);
-          workflowEvents.push({
-            eventType: 'PROJECT_TASK_ASSIGNED',
-            payload: buildProjectTaskAssignedPayload({
-              projectId: phase.project_id,
-              taskId: task.task_id,
-              assignedToId: task.assigned_to,
-              assignedToType: 'user',
-              assignedByUserId: context.userId,
-              assignedByName,
-              assignedAt: occurredAt,
-            }),
-          });
-        }
-
-        const mutation = { task, ctx, workflowEvents };
-        registerAfterCommit(trx, async () => {
-          for (const event of mutation.workflowEvents) {
-            await publishDeferredWorkflowEvent(event, mutation.ctx);
-          }
-        }, `PROJECT_TASK_EVENTS tenant=${context.tenant} task=${task.task_id}`);
-        return mutation;
-      });
-
-      return result.task as IProjectTask;
+        // The WBS code is always generated.
+        const { wbs_code: _wbsCode, ...taskData } = data;
+        const task = await createProjectTask(trx, context.tenant, { userId: context.userId }, {
+          phaseId,
+          data: withViaPrincipal(context, taskData, 'created_via_principal_id') as unknown as NewProjectTask,
+        }) as IProjectTask;
+        await this.associateTaskDescriptionImages(trx, context, task);
+        return task;
+      }));
     }
 
 
   async updateTask(taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
-        const db = tenantDb(trx, context.tenant);
-        const beforeTask = await db.table('project_tasks')
-          .where({ task_id: taskId })
-          .first();
-
-        if (!beforeTask) {
-          throw new NotFoundError('Project task not found');
+      return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const { actual_hours: _derivedActualHours, ...patch } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
+        // REST supplies Markdown and clears the internal editor field. Preserve
+        // the richer representation when the projection itself did not change.
+        if (patch.description !== undefined) {
+          const stored = await scopedTable(trx, context.tenant, 'project_tasks')
+            .where({ task_id: taskId })
+            .forUpdate()
+            .first('description');
+          if (stored && stored.description === patch.description) delete patch.description_rich_text;
         }
 
-        const { actual_hours: _derivedActualHours, ...writableData } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
-        const updateData = {
-          ...writableData,
-          updated_at: new Date()
-        };
-  
-        // Human-work guard: only when this write changes assigned_to (legacy references untouched).
-        const requestedAssignee = (updateData as { assigned_to?: string | null }).assigned_to;
-        if (requestedAssignee && requestedAssignee !== beforeTask.assigned_to) {
-          await assertHumanWorkAssignee(trx, context.tenant, [requestedAssignee]);
+        const { before, task } = await updateProjectTask(trx, context.tenant, { userId: context.userId }, {
+          taskId,
+          patch: patch as ProjectTaskPatch,
+        }) as { before: IProjectTask; task: IProjectTask };
+        if (patch.description !== undefined || patch.description_rich_text !== undefined) {
+          await this.associateTaskDescriptionImages(trx, context, task, before);
         }
-
-        const [task] = await db.table('project_tasks')
-          .where({ task_id: taskId })
-          .update(updateData)
-          .returning('*');
-  
-        if (!task) {
-          throw new NotFoundError('Project task not found');
-        }
-
-        const phase = await db.table('project_phases')
-          .where({ phase_id: task.phase_id })
-          .select('project_id')
-          .first<{ project_id: string }>();
-
-        const workflowEvents: DeferredWorkflowEvent[] = [];
-        let ctx: {
-          tenantId: string;
-          occurredAt: Date;
-          actor: { actorType: 'USER'; actorUserId: string };
-        } | null = null;
-
-        if (phase) {
-          const occurredAt = task.updated_at instanceof Date ? task.updated_at : new Date();
-          ctx = {
-            tenantId: context.tenant,
-            occurredAt,
-            actor: { actorType: 'USER' as const, actorUserId: context.userId },
-          };
-
-          if (beforeTask.assigned_to !== task.assigned_to && task.assigned_to) {
-            const assignedByName = await resolveUserName(trx, context.tenant, context.userId);
-            workflowEvents.push({
-              eventType: 'PROJECT_TASK_ASSIGNED',
-              payload: buildProjectTaskAssignedPayload({
-                projectId: phase.project_id,
-                taskId: task.task_id,
-                assignedToId: task.assigned_to,
-                assignedToType: 'user',
-                assignedByUserId: context.userId,
-                assignedByName,
-                assignedAt: occurredAt,
-              }),
-            });
-          }
-
-          if (beforeTask.project_status_mapping_id !== task.project_status_mapping_id) {
-            const [beforeStatus, afterStatus] = await Promise.all([
-              resolveProjectStatusInfo(trx, context.tenant, beforeTask.project_status_mapping_id),
-              resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id),
-            ]);
-
-            workflowEvents.push({
-              eventType: 'PROJECT_TASK_STATUS_CHANGED',
-              payload: buildProjectTaskStatusChangedPayload({
-                projectId: phase.project_id,
-                taskId: task.task_id,
-                previousStatus: beforeStatus.status,
-                newStatus: afterStatus.status,
-                changedAt: occurredAt,
-              }),
-            });
-
-            if (!beforeStatus.isClosed && afterStatus.isClosed) {
-              workflowEvents.push({
-                eventType: 'PROJECT_TASK_COMPLETED',
-                payload: buildProjectTaskCompletedPayload({
-                  projectId: phase.project_id,
-                  taskId: task.task_id,
-                  completedByUserId: context.userId,
-                  completedAt: occurredAt,
-                }),
-              });
-            }
-          }
-        }
-  
-        const mutation = { task, ctx, workflowEvents };
-        registerAfterCommit(trx, async () => {
-          if (mutation.ctx) {
-            for (const event of mutation.workflowEvents) {
-              await publishDeferredWorkflowEvent(event, mutation.ctx);
-            }
-          }
-        }, `PROJECT_TASK_EVENTS tenant=${context.tenant} task=${task.task_id}`);
-        return mutation;
-      });
-
-      return result.task as IProjectTask;
+        return task;
+      }));
     }
 
 
+  /** Same rules as the web app: refused while time is logged, otherwise the task goes with everything attached to it. */
   async deleteTask(taskId: string, context: ServiceContext): Promise<void> {
       const knex = await this.getDbForContext(context);
       
-      const result = await withTransaction(knex, async (trx) => {
-        // C6: release staging claims/boxes on the task (task FKs are NO ACTION) before the delete.
-        await releaseStagingForTask(trx, context.tenant, taskId, context.userId ?? null);
-        return scopedTable(trx, context.tenant, 'project_tasks')
-          .where({ task_id: taskId })
-          .del();
-      });
-  
-      if (result === 0) {
-        throw new NotFoundError('Project task not found');
-      }
+      await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
+        const deleted = await deleteProjectTasks(trx, context.tenant, { userId: context.userId }, [taskId], {
+          // C6: release staging claims/boxes on the task (task FKs are NO ACTION) before the delete.
+          beforeDelete: () => releaseStagingForTask(trx, context.tenant, taskId, context.userId ?? null),
+        });
+        if (deleted === 0) {
+          throw new NotFoundError('Project task not found');
+        }
+      }));
     }
 
 
@@ -1075,7 +995,7 @@ export class ProjectService extends BaseService<IProject> {
     db.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
     db.tenantJoin(query, 'statuses as ps', 'projects.status', 'ps.status_id', { type: 'left' });
 
-    return query
+    const links: TicketProjectLink[] = await query
       .where('project_ticket_links.ticket_id', ticketId)
       .select(
         'project_ticket_links.link_id',
@@ -1098,6 +1018,25 @@ export class ProjectService extends BaseService<IProject> {
         knex.raw('COALESCE(ps.is_closed, false) as project_is_closed')
       )
       .orderBy('project_ticket_links.created_at');
+
+    if (links.length === 0) {
+      return links;
+    }
+
+    // `bill_under_project` is the caller's intent, not the outcome: the resolver
+    // also requires the project to belong to the ticket's own client, and
+    // attributes nothing at all when billable links point at more than one
+    // project. Derive the effective answer from the same shared query the ticket
+    // page's badge uses, so the API can never promise billing the invoice run
+    // will not do.
+    const billable = await knex.raw(billableTicketProjectsQuery(), [context.tenant, ticketId]);
+    const billableProjectIds: string[] = (billable.rows ?? []).map((row: { project_id: string }) => row.project_id);
+    const billingProjectId = billableProjectIds.length === 1 ? billableProjectIds[0] : null;
+
+    return links.map((link) => ({
+      ...link,
+      bills_as_project_time: link.bill_under_project && link.project_id === billingProjectId,
+    }));
   }
 
   async getProjectTicketLinks(projectId: string, context: ServiceContext): Promise<IProjectTicketLink[]> {
@@ -1193,40 +1132,30 @@ export class ProjectService extends BaseService<IProject> {
       const db = tenantDb(knex, context.tenant);
       const query = db.table(tableName);
   
-      // Build search query
-      if (searchData.fields && searchData.fields.length > 0) {
-        query.where(function() {
-          searchData.fields!.forEach(field => {
-            if (field === 'client_name') {
-              this.orWhere('clients.client_name', 'ilike', `%${searchData.query}%`);
-            } else {
-              this.orWhere(`${tableName}.${field}`, 'ilike', `%${searchData.query}%`);
-            }
-          });
-        });
-      } else {
-        // Default search across all text fields
-        query.where(function() {
-          this.orWhere(`${tableName}.project_name`, 'ilike', `%${searchData.query}%`)
-            .orWhere(`${tableName}.description`, 'ilike', `%${searchData.query}%`)
-            .orWhere(`${tableName}.wbs_code`, 'ilike', `%${searchData.query}%`);
-        });
-      }
-  
+      // Search columns come from the policy guard: hidden columns drop out of the match set, whether they were
+      // defaulted or named explicitly in `fields`.
+      const guard = await createPredicateGuard(knex, context, 'project');
+      const searchColumns = searchData.fields && searchData.fields.length > 0
+        ? searchData.fields.map(field => field === 'client_name'
+            ? { column: 'clients.client_name', field: 'client_name' }
+            : { column: `${tableName}.${field}`, field })
+        : ['project_name', 'description', 'wbs_code'].map(field => `${tableName}.${field}`);
+      guard.search(query, searchColumns, searchData.query);
+
       // Apply filters
       if (searchData.status && searchData.status.length > 0) {
-        query.whereIn(`${tableName}.status`, searchData.status);
+        guard.filter(query, `${tableName}.status`, (q, c) => { q.whereIn(c, searchData.status!); });
       }
       if (searchData.client_ids && searchData.client_ids.length > 0) {
-        query.whereIn(`${tableName}.client_id`, searchData.client_ids);
+        guard.filter(query, `${tableName}.client_id`, (q, c) => { q.whereIn(c, searchData.client_ids!); });
       }
       if (searchData.assigned_to_ids && searchData.assigned_to_ids.length > 0) {
-        query.whereIn(`${tableName}.assigned_to`, searchData.assigned_to_ids);
+        guard.filter(query, `${tableName}.assigned_to`, (q, c) => { q.whereIn(c, searchData.assigned_to_ids!); });
       }
       if (!searchData.include_inactive) {
-        query.where(`${tableName}.is_inactive`, false);
+        guard.filter(query, `${tableName}.is_inactive`, (q, c) => { q.where(c, false); });
       }
-  
+
       // Add client join for client name search
       db.tenantJoin(query, 'clients', `${tableName}.client_id`, 'clients.client_id', { type: 'left' });
       query
@@ -1489,27 +1418,28 @@ export class ProjectService extends BaseService<IProject> {
       )
       .orderBy(`${tableName}.project_name`);
 
-    // Apply filters
+    // Apply filters through the policy guard (hidden columns match nothing)
+    const guard = await createPredicateGuard(knex, context, 'project');
     if (filters.project_name) {
-      query.where(`${tableName}.project_name`, 'ilike', `%${filters.project_name}%`);
+      guard.filter(query, `${tableName}.project_name`, (q, c) => { q.where(c, 'ilike', `%${filters.project_name}%`); });
     }
     if (filters.client_id) {
-      query.where(`${tableName}.client_id`, filters.client_id);
+      guard.filter(query, `${tableName}.client_id`, (q, c) => { q.where(c, filters.client_id); });
     }
     if (filters.status) {
-      query.where(`${tableName}.status`, filters.status);
+      guard.filter(query, `${tableName}.status`, (q, c) => { q.where(c, filters.status); });
     }
     if (filters.assigned_to) {
-      query.where(`${tableName}.assigned_to`, filters.assigned_to);
+      guard.filter(query, `${tableName}.assigned_to`, (q, c) => { q.where(c, filters.assigned_to); });
     }
     if (filters.start_date_from) {
-      query.where(`${tableName}.start_date`, '>=', filters.start_date_from);
+      guard.filter(query, `${tableName}.start_date`, (q, c) => { q.where(c, '>=', filters.start_date_from); });
     }
     if (filters.start_date_to) {
-      query.where(`${tableName}.start_date`, '<=', filters.start_date_to);
+      guard.filter(query, `${tableName}.start_date`, (q, c) => { q.where(c, '<=', filters.start_date_to); });
     }
     if (filters.is_inactive !== undefined) {
-      query.where(`${tableName}.is_inactive`, filters.is_inactive);
+      guard.filter(query, `${tableName}.is_inactive`, (q, c) => { q.where(c, filters.is_inactive); });
     }
 
     const projects = await query;
@@ -1677,8 +1607,8 @@ export class ProjectService extends BaseService<IProject> {
   /**
    * One task with the names a detail view needs: phase and project, the
    * resolved status (custom mapping name, then project status, then standard),
-   * and the assignee. Mobile opens tasks by id from pushes and deep links, so
-   * the row has to stand on its own.
+   * the assignee and the priority. Mobile opens tasks by id from pushes and
+   * deep links, so the row has to stand on its own.
    */
   async getTaskById(taskId: string, context: ServiceContext): Promise<(IProjectTask & {
     phase_name?: string | null;
@@ -1688,6 +1618,7 @@ export class ProjectService extends BaseService<IProject> {
     status_name?: string | null;
     is_closed?: boolean;
     assigned_user_name?: string | null;
+    priority_name?: string | null;
     effective_service_id?: string | null;
     service_source?: ProjectServiceSource | null;
     service_name?: string | null;
@@ -1702,6 +1633,7 @@ export class ProjectService extends BaseService<IProject> {
     db.tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
     db.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
     db.tenantJoin(query, 'users as assignee', 'project_tasks.assigned_to', 'assignee.user_id', { type: 'left' });
+    db.tenantJoin(query, 'priorities as pri', 'project_tasks.priority_id', 'pri.priority_id', { type: 'left' });
     // One catalog join per level so the name matches the id the COALESCE picked.
     db.tenantJoin(query, 'service_catalog as task_service', 'project_tasks.service_id', 'task_service.service_id', { type: 'left' });
     db.tenantJoin(query, 'service_catalog as phase_service', 'project_phases.service_id', 'phase_service.service_id', { type: 'left' });
@@ -1718,6 +1650,7 @@ export class ProjectService extends BaseService<IProject> {
         knex.raw('COALESCE(psm.custom_name, s.name, ss.name) as status_name'),
         knex.raw('COALESCE(s.is_closed, ss.is_closed, false) as is_closed'),
         knex.raw("NULLIF(TRIM(CONCAT(assignee.first_name, ' ', assignee.last_name)), '') as assigned_user_name"),
+        'pri.priority_name',
         // The task's own service_id stays in `project_tasks.*`; these three say
         // which service a time entry should actually prefill, and from where.
         knex.raw(`${effectiveServiceIdSql(TASK_SERVICE_ALIASES)} as effective_service_id`),

@@ -27,17 +27,17 @@ describe('ticketing dashboard i18n wiring contract', () => {
     const source = read('./TicketingDashboard.tsx') + read('./BulkBundleDialog.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('dashboard.title', 'Ticketing Dashboard')");
-    expect(source).toContain("t('dashboard.addTicket', 'Add Ticket')");
-    expect(source).toContain("t('dashboard.filters.allAssignees', 'All Assignees')");
-    expect(source).toContain("t('dashboard.filters.selectStatus', 'Select Status')");
-    expect(source).toContain("t('dashboard.filters.responseState', 'Response State')");
-    expect(source).toContain("t('responseState.awaitingClient', 'Awaiting Client')");
-    expect(source).toContain("t('responseState.awaitingInternal', 'Awaiting Internal')");
-    expect(source).toContain("t('filters.allPriorities', 'All Priorities')");
-    expect(source).toContain("t('dashboard.filters.allDueDates', 'All Due Dates')");
-    expect(source).toContain("t('dashboard.filters.dueDate', 'Due Date')");
-    expect(source).toContain("t('dashboard.filters.slaStatus', 'SLA Status')");
+    expect(source).toContain("t('dashboard.title', 'Ticketing dashboard')");
+    expect(source).toContain("t('dashboard.addTicket', 'Add ticket')");
+    expect(source).toContain("t('dashboard.filters.allAssignees', 'All assignees')");
+    expect(source).toContain("t('dashboard.filters.selectStatus', 'Select status')");
+    expect(source).toContain("t('dashboard.filters.responseState', 'Response state')");
+    expect(source).toContain("t('responseState.awaitingClient', 'Awaiting client')");
+    expect(source).toContain("t('responseState.awaitingInternal', 'Awaiting internal')");
+    expect(source).toContain("t('filters.allPriorities', 'All priorities')");
+    expect(source).toContain("t('dashboard.filters.allDueDates', 'All due dates')");
+    expect(source).toContain("t('dashboard.filters.dueDate', 'Due date')");
+    expect(source).toContain("t('dashboard.filters.slaStatus', 'SLA status')");
     expect(source).toContain("t('filters.category', 'Filter by category')");
     expect(source).toContain("t('filters.search', 'Search tickets and comments...')");
     expect(source).toContain("t('resetFilters', 'Reset')");
@@ -70,6 +70,17 @@ describe('ticketing dashboard i18n wiring contract', () => {
       const pseudoValue = getLeaf(pseudo, key);
       expect(typeof pseudoValue, key).toBe('string');
       expect(pseudoValue as string, key).toMatch(pseudoPattern('xx'));
+    }
+  });
+
+  it('T026: wires the seat technician list views and their empty state through features/tickets translations', () => {
+    const en = readJson<Record<string, unknown>>('../../../../server/public/locales/en/features/tickets.json');
+    const pseudo = readJson<Record<string, unknown>>('../../../../server/public/locales/xx/features/tickets.json');
+    expect(read('./TicketingDashboard.tsx')).toContain("t('dashboard.seatViews.empty'");
+    expect(read('../../../co-managed/src/seatTicketListViews.ts')).toContain("labelKey: 'dashboard.seatViews.clientIt'");
+    for (const key of ['clientIt', 'msp', 'unassigned', 'all', 'empty'].map((k) => `dashboard.seatViews.${k}`)) {
+      expect(typeof getLeaf(en, key), key).toBe('string');
+      expect(getLeaf(pseudo, key) as string, key).toMatch(pseudoPattern('xx'));
     }
   });
 

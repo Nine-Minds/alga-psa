@@ -3,6 +3,7 @@ import type {
   ISlaPolicyTarget,
   ISlaStatus,
   SlaPauseReason,
+  SlaRecoveryTiming,
 } from '../../types';
 
 export interface ISlaBackend {
@@ -11,7 +12,8 @@ export interface ISlaBackend {
     policyId: string,
     targets: ISlaPolicyTarget[],
     schedule: IBusinessHoursScheduleWithEntries,
-    notificationThresholds?: number[]
+    notificationThresholds?: number[],
+    recoveryTiming?: SlaRecoveryTiming
   ): Promise<void>;
   pauseSla(ticketId: string, reason: SlaPauseReason): Promise<void>;
   resumeSla(ticketId: string): Promise<void>;

@@ -19,7 +19,6 @@
       "requestChanges": "Begär ändringar",
       "resend": "Skicka igen",
       "revise": "Revidera",
-      "save": "Spara",
       "saveQuote": "Spara offert",
       "saveTemplate": "Spara mall",
       "send": "Skicka",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Genererar…",
       "loading": "Läser in…",
-      "saving": "Sparar…",
       "sending": "Skickar…"
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Kö för godkännande",
       "closed": "Stängda ({{count}})",
       "sent": "Skickade ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktiva",
+      "sent": "Skickade",
+      "closed": "Stängda"
     },
     "filters": {
       "allClients": "Alla kunder",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Konvertera till faktura",
       "createNewRevision": "Skapa ny version",
       "sendQuote": "Skicka offert",
-      "saving": "Sparar…",
       "saveTemplate": "Spara mall",
       "saveQuote": "Spara offert",
       "requestApproval": "Begär godkännande",
@@ -156,8 +158,6 @@
       "moreActions": "Fler åtgärder",
       "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
-      "backToQuotes": "Tillbaka till offerter",
-      "backToTemplates": "Tillbaka till offertmallar",
       "convertToSalesOrder": "Konvertera till försäljningsorder",
       "convert": "Konvertera till…",
       "markAccepted": "Markera som accepterad"
@@ -248,7 +248,8 @@
       "save": "Det gick inte att spara offerten",
       "saveFailed": "Det gick inte att spara offerten",
       "workflowAction": "Det gick inte att {{action}}",
-      "removeItem": "Det gick inte att ta bort offertraden"
+      "removeItem": "Det gick inte att ta bort offertraden",
+      "loadSenders": "Det gick inte att läsa in avsändaradresserna."
     },
     "loading": "Läser in offertformulär…",
     "notices": {
@@ -262,12 +263,15 @@
       "resent": "Offerten har skickats igen.",
       "sent": "Offerten har skickats till kunden.",
       "submittedForApproval": "Offerten har skickats in för internt godkännande.",
-      "markedAccepted": "Offerten har markerats som accepterad."
+      "markedAccepted": "Offerten har markerats som accepterad.",
+      "imagesLeftOut": "Offerten skickades utan bild för: {{lines}}"
     },
     "readOnlyNotice": "Den här offerten är skrivskyddad. Skapa en ny version för att göra ändringar.",
     "validation": {
       "clientRequired": "Kund krävs",
-      "titleRequired": "Titel krävs om offerten inte skapas från en mall"
+      "titleRequired": "Titel krävs om offerten inte skapas från en mall",
+      "priceRequired": "Ange ett uttryckligt pris för {{item}} i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt.",
+      "unnamedItem": "den här posten"
     },
     "header": {
       "editTemplate": "Redigera offertmall",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Offertens totalsumma"
     },
     "breadcrumb": {
-      "billing": "Fakturering",
-      "quoteTemplates": "Offertmallar",
-      "quotes": "Offerter",
-      "newQuote": "Ny offert"
+      "newQuote": "Ny offert",
+      "newQuoteTemplate": "Ny offertmall"
     },
     "subtitle": {
       "template": "Mall · {{description}}",
@@ -333,6 +335,16 @@
       "addLocation": "+ Lägg till plats",
       "fromTemplate": "+ Från mall"
     },
+    "locations": {
+      "removeGroup": {
+        "title": "Ta bort den här platsen?",
+        "message": "Den här platsen har fortfarande {{count}} rad(er). Välj vad som ska hända med dem.",
+        "moveOption": "Flytta dessa rader till {{location}}",
+        "ungroupOption": "Behåll dessa rader och sluta gruppera efter plats",
+        "deleteOption": "Ta bort dessa rader",
+        "confirm": "Ta bort plats"
+      }
+    },
     "clientFacing": {
       "title": "Text till kunden",
       "subtitle": "Visas i PDF-filen, under summorna.",
@@ -352,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Ändringar sparade · {{ago}}",
-      "saving": "Sparar…",
-      "unsaved": "Osparade ändringar"
+      "unsaved": "Osparade ändringar",
+      "justNow": "nyss",
+      "minutesAgo_one": "för {{count}} min sedan",
+      "minutesAgo_other": "för {{count}} min sedan",
+      "hoursAgo_one": "för {{count}} h sedan",
+      "hoursAgo_other": "för {{count}} h sedan"
     },
     "sidebar": {
       "quoteTotal": "Offertens totalsumma",
@@ -396,7 +412,6 @@
       "openConvertedInvoice": "Öppna konverterad faktura",
       "preview": "Förhandsgranska",
       "saveAsTemplate": "Spara som mall",
-      "back": "Tillbaka",
       "openConvertedSalesOrder": "Konverterad till {{number}}"
     },
     "sections": {
@@ -499,6 +514,44 @@
     },
     "availability": {
       "onHand": "I lager: {{count}}"
+    },
+    "activity": {
+      "viewedViaEmailLink": {
+        "description": "Offert visad via e-postlänk",
+        "descriptionWithRecipient": "Offert visad av {{email}} via e-postlänk",
+        "type": "Visad via e-postlänk"
+      },
+      "types": {
+        "created": "Skapad",
+        "updated": "Uppdaterad",
+        "createdRevision": "Version skapad",
+        "createdFromQuote": "Skapad från en offert",
+        "duplicated": "Duplicerad",
+        "statusChanged": "Status ändrad",
+        "superseded": "Ersatt",
+        "sent": "Skickad",
+        "resent": "Skickad igen",
+        "reminderSent": "Påminnelse skickad",
+        "approvalSubmitted": "Inskickad för godkännande",
+        "approved": "Godkänd",
+        "changesRequested": "Ändringar begärda",
+        "accepted": "Accepterad",
+        "rejected": "Avvisad",
+        "cancelled": "Avbruten",
+        "expired": "Utgången",
+        "converted": "Konverterad",
+        "convertedToContract": "Konverterad till avtal",
+        "convertedToInvoice": "Konverterad till faktura",
+        "convertedToSalesOrder": "Konverterad till försäljningsorder",
+        "convertedInvoiceDeleted": "Konverterad faktura borttagen",
+        "addedAsMaterials": "Tillagd som material",
+        "signerConfirmationClaimed": "Bekräftelse till undertecknaren pågår",
+        "signerConfirmationSent": "Bekräftelse skickad till undertecknaren",
+        "signerConfirmationFailed": "Bekräftelsen till undertecknaren misslyckades",
+        "imagesLeftOut": "Bilder utelämnade",
+        "viewed": "Visad",
+        "contractDeleted": "Konverterat avtal borttaget"
+      }
     }
   },
   "quoteLineItems": {
@@ -537,7 +590,10 @@
       "recurring": "Återkommande",
       "service": "tjänst",
       "setPrice": "Ange pris",
-      "ungroupedItems": "Ogrupperade rader"
+      "taxable": "Skattepliktig",
+      "ungroupedItems": "Ogrupperade rader",
+      "itemCount_one": "{{count}} rad",
+      "itemCount_other": "{{count}} rader"
     },
     "placeholders": {
       "phaseSection": "t.ex. Kartläggning, Utrullning, Löpande",
@@ -580,11 +636,19 @@
       "groupHeading": "Plats {{index}}",
       "pickerPlaceholder": "Välj en plats",
       "unassigned": "Rader utan plats visas här tills en plats har valts.",
+      "quoteWide": "Hela offerten",
+      "quoteWideHint": "Rabatter gäller hela offerten och är därför inte kopplade till någon plats.",
       "removeGroup": "Ta bort plats",
       "subtotal": "Delsumma för platsen",
       "addLocationButton": "+ Lägg till plats",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
+      "allLocationsInUse": "Varje aktiv plats för den här kunden har redan en grupp i den här offerten.",
       "emptyGroup": "Inga rader för den här platsen ännu."
+    },
+    "image": {
+      "afterSave": "Den aktuella produktbilden används efter att du har sparat.",
+      "none": "Ingen bild",
+      "useProduct": "Använd aktuell produktbild"
     }
   },
   "quoteRecipients": {
@@ -692,9 +756,6 @@
   "quoteApproval": {
     "title": "Offertgodkännanden",
     "description": "Granska offerter som väntar på chefens godkännande innan de kan skickas till kunder.",
-    "actions": {
-      "backToQuotes": "Tillbaka till offerter"
-    },
     "settings": {
       "label": "Godkännande krävs innan offerten skickas",
       "enabled": "Offertutkast måste godkännas innan de skickas.",
@@ -721,6 +782,12 @@
       "draftDescription": "Du är den enda användaren som kan godkänna offerter. När du har skickat in offerten för godkännande kan du godkänna den själv och sedan skicka den.",
       "pendingDescription": "Du är den enda användaren som kan godkänna offerter, så du kan godkänna offerten själv. Välj Godkänn för att göra den klar att skicka.",
       "dialogNote": "Du är den enda som kan godkänna, så det är tillåtet att godkänna din egen offert. Godkännandet registreras som ett självgodkännande."
+    },
+    "emailLinkReview": {
+      "label": "Låt kunder granska och godkänna offerter via länken i e-postmeddelandet utan att logga in",
+      "lifetimeLabel": "Länkens giltighetstid (timmar)",
+      "lifetimePlaceholder": "Standard: tills offerten går ut",
+      "lifetimeHelp": "Mellan 24 och 2160 timmar. Lämna tomt för att använda offertens utgångsdatum (30 dagar om det saknas)."
     }
   },
   "quoteTemplates": {
@@ -769,7 +836,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Tillbaka till layouter",
       "rerun": "Kör igen",
       "saveLayout": "Spara layout"
     },
@@ -778,8 +844,6 @@
       "copyOf": "Kopia av {{name}}",
       "standardTemplate": "Standardmall"
     },
-    "title": "Offertlayoutredigerare",
-    "description": "Utforma offertlayouten i den visuella redigeraren och förhandsgranska sedan med exempeldata.",
     "errors": {
       "exportAst": "Det gick inte att exportera mallens AST från den visuella arbetsytan: {{message}}",
       "load": "Det gick inte att läsa in redigeraren för offertmallar",
@@ -792,16 +856,13 @@
       "quoteDetailLoad": "Det gick inte att läsa in offertdetaljerna."
     },
     "fields": {
-      "layoutDetails": "Layoutdetaljer",
+      "created": "Skapad {{time}}",
+      "notSaved": "Inte sparad än",
+      "savedAt": "Sparad {{time}}",
       "templateName": "Mallnamn",
       "version": "Version"
     },
-    "footer": {
-      "created": "Skapad:",
-      "lastUpdated": "Senast uppdaterad:"
-    },
     "headings": {
-      "editLayout": "Redigera offertlayout",
       "newLayout": "Ny offertlayout"
     },
     "placeholders": {
@@ -823,14 +884,30 @@
       "noQuotesFound": "Inga offerter hittades.",
       "selectQuote": "Välj offert",
       "selectQuoteHint": "Välj en offert för att förhandsgranska resultatet med offertens uppgifter.",
-      "loadingQuoteDetails": "Läser in offertdetaljer…"
+      "loadingQuoteDetails": "Läser in offertdetaljer…",
+      "frameTitle": "Förhandsgranskning av offert",
+      "zoom": {
+        "fit": "Anpassa",
+        "actual": "100 %",
+        "label": "Förhandsgranskningszoom",
+        "fitWithScale": "Anpassa ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Rendera",
       "shape": "Forma data",
       "renderFailed": "Renderingen misslyckades.",
       "shapeFailed": "Dataformningen misslyckades.",
-      "shapingFailed": "Dataformningen misslyckades."
+      "shapingFailed": "Dataformningen misslyckades.",
+      "severities": {
+        "error": "Fel"
+      },
+      "statuses": {
+        "idle": "Väntar",
+        "running": "Pågår",
+        "success": "Lyckades",
+        "error": "Fel"
+      }
     },
     "tabs": {
       "code": "Kod",
@@ -838,6 +915,9 @@
       "preview": "Förhandsgranskning",
       "transforms": "Transformeringar",
       "visual": "Visuell"
+    },
+    "titles": {
+      "edit": "Redigera layout: {{name}}"
     }
   },
   "templatesPage": {
@@ -889,7 +969,29 @@
       "missingField": "Ett obligatoriskt offertfält saknas.",
       "missingFieldNamed": "Ett obligatoriskt offertfält saknas: {{field}}.",
       "templateCannotBeAccepted": "Offertmallar kan inte markeras som accepterade",
-      "onlySentCanBeAccepted": "Endast skickade offerter kan markeras som accepterade"
+      "onlySentCanBeAccepted": "Endast skickade offerter kan markeras som accepterade",
+      "priceRequired": "Ange ett uttryckligt artikelpris i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
+    },
+    "emailLinkReview": {
+      "invalidLifetime": "Länkens giltighetstid måste vara ett heltal timmar mellan 24 och 2160"
     }
+  },
+  "quoteDecision": {
+    "accepted": {
+      "emailLink": "Godkänd av {{signer}} via e-postlänk, {{date}}",
+      "portal": "Godkänd av {{signer}} via kundportalen, {{date}}",
+      "mspMarked": "Markerad som godkänd av MSP på kundens vägnar, {{date}}",
+      "external": "Beställd av {{signer}} i ett externt offertverktyg, {{date}}"
+    },
+    "rejected": {
+      "emailLink": "Avvisad av {{signer}} via e-postlänk, {{date}}",
+      "portal": "Avvisad av {{signer}} via kundportalen, {{date}}"
+    },
+    "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Beställd i {{source}}, nr {{number}}",
+    "ordered": "Beställd i {{source}}",
+    "open": "Öppna i {{source}}"
   }
 }

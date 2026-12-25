@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus, Search } from 'lucide-react';
+import { MoreVertical, Plus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -440,7 +441,7 @@ const AssetTypesManager: React.FC = () => {
       </Button>
       <Button id="assets-types-save-button" onClick={handleSave} disabled={isSaving}>
         {editingType
-          ? t('settings.assetTypes.actions.save', { defaultValue: 'Save' })
+          ? t('common:actions.saveChanges')
           : t('settings.assetTypes.actions.create', { defaultValue: 'Create' })}
       </Button>
     </div>
@@ -450,7 +451,7 @@ const AssetTypesManager: React.FC = () => {
     <div className="bg-white p-6 rounded-lg shadow-sm">
       <div className="flex items-center justify-between mb-1">
         <h3 className="text-lg font-semibold text-gray-800">
-          {t('settings.assetTypes.title', { defaultValue: 'Asset Types' })}
+          {t('settings.assetTypes.title', { defaultValue: 'Asset types' })}
         </h3>
         <Button
           id="assets-types-add-button"
@@ -458,13 +459,13 @@ const AssetTypesManager: React.FC = () => {
           className="bg-primary-500 text-white hover:bg-primary-600"
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add Asset Type' })}
+          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add asset type' })}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
         {t('settings.assetTypes.description', {
           defaultValue:
-            'Manage the asset types available in your asset module. Custom types carry a field schema that drives their create/edit forms.',
+            'Custom types use a field schema for their forms; built-in types also support additional fields.',
         })}
       </p>
       {listError && (
@@ -474,17 +475,16 @@ const AssetTypesManager: React.FC = () => {
       )}
       <div className="mb-3 flex items-center gap-3">
         <div className="relative p-0.5">
-          <Input
+          <SearchInput
             id="assets-types-search"
-            type="text"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
+            onClear={() => handleSearchChange('')}
             placeholder={t('settings.assetTypes.table.searchPlaceholder', {
               defaultValue: 'Search asset types…',
             })}
-            className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+            className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
           />
-          <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
         </div>
       </div>
       <DataTable
@@ -507,8 +507,8 @@ const AssetTypesManager: React.FC = () => {
         className="max-w-2xl"
         title={
           editingType
-            ? t('settings.assetTypes.dialog.editTitle', { defaultValue: 'Edit Asset Type' })
-            : t('settings.assetTypes.dialog.createTitle', { defaultValue: 'Add Asset Type' })
+            ? t('settings.assetTypes.dialog.editTitle', { defaultValue: 'Edit asset type' })
+            : t('settings.assetTypes.dialog.createTitle', { defaultValue: 'Add asset type' })
         }
         footer={dialogFooter}
       >
@@ -537,7 +537,7 @@ const AssetTypesManager: React.FC = () => {
           {!editingType?.is_builtin && (
             <div className="space-y-2">
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
-                {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display Order' })}
+                {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
               <Input
                 id="assets-types-display-order-input"
@@ -585,7 +585,7 @@ const AssetTypesManager: React.FC = () => {
         isOpen={!!deleteTarget}
         onClose={resetDelete}
         id="assets-types-delete-dialog"
-        title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete Asset Type' })}
+        title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete asset type' })}
         footer={
           <div className="flex justify-end space-x-2">
             <Button

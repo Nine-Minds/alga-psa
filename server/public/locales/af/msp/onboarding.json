@@ -1,0 +1,975 @@
+{
+  "common": {
+    "actions": {
+      "back": "Terug",
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "continue": "Gaan voort",
+      "finish": "Voltooi",
+      "invite": "Nooi uit",
+      "next": "Volgende",
+      "retry": "Probeer weer",
+      "skip": "Slaan oor",
+      "submit": "Dien in"
+    },
+    "states": {
+      "loading": "Laai tans...",
+      "optional": "Opsioneel",
+      "required": "Vereis"
+    },
+    "no": "Nee",
+    "yes": "Ja"
+  },
+  "onboardingProvider": {
+    "title": "Aanboordnemingsverskaffer",
+    "description": "Kontroleer op roetevlak of die huurder aanboordneming voltooi het. Indien nie, word die huurder na die assistent herlei."
+  },
+  "onboardingWizard": {
+    "title": "Aanboordnemingsassistent",
+    "description": "Die assistent vir die opstelling van MSP-huurders werk in ’n dialoogvenster of op ’n volle bladsy en hanteer vordering, validering en voltooiing.",
+    "steps": {
+      "clientInfo": "U maatskappy",
+      "teamMembers": "Spanlede",
+      "addClient": "Voeg kliënt by",
+      "clientContact": "Kliënt se kontakpersoon",
+      "billing": "Rekeningadministrasie",
+      "ticketing": "Ondersteuningskaartjies",
+      "algadeskWorkspace": "Werkruimte"
+    },
+    "errors": {
+      "saveClientInfo": "Die kliëntbesonderhede kon nie gestoor word nie.",
+      "addTeamMembers": "Die spanlede kon nie bygevoeg word nie.",
+      "unsentInvites": "Stuur vir elke nuwe spanlid ’n uitnodiging of verwyder die spanlid van die lys voordat u voortgaan.",
+      "teamMembersNotCreated": "Die volgende spanlede se rekeninge kon nie geskep word nie. Korrigeer elkeen se besonderhede of verwyder die spanlid voordat u voortgaan:",
+      "teamProgressNotSaved": "Die volgende spanlede se rekeninge is geskep, maar u vordering kon nie gestoor word nie: {{users}}. As u die opstelling verlaat en terugkeer, sal hierdie spanlede dalk nie op die lys verskyn nie. Hulle rekeninge bestaan reeds. Moet hulle dus nie weer byvoeg nie. Kies “Volgende” om voort te gaan.",
+      "saveClient": "Die kliënt kon nie gestoor word nie.",
+      "addContact": "Die kontakpersoon kon nie bygevoeg word nie.",
+      "setupBilling": "Rekeningadministrasie kon nie opgestel word nie.",
+      "unknown": "Onbekende fout",
+      "validationFailed": "Validering het misluk.",
+      "configureTicketing": "Die stelsel vir ondersteuningskaartjies kon nie opgestel word nie.",
+      "completeOnboarding": "Aanboordneming kon nie voltooi word nie."
+    },
+    "debug": {
+      "title": "Ontfoutingsinligting:",
+      "currentStep": "Huidige stap: {{stepIndex}} ({{stepName}})",
+      "isValid": "Geldig: {{value}}",
+      "isRequired": "Vereis: {{value}}",
+      "viewData": "Bekyk data"
+    },
+    "actions": {
+      "finish": "Voltooi opstelling",
+      "completing": "Voltooi tans..."
+    },
+    "shell": {
+      "title": "Stel u stelsel op",
+      "description": "Kom ons stel u werkruimte op sodat u dit kan begin gebruik.",
+      "algadeskTitle": "Stel AlgaDesk op",
+      "algadeskDescription": "Stel die werkruimte vir u hulptoonbank op, voeg kliënte by en kies die verstekinstellings vir ondersteuningskaartjies."
+    }
+  },
+  "addClientStep": {
+    "title": "Stap om ’n kliënt by te voeg",
+    "description": "In hierdie stap van die aanboordnemingsassistent kan u die primêre kliëntrekord skep of weer bekyk.",
+    "validation": {
+      "email": {
+        "invalid": "Voer ’n geldige e-posadres in."
+      },
+      "website": {
+        "example": "Voer ’n geldige webadres in (bv. example.com).",
+        "format": "Voer die webadres in ’n geldige formaat in."
+      },
+      "phone": {
+        "tooShort": "Die telefoonnommer lyk te kort.",
+        "tooLong": "Die telefoonnommer lyk te lank.",
+        "invalidCharacters": "Die telefoonnommer bevat ongeldige karakters."
+      }
+    },
+    "header": {
+      "title": "Voeg u eerste kliënt by",
+      "description": "Voeg u eerste kliënt by om te begin. U kan hierdie stap oorslaan en later kliënte byvoeg."
+    },
+    "created": {
+      "title": "Kliënt suksesvol geskep!",
+      "description": "{{clientName}} is by u kliëntelys gevoeg."
+    },
+    "fields": {
+      "clientName": {
+        "label": "Kliëntnaam",
+        "placeholder": "Voorbeeld Bpk."
+      },
+      "clientEmail": {
+        "label": "Kliënt se e-posadres",
+        "placeholder": "contact@example.com"
+      },
+      "clientPhone": {
+        "label": "Telefoonnommer",
+        "placeholder": "+1 (555) 123-4567"
+      },
+      "website": {
+        "label": "Webwerf",
+        "placeholder": "https://example.com"
+      }
+    },
+    "common": {
+      "noteLabel": "Let wel:",
+      "optionalLabel": "Opsioneel:"
+    },
+    "note": {
+      "defaultTaxSettings": "Die kliënt word by verstek as niebelasbaar (0%) gemerk. U kan die belastingtariewe later in die kliënt se instellings opstel.",
+      "optional": "U kan hierdie stap oorslaan en enige tyd op u kontrolepaneel kliënte byvoeg of wysig."
+    }
+  },
+  "billingSetupStep": {
+    "title": "Stap om rekeningadministrasie op te stel",
+    "description": "In hierdie stap van die assistent stel u die eerste diens, pryse, faktureringsmodus en verstekwaardes vir kontrakreëls op.",
+    "serviceTypes": {
+      "toasts": {
+        "deleted": "Die dienstipe is suksesvol geskrap."
+      },
+      "errors": {
+        "delete": "Die dienstipe kon nie geskrap word nie.",
+        "nameRequired": "Die dienstipe moet ’n naam hê.",
+        "duplicate": "’n Dienstipe met hierdie naam bestaan reeds.",
+        "create": "Die dienstipe kon nie geskep word nie.",
+        "createRetry": "Die dienstipe kon nie geskep word nie. Probeer weer."
+      },
+      "actions": {
+        "manage": "Bestuur dienstipes",
+        "import": "Voer standaarddienstipes in",
+        "add": "Voeg nuwe tipe by",
+        "confirmAdd": "Voeg dienstipe by"
+      },
+      "noteLabel": "Let wel:",
+      "description": "Dienstipes is etikette waarmee u dienste kan groepeer en filtreer. U stel die faktureringsmodus afsonderlik vir elke diens in. U kan later enige tyd onder “Instellings” tipes hernoem, byvoeg of verwyder.",
+      "addForm": {
+        "title": "Voeg nuwe dienstipe by",
+        "fields": {
+          "name": {
+            "label": "Naam *",
+            "placeholder": "bv. Voorkeurondersteuning"
+          },
+          "description": {
+            "label": "Beskrywing",
+            "placeholder": "Beskryf hierdie dienstipe..."
+          },
+          "billingMethod": {
+            "label": "Faktureringsmetode *"
+          },
+          "displayOrder": {
+            "label": "Vertoonvolgorde",
+            "placeholder": "Laat leeg vir outomatiese nommering",
+            "help": "Bepaal die volgorde waarin dienstipes in aftrekkieslyste op die hele platform verskyn. Laer nommers verskyn eerste."
+          }
+        }
+      },
+      "import": {
+        "title": "Voorgestelde dienstipes",
+        "description": "Hierdie dienstipes is standaard vir die meeste MSP’s. Verwyder die regmerkies by dié wat u nie wil hê nie en bevestig dan om die res by te voeg. U kan hulle later hernoem of verwyder.",
+        "success": {
+          "titleOne": "Dienstipe suksesvol ingevoer!",
+          "titleOther": "Dienstipes suksesvol ingevoer!",
+          "description_one": "{{count}} tipe is by u katalogus gevoeg.",
+          "description_other": "{{count}} tipes is by u katalogus gevoeg.",
+          "skipped": "{{count}} oorgeslaan."
+        },
+        "actions": {
+          "importing": "Voeg tans by...",
+          "importSelected": "Bevestig en voeg by ({{count}})"
+        }
+      },
+      "table": {
+        "headers": {
+          "name": "Naam",
+          "billingMethod": "Faktureringsmetode",
+          "order": "Volgorde",
+          "actions": "Aksies"
+        }
+      },
+      "current": {
+        "title": "Huidige dienstipes",
+        "removeTitle": "Verwyder dienstipe"
+      }
+    },
+    "header": {
+      "title": "Opstelling van rekeningadministrasie",
+      "description": "Stel u verstekgeldeenheid in en skep u eerste diens.",
+      "serviceTitle": "Skep u eerste diens",
+      "serviceDescription": "Voeg ’n diens by en kies hoe dit gefaktureer moet word. Die dienstipe dui die dienskategorie aan en die faktureringsmodus bepaal hoe die prys bereken word."
+    },
+    "created": {
+      "title": "Diens suksesvol geskep!",
+      "description": "{{serviceName}} is by u dienskatalogus gevoeg."
+    },
+    "fields": {
+      "serviceName": {
+        "label": "Diensnaam *",
+        "placeholder": "Bestuurde IT-dienste"
+      },
+      "serviceDescription": {
+        "label": "Diensbeskrywing",
+        "placeholder": "Omvattende IT-ondersteuning en -bestuursdienste..."
+      },
+      "serviceType": {
+        "label": "Dienstipe *",
+        "required": "(Vereis)",
+        "emptyPlaceholder": "Skep of voer dienstipes in",
+        "placeholder": "Kies ’n dienstipe",
+        "emptyHelp": "Bevestig ’n voorgestelde dienstipe hieronder of voeg u eie by. U kan die tipes later verander."
+      },
+      "billingMode": {
+        "label": "Faktureringsmodus"
+      },
+      "defaultRate": {
+        "label": "Verstektarief",
+        "placeholder": "150"
+      },
+      "defaultCurrency": {
+        "label": "Verstekgeldeenheid *",
+        "description": "Dit is die verstekgeldeenheid vir alle rekeningadministrasie, insluitend dienste, kontrakte, kwotasies en fakture. U kan later vir elke kliënt ’n ander geldeenheid kies."
+      }
+    },
+    "billingMethods": {
+      "fixed": "Vas",
+      "hourly": "Per uur",
+      "usageBased": "Verbruiksgebaseer",
+      "usage": "Verbruik"
+    },
+    "validation": {
+      "actionRequiredLabel": "Aksie vereis:",
+      "actionRequiredDescription": "Bevestig ’n voorgestelde dienstipe hierbo of voeg u eie by voordat u ’n diens skep."
+    }
+  },
+  "clientContactStep": {
+    "title": "Stap om ’n kliënt se kontakpersoon by te voeg",
+    "description": "In hierdie stap van die assistent voer u die besonderhede van die kliënt se primêre kontakpersoon in.",
+    "validation": {
+      "email": {
+        "invalid": "Voer ’n geldige e-posadres in."
+      }
+    },
+    "empty": {
+      "title": "Kliënt se kontakpersoon",
+      "description": "Geen kliëntbesonderhede is verskaf nie. Slaan hierdie stap oor of gaan terug om eers ’n kliënt by te voeg."
+    },
+    "header": {
+      "title": "Voeg ’n kontakpersoon vir {{clientName}} by",
+      "clientFallback": "die kliënt",
+      "description": "Voeg ’n primêre kontakpersoon vir hierdie kliënt by."
+    },
+    "created": {
+      "title": "Kontakpersoon suksesvol geskep!",
+      "description": "{{contactName}} is by {{clientName}} gevoeg.",
+      "contactFallback": "Die kontakpersoon",
+      "clientFallback": "die kliënt"
+    },
+    "fields": {
+      "contactName": {
+        "label": "Kontakpersoon se naam",
+        "placeholder": "John Smith"
+      },
+      "contactEmail": {
+        "label": "Kontakpersoon se e-posadres",
+        "placeholder": "john.smith@example.com"
+      },
+      "contactRole": {
+        "label": "Rol/posbenaming",
+        "placeholder": "IT-bestuurder"
+      }
+    },
+    "common": {
+      "optionalLabel": "Opsioneel:"
+    },
+    "footer": {
+      "optional": "U kan hierdie stap oorslaan en enige tyd in die kliënt se profiel kontakpersone byvoeg of wysig."
+    }
+  },
+  "clientInfoStep": {
+    "title": "Stap vir kliëntbesonderhede",
+    "description": "In hierdie stap van die assistent voer u die MSP-operateur se identiteitsbesonderhede, die maatskappy se besonderhede en basiese inligting oor die eerste kliënt in.",
+    "revisit": {
+      "title": "Maatskappybesonderhede",
+      "description": "Gaan u maatskappybesonderhede na of werk dit by.",
+      "fields": {
+        "companyName": {
+          "label": "Maatskappynaam",
+          "placeholder": "Acme IT Solutions"
+        }
+      },
+      "note": "U kan hierdie assistent enige tyd gebruik om u werkruimte se instellings te verander."
+    },
+    "common": {
+      "noteLabel": "Let wel:"
+    },
+    "header": {
+      "title": "U maatskappy en administrateurrekening",
+      "description": "Begin met u MSP se eie maatskappybesonderhede en u aanmeldbesonderhede as administrateur. Moenie hier ’n kliënt se besonderhede invoer nie."
+    },
+    "fields": {
+      "firstName": {
+        "label": "Voornaam",
+        "placeholder": "John"
+      },
+      "lastName": {
+        "label": "Van",
+        "placeholder": "Doe"
+      },
+      "companyName": {
+        "label": "Maatskappynaam",
+        "placeholder": "Acme IT Solutions"
+      },
+      "email": {
+        "label": "E-posadres",
+        "placeholder": "john@acmeit.com",
+        "help": "U gebruik hierdie adres om by u rekening aan te meld."
+      },
+      "language": {
+        "label": "Taal",
+        "placeholder": "Kies ’n taal",
+        "help": "Dit word die organisasie se verstektaal vir alle MSP-personeellede en gebruikers van die kliënteportaal. Individuele gebruikers en kliënte kan later ’n ander taal kies."
+      }
+    },
+    "address": {
+      "title": "Maatskappyadres",
+      "description": "Hierdie adres verskyn op u fakture en kwotasies.",
+      "prefilledFromBilling": "Sommige velde is reeds met u faktureringsbesonderhede ingevul. Gaan die besonderhede asseblief na.",
+      "fields": {
+        "addressLine1": {
+          "label": "Adresreël 1",
+          "placeholder": "Hoofstraat 123"
+        },
+        "addressLine2": {
+          "label": "Adresreël 2",
+          "placeholder": "Kantoor 100"
+        },
+        "city": {
+          "label": "Stad"
+        },
+        "stateProvince": {
+          "label": "Staat/provinsie"
+        },
+        "postalCode": {
+          "label": "Poskode"
+        },
+        "country": {
+          "label": "Land",
+          "placeholder": "Kies land"
+        }
+      }
+    },
+    "password": {
+      "resetRequired": {
+        "title": "Wagwoord moet teruggestel word",
+        "description": "U moet ’n nuwe wagwoord kies om met die opstelling voort te gaan. U kan hierdie stap nie oorslaan nie."
+      },
+      "title": "Stel u wagwoord in",
+      "description": "Kies ’n nuwe wagwoord om u tydelike wagwoord te vervang.",
+      "fields": {
+        "newPassword": {
+          "label": "Nuwe wagwoord",
+          "placeholder": "Skep ’n sterk wagwoord"
+        },
+        "confirmPassword": {
+          "label": "Bevestig wagwoord",
+          "placeholder": "Voer u wagwoord weer in",
+          "match": "Die wagwoorde stem ooreen.",
+          "mismatch": "Die wagwoorde stem nie ooreen nie."
+        }
+      },
+      "requirements": {
+        "title": "Die wagwoord moet die volgende bevat:",
+        "minLength": "Minstens 8 karakters",
+        "uppercase": "Een hoofletter",
+        "lowercase": "Een kleinletter",
+        "number": "Een syfer",
+        "specialCharacter": "Een spesiale karakter"
+      },
+      "strength": {
+        "label": "Wagwoordsterkte: {{strength}}",
+        "strong": "Sterk",
+        "medium": "Gemiddeld",
+        "weak": "Swak"
+      }
+    },
+    "footer": {
+      "note": "Vul al die velde op hierdie bladsy in om voort te gaan."
+    },
+    "validation": {
+      "email": {
+        "required": "’n E-posadres word vereis.",
+        "spacesOnly": "Die e-posadres mag nie net uit spasies bestaan nie.",
+        "noEmoji": "Die e-posadres mag nie emoji’s bevat nie.",
+        "invalid": "Voer ’n geldige e-posadres in.",
+        "permanentBusiness": "Gebruik ’n permanente besigheids-e-posadres.",
+        "business": "Voer ’n geldige besigheids-e-posadres in.",
+        "domain": "Voer ’n geldige e-posdomein in."
+      }
+    }
+  },
+  "teamMembersStep": {
+    "title": "Stap vir spanlede",
+    "description": "In hierdie stap van die assistent nooi u die eerste spanlede uit en wys u rolle vir aanboordneming toe.",
+    "license": {
+      "limitReached": "Lisensielimiet bereik ({{current}}/{{limit}}). Kontak die ondersteuningspan om u lisensielimiet te verhoog.",
+      "remaining": {
+        "one": "U kan nog 1 spanlid byvoeg.",
+        "other": "U kan nog {{count}} spanlede byvoeg."
+      },
+      "summary": {
+        "noLimit": "Gebruikers: {{count}} (geen limiet)",
+        "limited": "Gebruikers: {{current}}/{{limit}}"
+      }
+    },
+    "errors": {
+      "requiredFields": "Vul al die verpligte velde in, insluitend die wagwoord.",
+      "requiredFieldsNoPassword": "Vul al die verpligte velde in.",
+      "invalidEmail": "Voer ’n geldige e-posadres in.",
+      "passwordLength": "Die wagwoord moet minstens 8 karakters lank wees.",
+      "saveFailed": "Die spanlid kon nie gestoor word nie.",
+      "progressNotSaved": "Die rekening vir {{email}} is geskep, maar u vordering kon nie gestoor word nie. As u die opstelling verlaat en terugkeer, sal hierdie spanlid dalk nie op die lys verskyn nie. Die rekening bestaan reeds. Moet die spanlid dus nie weer byvoeg nie.",
+      "inviteFailed": "Die uitnodiging kon nie gestuur word nie.",
+      "roleRequired": "Kies ’n rol.",
+      "generic": "’n Fout het voorgekom."
+    },
+    "header": {
+      "title": "Nooi spanlede uit",
+      "description": "Voeg u spanlede by sodat hulle kan begin. U kan hierdie stap oorslaan en hulle later byvoeg."
+    },
+    "created": {
+      "titleOne": "Rekening vir 1 spanlid suksesvol geskep!",
+      "titleOther": "Rekeninge vir {{count}} spanlede suksesvol geskep!",
+      "users": "Gebruikers wat geskep is: {{users}}"
+    },
+    "invited": {
+      "titleOne": "1 uitnodiging suksesvol gestuur!",
+      "titleOther": "{{count}} uitnodigings suksesvol gestuur!",
+      "users": "Uitgenooi: {{users}}. Elkeen sal ’n e-posboodskap ontvang met ’n skakel om self ’n wagwoord in te stel."
+    },
+    "member": {
+      "title": "Spanlid {{index}}",
+      "createdBadge": "Geskep",
+      "invitedBadge": "Uitgenooi",
+      "actions": {
+        "sending": "Stuur tans...",
+        "sendInvite": "Stuur uitnodiging"
+      }
+    },
+    "fields": {
+      "firstName": {
+        "label": "Voornaam",
+        "placeholder": "Jane"
+      },
+      "lastName": {
+        "label": "Van",
+        "placeholder": "Smith"
+      },
+      "email": {
+        "label": "E-pos",
+        "placeholder": "jane@youritcompany.com"
+      },
+      "role": {
+        "label": "Rol"
+      },
+      "setupMethod": {
+        "label": "Hoe moet die spanlid toegang kry?",
+        "email": "Stuur uitnodiging per e-pos",
+        "password": "Stel self ’n wagwoord in",
+        "emailHelp": "Die spanlid ontvang ’n e-posboodskap met ’n skakel om self ’n wagwoord in te stel. U hoef geen wagwoorde te deel nie.",
+        "passwordHelp": "U stel nou ’n tydelike wagwoord in en deel dit direk met die spanlid."
+      },
+      "password": {
+        "label": "Tydelike wagwoord",
+        "placeholder": "Stel tydelike wagwoord in",
+        "help": "Die gebruiker moet hierdie wagwoord by die eerste aanmelding verander."
+      }
+    },
+    "roles": {
+      "admin": "Administrateur",
+      "technician": "Tegnikus",
+      "manager": "Bestuurder",
+      "user": "Gebruiker"
+    },
+    "actions": {
+      "saveCurrentFirst": "Stoor eers die huidige spanlid",
+      "addAnother": "Voeg nog ’n spanlid by"
+    },
+    "unsaved": {
+      "title": "Spanlid wat nog nie gestoor is nie",
+      "description": "Stoor die huidige spanlid voordat u ’n nuwe een byvoeg."
+    },
+    "limitReached": {
+      "title": "Gebruikerslimiet bereik",
+      "description": "U het die maksimum aantal gebruikers vir u huidige plan bereik. Kontak die ondersteuningspan om u limiet te verhoog."
+    },
+    "optional": {
+      "label": "Opsioneel:",
+      "description": "U kan hierdie stap oorslaan en enige tyd onder “Instellings” > “Gebruikers” spanlede uitnooi of bestuur."
+    }
+  },
+  "ticketingConfigStep": {
+    "title": "Stap om ondersteuningskaartjies op te stel",
+    "description": "In hierdie stap van die aanboordnemingsassistent stel u borde, statusse, prioriteite, kategorieë en SLA-verstekwaardes op.",
+    "boards": {
+      "toasts": {
+        "firstDefaultSet": "Die eerste bord is outomaties as die verstekbord ingestel.",
+        "deleted": "Die bord is suksesvol geskrap.",
+        "defaultUpdated": "Die verstekbord is suksesvol bygewerk."
+      },
+      "errors": {
+        "import": "Die borde kon nie ingevoer word nie.",
+        "delete": "Die bord kon nie geskrap word nie.",
+        "defaultRequired": "Minstens een bord moet as die verstekbord ingestel word.",
+        "defaultUpdate": "Die verstekbord kon nie ingestel word nie.",
+        "duplicate": "Die bord bestaan reeds.",
+        "create": "Die bord kon nie geskep word nie. Probeer weer."
+      },
+      "delete": {
+        "fallbackEntity": "hierdie bord"
+      },
+      "title": "Borde",
+      "description": "Met borde kan u ondersteuningskaartjies volgens afdeling, span of tipe werkvloei groepeer. Ondersteuningskaartjies wat kliënte op die kliënteportaal skep, word outomaties aan die verstekbord toegewys.",
+      "tip": "Klik op die ster in die kolom “Verstek” om die verstekbord te verander.",
+      "actions": {
+        "import": "Voer standaardborde in",
+        "add": "Voeg nuwe bord by",
+        "confirmAdd": "Voeg bord by"
+      },
+      "addForm": {
+        "title": "Voeg nuwe bord by",
+        "fields": {
+          "name": {
+            "label": "Bordnaam *",
+            "placeholder": "Voer bordnaam in"
+          },
+          "description": {
+            "label": "Beskrywing",
+            "placeholder": "Voer beskrywing in"
+          },
+          "displayOrder": {
+            "label": "Vertoonvolgorde",
+            "placeholder": "Laat leeg vir outomatiese nommering",
+            "help": "Bepaal die volgorde waarin borde in aftrekkieslyste op die hele platform verskyn. Laer nommers verskyn eerste."
+          },
+          "itil": {
+            "label": "Laat hierdie bord aan ITIL-standaarde voldoen"
+          }
+        },
+        "configurationTitle": "Bordopstelling"
+      },
+      "import": {
+        "title": "Voer standaardborde in",
+        "success": {
+          "one": "1 bord is suksesvol ingevoer.",
+          "other": "{{count}} borde is suksesvol ingevoer."
+        },
+        "empty": "Al die standaardborde is reeds ingevoer."
+      },
+      "table": {
+        "headers": {
+          "name": "Naam",
+          "default": "Verstek",
+          "order": "Volgorde",
+          "itil": "ITIL"
+        }
+      },
+      "current": {
+        "title": "Huidige borde",
+        "defaultTitle": "Verstekbord",
+        "setDefaultTitle": "Stel as verstekbord in",
+        "removeTitle": "Verwyder bord"
+      }
+    },
+    "categories": {
+      "import": {
+        "unknownParent": "Onbekende hoofkategorie",
+        "title": "Voer standaardkategorieë in",
+        "success": {
+          "one": "1 kategorie is suksesvol ingevoer.",
+          "other": "{{count}} kategorieë is suksesvol ingevoer."
+        },
+        "targetBoard": {
+          "label": "Teikenbord *",
+          "placeholder": "Kies ’n bord vir die ingevoerde kategorieë",
+          "help": "Alle ingevoerde kategorieë word aan hierdie bord toegewys."
+        },
+        "parentAutoSelectTitle": "Die hoofkategorie word outomaties gekies.",
+        "empty": "Hierdie bord het reeds al die standaardkategorieë."
+      },
+      "errors": {
+        "import": "Die kategorieë kon nie ingevoer word nie. Probeer weer.",
+        "missingParents": "U kan nie subkategorieë sonder hul hoofkategorieë invoer nie. Kies ook die volgende: {{parents}}",
+        "duplicate": "Die kategorie bestaan reeds op hierdie bord.",
+        "create": "Die kategorie kon nie geskep word nie. Probeer weer.",
+        "delete": "Die kategorie kon nie geskrap word nie."
+      },
+      "delete": {
+        "fallbackEntity": "hierdie kategorie"
+      },
+      "toasts": {
+        "deleted": "Die kategorie is suksesvol geskrap."
+      },
+      "title": "Kategorieë",
+      "requiresBoard": "(bord vereis)",
+      "description": "Met kategorieë kan u ondersteuningskaartjies volgens die tipe probleem of versoek groepeer. Skep hoofkategorieë met subkategorieë vir ’n fyner indeling. Voorbeelde is “Tegniese ondersteuning” (met subkategorieë soos “Hardeware”, “Sagteware” en “Netwerk”) en “Diensversoeke”.",
+      "actions": {
+        "import": "Voer standaardkategorieë in",
+        "add": "Voeg nuwe kategorie by",
+        "confirmAdd": "Voeg kategorie by"
+      },
+      "addForm": {
+        "title": "Voeg nuwe kategorie by",
+        "fields": {
+          "name": {
+            "label": "Kategorienaam *",
+            "placeholder": "Voer kategorienaam in"
+          },
+          "board": {
+            "label": "Teikenbord *",
+            "placeholder": "Kies bord"
+          },
+          "parent": {
+            "label": "Hoofkategorie",
+            "noneOption": "Geen (kategorie op die hoogste vlak)",
+            "placeholder": "Kies hoofkategorie"
+          },
+          "displayOrder": {
+            "label": "Vertoonvolgorde",
+            "placeholder": "Laat leeg vir outomatiese nommering",
+            "help": "Bepaal die volgorde waarin kategorieë in aftrekkieslyste op die hele platform verskyn. Laer nommers verskyn eerste."
+          }
+        }
+      },
+      "table": {
+        "headers": {
+          "name": "Naam",
+          "order": "Volgorde"
+        }
+      },
+      "current": {
+        "title": "Huidige kategorieë ({{count}} in totaal)",
+        "removeTitle": "Verwyder kategorie"
+      }
+    },
+    "statuses": {
+      "toasts": {
+        "firstDefaultSet": "Die eerste oop status is outomaties as die verstekstatus ingestel.",
+        "deleted": "Die status is suksesvol geskrap.",
+        "defaultUpdated": "Die verstekstatus is suksesvol bygewerk."
+      },
+      "delete": {
+        "fallbackEntity": "hierdie status"
+      },
+      "errors": {
+        "delete": "Die status kon nie geskrap word nie.",
+        "defaultRequired": "Minstens een status moet as die verstekstatus ingestel word.",
+        "closedCannotBeDefault": "U kan nie ’n geslote status as die verstekstatus instel nie.",
+        "selectBoardForDefault": "Kies of skep ’n bord voordat u die verstekstatus verander.",
+        "defaultUpdate": "Die verstekstatus kon nie ingestel word nie.",
+        "duplicate": "Die status bestaan reeds.",
+        "selectBoardForAdd": "Kies of skep ’n bord voordat u statusse byvoeg.",
+        "create": "Die status kon nie geskep word nie. Probeer weer."
+      },
+      "title": "Statusse",
+      "description": "U stel statusse vir elke bord afsonderlik op. Kies ’n bord hieronder om die lewensiklus van ondersteuningskaartjies op daardie bord te bepaal. Nuwe ondersteuningskaartjies op die gekose bord kry outomaties die bord se oop verstekstatus.",
+      "tip": "Borde deel nie statusse nie. Wissel hier tussen borde om elke bord se statusse na te gaan of te verander.",
+      "fields": {
+        "board": {
+          "label": "Bord",
+          "placeholder": "Kies bord"
+        }
+      },
+      "noBoardWarning": "Skep ’n bord of voer een in voordat u statusse opstel. Elke bord moet sy eie oop verstekstatus hê.",
+      "actions": {
+        "import": "Voer standaardstatusse in",
+        "add": "Voeg nuwe status by",
+        "confirmAdd": "Voeg status by"
+      },
+      "addForm": {
+        "title": "Voeg nuwe status by",
+        "fields": {
+          "name": {
+            "label": "Statusnaam *",
+            "placeholder": "Voer statusnaam in"
+          },
+          "displayOrder": {
+            "label": "Vertoonvolgorde",
+            "placeholder": "Laat leeg vir outomatiese nommering",
+            "help": "Bepaal die volgorde waarin statusse in aftrekkieslyste op die hele platform verskyn. Laer nommers verskyn eerste.",
+            "reassigned": "Vertoonvolgorde {{requested}} is reeds op hierdie bord in gebruik. Die stelsel het dus {{assigned}} gebruik."
+          },
+          "state": {
+            "label": "Statustipe",
+            "closedLabel": "Geslote status",
+            "openLabel": "Oop status",
+            "closedHelp": "Hierdie status dui aan dat die probleem opgelos en die ondersteuningskaartjie gesluit is.",
+            "openHelp": "Hierdie status dui aan dat die ondersteuningskaartjie nog oop is en aandag verg."
+          }
+        }
+      },
+      "import": {
+        "title": "Voer standaardstatusse in",
+        "targetBoard": "Die statusse word vir die bord “{{boardName}}” ingevoer.",
+        "success": {
+          "one": "1 status is suksesvol ingevoer.",
+          "other": "{{count}} statusse is suksesvol ingevoer."
+        },
+        "empty": "Hierdie bord het reeds al die standaardstatusse."
+      },
+      "table": {
+        "headers": {
+          "name": "Naam",
+          "type": "Tipe",
+          "default": "Verstek",
+          "order": "Volgorde"
+        }
+      },
+      "types": {
+        "closed": "Gesluit",
+        "open": "Oop"
+      },
+      "current": {
+        "title": "Huidige statusse",
+        "titleWithBoard": "Huidige statusse vir {{boardName}}",
+        "defaultTitle": "Verstekstatus",
+        "setDefaultTitle": "Stel as verstekstatus in",
+        "removeTitle": "Verwyder status"
+      },
+      "empty": {
+        "forBoard": "{{boardName}} het nog geen statusse nie. Voeg minstens een oop verstekstatus by of voer een in voordat u aanboordneming voltooi.",
+        "noBoardSelected": "Kies ’n bord om die statusse daarvan op te stel."
+      }
+    },
+    "priorities": {
+      "errors": {
+        "duplicate": "Die prioriteit bestaan reeds.",
+        "missingSession": "Die gebruikersessie is nie gevind nie. Verfris die bladsy en probeer weer.",
+        "create": "Die prioriteit kon nie geskep word nie. Probeer weer.",
+        "delete": "Die prioriteit kon nie geskrap word nie."
+      },
+      "delete": {
+        "fallbackEntity": "hierdie prioriteit"
+      },
+      "toasts": {
+        "deleted": "Die prioriteit is suksesvol geskrap."
+      },
+      "title": "Prioriteite",
+      "description": "Prioriteite help bepaal hoe dringend ondersteuningskaartjies volgens diensvlakooreenkomste (SLA’s) hanteer moet word. Elke prioriteit het ’n kleur sodat u dit maklik kan herken. Tipiese prioriteite is “Kritiek” (rooi), “Hoog” (oranje), “Gemiddeld” (blou) en “Laag” (groen).",
+      "actions": {
+        "import": "Voer standaardprioriteite in",
+        "add": "Voeg nuwe prioriteit by",
+        "confirmAdd": "Voeg prioriteit by"
+      },
+      "addForm": {
+        "title": "Voeg nuwe prioriteit by",
+        "fields": {
+          "name": {
+            "label": "Prioriteitsnaam *",
+            "placeholder": "Voer prioriteitsnaam in"
+          },
+          "displayOrder": {
+            "label": "Vertoonvolgorde",
+            "placeholder": "Laat leeg vir outomatiese nommering",
+            "help": "Bepaal die volgorde waarin prioriteite in aftrekkieslyste op die hele platform verskyn. Laer nommers verskyn eerste."
+          },
+          "color": {
+            "label": "Prioriteitskleur",
+            "choose": "Kies kleur"
+          }
+        }
+      },
+      "import": {
+        "title": "Voer standaardprioriteite in",
+        "success": {
+          "one": "1 prioriteit is suksesvol ingevoer.",
+          "other": "{{count}} prioriteite is suksesvol ingevoer."
+        },
+        "empty": "Al die standaardprioriteite is reeds ingevoer."
+      },
+      "table": {
+        "headers": {
+          "name": "Naam",
+          "color": "Kleur",
+          "order": "Volgorde"
+        }
+      },
+      "current": {
+        "title": "Huidige prioriteite",
+        "removeTitle": "Verwyder prioriteit"
+      }
+    },
+    "common": {
+      "errors": {
+        "validateDeletion": "Die stelsel kon nie bevestig of die item geskrap kan word nie. Probeer weer."
+      },
+      "noteLabel": "Let wel:",
+      "tipLabel": "Wenk:",
+      "actions": {
+        "importing": "Voer tans in...",
+        "importCount": "Voer in ({{count}})"
+      },
+      "table": {
+        "actions": "Aksies"
+      },
+      "import": {
+        "loading": "Laai tans beskikbare items..."
+      }
+    },
+    "header": {
+      "title": "Stel die stelsel vir ondersteuningskaartjies op",
+      "description": "Stel u stelsel vir ondersteuningskaartjies op. Voer standaardinstellings in of skep u eie."
+    },
+    "loading": {
+      "description": "Laai tans die bestaande opstelling..."
+    },
+    "numbering": {
+      "title": "Nommering van ondersteuningskaartjies",
+      "description": "Stel in hoe nommers vir ondersteuningskaartjies gegenereer word. Elke ondersteuningskaartjie kry ’n unieke identifiseerder wat uit ’n opsionele voorvoegsel en ’n volgnommer bestaan. U kan die nommer aan die begin met nulle aanvul.",
+      "fields": {
+        "prefix": {
+          "label": "Voorvoegsel vir ondersteuningskaartjies",
+          "placeholder": "TK-",
+          "help": "Opsioneel. Laat die veld leeg as u geen voorvoegsel wil gebruik nie of voer ’n pasgemaakte voorvoegsel in (bv. “TK-” of “TICKET-”)."
+        },
+        "paddingLength": {
+          "label": "Minimum aantal syfers",
+          "help": "Die minimum totale aantal syfers. As u byvoorbeeld 6 kies, word “1” as “000001” vertoon."
+        },
+        "startNumber": {
+          "label": "Beginnommer"
+        }
+      },
+      "example": "Voorbeeld: {{value}}"
+    },
+    "itil": {
+      "actions": {
+        "openReference": "Bekyk ITIL-kategorieë en die prioriteitsmatriks"
+      },
+      "title": "Naslaangids vir ITIL-standaarde",
+      "categories": {
+        "title": "ITIL-standaardkategorieë en -subkategorieë",
+        "hardware": {
+          "title": "Hardeware",
+          "server": "• Bediener",
+          "desktopLaptop": "• Tafelrekenaar/skootrekenaar",
+          "networkEquipment": "• Netwerktoerusting",
+          "printer": "• Drukker",
+          "storage": "• Berging",
+          "mobileDevice": "• Mobiele toestel"
+        },
+        "software": {
+          "title": "Sagteware",
+          "operatingSystem": "• Bedryfstelsel",
+          "businessApplication": "• Besigheidstoepassing",
+          "database": "• Databasis",
+          "emailCollaboration": "• E-pos/samewerking",
+          "securitySoftware": "• Sekuriteitsagteware",
+          "customApplication": "• Pasgemaakte toepassing"
+        },
+        "network": {
+          "title": "Netwerk",
+          "connectivity": "• Konnektiwiteit",
+          "vpn": "• VPN",
+          "wifi": "• Wi-Fi",
+          "internetAccess": "• Internettoegang",
+          "lanWan": "• LAN/WAN",
+          "firewall": "• Brandmuur"
+        },
+        "security": {
+          "title": "Sekuriteit",
+          "malwareVirus": "• Kwaadwillige sagteware/virus",
+          "unauthorizedAccess": "• Ongemagtigde toegang",
+          "dataBreach": "• Dataskending",
+          "phishingSpam": "• Uitvissing/gemorspos",
+          "policyViolation": "• Beleidsoortreding",
+          "accountLockout": "• Rekeningvergrendeling"
+        },
+        "serviceRequest": {
+          "title": "Diensversoek",
+          "accessRequest": "• Toegangsversoek",
+          "newUserSetup": "• Opstelling vir ’n nuwe gebruiker",
+          "softwareInstallation": "• Sagteware-installasie",
+          "equipmentRequest": "• Versoek om toerusting",
+          "informationRequest": "• Inligtingsversoek",
+          "changeRequest": "• Wysigingsversoek"
+        }
+      },
+      "matrix": {
+        "title": "ITIL-prioriteitsmatriks (impak × dringendheid)",
+        "urgency": {
+          "high": "Hoog",
+          "label": "Dringendheid",
+          "mediumHigh": "Gemiddeld tot hoog",
+          "medium": "Gemiddeld",
+          "mediumLow": "Gemiddeld tot laag",
+          "low": "Laag"
+        },
+        "impact": {
+          "high": "Hoë impak (1)",
+          "mediumHigh": "Gemiddelde tot hoë impak (2)",
+          "medium": "Gemiddelde impak (3)",
+          "mediumLow": "Gemiddelde tot lae impak (4)",
+          "low": "Lae impak (5)"
+        },
+        "priority": {
+          "critical": "Kritiek (1)",
+          "high": "Hoog (2)",
+          "medium": "Gemiddeld (3)",
+          "low": "Laag (4)",
+          "planning": "Beplanning (5)"
+        },
+        "explanation": {
+          "impact": "Impak: Hoeveel gebruikers of sakefunksies word geraak?",
+          "urgency": "Dringendheid: Hoe vinnig moet dit opgelos word?",
+          "priority": "Prioriteit: Word outomaties volgens die matriks hierbo (impak × dringendheid) bereken."
+        }
+      }
+    },
+    "supportEmail": {
+      "label": "E-posadres vir ondersteuning",
+      "placeholder": "support@youritcompany.com",
+      "help": "Hierdie adres word as u kontakadres vir ondersteuning gestoor en in e-posboodskappe oor afsprake gebruik. Sodra u die adres onder “Instellings” > “Kliënteportaal” > “Handelsmerk” kies, verskyn dit in die paneel “Hulp nodig?” op die kliënteportaal. Koppel later ’n posbus onder “Instellings” > “E-pos” om inkomende e-posboodskappe outomaties in ondersteuningskaartjies om te skakel."
+    },
+    "finalRequirement": {
+      "label": "Vereis:",
+      "description": "Stel minstens een bord en een prioriteit op om die opstelling te voltooi. Voer standaardinstellings in om u stelsel vir ondersteuningskaartjies vinnig op te stel."
+    }
+  },
+  "teamSetup": {
+    "title": "Stel u rekening op",
+    "subtitle": "Voltooi die opstelling van u rekening as spanlid",
+    "accountInformation": "Rekeningbesonderhede",
+    "name": "Naam:",
+    "email": "E-pos:",
+    "role": "Rol:",
+    "password": "Wagwoord",
+    "passwordPlaceholder": "Voer u wagwoord in",
+    "confirmPassword": "Bevestig wagwoord",
+    "confirmPasswordPlaceholder": "Bevestig u wagwoord",
+    "passwordRequirements": "Wagwoordvereistes",
+    "requirements": {
+      "minLength": "Minstens 8 karakters",
+      "hasUppercase": "Een hoofletter",
+      "hasLowercase": "Een kleinletter",
+      "hasNumber": "Een syfer",
+      "hasSpecialChar": "Een spesiale karakter",
+      "passwordsMatch": "Die wagwoorde stem ooreen."
+    },
+    "creatingAccount": "Skep tans rekening...",
+    "createAccount": "Skep rekening",
+    "alreadyHaveAccount": "Het u reeds ’n rekening?",
+    "signIn": "Meld aan",
+    "invalidInvitation": "Ongeldige uitnodiging",
+    "invalidInvitationDescription": "Daar was ’n probleem met u uitnodiging om by die span aan te sluit.",
+    "invalidTokenMessage": "Die uitnodigingskakel is ongeldig of het verval. Vra u administrateur om die uitnodiging weer te stuur.",
+    "goToSignIn": "Gaan na die aanmeldbladsy",
+    "accountReady": "U rekening is gereed. Meld asseblief aan.",
+    "welcome": "Welkom by die span!",
+    "errors": {
+      "noToken": "Geen uitnodigingstoken is verskaf nie.",
+      "invalidOrExpired": "Die uitnodigingstoken is ongeldig of het verval.",
+      "verificationFailed": "Die uitnodigingstoken kon nie geverifieer word nie.",
+      "requirementsNotMet": "Maak seker dat u wagwoord aan al die vereistes voldoen.",
+      "createFailed": "Die rekening kon nie geskep word nie."
+    }
+  }
+}

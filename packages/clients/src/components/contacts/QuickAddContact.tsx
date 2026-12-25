@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -9,15 +9,18 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { addContact, listContactPhoneTypeSuggestions } from '@alga-psa/clients/actions/contact-actions/contactActions';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
-import type { ContactPhoneNumberInput, CreateContactInput, IClient } from '@alga-psa/types';
+import { getContactFormContext, type ContactFormContext } from '@alga-psa/clients/actions/contactFormContextActions';
+import { findContactByEmailAddress } from '@alga-psa/clients/actions/queryActions';
+import type { ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient } from '@alga-psa/types';
 import QuickAddClient from '../clients/QuickAddClient';
 import { IContact } from '@alga-psa/types';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useToast } from '@alga-psa/ui';
 import { getAllCountries, getTenantDefaultCountry, ICountry } from '@alga-psa/clients/actions/countryActions';
+import { getQuickAddContactBootstrap } from '../../actions/contactBootstrapActions';
 import {
   validateContactNameField,
   validateEmailAddressField,
@@ -27,10 +30,12 @@ import {
 } from '@alga-psa/validation';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
-import type { PendingTag } from '@alga-psa/types';
+import type { ITag, PendingTag } from '@alga-psa/types';
+import ContactLocationsEditor from './ContactLocationsEditor';
+import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { createTagsForEntity } from '@alga-psa/tags/actions/tagActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { parseContactActionError } from '../../lib/contactActionErrorCodes';
+import { CONTACT_EMAIL_IN_USE_MESSAGE_KEY, isContactActionPermissionDenied, parseContactActionError } from '../../lib/contactActionErrorCodes';
 import ContactPhoneNumbersEditor, {
   compactContactPhoneNumbers,
   validateContactPhoneNumbers,
@@ -54,6 +59,8 @@ interface QuickAddContactProps {
   /** @deprecated No longer used: the client picker searches on the server. Callers may drop this prop. */
   clients?: IClient[];
   selectedClientId?: string | null;
+  /** Pre-resolved client rows (e.g. current client on detail page) so ClientPicker skips its `ids` lookup POST. */
+  knownClients?: readonly PickerClientOption[];
   /** Seeds the first phone row (e.g. the caller ID of an unmatched incoming call). */
   initialPhoneNumber?: string | null;
 }
@@ -90,6 +97,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   onClose,
   onContactAdded,
   selectedClientId = null,
+  knownClients,
   initialPhoneNumber = null,
 }) => {
   const { toast } = useToast();
@@ -124,6 +132,17 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   const [tenantDefaultCountry, setTenantDefaultCountry] = useState<ICountry | null>(null);
   const [pendingTags, setPendingTags] = useState<PendingTag[]>([]);
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
+  const [workArrangement, setWorkArrangement] = useState<ContactWorkArrangement | null>(null);
+  const [locationLinks, setLocationLinks] = useState<ContactLocationInput[]>([]);
+  const [isLocationsOpen, setIsLocationsOpen] = useState(false);
+  // Null until the context loads. A failed load leaves the safe defaults: no fixed client, no add-client button.
+  const [formContext, setFormContext] = useState<ContactFormContext | null>(null);
+  const [bootstrapTags, setBootstrapTags] = useState<ITag[] | undefined>(undefined);
+  const [isBootstrapLoading, setIsBootstrapLoading] = useState(isOpen);
+  // An in-scope contact that already holds the email, offered in place of creating a duplicate.
+  const [existingContact, setExistingContact] = useState<IContact | null>(null);
+  const fixedClient = formContext?.fixedClient ?? null;
+  const canCreateClient = formContext?.canCreateClient === true;
 
   useEffect(() => {
     if (selectedClientId) {
@@ -131,27 +150,74 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     }
   }, [selectedClientId]);
 
+  // Keep the loaded list in a ref so the effect fetches once per open and does not
+  // re-run when the countries state is populated.
+  const countriesRef = useRef<ICountry[]>([]);
+  countriesRef.current = countries;
+
+  // A client the user's scope resolves to wins over any caller-supplied one.
   useEffect(() => {
-    if (isOpen) {
-      const fetchFormMetadata = async () => {
-        try {
-          // The preselected dial country is a nicety; it must not take the country
-          // list and the phone types down with it.
-          const [countriesData, suggestionLabels, tenantCountry] = await Promise.all([
-            countries.length > 0 ? Promise.resolve(countries) : getAllCountries(),
-            listContactPhoneTypeSuggestions(),
-            getTenantDefaultCountry().catch(() => null),
-          ]);
-          setCountries(countriesData);
-          setCustomPhoneTypeSuggestions(suggestionLabels);
-          setTenantDefaultCountry(tenantCountry);
-        } catch (fetchError: any) {
-          console.error('Error fetching contact form metadata:', fetchError);
-        }
-      };
-      fetchFormMetadata();
+    if (isOpen && fixedClient) {
+      setClientId(fixedClient.client_id);
     }
-  }, [isOpen, countries.length]);
+  }, [isOpen, fixedClient?.client_id]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsBootstrapLoading(false);
+      setBootstrapTags(undefined);
+      return;
+    }
+    let cancelled = false;
+    setIsBootstrapLoading(true);
+    const fetchFormMetadata = async () => {
+      // One round trip for the form's reference data (countries, phone types, default country,
+      // tags, and client-scope formContext); any part it could not load falls back individually.
+      let bootstrap: Awaited<ReturnType<typeof getQuickAddContactBootstrap>> | null = null;
+      try {
+        bootstrap = await getQuickAddContactBootstrap();
+      } catch (bootstrapError) {
+        console.error('Error fetching contact form bootstrap:', bootstrapError);
+      }
+      if (cancelled) return;
+      // A permission-error shape or malformed payload counts as a full miss.
+      const valid = !!bootstrap && Array.isArray(bootstrap.failed) && Array.isArray(bootstrap.countries);
+      const failed = new Set<string>(
+        valid ? bootstrap!.failed : ['countries', 'phoneTypeSuggestions', 'tenantDefaultCountry', 'tags', 'formContext'],
+      );
+      const hasBootstrapTags = valid && !failed.has('tags') && Array.isArray(bootstrap!.tags);
+      const hasBootstrapFormContext = valid && !failed.has('formContext') && bootstrap!.formContext !== undefined && bootstrap!.formContext !== null;
+      setBootstrapTags(hasBootstrapTags ? bootstrap!.tags : undefined);
+      setIsBootstrapLoading(false);
+
+      try {
+        // The preselected dial country is a nicety; it must not take the country
+        // list and the phone types down with it.
+        const [countriesData, suggestionLabels, tenantCountry, resolvedFormContext] = await Promise.all([
+          countriesRef.current.length > 0
+            ? Promise.resolve(countriesRef.current)
+            : failed.has('countries') ? getAllCountries() : Promise.resolve(bootstrap!.countries),
+          failed.has('phoneTypeSuggestions') ? listContactPhoneTypeSuggestions() : Promise.resolve(bootstrap!.phoneTypeSuggestions),
+          failed.has('tenantDefaultCountry') ? getTenantDefaultCountry().catch(() => null) : Promise.resolve(bootstrap!.tenantDefaultCountry),
+          hasBootstrapFormContext
+            ? Promise.resolve(bootstrap!.formContext!)
+            : getContactFormContext().catch((contextError) => {
+                console.error('Error loading contact form context:', contextError);
+                return { canCreateClient: false, fixedClient: null } as ContactFormContext;
+              }),
+        ]);
+        if (cancelled) return;
+        setCountries(countriesData);
+        setCustomPhoneTypeSuggestions(suggestionLabels);
+        setTenantDefaultCountry(tenantCountry);
+        setFormContext(resolvedFormContext);
+      } catch (fetchError: any) {
+        console.error('Error fetching contact form metadata:', fetchError);
+      }
+    };
+    void fetchFormMetadata();
+    return () => { cancelled = true; };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -162,6 +228,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         setPhoneNumbers([{ phone_number: initialPhoneNumber, canonical_type: 'work', is_default: true }]);
       }
       setError(null);
+      setExistingContact(null);
     } else {
       setFullName('');
       setEmailState({
@@ -176,6 +243,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       if (!selectedClientId) {
         setClientId(null);
       }
+      setExistingContact(null);
       setIsInactive(false);
       setRole('');
       setNotes('');
@@ -184,11 +252,21 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       setValidationErrors([]);
       setFieldErrors({});
       setPendingTags([]);
+      setWorkArrangement(null);
+      setLocationLinks([]);
+      setIsLocationsOpen(false);
     }
   }, [isOpen, selectedClientId, initialPhoneNumber]);
 
   const handleClientSelect = (nextClientId: string | null) => {
+    if (fixedClient) return;
     if (typeof nextClientId === 'string' || nextClientId === null) {
+      // Links belong to the client that owns them; carrying them across would either invent a link
+      // the operator never chose or leave a cross-client one stranded off-screen (the editor only
+      // lists the new client's sites), which the save can only refuse.
+      if (nextClientId !== clientId) {
+        setLocationLinks([]);
+      }
       setClientId(nextClientId);
     }
   };
@@ -286,7 +364,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       validationMessages.push(nameError);
     }
 
-    const currentEmailErrors = validateContactEmailAddresses(emailState);
+    const currentEmailErrors = validateContactEmailAddresses(emailState, t);
     setEmailValidationErrors(currentEmailErrors);
     if (currentEmailErrors.length > 0) {
       fieldValidationErrors.contact_email = currentEmailErrors[0]!;
@@ -312,6 +390,12 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       validationMessages.push(notesError);
     }
 
+    if (fixedClient && !clientId) {
+      const clientError = t('quickAddContact.errors.clientRequired', { defaultValue: 'Client is required' });
+      fieldValidationErrors.client = clientError;
+      validationMessages.push(clientError);
+    }
+
     if (validationMessages.length > 0) {
       setFieldErrors(fieldValidationErrors);
       setValidationErrors(validationMessages);
@@ -324,6 +408,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
 
     try {
       setError(null);
+      setExistingContact(null);
       const sanitizedEmails = compactContactEmailAddresses(emailState);
       const sanitizedPhoneNumbers = compactContactPhoneNumbers(phoneNumbers);
       const contactData = {
@@ -334,6 +419,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         is_inactive: isInactive,
         role: role.trim(),
         notes: notes.trim(),
+        work_arrangement: workArrangement,
+        locations: locationLinks,
       };
 
       const addContactResult = await addContact(contactData);
@@ -345,25 +432,61 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         let errorDescription = t('quickAddContact.errors.unexpected', {
           defaultValue: 'An unexpected error occurred. Please try again.'
         });
+        const genericEmailInUse = t('errors.contact.emailInUse', {
+          defaultValue: 'This email address is already in use.'
+        });
 
         const { code, detail } = parseContactActionError(submitError.message);
+        // The key marks the generic result (a holder outside the user's scope); the prefix alone marks an
+        // in-scope collision, where the existing contact may be offered.
+        const isGenericInUse = addContactResult.errorKey === CONTACT_EMAIL_IN_USE_MESSAGE_KEY;
+        let inScopeDuplicateWithoutContact = false;
+        if (!isGenericInUse && code === 'EMAIL_EXISTS') {
+          let found: IContact | null = null;
+          try {
+            found = await findContactByEmailAddress(emailState.email.trim());
+          } catch (lookupError) {
+            console.error('Error looking up the existing contact:', lookupError);
+          }
+          if (found) {
+            setExistingContact(found);
+            setIsSubmitting(false);
+            return;
+          }
+          inScopeDuplicateWithoutContact = true;
+        }
+
+        if (isGenericInUse || inScopeDuplicateWithoutContact) {
+          errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
+          errorDescription = genericEmailInUse;
+          toast({ title: errorTitle, description: errorDescription, variant: 'destructive' });
+          setError(errorDescription);
+          setIsSubmitting(false);
+          return;
+        }
+
         switch (code) {
           case 'VALIDATION_ERROR':
-            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation Error' });
+            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation error' });
             errorDescription = detail;
             break;
           case 'EMAIL_EXISTS':
-            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
             errorDescription = detail;
             break;
           case 'FOREIGN_KEY_ERROR':
-            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid Reference' });
+            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid reference' });
             errorDescription = detail;
             break;
           case 'SYSTEM_ERROR':
-            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System Error' });
+            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System error' });
             break;
           default:
+            // An authorization refusal says why; the generic "unexpected error, try again" would invite a retry.
+            if (isContactActionPermissionDenied(submitError.message)) {
+              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' });
+              errorDescription = submitError.message.trim();
+            }
             break;
         }
 
@@ -423,21 +546,26 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         const { code, detail } = parseContactActionError(submitError.message);
         switch (code) {
           case 'VALIDATION_ERROR':
-            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation Error' });
+            errorTitle = t('quickAddContact.errors.validationTitle', { defaultValue: 'Validation error' });
             errorDescription = detail;
             break;
           case 'EMAIL_EXISTS':
-            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email Already Exists' });
+            errorTitle = t('quickAddContact.errors.emailExistsTitle', { defaultValue: 'Email already exists' });
             errorDescription = detail;
             break;
           case 'FOREIGN_KEY_ERROR':
-            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid Reference' });
+            errorTitle = t('quickAddContact.errors.invalidReferenceTitle', { defaultValue: 'Invalid reference' });
             errorDescription = detail;
             break;
           case 'SYSTEM_ERROR':
-            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System Error' });
+            errorTitle = t('quickAddContact.errors.systemTitle', { defaultValue: 'System error' });
             break;
           default:
+            // An authorization refusal says why; the generic "unexpected error, try again" would invite a retry.
+            if (isContactActionPermissionDenied(submitError.message)) {
+              errorTitle = t('contactPortalTab.toast.permissionDeniedTitle', { defaultValue: 'Permission denied' });
+              errorDescription = submitError.message.trim();
+            }
             break;
         }
 
@@ -486,7 +614,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         disabled={false}
         className={!fullName.trim() || !emailState.email.trim() || Object.values(fieldErrors).some(error => error) ? 'opacity-50' : ''}
       >
-        {t('quickAddContact.actions.submit', { defaultValue: 'Add Contact' })}
+        {t('quickAddContact.actions.submit', { defaultValue: 'Add contact' })}
       </Button>
     </div>
   );
@@ -497,7 +625,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       id="quick-add-contact-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quickAddContact.dialog.title', { defaultValue: 'Add New Contact' })}
+      title={t('quickAddContact.dialog.title', { defaultValue: 'Add new contact' })}
       footer={footer}
     >
       <DialogContent>
@@ -510,6 +638,34 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   <li key={index}>{err}</li>
                 ))}
               </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        {existingContact && (
+          <Alert id="quick-add-contact-existing-offer" className="mb-4">
+            <AlertDescription>
+              <p className="text-sm">
+                {t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
+              </p>
+              <p className="text-sm font-medium mt-1">
+                {t('quickAddContact.duplicate.existing', {
+                  defaultValue: 'Existing contact: {{name}}',
+                  name: existingContact.full_name,
+                })}
+              </p>
+              <Button
+                id="quick-add-contact-use-existing"
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                  onContactAdded(existingContact);
+                  onClose();
+                }}
+              >
+                {t('quickAddContact.duplicate.useExisting', { defaultValue: 'Use existing contact' })}
+              </Button>
             </AlertDescription>
           </Alert>
         )}
@@ -551,7 +707,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           <div className="space-y-4">
             <div>
               <Label htmlFor="fullName">
-                {t('quickAddContact.fields.fullName', { defaultValue: 'Full Name *' })}
+                {t('quickAddContact.fields.fullName', { defaultValue: 'Full name *' })}
               </Label>
               <Input
                 id="quick-add-contact-name"
@@ -615,20 +771,40 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               />
             </div>
             <div>
-              <Label>
-                {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (Optional)' })}
-              </Label>
-              <ClientPicker
-                id="quick-add-contact-client"
-                searchClients={searchClientsForPicker}
-                onSelect={handleClientSelect}
-                selectedClientId={clientId}
-                filterState={filterState}
-                onFilterStateChange={setFilterState}
-                clientTypeFilter={clientTypeFilter}
-                onClientTypeFilterChange={setClientTypeFilter}
-                onAddNew={() => setIsQuickAddClientOpen(true)}
-              />
+              {fixedClient ? (
+                <>
+                  <Label htmlFor="quick-add-contact-client-fixed">
+                    {t('quickAddContact.fields.client', { defaultValue: 'Client *' })}
+                  </Label>
+                  <Input
+                    id="quick-add-contact-client-fixed"
+                    value={fixedClient.client_name}
+                    readOnly
+                    required
+                  />
+                  {fieldErrors.client && (
+                    <p className="text-sm text-destructive mt-1">{fieldErrors.client}</p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Label>
+                    {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (optional)' })}
+                  </Label>
+                  <ClientPicker
+                    id="quick-add-contact-client"
+                    searchClients={searchClientsForPicker}
+                    onSelect={handleClientSelect}
+                    selectedClientId={clientId}
+                    knownClients={knownClients}
+                    filterState={filterState}
+                    onFilterStateChange={setFilterState}
+                    clientTypeFilter={clientTypeFilter}
+                    onClientTypeFilterChange={setClientTypeFilter}
+                    onAddNew={canCreateClient ? () => setIsQuickAddClientOpen(true) : undefined}
+                  />
+                </>
+              )}
             </div>
             <div>
               <Label htmlFor="role">
@@ -680,11 +856,40 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 <p className="text-sm text-red-600 mt-1">{fieldErrors.notes}</p>
               )}
             </div>
+            {/* Collapsed by default: most quick adds are a name and an email, and the editor needs
+                a client before it can offer anything. The count rides on the toggle so a filled
+                set is visible without opening it. */}
+            <div>
+              <CollapseToggleButton
+                id="quick-add-contact-locations-toggle"
+                isCollapsed={!isLocationsOpen}
+                collapsedLabel={t('contactLocations.locations', { defaultValue: 'Locations' })}
+                expandedLabel={t('contactLocations.locations', { defaultValue: 'Locations' })}
+                tone="ghost"
+                onClick={() => setIsLocationsOpen((open) => !open)}
+              >
+                {t('contactLocations.locations', { defaultValue: 'Locations' })}
+                {locationLinks.length > 0 ? ` (${locationLinks.length})` : ''}
+              </CollapseToggleButton>
+              {isLocationsOpen && (
+                <ContactLocationsEditor
+                  id="quick-add-contact-locations-editor"
+                  clientId={clientId}
+                  workArrangement={workArrangement}
+                  onWorkArrangementChange={setWorkArrangement}
+                  value={locationLinks}
+                  onChange={setLocationLinks}
+                  disabled={isSubmitting}
+                />
+              )}
+            </div>
             <QuickAddTagPicker
               id="quick-add-contact-tags"
               entityType="contact"
               pendingTags={pendingTags}
               onPendingTagsChange={setPendingTags}
+              initialTags={bootstrapTags}
+              skipAutoLoad={isBootstrapLoading}
               disabled={isSubmitting}
             />
             <div className="flex items-center py-2">
@@ -712,7 +917,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         open={isQuickAddClientOpen}
         onOpenChange={setIsQuickAddClientOpen}
         onClientAdded={(newClient) => {
-          setClientId(newClient.client_id);
+          handleClientSelect(newClient.client_id);
         }}
         skipSuccessDialog
       />

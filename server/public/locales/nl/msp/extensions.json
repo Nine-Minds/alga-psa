@@ -23,7 +23,7 @@
     },
     "links": {
       "needLogs": "Extensielogs nodig?",
-      "debugConsole": "Service Proxy Demo Debug Console openen"
+      "debugConsole": "Service proxy demo debug console openen"
     },
     "loading": {
       "extensions": "Extensies laden...",
@@ -39,10 +39,8 @@
     "heading": "Extensie-instellingen",
     "notFound": "Extensie niet gevonden",
     "notFoundDescription": "De extensie die u zoekt bestaat niet of u hebt er geen toegang toe.",
-    "backToExtensions": "Terug naar Extensies",
     "nameSuffix": "{{name}}-instellingen",
     "resetToDefaults": "Terugzetten naar standaardwaarden",
-    "saveChanges": "Wijzigingen opslaan",
     "confirmReset": "Weet u zeker dat u alle instellingen wilt terugzetten naar hun standaardwaarden?",
     "cardTitle": "Extensie-instellingen",
     "cardDescription": "Configureer instellingen voor deze extensie. Deze instellingen worden door de extensie gebruikt om het gedrag aan te passen.",
@@ -73,12 +71,16 @@
       "refresh": "Vernieuwen",
       "empty": "Geen schema's geconfigureerd.",
       "lastStatus": " • laatste: {{status}}",
-      "save": "Opslaan",
       "cancel": "Annuleren",
       "edit": "Bewerken",
       "runNow": "Nu uitvoeren",
       "delete": "Verwijderen",
-      "confirmDelete": "Dit schema verwijderen?"
+      "confirmDelete": "Dit schema verwijderen?",
+      "statuses": {
+        "success": "Geslaagd",
+        "error": "Fout",
+        "skipped": "Overgeslagen"
+      }
     },
     "secrets": {
       "title": "Geheime waarden",
@@ -89,7 +91,8 @@
       "valuePlaceholder": "Voer geheime waarde in",
       "storedHint": "Opgeslagen geheim aanwezig. Voer een nieuwe waarde in om te roteren."
     },
-    "selectOption": "Selecteer een optie"
+    "selectOption": "Selecteer een optie",
+    "generalCategory": "Algemeen"
   },
   "communityEdition": {
     "listUnavailable": "Extensies zijn niet beschikbaar in deze editie",
@@ -201,7 +204,9 @@
     "removeTitle": "Extensie verwijderen",
     "removeMessage": "Weet u zeker dat u deze extensie wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "confirmRemove": "Verwijderen",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "versionsLoadFailed": "Kan versies niet laden",
+    "loadDetailsFailed": "Kan extensiegegevens niet laden"
   },
   "detailsModal": {
     "description": "Beschrijving",
@@ -340,7 +345,6 @@
   "clientPortal": {
     "loadError": "Runtime-informatie van de extensie kon niet worden geladen",
     "notFoundTitle": "Extensie niet gevonden.",
-    "backToDashboard": "Terug naar dashboard",
     "bundleUnavailableTitle": "Extensiebundel niet beschikbaar.",
     "bundleUnavailableDescription": "De extensiebundel ontbreekt of is niet geüpload.",
     "runtimeDomainUnavailableTitle": "Runtime-domein van de extensie niet beschikbaar.",
@@ -376,12 +380,53 @@
     "extensionRemoved": "Extensie verwijderd",
     "reprovisionFailed": "Herprovisionering mislukt",
     "manifestReadFailed": "Kan manifestbestand niet lezen",
-    "invalidBundleExtension": "Bestand moet eindigen op \".tar.zst\": {{filename}}"
+    "invalidBundleExtension": "Bestand moet eindigen op \".tar.zst\": {{filename}}",
+    "bundleTooLarge": "Dit pakket is {{size}}. De huidige limiet is {{limit}} per pakket.",
+    "loadSchedulesFailed": "Kan extensieschema’s niet laden"
   },
   "debug": {
     "scopeToOneInstall": "Beperken tot één installatie",
     "overrideTenantContext": "Tenantcontext overschrijven",
-    "matchRequestId": "x-request-id / context.request_id matchen"
+    "matchRequestId": "x-request-id / context.request_id matchen",
+    "title": "Foutopsporingsconsole voor extensies",
+    "description": "Live stdout/stderr en gestructureerde logboeken die de runner voor deze extensie streamt. Gebruik de onderstaande filters om te beperken tot een tenant, installatie of specifieke aanvraagstroom.",
+    "extensionId": "Extensie-ID",
+    "installIdLabel": "Installatie-ID (optioneel, filter aan clientzijde)",
+    "tenantIdLabel": "Tenant-ID (optioneel, overschrijving door beheerder)",
+    "requestIdLabel": "Aanvraag-ID (optioneel, filter aan clientzijde)",
+    "stop": "Stoppen",
+    "clear": "Wissen",
+    "empty": "Nog geen foutopsporingsgebeurtenissen. Start de stream en roep uw extensie aan.",
+    "emptyHelp": "Controleer of de foutopsporingsstream van de runner is ingeschakeld en of uw extensie logt via de aangeboden logging-API's (alga.log) of via stderr voor fouten.",
+    "event": {
+      "truncated": "[afgekapt]",
+      "request": "aanvraag:",
+      "tenant": "tenant:",
+      "install": "installatie:"
+    },
+    "help": {
+      "title": "Zo gebruikt u deze console",
+      "runner": "Start de extensierunner met de foutopsporingsstream ingeschakeld en het servicetoken geconfigureerd, zodat `/api/ext-debug/stream` zich kan abonneren. Als u hierboven een verbindingsfout ziet, controleer dan of `RUNNER_BASE_URL` (of het geconfigureerde eindpunt van de runner) vanaf deze server bereikbaar is.",
+      "logging": "Gebruik de logfuncties voor extensies (bijv. `alga.log`) in plaats van geheimen af te drukken; logboeken verschijnen in deze weergave wanneer dat is toegestaan.",
+      "requestFlow": "Als u een specifieke aanvraagstroom wilt volgen, kopieert u de aanvraag-ID (bijv. `x-request-id` of `context.request_id`) naar het aanvraag-ID-filter en start u de stream opnieuw.",
+      "scope": "Deze console toont alleen logboeken voor de tenantcontext van de aanroeper, zoals afgedwongen op de server; toegang tot andere tenants is vanuit deze interface niet mogelijk."
+    },
+    "sseFallback": "SSE-verbinding mislukt. Er wordt overgeschakeld naar de pollingmodus. Klik op \"Stream starten\" om door te gaan met polling.",
+    "openFailed": "Kan de foutopsporingsstream niet openen: {{error}}",
+    "sseUnavailable": "SSE niet beschikbaar - polling wordt gebruikt",
+    "selectMode": "Verbindingsmodus selecteren",
+    "sseUnavailableOption": "SSE (niet beschikbaar)",
+    "polling": "Polling",
+    "connecting": "Verbinden…",
+    "startStream": "Stream starten",
+    "showLogs": "logboeken",
+    "autoScroll": "automatisch scrollen",
+    "status": {
+      "polling": "polling actief",
+      "connected": "verbonden",
+      "connecting": "verbinding maken",
+      "idle": "inactief"
+    }
   },
   "permissions": {
     "severity": {

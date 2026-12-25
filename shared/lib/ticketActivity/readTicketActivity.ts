@@ -7,13 +7,18 @@
  *
  * Permission enforcement is the caller's responsibility — this module assumes
  * the caller has already verified the requesting user can read the ticket
- * (via the existing internal-ticket permission checks). The
+ * (via the existing internal-ticket permission checks) and passes
+ * includeExternalLinkActivity from the reader's ticket identity policy. The
  * `buildUnifiedTicketTimeline` helper is internal-only by design; the client
  * portal MUST NOT call it in v1.
  */
 
 import type { Knex } from 'knex';
+import { compareHistoricalTimestamps } from '../tickets/historicalTimestamp';
 import { tenantDb } from '@alga-psa/db';
+import { isCommercialTimeEntry, operationalTimeEntriesOnly } from '@alga-psa/types';
+import { attachViaPrincipalNames } from '../viaPrincipal/viaPrincipalNames';
+import { admitInternalReaderAudienceSql, type InternalReaderAudienceSql, type InternalReaderIdentity } from '../commentAudience';
 
 import type {
   TicketActivityChanges,
@@ -71,6 +76,32 @@ export interface ReadTicketActivityOptions {
   limit?: number;
   /** Filter by event type. */
   eventTypes?: string[];
+  /**
+   * The internal user the activity is read for: their id, or the user row the request loaded.
+   * Named, events about a comment that user's organization may not read (and about a file
+   * attached to one) are omitted in the same statement: MSP staff still see every event, a seat
+   * technician none about a private note. A loaded row that says no seat assignment binds the
+   * user adds nothing to the statement.
+   */
+  internalReaderId?: InternalReaderIdentity;
+  /** Omit link audit rows when the reader's ticket identity policy hides external identifiers. */
+  includeExternalLinkActivity?: boolean;
+}
+
+const UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+
+/**
+ * Activity rows an internal reader may see, by the audience of the comment each row is about.
+ * `entity_id` is free text, so it is read as a uuid only when it is one; a comment event whose
+ * comment cannot be resolved (deleted, malformed) fails closed for everyone but staff.
+ */
+function activityVisibleToInternalReaderSql(knex: Knex | Knex.Transaction, audience: InternalReaderAudienceSql): Knex.Raw {
+  const entityUuid = () => knex.raw('CASE WHEN ticket_audit_logs.entity_id ~ ? THEN ticket_audit_logs.entity_id::uuid END', [UUID_PATTERN]);
+  return knex.raw(`((?) OR CASE ticket_audit_logs.entity_type
+      WHEN 'comment' THEN (?)
+      WHEN 'document' THEN (?)
+      ELSE TRUE END)`,
+  [audience.staff, audience.commentVisible(entityUuid()), audience.documentVisible(entityUuid())]);
 }
 
 function tenantScopedTable(
@@ -79,6 +110,13 @@ function tenantScopedTable(
   tenant: string
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+// Return text under a distinct alias so pg's Date parser cannot truncate
+// PostgreSQL microseconds AND Citus single-table query deparsing does not hit
+// `ORDER BY "<col>" is ambiguous` against `table.*`.
+function timelineTimestamp(conn: Knex | Knex.Transaction, column: string, alias: string): Knex.Raw {
+  return conn.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, [column, alias]);
 }
 
 export async function readTicketActivity(
@@ -92,11 +130,19 @@ export async function readTicketActivity(
 
   let q = tenantScopedTable(knex, 'ticket_audit_logs', tenant)
     .where({ ticket_id: ticketId })
+    .select('ticket_audit_logs.*', timelineTimestamp(knex, 'ticket_audit_logs.occurred_at', 'occurred_at_iso'))
     .orderBy([
-      { column: 'occurred_at', order: 'desc' },
+      { column: 'ticket_audit_logs.occurred_at', order: 'desc' },
       { column: 'audit_id', order: 'desc' },
     ]);
 
+  const audience = opts.internalReaderId ? admitInternalReaderAudienceSql(knex, tenant, opts.internalReaderId) : null;
+  if (audience) q = q.whereRaw('?', [activityVisibleToInternalReaderSql(knex, audience)]);
+  // Read-side filtering also covers existing audit rows and removed links. No
+  // current external_entity_links row is required to protect the old identity.
+  if (opts.includeExternalLinkActivity === false) {
+    q = q.whereNot('source', 'external_link').whereNot('event_type', 'like', 'TICKET_EXTERNAL_LINK_%');
+  }
   if (opts.eventTypes && opts.eventTypes.length > 0) {
     q = q.whereIn('event_type', opts.eventTypes);
   }
@@ -105,7 +151,8 @@ export async function readTicketActivity(
   }
 
   const rows = (await q) as Array<Record<string, unknown>>;
-  return rows.map((row) => normalizeActivityRow(row));
+  const activities = rows.map((row) => normalizeActivityRow(row));
+  return attachViaPrincipalNames(knex, tenant, activities, 'via_principal_user_id');
 }
 
 function normalizeActivityRow(row: Record<string, unknown>): TicketActivityRow {
@@ -122,13 +169,16 @@ function normalizeActivityRow(row: Record<string, unknown>): TicketActivityRow {
     actor_user_id: (row.actor_user_id as string | null) ?? null,
     actor_contact_id: (row.actor_contact_id as string | null) ?? null,
     actor_display_name: (row.actor_display_name as string | null) ?? null,
+    via_principal_user_id: (row.via_principal_user_id as string | null | undefined) ?? null,
     actor_reference_id: (row.actor_reference_id as string | null) ?? null,
     actor_organization_name: (row.actor_organization_name as string | null) ?? null,
     source: row.source as string,
-    occurred_at:
-      row.occurred_at instanceof Date
-        ? row.occurred_at.toISOString()
-        : (row.occurred_at as string),
+    occurred_at: (() => {
+      const rawOccurredAt = row.occurred_at_iso ?? row.occurred_at;
+      return rawOccurredAt instanceof Date
+        ? rawOccurredAt.toISOString()
+        : (rawOccurredAt as string);
+    })(),
     changes:
       typeof changes === 'string' ? (JSON.parse(changes) as TicketActivityChanges) : (changes ?? {}),
     details:
@@ -147,10 +197,16 @@ export interface BuildUnifiedTimelineOptions {
   includeInternalNotes?: boolean;
   /** Include ticket-linked time entries in the merged timeline. Default false. */
   includeTimeEntries?: boolean;
+  /** Time events are operational entries only (a seat technician's view, S28 / F069): commercial entries are not read. */
+  operationalTimeOnly?: boolean;
   /** Include ticket-linked RMM alerts in the merged timeline. Default false. */
   includeAlerts?: boolean;
   /** Sort order. Default 'desc' (newest first). */
   order?: 'asc' | 'desc';
+  /** The internal user the timeline is read for; see `ReadTicketActivityOptions.internalReaderId`. */
+  internalReaderId?: InternalReaderIdentity;
+  /** Omit link audit rows when the reader's ticket identity policy hides external identifiers. */
+  includeExternalLinkActivity?: boolean;
 }
 
 function normalizeRequiredIso(value: unknown, fieldName: string): string {
@@ -217,12 +273,11 @@ export function mergeTimelineEntries(
 ): TicketTimelineEntry[] {
   const merged = [...entries];
   merged.sort((a, b) => {
-    if (a.occurredAt === b.occurredAt) {
+    const chronological = compareHistoricalTimestamps(a.occurredAt, b.occurredAt);
+    if (chronological === 0) {
       return order === 'asc' ? a.sortId.localeCompare(b.sortId) : b.sortId.localeCompare(a.sortId);
     }
-    return order === 'asc'
-      ? a.occurredAt.localeCompare(b.occurredAt)
-      : b.occurredAt.localeCompare(a.occurredAt);
+    return order === 'asc' ? chronological : -chronological;
   });
 
   return merged;
@@ -251,15 +306,21 @@ export async function buildUnifiedTicketTimeline(
   const includeTimeEntries = opts.includeTimeEntries ?? false;
   const includeAlerts = opts.includeAlerts ?? false;
 
-  const activityRows = await readTicketActivity(knex, tenant, ticketId);
+  const activityRows = await readTicketActivity(knex, tenant, ticketId, {
+    internalReaderId: opts.internalReaderId,
+    includeExternalLinkActivity: opts.includeExternalLinkActivity,
+  });
 
   let commentQuery = tenantScopedTable(knex, 'comments', tenant)
-    .where({ ticket_id: ticketId });
+    .where({ ticket_id: ticketId })
+    .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at_iso'));
   if (!includeInternal) {
     commentQuery = commentQuery.where((qb) =>
       qb.where('is_internal', false).orWhereNull('is_internal'),
     );
   }
+  const audience = opts.internalReaderId ? admitInternalReaderAudienceSql(knex, tenant, opts.internalReaderId) : null;
+  if (audience) commentQuery = commentQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
   const commentRows = (await commentQuery) as Array<Record<string, unknown>>;
 
   const activityEntries: TicketTimelineEntry[] = activityRows.map((row) => ({
@@ -270,15 +331,18 @@ export async function buildUnifiedTicketTimeline(
   }));
 
   const commentEntries: TicketTimelineEntry[] = commentRows.map((row) => {
+    const { created_at_iso: createdAtIso, ...rest } = row;
+    const rawCreatedAt = createdAtIso ?? rest.created_at;
     const createdAt =
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : (row.created_at as string);
+      rawCreatedAt instanceof Date
+        ? rawCreatedAt.toISOString()
+        : (rawCreatedAt as string);
+    const comment = createdAtIso !== undefined ? { ...rest, created_at: createdAt } : rest;
     return {
       type: 'comment',
       occurredAt: createdAt,
       sortId: (row.comment_id as string) ?? '',
-      comment: row,
+      comment,
     };
   });
 
@@ -295,12 +359,14 @@ export async function buildUnifiedTicketTimeline(
         'te.start_time',
         'te.end_time',
         'te.billable_duration',
+        'te.billing_mode',
         'te.notes',
         'te.work_date',
         knex.raw(
           "NULLIF(TRIM(CONCAT_WS(' ', NULLIF(u.first_name, ''), NULLIF(u.last_name, ''))), '') AS user_display_name",
         ),
       );
+    if (opts.operationalTimeOnly) operationalTimeEntriesOnly(timeEntryQuery, 'te');
     tenantDb(knex, tenant).tenantJoin(timeEntryQuery, 'users as u', 'te.user_id', 'u.user_id', { type: 'left' });
 
     const timeEntryRows = (await timeEntryQuery) as Array<Record<string, unknown>>;
@@ -312,7 +378,10 @@ export async function buildUnifiedTicketTimeline(
         user_display_name: (row.user_display_name as string | null) ?? null,
         start_time: startTime,
         end_time: normalizeNullableIso(row.end_time, 'time_entries.end_time'),
-        billable_duration: normalizeRequiredNumber(row.billable_duration, 'time_entries.billable_duration'),
+        // An operational entry is never billable (S28): the Timeline chip follows billing_mode, not the stored minutes.
+        billable_duration: isCommercialTimeEntry({ billing_mode: row.billing_mode as string | null })
+          ? normalizeRequiredNumber(row.billable_duration, 'time_entries.billable_duration')
+          : 0,
         notes: (row.notes as string | null) ?? null,
         work_date: normalizeNullableDate(row.work_date, 'time_entries.work_date'),
       };

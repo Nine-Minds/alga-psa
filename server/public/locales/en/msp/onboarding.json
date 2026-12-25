@@ -9,8 +9,6 @@
       "invite": "Invite",
       "next": "Next",
       "retry": "Retry",
-      "save": "Save",
-      "saving": "Saving...",
       "skip": "Skip",
       "submit": "Submit"
     },
@@ -23,17 +21,17 @@
     "yes": "Yes"
   },
   "onboardingProvider": {
-    "title": "Onboarding Provider",
+    "title": "Onboarding provider",
     "description": "Route-level onboarding gate that checks tenant completion state and redirects incomplete tenants into the wizard"
   },
   "onboardingWizard": {
-    "title": "Onboarding Wizard",
+    "title": "Onboarding wizard",
     "description": "Wizard shell for MSP tenant setup with dialog/full-page presentation, progress, validation, and completion flows",
     "steps": {
-      "clientInfo": "Your Company",
-      "teamMembers": "Team Members",
-      "addClient": "Add Client",
-      "clientContact": "Client Contact",
+      "clientInfo": "Your company",
+      "teamMembers": "Team members",
+      "addClient": "Add client",
+      "clientContact": "Client contact",
       "billing": "Billing",
       "ticketing": "Ticketing",
       "algadeskWorkspace": "Workspace"
@@ -53,26 +51,25 @@
       "completeOnboarding": "Failed to complete onboarding"
     },
     "debug": {
-      "title": "Debug Info:",
-      "currentStep": "Current Step: {{stepIndex}} ({{stepName}})",
-      "isValid": "Is Valid: {{value}}",
-      "isRequired": "Is Required: {{value}}",
-      "viewData": "View Data"
+      "title": "Debug info:",
+      "currentStep": "Current step: {{stepIndex}} ({{stepName}})",
+      "isValid": "Is valid: {{value}}",
+      "isRequired": "Is required: {{value}}",
+      "viewData": "View data"
     },
     "actions": {
-      "finish": "Finish Setup",
-      "saving": "Saving...",
+      "finish": "Finish setup",
       "completing": "Completing..."
     },
     "shell": {
-      "title": "Setup Your System",
+      "title": "Setup your system",
       "description": "Let's get your workspace configured and ready to use.",
-      "algadeskTitle": "Set Up AlgaDesk",
+      "algadeskTitle": "Set up AlgaDesk",
       "algadeskDescription": "Configure your help desk workspace, clients, and ticketing defaults."
     }
   },
   "addClientStep": {
-    "title": "Add Client Step",
+    "title": "Add client step",
     "description": "Wizard step for creating or revisiting the primary client record during onboarding",
     "validation": {
       "email": {
@@ -89,7 +86,7 @@
       }
     },
     "header": {
-      "title": "Add Your First Client",
+      "title": "Add your first client",
       "description": "Let's add your first client to get started. You can skip this and add clients later."
     },
     "created": {
@@ -98,15 +95,15 @@
     },
     "fields": {
       "clientName": {
-        "label": "Client Name",
+        "label": "Client name",
         "placeholder": "Example Corp"
       },
       "clientEmail": {
-        "label": "Client Email",
+        "label": "Client email",
         "placeholder": "contact@example.com"
       },
       "clientPhone": {
-        "label": "Phone Number",
+        "label": "Phone number",
         "placeholder": "+1 (555) 123-4567"
       },
       "website": {
@@ -124,7 +121,7 @@
     }
   },
   "billingSetupStep": {
-    "title": "Billing Setup Step",
+    "title": "Billing setup step",
     "description": "Wizard step for defining the initial service, pricing, billing mode, and contract line defaults",
     "serviceTypes": {
       "toasts": {
@@ -138,36 +135,36 @@
         "createRetry": "Failed to create service type. Please try again."
       },
       "actions": {
-        "manage": "Manage Service Types",
-        "import": "Import from Standard",
-        "add": "Add New",
-        "confirmAdd": "Add Service Type"
+        "manage": "Manage service types",
+        "import": "Import from standard",
+        "add": "Add new",
+        "confirmAdd": "Add service type"
       },
       "noteLabel": "Note:",
       "description": "Service types are taxonomy labels for organization and filtering. Billing mode is configured separately on each service. You can rename, add, or remove types anytime later from Settings.",
       "addForm": {
-        "title": "Add New Service Type",
+        "title": "Add new service type",
         "fields": {
           "name": {
             "label": "Name *",
-            "placeholder": "e.g., Premium Support"
+            "placeholder": "e.g., Premium support"
           },
           "description": {
             "label": "Description",
             "placeholder": "Describe this service type..."
           },
           "billingMethod": {
-            "label": "Billing Method *"
+            "label": "Billing method *"
           },
           "displayOrder": {
-            "label": "Display Order",
+            "label": "Display order",
             "placeholder": "Leave empty for auto-generate",
             "help": "Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first."
           }
         }
       },
       "import": {
-        "title": "Suggested Service Types",
+        "title": "Suggested service types",
         "description": "These are standard for most MSPs. Uncheck any you don't want, then confirm to add the rest. You can rename or remove them later.",
         "success": {
           "titleOne": "Service type imported successfully!",
@@ -178,26 +175,26 @@
         },
         "actions": {
           "importing": "Adding...",
-          "importSelected": "Confirm & Add ({{count}})"
+          "importSelected": "Confirm & add ({{count}})"
         }
       },
       "table": {
         "headers": {
           "name": "Name",
-          "billingMethod": "Billing Method",
+          "billingMethod": "Billing method",
           "order": "Order",
           "actions": "Actions"
         }
       },
       "current": {
-        "title": "Current Service Types",
+        "title": "Current service types",
         "removeTitle": "Remove service type"
       }
     },
     "header": {
-      "title": "Billing Setup",
+      "title": "Billing setup",
       "description": "Set your default currency and create your first service.",
-      "serviceTitle": "Create Your First Service",
+      "serviceTitle": "Create your first service",
       "serviceDescription": "Add a service and choose how it should be billed. Service type identifies the service category, while billing mode controls pricing behavior."
     },
     "created": {
@@ -206,45 +203,45 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Service Name *",
-        "placeholder": "Managed IT Services"
+        "label": "Service name *",
+        "placeholder": "Managed IT services"
       },
       "serviceDescription": {
-        "label": "Service Description",
+        "label": "Service description",
         "placeholder": "Comprehensive IT support and management services..."
       },
       "serviceType": {
-        "label": "Service Type *",
+        "label": "Service type *",
         "required": "(Required)",
         "emptyPlaceholder": "Create or import service types",
         "placeholder": "Select a service type",
         "emptyHelp": "Confirm a suggested service type below, or add your own. You can change these later."
       },
       "billingMode": {
-        "label": "Billing Mode"
+        "label": "Billing mode"
       },
       "defaultRate": {
-        "label": "Default Rate",
+        "label": "Default rate",
         "placeholder": "150"
       },
       "defaultCurrency": {
-        "label": "Default Currency *",
+        "label": "Default currency *",
         "description": "This currency will be used as the default across all billing: services, contracts, quotes, and invoices. You can override it per client later."
       }
     },
     "billingMethods": {
       "fixed": "Fixed",
       "hourly": "Hourly",
-      "usageBased": "Usage Based",
+      "usageBased": "Usage based",
       "usage": "Usage"
     },
     "validation": {
-      "actionRequiredLabel": "Action Required:",
+      "actionRequiredLabel": "Action required:",
       "actionRequiredDescription": "Confirm a suggested service type above, or add your own, before creating a service."
     }
   },
   "clientContactStep": {
-    "title": "Client Contact Step",
+    "title": "Client contact step",
     "description": "Wizard step for collecting the main client contact details",
     "validation": {
       "email": {
@@ -252,11 +249,11 @@
       }
     },
     "empty": {
-      "title": "Client Contact",
+      "title": "Client contact",
       "description": "No client information was provided. Skip this step or go back to add a client first."
     },
     "header": {
-      "title": "Add Contact for {{clientName}}",
+      "title": "Add contact for {{clientName}}",
       "clientFallback": "Client",
       "description": "Add a primary contact person for this client."
     },
@@ -268,16 +265,16 @@
     },
     "fields": {
       "contactName": {
-        "label": "Contact Name",
+        "label": "Contact name",
         "placeholder": "John Smith"
       },
       "contactEmail": {
-        "label": "Contact Email",
+        "label": "Contact email",
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Role/Title",
-        "placeholder": "IT Manager"
+        "label": "Role/title",
+        "placeholder": "IT manager"
       }
     },
     "common": {
@@ -288,14 +285,14 @@
     }
   },
   "clientInfoStep": {
-    "title": "Client Info Step",
+    "title": "Client info step",
     "description": "Wizard step for collecting MSP operator identity, company information, and initial client basics",
     "revisit": {
-      "title": "Company Information",
+      "title": "Company information",
       "description": "Review or update your company details.",
       "fields": {
         "companyName": {
-          "label": "Company Name",
+          "label": "Company name",
           "placeholder": "Acme IT Solutions"
         }
       },
@@ -305,24 +302,24 @@
       "noteLabel": "Note:"
     },
     "header": {
-      "title": "Your Company & Admin Account",
+      "title": "Your company & admin account",
       "description": "Let's start with your MSP's own company details and your admin login, not a client you support."
     },
     "fields": {
       "firstName": {
-        "label": "First Name",
+        "label": "First name",
         "placeholder": "John"
       },
       "lastName": {
-        "label": "Last Name",
+        "label": "Last name",
         "placeholder": "Doe"
       },
       "companyName": {
-        "label": "Company Name",
+        "label": "Company name",
         "placeholder": "Acme IT Solutions"
       },
       "email": {
-        "label": "Email Address",
+        "label": "Email address",
         "placeholder": "john@acmeit.com",
         "help": "This will be used for signing in to your account."
       },
@@ -333,46 +330,47 @@
       }
     },
     "address": {
-      "title": "Company Address",
-      "description": "Prefilled from your billing details — review and correct if needed. This address appears on your invoices and quotes.",
+      "title": "Company address",
+      "description": "This address appears on your invoices and quotes.",
+      "prefilledFromBilling": "Some of these values were filled in from your billing details. Please review them.",
       "fields": {
         "addressLine1": {
-          "label": "Address Line 1",
+          "label": "Address line 1",
           "placeholder": "123 Main St"
         },
         "addressLine2": {
-          "label": "Address Line 2",
+          "label": "Address line 2",
           "placeholder": "Suite 100"
         },
         "city": {
           "label": "City"
         },
         "stateProvince": {
-          "label": "State/Province"
+          "label": "State/province"
         },
         "postalCode": {
-          "label": "Postal Code"
+          "label": "Postal code"
         },
         "country": {
           "label": "Country",
-          "placeholder": "Select Country"
+          "placeholder": "Select country"
         }
       }
     },
     "password": {
       "resetRequired": {
-        "title": "Password Reset Required",
+        "title": "Password reset required",
         "description": "You must set a new password to continue with the setup process. This step cannot be skipped."
       },
-      "title": "Set Your Password",
+      "title": "Set your password",
       "description": "Please set a new password to replace your temporary password.",
       "fields": {
         "newPassword": {
-          "label": "New Password",
+          "label": "New password",
           "placeholder": "Create a strong password"
         },
         "confirmPassword": {
-          "label": "Confirm Password",
+          "label": "Confirm password",
           "placeholder": "Re-enter your password",
           "match": "Passwords match",
           "mismatch": "Passwords do not match"
@@ -395,10 +393,21 @@
     },
     "footer": {
       "note": "All fields on this page are required to proceed."
+    },
+    "validation": {
+      "email": {
+        "required": "Email address is required",
+        "spacesOnly": "Email address cannot contain only spaces",
+        "noEmoji": "Email address cannot contain emojis",
+        "invalid": "Please enter a valid email address",
+        "permanentBusiness": "Please use a permanent business email address",
+        "business": "Please enter a valid business email address",
+        "domain": "Please enter a valid email domain"
+      }
     }
   },
   "teamMembersStep": {
-    "title": "Team Members Step",
+    "title": "Team members step",
     "description": "Wizard step for inviting initial team members and assigning onboarding roles",
     "license": {
       "limitReached": "License limit reached ({{current}}/{{limit}}). Contact support to increase your license limit.",
@@ -407,7 +416,7 @@
         "other": "You can add {{count}} more team members."
       },
       "summary": {
-        "noLimit": "Users: {{count}} (No limit)",
+        "noLimit": "Users: {{count}} (no limit)",
         "limited": "Users: {{current}}/{{limit}}"
       }
     },
@@ -423,7 +432,7 @@
       "generic": "An error occurred"
     },
     "header": {
-      "title": "Invite Team Members",
+      "title": "Invite team members",
       "description": "Add your team members to get them started. You can skip this step and add them later."
     },
     "created": {
@@ -437,23 +446,21 @@
       "users": "Invited: {{users}}. They'll receive an email with a link to set their own password."
     },
     "member": {
-      "title": "Team Member {{index}}",
+      "title": "Team member {{index}}",
       "createdBadge": "Created",
       "invitedBadge": "Invited",
       "actions": {
-        "saving": "Saving...",
-        "save": "Save",
         "sending": "Sending...",
-        "sendInvite": "Send Invite"
+        "sendInvite": "Send invite"
       }
     },
     "fields": {
       "firstName": {
-        "label": "First Name",
+        "label": "First name",
         "placeholder": "Jane"
       },
       "lastName": {
-        "label": "Last Name",
+        "label": "Last name",
         "placeholder": "Smith"
       },
       "email": {
@@ -471,7 +478,7 @@
         "passwordHelp": "You set a temporary password now and share it with them directly."
       },
       "password": {
-        "label": "Temporary Password",
+        "label": "Temporary password",
         "placeholder": "Set temporary password",
         "help": "The user will need to change this password on first login"
       }
@@ -483,8 +490,8 @@
       "user": "User"
     },
     "actions": {
-      "saveCurrentFirst": "Save Current Team Member First",
-      "addAnother": "Add Another Team Member"
+      "saveCurrentFirst": "Save current team member first",
+      "addAnother": "Add another team member"
     },
     "unsaved": {
       "title": "Unsaved team member",
@@ -500,7 +507,7 @@
     }
   },
   "ticketingConfigStep": {
-    "title": "Ticketing Config Step",
+    "title": "Ticketing config step",
     "description": "Wizard step for configuring boards, statuses, priorities, categories, and SLA defaults during onboarding",
     "boards": {
       "toasts": {
@@ -523,15 +530,15 @@
       "description": "Boards help organize tickets by department, team, or workflow type. When clients create tickets through the client portal, they will automatically be assigned to the board marked as default.",
       "tip": "Click the star in the Default column to change which board is the default.",
       "actions": {
-        "import": "Import from Standard",
-        "add": "Add New Board",
-        "confirmAdd": "Add Board"
+        "import": "Import from standard",
+        "add": "Add new board",
+        "confirmAdd": "Add board"
       },
       "addForm": {
-        "title": "Add New Board",
+        "title": "Add new board",
         "fields": {
           "name": {
-            "label": "Board Name *",
+            "label": "Board name *",
             "placeholder": "Enter board name"
           },
           "description": {
@@ -539,7 +546,7 @@
             "placeholder": "Enter description"
           },
           "displayOrder": {
-            "label": "Display Order",
+            "label": "Display order",
             "placeholder": "Leave empty for auto-generate",
             "help": "Controls the order in which boards appear in dropdown menus throughout the platform. Lower numbers appear first."
           },
@@ -547,14 +554,15 @@
             "label": "Make this board ITIL compliant"
           }
         },
-        "configurationTitle": "Board Configuration"
+        "configurationTitle": "Board configuration"
       },
       "import": {
-        "title": "Import Standard Boards",
+        "title": "Import standard boards",
         "success": {
           "one": "Successfully imported 1 board.",
           "other": "Successfully imported {{count}} boards."
-        }
+        },
+        "empty": "All standard boards are already imported."
       },
       "table": {
         "headers": {
@@ -565,7 +573,7 @@
         }
       },
       "current": {
-        "title": "Current Boards",
+        "title": "Current boards",
         "defaultTitle": "Default board",
         "setDefaultTitle": "Set as default board",
         "removeTitle": "Remove board"
@@ -574,19 +582,21 @@
     "categories": {
       "import": {
         "unknownParent": "Unknown parent",
-        "title": "Import Standard Categories",
+        "title": "Import standard categories",
         "success": {
           "one": "Successfully imported 1 category.",
           "other": "Successfully imported {{count}} categories."
         },
         "targetBoard": {
-          "label": "Target Board *",
+          "label": "Target board *",
           "placeholder": "Select a board for imported categories",
           "help": "All imported categories will be assigned to this board"
         },
-        "parentAutoSelectTitle": "Parent category will be automatically selected"
+        "parentAutoSelectTitle": "Parent category will be automatically selected",
+        "empty": "This board already has all the standard categories."
       },
       "errors": {
+        "import": "Failed to import categories. Please try again.",
         "missingParents": "Cannot import subcategories without their parent categories. Please also select: {{parents}}",
         "duplicate": "Category already exists in this board",
         "create": "Failed to create category. Please try again.",
@@ -602,28 +612,28 @@
       "requiresBoard": "(requires board)",
       "description": "Categories help organize tickets by type of issue or request. You can create parent categories with subcategories for better organization. Examples include Technical Support (with subcategories like Hardware, Software, Network) or Service Requests.",
       "actions": {
-        "import": "Import from Standard",
-        "add": "Add New Category",
-        "confirmAdd": "Add Category"
+        "import": "Import from standard",
+        "add": "Add new category",
+        "confirmAdd": "Add category"
       },
       "addForm": {
-        "title": "Add New Category",
+        "title": "Add new category",
         "fields": {
           "name": {
-            "label": "Category Name *",
+            "label": "Category name *",
             "placeholder": "Enter category name"
           },
           "board": {
-            "label": "Target Board *",
+            "label": "Target board *",
             "placeholder": "Select a board"
           },
           "parent": {
-            "label": "Parent Category",
-            "noneOption": "None (Top-level category)",
+            "label": "Parent category",
+            "noneOption": "None (top-level category)",
             "placeholder": "Select parent category"
           },
           "displayOrder": {
-            "label": "Display Order",
+            "label": "Display order",
             "placeholder": "Leave empty for auto-generate",
             "help": "Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first."
           }
@@ -636,7 +646,7 @@
         }
       },
       "current": {
-        "title": "Current Categories ({{count}} total)",
+        "title": "Current categories ({{count}} total)",
         "removeTitle": "Remove category"
       }
     },
@@ -670,39 +680,40 @@
       },
       "noBoardWarning": "Create or import a board before configuring statuses. Each board needs its own open default status.",
       "actions": {
-        "import": "Import from Standard",
-        "add": "Add New Status",
-        "confirmAdd": "Add Status"
+        "import": "Import from standard",
+        "add": "Add new status",
+        "confirmAdd": "Add status"
       },
       "addForm": {
-        "title": "Add New Status",
+        "title": "Add new status",
         "fields": {
           "name": {
-            "label": "Status Name *",
+            "label": "Status name *",
             "placeholder": "Enter status name"
           },
           "displayOrder": {
-            "label": "Display Order",
+            "label": "Display order",
             "placeholder": "Leave empty for auto-generate",
             "help": "Controls the order in which statuses appear in dropdown menus throughout the platform. Lower numbers appear first.",
             "reassigned": "Display order {{requested}} is already used on this board, so {{assigned}} was used instead."
           },
           "state": {
-            "label": "Status Type",
-            "closedLabel": "Closed Status",
-            "openLabel": "Open Status",
+            "label": "Status type",
+            "closedLabel": "Closed status",
+            "openLabel": "Open status",
             "closedHelp": "This status indicates the ticket is resolved and closed",
             "openHelp": "This status indicates the ticket is still open and needs attention"
           }
         }
       },
       "import": {
-        "title": "Import Standard Statuses",
+        "title": "Import standard statuses",
         "targetBoard": "Importing into {{boardName}}.",
         "success": {
           "one": "Successfully imported 1 status.",
           "other": "Successfully imported {{count}} statuses."
-        }
+        },
+        "empty": "This board already has all the standard statuses."
       },
       "table": {
         "headers": {
@@ -717,8 +728,8 @@
         "open": "Open"
       },
       "current": {
-        "title": "Current Statuses",
-        "titleWithBoard": "Current Statuses for {{boardName}}",
+        "title": "Current statuses",
+        "titleWithBoard": "Current statuses for {{boardName}}",
         "defaultTitle": "Default status",
         "setDefaultTitle": "Set as default status",
         "removeTitle": "Remove status"
@@ -744,34 +755,35 @@
       "title": "Priorities",
       "description": "Priorities help determine the urgency of tickets and service level agreements (SLAs). Each priority has a color for quick visual identification. Typical priorities include Critical (red), High (orange), Medium (blue), and Low (green).",
       "actions": {
-        "import": "Import from Standard",
-        "add": "Add New Priority",
-        "confirmAdd": "Add Priority"
+        "import": "Import from standard",
+        "add": "Add new priority",
+        "confirmAdd": "Add priority"
       },
       "addForm": {
-        "title": "Add New Priority",
+        "title": "Add new priority",
         "fields": {
           "name": {
-            "label": "Priority Name *",
+            "label": "Priority name *",
             "placeholder": "Enter priority name"
           },
           "displayOrder": {
-            "label": "Display Order",
+            "label": "Display order",
             "placeholder": "Leave empty for auto-generate",
             "help": "Controls the order in which priorities appear in dropdown menus throughout the platform. Lower numbers appear first."
           },
           "color": {
-            "label": "Priority Color",
-            "choose": "Choose Color"
+            "label": "Priority color",
+            "choose": "Choose color"
           }
         }
       },
       "import": {
-        "title": "Import Standard Priorities",
+        "title": "Import standard priorities",
         "success": {
           "one": "Successfully imported 1 priority.",
           "other": "Successfully imported {{count}} priorities."
-        }
+        },
+        "empty": "All standard priorities are already imported."
       },
       "table": {
         "headers": {
@@ -781,7 +793,7 @@
         }
       },
       "current": {
-        "title": "Current Priorities",
+        "title": "Current priorities",
         "removeTitle": "Remove priority"
       }
     },
@@ -797,30 +809,33 @@
       },
       "table": {
         "actions": "Actions"
+      },
+      "import": {
+        "loading": "Loading available items..."
       }
     },
     "header": {
-      "title": "Configure Ticketing System",
+      "title": "Configure ticketing system",
       "description": "Set up your support ticketing system. Import standard configurations or create your own."
     },
     "loading": {
       "description": "Loading existing configuration..."
     },
     "numbering": {
-      "title": "Ticket Numbering",
+      "title": "Ticket numbering",
       "description": "Configure how ticket numbers are generated. Each ticket will have a unique identifier consisting of an optional prefix and a sequential number with optional zero-padding.",
       "fields": {
         "prefix": {
-          "label": "Ticket Prefix",
+          "label": "Ticket prefix",
           "placeholder": "TK-",
           "help": "Optional. Leave empty for no prefix or enter a custom prefix (e.g., \"TK-\", \"TICKET-\")"
         },
         "paddingLength": {
-          "label": "Padding Length",
+          "label": "Padding length",
           "help": "Minimum total digits. E.g., 6 makes \"1\" become \"000001\""
         },
         "startNumber": {
-          "label": "Starting Number"
+          "label": "Starting number"
         }
       },
       "example": "Example: {{value}}"
@@ -829,9 +844,9 @@
       "actions": {
         "openReference": "View ITIL categories and priority matrix"
       },
-      "title": "ITIL Standards Reference",
+      "title": "ITIL standards reference",
       "categories": {
-        "title": "ITIL Standard Categories and Subcategories",
+        "title": "ITIL standard categories and subcategories",
         "hardware": {
           "title": "Hardware",
           "server": "• Server",
@@ -879,21 +894,21 @@
         }
       },
       "matrix": {
-        "title": "ITIL Priority Matrix (Impact × Urgency)",
+        "title": "ITIL priority matrix (impact × urgency)",
         "urgency": {
           "high": "High",
           "label": "Urgency",
-          "mediumHigh": "Medium-High",
+          "mediumHigh": "Medium-high",
           "medium": "Medium",
-          "mediumLow": "Medium-Low",
+          "mediumLow": "Medium-low",
           "low": "Low"
         },
         "impact": {
-          "high": "High Impact (1)",
-          "mediumHigh": "Medium-High Impact (2)",
-          "medium": "Medium Impact (3)",
-          "mediumLow": "Medium-Low Impact (4)",
-          "low": "Low Impact (5)"
+          "high": "High impact (1)",
+          "mediumHigh": "Medium-high impact (2)",
+          "medium": "Medium impact (3)",
+          "mediumLow": "Medium-low impact (4)",
+          "low": "Low impact (5)"
         },
         "priority": {
           "critical": "Critical (1)",
@@ -905,14 +920,14 @@
         "explanation": {
           "impact": "Impact: How many users/business functions are affected?",
           "urgency": "Urgency: How quickly does this need to be resolved?",
-          "priority": "Priority: Automatically calculated based on Impact × Urgency matrix above."
+          "priority": "Priority: Automatically calculated based on impact × urgency matrix above."
         }
       }
     },
     "supportEmail": {
-      "label": "Support Email",
+      "label": "Support email",
       "placeholder": "support@youritcompany.com",
-      "help": "Saved as your support contact address — shown to clients in the portal and used in appointment emails. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email."
+      "help": "Saved as your support contact address — used in appointment emails, and shown in the client portal’s Need help? panel once you select it under Settings > Client portal > Branding. To turn inbound email into tickets automatically, connect a mailbox later in Settings > Email."
     },
     "finalRequirement": {
       "label": "Required:",
@@ -920,17 +935,17 @@
     }
   },
   "teamSetup": {
-    "title": "Set Up Your Account",
+    "title": "Set up your account",
     "subtitle": "Complete your team member account setup",
-    "accountInformation": "Account Information",
+    "accountInformation": "Account information",
     "name": "Name:",
     "email": "Email:",
     "role": "Role:",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
-    "confirmPassword": "Confirm Password",
+    "confirmPassword": "Confirm password",
     "confirmPasswordPlaceholder": "Confirm your password",
-    "passwordRequirements": "Password Requirements",
+    "passwordRequirements": "Password requirements",
     "requirements": {
       "minLength": "At least 8 characters",
       "hasUppercase": "One uppercase letter",
@@ -939,14 +954,14 @@
       "hasSpecialChar": "One special character",
       "passwordsMatch": "Passwords match"
     },
-    "creatingAccount": "Creating Account...",
-    "createAccount": "Create Account",
+    "creatingAccount": "Creating account...",
+    "createAccount": "Create account",
     "alreadyHaveAccount": "Already have an account?",
     "signIn": "Sign in",
-    "invalidInvitation": "Invalid Invitation",
+    "invalidInvitation": "Invalid invitation",
     "invalidInvitationDescription": "There was a problem with your team invitation",
     "invalidTokenMessage": "The invitation link is invalid or has expired. Please ask your admin to resend the invitation.",
-    "goToSignIn": "Go to Sign In",
+    "goToSignIn": "Go to Sign in",
     "accountReady": "Account ready. Please sign in.",
     "welcome": "Welcome to the team!",
     "errors": {

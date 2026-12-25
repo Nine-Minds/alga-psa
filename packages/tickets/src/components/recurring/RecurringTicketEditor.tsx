@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -25,6 +26,7 @@ import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkelet
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { RecurrenceRuleEditor, defaultRuleForFrequency } from '@alga-psa/ui/components/recurrence/RecurrenceRuleEditor';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -44,12 +46,16 @@ import {
   recurringSchedulePreviewInputSchema,
   recurringTicketDefinitionInputSchema,
   type OpenPreviousPolicy,
+  type RecurringAssetRule,
 } from '../../lib/recurring/definitionInput';
 import type { RecurringTicketOverrides } from '../../lib/recurring/effectiveFields';
 import { TICKET_TITLE_TOKENS } from '../../lib/ticketTitleTokens';
 import type { RecurringDefinitionDetail, RecurringSchedulePreview } from '../../lib/recurring/types';
+import { AssetRuleBuilder } from './AssetRuleBuilder';
+import { AssetRuleMatchesPreview } from './AssetRuleMatchesPreview';
 import { RecurringClientsSection } from './RecurringClientsSection';
 import { RecurringHistorySection } from './RecurringHistorySection';
+import { useRecurringTicketsCrossFeature } from './RecurringTicketsFeatureContext';
 import {
   AssignmentFields,
   BoardStatusFields,
@@ -88,6 +94,9 @@ interface FormState {
   non_business_day_policy: NonBusinessDayPolicy;
   open_previous_policy: OpenPreviousPolicy;
   notify_client_on_create: boolean;
+  /** Null links only the fixed per-client asset lists; a rule adds the devices matching it. */
+  asset_rule: RecurringAssetRule | null;
+  skip_when_no_matching_assets: boolean;
 }
 
 function emptyForm(templateId: string): FormState {
@@ -107,6 +116,8 @@ function emptyForm(templateId: string): FormState {
     non_business_day_policy: 'keep',
     open_previous_policy: 'always_create',
     notify_client_on_create: false,
+    asset_rule: null,
+    skip_when_no_matching_assets: false,
   };
 }
 
@@ -128,6 +139,8 @@ function formFromDetail(detail: RecurringDefinitionDetail): FormState {
     non_business_day_policy: d.non_business_day_policy,
     open_previous_policy: d.open_previous_policy,
     notify_client_on_create: d.notify_client_on_create,
+    asset_rule: d.asset_rule,
+    skip_when_no_matching_assets: d.skip_when_no_matching_assets,
   };
 }
 
@@ -149,6 +162,8 @@ function toInput(form: FormState, isActive: boolean) {
     non_business_day_policy: form.non_business_day_policy,
     open_previous_policy: form.open_previous_policy,
     notify_client_on_create: form.notify_client_on_create,
+    asset_rule: form.asset_rule,
+    skip_when_no_matching_assets: form.skip_when_no_matching_assets,
   };
 }
 
@@ -174,7 +189,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
   const { t, i18n } = useTranslation('features/tickets');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const reference = useTicketFieldReferenceData();
+  const reference = useTicketFieldReferenceData('recurring_ticket');
   const permissions = useRecurringTicketPermissions();
   const templatePermissions = useTicketTemplatePermissions();
   const isNew = definitionId === 'new';
@@ -193,6 +208,8 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
   const [preview, setPreview] = useState<RecurringSchedulePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
+  // Assets are a PSA-only surface: without the asset seam (AlgaDesk) there is nothing to rule over.
+  const showAssets = useRecurringTicketsCrossFeature().renderAssetPicker !== undefined;
 
   const archived = detail?.definition.archived_at != null;
   // Until the permission check resolves nothing is locked, so a permitted user never sees a flash of disabled fields;
@@ -408,24 +425,18 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
 
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <div className="space-y-3">
-        <BackNav id={`${ID}-back`} href="/msp/tickets/recurring">
-          ← {t('recurring.editor.back', 'Recurring tickets')}
-        </BackNav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">
-              {isNew ? t('recurring.editor.newTitle', 'New recurring ticket') : form.name}
-            </h1>
-            {!isNew && (
-              <Badge variant={archived ? 'default-muted' : isActive ? 'success' : 'warning'}>
-                {archived
-                  ? t('recurring.status.archived', 'Archived')
-                  : isActive ? t('recurring.status.active', 'Active') : t('recurring.status.paused', 'Paused')}
-              </Badge>
-            )}
-          </div>
-          <div className="flex gap-2">
+      <PageHeader
+        back={<BackNav id={`${ID}-back`} href="/msp/tickets/recurring" backTo="recurringTickets" />}
+        title={isNew ? t('recurring.editor.newTitle', 'New recurring ticket') : form.name}
+        badges={!isNew && (
+          <Badge variant={archived ? 'default-muted' : isActive ? 'success' : 'warning'}>
+            {archived
+              ? t('recurring.status.archived', 'Archived')
+              : isActive ? t('recurring.status.active', 'Active') : t('recurring.status.paused', 'Paused')}
+          </Badge>
+        )}
+        actions={
+          <>
             {!isNew && !archived && permissions.update && (
               <Button id={`${ID}-toggle-active`} type="button" variant="outline" onClick={() => void toggleActive()}>
                 {isActive ? t('recurring.actions.pause', 'Pause') : t('recurring.actions.resume', 'Resume')}
@@ -437,13 +448,17 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
               </Button>
             )}
             {!readOnly && (
-              <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-                {saving ? t('recurring.actions.saving', 'Saving…') : t('recurring.actions.save', 'Save')}
-              </Button>
+              <FormActions
+                id={ID}
+                mode={isNew ? 'create' : 'edit'}
+                isSaving={saving}
+                saveDisabled={reference.loading}
+                onSave={() => void save()}
+              />
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {archived && (
         <Alert id={`${ID}-archived-alert`}><AlertDescription>{t('recurring.editor.archivedNotice', 'This recurring ticket is archived and can no longer be changed.')}</AlertDescription></Alert>
@@ -661,6 +676,64 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
         </div>
       </SectionCard>
 
+      {showAssets && (
+        <SectionCard id={`${ID}-assets`} title={t('recurring.sections.assets', 'Assets')}>
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            {t('recurring.assetRule.intro', 'Each client\'s own asset list is always linked. A rule adds the devices matching it, worked out for that client when the ticket is created — for example the devices with updates waiting, for a monthly patch-review ticket. Devices that are inactive or retired are never matched.')}
+          </p>
+          <div className="flex items-start gap-3">
+            <Switch
+              id={`${ID}-asset-rule-enabled`}
+              checked={form.asset_rule !== null}
+              disabled={readOnly}
+              onCheckedChange={(checked) => patch(checked
+                ? { asset_rule: {} }
+                : { asset_rule: null, skip_when_no_matching_assets: false })}
+            />
+            <div>
+              <Label htmlFor={`${ID}-asset-rule-enabled`}>{t('recurring.assetRule.enable', 'Link assets by rule')}</Label>
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('recurring.assetRule.enableHelp', 'With no condition turned on, every in-service device of the client is linked (up to 500).')}
+              </p>
+            </div>
+          </div>
+          {form.asset_rule !== null && (
+            <>
+              <AssetRuleBuilder
+                idPrefix={`${ID}-asset-rule`}
+                value={form.asset_rule}
+                disabled={readOnly}
+                onChange={(asset_rule) => patch({ asset_rule })}
+              />
+              <div>
+                <AssetRuleMatchesPreview
+                  id={`${ID}-asset-rule-preview`}
+                  clientId={null}
+                  rule={form.asset_rule}
+                />
+                <p className="text-xs text-[rgb(var(--color-text-500))]">
+                  {t('recurring.assetRule.preview.everyClientNote', 'Counted across every client, not only the clients on this schedule. The Clients section gives the count for each client the schedule runs for.')}
+                </p>
+              </div>
+              <div className="flex items-start gap-3">
+                <Switch
+                  id={`${ID}-skip-no-assets`}
+                  checked={form.skip_when_no_matching_assets}
+                  disabled={readOnly}
+                  onCheckedChange={(checked) => patch({ skip_when_no_matching_assets: checked })}
+                />
+                <div>
+                  <Label htmlFor={`${ID}-skip-no-assets`}>{t('recurring.assetRule.skipWhenNone', 'Skip the occurrence when no device matches')}</Label>
+                  <p className="text-xs text-[rgb(var(--color-text-500))]">
+                    {t('recurring.assetRule.skipWhenNoneHelp', 'The occurrence is recorded as skipped, with the reason, instead of creating a ticket. It is the rule that decides: an occurrence is skipped when the rule matches nothing, even for a client whose own asset list is not empty.')}
+                  </p>
+                </div>
+              </div>
+            </>
+          )}
+        </SectionCard>
+      )}
+
       <SectionCard id={`${ID}-behaviour`} title={t('recurring.sections.behaviour', 'Behaviour')}>
         <div className="max-w-md">
           <Label htmlFor={`${ID}-open-previous`}>{t('recurring.behaviour.openPrevious', 'If the previous ticket is still open')}</Label>
@@ -704,6 +777,8 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
             clients={detail.clients}
             nextDueAt={detail.next_due_at}
             timeZone={detail.time_zone}
+            // The saved rule, not the draft in the form: this preview is what the next run will do.
+            assetRule={detail.definition.asset_rule}
             readOnly={archived || (permissions.loaded && !permissions.update)}
             onChanged={() => { void load(); setHistoryKey((key) => key + 1); }}
           />

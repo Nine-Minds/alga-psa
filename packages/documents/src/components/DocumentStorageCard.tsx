@@ -8,13 +8,15 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { getDocumentPreview } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     Download,
     Trash2,
     FileText,
     Image,
+    ImagePlus,
     File,
     FileSpreadsheet,
     FileType,
@@ -32,6 +34,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import VisibilityToggle from './VisibilityToggle';
+import { isAwaitingPreview } from '../lib/documentPreviewPending';
 
 // Browsers (notably Chrome) report `video/quicktime` as unplayable via
 // HTMLMediaElement.canPlayType() even when the .mov actually contains an H.264/AAC
@@ -191,7 +194,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     className="mb-2"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadToPlay', 'Download to Play')}
+                    {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
                 <div className="text-xs text-[rgb(var(--color-text-400))] mt-2">
                     {t('documents.videoDownloadInfo', "The video will be downloaded and can be played with your system's default video player")}
@@ -237,12 +240,15 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     size="sm"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadVideo', 'Download Video')}
+                    {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
         </div>
     );
 }
+
+/** `chosen`: picked by a user; `default`: the picture because it is the oldest image; `available`: another image. */
+export type ProductImageCardState = 'chosen' | 'default' | 'available';
 
 export interface DocumentStorageCardProps {
     id: string;
@@ -257,6 +263,9 @@ export interface DocumentStorageCardProps {
     onToggleVisibility?: (document: IDocument, nextValue: boolean) => void | Promise<void>;
     isVisibilityUpdating?: boolean;
     onShare?: (document: IDocument) => void;
+    /** Set on the images of a product. */
+    productImage?: ProductImageCardState;
+    onUseAsProductImage?: (document: IDocument) => void | Promise<void>;
     onClick?: () => void;
     isContentDocument?: boolean;
     forceRefresh?: number; // Timestamp to trigger preview refresh
@@ -315,11 +324,14 @@ function DocumentStorageCardComponent({
     onToggleVisibility,
     isVisibilityUpdating = false,
     onShare,
+    productImage,
+    onUseAsProductImage,
     onClick,
     isContentDocument = false,
     forceRefresh
 }: DocumentStorageCardProps): React.JSX.Element {
     const { t } = useTranslation('common');
+    const { formatDate, formatNumber } = useFormatters();
     const [previewContent, setPreviewContent] = useState<{
         content?: string;
         previewImage?: string;
@@ -339,8 +351,8 @@ function DocumentStorageCardComponent({
     const documentName = document.document_name || t('documents.unnamed', 'Untitled');
     const isVideoDocument = Boolean(document.mime_type && document.mime_type.startsWith('video/'));
     const removeTitle = isVideoDocument
-        ? t('documents.removeVideoTitle', 'Detach Video')
-        : t('documents.removeTitle', 'Detach Document');
+        ? t('documents.removeVideoTitle', 'Detach video')
+        : t('documents.removeTitle', 'Detach document');
     const removeMessage = isVideoDocument
         ? t('documents.removeVideoMessage', {
             name: documentName,
@@ -352,6 +364,14 @@ function DocumentStorageCardComponent({
         });
 
 
+    // The background job has not produced the stored preview yet: show the placeholder and do not
+    // fall back to the legacy in-request handlers (they load whole files into memory / run ffmpeg).
+    const awaitingPreview = isAwaitingPreview(document);
+    const previewFileId = document.preview_file_id;
+    const previousPreviewFileId = useRef(previewFileId);
+    const latestPreviewFileId = useRef(previewFileId);
+    latestPreviewFileId.current = previewFileId;
+
     const loadPreview = async () => {
         // NEW: Try cached preview first (for images, videos, PDFs)
         // Use preview (800x600, preserves aspect ratio) instead of thumbnail (200x200, cropped)
@@ -360,6 +380,11 @@ function DocumentStorageCardComponent({
             const previewUrl = `/api/documents/${document.document_id}/preview?t=${Date.now()}`;
             setPreviewContent({ previewImage: previewUrl });
             setHasLoadedPreview(true);
+            setIsLoading(false);
+            return;
+        }
+
+        if (awaitingPreview) {
             setIsLoading(false);
             return;
         }
@@ -393,6 +418,12 @@ function DocumentStorageCardComponent({
                 ]);
                 if (isActionPermissionError(preview)) {
                     throw new Error(preview.permissionError);
+                }
+                // The stored preview arrived while the legacy request was in flight: prefer it.
+                if (latestPreviewFileId.current) {
+                    setPreviewContent({ previewImage: `/api/documents/${document.document_id}/preview?t=${Date.now()}` });
+                    setHasLoadedPreview(true);
+                    return;
                 }
                 setPreviewContent(preview);
                 setHasLoadedPreview(true);
@@ -435,14 +466,26 @@ function DocumentStorageCardComponent({
         };
     }, []);
 
+    // The stored preview arrives after the card has rendered (background job + list polling).
+    // Drop whatever the card showed (placeholder or legacy data:image) and load again.
+    // Declared before the load effect so its queued state resets are applied before the load's own
+    // setPreviewContent (updates apply in order); the reverse order wipes the freshly loaded image.
+    useEffect(() => {
+        if (previewFileId && previewFileId !== previousPreviewFileId.current) {
+            setPreviewContent({});
+            setHasLoadedPreview(false);
+        }
+        previousPreviewFileId.current = previewFileId;
+    }, [previewFileId]);
+
     // Load preview only when in view and hasn't been loaded yet
     useEffect(() => {
         if (isInView && !hasLoadedPreview && !isLoading) {
             loadPreview();
         }
-        // Only depend on isInView and hasLoadedPreview to prevent unnecessary reloads
+        // Only depend on isInView, hasLoadedPreview and the stored preview id to prevent unnecessary reloads
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isInView, hasLoadedPreview]);
+    }, [isInView, hasLoadedPreview, document.preview_file_id]);
 
     // Force refresh preview when forceRefresh prop changes for THIS document
     useEffect(() => {
@@ -475,7 +518,9 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to validate deletion. Please try again.',
+                message: t('documents.messages.deleteValidationFailed', {
+                  defaultValue: 'Failed to validate deletion. Please try again.',
+                }),
                 dependencies: [],
                 alternatives: []
             });
@@ -507,7 +552,7 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to delete document.',
+                message: t('documents.messages.deleteFailed', { defaultValue: 'Failed to delete document' }),
                 dependencies: [],
                 alternatives: []
             });
@@ -589,7 +634,7 @@ function DocumentStorageCardComponent({
     };
 
     return (<>
-        <ReflectionContainer id={id} label={`Document Card - ${document.document_name}`}>
+        <ReflectionContainer id={id} label={`Document card - ${document.document_name}`}>
             <div
                 ref={cardRef}
                 className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''
@@ -616,22 +661,35 @@ function DocumentStorageCardComponent({
                                 </h3>
                             </div>
                             <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                {document.created_by_full_name || (document.created_by ? `User ${document.created_by.substring(0, 8)}...` : "Unknown User")}
+                                {document.created_by_full_name || (document.created_by
+                                    ? t('documents.card.userWithId', {
+                                      id: document.created_by.substring(0, 8),
+                                      defaultValue: 'User {{id}}...',
+                                    })
+                                    : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.entered_at).toLocaleDateString()}
+                                        • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.updated_at).toLocaleDateString()}
+                                        • {formatDate(document.updated_at)}
                                     </span>
                                 )}
                             </p>
                             {document.type_name && (
                                 <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                    Type: {document.type_name}
+                                    {t('documents.card.type', {
+                                      type: document.type_name,
+                                      defaultValue: 'Type: {{type}}',
+                                    })}
                                 </p>
+                            )}
+                            {(productImage === 'chosen' || productImage === 'default') && (
+                                <Badge variant="success" size="sm" className="mt-2">
+                                    {t('documents.productImage.current', 'Product image')}
+                                </Badge>
                             )}
                             {showVisibilityControls && (
                                 <div className="mt-2 flex items-center gap-2">
@@ -672,7 +730,10 @@ function DocumentStorageCardComponent({
 
                         {document.file_size && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
-                                Size: {(document.file_size / 1024).toFixed(1)} KB
+                                {t('documents.card.size', {
+                                  size: formatNumber(document.file_size / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                                  defaultValue: 'Size: {{size}} KB',
+                                })}
                             </p>
                         )}
                     </div>
@@ -680,11 +741,20 @@ function DocumentStorageCardComponent({
                     {/* Preview Content */}
                     {!isInView ? (
                         <div className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded">
-                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">Loading...</span>
+                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">{t('status.loading', {
+                              defaultValue: 'Loading...',
+                            })}</span>
                         </div>
                     ) : isLoading ? (
                         <div className="mt-4 flex justify-center">
                             <Spinner size="sm" />
+                        </div>
+                    ) : awaitingPreview && !previewContent.previewImage ? (
+                        <div
+                            className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded"
+                            data-testid="document-preview-placeholder"
+                        >
+                            <Image className="w-8 h-8 text-gray-400 dark:text-[rgb(var(--color-text-400))]" />
                         </div>
                     ) : previewContent.error ? (
                         <div className="mt-4 flex items-center space-x-2 text-[rgb(var(--color-text-500))]">
@@ -814,6 +884,24 @@ function DocumentStorageCardComponent({
                                 </Button>
                             </Tooltip>
                         )}
+                        {onUseAsProductImage && (productImage === 'available' || productImage === 'default') && (
+                            <Tooltip content={t('documents.productImage.use', 'Use as product image')}>
+                                <Button
+                                    id={`use-as-product-image-${document.document_id}-button`}
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label={t('documents.productImage.use', 'Use as product image')}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        void onUseAsProductImage(document);
+                                    }}
+                                    disabled={isDeleteProcessing}
+                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)] p-1.5"
+                                >
+                                    <ImagePlus className="w-4 h-4" />
+                                </Button>
+                            </Tooltip>
+                        )}
                         {onShare && (
                             <Tooltip content={t('documents.share', 'Share')}>
                                 <Button
@@ -866,7 +954,7 @@ function DocumentStorageCardComponent({
                             </Tooltip>
                         )}
                         {onDelete && (
-                            <Tooltip content={t('documents.deletePermanently', 'Delete Permanently')}>
+                            <Tooltip content={t('documents.deletePermanently', 'Delete permanently')}>
                                 <Button
                                     id={`delete-document-${document.document_id}-button`}
                                     variant="ghost"
@@ -893,6 +981,10 @@ function DocumentStorageCardComponent({
             onClose={resetDeleteState}
             onConfirmDelete={confirmDelete}
             entityName={documentName}
+            confirmationMessage={productImage && t('documents.productImage.deleteMessage', {
+                defaultValue: 'Are you sure you want to delete "{{name}}"? This action cannot be undone. Quotes that already use this picture keep showing it.',
+                name: documentName
+            })}
             validationResult={deleteValidation}
             isValidating={isDeleteValidating}
             isDeleting={isDeleteProcessing}
@@ -976,7 +1068,7 @@ function DocumentStorageCardComponent({
                                         className="mt-4"
                                     >
                                         <Download className="w-4 h-4 mr-2" />
-                                        {t('documents.downloadFile', 'Download File')}
+                                        {t('documents.downloadFile', 'Download file')}
                                     </Button>
                                 </div>
                             )}
@@ -1004,11 +1096,17 @@ const DocumentStorageCard = memo(DocumentStorageCardComponent, (prevProps, nextP
         prevProps.showMove === nextProps.showMove &&
         prevProps.isContentDocument === nextProps.isContentDocument &&
         prevProps.onShare === nextProps.onShare &&
+        prevProps.productImage === nextProps.productImage &&
+        prevProps.onUseAsProductImage === nextProps.onUseAsProductImage &&
         prevProps.showVisibilityControls === nextProps.showVisibilityControls &&
         prevProps.onToggleVisibility === nextProps.onToggleVisibility &&
         prevProps.isVisibilityUpdating === nextProps.isVisibilityUpdating &&
         prevProps.document.comment_attachment_is_public === nextProps.document.comment_attachment_is_public &&
-        prevProps.document.is_client_visible === nextProps.document.is_client_visible
+        prevProps.document.is_client_visible === nextProps.document.is_client_visible &&
+        // Background preview generation fills these in after the card first rendered.
+        prevProps.document.preview_file_id === nextProps.document.preview_file_id &&
+        prevProps.document.thumbnail_file_id === nextProps.document.thumbnail_file_id &&
+        prevProps.document.preview_generated_at === nextProps.document.preview_generated_at
     );
 });
 

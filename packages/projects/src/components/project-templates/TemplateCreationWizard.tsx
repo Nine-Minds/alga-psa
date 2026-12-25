@@ -15,7 +15,7 @@ import { getTenantProjectStatuses } from '../../actions/projectTaskStatusActions
 import { getTaskTypes } from '../../actions/projectTaskActions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getAllUsers } from '@alga-psa/user-composition/actions';
-import { getServices } from '@alga-psa/projects/actions/serviceCatalogActions';
+import { loadServiceOptions } from '@alga-psa/projects/lib/serviceOptions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard';
@@ -99,12 +99,12 @@ export function TemplateCreationWizard({
 
   const steps = useMemo(
     () => [
-      t('templates.wizard.steps.basics', 'Template Basics'),
-      t('templates.wizard.steps.statusColumns', 'Task Status Columns'),
+      t('templates.wizard.steps.basics', 'Template basics'),
+      t('templates.wizard.steps.statusColumns', 'Task status columns'),
       t('templates.wizard.steps.phases', 'Phases'),
       t('templates.wizard.steps.tasks', 'Tasks'),
-      t('templates.wizard.steps.clientPortal', 'Client Portal'),
-      t('templates.wizard.steps.reviewCreate', 'Review & Create'),
+      t('templates.wizard.steps.clientPortal', 'Client portal'),
+      t('templates.wizard.steps.reviewCreate', 'Review & create'),
     ],
     [t]
   );
@@ -124,7 +124,7 @@ export function TemplateCreationWizard({
           getTaskTypes(),
           getAllPriorities('project_task'),
           getAllUsers(true, 'internal'), // Load internal users only
-          getServices(1, 999), // Load all services
+          loadServiceOptions(), // Service picker options (empty when the catalog is refused)
         ]);
         console.log('[TemplateCreationWizard] Loaded statuses:', statuses);
         if (isReturnedActionError(statuses)) {
@@ -164,7 +164,7 @@ export function TemplateCreationWizard({
         console.log('Loaded priorities for project_task:', mappedPriorities);
         setPriorities(mappedPriorities);
         setUsers(allUsers);
-        setServices(servicesResponse.services);
+        setServices(servicesResponse);
       } catch (error) {
         console.error('Failed to load wizard data', error);
         setErrors((prev) => ({
@@ -381,7 +381,7 @@ export function TemplateCreationWizard({
       isNextDisabled={isLoading}
       isSkipDisabled={REQUIRED_STEPS.includes(currentStep)}
       isLoading={isLoading}
-      finishLabel={t('templates.wizard.create', 'Create Template')}
+      finishLabel={t('templates.wizard.create', 'Create template')}
       backLabel={t('templates.wizard.back', 'Back')}
       skipLabel={t('templates.wizard.skip', 'Skip')}
       nextLabel={t('templates.wizard.next', 'Next')}
@@ -393,7 +393,7 @@ export function TemplateCreationWizard({
     <Dialog
       isOpen={open}
       onClose={guard.requestClose}
-      title={t('templates.wizard.title', 'Create New Project Template')}
+      title={t('templates.wizard.title', 'Create new project template')}
       className="max-w-4xl max-h-[90vh]"
       footer={footer}
     >

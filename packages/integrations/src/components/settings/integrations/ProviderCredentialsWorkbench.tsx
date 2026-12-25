@@ -196,7 +196,7 @@ export function ProviderCredentialsWorkbench({
           className="shrink-0"
         >
           <ExternalLink className="mr-2 h-4 w-4" />
-          {t('integrations.sso.msp.moved.cta', { defaultValue: 'Open Single Sign-On' })}
+          {t('integrations.sso.msp.moved.cta', { defaultValue: 'Open Single sign-on' })}
         </Button>
       </div>
 

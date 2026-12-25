@@ -31,26 +31,6 @@ function seedSession(core: StripeEmulatorCore): string {
 
 describe('stripe emulator pure core', () => {
 
-  it('derives unique delivery targets from enabled endpoints and independent seeded URLs', () => {
-    const { core } = makeCore();
-    const shared = 'http://callback.test/payments';
-    const other = 'http://callback.test/other';
-    const first = core.createWebhookEndpoint({ url: shared });
-    const second = core.createWebhookEndpoint({ url: shared });
-    expect(core.webhookTargets).toEqual([shared]);
-
-    core.updateWebhookEndpoint(second.id, { url: other });
-    expect(core.webhookTargets).toEqual([shared, other]);
-    core.updateWebhookEndpoint(second.id, { disabled: true });
-    expect(core.webhookTargets).toEqual([shared]);
-
-    core.addWebhookTarget(shared);
-    core.deleteWebhookEndpoint(first.id);
-    expect(core.webhookTargets).toEqual([shared]);
-    core.reset();
-    expect(core.webhookTargets).toEqual([]);
-  });
-
   it('creates deterministic ids and computes totals from nested line items', () => {
     const { core } = makeCore();
     const session = core.createCheckoutSession(

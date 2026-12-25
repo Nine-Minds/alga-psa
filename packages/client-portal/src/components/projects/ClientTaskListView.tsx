@@ -2,7 +2,9 @@
 // TODO: Hook return type issues with useResponsiveColumns
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { format } from 'date-fns';
 import { getDateFnsLocale } from '@alga-psa/ui';
@@ -19,6 +21,7 @@ import {
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import TaskDocumentUpload from './TaskDocumentUpload';
+import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -80,11 +83,14 @@ interface TaskDependency {
 }
 
 interface ClientTaskListViewProps {
+  projectId: string;
   phases: Phase[];
   tasks: Task[];
   config: IClientPortalConfig;
   loading?: boolean;
   taskDependencies?: { [taskId: string]: { predecessors: TaskDependency[]; successors: TaskDependency[] } };
+  /** A taskId already authorized by ProjectDetailView's requester shared-work lookup. */
+  linkedTaskId?: string | null;
 }
 
 // Progress bar component
@@ -100,11 +106,13 @@ function ProgressBar({ percentage }: { percentage: number }) {
 }
 
 export default function ClientTaskListView({
+  projectId,
   phases,
   tasks,
   config,
   loading = false,
-  taskDependencies
+  taskDependencies,
+  linkedTaskId = null
 }: ClientTaskListViewProps) {
   const { t, i18n } = useTranslation('features/projects');
   const dateLocale = getDateFnsLocale(i18n.language);
@@ -112,6 +120,7 @@ export default function ClientTaskListView({
     new Set(phases.map(p => p.phase_id))
   );
   const [expandedStatuses, setExpandedStatuses] = useState<Set<string>>(new Set());
+  const expandedLinkedTaskRef = useRef<string | null>(null);
 
   const showPhases = config.show_phases ?? false;
   const showTasks = config.show_tasks ?? false;
@@ -201,6 +210,8 @@ export default function ClientTaskListView({
     return cols;
   }, [visibleFields, showDependencies, allowUploads, isResponsiveColumnVisible]);
 
+  const unknownStatusLabel = t('projectList.statusUnknown', { defaultValue: 'Unknown' });
+
   // Group tasks by phase and status
   const phaseGroups = useMemo(() => {
     return phases.map(phase => {
@@ -210,7 +221,7 @@ export default function ClientTaskListView({
       const statusMap = new Map<string, StatusGroup>();
 
       phaseTasks.forEach(task => {
-        const statusName = task.custom_name || task.status_name || 'Unknown';
+        const statusName = task.custom_name || task.status_name || unknownStatusLabel;
         if (!statusMap.has(statusName)) {
           statusMap.set(statusName, {
             project_status_mapping_id: task.project_status_mapping_id,
@@ -229,7 +240,7 @@ export default function ClientTaskListView({
         totalTasks: phaseTasks.length
       };
     });
-  }, [phases, tasks]);
+  }, [phases, tasks, unknownStatusLabel]);
 
   // Auto-expand statuses that have tasks
   useEffect(() => {
@@ -244,6 +255,21 @@ export default function ClientTaskListView({
     });
     setExpandedStatuses(statusesWithTasks);
   }, [phaseGroups]);
+
+  // Consume an eligible deep link once its task has a phase and status group. This is a
+  // one-shot expansion so later user collapse choices are not overridden by rerenders.
+  useEffect(() => {
+    if (!linkedTaskId || expandedLinkedTaskRef.current === linkedTaskId) return;
+    const containingGroup = phaseGroups.find(group => group.statusGroups.some(statusGroup =>
+      statusGroup.tasks.some(task => task.task_id === linkedTaskId)));
+    const taskStatusGroup = containingGroup?.statusGroups.find(statusGroup =>
+      statusGroup.tasks.some(task => task.task_id === linkedTaskId));
+    if (!containingGroup || !taskStatusGroup) return;
+
+    expandedLinkedTaskRef.current = linkedTaskId;
+    setExpandedPhases(previous => new Set(previous).add(containingGroup.phase.phase_id));
+    setExpandedStatuses(previous => new Set(previous).add(`${containingGroup.phase.phase_id}:${taskStatusGroup.status_name}`));
+  }, [linkedTaskId, phaseGroups]);
 
   const togglePhase = (phaseId: string) => {
     setExpandedPhases(prev => {
@@ -345,7 +371,7 @@ export default function ClientTaskListView({
               )}
               {shouldShowColumn('start_date') && (
                 <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
-                  {t('tasks.startDate', 'Start Date')}
+                  {t('tasks.startDate', 'Start date')}
                 </th>
               )}
               {shouldShowColumn('due_date') && (
@@ -391,7 +417,11 @@ export default function ClientTaskListView({
                             <span className="text-base font-semibold text-gray-900">{phase.phase_name}</span>
                             {showTasks && (
                               <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
-                                {totalTasks} {totalTasks === 1 ? t('task', 'task') : t('tasks.title', 'tasks').toLowerCase()}
+                                {t('phases.taskCount', {
+                                  count: totalTasks,
+                                  defaultValue_one: '{{count}} task',
+                                  defaultValue_other: '{{count}} tasks',
+                                })}
                               </span>
                             )}
                           </div>
@@ -407,13 +437,13 @@ export default function ClientTaskListView({
                               {phase.start_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('startDate', 'Start')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
+                                  {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                               {phase.end_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('endDate', 'End')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
+                                  {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                             </div>
@@ -503,6 +533,7 @@ export default function ClientTaskListView({
                                       <div className="pl-6 truncate">
                                         <div className="flex items-center gap-2">
                                           <span className="font-medium text-gray-900">{task.task_name}</span>
+                                          <RequesterTaskConversation projectId={projectId} taskId={task.task_id} />
                                           {visibleFields.includes('priority') && task.priority_name && (
                                             <Tooltip content={`${t('tasks.priorityLevel', 'Priority level')}: ${task.priority_name}`}>
                                               <div
@@ -513,7 +544,7 @@ export default function ClientTaskListView({
                                           )}
                                         </div>
                                         {visibleFields.includes('description') && task.description && (
-                                          <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{task.description}</p>
+                                          <RichTextViewer className="text-xs text-gray-500 mt-0.5 line-clamp-1" content={task.description} />
                                         )}
                                       </div>
                                     </td>
@@ -587,7 +618,7 @@ export default function ClientTaskListView({
                                           content={
                                             task.checklist_items && task.checklist_items.length > 0 ? (
                                               <div className="text-xs space-y-1 max-w-xs">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist Items')}:</div>
+                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist items')}:</div>
                                                 {task.checklist_items.map((item: { item_name: string; completed: boolean }, i: number) => (
                                                   <div key={i} className="flex items-center gap-1.5">
                                                     <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -644,7 +675,7 @@ export default function ClientTaskListView({
                                           <Tooltip
                                             content={
                                               <div className="text-xs space-y-1.5">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional Agents')}:</div>
+                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                                                 {task.additional_agents.map((agent, i) => (
                                                   <div key={i} className="flex items-center gap-2">
                                                     <UserAvatar
@@ -725,7 +756,7 @@ export default function ClientTaskListView({
               {/* Empty state for phase */}
               {showTasks && isPhaseExpanded && totalTasks === 0 && (
                 <div className="py-4 text-center text-sm text-gray-400 bg-gray-50">
-                  {t('tasks.noTasks', 'No tasks in this phase')}
+                  {t('tasks.noTasks', 'No tasks to display')}
                 </div>
               )}
             </div>

@@ -1,0 +1,32 @@
+/*
+ * Plain-named faces for the fonts the document renderers name.
+ *
+ * Invoice/quote/label CSS is shared between the PDF (where the faces arrive
+ * inlined, see packages/billing/src/lib/pdf-fonts) and the in-app preview,
+ * which injects the same stylesheet into this document. next/font exposes Inter
+ * and JetBrains Mono only through hashed family names behind --font-inter /
+ * --font-mono, so the plain names the shared CSS emits would otherwise fall
+ * back to a system face and the preview would not match the printed document.
+ *
+ * There is deliberately NO plain 'Inter' face here. @font-face family matching
+ * is case-insensitive and next/font emits the unhashed family name "inter" in
+ * production builds, so a second 'Inter' face collided with it: Chrome picked
+ * this one and rendered every piece of app text from the 457 KB TTF (on top of
+ * downloading the next/font woff2). The in-app preview resolves plain 'Inter'
+ * to the next/font face by name, and the PDF path inlines its own fonts, so
+ * neither needs it. (public/fonts/Inter-VariableFont_opsz,wght.ttf is left in
+ * place for any consumer that references it by URL.)
+ *
+ * Italic is left to the browser's synthetic oblique for the preview.
+ *
+ * JetBrains Mono is SIL Open Font License 1.1; the license text lives next to
+ * the binary in src/app/fonts (LICENSE-JetBrainsMono.txt) and covers the copy
+ * served from public/fonts as well.
+ */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}

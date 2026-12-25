@@ -1,4 +1,46 @@
 {
+  "namedTerms": {
+    "title": "Condições de pagamento personalizadas",
+    "help": "As alterações aplicam-se às faturas futuras. As condições arquivadas continuam válidas onde já foram atribuídas. Pode reutilizar um nome arquivado.",
+    "add": "Adicionar condição",
+    "name": "Nome",
+    "rule": "Regra de vencimento",
+    "days": "Dias após a fatura",
+    "month_day": "Dia do mês atual ou do seguinte se já passou",
+    "next_month_day": "Dia do mês seguinte",
+    "month_end": "Fim do mês atual",
+    "next_month_end": "Fim do mês seguinte",
+    "after_month_end": "Dias após o fim do mês",
+    "day": "Dia do mês (1–31)",
+    "count": "Número de dias (0–3650)",
+    "issue": "Data da fatura",
+    "calculated": "Vencimento calculado",
+    "edit": "Editar",
+    "archive": "Arquivar",
+    "archived": "Arquivada",
+    "invalid": "Escolha um nome único e uma regra válida.",
+    "loadFailed": "Não foi possível carregar as condições de pagamento. Verifique o cliente e o perfil de faturação e tente novamente.",
+    "failed": "Não foi possível guardar a condição de pagamento.",
+    "system": "Predefinição do sistema (30 dias líquidos)",
+    "inherit": "Herdar condições de pagamento",
+    "restore": "Restaurar data calculada",
+    "term": "Condições de pagamento",
+    "partialMatch": "O prazo de pagamento é exportado quando ambas as regras dão a mesma data de vencimento. Caso contrário, apenas a data de vencimento é exportada.",
+    "incompatible": "A regra associada é diferente ou desconhecida. Apenas a data de vencimento será exportada. Verifique se as regras coincidem e volte a guardar a associação.",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "reorderInvalid": "Escolha uma lista válida de condições de pagamento personalizadas para reordenar.",
+    "legacyTitle": "Condições de pagamento legadas não reconhecidas",
+    "legacyHelp": "Estes valores atualmente usam as condições de pagamento padrão. Associe-os a uma condição ativa ou limpe-os para herdar o padrão. Faturas emitidas não são alteradas.",
+    "legacyCounts": "{{clients}} clientes, {{profiles}} perfis de faturamento",
+    "legacyTargetLabel": "Associar a",
+    "legacyTargetPlaceholder": "Escolha a condição de pagamento...",
+    "legacyClearOption": "Limpar (herdar padrão)",
+    "legacyMapButton": "Associar",
+    "legacyMapSuccess": "Condição de pagamento legada associada para faturas futuras.",
+    "legacyMapFailed": "Não foi possível associar a condição de pagamento legada.",
+    "legacyMapInvalid": "Escolha uma condição de pagamento válida para associar este valor legado."
+  },
   "title": "Faturamento",
   "overview": "Visão geral",
   "tabs": {
@@ -34,6 +76,8 @@
     "partial": "Parcial",
     "draft": "Rascunho",
     "finalized": "Finalizado",
+    "voided": "Anulada",
+    "voidedNotPayable": "Anulada – não pagável",
     "sendEmail": "Enviar como e-mail",
     "sendEmailFailed": "Falha ao enviar e-mail de fatura. Por favor, tente novamente.",
     "loadFailed": "Falha ao carregar detalhes da fatura. Por favor, tente novamente.",
@@ -67,7 +111,24 @@
     "arrearsTiming": "Atrasados",
     "paymentSummaryServicePeriods": "O pagamento liquida o saldo da fatura para esses períodos de serviço recorrentes. Abra os detalhes da fatura abaixo para ver o detalhamento completo linha por linha.",
     "creditNote": "Nota de crédito",
-    "prepayment": "Pré-pagamento"
+    "prepayment": "Pré-pagamento",
+    "licenceBreakdown": {
+      "title": "Detalhamento de licenças",
+      "billingPeriod": "Período de cobrança",
+      "product": "Produto",
+      "serviceDates": "Datas do serviço",
+      "quantity": "Quantidade",
+      "unitPrice": "Preço unitário",
+      "total": "Total",
+      "adjustment": "Ajuste",
+      "prorated": "Proporcional",
+      "proratedDays": "Proporcional · {{coveredDays}}/{{periodDays}} dias"
+    },
+    "creditAppliedAmount": "Crédito aplicado: {{amount}}",
+    "sending": "Enviando...",
+    "preparing": "Preparando...",
+    "productBadge": "Produto",
+    "sendEmailShort": "Enviar e-mail"
   },
   "invoices": {
     "locations": {
@@ -113,13 +174,15 @@
   },
   "payment": {
     "method": "Método de pagamento",
-    "date": "Data de Pagamento",
+    "date": "Data de pagamento",
     "amount": "Quantia",
     "reference": "Referência",
     "status": "Status"
   },
   "bucket": {
-    "title": "Horário de Atendimento",
+    "allServices": "Todos os serviços",
+    "pool": "Pacote de horas",
+    "title": "Horário de atendimento",
     "remaining": "Horas restantes",
     "used": "Horas usadas",
     "total": "Total de horas",
@@ -153,7 +216,8 @@
     "backToBilling": "Voltar para cobrança",
     "retryFailed": "Ainda não foi possível iniciar o pagamento. Tente novamente em instantes.",
     "loading": "Carregando...",
-    "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura."
+    "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura.",
+    "provisioningPending": "Seu link de pagamento ainda está sendo preparado. Tente novamente em instantes."
   },
   "quotes": {
     "pendingQuotes": "Cotações pendentes",
@@ -163,7 +227,6 @@
     "locations": {
       "primaryLocationHeading": "Localização da cotação",
       "changeButton": "Mudar",
-      "cancelChange": "Cancelar",
       "notSet": "Nenhum local selecionado",
       "groupHeading": "Localização",
       "pickerPlaceholder": "Selecione um local",
@@ -184,7 +247,6 @@
       "acceptQuote": "Aceitar cotação",
       "acceptedBanner": "Cotação aceita.",
       "acceptedBannerOptional": "Cotação aceita. Os itens opcionais selecionados foram compartilhados com seu provedor de serviços.",
-      "backToQuotes": "Voltar às cotações",
       "cancel": "Cancelar",
       "columns": {
         "amount": "Valor",
@@ -203,6 +265,7 @@
       "exclude": "Excluir",
       "excluded": "Excluído",
       "fallbackTitle": "Cotação {{id}}",
+      "unnumberedTitle": "Cotação",
       "include": "Incluir",
       "included": "Incluído",
       "lineItems": "Itens",
@@ -229,7 +292,87 @@
       "tax": "Imposto",
       "termsAndConditions": "Termos e condições",
       "total": "Total",
-      "validUntil": "Válido até"
+      "validUntil": "Válido até",
+      "loadFailed": "Falha ao carregar os detalhes da cotação. Talvez você não tenha acesso a esta cotação.",
+      "acceptFailed": "Falha ao aceitar a cotação. Tente novamente.",
+      "rejectFailed": "Falha ao rejeitar a cotação. Tente novamente."
+    },
+    "publicDecision": {
+      "accepted": {
+        "title": "Orçamento aceito",
+        "body": "Obrigado. Sua aceitação foi registrada e fomos notificados."
+      },
+      "rejected": {
+        "title": "Orçamento rejeitado",
+        "body": "Sua resposta foi registrada e fomos notificados."
+      },
+      "already": {
+        "title": "Este orçamento já foi respondido",
+        "accepted": "Este orçamento foi aceito em {{date}}.",
+        "rejected": "Este orçamento foi rejeitado em {{date}}."
+      },
+      "changed": {
+        "title": "Este orçamento foi alterado",
+        "body": "Este orçamento foi alterado desde que você o abriu. Entre em contato conosco."
+      },
+      "optionalItems": "Itens opcionais",
+      "optionalHint": "Escolha os itens opcionais que deseja. Sua escolha é enviada ao aceitar.",
+      "subtotal": "Subtotal",
+      "tax": "Imposto",
+      "total": "Total",
+      "fullName": "Nome completo",
+      "titleOptional": "Cargo (opcional)",
+      "agreementVersion": "Versão do acordo {{version}}",
+      "accept": "Aceitar orçamento",
+      "reject": "Rejeitar orçamento",
+      "submitting": "Enviando...",
+      "rejectTitle": "Rejeitar orçamento",
+      "rejectHint": "Informe o que precisa mudar. Poderemos revisar e reenviar o orçamento.",
+      "rejectConfirm": "Rejeitar",
+      "cancel": "Cancelar",
+      "errors": {
+        "generic": "Algo deu errado. Tente novamente.",
+        "nameRequired": "Digite seu nome completo.",
+        "agreementRequired": "Confirme o acordo para aceitar este orçamento.",
+        "agreementOutdated": "O texto do acordo foi atualizado. Recarregue a página e tente novamente.",
+        "commentRequired": "Adicione um breve comentário antes de rejeitar este orçamento.",
+        "tooLong": "Um dos seus campos é longo demais.",
+        "reload": "Recarregue esta página e tente novamente."
+      }
+    },
+    "public": {
+      "metaTitle": "Revisão da proposta",
+      "notice": {
+        "accepted": "Esta proposta foi aceita. É exibida aqui para seu registro.",
+        "declined": "Esta proposta foi recusada. É exibida aqui para seu registro.",
+        "converted": "Esta proposta foi aceita e está em andamento. É exibida aqui para seu registro.",
+        "readOnly": "Esta é uma visualização somente leitura da sua proposta."
+      },
+      "outcome": {
+        "unavailable": {
+          "title": "Este link não está disponível",
+          "body": "O link pode ter sido digitado incorretamente ou não estar mais ativo."
+        },
+        "expired": {
+          "title": "Este link expirou",
+          "body": "Por segurança, os links de propostas deixam de funcionar após algum tempo."
+        },
+        "superseded": {
+          "title": "Esta proposta foi substituída",
+          "body": "Uma versão mais recente foi enviada. Use o link do e-mail mais recente."
+        },
+        "decided": {
+          "title": "Esta proposta já foi decidida",
+          "body": "Uma resposta já foi registrada, então ela não pode mais ser aberta por este link."
+        },
+        "help": "Precisa de ajuda? Responda ao e-mail em que você recebeu este link.",
+        "signIn": "Entrar no portal do cliente",
+        "signInHint": "Já tem uma conta no portal do cliente?"
+      }
+    },
+    "document": {
+      "notAvailable": "N / D",
+      "invalidDate": "Data inválida"
     }
   },
   "quoteForm": {
@@ -258,10 +401,8 @@
       "pdf": "PDF",
       "duplicate": "Duplicado",
       "back": "Voltar",
-      "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
       "moreActions": "Mais ações",
-      "saving": "Salvando…",
       "saveQuote": "Salvar cotação",
       "saveTemplate": "Salvar modelo",
       "sendToClient": "Enviar para o cliente",
@@ -291,7 +432,7 @@
       "title": "Fundamentos",
       "subtitle": "Mostrado ao cliente no documento de cotação.",
       "titleField": "Título",
-      "descriptionField": "Descrição/Escopo",
+      "descriptionField": "Descrição/escopo",
       "descriptionHelp": "Um pequeno parágrafo que aparece logo abaixo do título do PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Selecione o cliente",
@@ -331,7 +472,6 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "saving": "Salvando…",
       "unsaved": "Alterações não salvas"
     },
     "sidebar": {
@@ -354,8 +494,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Semanalmente",
+      "bi-weekly": "Quinzenal",
       "monthly": "Mensal",
       "quarterly": "Trimestral",
+      "semi-annually": "Semestral",
       "annually": "Anualmente"
     },
     "contractLineType": {
@@ -398,7 +540,7 @@
       "cancelled": "Cancelado",
       "pending": "Pendente",
       "prepayment": "Pré-pagamento",
-      "partially_applied": "Parcialmente Aplicado"
+      "partially_applied": "Parcialmente aplicado"
     },
     "invoiceStatusDescription": {
       "draft": "Faturas de trabalho em andamento que não foram enviadas ao cliente",
@@ -412,6 +554,7 @@
     },
     "billingPeriod": {
       "weekly": "por semana",
+      "bi-weekly": "por duas semanas",
       "monthly": "por mês",
       "quarterly": "por trimestre",
       "semi-annually": "por semestre",
@@ -476,10 +619,16 @@
       "net7": "Líquido 7"
     },
     "paymentMethods": {
-      "bankTransfer": "Transferência Bancária",
+      "bankTransfer": "Transferência bancária",
       "check": "Verificar",
       "creditCard": "Cartão de crédito"
     },
     "tenantDefault": "Padrão do inquilino ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data inválida",
+    "unknownStart": "Início desconhecido",
+    "unknownEnd": "Fim desconhecido"
   }
 }

@@ -12,6 +12,9 @@ let vaultAddress: string;
 let documents: Map<string, VaultDocument>;
 let nextReadPair: PendingRead[] | null;
 let casConflicts: number;
+/** Paths whose latest version is soft-deleted, mapped to that version. */
+let softDeleted: Map<string, number>;
+let writtenCas: Array<number | undefined>;
 
 function send(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'content-type': 'application/json' });
@@ -60,8 +63,17 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
 
       if (request.method === 'GET') {
         const current = documents.get(path);
+        const deletedVersion = softDeleted.get(path);
+        if (deletedVersion !== undefined) {
+          // The shape Vault KV v2 returns for a soft-deleted latest version.
+          send(response, 404, { data: { data: null, metadata: {
+            created_time: '2026-11-02T00:00:00Z', deletion_time: '2026-11-03T00:00:00Z',
+            destroyed: false, version: deletedVersion,
+          } } });
+          return;
+        }
         if (!current) {
-          send(response, 404, { errors: ['no secret found'] });
+          send(response, 404, { errors: [] });
           return;
         }
         if (nextReadPair) {
@@ -80,12 +92,14 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
       if (request.method === 'POST') {
         const body = await requestBody(request);
         const current = documents.get(path);
-        const currentVersion = current?.version ?? 0;
+        const currentVersion = softDeleted.get(path) ?? current?.version ?? 0;
+        writtenCas.push(body.options?.cas);
         if (body.options?.cas !== currentVersion) {
           casConflicts += 1;
           send(response, 400, { errors: ['check-and-set parameter did not match the current version'] });
           return;
         }
+        softDeleted.delete(path);
         documents.set(path, {
           version: currentVersion + 1,
           data: body.data,
@@ -113,6 +127,8 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
     documents = new Map();
     nextReadPair = null;
     casConflicts = 0;
+    softDeleted = new Map();
+    writtenCas = [];
   });
 
   afterAll(async () => {
@@ -165,5 +181,21 @@ describe('VaultSecretProvider KV v2 compare-and-set mutations', () => {
     await secretProvider.setTenantSecret(tenantId, 'stripe_payment_secret_key_rollback', null);
 
     await expect(secretProvider.getTenantSecret(tenantId, 'stripe_payment_secret_key_rollback')).resolves.toBeUndefined();
+  });
+
+  it('writes over a soft-deleted latest version using the version from the 404 body', async () => {
+    softDeleted.set(secretPath, 7);
+    const secretProvider = provider();
+
+    await secretProvider.setTenantSecret(tenantId, 'stripe_payment_secret_key_after_delete', 'sk_test_after_delete');
+
+    expect(writtenCas).toEqual([7]);
+    await expect(secretProvider.getTenantSecret(tenantId, 'stripe_payment_secret_key_after_delete')).resolves.toBe('sk_test_after_delete');
+  });
+
+  it('creates a path that never existed with cas 0', async () => {
+    await provider().setTenantSecret(tenantId, 'stripe_payment_secret_key_first', 'sk_test_first');
+
+    expect(writtenCas).toEqual([0]);
   });
 });

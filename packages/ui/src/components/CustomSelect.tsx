@@ -103,7 +103,7 @@ const CustomSelect = ({
   showPlaceholderInDropdown = true,
   size = 'md',
   onAddNew,
-  addNewLabel = 'Add new',
+  addNewLabel,
   ...props
 }: CustomSelectProps & AutomationProps) => {
   const { t } = useTranslation();
@@ -382,7 +382,7 @@ const CustomSelect = ({
                     data-[highlighted]:bg-[rgb(var(--color-destructive)/0.1)]
                   `, customStyles?.item)}
                 >
-                  <RadixSelect.ItemText>Clear Selection</RadixSelect.ItemText>
+                  <RadixSelect.ItemText>{t('form.clearSelection', { defaultValue: 'Clear selection' })}</RadixSelect.ItemText>
                 </RadixSelect.Item>
               )}
               {normalizedOptions.map((option): React.JSX.Element => (
@@ -435,7 +435,7 @@ const CustomSelect = ({
                   }}
                 >
                   <Plus className="h-4 w-4" />
-                  {addNewLabel}
+                  {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
                 </Button>
               </>
             )}

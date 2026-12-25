@@ -70,6 +70,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 vi.mock('../../actions/clientLookupActions', () => ({
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: (...args: unknown[]) => getClientLocationsMock(...args),
+  getContactEffectiveLocation: vi.fn().mockResolvedValue({ locationId: null, locations: [], workArrangement: null }),
   searchClientsForPicker: vi.fn(),
   getClientById: vi.fn(async (id: string) => ({ client_id: id, client_name: id, client_type: 'company' })),
 }));
@@ -211,7 +212,7 @@ vi.mock('@alga-psa/clients/components', () => ({
               onOpenChange(false);
             }}
           >
-            Create Client
+            Create client
           </button>
         </div>
       );
@@ -262,7 +263,7 @@ vi.mock('@alga-psa/ui/context', () => ({
               onOpenChange(false);
             }}
           >
-            Create Client
+            Create client
           </button>
         </div>
       );
@@ -640,6 +641,12 @@ const makeSource = (overrides: Record<string, unknown> = {}) => ({
   itil_urgency: null,
   assigned_to: 'user-9',
   assigned_team_id: null,
+  board_name: 'Support',
+  category_name: 'Hardware',
+  subcategory_name: 'Laptops',
+  priority_name: 'High',
+  assignee_name: 'Grace Hopper',
+  assigned_team_name: null,
   additional_agents: [
     { user_id: 'user-2', first_name: 'Ada', last_name: 'Lovelace' },
     { user_id: 'user-3', first_name: 'Alan', last_name: 'Turing' },
@@ -723,7 +730,7 @@ describe('QuickAddTicket duplicate mode', () => {
     renderDuplicate();
     await waitForDraftSettled();
 
-    expect(screen.getByPlaceholderText('Ticket Title *')).toHaveValue('Onboard new employee');
+    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Onboard new employee');
     expect(screen.getByDisplayValue('Laptop, accounts, badge')).toBeInTheDocument();
 
     expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-1');
@@ -864,7 +871,7 @@ describe('QuickAddTicket duplicate mode', () => {
 
     expect(getTicketDuplicateSourceMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Quick Add Ticket' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Quick add ticket' })).toBeInTheDocument();
   });
 
   it('shows a loader permission error in the Alert and keeps Create validating normally', async () => {
@@ -879,7 +886,7 @@ describe('QuickAddTicket duplicate mode', () => {
 
     // Nothing was prefilled and no duplicate pill is shown.
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ticket Title *')).toHaveValue('');
+    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('');
 
     // Create still validates as usual (title/board/etc. missing) and does not call addTicket.
     fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);

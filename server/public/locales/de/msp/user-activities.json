@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "print": "Drucken"
+      "print": "Drucken",
+      "loadingMore": "Wird geladen…",
+      "loadMoreSchedule": "Weitere Termine laden"
     },
     "viewSwitcher": {
       "flat": "Flach",
@@ -109,14 +111,10 @@
     "saveDocumentError": "Dokument konnte nicht gespeichert werden",
     "timeEntryUpdatedSuccess": "Zeiteintrag erfolgreich aktualisiert",
     "timeEntryUpdatedError": "Zeiteintrag konnte nicht aktualisiert werden",
-    "backToNotification": "Zurück zur Benachrichtigung",
     "documentTitleEdit": "Dokument bearbeiten",
     "documentTitleViewer": "Dokumentanzeige",
     "actions": {
-      "edit": "Bearbeiten",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert..."
+      "edit": "Bearbeiten"
     },
     "menu": {
       "openMenu": "Menü öffnen",
@@ -124,6 +122,7 @@
       "dismissError": "Aufgabe konnte nicht verworfen werden: {{message}}"
     },
     "retryLater": "Bitte versuchen Sie es später erneut.",
+    "tryAgain": "Erneut versuchen",
     "adHoc": {
       "endBeforeStart": "Die Endzeit muss nach der Startzeit liegen.",
       "fields": {
@@ -157,7 +156,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Verknüpfte Angebote",
     "openOpportunity": "Opportunity öffnen",
-    "opportunityNotFound": "Opportunity nicht gefunden."
+    "opportunityNotFound": "Opportunity nicht gefunden.",
+    "scheduleEntrySearchTruncated": "Die Terminergebnisse sind unvollständig. Öffnen Sie den Kalender, um diesen Eintrag zu finden."
   },
   "groupedView": {
     "addGroup": "Gruppe hinzufügen",

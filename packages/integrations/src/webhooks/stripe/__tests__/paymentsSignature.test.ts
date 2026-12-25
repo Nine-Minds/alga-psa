@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Stripe from 'stripe';
 import {
   peekTenantId,
-  resolveWebhookSecretCandidates,
+  resolveSignatureCandidates,
   verifyStripeSignature,
 } from '../paymentsSignature';
 
@@ -23,14 +23,6 @@ function sign(body: string, secret: string): string {
   return Stripe.webhooks.generateTestHeaderString({ payload: body, secret });
 }
 
-function provider(opts: { tenant?: Record<string, string>; app?: Record<string, string> }) {
-  return {
-    getAppSecret: async (name: string) => opts.app?.[name],
-    getTenantSecret: async (tenantId: string, name: string) =>
-      tenantId === TENANT ? opts.tenant?.[name] : undefined,
-  };
-}
-
 describe('peekTenantId', () => {
   it('reads tenant_id from unverified metadata', () => {
     expect(peekTenantId(payload({ tenant_id: TENANT }))).toBe(TENANT);
@@ -43,62 +35,83 @@ describe('peekTenantId', () => {
   });
 });
 
-describe('resolveWebhookSecretCandidates', () => {
-  it('uses only the enabled connection’s published versioned secret', async () => {
-    const current = 'stripe_payment_webhook_secret_aa-bb';
-    const body = payload({ tenant_id: TENANT });
-    const candidates = await resolveWebhookSecretCandidates(provider({
-      tenant: { [current]: TENANT_SECRET, stripe_payment_webhook_secret: 'whsec_losing' },
-      app: { stripe_payment_webhook_secret: PLATFORM_SECRET, stripe_webhook_secret: 'whsec_saas' },
-    }), { tenantId: TENANT, secretName: current });
-    expect(candidates).toEqual([{ source: 'tenant', secret: TENANT_SECRET }]);
-    expect(verifyStripeSignature(body, sign(body, TENANT_SECRET), candidates)?.source).toBe('tenant');
-    for (const rejected of ['whsec_losing', PLATFORM_SECRET, 'whsec_saas']) {
-      expect(verifyStripeSignature(body, sign(body, rejected), candidates)).toBeNull();
-    }
+const TENANT_B = '5b3f0f5e-7a7e-4c3e-9d0b-1f0a1c2d3e4f';
+const B_SECRET = 'whsec_tenant_b';
+const PUBLISHED = 'stripe_payment_webhook_secret_aa-bb';
+const PUBLISHED_B = 'stripe_payment_webhook_secret_cc-dd';
+
+function provider(opts: { tenants?: Record<string, Record<string, string>>; app?: Record<string, string> }) {
+  return {
+    getAppSecret: async (name: string) => opts.app?.[name],
+    getTenantSecret: async (tenantId: string, name: string) => opts.tenants?.[tenantId]?.[name],
+  };
+}
+
+describe('resolveSignatureCandidates', () => {
+  const secrets = provider({
+    tenants: {
+      [TENANT]: { [PUBLISHED]: TENANT_SECRET, stripe_payment_webhook_secret: 'whsec_obsolete' },
+      [TENANT_B]: { [PUBLISHED_B]: B_SECRET },
+    },
+    app: { stripe_payment_webhook_secret: PLATFORM_SECRET, stripe_webhook_secret: 'whsec_saas' },
+  });
+  const a = { tenantId: TENANT, secretName: PUBLISHED };
+  const b = { tenantId: TENANT_B, secretName: PUBLISHED_B };
+
+  it('route connection: only its published secret, never an obsolete or platform one', async () => {
+    expect(await resolveSignatureCandidates(secrets, { routeConnection: a })).toEqual([
+      { source: 'route-tenant', tenantId: TENANT, secret: TENANT_SECRET },
+    ]);
   });
 
-  it('supports the explicitly published legacy tenant secret', async () => {
-    const legacy = 'stripe_payment_webhook_secret';
-    expect(await resolveWebhookSecretCandidates(provider({ tenant: { [legacy]: TENANT_SECRET } }),
-      { tenantId: TENANT, secretName: legacy })).toEqual([{ source: 'tenant', secret: TENANT_SECRET }]);
+  it('legacy: hint first, then every enabled connection, then platform', async () => {
+    const c = await resolveSignatureCandidates(secrets, { payloadTenantHint: TENANT_B, connections: [a, b] });
+    expect(c.map((x) => [x.source, x.tenantId, x.secret])).toEqual([
+      ['hint-tenant', TENANT_B, B_SECRET],
+      ['tenant', TENANT, TENANT_SECRET],
+      ['platform', null, PLATFORM_SECRET],
+    ]);
   });
 
-  it('requires a dedicated platform payment secret for license orders', async () => {
-    const secrets = provider({ app: { stripe_payment_webhook_secret: PLATFORM_SECRET, stripe_webhook_secret: 'whsec_saas' } });
-    expect(await resolveWebhookSecretCandidates(secrets, { licenseOrder: true })).toEqual([{ source: 'platform', secret: PLATFORM_SECRET }]);
-    expect(await resolveWebhookSecretCandidates(provider({ app: { stripe_webhook_secret: 'whsec_saas' } }), { licenseOrder: true })).toEqual([]);
-    expect(await resolveWebhookSecretCandidates(secrets, { tenantId: TENANT })).toEqual([]);
+  it('never reads a secret for a hint tenant without an enabled connection', async () => {
+    const c = await resolveSignatureCandidates(secrets, { payloadTenantHint: TENANT_B, connections: [a] });
+    expect(c.map((x) => x.tenantId)).toEqual([TENANT, null]);
+  });
+
+  it('skips connections that publish no secret', async () => {
+    expect(await resolveSignatureCandidates(secrets, { routeConnection: { tenantId: TENANT } })).toEqual([]);
+  });
+
+  it('accepts only the dedicated platform payment secret', async () => {
+    expect(await resolveSignatureCandidates(provider({ app: { stripe_webhook_secret: 'whsec_saas' } }), {})).toEqual([]);
   });
 });
 
 describe('verifyStripeSignature', () => {
-  const tenantCandidates = [
-    { source: 'tenant' as const, secret: TENANT_SECRET },
-    { source: 'platform' as const, secret: PLATFORM_SECRET },
+  const cands = [
+    { source: 'tenant' as const, tenantId: TENANT, secret: TENANT_SECRET },
+    { source: 'platform' as const, tenantId: null, secret: PLATFORM_SECRET },
   ];
 
-  it('verifies an event signed by the tenant endpoint secret', () => {
-    const body = payload({ tenant_id: TENANT });
-    const result = verifyStripeSignature(body, sign(body, TENANT_SECRET), tenantCandidates);
-    expect(result?.source).toBe('tenant');
-    expect(result?.event.id).toBe('evt_test');
+  it('verifies an untagged event for the signing tenant', () => {
+    const body = payload();
+    const r = verifyStripeSignature(body, sign(body, TENANT_SECRET), cands);
+    expect(r).toMatchObject({ kind: 'verified', tenantId: TENANT, secretSource: 'tenant' });
   });
 
-  it('verifies an event signed by the platform secret', () => {
-    const body = payload({ tenant_id: TENANT });
-    const result = verifyStripeSignature(body, sign(body, PLATFORM_SECRET), tenantCandidates);
-    expect(result?.source).toBe('platform');
+  it('verifies a platform-signed event with null tenant', () => {
+    const body = payload();
+    expect(verifyStripeSignature(body, sign(body, PLATFORM_SECRET), cands)).toMatchObject({ kind: 'verified', tenantId: null, secretSource: 'platform' });
   });
 
-  it('rejects an event signed with an unknown secret', () => {
-    const body = payload({ tenant_id: TENANT });
-    expect(verifyStripeSignature(body, sign(body, 'whsec_other'), tenantCandidates)).toBeNull();
+  it('ignores a payload tagged with a different tenant than the verified one', () => {
+    const body = payload({ tenant_id: TENANT_B });
+    expect(verifyStripeSignature(body, sign(body, TENANT_SECRET), cands)).toMatchObject({ kind: 'ignored', tenantId: TENANT, reason: 'tenant_mismatch' });
   });
 
-  it('rejects a payload whose claimed tenant does not match the signing secret', () => {
-    // Attacker claims a tenant id but cannot produce that tenant's signature.
+  it('returns invalid for unknown secret or tampered signature', () => {
     const body = payload({ tenant_id: TENANT });
-    expect(verifyStripeSignature(body, 't=1,v1=deadbeef', tenantCandidates)).toBeNull();
+    expect(verifyStripeSignature(body, sign(body, 'whsec_other'), cands)).toEqual({ kind: 'invalid' });
+    expect(verifyStripeSignature(body, 't=1,v1=deadbeef', cands)).toEqual({ kind: 'invalid' });
   });
 });

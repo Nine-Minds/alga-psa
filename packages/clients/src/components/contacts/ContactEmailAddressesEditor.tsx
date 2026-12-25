@@ -10,6 +10,7 @@ import { CONTACT_EMAIL_CANONICAL_TYPES } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
@@ -17,6 +18,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { englishPhoneFallback } from './ContactPhoneNumbersEditor';
 
 type EditableAdditionalEmailRow = ContactEmailAddressInput & {
   _localId?: string;
@@ -61,7 +63,6 @@ function buildEmailTypeOptions(t: TranslateFn): Array<{ value: string; label: st
   ];
 }
 
-const EMAIL_ROW_ERROR_PATTERN = /^Additional email (\d+):/;
 const EMAIL_ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function normalizeCustomTypeLabel(label: string | null | undefined): string {
@@ -220,42 +221,131 @@ export function promoteContactEmailRow(
   };
 }
 
-export function validateContactEmailAddresses(
-  value: ContactEmailAddressesEditorValue
-): string[] {
+/**
+ * A saved contact whose primary address is being overwritten may keep the old address as an
+ * additional one; the option is only worth showing while the two differ.
+ */
+export function shouldOfferKeepOldPrimaryEmail(
+  savedPrimaryEmail: string | null | undefined,
+  primaryEmail: string | null | undefined
+): boolean {
+  const normalizedSavedEmail = normalizeEmailAddress(savedPrimaryEmail);
+  const normalizedPrimaryEmail = normalizeEmailAddress(primaryEmail);
+  if (!normalizedSavedEmail || !normalizedPrimaryEmail) {
+    return false;
+  }
+
+  return normalizedSavedEmail !== normalizedPrimaryEmail;
+}
+
+export function appendKeptOldPrimaryEmail(
+  value: ContactEmailAddressesEditorChange,
+  oldPrimaryEmail: string | null | undefined
+): ContactEmailAddressesEditorChange {
+  const normalizedOldEmail = normalizeEmailAddress(oldPrimaryEmail);
+  if (!normalizedOldEmail || normalizedOldEmail === normalizeEmailAddress(value.email)) {
+    return value;
+  }
+
+  const alreadyPresent = value.additional_email_addresses.some(
+    (row) => normalizeEmailAddress(row.email_address) === normalizedOldEmail
+  );
+  if (alreadyPresent) {
+    return value;
+  }
+
+  // The kept row carries the label shown on the primary row it is leaving.
+  const keptCustomType = value.primary_email_canonical_type === null
+    ? (value.primary_email_custom_type?.trim() || null)
+    : null;
+
+  return {
+    ...value,
+    additional_email_addresses: [
+      ...value.additional_email_addresses,
+      {
+        email_address: (oldPrimaryEmail ?? '').trim(),
+        canonical_type: keptCustomType ? null : (value.primary_email_canonical_type ?? 'work'),
+        custom_type: keptCustomType,
+        display_order: value.additional_email_addresses.length,
+      },
+    ],
+  };
+}
+
+// The row index is kept next to the message, because the message is translated.
+interface ContactEmailValidationIssue {
+  rowIndex: number | null;
+  message: string;
+}
+
+function collectContactEmailValidationIssues(
+  value: ContactEmailAddressesEditorValue,
+  t: TranslateFn
+): ContactEmailValidationIssue[] {
   const normalized = compactContactEmailAddresses(value);
-  const errors: string[] = [];
+  const issues: ContactEmailValidationIssue[] = [];
+  const enterEmail = t('msp/contacts:contactEmailAddressesEditor.validation.enterEmail', {
+    defaultValue: 'Enter an email address.',
+  });
+  const enterValidEmail = t('msp/contacts:contactEmailAddressesEditor.validation.enterValidEmail', {
+    defaultValue: 'Enter a valid email address.',
+  });
+  const enterCustomLabel = t('msp/contacts:contactEmailAddressesEditor.validation.enterCustomLabel', {
+    defaultValue: 'Enter a custom email label.',
+  });
+  const typePickerHint = t('msp/contacts:contactEmailAddressesEditor.validation.useTypePicker', {
+    defaultValue: 'Use the canonical type picker for this label.',
+  });
+  const primaryLabel = t('msp/contacts:contactEmailAddressesEditor.primary.title', { defaultValue: 'Primary email' });
+  const pushIssue = (rowIndex: number | null, label: string, message: string) => issues.push({
+    rowIndex,
+    message: t('msp/contacts:contactEmailAddressesEditor.validation.labeledMessage', {
+      label,
+      message,
+      defaultValue: '{{label}}: {{message}}',
+    }),
+  });
+  const pushPrimary = (message: string) => pushIssue(null, primaryLabel, message);
   const normalizedPrimaryEmail = normalizeEmailAddress(normalized.email);
 
   if (!normalized.email) {
-    errors.push('Primary email: Enter an email address.');
+    pushPrimary(enterEmail);
   } else if (!EMAIL_ADDRESS_PATTERN.test(normalized.email)) {
-    errors.push('Primary email: Enter a valid email address.');
+    pushPrimary(enterValidEmail);
   }
 
   if (normalized.primary_email_canonical_type === null) {
     const primaryCustomType = normalized.primary_email_custom_type?.trim() ?? '';
     if (!primaryCustomType) {
-      errors.push('Primary email: Enter a custom email label.');
+      pushPrimary(enterCustomLabel);
     } else if (isCanonicalEmailType(normalizeCustomTypeLabel(primaryCustomType))) {
-      errors.push('Primary email: Use the canonical type picker for this label.');
+      pushPrimary(typePickerHint);
     }
   }
 
   const seenAdditionalEmails = new Set<string>();
 
   normalized.additional_email_addresses.forEach((row, index) => {
-    const rowLabel = `Additional email ${index + 1}`;
+    const rowLabel = t('msp/contacts:contactEmailAddressesEditor.row.title', {
+      number: index + 1,
+      defaultValue: 'Additional email {{number}}',
+    });
+    const pushRow = (message: string) => pushIssue(index, rowLabel, message);
     const normalizedRowEmail = normalizeEmailAddress(row.email_address);
 
     if (!row.email_address) {
-      errors.push(`${rowLabel}: Enter an email address.`);
+      pushRow(enterEmail);
     } else if (!EMAIL_ADDRESS_PATTERN.test(row.email_address)) {
-      errors.push(`${rowLabel}: Enter a valid email address.`);
+      pushRow(enterValidEmail);
     } else if (normalizedRowEmail === normalizedPrimaryEmail) {
-      errors.push(`${rowLabel}: Additional email cannot match the primary email.`);
+      pushRow(t('msp/contacts:contactEmailAddressesEditor.validation.matchesPrimary', {
+        defaultValue: 'Additional email cannot match the primary email.',
+      }));
     } else if (seenAdditionalEmails.has(normalizedRowEmail)) {
-      errors.push(`${rowLabel}: Additional email addresses must be unique.`);
+      pushRow(t('msp/contacts:contactEmailAddressesEditor.validation.duplicate', {
+        defaultValue: 'Additional email addresses must be unique.',
+      }));
     } else {
       seenAdditionalEmails.add(normalizedRowEmail);
     }
@@ -263,18 +353,25 @@ export function validateContactEmailAddresses(
     if (row.canonical_type === null) {
       const customType = row.custom_type?.trim() ?? '';
       if (!customType) {
-        errors.push(`${rowLabel}: Enter a custom email label.`);
+        pushRow(enterCustomLabel);
         return;
       }
 
       const normalizedCustomType = normalizeCustomTypeLabel(customType);
       if (isCanonicalEmailType(normalizedCustomType)) {
-        errors.push(`${rowLabel}: Use the canonical type picker for this label.`);
+        pushRow(typePickerHint);
       }
     }
   });
 
-  return Array.from(new Set(errors));
+  return issues;
+}
+
+export function validateContactEmailAddresses(
+  value: ContactEmailAddressesEditorValue,
+  t: TranslateFn = englishPhoneFallback
+): string[] {
+  return Array.from(new Set(collectContactEmailValidationIssues(value, t).map((issue) => issue.message)));
 }
 
 function buildContactEmailAddressesSignature(
@@ -304,7 +401,7 @@ function getEmailRowLabel(row: ContactEmailRowInput, t: TranslateFn): string {
 }
 
 function getVisibleValidationErrors(
-  errors: string[],
+  issues: ContactEmailValidationIssue[],
   rows: EditableAdditionalEmailRow[],
   touchedRowKeys: Set<string>
 ): string[] {
@@ -312,19 +409,16 @@ function getVisibleValidationErrors(
     return [];
   }
 
-  return errors.filter((error) => {
-    const match = EMAIL_ROW_ERROR_PATTERN.exec(error);
-    if (!match) {
-      return false;
-    }
+  const messages = issues
+    .filter(({ rowIndex }) => {
+      if (rowIndex === null || rowIndex >= rows.length) {
+        return false;
+      }
 
-    const rowIndex = Number.parseInt(match[1] ?? '', 10) - 1;
-    if (rowIndex < 0 || rowIndex >= rows.length) {
-      return false;
-    }
-
-    return touchedRowKeys.has(getRowKey(rows[rowIndex]!, rowIndex));
-  });
+      return touchedRowKeys.has(getRowKey(rows[rowIndex]!, rowIndex));
+    })
+    .map((issue) => issue.message);
+  return Array.from(new Set(messages));
 }
 
 function buildCustomTypeOptions(customTypeSuggestions: string[]): Array<{ value: string; label: string }> {
@@ -566,7 +660,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
         <div className="space-y-1">
           <Label htmlFor={`${id}-email-${index}`} className="block text-gray-700">
-            {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email Address' })}
+            {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
           </Label>
           <Input
             id={`${id}-email-${index}`}
@@ -580,7 +674,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-type-${index}`} className="block text-gray-700">
-            {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email Label' })}
+            {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
           </Label>
           <CustomSelect
             id={`${id}-type-${index}`}
@@ -603,7 +697,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
           {typeValue === 'custom' && (
             <div className="space-y-1">
               <Label htmlFor={`${id}-custom-type-${index}`} className="block text-[rgb(var(--color-text-700))]">
-                {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom Email Label' })}
+                {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
               </Label>
               <SearchableSelect
                 id={`${id}-custom-type-${index}`}
@@ -632,6 +726,11 @@ interface ContactEmailAddressesEditorProps {
   /** When set, used as the DOM id for the primary email input (default: `${id}-primary-email`). */
   primaryEmailInputId?: string;
   compactAdditionalRows?: boolean;
+  /**
+   * The contact's stored primary address. Only an existing contact has one, and it turns a
+   * correction of the primary input into an offer to keep the old address as an additional one.
+   */
+  savedPrimaryEmail?: string | null;
   value: ContactEmailAddressesEditorValue;
   onChange: (value: ContactEmailAddressesEditorChange) => void;
   customTypeSuggestions?: string[];
@@ -644,6 +743,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   id,
   primaryEmailInputId,
   compactAdditionalRows = false,
+  savedPrimaryEmail,
   value,
   onChange,
   customTypeSuggestions = [],
@@ -663,6 +763,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   const [draftRows, setDraftRows] = useState<EditableAdditionalEmailRow[]>(
     () => buildEditableAdditionalEmailRows(normalizedValue.additional_email_addresses)
   );
+  const [keepOldPrimaryEmail, setKeepOldPrimaryEmail] = useState(false);
   const [touchedRowKeys, setTouchedRowKeys] = useState<Set<string>>(new Set());
   const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -701,13 +802,17 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
     })),
   }), [draftRows, primaryCanonicalType, primaryCustomType, primaryEmail]);
 
+  const validationIssues = useMemo(
+    () => collectContactEmailValidationIssues(currentValue, t),
+    [currentValue, t]
+  );
   const validationErrors = useMemo(
-    () => validateContactEmailAddresses(currentValue),
-    [currentValue]
+    () => Array.from(new Set(validationIssues.map((issue) => issue.message))),
+    [validationIssues]
   );
   const visibleValidationErrors = useMemo(
-    () => getVisibleValidationErrors(validationErrors, draftRows, touchedRowKeys),
-    [draftRows, touchedRowKeys, validationErrors]
+    () => getVisibleValidationErrors(validationIssues, draftRows, touchedRowKeys),
+    [draftRows, touchedRowKeys, validationIssues]
   );
   const displayedErrors = errorMessages ?? visibleValidationErrors;
   const primaryCustomTypeOptions = useMemo(
@@ -757,7 +862,8 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
     nextPrimaryEmail: string,
     nextPrimaryCanonicalType: ContactEmailCanonicalType | null,
     nextPrimaryCustomType: string | null,
-    nextRows: EditableAdditionalEmailRow[]
+    nextRows: EditableAdditionalEmailRow[],
+    nextKeepOldPrimaryEmail: boolean = keepOldPrimaryEmail
   ) => {
     const nextValue = compactContactEmailAddresses({
       email: nextPrimaryEmail,
@@ -765,17 +871,31 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
       primary_email_custom_type: nextPrimaryCustomType,
       additional_email_addresses: nextRows,
     });
+    // The kept old primary rides along in the emitted payload only: it is not a row the user edits
+    // here, it is the address they chose not to lose.
+    const emittedValue = nextKeepOldPrimaryEmail
+      ? appendKeptOldPrimaryEmail(nextValue, savedPrimaryEmail)
+      : nextValue;
 
-    lastEmittedSignatureRef.current = buildContactEmailAddressesSignature(nextValue);
+    lastEmittedSignatureRef.current = buildContactEmailAddressesSignature(emittedValue);
     setPrimaryEmail(nextValue.email);
     setPrimaryCanonicalType(nextValue.primary_email_canonical_type);
     setPrimaryCustomType(nextValue.primary_email_custom_type);
     setDraftRows(buildEditableAdditionalEmailRows(nextValue.additional_email_addresses, nextRows));
-    onChange(nextValue);
+    onChange(emittedValue);
   };
 
   const handlePrimaryEmailChange = (nextEmail: string) => {
-    commitValue(nextEmail, primaryCanonicalType, primaryCustomType, draftRows);
+    // Typing the stored address back in withdraws the question.
+    const returnedToSavedEmail = normalizeEmailAddress(nextEmail) === normalizeEmailAddress(savedPrimaryEmail);
+    const nextKeepOldPrimaryEmail = keepOldPrimaryEmail && !returnedToSavedEmail;
+    setKeepOldPrimaryEmail(nextKeepOldPrimaryEmail);
+    commitValue(nextEmail, primaryCanonicalType, primaryCustomType, draftRows, nextKeepOldPrimaryEmail);
+  };
+
+  const handleKeepOldPrimaryEmailChange = (nextChecked: boolean) => {
+    setKeepOldPrimaryEmail(nextChecked);
+    commitValue(primaryEmail, primaryCanonicalType, primaryCustomType, draftRows, nextChecked);
   };
 
   const handlePrimaryTypeChange = (nextValue: string) => {
@@ -965,13 +1085,14 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   };
 
   const primaryTypeValue = primaryCanonicalType === null ? 'custom' : primaryCanonicalType ?? 'work';
+  const offersKeepOldPrimaryEmail = shouldOfferKeepOldPrimaryEmail(savedPrimaryEmail, primaryEmail);
 
   return (
     <div ref={containerRef} className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label className="text-sm font-medium text-gray-900">
-            {t('contactEmailAddressesEditor.title', { defaultValue: 'Email Addresses' })}
+            {t('contactEmailAddressesEditor.title', { defaultValue: 'Email addresses' })}
           </Label>
           <p className="text-xs text-gray-500">
             {t('contactEmailAddressesEditor.description', { defaultValue: 'Add one or more email addresses and choose exactly one default.' })}
@@ -987,7 +1108,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
           className="inline-flex items-center gap-2"
         >
           <Plus className="h-4 w-4" />
-          {t('contactEmailAddressesEditor.actions.addEmail', { defaultValue: 'Add Email' })}
+          {t('contactEmailAddressesEditor.actions.addEmail', { defaultValue: 'Add email' })}
         </Button>
       </div>
 
@@ -1021,7 +1142,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
         <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
           <div className="space-y-1">
             <Label htmlFor={primaryEmailDomId} className="block text-gray-700">
-              {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email Address' })}
+              {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
             </Label>
             <Input
               id={primaryEmailDomId}
@@ -1031,10 +1152,23 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               placeholder={t('contactEmailAddressesEditor.fields.emailPlaceholder', { defaultValue: 'name@example.com' })}
               disabled={disabled}
             />
+            {offersKeepOldPrimaryEmail && (
+              <Checkbox
+                id={`${id}-keep-old-primary-email`}
+                containerClassName="pt-1"
+                checked={keepOldPrimaryEmail}
+                onChange={(event) => handleKeepOldPrimaryEmailChange(event.target.checked)}
+                disabled={disabled}
+                label={t('contactEmailAddressesEditor.primary.keepOldEmail', {
+                  email: (savedPrimaryEmail ?? '').trim(),
+                  defaultValue: `Keep ${(savedPrimaryEmail ?? '').trim()} as an additional email`,
+                })}
+              />
+            )}
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-primary-type`} className="block text-gray-700">
-              {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email Label' })}
+              {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
             </Label>
             <CustomSelect
               id={`${id}-primary-type`}
@@ -1047,7 +1181,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
             {primaryTypeValue === 'custom' && (
               <div className="space-y-1">
                 <Label htmlFor={`${id}-primary-custom-type`} className="block text-[rgb(var(--color-text-700))]">
-                  {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom Email Label' })}
+                  {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
                 </Label>
                 <SearchableSelect
                   id={`${id}-primary-custom-type`}

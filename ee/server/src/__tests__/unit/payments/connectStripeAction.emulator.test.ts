@@ -48,6 +48,8 @@ vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn(() => ({ table: () => ({
 
 import { connectStripeAction, disconnectStripeAction, retryStripeWebhookConfigurationAction } from '../../../lib/actions/payment-actions';
 
+const CALLBACK_PATH = '/api/webhooks/stripe/payments/tenant-emulator';
+
 describe('Stripe credential save through shared SDK transport and emulator', () => {
   let host: EmulatorHost;
   let controlBase: string;
@@ -82,8 +84,8 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
     expect(response.ok).toBe(true);
     const { result } = await response.json();
     expect(result.filter((delivery: { eventId: string }) => delivery.eventId === eventId)).toMatchObject([
-      { attempt: 1, status: 200, target: `${callbackBase}/api/webhooks/stripe/payments` },
-      { attempt: 2, status: 200, target: `${callbackBase}/api/webhooks/stripe/payments` },
+      { attempt: 1, status: 200, target: `${callbackBase}${CALLBACK_PATH}` },
+      { attempt: 2, status: 200, target: `${callbackBase}${CALLBACK_PATH}` },
     ]);
   }
 
@@ -91,7 +93,7 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
     callback = createServer(async (req, res) => {
       const chunks: Buffer[] = [];
       for await (const chunk of req) chunks.push(chunk);
-      if (req.url !== '/api/webhooks/stripe/payments') {
+      if (req.url !== CALLBACK_PATH) {
         res.writeHead(404).end();
         return;
       }
@@ -130,14 +132,14 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
 
   it('verifies and saves credentials, then preserves the binding through disconnect and reconnect', async () => {
     expect((await connectStripeAction(credentials)).success).toBe(true);
-    expect(state.row.configuration).toMatchObject({ stripe_account_id: 'acct_algasim', stripe_credential_fingerprint: expect.any(String) });
+    expect(state.row.configuration).toMatchObject({ stripe_account_id: 'acct_platform_algasim', stripe_credential_fingerprint: expect.any(String) });
     expect(state.secrets.get(state.row.configuration.stripe_secret_key_name)).toBe(credentials.secretKey);
     expect(state.secrets.get(state.row.webhook_secret_vault_path.split('/').pop())).toMatch(/^whsec_/);
 
     expect((await disconnectStripeAction()).success).toBe(true);
-    expect(state.row.configuration.stripe_account_id).toBe('acct_algasim');
+    expect(state.row.configuration.stripe_account_id).toBe('acct_platform_algasim');
     expect((await connectStripeAction(credentials)).success).toBe(true);
-    expect(state.row.configuration.stripe_account_id).toBe('acct_algasim');
+    expect(state.row.configuration.stripe_account_id).toBe('acct_platform_algasim');
   });
   it('delivers and verifies signed Checkout events after same-URL webhook replacement', async () => {
     expect((await connectStripeAction(credentials)).success).toBe(true);
@@ -146,7 +148,7 @@ describe('Stripe credential save through shared SDK transport and emulator', () 
     const replacementId = state.row.configuration.webhook_endpoint_id;
     expect(replacementId).not.toBe(obsoleteId);
     expect((await stripe.webhookEndpoints.list()).data).toEqual([
-      expect.objectContaining({ id: replacementId, url: `${callbackBase}/api/webhooks/stripe/payments` }),
+      expect.objectContaining({ id: replacementId, url: `${callbackBase}${CALLBACK_PATH}` }),
     ]);
     await expectSignedCheckout();
   });

@@ -3,15 +3,15 @@ import type { ForEachBlock, IfBlock, NodeStep, Step, TryCatchBlock } from '@alga
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
 const TYPE_LABEL_DEFAULTS: Record<string, { key: string; defaultValue: string }> = {
-  'control.if': { key: 'runStudio.stepLabels.ifCondition', defaultValue: 'If Condition' },
-  'control.forEach': { key: 'runStudio.stepLabels.forEach', defaultValue: 'For Each' },
-  'control.tryCatch': { key: 'runStudio.stepLabels.tryCatch', defaultValue: 'Try/Catch' },
+  'control.if': { key: 'runStudio.stepLabels.ifCondition', defaultValue: 'If condition' },
+  'control.forEach': { key: 'runStudio.stepLabels.forEach', defaultValue: 'For each' },
+  'control.tryCatch': { key: 'runStudio.stepLabels.tryCatch', defaultValue: 'Try/catch' },
   'control.return': { key: 'runStudio.stepLabels.return', defaultValue: 'Return' },
-  'control.callWorkflow': { key: 'runStudio.stepLabels.callWorkflow', defaultValue: 'Call Workflow' },
-  'event.wait': { key: 'runStudio.stepLabels.waitForEvent', defaultValue: 'Wait for Event' },
-  'time.wait': { key: 'runStudio.stepLabels.waitForTime', defaultValue: 'Wait for Time' },
-  'human.task': { key: 'runStudio.stepLabels.humanTask', defaultValue: 'Human Task' },
-  'state.set': { key: 'runStudio.stepLabels.setState', defaultValue: 'Set State' },
+  'control.callWorkflow': { key: 'runStudio.stepLabels.callWorkflow', defaultValue: 'Call workflow' },
+  'event.wait': { key: 'runStudio.stepLabels.waitForEvent', defaultValue: 'Wait for event' },
+  'time.wait': { key: 'runStudio.stepLabels.waitForTime', defaultValue: 'Wait for time' },
+  'human.task': { key: 'runStudio.stepLabels.humanTask', defaultValue: 'Human task' },
+  'state.set': { key: 'runStudio.stepLabels.setState', defaultValue: 'Set state' },
   'transform.assign': { key: 'runStudio.stepLabels.assign', defaultValue: 'Set variables' },
 };
 

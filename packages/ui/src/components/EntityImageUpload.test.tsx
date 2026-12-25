@@ -4,10 +4,13 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'react-hot-toast';
 import EntityImageUpload from './EntityImageUpload';
 
+const translations = vi.hoisted(() => ({ current: {} as Record<string, string> }));
+
 vi.mock('../lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
+  useTranslation: () => ({ t: (key: string, fallback?: string) => translations.current[key] ?? fallback ?? key }),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -74,7 +77,7 @@ const pickFile = async (file: File, bitmap: { width: number; height: number }) =
   (globalThis as any).createImageBitmap = vi.fn(async () => ({ ...bitmap, close: vi.fn() }));
   (globalThis as any).URL.createObjectURL = vi.fn(() => 'blob:picked');
   (globalThis as any).URL.revokeObjectURL = vi.fn();
-  fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
   const input = document.querySelector('[data-automation-id="client-image-file-input"]') as HTMLInputElement;
   await act(async () => {
     fireEvent.change(input, { target: { files: [file] } });
@@ -95,6 +98,39 @@ const widePreview = () => document.querySelector('[data-automation-id="client-im
 // The crop dialog previews the image it is cutting, so its src is the source in use.
 const cropSourceInDialog = () =>
   document.querySelector('[data-automation-id="client-image-crop-dialog-preview-32"] img')?.getAttribute('src');
+
+describe('EntityImageUpload edit button labels and permissions', () => {
+  it.each(['client', 'tenant'] as const)(
+    'labels the edit button "Change logo" with matching title and unique id for %s',
+    (entityType) => {
+      renderUpload('circle', { entityType });
+
+      const button = screen.getByRole('button', { name: 'Change logo' });
+      expect(button.getAttribute('id')).toBe(`edit-${entityType}-image-button`);
+      expect(button.getAttribute('title')).toBe('Change logo');
+      expect(button.className).toContain('text-[rgb(var(--color-text-700))]');
+      expect(button.className).not.toContain('text-gray-700');
+    },
+  );
+
+  it.each(['user', 'contact', 'team'] as const)(
+    'labels the edit button "Change avatar" with matching title and unique id for %s',
+    (entityType) => {
+      renderUpload('circle', { entityType });
+
+      const button = screen.getByRole('button', { name: 'Change avatar' });
+      expect(button.getAttribute('id')).toBe(`edit-${entityType}-image-button`);
+      expect(button.getAttribute('title')).toBe('Change avatar');
+    },
+  );
+
+  it('hides the edit button when canModify is false', () => {
+    renderUpload('circle', { entityType: 'client', canModify: false });
+
+    expect(screen.queryByRole('button', { name: 'Change logo' })).toBeNull();
+    expect(document.getElementById('edit-client-image-button')).toBeNull();
+  });
+});
 
 describe('EntityImageUpload auto preview', () => {
   it('renders a wide logo contained at the avatar height instead of cover-cropping it', async () => {
@@ -192,7 +228,7 @@ describe('EntityImageUpload adjust mark', () => {
     const onImageChange = vi.fn();
     renderUpload('circle', { wideImageUrl: '/api/documents/view/wide', recropAction, onImageChange });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Adjust mark' }));
     expect(cropDialog()).toBeTruthy();
 
@@ -215,7 +251,7 @@ describe('EntityImageUpload adjust mark', () => {
       recropAction,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Adjust mark' }));
 
     expect(cropSourceInDialog()).toBe('/api/documents/view/square-upload');
@@ -229,7 +265,7 @@ describe('EntityImageUpload adjust mark', () => {
   it('falls back to the wide logo when no crop source is given', () => {
     renderUpload('circle', { wideImageUrl: '/api/documents/view/wide', recropAction: vi.fn() });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Adjust mark' }));
 
     expect(cropSourceInDialog()).toBe('/api/documents/view/wide');
@@ -237,7 +273,7 @@ describe('EntityImageUpload adjust mark', () => {
 
   it('offers the button only when there is an image to cut from', () => {
     renderUpload('circle', { recropAction: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
     expect(screen.queryByRole('button', { name: 'Adjust mark' })).toBeNull();
   });
 });
@@ -273,8 +309,8 @@ describe('EntityImageUpload link an uploaded document', () => {
       ),
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit client image/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Link Document' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link document' }));
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Pick document' }));
@@ -288,5 +324,87 @@ describe('EntityImageUpload link an uploaded document', () => {
     await waitFor(() => expect(onImageChange).toHaveBeenCalledWith(
       expect.stringContaining('/api/documents/view/linked?t='),
     ));
+  });
+});
+
+describe('EntityImageUpload edit button accessibility and theming', () => {
+  it('uses localized Change avatar label, stable id, and theme token for contact entities', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change avatar' });
+    expect(editBtn.getAttribute('id')).toBe('edit-contact-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change avatar');
+    expect(editBtn.className).toContain('text-[rgb(var(--color-text-700))]');
+    expect(editBtn.className).not.toContain('text-gray-700');
+  });
+
+  it('uses localized Change logo label and stable id for client entities', () => {
+    renderUpload('circle', {
+      entityType: 'client',
+      entityId: 'client-1',
+      entityName: 'Lotrasoft Inc.',
+      imageUrl: null,
+    });
+
+    const editBtn = screen.getByRole('button', { name: 'Change logo' });
+    expect(editBtn.getAttribute('id')).toBe('edit-client-image-button');
+    expect(editBtn.getAttribute('title')).toBe('Change logo');
+  });
+
+  it('omits the edit button when canModify is false', () => {
+    renderUpload('circle', {
+      entityType: 'contact',
+      entityId: 'contact-1',
+      entityName: 'Ada Lovelace',
+      imageUrl: null,
+      canModify: false,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Change avatar' })).toBeNull();
+  });
+});
+
+describe('EntityImageUpload success toasts', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear();
+    translations.current = {
+      'profile.imageUpload.uploadSuccess': 'Erfolgreich hochgeladen.',
+      'profile.imageUpload.deleteSuccess': 'Erfolgreich gelöscht.',
+    };
+  });
+
+  afterEach(() => {
+    translations.current = {};
+  });
+
+  it('shows the translated text after an upload, not the message of the action', async () => {
+    const uploadAction = vi.fn(async () => ({
+      success: true,
+      message: 'Avatar uploaded successfully.',
+      imageUrl: '/api/documents/view/mark',
+    }));
+    renderUpload('circle', { uploadAction });
+
+    await pickFile(new File(['png'], 'Logo.png', { type: 'image/png' }), { width: 512, height: 512 });
+
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['Erfolgreich hochgeladen.']]));
+  });
+
+  it('shows the translated text after a delete, not the message of the action', async () => {
+    const deleteAction = vi.fn(async () => ({ success: true, message: 'user image deleted successfully.' }));
+    renderUpload('circle', { deleteAction });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change logo' }));
+    fireEvent.click(document.querySelector('[data-automation-id="delete-client-image-button"]')!);
+    await act(async () => {
+      fireEvent.click(document.getElementById('delete-client-image-confirmation-dialog-confirm')!);
+    });
+
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['Erfolgreich gelöscht.']]));
   });
 });

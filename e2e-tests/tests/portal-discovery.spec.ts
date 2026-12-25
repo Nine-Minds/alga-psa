@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 
 test('portal discovery validates email before submission and links to MSP sign-in', async ({ page }) => {
   await page.goto('/auth/client-portal/signin');
-  await expect(page.getByRole('heading', { name: 'Find Your Organization' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Find your organization' })).toBeVisible();
   await expect(page.getByText(/Enter your email address and we'll send you login links/)).toBeVisible();
   await expect(page.locator('#client-sign-in-button')).toBeHidden();
   const email = page.locator('#tenant-discovery-email');
@@ -15,10 +15,10 @@ test('portal discovery validates email before submission and links to MSP sign-i
   expect(await email.evaluate((input: HTMLInputElement) => input.validity.typeMismatch)).toBe(true);
   await expect(email).toBeFocused();
   await expect(page.locator('#tenant-discovery-form')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Check Your Email' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeHidden();
   await email.clear();
   await expect(submit).toBeDisabled();
-  await page.getByRole('link', { name: /MSP Staff/i }).click();
+  await page.getByRole('link', { name: /MSP staff/i }).click();
   await expect(page).toHaveURL(/\/auth\/msp\/signin(?:[?#]|$)/);
   await expect(page.locator('input[type="password"]')).toBeVisible();
 });
@@ -51,7 +51,7 @@ test('unknown email receives generic confirmation and can restart discovery with
   await page.goto(`/auth/client-portal/signin?${new URLSearchParams({ callbackUrl: callback })}`);
   await page.locator('#tenant-discovery-email').fill(`discovery-${randomUUID()}@example.invalid`);
   await page.locator('#tenant-discovery-submit-button').click();
-  await expect(page.getByRole('heading', { name: 'Check Your Email' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByText(/If an account exists with that email address, we've sent you login links/)).toBeVisible();
   await expect(page.locator('#tenant-discovery-form')).toBeHidden();
   expect(new URL(page.url()).searchParams.get('callbackUrl')).toBe(callback);

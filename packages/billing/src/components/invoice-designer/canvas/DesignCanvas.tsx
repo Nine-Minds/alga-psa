@@ -18,7 +18,7 @@ import { parseTemplateToken } from '../../../lib/invoice-template-ast/templateIn
 import { AlignmentGuide } from '../utils/layout';
 import { DesignerNode } from '../state/designerStore';
 import { DESIGNER_CANVAS_WIDTH, DESIGNER_CANVAS_HEIGHT } from '../constants/layout';
-import { resolveFieldPreviewScaffold, resolveLabelPreviewScaffold } from './previewScaffolds';
+import { resolveFieldPreviewScaffold, resolveLabelPreviewScaffold, type DesignerTranslator } from './previewScaffolds';
 import { resolveContainerLayoutStyle, resolveNodeBoxStyle } from '../utils/cssLayout';
 import { resolveMediaFrameSize } from '../utils/mediaSizing';
 import { getNodeLayout, getNodeMetadata, getNodeName, getNodeStyle } from '../utils/nodeProps';
@@ -44,8 +44,8 @@ import {
   resolveTableItemBindingRawValue,
 } from '../preview/previewBindings';
 import { evaluateTemplateAst, type TemplateEvaluationResult } from '../../../lib/invoice-template-ast/evaluator';
+import { getDocumentBindingFields } from '../fields/documentBindingCatalog';
 
-type DesignerTranslator = (key: string, options?: Record<string, unknown>) => string;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -548,16 +548,19 @@ const resolveTextInterpolationValue = (
 const isTotalsRowType = (type: DesignerNode['type']): type is 'subtotal' | 'tax' | 'discount' | 'custom-total' =>
   type === 'subtotal' || type === 'tax' || type === 'discount' || type === 'custom-total';
 
-const resolveTotalsRowLabelFallback = (type: 'subtotal' | 'tax' | 'discount' | 'custom-total'): string => {
+const resolveTotalsRowLabelFallback = (
+  type: 'subtotal' | 'tax' | 'discount' | 'custom-total',
+  t?: DesignerTranslator
+): string => {
   switch (type) {
     case 'subtotal':
-      return 'Subtotal';
+      return t?.('designer.canvas.subtotal', { defaultValue: 'Subtotal' }) ?? 'Subtotal';
     case 'tax':
-      return 'Tax';
+      return t?.('designer.canvas.tax', { defaultValue: 'Tax' }) ?? 'Tax';
     case 'discount':
-      return 'Discount';
+      return t?.('designer.canvas.discounts', { defaultValue: 'Discounts' }) ?? 'Discounts';
     case 'custom-total':
-      return 'Total';
+      return t?.('designer.canvas.total', { defaultValue: 'Total' }) ?? 'Total';
   }
 };
 
@@ -568,7 +571,7 @@ const resolveTotalsRowBindingFallback = (type: 'subtotal' | 'tax' | 'discount' |
     case 'tax':
       return 'invoice.tax';
     case 'discount':
-      return 'invoice.discount';
+      return 'invoice.discountTotal';
     case 'custom-total':
       return 'invoice.total';
   }
@@ -581,7 +584,8 @@ const resolveTotalsRowAmountFallbackMinorUnits = (type: 'subtotal' | 'tax' | 'di
     case 'tax':
       return 9600;
     case 'discount':
-      return -5000;
+      // Positive magnitude, like the bound `discountTotal`. Sample: 125000 gross - 5000 = 120000 net.
+      return 5000;
     case 'custom-total':
       return 129600;
   }
@@ -592,10 +596,14 @@ const resolveTotalsRowAmountFallback = (
   currencyCode: string
 ): string => formatBoundValue(resolveTotalsRowAmountFallbackMinorUnits(type), 'currency', currencyCode) ?? '';
 
+const isCatalogInvoiceBinding = (bindingKey: string): boolean =>
+  getDocumentBindingFields('invoice').some((field) => field.path === bindingKey);
+
 const resolveTotalsRowPreviewModel = (
   node: DesignerNode,
   previewData: WasmInvoiceViewModel | null = null,
-  locale?: string
+  locale?: string,
+  t?: DesignerTranslator
 ): TotalsRowPreviewModel => {
   const currencyCode = previewData?.currencyCode ?? 'USD';
   if (!isTotalsRowType(node.type)) {
@@ -608,7 +616,7 @@ const resolveTotalsRowPreviewModel = (
   }
 
   const metadata = getNodeMetadata(node);
-  const fallbackLabel = resolveTotalsRowLabelFallback(node.type);
+  const fallbackLabel = resolveTotalsRowLabelFallback(node.type, t);
   const label = asTrimmedString(metadata.label) || fallbackLabel;
   const bindingKey = asTrimmedString(metadata.bindingKey) || resolveTotalsRowBindingFallback(node.type);
   const format = normalizeFieldFormat(metadata.format ?? 'currency');
@@ -622,7 +630,11 @@ const resolveTotalsRowPreviewModel = (
     boundValue ||
     asTrimmedString(metadata.previewValue) ||
     asTrimmedString(metadata.sampleValue) ||
-    resolveTotalsRowAmountFallback(node.type, currencyCode);
+    // A Discount Row still bound to the legacy, never-published `invoice.discount` path is blank in
+    // real renders, so it is blank here too rather than showing a sample amount.
+    (node.type === 'discount' && !isCatalogInvoiceBinding(bindingKey)
+      ? ''
+      : resolveTotalsRowAmountFallback(node.type, currencyCode));
   const isGrandTotal = /\b(grand total|amount due|balance due|total due)\b/i.test(label);
 
   return {
@@ -631,6 +643,37 @@ const resolveTotalsRowPreviewModel = (
     previewValue,
     isGrandTotal,
   };
+};
+
+type CanvasBundleChildRows = {
+  sourcePath?: string;
+  itemBinding?: string;
+  parentBlankColumns?: string[];
+  cells?: Record<string, {
+    value?: { type?: string; path?: string };
+    format?: string;
+    lines?: Array<{ id?: string; value?: { path?: string }; supplemental?: boolean; style?: { inline?: React.CSSProperties } }>;
+    change?: { value?: { path?: string }; format?: string };
+  }>;
+};
+
+/** Resolve a `component.field[|daterange]` path against one sample component row. */
+const resolveCanvasComponentValue = (component: Record<string, unknown>, rawPath: string | undefined, binding: string): unknown => {
+  if (!rawPath) return undefined;
+  const [path, filter] = rawPath.split('|');
+  const field = path.startsWith(`${binding}.`) ? path.slice(binding.length + 1) : path;
+  if (filter === 'daterange') {
+    const start = component.periodLabelStart;
+    const end = component.periodLabelEnd;
+    return typeof start === 'string' && start ? (typeof end === 'string' && end ? `${start} – ${end}` : start) : undefined;
+  }
+  return component[field];
+};
+
+const formatCanvasSignedChange = (value: unknown): { text: string; positive: boolean } | null => {
+  const n = typeof value === 'number' ? value : Number.NaN;
+  if (!Number.isFinite(n) || n === 0) return null;
+  return n > 0 ? { text: `+${n}`, positive: true } : { text: `\u2212${Math.abs(n)}`, positive: false };
 };
 
 const renderTablePreview = (
@@ -656,10 +699,10 @@ const renderTablePreview = (
     columns.length > 0
       ? columns
       : [
-          { id: 'col-desc', header: 'Description', key: 'item.description', type: 'text' },
-          { id: 'col-qty', header: 'Qty', key: 'item.quantity', type: 'number' },
-          { id: 'col-rate', header: 'Rate', key: 'item.unitPrice', type: 'currency' },
-          { id: 'col-total', header: 'Amount', key: 'item.total', type: 'currency' },
+          { id: 'col-desc', header: options.t?.('invoiceDesigner.tableEditor.presets.description.label', { defaultValue: 'Description' }) ?? 'Description', key: 'item.description', type: 'text' },
+          { id: 'col-qty', header: options.t?.('invoiceDesigner.tableEditor.presets.quantity.label', { defaultValue: 'Qty' }) ?? 'Qty', key: 'item.quantity', type: 'number' },
+          { id: 'col-rate', header: options.t?.('invoiceDesigner.tableEditor.presets.unitPrice.label', { defaultValue: 'Rate' }) ?? 'Rate', key: 'item.unitPrice', type: 'currency' },
+          { id: 'col-total', header: options.t?.('invoiceDesigner.tableEditor.presets.amount.label', { defaultValue: 'Amount' }) ?? 'Amount', key: 'item.total', type: 'currency' },
         ];
   const visibleColumns = resolvedColumns;
   const tableGridTemplateColumns = resolveTableGridTemplateColumns(visibleColumns);
@@ -673,7 +716,13 @@ const renderTablePreview = (
         borderConfig.outer && ['border', INVOICE_BORDER_STRONG_COLOR_CLASS]
       )}
     >
-      {diagnostic && <div role="alert">{diagnostic}</div>}
+      {diagnostic && (
+        <div role="alert">
+          {options.ast === null
+            ? options.t?.('designer.canvas.layoutNotEvaluated', { defaultValue: 'The current layout cannot be evaluated.' }) ?? diagnostic
+            : diagnostic}
+        </div>
+      )}
       <div
         className={clsx(
           'grid gap-0 pb-1 uppercase tracking-wide',
@@ -700,7 +749,7 @@ const renderTablePreview = (
             {isColumnHeaderTranslatable(column) && <TranslatableMark t={options.t} />}
             {isColumnHeaderTranslatable(column) && isTranslatableRef(column.__astHeaderI18n)
               ? options.presentationTranslator?.(column.__astHeaderI18n.i18nKey, { defaultValue: column.__astHeaderI18n.defaultValue }) ?? column.__astHeaderI18n.defaultValue
-              : String(column.header ?? column.key ?? 'Column')}
+              : String(column.header ?? column.key ?? options.t?.('invoiceDesigner.tableEditor.columns.itemLabel', { defaultValue: 'Column' }) ?? 'Column')}
           </span>
         ))}
       </div>
@@ -712,9 +761,18 @@ const renderTablePreview = (
         <div className="pt-1">
           {visibleRows.map((item, rowIndex) => {
             const rowKey = String(item.id ?? item.key ?? rowIndex);
+            const childRows = isRecord((metadata as { bundleChildRows?: unknown }).bundleChildRows)
+              ? ((metadata as { bundleChildRows: CanvasBundleChildRows }).bundleChildRows)
+              : null;
+            const childBinding = childRows?.itemBinding || 'component';
+            const sourceField = (childRows?.sourcePath || 'item.components').replace(/^item\./, '');
+            const components = childRows && Array.isArray((item as Record<string, unknown>)[sourceField])
+              ? ((item as Record<string, unknown>)[sourceField] as Array<Record<string, unknown>>)
+              : [];
+            const blankColumns = new Set(components.length > 0 ? childRows?.parentBlankColumns ?? [] : []);
             return (
+            <React.Fragment key={rowKey}>
             <div
-              key={rowKey}
                 className={clsx(
                   'grid gap-0',
                   borderConfig.rowDividers &&
@@ -723,6 +781,9 @@ const renderTablePreview = (
                 style={{ gridTemplateColumns: tableGridTemplateColumns }}
               >
               {visibleColumns.map((column, columnIndex) => {
+                if (blankColumns.has(String(column.id))) {
+                  return <span key={`${rowKey}-${String(column.id ?? column.key)}-blank`} className="px-1 py-0.5" />;
+                }
                 const key = asTrimmedString(column.key);
                 const type = normalizeFieldFormat(column.type);
                 const rowBinding = asTrimmedString(metadata.__astTableItemBinding) || 'item';
@@ -794,6 +855,53 @@ const renderTablePreview = (
                 );
               })}
             </div>
+            {components.map((component, componentIndex) => (
+              <div
+                key={`${rowKey}-component-${componentIndex}`}
+                data-testid="canvas-bundle-component-row"
+                className="grid gap-0 text-slate-600 dark:text-slate-400"
+                style={{ gridTemplateColumns: tableGridTemplateColumns }}
+              >
+                {visibleColumns.map((column) => {
+                  const cell = childRows?.cells?.[String(column.id)];
+                  const cellKey = `${rowKey}-component-${componentIndex}-${String(column.id ?? column.key)}`;
+                  const align = { textAlign: resolveTableColumnTextAlign(column) } as React.CSSProperties;
+                  if (!cell) return <span key={cellKey} className="px-1 py-0.5" />;
+                  const currency = previewData?.currencyCode ?? 'USD';
+                  const format = normalizeFieldFormat(cell.format ?? 'text');
+                  const change = formatCanvasSignedChange(resolveCanvasComponentValue(component, cell.change?.value?.path, childBinding));
+                  const lines = (cell.lines ?? [])
+                    .map((line, lineIndex) => {
+                      const raw = resolveCanvasComponentValue(component, line.value?.path, childBinding);
+                      const text = formatBoundValue(raw, 'text', currency, options.locale) ?? '';
+                      return { id: `${line.id ?? lineIndex}`, text, supplemental: Boolean(line.supplemental), style: line.style?.inline };
+                    })
+                    .filter((line) => line.text !== '');
+                  if (lines.length > 0) {
+                    return (
+                      <span key={cellKey} style={align} className="flex min-w-0 flex-col pl-4 pr-1 py-0.5">
+                        {lines.map((line) => (
+                          <span key={line.id} className="truncate" style={line.style}>{line.text}</span>
+                        ))}
+                      </span>
+                    );
+                  }
+                  const raw = resolveCanvasComponentValue(component, cell.value?.path, childBinding);
+                  const text = formatBoundValue(raw, format, currency, options.locale, options.dateFormat) ?? '';
+                  return (
+                    <span key={cellKey} style={align} className="truncate px-1 py-0.5">
+                      {text}
+                      {change && (
+                        <span className={clsx('ml-1 text-[9px] font-medium', change.positive ? 'text-green-600' : 'text-red-600')}>
+                          {change.text}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
+            </React.Fragment>
             );
           })}
         </div>
@@ -1003,7 +1111,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
           singleLine: !boundValue.multiline,
         };
       }
-      const preview = resolveFieldPreviewScaffold(node, previewData?.currencyCode ?? 'USD', dateFormat);
+      const preview = resolveFieldPreviewScaffold(node, previewData?.currencyCode ?? 'USD', dateFormat, t);
       if (preview.isPlaceholder) {
         return {
           content: renderPlaceholderPreview(preview.text),
@@ -1017,7 +1125,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       };
     }
     case 'label': {
-      const preview = resolveLabelPreviewScaffold(node);
+      const preview = resolveLabelPreviewScaffold(node, t);
       if (preview.isPlaceholder) {
         return {
           content: renderPlaceholderPreview(preview.text),
@@ -1047,7 +1155,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       if (parts.length === 1) {
         if (content.length === 0) {
           return {
-            content: renderPlaceholderPreview('Text'),
+            content: renderPlaceholderPreview(t?.('designer.canvas.emptyText', { defaultValue: 'Text' }) ?? 'Text'),
             isPlaceholder: true,
           };
         }
@@ -1097,7 +1205,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
     case 'tax':
     case 'discount':
     case 'custom-total': {
-      const totalsRow = resolveTotalsRowPreviewModel(node, previewData, locale);
+      const totalsRow = resolveTotalsRowPreviewModel(node, previewData, locale, t);
       const labelInlineStyle = resolveLabelInlineStyle(metadata);
       return {
         content: (
@@ -1164,6 +1272,23 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
 	        content: (
 	          <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700">
 	            {t?.('designer.canvas.spacerLabel', { defaultValue: 'Spacer' }) ?? 'Spacer'}
+	          </div>
+	        ),
+	      };
+	    case 'page-break':
+	      // Canvas-only: the document gets a bare forced break, so the band has to
+	      // be drawn here for the layout to read as pages rather than one flow.
+	      return {
+	        content: (
+	          <div
+	            className="w-full h-full flex items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))] dark:text-[rgb(var(--color-text-500))]"
+	            data-automation-id="designer-canvas-page-break"
+	          >
+	            <span aria-hidden className={clsx('h-0 flex-1 border-t border-dashed', INVOICE_BORDER_COLOR_CLASS)} />
+	            <span className="whitespace-nowrap">
+	              {t?.('designer.canvas.pageBreakLabel', { defaultValue: 'Page break' }) ?? 'Page break'}
+	            </span>
+	            <span aria-hidden className={clsx('h-0 flex-1 border-t border-dashed', INVOICE_BORDER_COLOR_CLASS)} />
 	          </div>
 	        ),
 	      };
@@ -1239,7 +1364,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
         };
       }
 	    default:
-	      return { content: `Placeholder content · ${node.size.width.toFixed(0)}×${node.size.height.toFixed(0)}` };
+	      return { content: `${t?.('designer.canvas.placeholderContent', { defaultValue: 'Placeholder content' }) ?? 'Placeholder content'} · ${node.size.width.toFixed(0)}×${node.size.height.toFixed(0)}` };
 	  }
 	};
 
@@ -1366,6 +1491,7 @@ const CanvasNodeInner: React.FC<CanvasNodeProps & { dnd: CanvasNodeDnd }> = ({
   const fieldSurfaceClasses = resolveFieldBorderClasses(fieldBorderStyle);
   const isInlineFieldLike = isFieldNode || isLabelNode;
   const isCompactLeaf = isTotalsRow || isInlineFieldLike || isTextNode;
+  const startsNewPage = getNodeStyle(node)?.breakBefore === 'page';
   // Nested containers share a top-left corner, so labelling every block at once stacks
   // the badges into an unreadable pile: only the hovered block and the selected one
   // (whose badge is its drag grip) are labelled.
@@ -1534,6 +1660,16 @@ const CanvasNodeInner: React.FC<CanvasNodeProps & { dnd: CanvasNodeDnd }> = ({
         // A divider is a hairline; give the pointer a few px either side to grab it by.
         <span aria-hidden className="absolute -inset-1.5" />
       )}
+      {startsNewPage && (
+        // Canvas-only marker so a block that opens a page reads as one; the
+        // document itself carries nothing but the break-before declaration.
+        <div
+          aria-hidden
+          data-automation-id="designer-canvas-page-break-before"
+          title={t('designer.canvas.pageBreakBefore', { defaultValue: 'Starts on a new page' })}
+          className="pointer-events-none absolute -top-1 left-0 right-0 z-20 border-t-2 border-dashed border-primary-400"
+        />
+      )}
       {markerSide && (
         <div
           aria-hidden
@@ -1647,7 +1783,7 @@ const CanvasNodeInner: React.FC<CanvasNodeProps & { dnd: CanvasNodeDnd }> = ({
 	                  : isMediaNode
 	                    ? 'p-0 h-full overflow-hidden'
 	                    : 'p-2 whitespace-pre-wrap',
-	                node.type === 'spacer' && 'h-full p-0',
+	                (node.type === 'spacer' || node.type === 'page-break') && 'h-full p-0',
 	                previewContent.singleLine && 'whitespace-nowrap overflow-hidden',
 	                previewContent.isPlaceholder && 'text-slate-400'
 	              )}
@@ -2052,7 +2188,7 @@ export const DesignCanvas: React.FC<DesignCanvasProps> = ({
             }}
           >
             <div className="absolute left-3 top-2 z-20 rounded bg-slate-900/80 px-2 py-0.5 text-[10px] uppercase tracking-wide text-white pointer-events-none">
-              {t('designer.canvas.templateBoundary', { defaultValue: 'Template Boundary' })}
+              {t('designer.canvas.templateBoundary', { defaultValue: 'Template boundary' })}
             </div>
             {canvasLocaleLabel && (
               // Translated labels follow the Preview language; say so, or a German canvas looks like a bug.

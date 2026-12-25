@@ -3,9 +3,7 @@
     "back": "Back",
     "cancel": "Cancel",
     "delete": "Delete",
-    "edit": "Edit",
-    "save": "Save",
-    "saveChanges": "Save changes"
+    "edit": "Edit"
   },
   "opportunities": {
     "board": {
@@ -72,7 +70,6 @@
     },
     "detail": {
       "addDocument": "Attach a document",
-      "backToList": "Back to opportunities",
       "confidence": "Your confidence",
       "confidenceNote": "Confidence is the owner’s call. The stage comes from evidence. The two are shown side by side, never merged.",
       "createQuote": "Create quote",
@@ -322,9 +319,9 @@
       "stepTemplatesSaved": "Steps saved",
       "stepTemplatesStageHelp": "Steps offered when an opportunity plans this stage.",
       "tabs": {
-        "drafting": "Email Drafting",
-        "numbering": "Opportunity Numbering",
-        "stagesAndSteps": "Stages and Steps",
+        "drafting": "Email drafting",
+        "numbering": "Opportunity numbering",
+        "stagesAndSteps": "Stages and steps",
         "suggestions": "Suggestions"
       },
       "tmThreshold": "T&M conversion threshold (monthly)",
@@ -471,7 +468,8 @@
       "whitespaceSuggestionCreated": "Suggestion ready for review",
       "whitespaceSuggestionDismissed": "This suggestion was previously dismissed",
       "whitespaceSuggestionKnown": "This suggestion is already known",
-      "won": "Won"
+      "won": "Won",
+      "evidenceSaved": "Evidence saved"
     },
     "type": {
       "expansion": "Expansion",
@@ -566,6 +564,43 @@
       "projectStatus": "Initial status",
       "projectTemplate": "Create an onboarding project (optional)",
       "title": "Mark won"
+    },
+    "declare": {
+      "title": "Move to {{stage}}",
+      "sourceHelp": "Optional. Cite interactions or documents from this deal. Attach a document to the deal first if it isn't listed.",
+      "submit": "Declare",
+      "source": "Source",
+      "sourceRemoved": "Source removed",
+      "interactionFallback": "Interaction",
+      "documentFallback": "Document",
+      "editTitle": "Evidence for {{stage}}",
+      "noteLabel": "Note",
+      "notePlaceholder": "What shows the deal is at this stage?",
+      "sourcesLabel": "Supporting sources",
+      "groupInteractions": "Interactions",
+      "groupDocuments": "Documents",
+      "removeSource": "Remove source",
+      "sourcesLoading": "Loading sources…",
+      "addSource": "Add a source",
+      "noSourcesAvailable": "No other interactions or documents on this deal",
+      "editEvidence": "Edit evidence",
+      "addEvidence": "Add evidence"
+    }
+  },
+  "reports": {
+    "title": "Pipeline",
+    "csv": {
+      "currency": "Currency",
+      "stage": "Stage",
+      "byStage": "By stage",
+      "openCount": "Open deals",
+      "openMrr": "Open MRR",
+      "openOneTime": "Open one-time",
+      "weightedMrr": "Weighted MRR",
+      "weightedOneTime": "Weighted one-time",
+      "closing30dCount": "Closing in 30 days",
+      "wonQuarterCount": "Won this quarter",
+      "wonQuarterMrr": "Won MRR this quarter"
     }
   }
 }

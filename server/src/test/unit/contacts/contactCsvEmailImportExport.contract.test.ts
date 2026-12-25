@@ -57,19 +57,22 @@ describe('contact CSV hybrid email contract', () => {
       'role',
       'notes',
       'tags',
+      'work_arrangement',
+      'locations',
+      'primary_location',
     ]);
     expect(rows[1]?.[2]).toBe('work');
     expect(rows[1]?.[3]).toContain('personal:alice.home@wonderland.com');
     expect(rows[1]?.[3]).toContain('billing:accounts@wonderland.com');
 
     expect(contactsImportDialogSource).toContain(
-      "phone_number: t('contactsImportDialog.fields.defaultPhoneNumber', { defaultValue: 'Default Phone Number' })"
+      "phone_number: t('contactsImportDialog.fields.defaultPhoneNumber', { defaultValue: 'Default phone number' })"
     );
     expect(contactsImportDialogSource).toContain(
-      "primary_email_type: t('contactsImportDialog.fields.primaryEmailLabel', { defaultValue: 'Primary Email Label' })"
+      "primary_email_type: t('contactsImportDialog.fields.primaryEmailLabel', { defaultValue: 'Primary email label' })"
     );
     expect(contactsImportDialogSource).toContain(
-      "additional_email_addresses: t('contactsImportDialog.fields.additionalEmails', { defaultValue: 'Additional Email Addresses' })"
+      "additional_email_addresses: t('contactsImportDialog.fields.additionalEmails', { defaultValue: 'Additional email addresses' })"
     );
     expect(contactsImportDialogSource).toContain('primary_email_type (work/personal/billing/other or a custom label)');
     expect(contactsImportDialogSource).toContain('additional_email_addresses (use `label:email@example.com | label:email@example.com`)');
@@ -145,7 +148,11 @@ describe('contact CSV hybrid email contract', () => {
       'role',
       'notes',
       'tags',
+      'work_arrangement',
+      'locations',
+      'primary_location',
     ]);
+    // The location columns stay empty for a contact with no links and no work arrangement.
     expect(rows[1]).toEqual([
       'CSV Export Contact',
       'csv-export@acme.com',
@@ -155,6 +162,9 @@ describe('contact CSV hybrid email contract', () => {
       'Acme Client',
       'Coordinator',
       'Export test',
+      '',
+      '',
+      '',
       '',
     ]);
   });

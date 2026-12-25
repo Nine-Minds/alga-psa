@@ -2,20 +2,33 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getConnection, tenantDb } from '@alga-psa/db';
-import { stripeWebhookSecretName, type PaymentWebhookEvent, type WebhookProcessingResult } from '@alga-psa/types';
+import { tenantDb } from '@alga-psa/db';
+import type { WebhookProcessingResult } from '@alga-psa/types';
 import {
   extractTenantId,
-  resolveWebhookSecretCandidates,
+  peekTenantId,
+  resolveSignatureCandidates,
   verifyStripeSignature,
+  type WebhookSecretSource,
 } from './paymentsSignature';
+import { findEnabledStripeConnection, listEnabledStripeConnections } from './paymentsTenants';
+
+// One shared dynamic import for the dispatch path and the background migration trigger.
+let enterprisePaymentsModule: Promise<any> | null = null;
+function importEnterprisePayments(): Promise<any> {
+  enterprisePaymentsModule ??= import('@enterprise/lib/payments').catch((error) => {
+    enterprisePaymentsModule = null; // do not cache a failed import
+    throw error;
+  });
+  return enterprisePaymentsModule;
+}
 
 async function loadEnterprisePayments(): Promise<{
   PaymentService: any;
   createStripePaymentProvider: any;
 } | null> {
   try {
-    const mod = await import('@enterprise/lib/payments');
+    const mod = await importEnterprisePayments();
     return {
       PaymentService: (mod as any).PaymentService,
       createStripePaymentProvider: (mod as any).createStripePaymentProvider,
@@ -24,6 +37,26 @@ async function loadEnterprisePayments(): Promise<{
     logger.debug('[Stripe Payment Webhook] enterprise payments module not available', { error });
     return null;
   }
+}
+
+/**
+ * Fire-and-forget: ask the EE module to move tenant T's Stripe endpoint to the
+ * per-tenant URL. Never awaited by the caller and never throws; the dynamic
+ * import is part of the background work. The handler knows nothing about
+ * Stripe endpoint APIs.
+ */
+function scheduleEndpointMigration(tenantId: string): void {
+  void (async () => {
+    try {
+      const mod = await importEnterprisePayments();
+      await (mod as any).migrateStripeWebhookEndpointOnDemand?.(tenantId);
+    } catch (error) {
+      logger.warn('[Stripe Payment Webhook] on-demand endpoint migration trigger failed', {
+        tenantId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  })();
 }
 
 /**
@@ -38,30 +71,84 @@ async function loadEnterprisePayments(): Promise<{
  * - payment_intent.payment_failed: Payment failed
  * - checkout.session.expired: Checkout session expired
  *
- * Tenant events use the connection's published signing secret. License orders
- * use the platform payment signing secret. Payment events are deduplicated in
- * payment_webhook_events.
+ * Legacy shared endpoint. New endpoints are registered per tenant at
+ * /api/webhooks/stripe/payments/[tenantId]; this route stays live through migration.
+ *
+ * Security:
+ * - Verifies the Stripe signature against the secret published by each enabled
+ *   tenant config (hint tenant first), then the platform secret.
+ *   See paymentsSignature.ts and handlePaymentsWebhookDelivery.
+ * - Before dispatch, the tenant's active connection must verify its Stripe account.
+ * - Uses payment_webhook_events table for idempotency
+ *
+ * Configuration:
+ * - Tenant-connected accounts: the endpoint and its signing secret are created
+ *   by the payment settings connect flow (payment-actions.ts), or the secret is
+ *   saved there manually.
+ * - Platform account (license orders only): store the endpoint signing secret as
+ *   the app secret `stripe_payment_webhook_secret`.
  */
+
 async function hasPlatformWebhookSecret(): Promise<boolean> {
   const secretProvider = await getSecretProviderInstance();
-  const candidates = await resolveWebhookSecretCandidates(secretProvider, { licenseOrder: true });
+  const candidates = await resolveSignatureCandidates(secretProvider, {});
   return candidates.length > 0;
 }
 
-async function publishedTenantSecretName(tenantId: string): Promise<string | undefined> {
-  const knex = await getConnection(tenantId);
-  const config = await tenantDb(knex, tenantId).table<{ webhook_secret_vault_path: string | null }>('payment_provider_configs')
-    .where({ provider_type: 'stripe', is_enabled: true }).first('webhook_secret_vault_path');
-  return config && stripeWebhookSecretName(config);
+type DeliveryRoute = 'legacy' | 'tenant';
+type DeliveryOutcome =
+  | 'dispatched' | 'dispatch_failed' | 'license_order' | 'ignored_tenant_mismatch'
+  | 'ignored_platform_event' | 'ignored_account_mismatch' | 'connection_unverified'
+  | 'invalid_signature' | 'malformed' | 'missing_signature'
+  | 'unknown_tenant' | 'no_candidates' | 'error';
+
+function logDelivery(fields: {
+  route: DeliveryRoute;
+  tenantId: string | null;
+  secretSource: WebhookSecretSource | null;
+  outcome: DeliveryOutcome;
+  eventType?: string | null;
+  eventId?: string | null;
+}, level: 'info' | 'warn' | 'error' = 'info') {
+  logger[level]('[Stripe Payment Webhook] delivery', {
+    route: fields.route,
+    tenantId: fields.tenantId,
+    secretSource: fields.secretSource,
+    outcome: fields.outcome,
+    eventType: fields.eventType ?? null,
+    eventId: fields.eventId ?? null,
+  });
 }
 
-export async function POST(req: NextRequest) {
+/**
+ * Shared delivery handler for the legacy shared route and the per-tenant route.
+ *
+ * Tenant identity comes from the route (per-tenant) or from whichever tenant's
+ * secret verified the signature (legacy) -- never from unverified payload
+ * metadata. 401 means only that the signature failed.
+ *
+ * Outcomes for a verified event:
+ * - license order (platform account): license workflow.
+ * - signed by tenant T but metadata.tenant_id names another tenant: 200 ignored.
+ * - signed by tenant T (tagged or untagged): dispatched to T. Untagged events
+ *   are dispatched too because several handled types (payment_method.*,
+ *   setup_intent.*, charge.refunded) are matched by Stripe IDs in T's own
+ *   tables, not by metadata; T's dispatcher ignores what it cannot match.
+ * - signed by the platform secret (legacy route only): license order -> license
+ *   handler; anything else -> 200 ignored, whatever its metadata says.
+ * Before any tenant dispatch the active connection must verify (else 503), its
+ * published secret must still match the signature (else 401), and event.account,
+ * when present, must be the bound account (else 200 ignored).
+ * The per-tenant route accepts only that tenant's own secret.
+ */
+export async function handlePaymentsWebhookDelivery(
+  req: NextRequest,
+  route: DeliveryRoute,
+  tenantIdFromRoute?: string
+): Promise<NextResponse> {
   const startTime = Date.now();
 
-  // Check if running Enterprise Edition
-  const isEE = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-
-  if (!isEE) {
+  if (process.env.NEXT_PUBLIC_EDITION !== 'enterprise') {
     logger.warn('[Stripe Payment Webhook] Only available in Enterprise Edition');
     return NextResponse.json(
       { error: 'Stripe integration is only available in Enterprise Edition' },
@@ -69,181 +156,166 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let eventId: string | null = null;
+  let eventType: string | null = null;
   try {
-    // Get raw body as text (needed for signature verification)
+    const routeConnection = route === 'tenant' && tenantIdFromRoute
+      ? await findEnabledStripeConnection(tenantIdFromRoute)
+      : null;
+    if (route === 'tenant' && !routeConnection) {
+      logDelivery({ route, tenantId: null, secretSource: null, outcome: 'unknown_tenant' }, 'warn');
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
     const body = await req.text();
     const signature = req.headers.get('stripe-signature');
-
     if (!signature) {
-      logger.error('[Stripe Payment Webhook] Missing stripe-signature header');
-      return NextResponse.json(
-        { error: 'Missing stripe-signature header' },
-        { status: 400 }
-      );
+      logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'missing_signature' }, 'warn');
+      return NextResponse.json({ error: 'Missing stripe-signature header' }, { status: 400 });
     }
 
-    // Unverified fields select a credential only. Dispatch uses the verified event.
-    let hint: Stripe.Event;
-    try {
-      hint = JSON.parse(body) as Stripe.Event;
-    } catch {
-      return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
-    }
-    const tenantHint = hint && extractTenantId(hint);
     const secretProvider = await getSecretProviderInstance();
-    const isLicenseOrder = hint && isLicenseOrderEvent(hint);
-    const tenantScope = tenantHint && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(tenantHint)
-      ? { tenantId: tenantHint } : undefined;
-    const scope = isLicenseOrder ? { licenseOrder: true as const } : tenantScope;
-    if (!scope) return NextResponse.json({ error: 'Missing webhook routing metadata' }, { status: 400 });
-    const candidates = await resolveWebhookSecretCandidates(secretProvider, 'tenantId' in scope
-      ? { ...scope, secretName: await publishedTenantSecretName(scope.tenantId) }
-      : scope);
+    const candidates = await resolveSignatureCandidates(
+      secretProvider,
+      routeConnection
+        ? { routeConnection }
+        : { payloadTenantHint: peekTenantId(body), connections: await listEnabledStripeConnections() }
+    );
 
     if (candidates.length === 0) {
-      logger.error('[Stripe Payment Webhook] Failed to get webhook secret', {
-        tenantHint,
-      });
-      return NextResponse.json(
-        { error: 'Webhook configuration error' },
-        { status: 503 }
-      );
+      if (route === 'tenant') {
+        // Enabled tenant without a stored endpoint secret: nothing to verify against.
+        logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'unknown_tenant' }, 'warn');
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      }
+      logDelivery({ route, tenantId: null, secretSource: null, outcome: 'no_candidates' }, 'error');
+      return NextResponse.json({ error: 'Webhook configuration error' }, { status: 503 });
     }
 
-    // Verify webhook signature
-    const verified = verifyStripeSignature(body, signature, candidates);
-    if (!verified) {
-      logger.error('[Stripe Payment Webhook] Signature verification failed', {
-        tenantHint,
-        candidateSources: candidates.map((c) => c.source),
-      });
-      return NextResponse.json(
-        { error: 'Invalid signature' },
-        { status: 401 }
-      );
+    const result = verifyStripeSignature(body, signature, candidates);
+    if (result.kind === 'invalid') {
+      logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'invalid_signature' }, 'error');
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
-    const event: Stripe.Event = verified.event;
-    logger.info('[Stripe Payment Webhook] Signature verified', {
-      eventId: event.id,
-      eventType: event.type,
-      secretSource: verified.source,
-    });
+    // Single trigger site, before any outcome branch. Legacy route only, and only
+    // when a tenant's own endpoint secret verified (so the endpoint provably
+    // belongs to that tenant): covers dispatched, dispatch_failed,
+    // ignored_tenant_mismatch and malformed-but-verified (the move is URL-only
+    // and independent of the payload). Never for platform / route-tenant secrets.
+    if (
+      route === 'legacy' &&
+      result.tenantId &&
+      (result.secretSource === 'hint-tenant' || result.secretSource === 'tenant')
+    ) {
+      scheduleEndpointMigration(result.tenantId);
+    }
 
-    // Check for license-order events FIRST (before tenant_id routing).
-    // License orders carry is_license_order: 'true' in session metadata.
-    if (isLicenseOrderEvent(event)) {
-      const licenseResult = await handleLicenseOrderWebhook(event);
-      const processingTime = Date.now() - startTime;
-      logger.info('[Stripe Payment Webhook] License order event processed', {
-        eventId: event.id,
-        eventType: event.type,
-        success: licenseResult.success,
-        processingTimeMs: processingTime,
-      });
+    const event: Stripe.Event = result.event;
+    eventId = event.id ?? null;
+    eventType = event.type ?? null;
+    const secretSource = result.secretSource;
+
+    if (!event.id || !event.type || !event.data?.object) {
+      logDelivery({ route, tenantId: result.tenantId, secretSource, outcome: 'malformed', eventId, eventType }, 'warn');
+      return NextResponse.json({ error: 'Malformed event' }, { status: 400 });
+    }
+
+    if (result.kind === 'ignored') {
+      logDelivery({ route, tenantId: result.tenantId, secretSource, outcome: 'ignored_tenant_mismatch', eventId, eventType }, 'warn');
+      return NextResponse.json({ received: true, processed: false, status: 'ignored', reason: result.reason });
+    }
+
+    // Platform-secret deliveries (legacy route only) are license orders or nothing.
+    const tenantId = result.tenantId;
+    if (tenantId === null) {
+      if (isLicenseOrderEvent(event)) {
+        const licenseResult = await handleLicenseOrderWebhook(event);
+        logDelivery({ route, tenantId: null, secretSource, outcome: 'license_order', eventId, eventType });
+        return NextResponse.json({
+          received: true,
+          processed: licenseResult.success,
+          purpose: 'license_order',
+          processingTimeMs: Date.now() - startTime,
+          ...(licenseResult.error ? { error: licenseResult.error } : {}),
+        });
+      }
+      logDelivery({ route, tenantId: null, secretSource, outcome: 'ignored_platform_event', eventId, eventType });
       return NextResponse.json({
-        received: true,
-        processed: licenseResult.success,
-        purpose: 'license_order',
-        processingTimeMs: processingTime,
-        ...(licenseResult.error ? { error: licenseResult.error } : {}),
-      });
-    }
-
-    // Extract tenant ID from event metadata
-    const tenantId = extractTenantId(event);
-    if (!tenantId) {
-      logger.warn('[Stripe Payment Webhook] No tenant_id in event metadata', {
-        eventId: event.id,
-        eventType: event.type,
-      });
-      // Return 200 to acknowledge - this might be a non-payment event
-      return NextResponse.json({
-        received: true,
-        processed: false,
-        reason: 'no_tenant_id',
+        received: true, processed: false, status: 'ignored',
+        reason: extractTenantId(event) ? 'platform_event' : 'no_tenant_id',
       });
     }
 
     const enterprise = await loadEnterprisePayments();
-    if (!enterprise) return NextResponse.json({ error: 'Payment integration unavailable' }, { status: 503 });
+    if (!enterprise?.PaymentService || !enterprise.createStripePaymentProvider) {
+      logDelivery({ route, tenantId, secretSource, outcome: 'connection_unverified', eventId, eventType }, 'error');
+      return NextResponse.json({ error: 'Payment integration unavailable' }, { status: 503 });
+    }
     const provider = enterprise.createStripePaymentProvider(tenantId);
     let accountId: string;
     try {
       accountId = await provider.getVerifiedAccountId();
     } catch {
-      logger.warn('[Stripe Payment Webhook] Active Stripe connection could not be verified', { tenantId });
+      // Stripe retries a 503, so a transient verification failure loses nothing.
+      logDelivery({ route, tenantId, secretSource, outcome: 'connection_unverified', eventId, eventType }, 'warn');
       return NextResponse.json({ error: 'Unable to verify the active Stripe connection' }, { status: 503 });
     }
-    if ((event.account && event.account !== accountId) || !provider.verifyWebhookSignature(body, signature)) {
-      return NextResponse.json({ error: 'Invalid signature for the active Stripe connection' }, { status: 401 });
+    if (!provider.verifyWebhookSignature(body, signature)) {
+      logDelivery({ route, tenantId, secretSource, outcome: 'invalid_signature', eventId, eventType }, 'error');
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
-    const result = await processStripePaymentWebhookEvent(enterprise.PaymentService, tenantId, provider.parseWebhookEvent(body));
+    if (event.account && event.account !== accountId) {
+      logDelivery({ route, tenantId, secretSource, outcome: 'ignored_account_mismatch', eventId, eventType }, 'warn');
+      return NextResponse.json({ received: true, processed: false, status: 'ignored', reason: 'account_mismatch' });
+    }
 
-    const processingTime = Date.now() - startTime;
-
-    if (result.success) {
-      logger.info('[Stripe Payment Webhook] Event processed successfully', {
-        eventId: event.id,
-        eventType: event.type,
-        tenantId,
-        paymentRecorded: result.paymentRecorded,
-        processingTimeMs: processingTime,
-      });
-
+    const processed = await processStripePaymentWebhookEvent(enterprise.PaymentService, tenantId, provider, body);
+    const processingTimeMs = Date.now() - startTime;
+    if (processed.success) {
+      logDelivery({ route, tenantId, secretSource, outcome: 'dispatched', eventId, eventType });
       return NextResponse.json({
         received: true,
         processed: true,
         eventId: event.id,
-        paymentRecorded: result.paymentRecorded,
-        processingTimeMs: processingTime,
-      });
-    } else {
-      logger.error('[Stripe Payment Webhook] Event processing failed', {
-        eventId: event.id,
-        eventType: event.type,
-        tenantId,
-        error: result.error,
-        processingTimeMs: processingTime,
-      });
-
-      // Return 200 to acknowledge receipt even if processing failed
-      // This prevents Stripe from retrying immediately
-      return NextResponse.json({
-        received: true,
-        processed: false,
-        error: 'Processing failed (logged)',
+        paymentRecorded: processed.paymentRecorded,
+        processingTimeMs,
       });
     }
+    logger.error('[Stripe Payment Webhook] Event processing failed', {
+      eventId, eventType, tenantId, error: processed.error, processingTimeMs,
+    });
+    logDelivery({ route, tenantId, secretSource, outcome: 'dispatch_failed', eventId, eventType }, 'error');
+    // 200 so Stripe does not retry immediately; the failure is logged.
+    return NextResponse.json({ received: true, processed: false, error: 'Processing failed (logged)' });
   } catch (error) {
-    const processingTime = Date.now() - startTime;
-
     logger.error('[Stripe Payment Webhook] Unexpected error:', {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
-      processingTimeMs: processingTime,
+      processingTimeMs: Date.now() - startTime,
     });
-
-    // Return 500 for unexpected errors
-    // This will cause Stripe to retry the webhook
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'error', eventId, eventType }, 'error');
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
+/** POST /api/webhooks/stripe/payments (legacy shared endpoint). */
+export async function POST(req: NextRequest) {
+  return handlePaymentsWebhookDelivery(req, 'legacy');
+}
+
 async function processStripePaymentWebhookEvent(
-  PaymentService: NonNullable<Awaited<ReturnType<typeof loadEnterprisePayments>>>['PaymentService'],
+  PaymentService: any,
   tenantId: string,
-  event: PaymentWebhookEvent,
+  provider: { parseWebhookEvent(payload: string): unknown },
+  payload: string,
 ): Promise<WebhookProcessingResult> {
   try {
-    const service = await PaymentService.create(tenantId);
-    return await service.processWebhookEvent(event);
+    const paymentService = await PaymentService.create(tenantId);
+    return await paymentService.processWebhookEvent(provider.parseWebhookEvent(payload));
   } catch (error) {
     logger.error('[Stripe Payment Webhook] Payment processing failed', { tenantId, error });
-    return { success: false, error: 'Payment webhook processing failed' };
+    return { success: false, error: 'Payment webhook processing failed' } as WebhookProcessingResult;
   }
 }
 
@@ -251,8 +323,8 @@ async function processStripePaymentWebhookEvent(
 
 function isLicenseOrderEvent(event: Stripe.Event): boolean {
   if (event.type !== 'checkout.session.completed') return false;
-  const session = event.data?.object as Stripe.Checkout.Session;
-  return session?.metadata?.is_license_order === 'true';
+  const session = event.data.object as Stripe.Checkout.Session;
+  return session.metadata?.is_license_order === 'true';
 }
 
 async function handleLicenseOrderWebhook(
@@ -288,11 +360,20 @@ async function handleLicenseOrderWebhook(
       .where({ submission_id: submissionId })
       .first('submitted_payload', 'tenant', 'client_id');
 
-    const tenant = submission?.tenant as string | undefined;
+    // The submission row is the primary source, but a paid order must still be issued when
+    // that row is gone (an MSP user can delete a submission), so we fall back to the tenant
+    // and client this very checkout session was created with.
+    const tenant = (submission?.tenant as string | undefined) ?? metadata.tenant;
     const clientId = (submission?.client_id as string | undefined) ?? metadata.client_id;
     if (!tenant || !clientId) {
       logger.error('[License Order Webhook] Submission not found', { submissionId });
       return { success: false, error: 'submission_not_found' };
+    }
+    if (!submission) {
+      logger.warn('[License Order Webhook] Submission row missing; using session metadata', {
+        submissionId,
+        tenant,
+      });
     }
 
     // Idempotency via payment_webhook_events (unique on tenant+provider+external id).

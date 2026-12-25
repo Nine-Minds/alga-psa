@@ -62,8 +62,8 @@ describe('template wizard cadence_owner wiring', () => {
     expect(wizardSource).toContain("billing_timing: wizardData.billing_timing ?? 'arrears'");
     expect(wizardSource).toContain('enable_proration: wizardData.enable_proration ?? false');
 
-    expect(fixedStepSource).toContain('Billing Timing');
-    expect(fixedStepSource).toContain('Adjust for Partial Periods');
+    expect(fixedStepSource).toContain('Billing timing');
+    expect(fixedStepSource).toContain('Adjust for partial periods');
     expect(fixedStepSource).toContain("import { getRecurringAuthoringPreview } from '../../recurringAuthoringPreview';");
     expect(fixedStepSource).toContain(
       "updateData({ billing_timing: value as TemplateWizardData['billing_timing'] })"

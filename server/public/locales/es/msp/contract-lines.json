@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Agregar",
-      "cancel": "Cancelar",
       "configure": "Configurar",
       "delete": "Borrar",
       "edit": "Editar",
       "openMenu": "abrir menú",
       "remove": "Eliminar",
-      "reset": "Reiniciar",
-      "save": "Guardar",
-      "saveChanges": "Guardar cambios",
-      "saveChangesDirty": "Guardar cambios *",
-      "saving": "Guardando..."
+      "reset": "Reiniciar"
     },
     "errors": {
       "errorWithMessage": "Error: {{message}}"
@@ -62,7 +57,10 @@
         "invoiceLineDescriptionLabel": "Descripción de la línea de factura",
         "invoiceLineDescriptionPlaceholder": "p.ej. Mantenimiento mensual del sistema telefónico según el acuerdo de 2019",
         "nameLabel": "Nombre de la línea de contrato *",
-        "namePlaceholder": "p.ej. Soporte gestionado - Oro"
+        "namePlaceholder": "p.ej. Soporte gestionado - Oro",
+        "invoiceLineSubtitleLabel": "Subtítulo de la línea de factura",
+        "invoiceLineSubtitlePlaceholder": "p. ej. Servicios gestionados de equipos y copias de seguridad",
+        "invoiceLineSubtitleHelp": "Se muestra como una segunda línea atenuada bajo el título cuando esta línea fija aparece en una factura."
       },
       "cardTitle": "Editar línea de contrato: {{name}} (fijo)",
       "errors": {
@@ -162,7 +160,7 @@
       "basics": {
         "billingFrequencyLabel": "Frecuencia de facturación *",
         "billingFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
-        "cardTitle": "Editar línea de contrato: {{name}} (Uso)",
+        "cardTitle": "Editar línea de contrato: {{name}} (uso)",
         "description": "Asigne un nombre a la línea del contrato y elija cómo se debe facturar de forma predeterminada.",
         "heading": "Conceptos básicos de la línea de contrato",
         "nameLabel": "Nombre de la línea de contrato *",
@@ -214,7 +212,6 @@
     "actions": {
       "cancel": "Cancelar",
       "createPreset": "Crear línea de contrato preestablecida",
-      "saving": "Guardando...",
       "updatePreset": "Actualizar valor preestablecido de línea de contrato"
     },
     "basics": {
@@ -284,7 +281,7 @@
       "addHourlyService": "Agregar servicio por horas",
       "alertBody": "Estos servicios se facturan en función del tiempo real registrado. Cada entrada de tiempo se multiplicará por la tarifa por hora para calcular el monto de la factura.",
       "alertTitle": "¿Qué son los servicios por horas?",
-      "description": "Configure los servicios que se facturan según el tiempo registrado. Perfecto para trabajos T&M (Tiempo y Materiales).",
+      "description": "Configure los servicios que se facturan según el tiempo registrado. Perfecto para trabajos T&M (tiempo y materiales).",
       "emptyState": "Aún no se han agregado servicios por horas. Haga clic en \"Agregar servicio por horas\" arriba para comenzar.",
       "enterHourlyRate": "Introduzca la tarifa por hora",
       "heading": "Servicios por horas",
@@ -628,7 +625,7 @@
       "basics": {
         "billingFrequencyLabel": "Frecuencia de facturación *",
         "billingFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
-        "cardTitle": "Editar valor preestablecido de línea de contrato: {{name}} (Uso)",
+        "cardTitle": "Editar valor preestablecido de línea de contrato: {{name}} (uso)",
         "description": "Asigne un nombre a la línea de contrato preestablecida y elija cómo se debe facturar de forma predeterminada.",
         "heading": "Conceptos básicos de la línea de contrato preestablecida",
         "nameLabel": "Nombre preestablecido de línea de contrato *",
@@ -699,7 +696,10 @@
         "defaultConfigType": "Por defecto",
         "standard": "Estándar",
         "custom": "Personalizado",
-        "unreviewed": "Sin revisar"
+        "unreviewed": "Sin revisar",
+        "fixed": "Fijo",
+        "hourly": "Por hora",
+        "usage": "Por uso"
       },
       "billingMethod": {
         "fixed": "Precio fijo",
@@ -820,6 +820,9 @@
       "missingField": "Falta un campo obligatorio de la línea de contrato.",
       "missingFieldNamed": "Falta un campo obligatorio de la línea de contrato: {{field}}.",
       "advanceTimingNotAllowed": "La facturación por adelantado solo está disponible para líneas de contrato fijas. Las líneas por horas y por uso siempre se facturan al vencimiento, después de realizar el trabajo.",
+      "clientCadenceFrequencyNotAllowed": "Esta línea se factura según el calendario de facturación del cliente ({{cycle}}), por lo que su tarifa se cobra una vez por período {{cycle}} y una frecuencia {{frequency}} se ignoraría. Fije el precio de la línea por período {{cycle}} o cámbiela al calendario propio del contrato para facturar {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Aquí no se puede facturar una frecuencia {{frequency}}: el calendario de facturación del cliente es {{cycle}} y el calendario propio del contrato solo admite las frecuencias de facturación mensual, trimestral, semestral y anual. Fije el precio de la línea por período {{cycle}} o cambie el calendario de facturación del cliente.",
+      "clientCadenceFrequencyUnsupported": "Aquí no se puede facturar una frecuencia {{frequency}}: el calendario de facturación del cliente es {{cycle}} y el calendario propio del contrato solo admite las frecuencias de facturación mensual, trimestral, semestral y anual. Fije el precio de la línea por período {{cycle}} o cambie el calendario de facturación del cliente.",
       "versionConflict": "Esta línea de contrato fue modificada por otra persona desde que empezó a editarla. Vuelva a cargarla y aplique de nuevo su edición."
     },
     "templateLine": {

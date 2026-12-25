@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Atualizar",
-      "print": "Imprimir"
+      "print": "Imprimir",
+      "loadingMore": "A carregar…",
+      "loadMoreSchedule": "Carregar mais atividades de agenda"
     },
     "viewSwitcher": {
       "flat": "Plano",
@@ -49,10 +51,10 @@
     },
     "activityTypes": {
       "schedule": "Agendar",
-      "projectTask": "Tarefa do Projeto",
+      "projectTask": "Tarefa do projeto",
       "ticket": "Ticket",
       "timeEntry": "Entrada de tempo",
-      "workflowTask": "Tarefa de Fluxo de Trabalho",
+      "workflowTask": "Tarefa de fluxo de trabalho",
       "notification": "Notificação",
       "unknown": "Desconhecido",
       "activity": "Atividade"
@@ -97,7 +99,7 @@
     "unknownWorkItem": "Item de trabalho desconhecido",
     "timeEntryDetailsTitle": "Detalhes de entrada de tempo",
     "errorLoadingTimeEntry": "Erro ao carregar a entrada do horário",
-    "workflowTaskTitle": "Tarefa de Fluxo de Trabalho",
+    "workflowTaskTitle": "Tarefa de fluxo de trabalho",
     "noAdditionalDetails": "Nenhum detalhe adicional disponível.",
     "failedToLoadDocument": "Falha ao carregar o conteúdo do documento",
     "notificationNotFound": "Notificação não encontrada",
@@ -109,14 +111,10 @@
     "saveDocumentError": "Falha ao salvar o documento",
     "timeEntryUpdatedSuccess": "Entrada de hora atualizada com sucesso",
     "timeEntryUpdatedError": "Falha ao atualizar a entrada de horário",
-    "backToNotification": "Voltar para notificação",
     "documentTitleEdit": "Editar documento",
     "documentTitleViewer": "Visualizador de documentos",
     "actions": {
-      "edit": "Editar",
-      "cancel": "Cancelar",
-      "save": "Salvar",
-      "saving": "Salvando..."
+      "edit": "Editar"
     },
     "menu": {
       "openMenu": "Abrir menu",
@@ -124,6 +122,7 @@
       "dismissError": "Falha ao dispensar tarefa: {{message}}"
     },
     "retryLater": "Por favor, tente novamente mais tarde.",
+    "tryAgain": "Tentar novamente",
     "adHoc": {
       "endBeforeStart": "O horário de término deve ser posterior ao horário de início.",
       "fields": {
@@ -157,7 +156,8 @@
     "contact": "Contato",
     "linkedQuotes": "Orçamentos associados",
     "openOpportunity": "Abrir oportunidade",
-    "opportunityNotFound": "Oportunidade não encontrada."
+    "opportunityNotFound": "Oportunidade não encontrada.",
+    "scheduleEntrySearchTruncated": "Os resultados do calendário estão incompletos. Abra o calendário para encontrar esta entrada."
   },
   "groupedView": {
     "addGroup": "Adicionar grupo",
@@ -198,7 +198,7 @@
   },
   "sections": {
     "projects": {
-      "title": "Tarefas do Projeto",
+      "title": "Tarefas do projeto",
       "actions": {
         "refresh": "Atualizar",
         "viewAll": "Ver tudo"
@@ -311,7 +311,7 @@
       "filterDialog": {
         "fields": {
           "category": "Categoria",
-          "categoryPlaceholder": "Selecione Categoria...",
+          "categoryPlaceholder": "Selecione categoria...",
           "allCategories": "Todas as categorias",
           "categories": {
             "tickets": "Tickets",
@@ -365,7 +365,7 @@
     },
     "activityTypeOptions": {
       "schedule": "Agendar",
-      "projectTask": "Tarefas do Projeto",
+      "projectTask": "Tarefas do projeto",
       "ticket": "Tickets",
       "workflowTask": "Tarefas de fluxo de trabalho"
     },
@@ -374,7 +374,7 @@
       "allStatuses": "Todos os status",
       "allProjects": "Todos os projetos",
       "allPriorities": "Todas as prioridades",
-      "selectPriority": "Selecione Prioridade...",
+      "selectPriority": "Selecione prioridade...",
       "search": "Pesquisar atividades...",
       "searchBoards": "Painéis de pesquisa...",
       "searchStatuses": "Pesquisar status...",

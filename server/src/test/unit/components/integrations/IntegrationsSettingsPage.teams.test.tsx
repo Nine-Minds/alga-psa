@@ -8,6 +8,7 @@ import '@testing-library/jest-dom';
 
 const useSearchParamsMock = vi.hoisted(() => vi.fn());
 const useFeatureFlagMock = vi.hoisted(() => vi.fn());
+const locale = vi.hoisted(() => ({ language: 'en' }));
 
 vi.mock('next/navigation', () => ({
   useSearchParams: useSearchParamsMock,
@@ -20,12 +21,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const path = await import('node:path');
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
-  const settings = require(
-    path.resolve(process.cwd(), 'public/locales/en/msp/settings.json'),
-  );
   const get = (obj: any, key: string) =>
     key.split('.').reduce((acc, part) => (acc == null ? undefined : acc[part]), obj);
   const t = (key: string, options?: any) => {
+    const settings = require(path.resolve(process.cwd(), 'public/locales', locale.language, 'msp/settings.json'));
     const template = get(settings, key) ?? options?.defaultValue ?? key;
     if (typeof template !== 'string') {
       return key;
@@ -35,7 +34,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     );
   };
   return {
-    useTranslation: () => ({ t, i18n: { language: 'en' } }),
+    useTranslation: () => ({ t, i18n: locale }),
     useFormatters: () => ({
       formatDate: (d: Date | string) => String(d),
       formatNumber: (n: number) => String(n),
@@ -120,7 +119,7 @@ vi.mock('@alga-psa/integrations/components/settings/integrations/MicrosoftIntegr
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/MspSsoLoginDomainsSettings', () => ({
   __esModule: true,
-  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO Login Domains</div>,
+  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO login domains</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components', () => ({
@@ -164,6 +163,7 @@ describe('IntegrationsSettingsPage Teams placement', () => {
   const originalEdition = process.env.NEXT_PUBLIC_EDITION;
 
   beforeEach(() => {
+    locale.language = 'en';
     useSearchParamsMock.mockReturnValue({
       get: (key: string) => (key === 'category' ? 'communication' : null),
     });
@@ -186,6 +186,22 @@ describe('IntegrationsSettingsPage Teams placement', () => {
     vi.clearAllMocks();
   });
 
+  it.each([
+    ['communication', 'Communication', 'Intégrations communication'],
+    ['rmm', 'RMM', 'Intégrations RMM'],
+  ])('uses sentence case in the French %s heading and preserves the tab label', async (category, tab, heading) => {
+    locale.language = 'fr';
+    useSearchParamsMock.mockReturnValue(new URLSearchParams({ category }));
+    const { default: IntegrationsSettingsPage } = await import(
+      '@alga-psa/integrations/components/settings/integrations/IntegrationsSettingsPage'
+    );
+
+    render(<IntegrationsSettingsPage />);
+
+    expect(screen.getByText(tab)).toBeVisible();
+    expect(screen.getByRole('heading', { name: heading })).toBeVisible();
+  });
+
   it('T027/T028/T036/T042/T071/T072/T073/T074/T395/T396/T417/T418/T419: omits Teams in CE communication settings while keeping Inbound Email visible', async () => {
     process.env.NEXT_PUBLIC_EDITION = 'community';
 
@@ -195,8 +211,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Communication Integrations')).toBeInTheDocument();
-    expect(screen.getByText('Inbound Email Integration')).toBeInTheDocument();
+    expect(screen.getByText('Communication integrations')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email integration')).toBeInTheDocument();
     expect(screen.queryByTestId('teams-integration-settings-shell')).not.toBeInTheDocument();
   });
 
@@ -213,11 +229,11 @@ describe('IntegrationsSettingsPage Teams placement', () => {
     render(<IntegrationsSettingsPage />);
 
     // The simplified Providers tab renders no category heading banner.
-    expect(screen.queryByText('Providers Integrations')).not.toBeInTheDocument();
+    expect(screen.queryByText('Providers integrations')).not.toBeInTheDocument();
     expect(screen.getByText('Google Integration Settings')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Integration Settings')).toBeInTheDocument();
     // MSP SSO login-domain management moved to Settings -> Security (MspSsoAdvancedSection).
-    expect(screen.queryByText('MSP SSO Login Domains')).not.toBeInTheDocument();
+    expect(screen.queryByText('MSP SSO login domains')).not.toBeInTheDocument();
     expect(screen.queryByTestId('teams-integration-settings-shell')).not.toBeInTheDocument();
   });
 
@@ -230,8 +246,8 @@ describe('IntegrationsSettingsPage Teams placement', () => {
 
     render(<IntegrationsSettingsPage />);
 
-    expect(screen.getByText('Communication Integrations')).toBeInTheDocument();
-    expect(screen.getByText('Inbound Email Integration')).toBeInTheDocument();
+    expect(screen.getByText('Communication integrations')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email integration')).toBeInTheDocument();
     expect(
       screen.queryByTestId('teams-integration-settings-shell') ||
         screen.queryByText('Loading Microsoft Teams settings...')

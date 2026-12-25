@@ -5,6 +5,7 @@ import tsParser from "@typescript-eslint/parser";
 import pluginReact from "eslint-plugin-react";
 import pluginReactHooks from "eslint-plugin-react-hooks";
 import customRules from "./eslint-plugin-custom-rules/index.js";
+import { UI_CHROME_EXEMPT, UI_CHROME_FILES, UI_CHROME_RULES } from "./eslint-plugin-custom-rules/ui-chrome-scope.js";
 import { fileURLToPath } from 'url';
 import path from 'path';
 // Ensure tsconfig resolution works regardless of process.cwd()
@@ -37,6 +38,25 @@ const ALGA_BARREL_RESTRICTED_PATHS = [
         name: `@alga-psa/${p}/components`,
         message: `Import the specific component file (e.g. @alga-psa/${p}/components/<file>), not the feature /components barrel — it transitively pulls the package's /actions barrel into every route's manifest (dev OOM).`,
     })),
+];
+
+const TS_IGNORES = [
+    "eslint-plugin-custom-rules/**/*",
+    "eslint.config.js",
+    "**/eslint.config.js",
+    "ee/server/migrations/**/*",
+    // Mirror packages under ee/server that aren't primary sources (avoid duplicate lint targets)
+    "ee/server/packages/extension-iframe-sdk/**/*",
+    "ee/extensions/**/*",
+    "**/dist/**/*",
+    "**/.next/**/*",
+    "**/out/**/*",
+    "tools/**/*",
+    ".ai/**/*",
+    "**/build/**/*",
+    "server/public/**/*",
+    "shared/workflow/workflows/system-email-processing-workflow.ts",
+    "server/src/invoice-templates/assemblyscript/**/*" // AssemblyScript files have different syntax
 ];
 
 export default [
@@ -129,24 +149,7 @@ export default [
     // Configuration for TypeScript files
     {
         files: ["**/*.{ts,tsx}"],
-        ignores: [
-            "eslint-plugin-custom-rules/**/*",
-            "eslint.config.js",
-            "**/eslint.config.js",
-            "ee/server/migrations/**/*",
-            // Mirror packages under ee/server that aren't primary sources (avoid duplicate lint targets)
-            "ee/server/packages/extension-iframe-sdk/**/*",
-            "ee/extensions/**/*",
-            "**/dist/**/*",
-            "**/.next/**/*",
-            "**/out/**/*",
-            "tools/**/*",
-            ".ai/**/*",
-            "**/build/**/*",
-            "server/public/**/*",
-            "shared/workflow/workflows/system-email-processing-workflow.ts",
-            "server/src/invoice-templates/assemblyscript/**/*" // AssemblyScript files have different syntax
-        ],
+        ignores: TS_IGNORES,
         languageOptions: {
             globals: {
                 ...globals.browser,
@@ -224,6 +227,16 @@ export default [
                 alwaysTryTypes: true,
             }
         }
+    },
+    // Page-chrome ratchet: per-file ceilings in eslint-plugin-custom-rules/ui-chrome-baseline.json
+    // may fall, never rise. See docs/ui/design_guidelines.md#page-chrome.
+    {
+        files: UI_CHROME_FILES,
+        ignores: [...TS_IGNORES, ...UI_CHROME_EXEMPT],
+        plugins: {
+            "custom-rules": customRules,
+        },
+        rules: Object.fromEntries(UI_CHROME_RULES.map((rule) => [`custom-rules/${rule}`, "error"])),
     },
     // Add plugin-specific configurations with warnings
     {

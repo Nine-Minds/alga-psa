@@ -30,6 +30,7 @@ import {
   type WebhookDeliveryJob,
 } from '@/lib/webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from '@/lib/webhooks/processWebhookDeliveryJob';
+import { resetWaitSlots } from '@/lib/webhooks/waitSlots';
 
 function createMockRedis(): RedisClientLike & {
   inspectQueue(): Array<{ member: string; score: number }>;
@@ -92,10 +93,10 @@ function createMockRedis(): RedisClientLike & {
   };
 }
 
-async function startStubServer(): Promise<{ url: string; hits: () => number; close: () => Promise<void> }> {
-  let count = 0;
-  const server = http.createServer((_req, res) => {
-    count += 1;
+async function startStubServer(): Promise<{ url: string; hits: () => number; attempts: () => unknown[]; close: () => Promise<void> }> {
+  const attempts: unknown[] = [];
+  const server = http.createServer((req, res) => {
+    attempts.push(req.headers['x-alga-delivery-attempt']);
     res.statusCode = 200;
     res.end(JSON.stringify({ ok: true }));
   });
@@ -106,30 +107,35 @@ async function startStubServer(): Promise<{ url: string; hits: () => number; clo
   }
   return {
     url: `http://127.0.0.1:${address.port}`,
-    hits: () => count,
+    hits: () => attempts.length,
+    attempts: () => attempts,
     close: () => new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
   };
 }
 
+// Counts polls instead of reading the clock, which the tests fake.
 async function waitFor(fn: () => boolean, timeoutMs = 5_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  for (let polls = timeoutMs / 5; polls > 0; polls -= 1) {
     if (fn()) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  if (!fn()) throw new Error('waitFor timed out');
+  throw new Error('waitFor timed out');
 }
 
 describe('webhookDelivery per-webhook rate limit (T029)', () => {
   const TENANT = 'tenant-a';
   const WEBHOOK_ID = 'webhook-1';
   const RATE_LIMIT = 10;
+  const TOKEN_INTERVAL_MS = 60_000 / RATE_LIMIT;
+  const EVENTS = 30;
   const originalAllowPrivate = process.env.WEBHOOK_SSRF_ALLOW_PRIVATE;
   let stub: Awaited<ReturnType<typeof startStubServer>>;
   let redis: ReturnType<typeof createMockRedis>;
 
   beforeEach(async () => {
     process.env.WEBHOOK_SSRF_ALLOW_PRIVATE = 'true';
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-06T15:00:00.000Z') });
+    resetWaitSlots();
     webhookModelState.getByIdMock.mockReset();
     webhookModelState.getSigningSecretMock.mockReset();
     webhookModelState.recordDeliveryMock.mockReset();
@@ -169,6 +175,7 @@ describe('webhookDelivery per-webhook rate limit (T029)', () => {
     WebhookDeliveryQueue.resetInstance();
     TokenBucketRateLimiter.resetInstance();
     await stub.close();
+    vi.useRealTimers();
     if (originalAllowPrivate === undefined) {
       delete process.env.WEBHOOK_SSRF_ALLOW_PRIVATE;
     } else {
@@ -176,12 +183,9 @@ describe('webhookDelivery per-webhook rate limit (T029)', () => {
     }
   });
 
-  it('with rate_limit_per_min=10, 30 simultaneous jobs deliver 10 and re-enqueue 20 with future scores', async () => {
+  async function enqueueBurst(): Promise<void> {
     const queue = WebhookDeliveryQueue.getInstance();
-    const startedAt = Date.now();
-
-    const enqueues: Promise<void>[] = [];
-    for (let i = 0; i < 30; i += 1) {
+    await Promise.all(Array.from({ length: EVENTS }, (_unused, i) => {
       const job: WebhookDeliveryJob = {
         webhookId: WEBHOOK_ID,
         eventId: `event-${i}`,
@@ -190,36 +194,56 @@ describe('webhookDelivery per-webhook rate limit (T029)', () => {
         tenantId: TENANT,
         payload: { ticket_id: `ticket-${i}`, tags: [] } as any,
         attempt: 1,
-        deliverAt: startedAt - 1,
+        deliverAt: Date.now() - 1,
       };
-      enqueues.push(queue.enqueue(job));
-    }
-    await Promise.all(enqueues);
+      return queue.enqueue(job);
+    }));
+  }
 
-    expect(redis.inspectQueue()).toHaveLength(30);
+  const recorded = () => webhookModelState.recordDeliveryMock.mock.calls.map(([delivery]) => delivery);
 
-    await queue.process();
-    await waitFor(() => webhookModelState.recordDeliveryMock.mock.calls.length >= RATE_LIMIT, 5_000);
-    // Allow any rate-limited (no recordDelivery) work to complete its re-enqueue.
-    await queue.shutdown();
+  /** One poll of the queue; done when every event is either recorded or back in the queue. */
+  async function poll(): Promise<void> {
+    await WebhookDeliveryQueue.getInstance().process();
+    await waitFor(() => recorded().length + redis.inspectQueue().length === EVENTS);
+  }
 
-    // Exactly 10 HTTP deliveries fired.
+  it('with rate_limit_per_min=10, 30 simultaneous jobs deliver 10 and space out the other 20 as attempt 1', async () => {
+    const startedAt = Date.now();
+    await enqueueBurst();
+    expect(redis.inspectQueue()).toHaveLength(EVENTS);
+
+    await poll();
+
+    // Exactly 10 HTTP deliveries fired; waiting jobs leave no delivery row.
     expect(stub.hits()).toBe(RATE_LIMIT);
-
-    // recordDelivery is only called for non-rate-limited paths (delivered/abandoned/retrying);
-    // rate-limited jobs short-circuit before recordDelivery.
-    expect(webhookModelState.recordDeliveryMock).toHaveBeenCalledTimes(RATE_LIMIT);
-    for (const call of webhookModelState.recordDeliveryMock.mock.calls) {
-      expect(call[0]).toMatchObject({ status: 'delivered', attemptNumber: 1 });
+    expect(recorded()).toHaveLength(RATE_LIMIT);
+    for (const delivery of recorded()) {
+      expect(delivery).toMatchObject({ status: 'delivered', attemptNumber: 1 });
     }
 
-    // The remaining 20 are re-enqueued with deliverAt in the future (rate-limited retry).
-    const remaining = redis.inspectQueue();
-    expect(remaining).toHaveLength(30 - RATE_LIMIT);
-    for (const entry of remaining) {
-      expect(entry.score).toBeGreaterThan(startedAt);
-      // Re-enqueued entries are tagged as attempt=2.
-      expect(entry.member.endsWith(':2')).toBe(true);
+    const waiting = redis.inspectQueue();
+    expect(waiting).toHaveLength(EVENTS - RATE_LIMIT);
+    expect(waiting.every(({ member }) => member.endsWith(':1'))).toBe(true);
+    const wakeTimes = waiting.map(({ score }) => score).sort((a, b) => a - b);
+    expect(wakeTimes).toEqual(waiting.map((_job, i) => startedAt + (i + 1) * TOKEN_INTERVAL_MS));
+  });
+
+  it('delivers every event of a burst exactly once, each as attempt 1', async () => {
+    const tryConsume = vi.spyOn(TokenBucketRateLimiter.getInstance(), 'tryConsume');
+    await enqueueBurst();
+    await poll();
+    for (let polls = 0; polls < 100 && redis.inspectQueue().length > 0; polls += 1) {
+      vi.setSystemTime(Date.now() + 2_000);
+      await poll();
     }
+
+    expect(redis.inspectQueue()).toEqual([]);
+    expect(recorded()).toHaveLength(EVENTS);
+    expect(new Set(recorded().map((delivery) => delivery.eventId)).size).toBe(EVENTS);
+    expect(recorded().every((delivery) => delivery.status === 'delivered' && delivery.attemptNumber === 1)).toBe(true);
+    expect(stub.attempts()).toEqual(Array(EVENTS).fill('1'));
+    // No busy loop: 30 first tries, then about one wake per waiting job.
+    expect(tryConsume.mock.calls.length).toBeLessThanOrEqual(EVENTS + 2 * (EVENTS - RATE_LIMIT));
   });
 });

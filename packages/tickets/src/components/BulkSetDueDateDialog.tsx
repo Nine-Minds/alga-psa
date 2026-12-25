@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from './ticket/TicketNotificationSuppressionControl';
+import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
 
 interface BulkSetDueDateDialogProps {
   isOpen: boolean;
@@ -32,21 +33,16 @@ export default function BulkSetDueDateDialog({
   const { t } = useTranslation(['features/tickets', 'common']);
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [mode, setMode] = useState<'set' | 'clear'>('set');
-  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>({
-    suppressContactNotifications: false,
-    suppressInternalNotifications: false,
-  });
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
+  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(defaultNotificationSuppression);
 
   useEffect(() => {
     if (isOpen) {
       setDate(undefined);
       setMode('set');
-      setNotificationSuppression({
-        suppressContactNotifications: false,
-        suppressInternalNotifications: false,
-      });
+      setNotificationSuppression(defaultNotificationSuppression());
     }
-  }, [isOpen]);
+  }, [isOpen, defaultNotificationSuppression]);
 
   const canConfirm = mode === 'clear' || (mode === 'set' && !!date);
 
@@ -66,7 +62,7 @@ export default function BulkSetDueDateDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.dueDate.dialogTitle', 'Set Due Date for Selected Tickets')}
+      title={t('bulk.dueDate.dialogTitle', 'Set due date for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
@@ -138,7 +134,7 @@ export default function BulkSetDueDateDialog({
               ? t('bulk.dueDate.submitting', 'Updating...')
               : t('bulk.dueDate.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
         </div>

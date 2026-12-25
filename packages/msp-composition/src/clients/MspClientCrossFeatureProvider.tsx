@@ -1,36 +1,49 @@
 'use client';
 
 import React, { useMemo, useCallback, type ReactNode } from 'react';
+import {
+  LazyClientOpportunitiesTab as ClientOpportunitiesTab,
+  LazyQuickAddTicket as QuickAddTicket,
+  LazyMspRecurringTicketsClientSection as MspRecurringTicketsClientSection,
+  LazyClientSurveySummaryCard as ClientSurveySummaryCard,
+  LazyHourBlocksSection as HourBlocksSection,
+  LazyContractWizard as ContractWizard,
+  LazyContractDialog as ContractDialog,
+  LazySpendByBillingProfileReport as SpendByBillingProfileReport,
+  LazyUnresolvedChargeReview as UnresolvedChargeReview,
+  LazyMspAssetAudits as MspAssetAudits,
+  LazyClientServiceSummaryTab as ClientServiceSummaryTab,
+  LazyHolderEquipmentSection as HolderEquipmentSection,
+  LazyMspClientAssets as ClientAssets,
+  LazyMspClientTickets as MspClientTickets,
+  LazyMspContactTickets as MspContactTickets,
+} from '../lazyClients';
 import { ClientCrossFeatureProvider } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import type { ClientCrossFeatureCallbacks, QuickAddTicketRenderProps, SurveySummaryRenderProps, ClientAssetsRenderProps, HourBlocksSectionRenderProps, ClientOpportunitiesRenderProps, ClientTicketsRenderProps, ClientRecurringTicketsRenderProps, ContactTicketsRenderProps, ContractWizardRenderProps, ContractQuickAddRenderProps, ClientBillingProfileSpendRenderProps, ClientUnresolvedChargeReviewRenderProps, ScheduleTeamsMeetingFromClientInput, RenderClientCoManagedIntegration } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import { ClientOpportunitiesTab } from '@alga-psa/opportunities/components';
+import type { ClientCrossFeatureCallbacks, QuickAddTicketRenderProps, SurveySummaryRenderProps, ClientAssetsRenderProps, ClientAuditsRenderProps, ClientServiceSummaryRenderProps, LocationEquipmentRenderProps, HourBlocksSectionRenderProps, ClientOpportunitiesRenderProps, ClientTicketsRenderProps, ClientRecurringTicketsRenderProps, ContactTicketsRenderProps, ContractWizardRenderProps, ContractQuickAddRenderProps, ClientBillingProfileSpendRenderProps, ClientUnresolvedChargeReviewRenderProps, ScheduleTeamsMeetingFromClientInput, RenderClientCoManagedIntegration } from '@alga-psa/clients/context/ClientCrossFeatureContext';
 import type { ClientLifecycleStatus } from '@alga-psa/types';
-import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
 import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker';
 import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import { MspRecurringTicketsClientSection } from '../tickets/MspRecurringTickets';
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import { useOpportunityDetailsDrawer } from './useOpportunityDetailsDrawer';
-import ClientSurveySummaryCard from '@alga-psa/surveys/components/ClientSurveySummaryCard';
 import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
-import HourBlocksSection from '@alga-psa/billing/components/hour-blocks/HourBlocksSection';
-import { ContractWizard } from '@alga-psa/billing/components/billing-dashboard/contracts/ContractWizard';
-import { ContractDialog } from '@alga-psa/billing/components/billing-dashboard/contracts/ContractDialog';
 import { ForceModalContext } from '@alga-psa/ui/components/ModalityContext';
-import { SpendByBillingProfileReport } from '@alga-psa/billing/components/billing-dashboard/reports/SpendByBillingProfileReport';
-import { UnresolvedChargeReview } from '@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview';
 import { getTeamsMeetingCapability } from '@alga-psa/scheduling/actions/appointmentRequestManagementActions';
 import { scheduleTeamsMeeting as scheduleTeamsMeetingAction } from '@alga-psa/scheduling/actions/onlineMeetingSchedulingActions';
 import { refreshMeetingRecordings } from '@alga-psa/scheduling/actions/onlineMeetingArtifactActions';
 import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
-import ClientAssets from './MspClientAssets';
-import MspClientTickets from './MspClientTickets';
-import MspContactTickets from './MspContactTickets';
+import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActions';
+import { hasClientServiceSummaryAccess as hasClientServiceSummaryAccessAction } from '@alga-psa/reporting/actions/clientServiceSummaryActions';
 
-export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegration }: {
+export function MspClientCrossFeatureProvider({
+  children,
+  clientCoManagedIntegration,
+  clientMarketplaceAllocations,
+}: {
   children: ReactNode;
   /** App-owned co-managed integration injected from the server workspace, never imported here. */
   clientCoManagedIntegration?: RenderClientCoManagedIntegration;
+  /** App-owned EE marketplace allocations panel injected from WorkspaceProviders. */
+  clientMarketplaceAllocations?: (props: { clientId: string }) => ReactNode;
 }) {
   const openTicketDetails = useTicketDetailsDrawer();
   const openOpportunityDetails = useOpportunityDetailsDrawer();
@@ -62,6 +75,43 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
     (props: ClientAssetsRenderProps) => (
       <ClientAssets clientId={props.clientId} />
     ),
+    []
+  );
+
+  // Site audits are client-keyed, so the tenant list serves the client tab
+  // pre-filtered. The asset:read probe comes along the same seam: the clients
+  // package cannot import @alga-psa/assets to ask for itself.
+  const renderClientAudits = useCallback(
+    (props: ClientAuditsRenderProps) => <MspAssetAudits clientId={props.clientId} />,
+    []
+  );
+
+  const renderLocationEquipment = useCallback(
+    (props: LocationEquipmentRenderProps) => (
+      <HolderEquipmentSection
+        holderKind="location"
+        holderId={props.locationId}
+        id={`client-location-equipment-${props.locationId}`}
+        variant="embedded"
+      />
+    ),
+    []
+  );
+
+  const hasClientAuditsAccess = useCallback(() => hasAssetAuditReadAccess(), []);
+
+  // The client-facing service summary. The probe is per-client because the
+  // report names one client, so a portfolio-restricted user never gets a tab
+  // for a client outside their scope.
+  const renderClientServiceSummary = useCallback(
+    (props: ClientServiceSummaryRenderProps) => (
+      <ClientServiceSummaryTab clientId={props.clientId} clientName={props.clientName} />
+    ),
+    []
+  );
+
+  const hasClientServiceSummaryAccess = useCallback(
+    (clientId: string) => hasClientServiceSummaryAccessAction(clientId),
     []
   );
 
@@ -116,6 +166,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
         initialStatuses={props.initialStatuses}
         initialPriorities={props.initialPriorities}
         initialCategories={props.initialCategories}
+        initialCategoryAliases={props.initialCategoryAliases}
         initialTags={props.initialTags}
         initialUsers={props.initialUsers}
       />
@@ -134,6 +185,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
         initialStatuses={props.initialStatuses}
         initialPriorities={props.initialPriorities}
         initialCategories={props.initialCategories}
+        initialCategoryAliases={props.initialCategoryAliases}
         initialTags={props.initialTags}
         initialUsers={props.initialUsers}
       />
@@ -197,6 +249,11 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       getTicketFormOptions,
       renderSurveySummaryCard,
       renderClientAssets,
+      renderClientAudits,
+      renderLocationEquipment,
+      hasClientAuditsAccess,
+      renderClientServiceSummary,
+      hasClientServiceSummaryAccess,
       getClientSoftwareSummary,
       renderHourBlocksSection,
       renderClientOpportunities,
@@ -213,12 +270,18 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       refreshMeetingRecordings,
       getSlaPolicies,
       renderClientCoManagedIntegration: clientCoManagedIntegration,
+      renderClientMarketplaceAllocations: clientMarketplaceAllocations,
     }),
     [
       renderQuickAddTicket,
       getTicketFormOptions,
       renderSurveySummaryCard,
       renderClientAssets,
+      renderClientAudits,
+      renderLocationEquipment,
+      hasClientAuditsAccess,
+      renderClientServiceSummary,
+      hasClientServiceSummaryAccess,
       getClientSoftwareSummary,
       renderHourBlocksSection,
       renderClientOpportunities,
@@ -235,6 +298,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       refreshMeetingRecordings,
       getSlaPolicies,
       clientCoManagedIntegration,
+      clientMarketplaceAllocations,
     ]
   );
 

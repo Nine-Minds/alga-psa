@@ -9,7 +9,7 @@ function read(relativePath: string): string {
 }
 
 describe('ticketing dashboard bulk move wiring contract', () => {
-  it('T001: shows Move to Board action when tickets are selected', () => {
+  it('T001: shows Move to board action when tickets are selected', () => {
     const dashboard = read('./TicketingDashboard.tsx');
     const bar = read('./BulkTicketActionBar.tsx');
 
@@ -19,7 +19,7 @@ describe('ticketing dashboard bulk move wiring contract', () => {
     expect(bar).toContain("'bulk.actionBar.move'");
   });
 
-  it('T002: hides Move to Board action when user cannot update tickets', () => {
+  it('T002: hides Move to board action when user cannot update tickets', () => {
     const dashboard = read('./TicketingDashboard.tsx');
     const bar = read('./BulkTicketActionBar.tsx');
 
@@ -33,7 +33,13 @@ describe('ticketing dashboard bulk move wiring contract', () => {
     expect(source).toContain('id={`${id}-bulk-move-dialog`}');
     expect(source).toContain('id={`${id}-bulk-move-board`}');
     expect(source).toContain('id={`${id}-bulk-move-status`}');
-    expect(source).toContain('Move Selected Tickets');
+    expect(source).toContain('Move selected tickets');
+  });
+
+  it('hides inactive boards from the destination board options', () => {
+    const source = read('./TicketingDashboard.tsx');
+
+    expect(source).toContain('.filter((board) => !board.is_inactive)');
   });
 
   it('T004: reloads destination statuses on board change and uses status options', () => {

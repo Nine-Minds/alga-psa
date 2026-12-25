@@ -11,11 +11,13 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -151,6 +153,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
 
   const patch = (changes: Partial<FormState>) => setForm((current) => ({ ...current, ...changes }));
 
+  // LEVERAGE: pattern template-token-insert — merge-field insertion menu; @alga-psa/ui TemplateTokenInput is the shared version for plain text boxes (this one targets BlockNote)
   const insertMergeField = (key: MergeFieldKey) => {
     const editor = bodyEditorRef.current;
     if (!editor) return;
@@ -218,28 +221,23 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
 
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <div className="space-y-3">
-        <BackNav id={`${ID}-back`} href="/msp/tickets/canned-responses">
-          ← {t('cannedResponses.editor.back', 'Canned responses')}
-        </BackNav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">
-              {isNew ? t('cannedResponses.editor.newTitle', 'New canned response') : form.name}
-            </h1>
-            {record && (
-              <Badge variant={record.is_active ? 'success' : 'default-muted'}>
-                {record.is_active ? t('cannedResponses.status.active', 'Active') : t('cannedResponses.status.inactive', 'Inactive')}
-              </Badge>
-            )}
-          </div>
-          {!readOnly && (
-            <Button id={`${ID}-save`} type="button" disabled={saving} onClick={() => void save()}>
-              {saving ? t('cannedResponses.editor.saving', 'Saving…') : t('cannedResponses.editor.save', 'Save')}
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        back={<BackNav id={`${ID}-back`} href="/msp/tickets/canned-responses" backTo="cannedResponses" />}
+        title={isNew ? t('cannedResponses.editor.newTitle', 'New canned response') : form.name}
+        badges={record && (
+          <Badge variant={record.is_active ? 'success' : 'default-muted'}>
+            {record.is_active ? t('cannedResponses.status.active', 'Active') : t('cannedResponses.status.inactive', 'Inactive')}
+          </Badge>
+        )}
+        actions={!readOnly && (
+          <FormActions
+            id={ID}
+            mode={isNew ? 'create' : 'edit'}
+            isSaving={saving}
+            onSave={() => void save()}
+          />
+        )}
+      />
 
       {permissions.loaded && !canEdit && (
         <Alert id={`${ID}-view-only-alert`}><AlertDescription>{t('cannedResponses.editor.viewOnly', 'You can view this canned response but not change it.')}</AlertDescription></Alert>

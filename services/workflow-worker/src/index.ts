@@ -10,7 +10,12 @@ import dotenv from 'dotenv';
 // Load environment variables from .env file
 dotenv.config();
 
-import { initializeWorkflowRuntimeV2, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime/worker';
+import {
+  initializeWorkflowRuntimeV2,
+  registerWorkflowDocumentPreviewGenerator,
+  registerWorkflowEmailProvider,
+  registerWorkflowInAppNotificationEventPublisher,
+} from '@alga-psa/workflows/runtime/worker';
 import { WorkflowDataStoreSweepWorker } from '@alga-psa/workflows/workers';
 import { WorkflowRuntimeV2EventStreamWorker } from './v2/WorkflowRuntimeV2EventStreamWorker.js';
 import { WorkflowRuntimeV2TemporalWorker } from './v2/WorkflowRuntimeV2TemporalWorker.js';
@@ -62,6 +67,8 @@ async function startServices() {
 
     // Workflow ticket mutations must go through the co-managed record-scope / field-redaction authority.
     // Reuse the shared registration (delivery seam + workflow-ticket seam); do not register by hand.
+    // Keep this import inside startup so an unavailable provider leaves health reporting not-ready.
+    // It also installs capability classification before the workflow runtime initializes.
     try {
       await import('@alga-psa/co-managed/deliveryRegistration');
     } catch (error) {
@@ -84,6 +91,11 @@ async function startServices() {
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowInAppNotificationEventPublisher();
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
     });
 
     await registerEnterpriseStorageProviders();
@@ -137,5 +149,5 @@ async function startServices() {
   }
 }
 
-// Start all services
-startServices();
+// Start all services; hosts and tests can await the complete boot lifecycle.
+export const startup = startServices();

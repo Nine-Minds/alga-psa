@@ -7,30 +7,35 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIER_FEATURES } from '@alga-psa/types';
 
 import SidebarWithFeatureFlags, {
+  collectRequiredPermissionKeys,
   filterNavigationSectionsByEdition,
   filterNavigationSectionsByFeatureAccess,
   filterNavigationSectionsByPermission,
 } from '../../../components/layout/SidebarWithFeatureFlags';
-import type { NavigationSection } from '../../../config/menuConfig';
+import { navigationSections, type NavigationSection } from '../../../config/menuConfig';
 
 const useFeatureFlag = vi.fn();
-const getCurrentUserPermissions = vi.fn();
+const heldPermissions = vi.fn();
 const useTier = vi.fn();
 const useProduct = vi.fn();
 const sidebarPropsSpy = vi.fn();
 const getLicenseStatus = vi.fn();
+const canShowInventoryValue = vi.fn();
+
+vi.mock('../../../lib/actions/inventoryValueNavigation', () => ({
+  canShowInventoryValue: () => canShowInventoryValue(),
+}));
 
 vi.mock('@alga-psa/ui/hooks', () => ({
   useFeatureFlag: (...args: unknown[]) => useFeatureFlag(...args),
   useCapability: () => ({ enabled: false, admitted: false, resolved: true }),
+  useServedCapabilities: () => new Set(),
 }));
 
-vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUserPermissions: (...args: unknown[]) => getCurrentUserPermissions(...args),
-}));
-
-vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
-  getCurrentUserPermissions: (...args: unknown[]) => getCurrentUserPermissions(...args),
+vi.mock('../../../lib/auth/currentUserGrants', () => ({
+  // The user holds `heldPermissions()`; the gate asks only about the keys it needs.
+  resolveCurrentUserGrants: async (keys: readonly string[]) =>
+    ((await heldPermissions()) as string[]).filter((key) => keys.includes(key)),
 }));
 
 vi.mock('../../../context/TierContext', () => ({
@@ -56,10 +61,44 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useFeatureFlag.mockReturnValue(true);
-    getCurrentUserPermissions.mockResolvedValue([]);
+    heldPermissions.mockResolvedValue([]);
     useTier.mockReturnValue({ hasFeature: () => true });
     useProduct.mockReturnValue({ productCode: 'psa', edition: 'enterprise' });
     getLicenseStatus.mockResolvedValue({ selfHostMode: false });
+  });
+
+  it.each([false, true])('shows Inventory value only when the catalog allows it (%s)', async allowed => {
+    canShowInventoryValue.mockResolvedValue(allowed);
+    render(<SidebarWithFeatureFlags mode="inventory" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+    await waitFor(() => {
+      expect(canShowInventoryValue).toHaveBeenCalled();
+      const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].inventorySectionsOverride;
+      const links = sections.flatMap(section => section.items.map(item => item.href));
+      expect(links).toContain('/msp/inventory/margin');
+      expect(links.includes('/msp/inventory/value')).toBe(allowed);
+    });
+  });
+
+  // The menu has no such entry today; the filter matches it by name, so the name's letter case is pinned here.
+  it.each([
+    { permissions: ['workflow:admin'], shown: true },
+    { permissions: [], shown: false },
+  ])('shows Workflows > Dead letter only to workflow admins ($shown)', async ({ permissions, shown }) => {
+    heldPermissions.mockResolvedValue(permissions);
+    const workflows = navigationSections.flatMap((section) => section.items).find((item) => item.name === 'Workflows')!;
+    const subItems = workflows.subItems;
+    workflows.subItems = [{ name: 'Dead letter', icon: () => null, href: '/msp/workflows' }];
+    try {
+      render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+      await waitFor(() => expect(heldPermissions).toHaveBeenCalled());
+      await waitFor(() => {
+        const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].menuSections;
+        const names = sections.flatMap((section) => section.items.flatMap((item) => item.subItems?.map((sub) => sub.name) ?? []));
+        expect(names.includes('Dead letter')).toBe(shown);
+      });
+    } finally {
+      workflows.subItems = subItems;
+    }
   });
 
   it('shows License settings only for self-hosted installs', async () => {
@@ -111,7 +150,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     expect(names).not.toContain('Projects');
     expect(names).not.toContain('Assets');
     expect(latestProps.appDisplayName).toBe('AlgaDesk');
-    expect(latestProps.appLogoAlt).toBe('AlgaDesk Logo');
+    expect(latestProps.appLogoAlt).toBe('AlgaDesk logo');
   });
 
   it('T005: PSA shell remains unchanged and uses AlgaPSA branding labels', async () => {
@@ -131,10 +170,10 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     expect(names).toContain('Billing');
     expect(names).toContain('Projects');
     expect(names).toContain('Assets');
-    expect(names.indexOf('Workflows')).toBeLessThan(names.indexOf('System Monitoring'));
-    expect(names.indexOf('System Monitoring')).toBeLessThan(names.indexOf('Extensions'));
+    expect(names.indexOf('Workflows')).toBeLessThan(names.indexOf('System monitoring'));
+    expect(names.indexOf('System monitoring')).toBeLessThan(names.indexOf('Extensions'));
     expect(latestProps.appDisplayName).toBe('AlgaPSA');
-    expect(latestProps.appLogoAlt).toBe('AlgaPSA Logo');
+    expect(latestProps.appLogoAlt).toBe('AlgaPSA logo');
   });
 
   it('hides EE-only navigation in CE and removes the empty Workflows group', async () => {
@@ -178,12 +217,12 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     });
   });
 
-  it('hides Accounting Exports billing navigation without exports_execute', async () => {
-    getCurrentUserPermissions.mockResolvedValue([]);
+  it('hides Accounting exports billing navigation without exports_execute', async () => {
+    heldPermissions.mockResolvedValue([]);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
 
-    await waitFor(() => expect(getCurrentUserPermissions).toHaveBeenCalled());
+    await waitFor(() => expect(heldPermissions).toHaveBeenCalled());
     await waitFor(() => {
       const latestProps = sidebarPropsSpy.mock.calls.at(-1)?.[0] as {
         billingSectionsOverride: Array<{ items: Array<{ name: string }> }>;
@@ -191,12 +230,12 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       const billingNames = latestProps.billingSectionsOverride.flatMap((section) =>
         section.items.map((item) => item.name),
       );
-      expect(billingNames).not.toContain('Accounting Exports');
+      expect(billingNames).not.toContain('Accounting exports');
     });
   });
 
-  it('shows Accounting Exports billing navigation with exports_execute', async () => {
-    getCurrentUserPermissions.mockResolvedValue(['accounting_integrations:exports_execute']);
+  it('shows Accounting exports billing navigation with exports_execute', async () => {
+    heldPermissions.mockResolvedValue(['accounting_integrations:exports_execute']);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
 
@@ -207,7 +246,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
       const billingNames = latestProps.billingSectionsOverride.flatMap((section) =>
         section.items.map((item) => item.name),
       );
-      expect(billingNames).toContain('Accounting Exports');
+      expect(billingNames).toContain('Accounting exports');
     });
   });
 
@@ -236,23 +275,23 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     expect(featureFiltered[0].items[0].subItems?.map((item) => item.name)).toEqual(['CE child']);
   });
 
-  it('hides the Recurring Tickets sub-item without recurring_ticket:read and keeps All Tickets', async () => {
-    getCurrentUserPermissions.mockResolvedValue([]);
+  it('hides the Recurring tickets sub-item without recurring_ticket:read and keeps All tickets', async () => {
+    heldPermissions.mockResolvedValue([]);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
 
-    await waitFor(() => expect(getCurrentUserPermissions).toHaveBeenCalled());
+    await waitFor(() => expect(heldPermissions).toHaveBeenCalled());
     await waitFor(() => {
       const latestProps = sidebarPropsSpy.mock.calls.at(-1)?.[0] as {
         menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
       };
       const tickets = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Tickets');
-      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All Tickets']);
+      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All tickets']);
     });
   });
 
-  it('shows the Recurring Tickets sub-item with recurring_ticket:read', async () => {
-    getCurrentUserPermissions.mockResolvedValue(['recurring_ticket:read']);
+  it('shows the Recurring tickets sub-item with recurring_ticket:read', async () => {
+    heldPermissions.mockResolvedValue(['recurring_ticket:read']);
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
 
@@ -261,8 +300,51 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
         menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
       };
       const tickets = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Tickets');
-      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All Tickets', 'Recurring Tickets']);
+      expect(tickets?.subItems?.map((item) => item.name)).toEqual(['All tickets', 'Recurring tickets']);
     });
+  });
+
+  it('shows Submit on behalf of… to a default Technician grant set (no user:read) and asks only for gated keys', async () => {
+    heldPermissions.mockResolvedValue(['ticket:create', 'ticket:read', 'client:read', 'contact:read']);
+
+    render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+
+    await waitFor(() => {
+      const latestProps = sidebarPropsSpy.mock.calls.at(-1)?.[0] as {
+        menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
+      };
+      const serviceRequests = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Service requests');
+      expect(serviceRequests?.subItems?.map((item) => item.name)).toEqual(['Manage requests', 'Submit on behalf of…']);
+    });
+  });
+
+  it('hides Submit on behalf of… when ticket:create is missing', async () => {
+    heldPermissions.mockResolvedValue(['ticket:read', 'client:read', 'contact:read']);
+
+    render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+
+    await waitFor(() => expect(heldPermissions).toHaveBeenCalled());
+    await waitFor(() => {
+      const latestProps = sidebarPropsSpy.mock.calls.at(-1)?.[0] as {
+        menuSections: Array<{ items: Array<{ name: string; subItems?: Array<{ name: string }> }> }>;
+      };
+      const serviceRequests = latestProps.menuSections.flatMap((section) => section.items).find((item) => item.name === 'Service requests');
+      expect(serviceRequests?.subItems?.map((item) => item.name)).toEqual(['Manage requests']);
+    });
+  });
+
+  it('collects every requiredPermission key in the menu tree, including multi-key items', () => {
+    const Icon = () => null;
+    const keys = collectRequiredPermissionKeys([
+      {
+        title: '',
+        items: [
+          { name: 'A', icon: Icon, href: '/a', requiredPermission: 'a:read' },
+          { name: 'G', icon: Icon, subItems: [{ name: 'B', icon: Icon, href: '/b', requiredPermission: ['b:create', 'a:read'] }] },
+        ],
+      },
+    ], ['workflow:admin']);
+    expect(keys).toEqual(['a:read', 'b:create', 'workflow:admin']);
   });
 
   it('drops a nav group whose sub-items are all permission-gated away', () => {

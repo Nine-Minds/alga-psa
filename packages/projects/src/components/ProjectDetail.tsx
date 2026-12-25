@@ -16,10 +16,8 @@ import {
   toggleHiddenStatusId,
 } from '../lib/kanbanPreferences';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
-import { getTaskTypes } from '../actions/projectTaskActions';
 import { findTagsByEntityId, findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
-import { getTaskCommentCountsBatch } from '../actions/projectTaskCommentActions';
 import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
 import { useTags } from '@alga-psa/tags/context';
@@ -32,21 +30,20 @@ import TaskQuickAdd from './TaskQuickAdd';
 import TaskEdit from './TaskEdit';
 import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
-import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useDependencyGuard } from './useDependencyGuard';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
 import ProjectGanttView, { DEFAULT_GANTT_SETTINGS, type GanttSettings } from './ProjectGanttView';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
-import { getProjectTaskStatuses, getProjectStatusesByPhase, updatePhase, deletePhase, getProjectTreeData, reorderPhase, markPhaseComplete, reopenPhase } from '../actions/projectActions';
-import { getPhaseCustomStatusCounts } from '../actions/projectTaskStatusActions';
+import { deletePhase, markPhaseComplete, reopenPhase } from '../actions/projectActions';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { PhaseStatusScopeChip } from './status-columns';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
 import type { ProjectBillingOverview } from '@alga-psa/types';
 import { useProjectBillingIntegration } from '../context/ProjectBillingIntegrationContext';
 import { derivePhaseBillingBadges, getCurrentDateInUserTimeZone } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { updateTaskStatus, reorderTask, reorderTasksInStatus, moveTaskToPhase, updateTaskWithChecklist, getTaskChecklistItems, getTaskResourcesAction, getTaskTicketLinksAction, duplicateTaskToPhase, deleteTask as deleteTaskAction, getTasksForPhase, getTaskById, getProjectTaskData, addTaskDependency, removeTaskDependency, assignTeamToProjectTask, removeTeamFromProjectTask, bulkAddTagsToTasks } from '../actions/projectTaskActions';
+import { duplicateTaskToPhase, deleteTask as deleteTaskAction, addTaskDependency, removeTaskDependency, assignTeamToProjectTask, removeTeamFromProjectTask, bulkAddTagsToTasks } from '../actions/projectTaskActions';
 import styles from './ProjectDetail.module.css';
 import { toast } from 'react-hot-toast';
 import {
@@ -71,6 +68,7 @@ import KanbanZoomControl, { calculateColumnWidth } from './KanbanZoomControl';
 import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
+import { projectScreenOffers } from '../lib/projectSurface';
 import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -238,6 +236,8 @@ interface ProjectDetailProps {
   statusRefreshKey?: number;
 }
 
+const NO_TAGS: ITag[] = [];
+
 export default function ProjectDetail({
   project,
   phases,
@@ -253,11 +253,22 @@ export default function ProjectDetail({
   statusRefreshKey
 }: ProjectDetailProps) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const projectSource = useProjectDataSource();
+  const screen = projectSource.screen;
+  // A non-native source serves a project that is not in the viewer's tenant: native actions that take
+  // the project id (or the viewer's user/team/tag ids) would read the wrong tenant, so those effects skip.
+  const sharedMode = projectSource.kind !== 'native';
+  // Native mutation entry points the seam does not carry are not offered when the screen says so.
+  const writesLocked = sharedMode || screen.readOnly;
+  const createHidden = writesLocked || screen.hideCreate;
+  const phaseMovesHidden = writesLocked || screen.hidePhaseMoves;
+  const dragHidden = screen.readOnly || screen.hideKanbanDrag;
   const taskTypeLabel = useTaskTypeLabel();
   const { money } = useCurrencyFormat();
   // Billing surfaces are injected from the composition layer (billing package
   // implements them); null when no provider is mounted → billing UI hidden.
-  const billingIntegration = useProjectBillingIntegration();
+  const nativeBillingIntegration = useProjectBillingIntegration();
+  const billingIntegration = sharedMode ? null : nativeBillingIntegration;
   useTagPermissions(['project', 'project_task']);
   const { getDocumentCountsForEntities } = useDocumentsCrossFeature();
   const { resolvedTheme } = useTheme();
@@ -290,10 +301,9 @@ export default function ProjectDetail({
     },
   ]);
   const { value: storedViewMode, setValue: setViewMode, isLoading: isViewModeLoading } = prefs[PROJECT_VIEW_MODE_SETTING];
-  // The timeline ships dark behind the 2.0 release flag. Only its entry point is
-  // gated: a saved preference or ?view=gantt falls back to kanban while it is off.
-  const { enabled: timelineEnabled } = useFeatureFlag('release-v2-0-feature', { defaultValue: false });
-  const viewMode: ProjectViewMode = storedViewMode === 'gantt' && !timelineEnabled ? 'kanban' : storedViewMode;
+  // Gantt and billing read the viewer's own tenant by project id; a shared source offers kanban and list only.
+  const timelineEnabled = !sharedMode;
+  const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;
   const { value: isPhasesPanelVisible, setValue: setIsPhasesPanelVisible } = prefs[PROJECT_PHASES_PANEL_VISIBLE_SETTING];
   const { value: kanbanZoomLevel, setValue: setKanbanZoomLevel } = prefs[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
   const { value: isHeaderPinned, setValue: setIsHeaderPinned } = prefs[PROJECT_HEADER_PINNED_SETTING];
@@ -316,9 +326,8 @@ export default function ProjectDetail({
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [showPhaseQuickAdd, setShowPhaseQuickAdd] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
-  // A partial import persists some rows; the refresh is deferred until the user
-  // dismisses the dialog so the per-row error list stays readable.
-  const partialImportNeedsRefresh = useRef(false);
+  // The refresh waits until the user closes the dialog, so the results stay readable.
+  const importNeedsRefresh = useRef(false);
   const [currentPhase, setCurrentPhase] = useState<IProjectPhase | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<IProjectPhase | null>(null);
 
@@ -428,7 +437,9 @@ export default function ProjectDetail({
 
   // Tag-related state
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
-  const { tags: allTags } = useTags();
+  // The tag context is the viewer's own tenant; a shared project's tag filter must not list the viewer's tags.
+  const { tags: viewerTags } = useTags();
+  const allTags = sharedMode ? NO_TAGS : viewerTags;
   const hasNotifiedParent = useRef(false);
   // Opens a task named in the URL once; a task opened by a click counts as handled.
   const urlTaskOpenGuard = useUrlTaskOpenGuard();
@@ -476,7 +487,7 @@ export default function ProjectDetail({
       }
 
       try {
-        const statuses = await getProjectTaskStatuses(project.project_id, selectedPhase.phase_id);
+        const statuses = await projectSource.options.taskStatuses(project.project_id, selectedPhase.phase_id);
         if (!stale) {
           setProjectStatuses(statuses);
         }
@@ -496,7 +507,7 @@ export default function ProjectDetail({
   useEffect(() => {
     let stale = false;
 
-    getPhaseCustomStatusCounts(project.project_id)
+    projectSource.phases.customStatusCounts(project.project_id)
       .then((counts) => {
         if (stale || !counts || 'actionError' in counts || 'permissionError' in counts) return;
         setPhaseCustomStatusCounts(counts);
@@ -511,6 +522,7 @@ export default function ProjectDetail({
     let stale = false;
     const fetchTags = async () => {
       if (!project.project_id) return;
+      if (sharedMode) return;
 
       try {
         const tags = await findTagsByEntityId(project.project_id, 'project').catch((error) => {
@@ -612,6 +624,7 @@ export default function ProjectDetail({
   // whole view + ambient signals (F115); the invoice create/generate set gates
   // mutations; project:update gates phase completion (F154 — not billing).
   useEffect(() => {
+    if (sharedMode) return;
     let stale = false;
     checkCurrentUserPermissions([
       { resource: 'billing', action: 'read' },
@@ -622,7 +635,8 @@ export default function ProjectDetail({
       if (stale) return;
       const granted = (resource: string, action: string) =>
         results.some((r) => r.resource === resource && r.action === action && r.granted);
-      setCanViewBilling(granted('billing', 'read'));
+      // A screen that closes project billing (a seat technician's) never shows it, whatever the role holds.
+      setCanViewBilling(granted('billing', 'read') && projectScreenOffers(screen, 'project_billing'));
       setCanManageBilling(granted('invoice', 'create') || granted('invoice', 'generate'));
       setCanCompletePhase(granted('project', 'update'));
     }).catch(() => { if (!stale) { setCanViewBilling(false); setCanManageBilling(false); } });
@@ -696,7 +710,8 @@ export default function ProjectDetail({
   // A ?view= URL parameter (e.g. the Invoicing Hub's review-queue links)
   // overrides the persisted view preference once per navigation; the billing
   // target additionally waits for the permission check so the RBAC fallback
-  // above cannot race it.
+  // above cannot race it. It applies only once the preference has loaded, so
+  // every deep-link target paints the persisted view (default kanban) first.
   const appliedInitialViewRef = useRef(false);
   useEffect(() => {
     if (appliedInitialViewRef.current || !initialViewMode || isViewModeLoading) return;
@@ -708,6 +723,7 @@ export default function ProjectDetail({
   }, [initialViewMode, isViewModeLoading, canViewBilling, viewMode, setViewMode]);
 
   const handleMarkPhaseComplete = useCallback(async (phase: IProjectPhase) => {
+    if (writesLocked) return;
     try {
       const result = await markPhaseComplete(phase.phase_id);
       setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? result.phase : p)));
@@ -740,9 +756,10 @@ export default function ProjectDetail({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }
-  }, [refreshBilling, canViewBilling, t, setViewMode]);
+  }, [refreshBilling, canViewBilling, t, setViewMode, writesLocked]);
 
   const handleReopenPhase = useCallback(async (phase: IProjectPhase) => {
+    if (writesLocked) return;
     try {
       const updated = await reopenPhase(phase.phase_id);
       setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? updated : p)));
@@ -751,7 +768,7 @@ export default function ProjectDetail({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }
-  }, [refreshBilling, t]);
+  }, [refreshBilling, t, writesLocked]);
 
   // Shared ViewSwitcher options; the Billing option appears only with billing
   // read permission (F113/F115).
@@ -792,8 +809,8 @@ export default function ProjectDetail({
     const fetchAllTaskData = async () => {
       try {
         const [data, phaseStatuses] = await Promise.all([
-          getProjectTaskData(project.project_id),
-          getProjectStatusesByPhase(project.project_id),
+          projectSource.tasks.data(project.project_id),
+          projectSource.options.statusesByPhase(project.project_id),
         ]);
         if (stale) return;
         if (isReturnedActionError(data)) {
@@ -812,7 +829,7 @@ export default function ProjectDetail({
         setStatusesByPhase(phaseStatuses);
         setProjectTaskDataLoaded(true);
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load project tasks');
+        if (!stale) handleError(error, t('projectDetail.tasksLoadFailed', 'Failed to load project tasks'));
       }
     };
     fetchAllTaskData();
@@ -1402,7 +1419,7 @@ export default function ProjectDetail({
     }
 
     // Bulk move: when the dragged task is part of a multi-selection, move them all
-    if (selectedTaskIds.has(taskId) && selectedTaskIds.size > 1) {
+    if (!sharedMode && selectedTaskIds.has(taskId) && selectedTaskIds.size > 1) {
       // Sort selected tasks by current order_key so they land in their existing
       // relative order. Tasks already in the target phase are repositioned;
       // cross-phase tasks are moved in.
@@ -1430,7 +1447,7 @@ export default function ProjectDetail({
       for (const task of tasksToMove) {
         try {
           if (task.phase_id !== newPhaseId) {
-            const moveResult = await moveTaskToPhase(
+            const moveResult = await projectSource.tasks.moveToPhase(
               task.task_id,
               newPhaseId,
               newStatusMappingId,
@@ -1445,7 +1462,7 @@ export default function ProjectDetail({
             }
             crossPhaseMoved++;
           } else {
-            const updatedTask = await updateTaskStatus(
+            const updatedTask = await projectSource.tasks.updateStatus(
               task.task_id,
               newStatusMappingId,
               prevBefore,
@@ -1520,10 +1537,13 @@ export default function ProjectDetail({
         return;
       }
 
+      // A shared source admits status changes within a phase only: no phase move, no reorder.
+      if (sharedMode && (task.phase_id !== newPhaseId || task.project_status_mapping_id === newStatusMappingId)) return;
+
       // Check if we're moving to a different phase
       if (task.phase_id !== newPhaseId) {
         // Move to different phase with new status
-        const moveResult = await moveTaskToPhase(taskId, newPhaseId, newStatusMappingId);
+        const moveResult = await projectSource.tasks.moveToPhase(taskId, newPhaseId, newStatusMappingId);
         if (isReturnedActionError(moveResult)) {
           toast.error(getErrorMessage(moveResult));
           return;
@@ -1534,7 +1554,7 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskMovedToNewPhase', 'Task moved to new phase'));
       } else if (task.project_status_mapping_id !== newStatusMappingId) {
         // Same phase, different status
-        const updatedTask = await updateTaskStatus(taskId, newStatusMappingId, beforeTaskId, afterTaskId);
+        const updatedTask = await projectSource.tasks.updateStatus(taskId, newStatusMappingId, beforeTaskId, afterTaskId);
         if (isReturnedActionError(updatedTask)) {
           toast.error(getErrorMessage(updatedTask));
           return;
@@ -1545,11 +1565,11 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskStatusUpdated', 'Task status updated'));
       } else {
         // Same phase and status - just reorder
-        unwrapActionResult(await reorderTask(taskId, beforeTaskId, afterTaskId));
+        unwrapActionResult(await projectSource.tasks.reorder(taskId, beforeTaskId, afterTaskId));
         toast.success(t('projectDetail.taskReordered', 'Task reordered'));
       }
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     }
   }, [allProjectTasks, selectedTaskIds, selectedPhase, setTasksSelected, t]);
   
@@ -1597,33 +1617,34 @@ export default function ProjectDetail({
     const fetchInitialData = async () => {
       try {
         const [metrics, treeData, allPriorities, types] = await Promise.all([
-          calculateProjectCompletion(project.project_id),
-          getProjectTreeData(),
-          getAllPriorities('project_task'),
-          getTaskTypes(),
+          sharedMode ? Promise.resolve(null) : calculateProjectCompletion(project.project_id),
+          projectSource.options.tree(),
+          sharedMode ? Promise.resolve(null) : getAllPriorities('project_task'),
+          projectSource.options.types(),
         ]);
         if (stale) return;
 
-        setProjectMetrics({
+        // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
+        if (metrics && metrics.budgetedHours !== undefined) setProjectMetrics({
           taskCompletionPercentage: metrics.taskCompletionPercentage,
-          hoursCompletionPercentage: metrics.hoursCompletionPercentage,
+          hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
-          spentHours: metrics.spentHours,
-          remainingHours: metrics.remainingHours
+          spentHours: metrics.spentHours ?? 0,
+          remainingHours: metrics.remainingHours ?? 0
         });
 
         if (!isActionPermissionError(treeData)) {
           setProjectTreeData(treeData);
         }
 
-        setPriorities(allPriorities);
+        if (allPriorities) setPriorities(allPriorities);
         if (isReturnedActionError(types)) {
           handleError(types);
         } else {
           setTaskTypes(types);
         }
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load initial data');
+        if (!stale) handleError(error, t('projectDetail.initialDataLoadFailed', 'Failed to load initial data'));
       }
     };
 
@@ -1688,7 +1709,7 @@ export default function ProjectDetail({
 
       setIsLoadingTasks(true);
       try {
-        const phaseData = await getTasksForPhase(selectedPhase.phase_id);
+        const phaseData = await projectSource.tasks.forPhase(selectedPhase.phase_id);
         if (isReturnedActionError(phaseData)) {
           handleError(phaseData);
           return;
@@ -1710,7 +1731,7 @@ export default function ProjectDetail({
         // Merge phase tags into kanban tags
         setTaskTags(prev => ({ ...prev, ...phaseTags }));
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load tasks for the selected phase');
+        if (!stale) handleError(error, t('projectDetail.phaseTasksLoadFailed', 'Failed to load tasks for the selected phase'));
       } finally {
         if (!stale) setIsLoadingTasks(false);
       }
@@ -1724,6 +1745,7 @@ export default function ProjectDetail({
   useEffect(() => {
     let stale = false;
     const fetchAvatarUrls = async () => {
+      if (sharedMode) return;
       const userIds = new Set<string>();
 
       // Collect user IDs from task resources
@@ -1762,6 +1784,7 @@ export default function ProjectDetail({
     let stale = false;
 
     const fetchTeamData = async () => {
+      if (sharedMode) return;
       const tenant = project.tenant;
       if (!tenant) return;
 
@@ -1809,7 +1832,7 @@ export default function ProjectDetail({
 
     const loadTaskAndSelectPhase = async () => {
       try {
-        const task = await getTaskById(initialTaskId);
+        const task = await projectSource.tasks.get(initialTaskId);
         if (isReturnedActionError(task)) {
           toast.error(getErrorMessage(task));
           return;
@@ -1837,7 +1860,7 @@ export default function ProjectDetail({
           onUrlUpdate(taskPhase.phase_id, initialTaskId);
         }
       } catch (error) {
-        handleError(error, 'Failed to load task');
+        handleError(error, t('projectDetail.taskLoadFailed', 'Failed to load task'));
       }
     };
 
@@ -1865,6 +1888,7 @@ export default function ProjectDetail({
   useEffect(() => {
     let stale = false;
     const fetchDocumentCounts = async () => {
+      if (sharedMode) return;
       if (!selectedPhase || projectTasks.length === 0) {
         setTaskDocumentCounts(new Map());
         return;
@@ -1897,7 +1921,7 @@ export default function ProjectDetail({
 
       try {
         const taskIds = projectTasks.map(task => task.task_id);
-        const counts = await getTaskCommentCountsBatch(taskIds);
+        const counts = await projectSource.tasks.commentCounts(taskIds);
         if (isReturnedActionError(counts)) {
           if (!stale) {
             toast.error(getErrorMessage(counts));
@@ -1991,7 +2015,7 @@ export default function ProjectDetail({
       let prevBefore = beforeTaskId;
       for (const task of samePhaseTasks) {
         try {
-          const updatedTask = await updateTaskStatus(task.task_id, targetStatusId, prevBefore, afterTaskId);
+          const updatedTask = await projectSource.tasks.updateStatus(task.task_id, targetStatusId, prevBefore, afterTaskId);
           if (isReturnedActionError(updatedTask)) {
             toast.error(getErrorMessage(updatedTask));
             failed++;
@@ -2008,7 +2032,7 @@ export default function ProjectDetail({
       // Move cross-phase tasks into the current phase at the target status
       for (const task of otherPhaseTasks) {
         try {
-          unwrapActionResult(await moveTaskToPhase(task.task_id, currentPhaseId, targetStatusId));
+          unwrapActionResult(await projectSource.tasks.moveToPhase(task.task_id, currentPhaseId, targetStatusId));
           movedInIds.push(task.task_id);
         } catch (error) {
           console.error(`Failed to move task ${task.task_id}:`, error);
@@ -2082,15 +2106,16 @@ export default function ProjectDetail({
       // carry them along. Failed tasks stay selected for a retry.
       setTasksSelected([...statusUpdatedById.keys(), ...movedInIds], false);
     } catch (error) {
-      handleError(error, 'Failed to move tasks');
+      handleError(error, t('projectDetail.tasksMoveFailed', 'Failed to move tasks'));
     }
   };
 
   const handleDrop = async (e: React.DragEvent, targetStatusId: string, draggedTaskId: string, beforeTaskId: string | null, afterTaskId: string | null) => {
     e.preventDefault();
+    if (dragHidden) return;
 
     // Bulk drag: when the dragged task is part of a multi-selection, move them all
-    if (selectedTaskIds.has(draggedTaskId) && selectedTaskIds.size > 1) {
+    if (!sharedMode && selectedTaskIds.has(draggedTaskId) && selectedTaskIds.size > 1) {
       // Don't anchor positioning to tasks that are themselves being moved
       const safeBefore = beforeTaskId && selectedTaskIds.has(beforeTaskId) ? null : beforeTaskId;
       const safeAfter = afterTaskId && selectedTaskIds.has(afterTaskId) ? null : afterTaskId;
@@ -2104,6 +2129,9 @@ export default function ProjectDetail({
       console.error('Task not found');
       return;
     }
+
+    // A shared source admits status changes only: a drop into the same column is a reorder, which is not admitted.
+    if (sharedMode && task.project_status_mapping_id === targetStatusId) return;
 
     if (
       task.project_status_mapping_id !== targetStatusId &&
@@ -2150,7 +2178,7 @@ export default function ProjectDetail({
       animateDroppedTask();
 
       try {
-        const updatedTask = await updateTaskStatus(draggedTaskId, targetStatusId, beforeTaskId, afterTaskId);
+        const updatedTask = await projectSource.tasks.updateStatus(draggedTaskId, targetStatusId, beforeTaskId, afterTaskId);
         if (isReturnedActionError(updatedTask)) {
           setProjectTasks(prevTasks =>
             prevTasks.map((t): IProjectTask =>
@@ -2162,7 +2190,7 @@ export default function ProjectDetail({
           toast.error(getErrorMessage(updatedTask));
           return;
         }
-        const checklistItems = unwrapActionResult(await getTaskChecklistItems(draggedTaskId));
+        const checklistItems = sharedMode ? (task.checklist_items ?? []) : unwrapActionResult(await projectSource.tasks.checklist(draggedTaskId));
         const taskWithChecklist = { ...updatedTask, checklist_items: checklistItems };
 
         // Reconcile with the authoritative server values (final order_key, etc.).
@@ -2176,7 +2204,7 @@ export default function ProjectDetail({
         setProjectTasks(prevTasks =>
           prevTasks.map((t): IProjectTask => (t.task_id === draggedTaskId ? task : t))
         );
-        handleError(error, 'Failed to move task');
+        handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
       }
     } else {
       // Reorder within the same status. Update local order immediately, then
@@ -2191,13 +2219,13 @@ export default function ProjectDetail({
       animateDroppedTask();
 
       try {
-        unwrapActionResult(await reorderTask(draggedTaskId, beforeTaskId, afterTaskId));
+        unwrapActionResult(await projectSource.tasks.reorder(draggedTaskId, beforeTaskId, afterTaskId));
       } catch (error) {
         // Roll back the optimistic reorder on failure.
         setProjectTasks(prevTasks =>
           prevTasks.map((t): IProjectTask => (t.task_id === draggedTaskId ? task : t))
         );
-        handleError(error, 'Failed to move task');
+        handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
       }
     }
   };
@@ -2336,13 +2364,14 @@ export default function ProjectDetail({
   };
 
   const handlePhaseReorder = async (draggedPhaseId: string, beforePhaseId: string | null, afterPhaseId: string | null) => {
+    if (phaseMovesHidden) return;
     if (!draggedPhaseId) return;
     
     try {
       const draggedPhase = projectPhases.find(p => p.phase_id === draggedPhaseId);
       if (!draggedPhase) return;
       
-      const reorderResult = await reorderPhase(draggedPhaseId, beforePhaseId, afterPhaseId);
+      const reorderResult = await projectSource.phases.reorder(draggedPhaseId, beforePhaseId, afterPhaseId);
       if (isReturnedActionError(reorderResult)) {
         handleError(getErrorMessage(reorderResult));
         return;
@@ -2392,11 +2421,12 @@ export default function ProjectDetail({
       
       toast.success(t('projectDetail.phaseReorderedSuccess', 'Phase reordered successfully'));
     } catch (error) {
-      handleError(error, 'Failed to reorder phase');
+      handleError(error, t('projectDetail.phaseReorderFailed', 'Failed to reorder phase'));
     }
   };
 
   const handlePhaseDropZone = async (e: React.DragEvent, targetPhase: IProjectPhase, beforePhaseId: string | null, afterPhaseId: string | null) => {
+    if (phaseMovesHidden) return;
     e.preventDefault();
     setPhaseDropTarget(null);
     setTaskDraggingOverPhaseId(null); // Clear highlight on drop
@@ -2466,6 +2496,7 @@ export default function ProjectDetail({
   };
 
   const handleMoveConfirm = async () => {
+    if (phaseMovesHidden) return;
     if (!moveConfirmation) return;
 
     // Bulk move: move every selected task to the target phase
@@ -2480,7 +2511,7 @@ export default function ProjectDetail({
           // Omit the status mapping so moveTaskToPhase performs phase-aware
           // status remapping — passing the source status can land a task on a
           // mapping that isn't valid for the target phase's status set.
-          const movedTask = unwrapActionResult(await moveTaskToPhase(id, targetPhase.phase_id));
+          const movedTask = unwrapActionResult(await projectSource.tasks.moveToPhase(id, targetPhase.phase_id));
           movedById.set(id, movedTask);
           success++;
         } catch (error) {
@@ -2535,12 +2566,12 @@ export default function ProjectDetail({
       // Omit the status mapping so moveTaskToPhase performs phase-aware status
       // remapping — passing the source status can land the task on a mapping
       // that isn't valid for the target phase's status set.
-      const updatedTask = unwrapActionResult(await moveTaskToPhase(
+      const updatedTask = unwrapActionResult(await projectSource.tasks.moveToPhase(
         moveConfirmation.taskId,
         moveConfirmation.targetPhase.phase_id,
       ));
 
-      const checklistItems = unwrapActionResult(await getTaskChecklistItems(moveConfirmation.taskId));
+      const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(moveConfirmation.taskId));
       const taskWithChecklist = { ...updatedTask, checklist_items: checklistItems };
 
       setProjectTasks(prevTasks =>
@@ -2567,7 +2598,7 @@ export default function ProjectDetail({
         }),
       );
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     } finally {
       setMoveConfirmation(null);
     }
@@ -2583,8 +2614,8 @@ export default function ProjectDetail({
 
       if (activePhase && newTask.wbs_code.startsWith(activePhase.wbs_code)) {
         const [checklistResult, taskResourcesResult] = await Promise.all([
-          getTaskChecklistItems(newTask.task_id),
-          getTaskResourcesAction(newTask.task_id)
+          projectSource.tasks.checklist(newTask.task_id),
+          projectSource.tasks.resources(newTask.task_id)
         ]);
         const checklistItems = unwrapActionResult(checklistResult);
         const taskResources = unwrapActionResult(taskResourcesResult);
@@ -2622,11 +2653,11 @@ export default function ProjectDetail({
         toast.error(t('projectDetail.taskPhaseMismatch', 'Error adding new task: Phase mismatch'));
       }
     } catch (error) {
-      handleError(error, 'Error adding new task. Please try again.');
+      handleError(error, t('projectDetail.taskAddFailed', 'Error adding new task. Please try again.'));
     } finally {
       setIsAddingTask(false);
     }
-  }, [selectedPhase, currentPhase, t]);
+  }, [selectedPhase, currentPhase, t, projectSource]);
 
   const handleCloseQuickAdd = useCallback(() => {
     setShowQuickAdd(false);
@@ -2651,6 +2682,7 @@ export default function ProjectDetail({
   }, [onUrlUpdate, t]);
 
   const handleAddCard = useCallback((status: ProjectStatus) => {
+    if (createHidden) return;
     if (!selectedPhase) {
       toast.error(t('projectDetail.selectPhaseToAddCard', 'Please select a phase before adding a card.'));
       return;
@@ -2668,8 +2700,8 @@ export default function ProjectDetail({
       try {
         // Fetch checklist items and task resources in parallel
         const [checklistResult, taskResourcesResult] = await Promise.all([
-          getTaskChecklistItems(updatedTask.task_id),
-          getTaskResourcesAction(updatedTask.task_id)
+          projectSource.tasks.checklist(updatedTask.task_id),
+          projectSource.tasks.resources(updatedTask.task_id)
         ]);
         const checklistItems = unwrapActionResult(checklistResult);
         const taskResources = unwrapActionResult(taskResourcesResult);
@@ -2716,7 +2748,7 @@ export default function ProjectDetail({
             : t('projectDetail.taskAddedSuccess', 'New task added successfully!'),
         );
       } catch (error) {
-        handleError(error, 'Failed to update task');
+        handleError(error, t('projectDetail.taskUpdateFailed', 'Failed to update task'));
       }
     } else {
       // Task deleted - use ref for reliable access
@@ -2735,7 +2767,7 @@ export default function ProjectDetail({
     setShowQuickAdd(false);
     setSelectedTask(null);
     setIsAddingTask(false);
-  }, [t]);
+  }, [t, projectSource]);
 
   const handleTaskSelected = useCallback((task: IProjectTask) => {
     // Log that we're using the cached project tree data for editing
@@ -2753,6 +2785,7 @@ export default function ProjectDetail({
   }, [phases, onUrlUpdate]);
 
   const handleAssigneeChange = async (taskId: string, newAssigneeId: string | null, newTaskName?: string) => {
+    if (writesLocked) return;
     try {
       // Find task in either kanban data or list view data
       const task = projectTasks.find(t => t.task_id === taskId) || allProjectTasks.find(t => t.task_id === taskId);
@@ -2760,7 +2793,7 @@ export default function ProjectDetail({
         throw new Error('Task not found');
       }
 
-      const updatedTask = await updateTaskWithChecklist(taskId, {
+      const updatedTask = await projectSource.tasks.update(taskId, {
         ...task,
         assigned_to: !newAssigneeId || newAssigneeId === 'unassigned' || newAssigneeId === '' ? null : newAssigneeId,
         task_name: newTaskName || task.task_name,
@@ -2774,7 +2807,7 @@ export default function ProjectDetail({
       }
 
       if (updatedTask) {
-        const checklistItems = unwrapActionResult(await getTaskChecklistItems(taskId));
+        const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(taskId));
         const taskWithChecklist = { ...updatedTask, checklist_items: checklistItems };
 
         // Update kanban view data
@@ -2792,7 +2825,7 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskAssigneeUpdatedSuccess', 'Task assignee updated successfully!'));
       }
     } catch (error) {
-      handleError(error, 'Failed to update task assignee. Please try again.');
+      handleError(error, t('projectDetail.taskAssigneeUpdateFailed', 'Failed to update task assignee. Please try again.'));
     }
   };
 
@@ -2800,6 +2833,30 @@ export default function ProjectDetail({
   // due date, hours). Mirrors handleAssigneeChange: spread the existing task,
   // apply the partial, persist, then sync both task arrays.
   const handleListTaskUpdate = async (taskId: string, updates: Partial<IProjectTask>) => {
+    // Shared source: only a status change is admitted here (tasks.updateStatus); the drawer's editTask carries the rest.
+    if (sharedMode) {
+      const statusId = updates.project_status_mapping_id;
+      if (!statusId || screen.readOnly) return;
+      const current = projectTasks.find(t => t.task_id === taskId) || allProjectTasks.find(t => t.task_id === taskId);
+      if (!current || current.project_status_mapping_id === statusId) return;
+      if (!(await confirmTaskChanges([{ taskId, change: { project_status_mapping_id: statusId } }]))) return;
+      try {
+        const moved = await projectSource.tasks.updateStatus(taskId, statusId, null, null);
+        if (isReturnedActionError(moved)) {
+          toast.error(getErrorMessage(moved));
+          return;
+        }
+        if (moved) {
+          const withChecklist = { ...moved, checklist_items: current.checklist_items ?? [] };
+          setProjectTasks(prev => prev.map(t => (t.task_id === taskId ? withChecklist : t)));
+          setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? withChecklist : t)));
+        }
+      } catch (error) {
+        handleError(error, t('projectDetail.taskUpdateFailedRetry', 'Failed to update task. Please try again.'));
+      }
+      return;
+    }
+
     // Inline status and date edits, and timeline drags, all save through here.
     if ('project_status_mapping_id' in updates || 'start_date' in updates || 'due_date' in updates) {
       const change: Parameters<typeof confirmTaskChanges>[0][number]['change'] = {};
@@ -2815,7 +2872,7 @@ export default function ProjectDetail({
         throw new Error('Task not found');
       }
 
-      const updatedTask = await updateTaskWithChecklist(taskId, {
+      const updatedTask = await projectSource.tasks.update(taskId, {
         ...task,
         estimated_hours: Number(task.estimated_hours) || 0,
         actual_hours: Number(task.actual_hours) || 0,
@@ -2836,12 +2893,13 @@ export default function ProjectDetail({
         setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? taskWithChecklist : t)));
       }
     } catch (error) {
-      handleError(error, 'Failed to update task. Please try again.');
+      handleError(error, t('projectDetail.taskUpdateFailedRetry', 'Failed to update task. Please try again.'));
     }
   };
 
   // Timeline: a dependency drawn from one bar to another is a blocking link.
   const handleGanttAddDependency = async (predecessorTaskId: string, successorTaskId: string) => {
+    if (writesLocked) return;
     try {
       const dependency = await addTaskDependency(predecessorTaskId, successorTaskId, 'blocks');
       if (isReturnedActionError(dependency)) {
@@ -2851,11 +2909,12 @@ export default function ProjectDetail({
       setAllTaskDependencies(prev => addDependencyToMap(prev, dependency));
       toast.success(t('gantt.dependencyAdded', 'Dependency added'));
     } catch (error) {
-      handleError(error, 'Failed to add dependency. Please try again.');
+      handleError(error, t('projectDetail.dependencyAddFailed', 'Failed to add dependency. Please try again.'));
     }
   };
 
   const handleGanttRemoveDependency = async (dependencyId: string) => {
+    if (writesLocked) return;
     try {
       const result = await removeTaskDependency(dependencyId);
       if (isReturnedActionError(result)) {
@@ -2865,19 +2924,19 @@ export default function ProjectDetail({
       setAllTaskDependencies(prev => removeDependencyFromMap(prev, dependencyId));
       toast.success(t('gantt.dependencyRemoved', 'Dependency removed'));
     } catch (error) {
-      handleError(error, 'Failed to remove dependency. Please try again.');
+      handleError(error, t('projectDetail.dependencyRemoveFailed', 'Failed to remove dependency. Please try again.'));
     }
   };
 
   const refreshTaskAfterTeamChange = async (taskId: string) => {
     const [updatedTaskResult, resourcesResult] = await Promise.all([
-      getTaskById(taskId),
-      getTaskResourcesAction(taskId),
+      projectSource.tasks.get(taskId),
+      projectSource.tasks.resources(taskId),
     ]);
     const updatedTask = unwrapActionResult(updatedTaskResult);
     const resources = unwrapActionResult(resourcesResult);
     if (!updatedTask) return;
-    const checklistItems = unwrapActionResult(await getTaskChecklistItems(taskId));
+    const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(taskId));
     const taskWithChecklist = { ...updatedTask, checklist_items: checklistItems };
 
     setProjectTasks(prev => prev.map(t => (t.task_id === taskId ? taskWithChecklist : t)));
@@ -2890,6 +2949,7 @@ export default function ProjectDetail({
   };
 
   const performTeamAssign = async (taskId: string, teamId: string) => {
+    if (writesLocked) return;
     try {
       unwrapActionResult(await assignTeamToProjectTask(taskId, teamId));
       await refreshTaskAfterTeamChange(taskId);
@@ -2900,13 +2960,14 @@ export default function ProjectDetail({
   };
 
   const handleTeamAssign = async (taskId: string, teamId: string) => {
+    if (writesLocked) return;
     const task = projectTasks.find(x => x.task_id === taskId) || allProjectTasks.find(x => x.task_id === taskId);
     if (!task) return;
     if (task.assigned_team_id === teamId) return;
 
     if (task.assigned_team_id) {
       try {
-        const resources = unwrapActionResult(await getTaskResourcesAction(taskId));
+        const resources = unwrapActionResult(await projectSource.tasks.resources(taskId));
         setPendingTaskTeamMembers(resources.filter((r: any) => r.role === 'team_member'));
       } catch (error) {
         console.error('Failed to load task resources for team switch dialog:', error);
@@ -2924,6 +2985,7 @@ export default function ProjectDetail({
     mode: 'remove_all' | 'keep_all' | 'selective',
     keepUserIds?: string[]
   ) => {
+    if (writesLocked) return;
     if (!pendingTeamAssign) return;
     const { taskId, teamId } = pendingTeamAssign;
     try {
@@ -2939,6 +3001,7 @@ export default function ProjectDetail({
   };
 
   const handleEditPhase = (phase: IProjectPhase) => {
+    if (writesLocked) return;
     setEditingPhaseId(phase.phase_id);
     setEditingPhaseName(phase.phase_name);
     setEditingPhaseDescription(phase.description);
@@ -2955,7 +3018,7 @@ export default function ProjectDetail({
         return;
       }
   
-      const updatedPhase = await updatePhase(phase.phase_id, {
+      const updatedPhase = await projectSource.phases.update(phase.phase_id, {
         phase_name: editingPhaseName,
         description: editingPhaseDescription,
         start_date: editingStartDate || null,
@@ -2994,7 +3057,7 @@ export default function ProjectDetail({
       setEditingEndDate(undefined);
       toast.success(t('projectDetail.phaseUpdatedSuccess', 'Phase updated successfully!'));
     } catch (error) {
-      handleError(error, 'Failed to update phase. Please try again.');
+      handleError(error, t('projectDetail.phaseUpdateFailed', 'Failed to update phase. Please try again.'));
     }
   };
 
@@ -3008,6 +3071,7 @@ export default function ProjectDetail({
   };
 
   const handleDeletePhase = async () => {
+    if (writesLocked) return;
     if (!deletePhaseConfirmation) return;
 
     try {
@@ -3024,7 +3088,7 @@ export default function ProjectDetail({
       }
       toast.success(t('projectDetail.phaseDeletedSuccess', 'Phase deleted successfully!'));
     } catch (error) {
-      handleError(error, 'Failed to delete phase. Please try again.');
+      handleError(error, t('projectDetail.phaseDeleteFailed', 'Failed to delete phase. Please try again.'));
     } finally {
       setDeletePhaseConfirmation(null);
     }
@@ -3044,6 +3108,7 @@ export default function ProjectDetail({
   };
 
   const handleDeletePhaseClick = (phase: IProjectPhase) => {
+    if (writesLocked) return;
     setDeletePhaseConfirmation({
       phaseId: phase.phase_id,
       phaseName: phase.phase_name
@@ -3052,7 +3117,7 @@ export default function ProjectDetail({
 
   const handleReorderTasks = async (updates: { taskId: string, newWbsCode: string }[]) => {
     try {
-      unwrapActionResult(await reorderTasksInStatus(updates));
+      unwrapActionResult(await projectSource.tasks.reorderInStatus(updates));
       // Update local state to reflect the new order
       const updatedTasks = [...projectTasks];
       updates.forEach(({taskId, newWbsCode}) => {
@@ -3067,17 +3132,19 @@ export default function ProjectDetail({
       setProjectTasks(updatedTasks);
       toast.success(t('projectDetail.tasksReorderedSuccess', 'Tasks reordered successfully'));
     } catch (error) {
-      handleError(error, 'Failed to reorder tasks');
+      handleError(error, t('projectDetail.tasksReorderFailed', 'Failed to reorder tasks'));
     }
   };
 
   const handleMoveTaskClick = (task: IProjectTask) => {
+    if (phaseMovesHidden) return;
     console.log("Move Task action clicked in ProjectDetail:", task);
     setTaskToMove(task);
     setIsMoveTaskDialogOpen(true);
   };
 
   const handleDuplicateTaskClick = async (task: IProjectTask) => {
+    if (createHidden) return;
     console.log("Duplicate clicked in ProjectDetail:", task);
 
     const placeholderTargetPhase = projectPhases.find(p => p.phase_id !== task.phase_id) || projectPhases[0]; // Just picking another phase for demo
@@ -3090,9 +3157,9 @@ export default function ProjectDetail({
     try {
         // Fetch necessary details for the dialog toggles
         const [resourcesResult, linksResult, checklistResult] = await Promise.all([
-            getTaskResourcesAction(task.task_id),
-            getTaskTicketLinksAction(task.task_id),
-            getTaskChecklistItems(task.task_id)
+            projectSource.tasks.resources(task.task_id),
+            projectSource.tasks.ticketLinks(task.task_id),
+            projectSource.tasks.checklist(task.task_id)
         ]);
         const resources = unwrapActionResult(resourcesResult);
         const links = unwrapActionResult(linksResult);
@@ -3107,30 +3174,32 @@ export default function ProjectDetail({
         });
         setIsDuplicateDialogOpen(true);
     } catch (error) {
-        handleError(error, "Failed to load task details for duplication.");
+        handleError(error, t('projectDetail.taskDuplicateLoadFailed', 'Failed to load task details for duplication.'));
     }
   };
 
   // Placeholder for delete handler (will add later)
   const handleDeleteTaskClick = (task: IProjectTask) => {
+    if (writesLocked) return;
     console.log("Delete clicked in ProjectDetail:", task);
     setTaskToDelete(task);
   };
  
   // Handler for MoveTaskDialog confirmation
   const handleDialogMoveConfirm = async (targetPhaseId: string, targetStatusId: string | undefined) => {
+    if (phaseMovesHidden) return;
     if (!taskToMove) return;
 
     console.log(`Moving task ${taskToMove.task_id} to phase ${targetPhaseId} with status ${targetStatusId}`);
     try {
-      const movedTask = unwrapActionResult(await moveTaskToPhase(
+      const movedTask = unwrapActionResult(await projectSource.tasks.moveToPhase(
         taskToMove.task_id,
         targetPhaseId,
         targetStatusId
       ));
 
       if (movedTask) {
-        const checklistItems = unwrapActionResult(await getTaskChecklistItems(movedTask.task_id));
+        const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(movedTask.task_id));
         const taskWithDetails = { ...movedTask, checklist_items: checklistItems };
 
         // Check if the task was moved to a different phase than the currently selected one
@@ -3167,7 +3236,7 @@ export default function ProjectDetail({
         toast.error(t('projectDetail.moveTaskFailed', 'Failed to move task. Please try again.'));
       }
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     } finally {
       setIsMoveTaskDialogOpen(false);
       setTaskToMove(null);
@@ -3176,6 +3245,7 @@ export default function ProjectDetail({
 
   // Handler for bulk move confirmation
   const handleBulkMoveConfirm = async (targetPhaseId: string, targetStatusId: string | undefined) => {
+    if (phaseMovesHidden) return;
     const ids = Array.from(selectedTaskIds);
     if (ids.length === 0) return;
 
@@ -3184,7 +3254,7 @@ export default function ProjectDetail({
 
     for (const taskId of ids) {
       try {
-        const movedTask = unwrapActionResult(await moveTaskToPhase(taskId, targetPhaseId, targetStatusId));
+        const movedTask = unwrapActionResult(await projectSource.tasks.moveToPhase(taskId, targetPhaseId, targetStatusId));
         if (movedTask) {
           moved.push(movedTask);
         } else {
@@ -3232,6 +3302,7 @@ export default function ProjectDetail({
 
   // Handler for bulk delete confirmation
   const handleBulkDeleteConfirm = async () => {
+    if (writesLocked) return;
     const ids = Array.from(selectedTaskIds);
     if (ids.length === 0) return;
 
@@ -3281,6 +3352,7 @@ export default function ProjectDetail({
   const handleBulkAssignConfirm = async (
     selection: { kind: 'user'; userId: string | null } | { kind: 'team'; teamId: string },
   ) => {
+    if (writesLocked) return;
     const ids = Array.from(selectedTaskIds);
     if (ids.length === 0) return;
 
@@ -3308,7 +3380,7 @@ export default function ProjectDetail({
             unwrapActionResult(await removeTeamFromProjectTask(taskId, { mode: 'remove_all' }));
             resourcesToRefresh.push(taskId);
           }
-          const updatedTask = await updateTaskWithChecklist(taskId, {
+          const updatedTask = await projectSource.tasks.update(taskId, {
             ...task,
             assigned_to: userId,
             assigned_team_id: null,
@@ -3322,7 +3394,7 @@ export default function ProjectDetail({
             continue;
           }
           if (updatedTask) {
-            const checklistItems = unwrapActionResult(await getTaskChecklistItems(taskId));
+            const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(taskId));
             const taskWithChecklist = { ...updatedTask, assigned_team_id: null, checklist_items: checklistItems };
             setProjectTasks(prev => prev.map(t => (t.task_id === taskId ? taskWithChecklist : t)));
             setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? taskWithChecklist : t)));
@@ -3340,7 +3412,7 @@ export default function ProjectDetail({
         const refreshed = await Promise.all(
           resourcesToRefresh.map(async (id) => {
             try {
-              return [id, unwrapActionResult(await getTaskResourcesAction(id))] as const;
+              return [id, unwrapActionResult(await projectSource.tasks.resources(id))] as const;
             } catch (error) {
               console.error(`Failed to refresh resources for task ${id}:`, error);
               return null;
@@ -3425,6 +3497,7 @@ export default function ProjectDetail({
 
   // Handler for bulk tag add confirmation
   const handleBulkAddTagsConfirm = async (tagTexts: string[]) => {
+    if (writesLocked) return;
     const ids = Array.from(selectedTaskIds);
     if (ids.length === 0 || tagTexts.length === 0) return;
 
@@ -3465,7 +3538,11 @@ export default function ProjectDetail({
         setTasksSelected(result.failed.map(f => f.taskId), true);
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         toast.error(
@@ -3474,7 +3551,11 @@ export default function ProjectDetail({
       } else {
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         // Keep selection so user can run more bulk actions on the same tasks.
@@ -3535,7 +3616,7 @@ export default function ProjectDetail({
           {/* Top row: Title + Density + Pin + View Switcher */}
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-bold">
-              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task List')}
+              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task list')}
             </h2>
             <div className="flex items-center gap-4">
               {viewMode === 'list' && <ViewDensityControl
@@ -3617,7 +3698,7 @@ export default function ProjectDetail({
                 onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
                 title={t('projectDetail.caseSensitive', 'Case sensitive')}
               >
-                Aa
+                {t('common:colorPicker.textSample', 'Aa')}
               </Button>
             </div>
 
@@ -3652,7 +3733,7 @@ export default function ProjectDetail({
                   includeUnassigned={includeUnassignedAgents}
                   onUnassignedChange={setIncludeUnassignedAgents}
                   compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
+                  placeholder={t('projectDetail.allAgents', 'All agents')}
                 />
               </div>
               {selectedAgentFilter.length === 1 && (
@@ -3673,7 +3754,7 @@ export default function ProjectDetail({
               value={selectedPriorityFilter}
               onValueChange={setSelectedPriorityFilter}
               options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
+                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
                 ...priorities.map(p => ({
                   value: p.priority_id,
                   label: p.priority_name,
@@ -3689,7 +3770,7 @@ export default function ProjectDetail({
               value={selectedTaskTypeFilter}
               onValueChange={setSelectedTaskTypeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
+                { value: 'all', label: t('projectDetail.allTypes', 'All types') },
                 ...taskTypes.map(taskType => {
                   const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
                   return {
@@ -3707,7 +3788,7 @@ export default function ProjectDetail({
                 })
               ]}
               className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
+              placeholder={t('projectDetail.taskType', 'Task type')}
             />
 
             {/* Reset filters button */}
@@ -3746,8 +3827,8 @@ export default function ProjectDetail({
           <div>
             <h2 className="text-xl font-bold">
               {selectedPhase
-                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban Board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
-                : t('projectDetail.kanbanBoard', 'Kanban Board')}
+                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
+                : t('projectDetail.kanbanBoard', 'Kanban board')}
             </h2>
             {selectedPhase && (
               <div className="mt-1">
@@ -3925,7 +4006,7 @@ export default function ProjectDetail({
                 onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
                 title={t('projectDetail.caseSensitive', 'Case sensitive')}
               >
-                Aa
+                {t('common:colorPicker.textSample', 'Aa')}
               </Button>
             </div>
 
@@ -3960,7 +4041,7 @@ export default function ProjectDetail({
                   includeUnassigned={includeUnassignedAgents}
                   onUnassignedChange={setIncludeUnassignedAgents}
                   compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
+                  placeholder={t('projectDetail.allAgents', 'All agents')}
                 />
               </div>
               {selectedAgentFilter.length === 1 && (
@@ -3981,7 +4062,7 @@ export default function ProjectDetail({
               value={selectedPriorityFilter}
               onValueChange={setSelectedPriorityFilter}
               options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
+                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
                 ...priorities.map(p => ({
                   value: p.priority_id,
                   label: p.priority_name,
@@ -3997,7 +4078,7 @@ export default function ProjectDetail({
               value={selectedTaskTypeFilter}
               onValueChange={setSelectedTaskTypeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
+                { value: 'all', label: t('projectDetail.allTypes', 'All types') },
                 ...taskTypes.map(taskType => {
                   const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
                   return {
@@ -4015,7 +4096,7 @@ export default function ProjectDetail({
                 })
               ]}
               className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
+              placeholder={t('projectDetail.taskType', 'Task type')}
             />
 
             {/* Reset filters button */}
@@ -4055,7 +4136,7 @@ export default function ProjectDetail({
                 )}
               />
               <span className="text-sm font-medium text-gray-600">
-                {t('projectDetail.completionSummary', '{{completed}} / {{total}} Done', {
+                {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
                   completed: completedTasksCount,
                   total: filteredTasks.length,
                 })}
@@ -4155,7 +4236,7 @@ export default function ProjectDetail({
           avatarSize={listDensity.avatarSize}
           priorities={priorities}
           taskTypes={taskTypes}
-          onTaskUpdate={handleListTaskUpdate}
+          onTaskUpdate={screen.readOnly ? undefined : handleListTaskUpdate}
           taskResources={allProjectTaskResources}
           taskTags={allProjectTaskTags}
           taskDependencies={allTaskDependencies}
@@ -4169,11 +4250,12 @@ export default function ProjectDetail({
           }, {} as Record<string, { total: number; completed: number; items?: Array<{ item_name: string; completed: boolean }> }>)}
           documentCounts={{}}
           onTaskClick={handleTaskSelected}
-          onTaskDelete={handleDeleteTaskClick}
-          onTaskDuplicate={handleDuplicateTaskClick}
-          onTaskMove={handleListViewTaskMove}
-          onAddPhase={() => setShowPhaseQuickAdd(true)}
-          onAddTask={(phaseId) => {
+          statusOnlyUpdate={sharedMode}
+          onTaskDelete={writesLocked ? undefined : handleDeleteTaskClick}
+          onTaskDuplicate={createHidden ? undefined : handleDuplicateTaskClick}
+          onTaskMove={dragHidden ? undefined : handleListViewTaskMove}
+          onAddPhase={createHidden ? undefined : () => setShowPhaseQuickAdd(true)}
+          onAddTask={createHidden ? undefined : (phaseId) => {
             const phase = projectPhases.find(p => p.phase_id === phaseId);
             if (phase) {
               setCurrentPhase(phase);
@@ -4182,12 +4264,12 @@ export default function ProjectDetail({
           }}
           phaseBillingBadges={phaseBillingBadges}
           phaseAllTasksClosed={phaseAllTasksClosed}
-          canCompletePhase={canCompletePhase}
+          canCompletePhase={canCompletePhase && !writesLocked}
           onMarkPhaseComplete={handleMarkPhaseComplete}
           onReopenPhase={handleReopenPhase}
-          onTaskTagsChange={handleTaskTagsChange}
-          onAssigneeChange={(taskId, newAssigneeId) => handleAssigneeChange(taskId, newAssigneeId)}
-          onTeamAssign={handleTeamAssign}
+          onTaskTagsChange={writesLocked ? undefined : handleTaskTagsChange}
+          onAssigneeChange={writesLocked ? undefined : (taskId, newAssigneeId) => handleAssigneeChange(taskId, newAssigneeId)}
+          onTeamAssign={writesLocked ? undefined : handleTeamAssign}
           teams={teams}
           users={users}
           teamNames={teamNames}
@@ -4296,7 +4378,7 @@ export default function ProjectDetail({
             onDuplicateTaskClick={handleDuplicateTaskClick}
             onEditTaskClick={handleTaskSelected}
             onDeleteTaskClick={handleDeleteTaskClick}
-            onTaskTagsChange={handleTaskTagsChange}
+            onTaskTagsChange={writesLocked ? undefined : handleTaskTagsChange}
             onHideColumn={toggleKanbanStatusHidden}
           />
         )}
@@ -4358,7 +4440,7 @@ export default function ProjectDetail({
                     setCurrentPhase(selectedPhase);
                     setShowQuickAdd(true);
                   }}
-                  onAddPhase={() => setShowPhaseQuickAdd(true)}
+                  onAddPhase={createHidden ? (() => undefined) : () => setShowPhaseQuickAdd(true)}
                   onEditPhase={handleEditPhase}
                   onSavePhase={handleSavePhase}
                   onCancelEdit={handleCancelEdit}
@@ -4378,7 +4460,7 @@ export default function ProjectDetail({
                   phaseBillingBadges={phaseBillingBadges}
                   phaseAllTasksClosed={phaseAllTasksClosed}
                   phaseCustomStatusCounts={phaseCustomStatusCounts}
-                  canCompletePhase={canCompletePhase}
+                  canCompletePhase={canCompletePhase && !writesLocked}
                   onMarkPhaseComplete={handleMarkPhaseComplete}
                   onReopenPhase={handleReopenPhase}
                 />
@@ -4458,6 +4540,7 @@ export default function ProjectDetail({
                           <span className={styles.kanbanStatusStripName}>
                             {status.custom_name || status.name}
                           </span>
+                          {!createHidden && (
                           <Button
                             id={`sticky-add-task-button-${status.project_status_mapping_id}`}
                             variant="default"
@@ -4470,6 +4553,7 @@ export default function ProjectDetail({
                           >
                             <Plus className="w-3 h-3 text-white" />
                           </Button>
+                          )}
                           <span className={styles.kanbanStatusStripCount} style={countStyle}>
                             {statusTaskCounts[status.project_status_mapping_id] ?? 0}
                           </span>
@@ -4534,8 +4618,8 @@ export default function ProjectDetail({
           onConfirm={handleMoveConfirm}
           title={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
-              ? t('projectDetail.moveTasksTitle', 'Move Tasks')
-              : t('dialogs.moveTask.title', 'Move Task')
+              ? t('projectDetail.moveTasksTitle', 'Move tasks')
+              : t('dialogs.moveTask.title', 'Move task')
           }
           message={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
@@ -4567,7 +4651,7 @@ export default function ProjectDetail({
           isOpen={true}
           onClose={() => setDeletePhaseConfirmation(null)}
           onConfirm={handleDeletePhase}
-          title={t('projectDetail.deletePhaseTitle', 'Delete Phase')}
+          title={t('projectDetail.deletePhaseTitle', 'Delete phase')}
           message={t(
             'projectDetail.deletePhaseMessage',
             'Are you sure you want to delete phase "{{phaseName}}"? This will also delete all tasks and their checklists in this phase.',
@@ -4595,6 +4679,7 @@ export default function ProjectDetail({
           projectTreeData={projectTreeData}
           onConfirm={async (targetPhaseId: string, options: DuplicateOptions) => {
             if (!taskToDuplicate) return;
+            if (writesLocked) return;
             try {
               const newTask = unwrapActionResult(await duplicateTaskToPhase(
                 taskToDuplicate.task_id,
@@ -4602,7 +4687,7 @@ export default function ProjectDetail({
                 options
               ));
               
-              const checklistItems = unwrapActionResult(await getTaskChecklistItems(newTask.task_id));
+              const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(newTask.task_id));
               const taskWithChecklist = { ...newTask, checklist_items: checklistItems };
               setProjectTasks(prev => [...prev, taskWithChecklist]);
               // Add to allProjectTasks for filtered counts
@@ -4617,7 +4702,7 @@ export default function ProjectDetail({
               setTaskToDuplicate(null);
               setDuplicateTaskToggleDetails(null);
             } catch (error) {
-              handleError(error, "Failed to duplicate task.");
+              handleError(error, t('projectDetail.taskDuplicateFailed', 'Failed to duplicate task.'));
             }
           }}
         />
@@ -4639,15 +4724,17 @@ export default function ProjectDetail({
       )}
 
       {/* Bulk task action bar */}
-      <BulkTaskActionBar
-        onMove={() => setIsBulkMoveOpen(true)}
-        onAssign={() => setIsBulkAssignOpen(true)}
-        onTags={() => {
-          setBulkTagsErrors([]);
-          setIsBulkTagsOpen(true);
-        }}
-        onDelete={() => setIsBulkDeleteOpen(true)}
-      />
+      {!writesLocked && (
+        <BulkTaskActionBar
+          onMove={() => setIsBulkMoveOpen(true)}
+          onAssign={() => setIsBulkAssignOpen(true)}
+          onTags={() => {
+            setBulkTagsErrors([]);
+            setIsBulkTagsOpen(true);
+          }}
+          onDelete={() => setIsBulkDeleteOpen(true)}
+        />
+      )}
 
       {/* Bulk Move Task Dialog */}
       {isBulkMoveOpen && (
@@ -4692,7 +4779,7 @@ export default function ProjectDetail({
           isOpen={isBulkDeleteOpen}
           onClose={() => setIsBulkDeleteOpen(false)}
           onConfirm={handleBulkDeleteConfirm}
-          title={t('projectDetail.bulkDeleteTitle', 'Delete Tasks')}
+          title={t('projectDetail.bulkDeleteTitle', 'Delete tasks')}
           message={t(
             'projectDetail.bulkDeleteMessage',
             'Are you sure you want to delete {{count}} selected task(s)? This action cannot be undone.',
@@ -4710,6 +4797,7 @@ export default function ProjectDetail({
           onClose={() => setTaskToDelete(null)}
           onConfirm={async () => {
             if (!taskToDelete) return;
+            if (writesLocked) return;
             try {
               const result = await deleteTaskAction(taskToDelete.task_id);
               if (isReturnedActionError(result)) {
@@ -4730,11 +4818,11 @@ export default function ProjectDetail({
               );
               setTaskToDelete(null);
             } catch (error) {
-              handleError(error, "Failed to delete task.");
+              handleError(error, t('projectDetail.taskDeleteFailed', 'Failed to delete task.'));
               setTaskToDelete(null);
             }
           }}
-          title={t('projectDetail.deleteTaskTitle', 'Delete Task')}
+          title={t('projectDetail.deleteTaskTitle', 'Delete task')}
           message={t(
             'projectDetail.deleteTaskMessage',
             'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.',
@@ -4746,40 +4834,20 @@ export default function ProjectDetail({
       )}
 
       {/* Phase/Task Import Dialog */}
+      {!sharedMode && (
       <PhaseTaskImportDialog
         isOpen={showImportDialog}
         onClose={() => {
           setShowImportDialog(false);
-          if (partialImportNeedsRefresh.current) {
-            partialImportNeedsRefresh.current = false;
+          if (importNeedsRefresh.current) {
+            importNeedsRefresh.current = false;
             window.location.reload();
           }
         }}
         projectId={project.project_id}
-        onImportComplete={(result) => {
-          if (result.errors.length > 0) {
-            // Keep the dialog open on its own completion step: it lists the failed
-            // rows with their CSV row numbers. Reloading here would throw them away.
-            partialImportNeedsRefresh.current = result.phasesCreated > 0 || result.tasksCreated > 0;
-            toast.error(
-              t('projectDetail.importFailed', 'Import failed: {{error}}', {
-                error: result.errors[0],
-              }),
-            );
-            return;
-          }
-
-          setShowImportDialog(false);
-          toast.success(
-            t('projectDetail.importSuccess', 'Imported {{phases}} phases and {{tasks}} tasks', {
-              phases: result.phasesCreated,
-              tasks: result.tasksCreated,
-            }),
-          );
-          // Refresh the page to show imported data
-          window.location.reload();
-        }}
+        onImportFinished={() => { importNeedsRefresh.current = true; }}
       />
+      )}
 
       {dependencyGuardDialog}
       <RemoveTeamDialog

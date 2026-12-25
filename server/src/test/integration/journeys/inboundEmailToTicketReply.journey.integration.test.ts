@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 // P0 journey (docs: journey-first testing pivot): the through-line an MSP's
 // support mailbox actually walks — a customer email arrives and is resolved
@@ -320,7 +321,7 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
     const PROVIDER_THREAD = `journey-thread-${uuidv4().slice(0, 8)}`;
     const SUBJECT = `Printer on fire ${uuidv4().slice(0, 6)}`;
 
-    const inboundEmail = (overrides: Record<string, unknown>) => ({
+    const inboundEmail = (overrides: Record<string, unknown>) => stampSenderAuth({
       provider: 'google',
       providerId,
       tenant: tenantId,
@@ -336,7 +337,7 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
         'Authentication-Results': `mx.google.com; dkim=pass header.d=${contactEmail.split('@')[1]}; spf=pass smtp.mailfrom=${contactEmail}`,
       },
       ...overrides,
-    });
+    } as any);
 
     // --- Step 1: first customer email becomes a NEW ticket for the matched
     // client/contact (sender match, not provider-default fallback). ---
@@ -479,6 +480,10 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
       .first<any>();
     expect(replyToken).toBeTruthy();
     expect(replyToken.comment_id).toBe(agentCommentId);
+    const replyTokenExpiry = new Date(replyToken.expires_at).getTime();
+    expect(Number.isFinite(replyTokenExpiry)).toBe(true);
+    expect(replyTokenExpiry).toBeGreaterThan(Date.now());
+    expect(replyTokenExpiry).toBeLessThanOrEqual(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     // ...and the send is logged with the on-wire RFC id (async best-effort write).
     const sendLog = await waitFor(

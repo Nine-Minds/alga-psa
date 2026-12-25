@@ -5,6 +5,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PartialBlock } from '@blocknote/core';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/email/senderActions', () => ({
   listSelectableSenders: vi.fn(async () => ({ senders: [], effectiveSenderId: null, effectiveSenderAddress: 'provider@example.test', effectiveSenderDisplayName: 'Provider', allowOverride: false })),
 }));
@@ -20,6 +25,7 @@ const actionMocks = vi.hoisted(() => ({
   getQuote: vi.fn(),
   getQuoteDocumentTemplates: vi.fn(),
   getQuoteApprovalSettings: vi.fn(),
+  getQuoteConversionPreview: vi.fn(),
   listQuotes: vi.fn(),
   getClientByIdForBilling: vi.fn(),
   getActiveClientLocationsForBilling: vi.fn(),
@@ -54,6 +60,7 @@ vi.mock('../../../actions/quoteActions', () => ({
   updateQuote: (...args: unknown[]) => actionMocks.updateQuote(...args),
   getQuote: (...args: unknown[]) => actionMocks.getQuote(...args),
   getQuoteApprovalSettings: (...args: unknown[]) => actionMocks.getQuoteApprovalSettings(...args),
+  getQuoteConversionPreview: (...args: unknown[]) => actionMocks.getQuoteConversionPreview(...args),
   listQuotes: (...args: unknown[]) => actionMocks.listQuotes(...args),
   addQuoteItem: vi.fn(),
   approveQuote: vi.fn(),
@@ -90,17 +97,18 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useFormatters: () => ({ formatCurrency: (v: number) => `$${v}`, formatDate: (v: string) => v }),
+  useFormatters: () => ({
+    formatCurrency: (v: number) => `$${v}`,
+    // With options, format as a German user would see it, whatever the test machine's own language.
+    formatDate: (v: Date | string, options?: Intl.DateTimeFormatOptions) =>
+      options ? new Intl.DateTimeFormat('de-DE', { ...options, timeZone: 'UTC' }).format(new Date(v)) : v,
+  }),
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string }) =>
       (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m: string, name: string) => String((options as any)?.[name] ?? '')),
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -157,6 +165,12 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogHeader: ({ children }: any) => <div>{children}</div>,
   DialogTitle: ({ children }: any) => <div>{children}</div>,
 }));
+// The location remove-group confirmation is covered in
+// QuoteForm.locations.test.tsx; stub it here so this suite keeps its minimal
+// Dialog mock (the real component also needs DialogFooter and RadioGroup).
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: ({ id, isOpen }: any) => (isOpen ? <div id={id} /> : null),
+}));
 vi.mock('@alga-psa/ui/context', () => ({
   useQuickAddClient: () => ({ renderQuickAddClient: () => null }),
 }));
@@ -166,7 +180,11 @@ vi.mock('./QuoteSendRecipientsField', () => ({
 }));
 vi.mock('./QuoteStatusBadge', () => ({ default: () => <div data-testid="status-badge" /> }));
 
+import { usePageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import QuoteForm from './QuoteForm';
+
+const TopBar = () => <output id="top-bar">{JSON.stringify(usePageCrumb())}</output>;
+const topBar = () => JSON.parse(document.getElementById('top-bar')!.textContent!);
 
 const RICH_TEMPLATE_BLOCK: PartialBlock[] = [
   { type: 'paragraph', content: [{ type: 'text', text: 'Template rich terms', styles: {} }] },
@@ -222,10 +240,61 @@ describe('QuoteForm terms authoring', () => {
     await waitFor(() => expect((document.getElementById('quote-valid-until') as HTMLInputElement).value).toBe(expectedDate(30)));
   });
 
+  it.each([
+    ['a new quote', { quoteId: 'new' }, null, 'New quote', null],
+    ['a new template', { quoteId: 'new', initialIsTemplate: true }, null, 'New quote template', '/msp/billing?tab=quote-business-templates'],
+    ['a saved quote', { quoteId: 'quote-1' }, { quote_number: 'Q-0012' }, 'Q-0012', null],
+    ['a saved template', { quoteId: 'template-1' }, { is_template: true }, 'Rich Terms Template', '/msp/billing?tab=quote-business-templates'],
+  ])('names %s and its list in the top bar', async (_case, props, saved, record, under) => {
+    if (saved) actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, ...saved });
+    render(<><TopBar /><QuoteForm {...props} onCancel={vi.fn()} onSaved={vi.fn()} /></>);
+    await waitFor(() => expect(topBar()).toMatchObject({ record, under }));
+    // The trail is the top bar's alone; the card draws none of its own.
+    await waitFor(() => expect(document.getElementById('quote-form-back-to-list')).toBeTruthy());
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
   it('keeps the stored validity date when editing a quote', async () => {
     actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, quote_date: '2026-09-01', valid_until: '2026-10-17' });
     render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
     await waitFor(() => expect((document.getElementById('quote-valid-until') as HTMLInputElement).value).toBe('2026-10-17'));
+  });
+
+  it('shows a last save older than 24 hours in the app date format, not the browser one', async () => {
+    actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, updated_at: '2026-01-21T15:05:00Z' });
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(document.getElementById('quote-form-autosave-indicator')?.textContent)
+      .toBe('Changes saved · 21.01.2026, 15:05'));
+  });
+
+  it('labels stored billing methods in the conversion dialog', async () => {
+    const line = (billing_method: string | null, extra = {}) => ({
+      quote_item_id: `item-${billing_method}`, description: 'Line', quantity: 2, total_price: 100, billing_method, ...extra,
+    });
+    actionMocks.getQuote.mockResolvedValueOnce({
+      ...RICH_TEMPLATE,
+      quote_number: 'Q-0012',
+      status: 'accepted',
+      quote_items: [{ ...line('hourly'), unit_price: 50, is_recurring: true, is_optional: false }],
+    });
+    actionMocks.getQuoteConversionPreview.mockResolvedValueOnce({
+      quote_id: 'quote-1',
+      available_actions: ['both'],
+      sales_order_items: [line('per_unit')],
+      contract_items: [line('hourly')],
+      invoice_items: [line('usage'), line(null), line('fixed', { is_discount: true })],
+      excluded_items: [],
+      contract_discounts: [],
+      contract_monthly_total: 100,
+      existing_sales_order: null,
+    });
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(document.getElementById('quote-form-convert')).toBeTruthy());
+    fireEvent.click(document.getElementById('quote-form-convert')!);
+
+    const summaries = await screen.findAllByText(/· Qty 2 ·/);
+    expect(summaries.map((summary) => summary.textContent!.split(' · ')[0]))
+      .toEqual(['Per unit', 'Hourly', 'Usage based', 'fixed', 'Discount']);
   });
 
   it('keeps quote creation available when billing settings rejects', async () => {

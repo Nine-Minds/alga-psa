@@ -291,11 +291,11 @@ const ServiceCategoriesSettings: React.FC = () => {
     <div className="bg-card p-6 rounded-lg shadow-sm">
       <div>
         <h3 className="text-lg font-semibold mb-2 text-[rgb(var(--color-text-800))]">
-          {t('serviceCategories.title', { defaultValue: 'Service Categories' })}
+          {t('serviceCategories.title', { defaultValue: 'Service categories' })}
         </h3>
         <p className="text-sm text-muted-foreground mb-4 max-w-3xl">
           {t('serviceCategories.description', {
-            defaultValue: 'Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service Types, which are required and used in reporting and time entry.'
+            defaultValue: 'Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.'
           })}
         </p>
         {error && (
@@ -322,12 +322,12 @@ const ServiceCategoriesSettings: React.FC = () => {
                   className="bg-primary-500 text-white hover:bg-primary-600"
                 >
                   {t('serviceCategories.empty.importPrimary', {
-                    defaultValue: 'Import Standard Service Categories'
+                    defaultValue: 'Import standard service categories'
                   })}
                 </Button>
                 <Button id="empty-add-service-category" variant="outline" onClick={openAddDialog}>
                   <Plus className="h-4 w-4 mr-2" />
-                  {t('serviceCategories.actions.add', { defaultValue: 'Add Service Category' })}
+                  {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
                 </Button>
               </div>
             }
@@ -351,7 +351,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                 className="bg-primary-500 text-white hover:bg-primary-600"
               >
                 <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add Service Category' })}
+                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
               </Button>
               <Button
                 id="import-service-categories"
@@ -359,7 +359,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                 onClick={openImportDialog}
               >
                 {t('serviceCategories.actions.importFromStandard', {
-                  defaultValue: 'Import from Standard Categories'
+                  defaultValue: 'Import from standard categories'
                 })}
               </Button>
             </div>
@@ -371,7 +371,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         isOpen={deleteDialog.isOpen}
         onClose={() => setDeleteDialog({ isOpen: false, categoryId: '', categoryName: '' })}
         onConfirm={handleDeleteCategory}
-        title={t('serviceCategories.dialog.deleteTitle', { defaultValue: 'Delete Service Category' })}
+        title={t('serviceCategories.dialog.deleteTitle', { defaultValue: 'Delete service category' })}
         message={t('serviceCategories.delete.message', {
           defaultValue: 'Are you sure you want to delete "{{name}}"? This action cannot be undone.',
           name: deleteDialog.categoryName
@@ -389,8 +389,8 @@ const ServiceCategoriesSettings: React.FC = () => {
           setError(null);
         }}
         title={editingCategory
-          ? t('serviceCategories.dialog.editTitle', { defaultValue: 'Edit Service Category' })
-          : t('serviceCategories.dialog.addTitle', { defaultValue: 'Add Service Category' })}
+          ? t('serviceCategories.dialog.editTitle', { defaultValue: 'Edit service category' })
+          : t('serviceCategories.dialog.addTitle', { defaultValue: 'Add service category' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button
@@ -422,7 +422,7 @@ const ServiceCategoriesSettings: React.FC = () => {
             )}
             <div>
               <Label htmlFor="category_name">
-                {t('serviceCategories.fields.categoryName.label', { defaultValue: 'Category Name *' })}
+                {t('serviceCategories.fields.categoryName.label', { defaultValue: 'Category name *' })}
               </Label>
               <Input
                 id="category_name"
@@ -448,7 +448,7 @@ const ServiceCategoriesSettings: React.FC = () => {
             </div>
             <div>
               <Label htmlFor="display_order">
-                {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display Order' })}
+                {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
               </Label>
               <Input
                 id="display_order"
@@ -476,7 +476,7 @@ const ServiceCategoriesSettings: React.FC = () => {
           setShowImportDialog(false);
           setSelectedImportCategories([]);
         }}
-        title={t('serviceCategories.import.title', { defaultValue: 'Import Standard Service Categories' })}
+        title={t('serviceCategories.import.title', { defaultValue: 'Import standard service categories' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button
@@ -494,7 +494,7 @@ const ServiceCategoriesSettings: React.FC = () => {
               onClick={handleImport}
               disabled={selectedImportCategories.length === 0}
             >
-              {t('common.actions.importSelected', { defaultValue: 'Import Selected' })}
+              {t('common.actions.importSelected', { defaultValue: 'Import selected' })}
             </Button>
           </div>
         )}
@@ -576,7 +576,7 @@ const ServiceCategoriesSettings: React.FC = () => {
           setImportConflicts([]);
           setConflictResolutions({});
         }}
-        title={t('import.title', { defaultValue: 'Resolve Import Conflicts' })}
+        title={t('import.title', { defaultValue: 'Resolve import conflicts' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button
@@ -590,7 +590,7 @@ const ServiceCategoriesSettings: React.FC = () => {
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="import-with-resolutions" onClick={handleImport}>
-              {t('common.actions.importWithResolutions', { defaultValue: 'Import with Resolutions' })}
+              {t('common.actions.importWithResolutions', { defaultValue: 'Import with resolutions' })}
             </Button>
           </div>
         )}

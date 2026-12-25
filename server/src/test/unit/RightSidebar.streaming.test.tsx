@@ -52,7 +52,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@product/chat/context', () => ({
   useAIChatContext: () => ({
     pathname: '/msp',
-    screen: { key: 'msp', label: 'MSP Portal' },
+    screen: { key: 'msp', label: 'MSP portal' },
   }),
   AIChatContextProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

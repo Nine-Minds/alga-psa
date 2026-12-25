@@ -13,14 +13,18 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
+import { McpAgentCreateGate } from '@enterprise/components/service-principals/McpAgentCreateGate';
 import ConnectedClientsCard from './ConnectedClientsCard';
 import AllowedDownloadHostsCard from './AllowedDownloadHostsCard';
+import McpEventsCard from './McpEventsCard';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { TIER_FEATURES } from '@alga-psa/types';
 import type { TrustedIdp, Agent, Role, AuditRow, PlatformProvider, ConnectIdentity } from './mcpTypes';
 import { getMcpDemoMode, demoState, demoAuditPage, demoConnectResult } from './mcpDemoData';
 import { EditionGateError, getEditionGateResponse, isEditionGateError } from '@/lib/editionGating/client';
 import type { EditionGateResponseBody } from '@/lib/editionGating/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useTier } from '@/context/TierContext';
 import { audienceGuide, withIdpKind } from './idpAudience';
 
 const DEFAULT_AUDIT_PAGE_SIZE = 10;
@@ -56,6 +60,29 @@ function StepHeading({ step, title, description }: { step: number; title: string
   );
 }
 
+/** A failed request that came back without a message; the screen words it in the user's language. */
+class McpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`MCP request failed (${status})`);
+  }
+}
+
+function requestErrorMessage(error: unknown, t: ReturnType<typeof useTranslation>['t']): string {
+  if (error instanceof McpStatusError) {
+    if (error.status === 404) {
+      return t('mcpServer.errors.notAvailable', { defaultValue: "MCP settings aren't available here. The MCP server may be turned off." });
+    }
+    if (error.status === 401) {
+      return t('mcpServer.errors.sessionExpired', { defaultValue: 'Your session expired. Sign in again.' });
+    }
+    return t('mcpServer.errors.status', { defaultValue: 'Something went wrong ({{status}}).', status: error.status });
+  }
+  return (
+    (error instanceof Error && error.message) ||
+    t('mcpServer.errors.update', { defaultValue: 'Failed to update MCP settings.' })
+  );
+}
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: 'same-origin',
@@ -67,17 +94,15 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     const editionGate = getEditionGateResponse(res.status, body);
     if (editionGate) throw new EditionGateError(editionGate);
 
-    const friendly =
-      res.status === 404 ? "MCP settings aren't available here. The MCP server may be turned off." :
-      res.status === 401 ? 'Your session expired. Sign in again.' :
-      `Something went wrong (${res.status}).`;
-    throw new Error(body?.error || friendly);
+    throw body?.error ? new Error(body.error) : new McpStatusError(res.status);
   }
   return body as T;
 }
 
 export default function McpServerSettings() {
   const { t } = useTranslation('msp/settings');
+  const { hasFeature } = useTier();
+  const hasProServicePrincipals = hasFeature(TIER_FEATURES.SERVICE_PRINCIPALS);
   const [idps, setIdps] = useState<TrustedIdp[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -90,6 +115,10 @@ export default function McpServerSettings() {
   const [editionGate, setEditionGate] = useState<EditionGateResponseBody | null>(null);
   const [busy, setBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Agent | null>(null);
+  const [usageRefreshKey, setUsageRefreshKey] = useState(0);
+  // Bumped by either card that changes MCP event subscriptions, so the other one reloads.
+  const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
+  const handleSubscriptionsChanged = useCallback(() => setSubscriptionsVersion((version) => version + 1), []);
 
   // Add-IdP form
   const [idpForm, setIdpForm] = useState({ kind: 'microsoft', entraTenantId: '', issuer: '', jwksUri: '', audience: '', subjectClaim: '' });
@@ -205,7 +234,7 @@ export default function McpServerSettings() {
         setEditionGate(e.response);
         return;
       }
-      setError(t('mcpServer.errors.update', { defaultValue: 'Failed to update MCP settings.' }));
+      setError(requestErrorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -255,6 +284,7 @@ export default function McpServerSettings() {
         await api('/api/v1/mcp/agents', { method: 'POST', body: JSON.stringify(agentForm) });
         await reloadAgents();
       }
+      setUsageRefreshKey((key) => key + 1);
       setAgentForm({ name: '', idpIssuer: '', idpSubject: '', roleIds: [] });
       setConnected(null);
       setManualIdentity(false);
@@ -286,7 +316,7 @@ export default function McpServerSettings() {
       await new Promise<void>((resolve, reject) => {
         const popup = window.open(authUrl, 'mcp-connect', 'width=600,height=720,menubar=no,toolbar=no');
         if (!popup) {
-          reject(new Error('Popup blocked — allow popups for this site and try again.'));
+          reject(new Error(t('mcpServer.errors.popupBlocked', { defaultValue: 'Popup blocked — allow popups for this site and try again.' })));
           return;
         }
         const onMessage = (event: MessageEvent) => {
@@ -299,7 +329,7 @@ export default function McpServerSettings() {
             applyConnected(d.data);
             resolve();
           } else {
-            reject(new Error(d.error || 'Connect failed.'));
+            reject(new Error(d.error || t('mcpServer.errors.connectFailed', { defaultValue: 'Connect failed.' })));
           }
         };
         const poll = setInterval(() => {
@@ -342,10 +372,18 @@ export default function McpServerSettings() {
 
   const setAgentActive = (a: Agent, active: boolean) =>
     run(async () => {
+      const previous = a.active;
       setAgents((list) => list.map((x) => (x.agent_id === a.agent_id ? { ...x, active } : x)));
       if (!demoMode) {
-        await api('/api/v1/mcp/agents', { method: 'PATCH', body: JSON.stringify({ agentId: a.agent_id, active }) });
+        try {
+          await api('/api/v1/mcp/agents', { method: 'PATCH', body: JSON.stringify({ agentId: a.agent_id, active }) });
+        } catch (e) {
+          // Server rejected the change: never leave the row showing the optimistic state.
+          setAgents((list) => list.map((x) => (x.agent_id === a.agent_id ? { ...x, active: previous } : x)));
+          throw e;
+        }
       }
+      setUsageRefreshKey((key) => key + 1);
     });
 
   const removeAgent = (a: Agent) =>
@@ -356,6 +394,7 @@ export default function McpServerSettings() {
         await api(`/api/v1/mcp/agents?agentId=${encodeURIComponent(a.agent_id)}`, { method: 'DELETE' });
         await reloadAgents();
       }
+      setUsageRefreshKey((key) => key + 1);
       if (auditAgent?.agent_id === a.agent_id) {
         setAudit([]);
         setAuditAgent(null);
@@ -448,11 +487,11 @@ export default function McpServerSettings() {
                 <DropdownMenuItem id={`mcp-deactivate-${a.agent_id}`} disabled={busy} onClick={() => setAgentActive(a, false)}>
                   {t('mcpServer.agents.actions.deactivate', { defaultValue: 'Deactivate' })}
                 </DropdownMenuItem>
-              ) : (
+              ) : hasProServicePrincipals ? (
                 <DropdownMenuItem id={`mcp-reactivate-${a.agent_id}`} disabled={busy} onClick={() => setAgentActive(a, true)}>
                   {t('mcpServer.agents.actions.reactivate', { defaultValue: 'Reactivate' })}
                 </DropdownMenuItem>
-              )}
+              ) : null}
               <DropdownMenuItem id={`mcp-remove-${a.agent_id}`} className="text-destructive focus:text-destructive" disabled={busy} onClick={() => setRemoveTarget(a)}>
                 {t('mcpServer.agents.actions.remove', { defaultValue: 'Remove…' })}
               </DropdownMenuItem>
@@ -516,7 +555,7 @@ export default function McpServerSettings() {
     <div id="mcp-server-settings" className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
-          {t('mcpServer.title', { defaultValue: 'MCP Server' })}
+          {t('mcpServer.title', { defaultValue: 'MCP server' })}
         </h2>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('mcpServer.description', {
@@ -635,7 +674,7 @@ export default function McpServerSettings() {
                 </button>
                 {showAdvanced && (
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div><Label htmlFor="idp-claim-ms">{t('mcpServer.providers.fields.subjectClaim', { defaultValue: 'Identify agents by' })}</Label><Input id="idp-claim-ms" value={idpForm.subjectClaim} onChange={(e) => setIdpForm({ ...idpForm, subjectClaim: e.target.value })} placeholder="azp (default)" /><p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('mcpServer.providers.fields.subjectClaimHelp', { defaultValue: 'Leave blank unless your provider tells you otherwise.' })}</p></div>
+                    <div><Label htmlFor="idp-claim-ms">{t('mcpServer.providers.fields.subjectClaim', { defaultValue: 'Identify agents by' })}</Label><Input id="idp-claim-ms" value={idpForm.subjectClaim} onChange={(e) => setIdpForm({ ...idpForm, subjectClaim: e.target.value })} placeholder={t('mcpServer.providers.fields.subjectClaimPlaceholder', { defaultValue: 'azp (default)' })} /><p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('mcpServer.providers.fields.subjectClaimHelp', { defaultValue: 'Leave blank unless your provider tells you otherwise.' })}</p></div>
                   </div>
                 )}
               </div>
@@ -691,14 +730,6 @@ export default function McpServerSettings() {
           })}
         />
         <CardContent className="space-y-4">
-          {!canAddAgents ? (
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('mcpServer.agents.needsProvider', {
-                defaultValue: 'Add a provider in step 1 first. Then add agents that sign in through it.',
-              })}
-            </p>
-          ) : (
-            <>
           {agents.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('mcpServer.agents.empty', { defaultValue: 'No agents yet.' })}
@@ -706,112 +737,122 @@ export default function McpServerSettings() {
           ) : (
             <DataTable data={agents} columns={agentColumns} pagination={false} />
           )}
-          <div className="md:w-1/2">
-            <Label htmlFor="agent-name">{t('mcpServer.agents.fields.name', { defaultValue: 'Name' })}</Label>
-            <Input
-              id="agent-name"
-              value={agentForm.name}
-              onChange={(e) => setAgentForm({ ...agentForm, name: e.target.value })}
-              placeholder={t('mcpServer.agents.fields.namePlaceholder', { defaultValue: 'Support triage bot' })}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t('mcpServer.agents.fields.identity', { defaultValue: 'Identity' })}</Label>
-            {connected ? (
-              <div id="mcp-connected-identity" className="flex items-center justify-between gap-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm">
-                <span className="text-[rgb(var(--color-text-700))]">
-                  {t('mcpServer.agents.connectedAs', { defaultValue: 'Connected as' })}{' '}
-                  <span className="font-medium text-[rgb(var(--color-text-900))]">{connected.label}</span>{' '}
-                  <span className="text-[rgb(var(--color-text-500))]">({PROVIDER_NAME[connected.provider]})</span>
-                </span>
-                <Button id="mcp-connect-reset" variant="ghost" size="sm" onClick={resetConnected}>
-                  {t('mcpServer.agents.actions.change', { defaultValue: 'Change' })}
-                </Button>
-              </div>
+          <McpAgentCreateGate refreshKey={usageRefreshKey}>
+            {({ disabled: createBlocked }) => !canAddAgents ? (
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('mcpServer.agents.needsProvider', {
+                  defaultValue: 'Add a provider in step 1 first. Then add agents that sign in through it.',
+                })}
+              </p>
             ) : (
               <>
-                {availablePlatform.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {availablePlatform.map((p) => (
-                      <Button key={p.provider} id={`mcp-connect-${p.provider}`} variant="outline" disabled={busy} onClick={() => connect(p.provider)}>
-                        {t('mcpServer.agents.actions.connectWith', { defaultValue: 'Connect with {{provider}}', provider: p.label })}
+                <div className="md:w-1/2">
+                  <Label htmlFor="agent-name">{t('mcpServer.agents.fields.name', { defaultValue: 'Name' })}</Label>
+                  <Input
+                    id="agent-name"
+                    value={agentForm.name}
+                    onChange={(e) => setAgentForm({ ...agentForm, name: e.target.value })}
+                    placeholder={t('mcpServer.agents.fields.namePlaceholder', { defaultValue: 'Support triage bot' })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('mcpServer.agents.fields.identity', { defaultValue: 'Identity' })}</Label>
+                  {connected ? (
+                    <div id="mcp-connected-identity" className="flex items-center justify-between gap-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm">
+                      <span className="text-[rgb(var(--color-text-700))]">
+                        {t('mcpServer.agents.connectedAs', { defaultValue: 'Connected as' })}{' '}
+                        <span className="font-medium text-[rgb(var(--color-text-900))]">{connected.label}</span>{' '}
+                        <span className="text-[rgb(var(--color-text-500))]">({PROVIDER_NAME[connected.provider]})</span>
+                      </span>
+                      <Button id="mcp-connect-reset" variant="ghost" size="sm" onClick={resetConnected}>
+                        {t('mcpServer.agents.actions.change', { defaultValue: 'Change' })}
                       </Button>
-                    ))}
-                    {idps.length > 0 && (
-                      <button
-                        type="button"
-                        id="mcp-manual-identity-toggle"
-                        onClick={() => setManualIdentity((v) => !v)}
-                        aria-expanded={manualIdentity}
-                        className="text-sm font-medium text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
-                      >
-                        {manualIdentity
-                          ? t('mcpServer.agents.manualEntry.hide', { defaultValue: 'Hide manual entry' })
-                          : t('mcpServer.agents.manualEntry.show', { defaultValue: 'Enter identity manually' })}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {showManualIdentity && (
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div>
-                      <Label htmlFor="agent-issuer">{t('mcpServer.agents.fields.provider', { defaultValue: 'Provider' })}</Label>
-                      <CustomSelect
-                        id="agent-issuer"
-                        className="w-full"
-                        value={agentForm.idpIssuer || null}
-                        onValueChange={(v) => setAgentForm({ ...agentForm, idpIssuer: v })}
-                        placeholder={t('mcpServer.agents.fields.providerPlaceholder', { defaultValue: 'Choose a provider' })}
-                        options={idps.map((p) => ({ value: p.issuer, label: `${providerLabel(p.kind)} · ${providerDirectory(p)}` }))}
+                    </div>
+                  ) : (
+                    <>
+                      {availablePlatform.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {availablePlatform.map((p) => (
+                            <Button key={p.provider} id={`mcp-connect-${p.provider}`} variant="outline" disabled={busy} onClick={() => connect(p.provider)}>
+                              {t('mcpServer.agents.actions.connectWith', { defaultValue: 'Connect with {{provider}}', provider: p.label })}
+                            </Button>
+                          ))}
+                          {idps.length > 0 && (
+                            <button
+                              type="button"
+                              id="mcp-manual-identity-toggle"
+                              onClick={() => setManualIdentity((v) => !v)}
+                              aria-expanded={manualIdentity}
+                              className="text-sm font-medium text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+                            >
+                              {manualIdentity
+                                ? t('mcpServer.agents.manualEntry.hide', { defaultValue: 'Hide manual entry' })
+                                : t('mcpServer.agents.manualEntry.show', { defaultValue: 'Enter identity manually' })}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {showManualIdentity && (
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          <div>
+                            <Label htmlFor="agent-issuer">{t('mcpServer.agents.fields.provider', { defaultValue: 'Provider' })}</Label>
+                            <CustomSelect
+                              id="agent-issuer"
+                              className="w-full"
+                              value={agentForm.idpIssuer || null}
+                              onValueChange={(v) => setAgentForm({ ...agentForm, idpIssuer: v })}
+                              placeholder={t('mcpServer.agents.fields.providerPlaceholder', { defaultValue: 'Choose a provider' })}
+                              options={idps.map((p) => ({ value: p.issuer, label: `${providerLabel(p.kind)} · ${providerDirectory(p)}` }))}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="agent-subject">{t('mcpServer.agents.fields.agentId', { defaultValue: 'Agent ID' })}</Label>
+                            <Input id="agent-subject" value={agentForm.idpSubject} onChange={(e) => setAgentForm({ ...agentForm, idpSubject: e.target.value })} placeholder={agentIdGuide.placeholder} />
+                            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{agentIdGuide.helper}</p>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+                <div>
+                  <Label>{t('mcpServer.agents.fields.roles', { defaultValue: 'Roles' })}</Label>
+                  <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+                    {roles.map((r) => (
+                      <Checkbox
+                        key={r.role_id}
+                        id={`agent-role-${r.role_id}`}
+                        label={r.role_name}
+                        checked={agentForm.roleIds.includes(r.role_id)}
+                        onChange={() => toggleRole(r.role_id)}
                       />
-                    </div>
-                    <div>
-                      <Label htmlFor="agent-subject">{t('mcpServer.agents.fields.agentId', { defaultValue: 'Agent ID' })}</Label>
-                      <Input id="agent-subject" value={agentForm.idpSubject} onChange={(e) => setAgentForm({ ...agentForm, idpSubject: e.target.value })} placeholder={agentIdGuide.placeholder} />
-                      <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{agentIdGuide.helper}</p>
-                    </div>
+                    ))}
                   </div>
-                )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <Button id="mcp-create-agent" onClick={createAgent} disabled={createBlocked || busy || !agentForm.name || !agentForm.idpIssuer || !agentForm.idpSubject}>
+                    {t('mcpServer.agents.actions.add', { defaultValue: 'Add agent' })}
+                  </Button>
+                  {!agentForm.name ? (
+                    <span className="text-xs text-[rgb(var(--color-text-500))]">
+                      {t('mcpServer.agents.hints.nameRequired', { defaultValue: 'Name the agent to continue.' })}
+                    </span>
+                  ) : !agentForm.idpIssuer || !agentForm.idpSubject ? (
+                    <span className="text-xs text-[rgb(var(--color-text-500))]">
+                      {availablePlatform.length > 0
+                        ? t('mcpServer.agents.hints.connectOrEnterIdentity', {
+                            defaultValue: 'Connect a provider — or enter an identity — to continue.',
+                          })
+                        : t('mcpServer.agents.hints.chooseProviderAndAgentId', {
+                            defaultValue: 'Choose a provider and Agent ID to continue.',
+                          })}
+                    </span>
+                  ) : null}
+                </div>
               </>
             )}
-          </div>
-          <div>
-            <Label>{t('mcpServer.agents.fields.roles', { defaultValue: 'Roles' })}</Label>
-            <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
-              {roles.map((r) => (
-                <Checkbox
-                  key={r.role_id}
-                  id={`agent-role-${r.role_id}`}
-                  label={r.role_name}
-                  checked={agentForm.roleIds.includes(r.role_id)}
-                  onChange={() => toggleRole(r.role_id)}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button id="mcp-create-agent" onClick={createAgent} disabled={busy || !agentForm.name || !agentForm.idpIssuer || !agentForm.idpSubject}>
-              {t('mcpServer.agents.actions.add', { defaultValue: 'Add agent' })}
-            </Button>
-            {!agentForm.name ? (
-              <span className="text-xs text-[rgb(var(--color-text-500))]">
-                {t('mcpServer.agents.hints.nameRequired', { defaultValue: 'Name the agent to continue.' })}
-              </span>
-            ) : !agentForm.idpIssuer || !agentForm.idpSubject ? (
-              <span className="text-xs text-[rgb(var(--color-text-500))]">
-                {availablePlatform.length > 0
-                  ? t('mcpServer.agents.hints.connectOrEnterIdentity', {
-                      defaultValue: 'Connect a provider — or enter an identity — to continue.',
-                    })
-                  : t('mcpServer.agents.hints.chooseProviderAndAgentId', {
-                      defaultValue: 'Choose a provider and Agent ID to continue.',
-                    })}
-              </span>
-            ) : null}
-          </div>
-            </>
-          )}
+          </McpAgentCreateGate>
         </CardContent>
       </Card>
 
@@ -846,7 +887,16 @@ export default function McpServerSettings() {
       )}
 
       {/* Connected MCP clients (interactive OAuth — Alga as Authorization Server) */}
-      <ConnectedClientsCard onEditionGate={setEditionGate} />
+      <ConnectedClientsCard
+        onEditionGate={setEditionGate}
+        subscriptionsVersion={subscriptionsVersion}
+        onSubscriptionsChanged={handleSubscriptionsChanged}
+      />
+      <McpEventsCard
+        onEditionGate={setEditionGate}
+        subscriptionsVersion={subscriptionsVersion}
+        onSubscriptionsChanged={handleSubscriptionsChanged}
+      />
       <AllowedDownloadHostsCard />
 
       <ConfirmationDialog

@@ -19,7 +19,6 @@
       "requestChanges": "Richiedi modifiche",
       "resend": "Invia nuovamente",
       "revise": "Rivedere",
-      "save": "Salva",
       "saveQuote": "Salva preventivo",
       "saveTemplate": "Salva modello",
       "send": "Inviare",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generazione...",
       "loading": "Caricamento...",
-      "saving": "Salvataggio...",
       "sending": "Invio..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Coda di approvazione",
       "closed": "Chiuso ({{count}})",
       "sent": "Inviato ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Attivo",
+      "sent": "Inviato",
+      "closed": "Chiuso"
     },
     "filters": {
       "allClients": "Tutti i clienti",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Converti in fattura",
       "createNewRevision": "Crea nuova revisione",
       "sendQuote": "Invia preventivo",
-      "saving": "Salvataggio…",
       "saveTemplate": "Salva modello",
       "saveQuote": "Salva preventivo",
       "requestApproval": "Richiedi approvazione",
@@ -156,8 +158,6 @@
       "moreActions": "Altre azioni",
       "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
-      "backToQuotes": "Torna ai preventivi",
-      "backToTemplates": "Torna ai modelli di preventivo",
       "convertToSalesOrder": "Converti in ordine di vendita",
       "convert": "Converti in…",
       "markAccepted": "Segna come accettato"
@@ -248,7 +248,8 @@
       "save": "Impossibile salvare il preventivo",
       "saveFailed": "Salvataggio del preventivo non riuscito",
       "workflowAction": "Impossibile {{action}}",
-      "removeItem": "Impossibile rimuovere la voce dal preventivo"
+      "removeItem": "Impossibile rimuovere la voce dal preventivo",
+      "loadSenders": "Impossibile caricare gli indirizzi mittente."
     },
     "loading": "Caricamento modulo preventivo...",
     "notices": {
@@ -262,12 +263,15 @@
       "resent": "Preventivo inviato di nuovo.",
       "sent": "Preventivo inviato al cliente.",
       "submittedForApproval": "Preventivo inviato per l'approvazione interna.",
-      "markedAccepted": "Preventivo segnato come accettato."
+      "markedAccepted": "Preventivo segnato come accettato.",
+      "imagesLeftOut": "Il preventivo è stato inviato senza immagine per: {{lines}}"
     },
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
-      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello"
+      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale.",
+      "unnamedItem": "questa voce"
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Totale preventivo"
     },
     "breadcrumb": {
-      "billing": "Fatturazione",
-      "quoteTemplates": "Modelli di preventivo",
-      "quotes": "Preventivi",
-      "newQuote": "Nuovo preventivo"
+      "newQuote": "Nuovo preventivo",
+      "newQuoteTemplate": "Nuovo modello di preventivo"
     },
     "subtitle": {
       "template": "Modello · {{description}}",
@@ -303,7 +305,7 @@
       "title": "Essenziali",
       "subtitle": "Mostrato al cliente nel documento del preventivo.",
       "titleField": "Titolo",
-      "descriptionField": "Descrizione / Ambito",
+      "descriptionField": "Descrizione / ambito",
       "descriptionHelp": "Un breve paragrafo che appare proprio sotto il titolo nel PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleziona cliente",
@@ -333,6 +335,16 @@
       "addLocation": "+ Aggiungi sede",
       "fromTemplate": "+ Da modello"
     },
+    "locations": {
+      "removeGroup": {
+        "title": "Rimuovere questa sede?",
+        "message": "Questa sede contiene ancora {{count}} voce/voci. Scegli cosa farne.",
+        "moveOption": "Sposta queste voci in {{location}}",
+        "ungroupOption": "Mantieni questi articoli e interrompi il raggruppamento per sede",
+        "deleteOption": "Elimina queste voci",
+        "confirm": "Rimuovi sede"
+      }
+    },
     "clientFacing": {
       "title": "Testo visibile al cliente",
       "subtitle": "Appare nel PDF, sotto i totali.",
@@ -352,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "saving": "Salvataggio…",
-      "unsaved": "Modifiche non salvate"
+      "unsaved": "Modifiche non salvate",
+      "justNow": "proprio ora",
+      "minutesAgo_one": "{{count}} min fa",
+      "minutesAgo_other": "{{count}} min fa",
+      "hoursAgo_one": "{{count}} h fa",
+      "hoursAgo_other": "{{count}} h fa"
     },
     "sidebar": {
       "quoteTotal": "Totale preventivo",
@@ -396,7 +412,6 @@
       "openConvertedInvoice": "Apri fattura convertita",
       "preview": "Anteprima",
       "saveAsTemplate": "Salva come modello",
-      "back": "Indietro",
       "openConvertedSalesOrder": "Convertito in {{number}}"
     },
     "sections": {
@@ -499,6 +514,44 @@
     },
     "availability": {
       "onHand": "Disponibili: {{count}}"
+    },
+    "activity": {
+      "viewedViaEmailLink": {
+        "description": "Preventivo visualizzato tramite link email",
+        "descriptionWithRecipient": "Preventivo visualizzato da {{email}} tramite link email",
+        "type": "Visualizzato tramite link email"
+      },
+      "types": {
+        "created": "Creato",
+        "updated": "Aggiornato",
+        "createdRevision": "Revisione creata",
+        "createdFromQuote": "Creato da un preventivo",
+        "duplicated": "Duplicato",
+        "statusChanged": "Stato modificato",
+        "superseded": "Sostituito",
+        "sent": "Inviato",
+        "resent": "Inviato di nuovo",
+        "reminderSent": "Promemoria inviato",
+        "approvalSubmitted": "Inviato per approvazione",
+        "approved": "Approvato",
+        "changesRequested": "Modifiche richieste",
+        "accepted": "Accettato",
+        "rejected": "Rifiutato",
+        "cancelled": "Annullato",
+        "expired": "Scaduto",
+        "converted": "Convertito",
+        "convertedToContract": "Convertito in contratto",
+        "convertedToInvoice": "Convertito in fattura",
+        "convertedToSalesOrder": "Convertito in ordine di vendita",
+        "convertedInvoiceDeleted": "Fattura convertita eliminata",
+        "addedAsMaterials": "Aggiunto come materiali",
+        "signerConfirmationClaimed": "Conferma al firmatario in corso",
+        "signerConfirmationSent": "Conferma inviata al firmatario",
+        "signerConfirmationFailed": "Conferma al firmatario non riuscita",
+        "imagesLeftOut": "Immagini omesse",
+        "viewed": "Visualizzato",
+        "contractDeleted": "Contratto convertito eliminato"
+      }
     }
   },
   "quoteLineItems": {
@@ -532,12 +585,15 @@
       "itemCountOther": "{{count}} elementi",
       "noPriceInCurrency": "Nessun prezzo in {{currencyCode}}",
       "optional": "Opzionale",
-      "phaseSection": "Fase/Sezione",
+      "phaseSection": "Fase/sezione",
       "preselected": "Preselezionato",
       "recurring": "Ricorrente",
       "service": "servizio",
       "setPrice": "Imposta il prezzo",
-      "ungroupedItems": "Elementi non raggruppati"
+      "taxable": "Imponibile",
+      "ungroupedItems": "Elementi non raggruppati",
+      "itemCount_one": "{{count}} articolo",
+      "itemCount_other": "{{count}} articoli"
     },
     "placeholders": {
       "phaseSection": "per esempio. Scoperta, implementazione, in corso",
@@ -580,11 +636,19 @@
       "groupHeading": "Sede {{index}}",
       "pickerPlaceholder": "Seleziona una sede",
       "unassigned": "Le voci senza sede vengono elencate qui finché non ne viene scelta una.",
+      "quoteWide": "Intero preventivo",
+      "quoteWideHint": "Gli sconti si applicano all’intero preventivo, quindi non sono legati a una sede.",
       "removeGroup": "Rimuovi sede",
       "subtotal": "Subtotale sede",
       "addLocationButton": "+ Aggiungi sede",
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
+      "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
+    },
+    "image": {
+      "afterSave": "L'immagine attuale del prodotto verrà usata dopo il salvataggio.",
+      "none": "Nessuna immagine",
+      "useProduct": "Usa l'immagine attuale del prodotto"
     }
   },
   "quoteRecipients": {
@@ -633,7 +697,7 @@
       "carriedDiscounts": "Sconti riportati sulle linee contrattuali",
       "contractItems": "Articoli contrattuali",
       "conversionMode": "Modalità di conversione",
-      "excludedFromConversion": "Escluso dalla Conversione",
+      "excludedFromConversion": "Escluso dalla conversione",
       "excludedItems": "Articoli esclusi",
       "invoiceItems": "Elementi della fattura",
       "itemMappingPreview": "Anteprima della mappatura degli articoli",
@@ -692,9 +756,6 @@
   "quoteApproval": {
     "title": "Approvazioni preventivi",
     "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
-    "actions": {
-      "backToQuotes": "Torna ai preventivi"
-    },
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -721,6 +782,12 @@
       "draftDescription": "Sei l'unico utente che può approvare i preventivi. Dopo aver inviato questo preventivo per l'approvazione, potrai approvarlo tu stesso e poi inviarlo.",
       "pendingDescription": "Sei l'unico utente che può approvare i preventivi, quindi puoi approvare questo preventivo tu stesso. Scegli Approva per renderlo pronto per l'invio.",
       "dialogNote": "Sei l'unico approvatore, quindi approvare il tuo preventivo è consentito. L'approvazione viene registrata come auto-approvazione."
+    },
+    "emailLinkReview": {
+      "label": "Consenti ai clienti di rivedere e approvare i preventivi dal link nell'e-mail senza accedere",
+      "lifetimeLabel": "Durata del link (ore)",
+      "lifetimePlaceholder": "Predefinito: fino alla scadenza del preventivo",
+      "lifetimeHelp": "Tra 24 e 2160 ore. Lascia vuoto per usare la data di scadenza del preventivo (30 giorni se assente)."
     }
   },
   "quoteTemplates": {
@@ -769,7 +836,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Torna ai layout",
       "rerun": "Rieseguire",
       "saveLayout": "Salva layout"
     },
@@ -778,8 +844,6 @@
       "copyOf": "Copia di {{name}}",
       "standardTemplate": "Modello standard"
     },
-    "title": "Editor del layout del preventivo",
-    "description": "Progetta il layout del preventivo utilizzando l'editor visivo, quindi visualizza l'anteprima con dati di esempio.",
     "errors": {
       "exportAst": "Impossibile esportare il modello AST dall'area di lavoro visiva: {{message}}",
       "load": "Impossibile caricare l'editor del modello di preventivo",
@@ -792,16 +856,13 @@
       "quoteDetailLoad": "Caricamento dei dettagli del preventivo non riuscito."
     },
     "fields": {
-      "layoutDetails": "Dettagli della disposizione",
+      "created": "Creato {{time}}",
+      "notSaved": "Non ancora salvato",
+      "savedAt": "Salvato {{time}}",
       "templateName": "Nome del modello",
       "version": "Versione"
     },
-    "footer": {
-      "created": "Creato:",
-      "lastUpdated": "Ultimo aggiornamento:"
-    },
     "headings": {
-      "editLayout": "Modifica layout preventivo",
       "newLayout": "Nuovo layout del preventivo"
     },
     "placeholders": {
@@ -823,14 +884,30 @@
       "noQuotesFound": "Nessun preventivo trovato.",
       "selectQuote": "Seleziona preventivo",
       "selectQuoteHint": "Seleziona un preventivo per l'anteprima con dati.",
-      "loadingQuoteDetails": "Caricamento dettagli preventivo…"
+      "loadingQuoteDetails": "Caricamento dettagli preventivo…",
+      "frameTitle": "Anteprima del preventivo",
+      "zoom": {
+        "fit": "Adatta",
+        "actual": "100 %",
+        "label": "Zoom dell’anteprima",
+        "fitWithScale": "Adatta ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Rendering",
       "shape": "Forma",
       "renderFailed": "Rendering non riuscito.",
       "shapeFailed": "Shaping non riuscito.",
-      "shapingFailed": "Shaping non riuscito."
+      "shapingFailed": "Shaping non riuscito.",
+      "severities": {
+        "error": "Errore"
+      },
+      "statuses": {
+        "idle": "In attesa",
+        "running": "In corso",
+        "success": "Riuscito",
+        "error": "Errore"
+      }
     },
     "tabs": {
       "code": "Codice",
@@ -838,6 +915,9 @@
       "preview": "Anteprima",
       "transforms": "Si trasforma",
       "visual": "Visivo"
+    },
+    "titles": {
+      "edit": "Modifica layout: {{name}}"
     }
   },
   "templatesPage": {
@@ -889,7 +969,29 @@
       "missingField": "Manca un campo obbligatorio del preventivo.",
       "missingFieldNamed": "Manca un campo obbligatorio del preventivo: {{field}}.",
       "templateCannotBeAccepted": "I modelli di preventivo non possono essere segnati come accettati",
-      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati"
+      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati",
+      "priceRequired": "Inserisci un prezzo esplicito per l’articolo nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
+    },
+    "emailLinkReview": {
+      "invalidLifetime": "La durata del link deve essere un numero intero di ore tra 24 e 2160"
     }
+  },
+  "quoteDecision": {
+    "accepted": {
+      "emailLink": "Accettato da {{signer}} tramite link e-mail, {{date}}",
+      "portal": "Accettato da {{signer}} tramite il portale clienti, {{date}}",
+      "mspMarked": "Contrassegnato come accettato dall'MSP per conto del cliente, {{date}}",
+      "external": "Ordinato da {{signer}} in uno strumento di preventivazione esterno, {{date}}"
+    },
+    "rejected": {
+      "emailLink": "Rifiutato da {{signer}} tramite link e-mail, {{date}}",
+      "portal": "Rifiutato da {{signer}} tramite il portale clienti, {{date}}"
+    },
+    "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Ordinato in {{source}}, n. {{number}}",
+    "ordered": "Ordinato in {{source}}",
+    "open": "Apri in {{source}}"
   }
 }

@@ -27,12 +27,12 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: (key: string, opts: any) => {
     if (key === 'activitiesListViewMode') {
-      return { value: 'flat', setValue: mocks.setListViewMode, hasLoadedInitial: true };
+      return { value: 'flat', setValue: mocks.setListViewMode, hasLoadedInitial: true, hasResolved: true };
     }
     if (key === 'activitiesTableFilters') {
-      return { value: opts.defaultValue, setValue: mocks.setSavedFilters, hasLoadedInitial: mocks.prefs.filtersLoaded };
+      return { value: opts.defaultValue, setValue: mocks.setSavedFilters, hasLoadedInitial: mocks.prefs.filtersLoaded, hasResolved: mocks.prefs.filtersLoaded };
     }
-    return { value: opts.defaultValue, setValue: vi.fn(), hasLoadedInitial: true };
+    return { value: opts.defaultValue, setValue: vi.fn(), hasLoadedInitial: true, hasResolved: true };
   },
 }));
 vi.mock('../actions/activityServerActions', () => ({ fetchActivities: mocks.getActivities }));
@@ -40,7 +40,6 @@ vi.mock('./MyActivityGroupsProvider', () => ({ useMyActivityGroups: () => mocks.
 // Stable ctx: the section's mount effects depend on it, so a fresh object per render would
 // loop once the provider re-renders the section.
 const stableCrossFeature = {
-  getAllClients: async () => [],
   getProjectsWithPhases: async () => [],
 };
 vi.mock('@alga-psa/ui/context', () => ({
@@ -102,6 +101,7 @@ import { ActivitiesDataTableSection } from './ActivitiesDataTableSection';
 import { ActivityDrawerProvider, useActivityDrawer } from './ActivityDrawerProvider';
 import { ActivitiesCacheProvider } from '../hooks/ActivitiesCacheProvider';
 import { useActivitiesCache } from '../hooks/useActivitiesCache';
+import { scheduleEntryToActivity } from '@alga-psa/types';
 
 const ticket = { type: 'ticket', id: 't1', title: 'T1', status: 'open', priority: 'low' } as any;
 
@@ -119,6 +119,38 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('drawer completion refreshes the activities list', () => {
+  it('preserves stored entry and occurrence identity from activity mapping into the drawer', () => {
+    const entryId = '1b1aa72b-c97a-5071-8a68-c0caf4e1f601';
+    const occurrenceStart = new Date('2026-12-11T15:00:00.000Z');
+    const occurrence = scheduleEntryToActivity({
+      entry_id: `${entryId}_${occurrenceStart.getTime()}`,
+      original_entry_id: entryId,
+      tenant: 'tenant-1',
+      work_item_id: null,
+      work_item_type: 'ad_hoc',
+      title: 'Daily service check',
+      status: 'scheduled',
+      scheduled_start: occurrenceStart,
+      scheduled_end: new Date('2026-12-11T15:30:00.000Z'),
+      assigned_user_ids: ['u1'],
+      created_at: new Date('2026-12-01T00:00:00.000Z'),
+      updated_at: new Date('2026-12-01T00:00:00.000Z'),
+      is_recurring: true,
+    } as any);
+
+    const { container } = render(
+      <ActivityDrawerProvider><Opener activity={occurrence} /></ActivityDrawerProvider>
+    );
+    act(() => { (container.querySelector('#open') as HTMLButtonElement).click(); });
+
+    const drawerElement = mocks.openDrawer.mock.calls[0][0] as React.ReactElement<any>;
+    expect(drawerElement.props).toMatchObject({
+      activityId: `${entryId}_${occurrenceStart.getTime()}`,
+      scheduleEntryId: entryId,
+      occurrenceStart: occurrenceStart.toISOString(),
+    });
+  });
+
   it('refetches (without remount) when the drawer reports completion, and still closes the drawer', async () => {
     const { container } = render(
       <ActivityDrawerProvider>

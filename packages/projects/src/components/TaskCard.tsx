@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useTaskSelection } from './TaskSelectionContext';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
 interface TaskCardProps {
   task: IProjectTask;
@@ -110,6 +111,10 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
   const taskTypeLabel = useTaskTypeLabel();
+  const projectSource = useProjectDataSource();
+  // A non-native source admits status changes only: no assignment, tags, move, duplicate or delete from the card.
+  const cardLocked = projectSource.kind !== 'native' || projectSource.screen.readOnly;
+  const cardDragHidden = projectSource.screen.hideKanbanDrag || projectSource.screen.readOnly;
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
   const { isSelected, toggleTask, selectedTaskIds } = useTaskSelection();
@@ -291,7 +296,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
   return (
     <div
-      draggable
+      draggable={!cardDragHidden}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragOver={(e) => e.preventDefault()} // Allow drop
@@ -346,26 +351,26 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
             <Button id={`task-actions-${task.task_id}`} variant="ghost" size="sm" className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}>
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
-              <span className="sr-only">{t('projectDetail.taskActions', 'Task Actions')}</span>
+              <span className="sr-only">{t('projectDetail.taskActions', 'Task actions')}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenuItem onSelect={handleMoveClick}>
+            {!cardLocked && <DropdownMenuItem onSelect={handleMoveClick}>
               <Move className="mr-2 h-4 w-4" />
-              <span>{t('projectDetail.moveTaskTitle', 'Move Task')}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={handleDuplicateClick}>
+              <span>{t('projectDetail.moveTaskTitle', 'Move task')}</span>
+            </DropdownMenuItem>}
+            {!cardLocked && <DropdownMenuItem onSelect={handleDuplicateClick}>
               <Copy className="mr-2 h-4 w-4" />
-              <span>{t('dialogs.duplicateTask.title', 'Duplicate Task')}</span>
-            </DropdownMenuItem>
+              <span>{t('dialogs.duplicateTask.title', 'Duplicate task')}</span>
+            </DropdownMenuItem>}
             <DropdownMenuItem onSelect={handleEditClick}>
               <Edit className="mr-2 h-4 w-4" />
-              <span>{t('taskForm.editTitle', 'Edit Task')}</span>
+              <span>{t('taskForm.editTitle', 'Edit task')}</span>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={handleDeleteClick} className="text-destructive focus:text-destructive focus:bg-destructive/10">
+            {!cardLocked && <DropdownMenuItem onSelect={handleDeleteClick} className="text-destructive focus:text-destructive focus:bg-destructive/10">
               <Trash2 className="mr-2 h-4 w-4" />
-              <span>{t('projectDetail.deleteTaskTitle', 'Delete Task')}</span>
-            </DropdownMenuItem>
+              <span>{t('projectDetail.deleteTaskTitle', 'Delete task')}</span>
+            </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -437,7 +442,18 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </div>
       )}
       <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-2'}`}>
-        <div onClick={(e) => e.stopPropagation()}>
+        {cardLocked ? (() => {
+          const assignee = task.assigned_to ? users.find(u => u.user_id === task.assigned_to) : null;
+          const assigneeName = assignee ? `${assignee.first_name} ${assignee.last_name}` : '';
+          return assignee ? (
+            <UserAvatar
+              userId={assignee.user_id}
+              userName={assigneeName}
+              avatarUrl={avatarUrls[assignee.user_id] ?? null}
+              size={zoomLevel <= 30 ? 'xs' : 'sm'}
+            />
+          ) : null;
+        })() : <div onClick={(e) => e.stopPropagation()}>
           <UserAndTeamPicker
             value={task.assigned_to || ''}
             onValueChange={(newAssigneeId: string) => onAssigneeChange(task.task_id, newAssigneeId)}
@@ -452,7 +468,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             initialUserAvatarUrls={avatarUrls}
             initialTeamAvatarUrls={teamAvatarUrls}
           />
-        </div>
+        </div>}
         {task.assigned_team_id && teamNames[task.assigned_team_id] && (
           <Tooltip content={teamNames[task.assigned_team_id]}>
             <span className="inline-flex items-center cursor-help">
@@ -469,7 +485,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <Tooltip
             content={
               <div className="text-xs space-y-1.5">
-                <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional Agents')}:</div>
+                <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                 {displayResources.map((resource, i) => {
                   const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                   const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
@@ -525,7 +541,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             <Tooltip
               content={
                 <div className="text-xs space-y-1 max-w-xs">
-                  <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist Items:')}</div>
+                  <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                   {checklistItems.map((item, i) => (
                     <div key={i} className="flex items-center gap-1.5">
                       <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -655,7 +671,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   >
                     {t('projectDetail.hideTags', 'Hide tags')}
                   </Button>
-                  {onTaskTagsChange && task.task_id ? (
+                  {onTaskTagsChange && !cardLocked && task.task_id ? (
                     <TagManager
                       id={`task-tags-${task.task_id}`}
                       entityId={task.task_id}
@@ -680,7 +696,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           )
         ) : (
           // Normal mode: always show TagManager or TagList
-          onTaskTagsChange && task.task_id ? (
+          onTaskTagsChange && !cardLocked && task.task_id ? (
             <TagManager
               id={`task-tags-${task.task_id}`}
               entityId={task.task_id}
@@ -707,7 +723,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       {/* Critical path indicator */}
       {hasCriticalPath && (
         <div className="absolute bottom-1 right-1">
-          <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-0.5 rounded">{t('projectDetail.criticalPath', 'Critical Path')}</span>
+          <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-0.5 rounded">{t('projectDetail.criticalPath', 'Critical path')}</span>
         </div>
       )}
     </div>

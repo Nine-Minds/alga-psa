@@ -1,7 +1,12 @@
-import crypto from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchMicrosoftGraphAppToken } from '../graphAuth';
+import { describeConditionalAccessBlock } from '../microsoftTokenErrors';
+import {
+  assertGraphClientStateFits,
+  fitsGraphClientState,
+  generateGraphClientStateSecret,
+} from '../graphClientState';
 import { isTeamsEmulatorModeEnabled } from '../teams/emulatorMode';
 import { getMicrosoftGraphBaseUrl } from '../teams/microsoftEndpoints';
 import { resolveTeamsMeetingGraphConfig } from '../meetings/meetingConfig';
@@ -50,8 +55,12 @@ interface GraphSubscriptionResponse {
 // clientState is Microsoft Graph's shared secret for webhooks: the tenant and
 // provider segments route the notification, the trailing secret proves it came
 // from a subscription we created.
-export function buildTelephonyClientState(tenantId: string, secret: string): string {
+function formatClientState(tenantId: string, secret: string): string {
   return `telephony-call-records:${tenantId}:${TEAMS_PHONE_PROVIDER}:${secret}`;
+}
+
+export function buildTelephonyClientState(tenantId: string, secret: string): string {
+  return assertGraphClientStateFits(formatClientState(tenantId, secret), 'Teams call-records subscription');
 }
 
 export function parseTelephonyClientState(
@@ -68,10 +77,6 @@ export function parseTelephonyClientState(
   }
 
   return { tenantId, provider, secret };
-}
-
-function generateWebhookSecret(): string {
-  return crypto.randomBytes(32).toString('hex');
 }
 
 function normalizeString(value: unknown): string {
@@ -217,9 +222,11 @@ export async function renewTelephonyCallSubscriptions(input: {
     return [];
   }
 
+  // Secrets stored by earlier releases were too long for Graph's clientState limit, so no
+  // subscription can be using them; replace them rather than failing every renewal.
   let clientStateSecret = normalizeString(row.webhook_secret);
-  if (!clientStateSecret) {
-    clientStateSecret = generateWebhookSecret();
+  if (!clientStateSecret || !fitsGraphClientState(formatClientState(tenantId, clientStateSecret))) {
+    clientStateSecret = generateGraphClientStateSecret();
     await db.table('telephony_providers')
       .where({ provider_id: row.provider_id })
       .update({ webhook_secret: clientStateSecret, updated_at: knex.fn.now() });
@@ -229,27 +236,30 @@ export async function renewTelephonyCallSubscriptions(input: {
     return [];
   }
 
-  const accessToken = await fetchMicrosoftGraphAppToken({
-    tenantAuthority: config.microsoftTenantId,
-    clientId: config.clientId,
-    clientSecret: config.clientSecret,
-  });
   const notificationUrl = input.notificationUrl ?? resolveTelephonyCallsWebhookUrl();
 
   let result: TelephonyCallSubscriptionResult;
   try {
-    result = row.subscription_id
-      ? await renewSubscription({ accessToken, subscriptionId: row.subscription_id })
-      : await createSubscription({ tenantId, accessToken, notificationUrl, clientStateSecret });
-  } catch (error: any) {
-    if (row.subscription_id && error?.status === 404) {
+    // Inside the try: a refused token is the failure an admin most needs to see,
+    // and outside it every later run threw without touching last_error.
+    const accessToken = await fetchMicrosoftGraphAppToken({
+      tenantAuthority: config.microsoftTenantId,
+      clientId: config.clientId,
+      clientSecret: config.clientSecret,
+    });
+    try {
+      result = row.subscription_id
+        ? await renewSubscription({ accessToken, subscriptionId: row.subscription_id })
+        : await createSubscription({ tenantId, accessToken, notificationUrl, clientStateSecret });
+    } catch (error: any) {
+      if (!(row.subscription_id && error?.status === 404)) throw error;
       result = await createSubscription({ tenantId, accessToken, notificationUrl, clientStateSecret });
-    } else {
-      await db.table('telephony_providers')
-        .where({ provider_id: row.provider_id })
-        .update({ last_error: String(error?.message ?? error), updated_at: knex.fn.now() });
-      throw error;
     }
+  } catch (error: any) {
+    await db.table('telephony_providers')
+      .where({ provider_id: row.provider_id })
+      .update({ last_error: describeTelephonySubscriptionError(error), updated_at: knex.fn.now() });
+    throw error;
   }
 
   await db.table('telephony_providers')
@@ -262,6 +272,12 @@ export async function renewTelephonyCallSubscriptions(input: {
     });
 
   return [result];
+}
+
+/** What an admin reads on the Teams Phone card: the fix when we know it, else Microsoft's words. */
+export function describeTelephonySubscriptionError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return describeConditionalAccessBlock(raw) ?? raw;
 }
 
 /** `communications/callRecords('{id}')` → the CDR id the adapter fetches. */

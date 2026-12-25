@@ -5,9 +5,11 @@ import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertCircle, CalendarClock, FileText, Layers3, Package, Users, Save, Pencil, X, Check, ArrowLeft, File, Upload, Trash2, Eye } from 'lucide-react';
+import { AlertCircle, CalendarClock, FileText, Layers3, Package, Users, Save, Pencil, X, Check, File, Upload, Trash2, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -17,6 +19,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useDrawer } from '@alga-psa/ui';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type {
@@ -51,6 +54,13 @@ import { fetchInvoicesByContract } from '@alga-psa/billing/actions/invoiceQuerie
 import { getInvoiceTemplates } from '@alga-psa/billing/actions/invoiceTemplates';
 
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
+import {
+  ClientCadenceFrequencyNotice,
+  ClientCadenceCycleUnavailableNotice,
+  ContractCadenceFrequencyNotice,
+} from './ClientCadenceFrequencyNotice';
 import { AssignmentBillingProfileField } from './AssignmentBillingProfileField';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import ContractHeader from './ContractHeader';
@@ -61,6 +71,7 @@ import ContractDiscounts from './ContractDiscounts';
 import InvoicePreviewPanel from '../invoicing/InvoicePreviewPanel';
 import { Temporal } from '@js-temporal/polyfill';
 import { toPlainDate, toISODate, toCalendarDisplayDate } from '@alga-psa/core';
+import { currencyFractionDigits, displayCurrencySymbol } from '@alga-psa/core/formatters';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -81,6 +92,23 @@ interface ContractSimulatorProps {
 
 // Dynamic import for the contract simulator (EE/OSS modular pattern)
 // Uses dynamic import with type assertion due to TypeScript bundler mode resolution issues
+// A component, not inline JSX, so the dynamic() loading copy can reach
+// useTranslation from module scope.
+function ContractSimulatorSkeleton() {
+  const { t } = useTranslation('msp/contracts');
+  return (
+    <Card>
+      <CardContent className="py-8">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('contractDetail.simulatorLoading', { defaultValue: 'Loading simulator...' })}
+          spinnerProps={{ size: 'sm' }}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 const ContractSimulator = dynamic(
   () =>
     import('@product/billing/entry').then(
@@ -89,17 +117,7 @@ const ContractSimulator = dynamic(
           .ContractSimulator
     ),
   {
-    loading: () => (
-      <Card>
-        <CardContent className="py-8">
-          <LoadingIndicator
-            layout="stacked"
-            text="Loading simulator..."
-            spinnerProps={{ size: 'sm' }}
-          />
-        </CardContent>
-      </Card>
-    ),
+    loading: () => <ContractSimulatorSkeleton />,
     ssr: false,
   }
 );
@@ -150,10 +168,11 @@ const assignmentsDiffer = (
 };
 
 function getCurrencyMeta(currencyCode: string): { fractionDigits: number; symbol: string } {
-  const formatter = new Intl.NumberFormat(undefined, { style: 'currency', currency: currencyCode });
-  const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-  const symbol = formatter.formatToParts(0).find((part) => part.type === 'currency')?.value ?? currencyCode;
-  return { fractionDigits, symbol };
+  // The product's own glyph, so a ZAR contract shows "R" and not Intl's "ZAR".
+  return {
+    fractionDigits: currencyFractionDigits(currencyCode),
+    symbol: displayCurrencySymbol(currencyCode),
+  };
 }
 
 interface ContractDetailProps {
@@ -220,6 +239,15 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   } = useFeatureFlag('contract-simulator', {
     defaultValue: false,
   });
+  const marketplaceSubscriptionsFlag = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, {
+    defaultValue: false,
+  });
+  const marketplaceSubscriptionsEnabled =
+    typeof marketplaceSubscriptionsFlag === 'boolean'
+      ? marketplaceSubscriptionsFlag
+      : !marketplaceSubscriptionsFlag?.loading &&
+        !marketplaceSubscriptionsFlag?.error &&
+        Boolean(marketplaceSubscriptionsFlag?.enabled);
   const contractId = (searchParams?.get('contractId') ?? resolvedContractId ?? null) as string | null;
   const clientContractId = searchParams?.get('clientContractId') ?? resolvedClientContractId ?? null;
   const urlFocusedContractLineId = searchParams?.get('contractLineId') ?? null;
@@ -231,6 +259,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   const { getDocumentsByContractId, renderDocuments } = useDocumentsCrossFeature();
 
   const [contract, setContract] = useState<IContract | null>(null);
+  useRecordCrumb(contract?.contract_name);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const validTabs = useMemo(() => new Set(['edit', 'lines', 'pricing', 'discounts', 'documents', 'invoices', 'simulator']), []);
@@ -302,10 +331,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   const currencyMeta = useMemo(() => {
     const currencyCode = contract?.currency_code ?? 'USD';
-    const formatter = new Intl.NumberFormat(undefined, { style: 'currency', currency: currencyCode });
-    const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-    const symbol =
-      formatter.formatToParts(0).find((part) => part.type === 'currency')?.value ?? currencyCode;
+    const { fractionDigits, symbol } = getCurrencyMeta(currencyCode);
 
     return {
       currencyCode,
@@ -335,6 +361,45 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   const primaryAssignmentStatus = primaryAssignment?.assignment_status ?? 'draft';
   const isLiveClientContract =
     contract?.is_template === false && primaryAssignment !== null;
+  const contractClientId = primaryAssignment?.client_id ?? contract?.owner_client_id ?? null;
+  // The Contract Lines tab loads this too; the header needs it to name the cycle
+  // its client-cadence lines actually bill on.
+  const { schedule: contractClientSchedule } = useClientBillingSchedule(contractClientId);
+  const contractClientBillingCycle = contractClientSchedule?.billingCycle ?? null;
+  // With no billing line on the contract's own schedule, the engine derives
+  // every line's service periods from the client's billing cycle and never reads
+  // this frequency — so the header states the cycle instead of offering a
+  // choice. Only once the summary has loaded: an unresolved summary is not "no
+  // lines on the contract's own schedule", and saving the card on that
+  // assumption would rewrite the stored frequency of a contract that has them.
+  const headerFrequencyFollowsClient =
+    summary !== null && summary.billedClientCadenceLineCount > 0 && summary.billedContractCadenceLineCount === 0;
+  // What the contract actually bills on, derived from the lines' effective
+  // schedules rather than the stored header value: a contract whose only line
+  // is a quarterly contract-cadence line bills quarterly even though quick add
+  // recorded the client's monthly cycle on the header. Mixed schedules say so
+  // instead of naming one of them. Inactive lines bill nothing, so the summary
+  // leaves them out of both counts.
+  const headerBilledCadence = useMemo(
+    () =>
+      summary === null
+        ? ({ status: 'unknown' } as const)
+        : resolveEffectiveContractCadence({
+            contractCadenceFrequencies: summary.billedContractCadenceFrequencies ?? [],
+            hasClientCadenceLines: summary.billedClientCadenceLineCount > 0,
+            clientBillingCycle: contractClientBillingCycle,
+          }),
+    [summary, contractClientBillingCycle],
+  );
+  // Lines on the contract's own schedule carry their own frequency, which is
+  // the one the engine bills; this header column is never read for them. So the
+  // select is replaced by what those lines bill rather than offering an edit
+  // that saves a value nothing acts on (and that the derived stat ignores).
+  const headerFrequencyFollowsLines = summary !== null && summary.billedContractCadenceLineCount > 0;
+  // The select is offered only while neither the client's schedule nor a line's
+  // own schedule decides the frequency — an empty contract, where the stored
+  // value is still the default a first line is authored from.
+  const headerFrequencyEditable = !headerFrequencyFollowsClient && !headerFrequencyFollowsLines;
   const isSystemManagedDefault = contract?.is_system_managed_default === true;
   const primaryAssignmentUsesTenantRenewalDefaults =
     primaryAssignment?.use_tenant_renewal_defaults !== false;
@@ -466,7 +531,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         setRenewalTicketBoards(
           boards.map((board) => ({
             value: board.board_id ?? '',
-            label: board.board_name ?? 'Unnamed board',
+            label: board.board_name ?? t('contractDetail.unnamedBoard', { defaultValue: 'Unnamed board' }),
           }))
         );
       } catch (loadError) {
@@ -673,7 +738,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       const detailContractId = selectedClientContract?.contract_id ?? contractId;
 
       if (!detailContractId) {
-        setError('Contract not found');
+        setError(t('contractDetail.notFound', { defaultValue: 'Contract not found' }));
         setContract(null);
         setSummary(null);
         setAssignments([]);
@@ -708,7 +773,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       }
 
       if (!contractData) {
-        setError('Contract not found');
+        setError(t('contractDetail.notFound', { defaultValue: 'Contract not found' }));
         setContract(null);
         setSummary(null);
         setAssignments([]);
@@ -722,7 +787,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       setDocuments(documentsData);
     } catch (err) {
       console.error('Error loading contract details:', err);
-      setError('Failed to load contract');
+      setError(t('contractDetail.loadFailed', { defaultValue: 'Failed to load contract' }));
     } finally {
       setIsLoading(false);
     }
@@ -761,7 +826,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       setInvoiceTemplates(templates);
     } catch (err) {
       console.error('Error loading contract invoices:', err);
-      setInvoiceError('Failed to load invoices for this contract assignment.');
+      setInvoiceError(t('contractDetail.invoicesLoadFailed', { defaultValue: 'Failed to load invoices for this contract assignment.' }));
     } finally {
       setIsLoadingInvoices(false);
     }
@@ -786,7 +851,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       router.push('/msp/billing?tab=client-contracts');
     } catch (err) {
       console.error('Error deleting contract:', err);
-      setError('Failed to delete contract');
+      setError(t('contractDetail.deleteFailed', { defaultValue: 'Failed to delete contract' }));
     } finally {
       setIsDeleting(false);
       setShowDeleteConfirm(false);
@@ -828,7 +893,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   const handleOpenClientDrawer = async (clientId: string) => {
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">Loading…</div>,
+      <div className="p-4 text-sm text-gray-600">{t('contractDetail.clientDrawer.loading', { defaultValue: 'Loading…' })}</div>,
       undefined,
       undefined,
       '900px'
@@ -840,7 +905,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         return;
       }
       if (!clientData) {
-        replaceDrawer(<div className="p-4 text-sm text-gray-600">Client not found.</div>);
+        replaceDrawer(<div className="p-4 text-sm text-gray-600">{t('contractDetail.clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>);
         return;
       }
       replaceDrawer(
@@ -855,7 +920,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   variant="outline"
                   onClick={() => window.open(`/msp/clients/${clientData.client_id}`, '_blank', 'noopener,noreferrer')}
                 >
-                  Open Client
+                  {t('contractDetail.clientDrawer.openClient', { defaultValue: 'Open client' })}
                 </Button>
               </div>
             ),
@@ -864,7 +929,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       );
     } catch (error) {
       console.error('Error fetching client details:', error);
-      replaceDrawer(<div className="p-4 text-sm text-red-600">Failed to load client details.</div>);
+      replaceDrawer(<div className="p-4 text-sm text-red-600">{t('contractDetail.clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>);
     }
   };
 
@@ -923,7 +988,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         })
       );
     }
-    if (!editBillingFrequency) {
+    // Required only while the select is offered: with the lines deciding the
+    // frequency there is no field to fill, and a contract stored without one
+    // must not be unsavable because of a value this card no longer edits.
+    if (headerFrequencyEditable && !editBillingFrequency) {
       errors.push(
         t('contractDetail.validation.billingFrequency', {
           defaultValue: 'Billing frequency',
@@ -944,13 +1012,19 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         setIsSaving(false);
         return;
       }
-      // Build contract update payload
+      // Build contract update payload. The header frequency is sent only when
+      // the user edited it: with the lines deciding what is billed — the
+      // client's schedule, or each line's own frequency — the select is hidden
+      // (the card above states what they bill instead), so saving a name or a
+      // description must not quietly rewrite a stored frequency nobody touched.
       const contractUpdatePayload: any = {
         contract_name: editContractName,
         contract_description: editDescription || undefined,
-        billing_frequency: editBillingFrequency,
         tenant
       };
+      if (headerFrequencyEditable && editBillingFrequency !== formBaseline?.billingFrequency) {
+        contractUpdatePayload.billing_frequency = editBillingFrequency;
+      }
 
       // Only include status if the contract is not expired
       // Expired contracts cannot have their status changed manually
@@ -1196,10 +1270,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   };
 
   const formatInvoiceStatus = useCallback((status: BillingInvoiceViewModel['status']) => {
-    return status
-      .split('_')
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ');
+    return status.replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
   }, []);
 
   const renderInvoiceStatusBadge = useCallback((status: BillingInvoiceViewModel['status']) => {
@@ -1263,12 +1334,12 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       render: (value) => renderInvoiceStatusBadge(value),
     },
     {
-      title: t('contractDetail.invoices.columns.invoiceDate', { defaultValue: 'Invoice Date' }),
+      title: t('contractDetail.invoices.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
       render: (value) => formatDate(value),
     },
     {
-      title: t('contractDetail.invoices.columns.dueDate', { defaultValue: 'Due Date' }),
+      title: t('contractDetail.invoices.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
       render: (value) => formatDate(value),
     },
@@ -1385,21 +1456,12 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   if (error || !contract) {
     return (
-      <div className="p-4 space-y-4">
-        <Button
-          id="back-to-contracts-error"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push(contractsListUrl)}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          ← Back to Contracts
-        </Button>
-        <Alert variant="destructive">
+      <div className="flex items-start gap-3 p-4">
+        <BackNav id="back-to-contracts-error" href={contractsListUrl} backTo="contracts" />
+        <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {error || 'Contract not found'}
+            {error || t('contractDetail.notFound', { defaultValue: 'Contract not found' })}
           </AlertDescription>
         </Alert>
       </div>
@@ -1409,17 +1471,33 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
-        <Button
-          id="back-to-contracts"
-          variant="soft"
-          size="sm"
-          onClick={() => router.push(contractsListUrl)}
-          className="gap-2 self-start"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Contracts
-        </Button>
-        <ContractHeader contract={contract} summary={summary} liveStatus={primaryAssignmentStatus} />
+        <ContractHeader
+          back={
+            <BackNav
+              id="back-to-contracts"
+              href={contractsListUrl}
+              backTo={contract.is_template ? 'contractTemplates' : 'contracts'}
+            />
+          }
+          contract={contract}
+          summary={summary}
+          liveStatus={primaryAssignmentStatus}
+          billedClientBillingCycle={
+            headerBilledCadence.status === 'single' && headerBilledCadence.fromClientCycle
+              ? headerBilledCadence.cadence
+              // No lines yet: whatever is added follows the client's schedule by
+              // default, so the stat keeps naming that cycle.
+              : headerBilledCadence.status === 'unknown' && headerFrequencyFollowsClient
+                ? contractClientBillingCycle
+                : null
+          }
+          billedLineFrequency={
+            headerBilledCadence.status === 'single' && !headerBilledCadence.fromClientCycle
+              ? headerBilledCadence.cadence
+              : null
+          }
+          billedCadenceMixed={headerBilledCadence.status === 'mixed'}
+        />
         {sourceQuote ? (
           <div>
             <Button
@@ -1428,7 +1506,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               size="sm"
               onClick={() => router.push(`/msp/billing?tab=quotes&quoteId=${sourceQuote.quote_id}`)}
             >
-              View Source Quote {sourceQuote.quote_number ? `(${sourceQuote.quote_number})` : ''}
+              {t('contractDetail.viewSourceQuote', { defaultValue: 'View source quote' })} {sourceQuote.quote_number ? `(${sourceQuote.quote_number})` : ''}
             </Button>
           </div>
         ) : null}
@@ -1440,10 +1518,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
             {t('contractDetail.tabs.overview', { defaultValue: 'Overview' })}
           </TabsTrigger>
           <TabsTrigger value="lines" disabled={isSystemManagedDefault}>
-            {t('contractDetail.tabs.lines', { defaultValue: 'Contract Lines' })}
+            {t('contractDetail.tabs.lines', { defaultValue: 'Contract lines' })}
           </TabsTrigger>
           <TabsTrigger value="pricing" disabled={isSystemManagedDefault}>
-            {t('contractDetail.tabs.pricing', { defaultValue: 'Pricing Schedules' })}
+            {t('contractDetail.tabs.pricing', { defaultValue: 'Pricing schedules' })}
           </TabsTrigger>
           <TabsTrigger value="discounts" disabled={isSystemManagedDefault}>
             {t('contractDetail.tabs.discounts', { defaultValue: 'Discounts' })}
@@ -1467,7 +1545,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               <Alert variant="warning">
                 <AlertDescription>
                   {t('contractDetail.alerts.unsavedChanges', {
-                    defaultValue: 'You have unsaved changes. Click "Save Changes" to apply them.',
+                    defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
                   })}
                 </AlertDescription>
               </Alert>
@@ -1543,7 +1621,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Pencil className="h-4 w-4 text-blue-600" />
-                      {t('contractDetail.detailsCard.title', { defaultValue: 'Contract Details' })}
+                      {t('contractDetail.detailsCard.title', { defaultValue: 'Contract details' })}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -1551,7 +1629,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       <div className="flex items-center gap-2">
                         <Label htmlFor="edit-contract-name">
                           {t('contractDetail.detailsCard.contractNameLabel', {
-                            defaultValue: 'Contract Name *',
+                            defaultValue: 'Contract name *',
                           })}
                         </Label>
                         {isSystemManagedDefault ? (
@@ -1726,7 +1804,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <FileText className="h-4 w-4 text-purple-600" />
-                      {t('contractDetail.headerCard.title', { defaultValue: 'Contract Header' })}
+                      {t('contractDetail.headerCard.title', { defaultValue: 'Contract header' })}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
@@ -1734,7 +1812,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       <div className="space-y-1">
                         <span className="text-xs text-muted-foreground">
                           {isLiveClientContract
-                            ? t('contractDetail.headerCard.assignmentStatus', { defaultValue: 'Assignment Status' })
+                            ? t('contractDetail.headerCard.assignmentStatus', { defaultValue: 'Assignment status' })
                             : t('common.labels.status', { defaultValue: 'Status' })}
                         </span>
                         {isLiveClientContract ? (
@@ -1796,25 +1874,51 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         )}
                       </div>
                       <div className="space-y-1">
-                        <span className="text-xs text-muted-foreground">
-                          {t('contractDetail.headerCard.billingFrequencyLabel', {
-                            defaultValue: 'Billing Frequency *',
-                          })}
-                        </span>
-                        <CustomSelect
-                          id="edit-billing-frequency"
-                          value={editBillingFrequency}
-                          onValueChange={(value) => {
-                            setEditBillingFrequency(value);
-                            clearErrorIfSubmitted();
-                          }}
-                          options={billingFrequencyOptions}
-                          placeholder={t('contractDetail.headerCard.billingFrequencyPlaceholder', {
-                            defaultValue: 'Select billing frequency',
-                          })}
-                          className={hasAttemptedSubmit && !editBillingFrequency ? 'ring-1 ring-red-500' : ''}
-                          disabled={isSystemManagedDefault}
-                        />
+                        {headerFrequencyFollowsClient ? (
+                          <>
+                          {/* A contract with no client assigned has no schedule
+                              to read, so the read-access sentence would name a
+                              fix no administrator can perform. The notice below
+                              still says what the lines follow and where their
+                              frequency is set. */}
+                          {contractClientId && !contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice />}
+                          <ClientCadenceFrequencyNotice
+                            clientBillingCycle={contractClientBillingCycle}
+                            pointerTarget="contract-lines-tab"
+                            automationId="contract-detail-client-cadence-frequency"
+                          />
+                          </>
+                        ) : headerFrequencyFollowsLines ? (
+                          <ContractCadenceFrequencyNotice
+                            billedFrequency={
+                              headerBilledCadence.status === 'single' ? headerBilledCadence.cadence : null
+                            }
+                            mixed={headerBilledCadence.status === 'mixed'}
+                            automationId="contract-detail-contract-cadence-frequency"
+                          />
+                        ) : (
+                          <>
+                            <span className="text-xs text-muted-foreground">
+                              {t('contractDetail.headerCard.billingFrequencyLabel', {
+                                defaultValue: 'Billing frequency *',
+                              })}
+                            </span>
+                            <CustomSelect
+                              id="edit-billing-frequency"
+                              value={editBillingFrequency}
+                              onValueChange={(value) => {
+                                setEditBillingFrequency(value);
+                                clearErrorIfSubmitted();
+                              }}
+                              options={billingFrequencyOptions}
+                              placeholder={t('contractDetail.headerCard.billingFrequencyPlaceholder', {
+                                defaultValue: 'Select billing frequency',
+                              })}
+                              className={hasAttemptedSubmit && !editBillingFrequency ? 'ring-1 ring-red-500' : ''}
+                              disabled={isSystemManagedDefault}
+                            />
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
@@ -1826,7 +1930,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       <span className="font-medium">{formatTimestamp(contract.created_at)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span>{t('common.labels.lastUpdated', { defaultValue: 'Last Updated' })}</span>
+                      <span>{t('common.labels.lastUpdated', { defaultValue: 'Last updated' })}</span>
                       <span className="font-medium">{formatTimestamp(contract.updated_at)}</span>
                     </div>
                     {primaryAssignment && (
@@ -1835,7 +1939,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           {t('contractDetail.headerCard.renewalHeading', { defaultValue: 'Renewal' })}
                         </p>
                         <div className="flex items-center justify-between">
-                          <span>{t('renewal.labels.mode', { defaultValue: 'Renewal Mode' })}</span>
+                          <span>{t('renewal.labels.mode', { defaultValue: 'Renewal mode' })}</span>
                           <span className="font-medium">
                             {primaryAssignment.end_date
                               ? formatRenewalModeLabelInHeader(primaryAssignmentRenewalMode)
@@ -1846,7 +1950,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         </div>
                         {primaryAssignment.end_date && (
                           <div className="flex items-center justify-between">
-                            <span>{t('renewal.labels.source', { defaultValue: 'Renewal Source' })}</span>
+                            <span>{t('renewal.labels.source', { defaultValue: 'Renewal source' })}</span>
                             <span className="font-medium">
                               {primaryAssignmentUsesTenantRenewalDefaults
                                 ? t('contractDetail.headerCard.tenantDefaults', { defaultValue: 'Tenant defaults' })
@@ -1874,7 +1978,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           )}
                         {primaryAssignment.end_date && primaryAssignment.decision_due_date && (
                           <div className="flex items-center justify-between">
-                            <span>{t('renewal.labels.decisionDue', { defaultValue: 'Decision Due' })}</span>
+                            <span>{t('renewal.labels.decisionDue', { defaultValue: 'Decision due' })}</span>
                             <span className="font-medium">{formatDate(primaryAssignment.decision_due_date)}</span>
                           </div>
                         )}
@@ -1896,7 +2000,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Users className="h-4 w-4 text-emerald-600" />
                       {t('contractDetail.clientOwnership.title', {
-                        defaultValue: 'Client Ownership',
+                        defaultValue: 'Client ownership',
                       })}
                     </CardTitle>
                   </CardHeader>
@@ -1919,7 +2023,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         <div className="flex items-center justify-between">
                           <span>
                             {t('contractDetail.clientOwnership.ownerClient', {
-                              defaultValue: 'Owner Client',
+                              defaultValue: 'Owner client',
                             })}
                           </span>
                           <span className="font-medium">
@@ -1929,7 +2033,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         <div className="flex items-center justify-between">
                           <span>
                             {t('contractDetail.clientOwnership.clientName', {
-                              defaultValue: 'Client Name',
+                              defaultValue: 'Client name',
                             })}
                           </span>
                           <button
@@ -1943,7 +2047,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         <div className="flex items-center justify-between">
                           <span>
                             {t('contractDetail.clientOwnership.assignmentStatus', {
-                              defaultValue: 'Assignment Status',
+                              defaultValue: 'Assignment status',
                             })}
                           </span>
                           <Badge variant={
@@ -1959,7 +2063,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         <div className="flex items-center justify-between">
                           <span>
                             {t('contractDetail.clientOwnership.startDate', {
-                              defaultValue: 'Start Date',
+                              defaultValue: 'Start date',
                             })}
                           </span>
                           <span className="font-medium">{formatDate(assignments[0].start_date)}</span>
@@ -1967,7 +2071,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         <div className="flex items-center justify-between">
                           <span>
                             {t('contractDetail.clientOwnership.endDate', {
-                              defaultValue: 'End Date',
+                              defaultValue: 'End date',
                             })}
                           </span>
                           <span className="font-medium">
@@ -1979,7 +2083,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     {assignments[0].po_required && (
                       <>
                             <div className="flex items-center justify-between">
-                              <span>{t('po.labels.number', { defaultValue: 'PO Number' })}</span>
+                              <span>{t('po.labels.number', { defaultValue: 'PO number' })}</span>
                               <span className="font-medium">
                                 {assignments[0].po_number || (
                                   <span className="text-orange-600">
@@ -1990,7 +2094,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             </div>
                             {assignments[0].po_amount != null && (
                               <div className="flex items-center justify-between">
-                                <span>{t('po.labels.amount', { defaultValue: 'PO Amount' })}</span>
+                                <span>{t('po.labels.amount', { defaultValue: 'PO amount' })}</span>
                                 <span className="font-medium">
                                   {formatMinorCurrency(Number(assignments[0].po_amount), currencyMeta.currencyCode)}
                                 </span>
@@ -2022,7 +2126,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   <CardTitle className="text-base font-semibold flex items-center gap-2">
                     <Users className="h-4 w-4 text-sky-600" />
                     {t('contractDetail.clientAssignment.title', {
-                      defaultValue: 'Client Assignment',
+                      defaultValue: 'Client assignment',
                     })}
                   </CardTitle>
                 </CardHeader>
@@ -2051,23 +2155,13 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 {t('contractDetail.clientAssignment.clientContractId', {
-                                  defaultValue: 'Client Contract ID: {{id}}',
+                                  defaultValue: 'Client contract ID: {{id}}',
                                   id: assignment.client_contract_id,
                                 })}
                               </p>
                             </div>
                             {isEditing ? (
                               <div className="flex gap-2">
-                                <Button
-                                  id={`confirm-assignment-${assignment.client_contract_id}`}
-                                  type="button"
-                                  size="sm"
-                                  onClick={handleConfirmEditAssignment}
-                                  className="gap-2"
-                                >
-                                  <Check className="h-4 w-4" />
-                                  {t('common.actions.save', { defaultValue: 'Save' })}
-                                </Button>
                                 <Button
                                   id={`cancel-assignment-${assignment.client_contract_id}`}
                                   type="button"
@@ -2078,6 +2172,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                 >
                                   <X className="h-4 w-4" />
                                   {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                                </Button>
+                                <Button
+                                  id={`confirm-assignment-${assignment.client_contract_id}`}
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleConfirmEditAssignment}
+                                  className="gap-2"
+                                >
+                                  <Check className="h-4 w-4" />
+                                  {t('common:actions.save')}
                                 </Button>
                               </div>
                             ) : (
@@ -2100,7 +2204,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <div>
                               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                 {t('contractDetail.clientAssignment.startDate', {
-                                  defaultValue: 'Start Date',
+                                  defaultValue: 'Start date',
                                 })}
                               </Label>
                               {isEditing ? (
@@ -2143,7 +2247,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <div>
                               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                 {t('contractDetail.clientAssignment.endDate', {
-                                  defaultValue: 'End Date',
+                                  defaultValue: 'End date',
                                 })}
                               </Label>
                               {isEditing ? (
@@ -2198,7 +2302,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <div className="space-y-2">
                               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
                                 {t('contractDetail.clientAssignment.renewalHandling', {
-                                  defaultValue: 'Renewal Handling',
+                                  defaultValue: 'Renewal handling',
                                 })}
                               </Label>
                               {isEditing ? (
@@ -2228,7 +2332,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                   {editData.use_tenant_renewal_defaults === false && (
                                     <div className="space-y-2">
                                       <Label htmlFor={`assignment-renewal-mode-${assignment.client_contract_id}`} className="text-sm">
-                                        {t('renewal.labels.mode', { defaultValue: 'Renewal Mode' })}
+                                        {t('renewal.labels.mode', { defaultValue: 'Renewal mode' })}
                                       </Label>
                                       <CustomSelect
                                         id={`assignment-renewal-mode-${assignment.client_contract_id}`}
@@ -2254,7 +2358,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                       <div className="space-y-2">
                                         <Label htmlFor={`assignment-notice-period-${assignment.client_contract_id}`} className="text-sm">
                                           {t('contractDetail.clientAssignment.noticePeriodDays', {
-                                            defaultValue: 'Notice Period (Days)',
+                                            defaultValue: 'Notice period (days)',
                                           })}
                                         </Label>
                                         <Input
@@ -2292,7 +2396,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                       <div className="space-y-2">
                                         <Label htmlFor={`assignment-renewal-term-${assignment.client_contract_id}`} className="text-sm">
                                           {t('contractDetail.clientAssignment.renewalTermMonths', {
-                                            defaultValue: 'Renewal Term (Months)',
+                                            defaultValue: 'Renewal term (months)',
                                           })}
                                         </Label>
                                         <Input
@@ -2329,7 +2433,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                     <div className="space-y-2">
                                       <Label htmlFor={`assignment-renewal-ticket-board-${assignment.client_contract_id}`} className="text-sm">
                                         {t('contractDetail.clientAssignment.renewalTicketBoard', {
-                                          defaultValue: 'Renewal Ticket Board',
+                                          defaultValue: 'Renewal ticket board',
                                         })}
                                       </Label>
                                       <CustomSelect
@@ -2355,7 +2459,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                     <div className="space-y-2">
                                       <Label htmlFor={`assignment-renewal-ticket-status-${assignment.client_contract_id}`} className="text-sm">
                                         {t('contractDetail.clientAssignment.renewalTicketStatus', {
-                                          defaultValue: 'Renewal Ticket Status',
+                                          defaultValue: 'Renewal ticket status',
                                         })}
                                       </Label>
                                       <CustomSelect
@@ -2425,7 +2529,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             </div>
                             <div className="space-y-2">
                               <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                {t('renewal.labels.decisionDue', { defaultValue: 'Decision Due' })}
+                                {t('renewal.labels.decisionDue', { defaultValue: 'Decision due' })}
                               </Label>
                               <p className="text-sm text-[rgb(var(--color-text-800))]">
                                 {editData.decision_due_date
@@ -2439,7 +2543,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <div className="grid gap-4 md:grid-cols-2">
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('po.labels.required', { defaultValue: 'PO Required' })}
+                                  {t('po.labels.required', { defaultValue: 'PO required' })}
                                 </Label>
                                 {isEditing ? (
                                   <div className="mt-2">
@@ -2465,7 +2569,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                               </div>
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('po.labels.number', { defaultValue: 'PO Number' })}
+                                  {t('po.labels.number', { defaultValue: 'PO number' })}
                                 </Label>
                                 {isEditing ? (
                                   <Input
@@ -2477,7 +2581,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                         e.target.value || null
                                       )
                                     }
-                                    placeholder={t('po.labels.number', { defaultValue: 'PO Number' })}
+                                    placeholder={t('po.labels.number', { defaultValue: 'PO number' })}
                                     className="mt-1 w-full max-w-xs"
                                     disabled={!editData.po_required}
                                   />
@@ -2504,7 +2608,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <div className="grid gap-4 md:grid-cols-2">
                               <div>
                                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                                  {t('po.labels.amount', { defaultValue: 'PO Amount' })}
+                                  {t('po.labels.amount', { defaultValue: 'PO amount' })}
                                 </Label>
                                 {isEditing ? (
                                   <div className="relative mt-1 w-full max-w-xs">
@@ -2613,7 +2717,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-semibold flex items-center gap-2">
                     <Package className="h-4 w-4 text-purple-600" />
-                    {t('contractDetail.quickActions.title', { defaultValue: 'Quick Actions' })}
+                    {t('contractDetail.quickActions.title', { defaultValue: 'Quick actions' })}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-3">
@@ -2625,7 +2729,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   >
                     <Layers3 className="mr-2 h-4 w-4" />
                     {t('contractDetail.quickActions.manageContractLines', {
-                      defaultValue: 'Manage Contract Lines',
+                      defaultValue: 'Manage contract lines',
                     })}
                   </Button>
                   <Button
@@ -2636,16 +2740,16 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   >
                     <CalendarClock className="mr-2 h-4 w-4" />
                     {t('contractDetail.quickActions.managePricingSchedules', {
-                      defaultValue: 'Manage Pricing Schedules',
+                      defaultValue: 'Manage pricing schedules',
                     })}
                   </Button>
                   <Button id="edit-view-documents" variant="outline" onClick={() => handleTabChange('documents')}>
                     <File className="mr-2 h-4 w-4" />
-                    {t('contractDetail.quickActions.viewDocuments', { defaultValue: 'View Documents' })}
+                    {t('contractDetail.quickActions.viewDocuments', { defaultValue: 'View documents' })}
                   </Button>
                   <Button id="edit-view-invoices" variant="outline" onClick={() => handleTabChange('invoices')}>
                     <FileText className="mr-2 h-4 w-4" />
-                    {t('contractDetail.quickActions.viewInvoices', { defaultValue: 'View Invoices' })}
+                    {t('contractDetail.quickActions.viewInvoices', { defaultValue: 'View invoices' })}
                   </Button>
                   {!isSystemManagedDefault ? (
                     <Button
@@ -2655,7 +2759,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
                       {t('contractDetail.quickActions.deleteContract', {
-                        defaultValue: 'Delete Contract',
+                        defaultValue: 'Delete contract',
                       })}
                     </Button>
                   ) : null}
@@ -2675,14 +2779,18 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   id="save-edit-contract-btn"
                   type="submit"
                   disabled={isSaving || isSystemManagedDefault}
-                  className={!editContractName.trim() || !editBillingFrequency ? 'opacity-50' : ''}
+                  className={
+                    !editContractName.trim() || (headerFrequencyEditable && !editBillingFrequency)
+                      ? 'opacity-50'
+                      : ''
+                  }
                 >
                   <span className={hasUnsavedChanges ? 'font-bold' : ''}>
                     {isSaving
-                      ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                      ? t('common:actions.saving')
                       : hasUnsavedChanges
-                        ? t('common.actions.saveChangesDirty', { defaultValue: 'Save Changes *' })
-                        : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
+                        ? `${t('common:actions.saveChanges')} *`
+                        : t('common:actions.saveChanges')}
                   </span>
                   {!isSaving && <Save className="ml-2 h-4 w-4" />}
                 </Button>
@@ -2695,6 +2803,11 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           <ContractLines
             contract={contract}
             clientId={primaryAssignment?.client_id ?? contract.owner_client_id ?? null}
+            clientContractId={
+              clientContractId ??
+              (assignments.length === 1 ? assignments[0].client_contract_id : null)
+            }
+            marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled}
             startDate={primaryAssignment?.start_date ? toISODate(toPlainDate(primaryAssignment.start_date)) : null}
             focusContractLineId={focusedContractLineId}
             editIntentLineId={lineFocusRequest?.edit ? lineFocusRequest.lineId : null}
@@ -2742,7 +2855,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
             <CardHeader>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <FileText className="h-4 w-4 text-blue-600" />
-                {t('contractDetail.invoices.title', { defaultValue: 'Contract Invoices' })}
+                {t('contractDetail.invoices.title', { defaultValue: 'Contract invoices' })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -2810,37 +2923,37 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         isOpen={showCancelConfirm}
         onClose={handleCancelDismiss}
         onConfirm={handleCancelConfirm}
-        title={t('contractDetail.dialogs.discard.title', { defaultValue: 'Discard Changes' })}
+        title={t('contractDetail.dialogs.discard.title', { defaultValue: 'Discard changes' })}
         message={t('contractDetail.dialogs.discard.message', {
           defaultValue: 'Are you sure you want to discard all changes? Any unsaved changes will be lost.',
         })}
-        confirmLabel={t('contractDetail.dialogs.discard.confirm', { defaultValue: 'Discard Changes' })}
-        cancelLabel={t('contractDetail.dialogs.discard.cancel', { defaultValue: 'Continue Editing' })}
+        confirmLabel={t('contractDetail.dialogs.discard.confirm', { defaultValue: 'Discard changes' })}
+        cancelLabel={t('contractDetail.dialogs.discard.cancel', { defaultValue: 'Continue editing' })}
       />
 
       <ConfirmationDialog
         isOpen={showNavigateAwayConfirm}
         onClose={handleNavigateAwayDismiss}
         onConfirm={handleNavigateAwayConfirm}
-        title={t('contractDetail.dialogs.unsaved.title', { defaultValue: 'Unsaved Changes' })}
+        title={t('contractDetail.dialogs.unsaved.title', { defaultValue: 'Unsaved changes' })}
         message={t('contractDetail.dialogs.unsaved.message', {
           defaultValue: 'You have unsaved changes. Are you sure you want to leave this page? All changes will be lost.',
         })}
-        confirmLabel={t('contractDetail.dialogs.unsaved.confirm', { defaultValue: 'Leave Page' })}
-        cancelLabel={t('contractDetail.dialogs.unsaved.cancel', { defaultValue: 'Stay on Page' })}
+        confirmLabel={t('contractDetail.dialogs.unsaved.confirm', { defaultValue: 'Leave page' })}
+        cancelLabel={t('contractDetail.dialogs.unsaved.cancel', { defaultValue: 'Stay on page' })}
       />
 
       <ConfirmationDialog
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteContract}
-        title={t('contractDetail.dialogs.delete.title', { defaultValue: 'Delete Contract' })}
+        title={t('contractDetail.dialogs.delete.title', { defaultValue: 'Delete contract' })}
         message={t('contractDetail.dialogs.delete.message', {
           defaultValue: 'Are you sure you want to delete this contract? This action cannot be undone and will remove all associated data.',
         })}
         confirmLabel={isDeleting
           ? t('contractDetail.dialogs.delete.deleting', { defaultValue: 'Deleting…' })
-          : t('contractDetail.dialogs.delete.confirm', { defaultValue: 'Delete Contract' })}
+          : t('contractDetail.dialogs.delete.confirm', { defaultValue: 'Delete contract' })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isDeleting}
       />

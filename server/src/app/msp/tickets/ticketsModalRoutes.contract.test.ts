@@ -232,8 +232,9 @@ describe('tickets modal route infrastructure', () => {
       const dialog = read(dialogPath);
 
       expect(dialog).toContain('TicketNotificationSuppressionControl');
-      expect(dialog).toContain('suppressContactNotifications: false');
-      expect(dialog).toContain('setNotificationSuppression');
+      expect(dialog).toContain('useState<TicketNotificationSuppressionValue>(defaultNotificationSuppression)');
+      expect(dialog).toContain('const defaultNotificationSuppression = useDefaultNotificationSuppression();');
+      expect(dialog).toContain('setNotificationSuppression(defaultNotificationSuppression())');
     }
 
     const dashboard = read('packages/tickets/src/components/TicketingDashboard.tsx');
@@ -285,9 +286,9 @@ describe('tickets modal route infrastructure', () => {
     }
   });
 
-  it('keeps routed import/export/bulk mutations on existing tenant-scoped server actions', () => {
+  it('keeps routed export and bulk mutations on existing tenant-scoped server actions, and imports in the background', () => {
     const bulkActions = read('packages/tickets/src/actions/ticketActions.ts');
-    const importActions = read('packages/tickets/src/actions/ticketImportActions.ts');
+    const importDialog = read('packages/tickets/src/components/TicketImportDialog.tsx');
     const exportActions = read('packages/tickets/src/actions/ticketExportActions.ts');
 
     for (const actionName of [
@@ -301,12 +302,11 @@ describe('tickets modal route infrastructure', () => {
     }
     expect(bulkActions).toContain('{ tenant }');
     expect(bulkActions).toContain('updateTicketInTransaction(trx, user as IUserWithRoles, tenant');
-    expect(bulkActions).toContain("createTagsForEntityWithTransaction(trx, tenant, ticketId, 'ticket'");
+    // Bulk tagging's tenant and transaction boundaries are exercised at runtime
+    // in ticketActions.moveToBoard.test.ts, independent of the tag helper used.
 
-    expect(importActions).toContain('export const importTickets = withAuth(async (');
-    expect(importActions).toContain('CreateTicketInput');
-    expect(importActions).toContain('createTicket(');
-    expect(importActions).toContain('tenant, trx');
+    // The import is no server action of its own: the dialog hands its file to the shared background import.
+    expect(importDialog).toContain("useRecordsImport('tickets'");
 
     expect(exportActions).toContain('export const exportTicketsToCSV = withAuth(async (');
     expect(exportActions).toContain('{ tenant }');

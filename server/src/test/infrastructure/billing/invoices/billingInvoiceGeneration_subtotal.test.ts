@@ -3,7 +3,7 @@ import '../../../../../test-utils/nextApiMock';
 import { setupCommonMocks } from '../../../../../test-utils/testMocks';
 import { TestContext } from '../../../../../test-utils/testContext';
 import { generateManualInvoice as generateManualInvoiceRaw } from '@alga-psa/billing/actions';
-import { generateInvoice } from '@alga-psa/billing/actions/invoiceGeneration';
+
 import {
   createTestService,
   createFixedPlanAssignment,
@@ -13,7 +13,8 @@ import {
   ensureDefaultBillingSettings,
   ensureClientPlanBundlesTable,
   materializeRecurringServicePeriods,
-  unwrapManualInvoice
+  unwrapManualInvoice,
+  generateInvoiceForCycle,
 } from '../../../../../test-utils/billingTestHelpers';
 import { TextEncoder as NodeTextEncoder } from 'util';
 
@@ -224,8 +225,11 @@ describe('Billing Invoice Subtotal Calculations', () => {
     const expectedSubtotal = expectedItem1 + expectedItem2;
 
     expect(items).toHaveLength(2);
-    expect(Number(items[0].net_amount)).toBe(expectedItem1);
-    expect(Number(items[1].net_amount)).toBe(expectedItem2);
+    expect(items.map(({ description, net_amount }) => ({ description, netAmount: Number(net_amount) })))
+      .toEqual(expect.arrayContaining([
+        { description: 'Fractional Service A', netAmount: expectedItem1 },
+        { description: 'Fractional Service B', netAmount: expectedItem2 },
+      ]));
     expect(invoice.subtotal).toBe(expectedSubtotal);
   });
 
@@ -259,7 +263,7 @@ describe('Billing Invoice Subtotal Calculations', () => {
     await addServiceToFixedPlan(context, planId, serviceB, { detailBaseRateCents: 7500 });
     await addServiceToFixedPlan(context, planId, serviceC, { detailBaseRateCents: 10000 });
 
-    // generateInvoice refuses a window with no recurring service period, and
+    // generateInvoiceForCycle refuses a window with no recurring service period, and
     // the fixture only materializes on request. Run it after the extra services
     // so the line is complete.
     await materializeRecurringServicePeriods(context, planId);
@@ -272,7 +276,7 @@ describe('Billing Invoice Subtotal Calculations', () => {
       period_end_date: '2025-03-01'
     }, 'billing_cycle_id');
 
-    const invoice = await generateInvoice(billingCycleId);
+    const invoice = await generateInvoiceForCycle(billingCycleId);
 
     expect(invoice).not.toBeNull();
 
@@ -375,7 +379,7 @@ describe('Billing Invoice Subtotal Calculations', () => {
       period_end_date: '2025-03-01'
     }, 'billing_cycle_id');
 
-    const invoice = await generateInvoice(billingCycleId);
+    const invoice = await generateInvoiceForCycle(billingCycleId);
 
     expect(invoice).not.toBeNull();
 

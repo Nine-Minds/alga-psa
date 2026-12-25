@@ -9,7 +9,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CreditCard, User, Rocket, MinusCircle, Info, ChevronDown, ChevronUp, DollarSign, Calendar, CheckCircle, Shield, ArrowRightLeft, Clock, Zap } from 'lucide-react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js/pure';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import {
@@ -49,17 +50,22 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import ReduceLicensesModal from '@ee/components/licensing/ReduceLicensesModal';
 import CancellationFeedbackModal from './CancellationFeedbackModal';
 import AiUsageSection from './AiUsageSection';
+import { subscriptionStatusLabel } from './subscriptionStatusLabel';
 import CoManagedPoolEditor from '@/components/co-managed/CoManagedPoolEditor';
 import { useSession } from 'next-auth/react';
 import { useTier } from 'server/src/context/TierContext';
+import { ServicePrincipalUsageRow } from '../../service-principals/ServicePrincipalUsageRow';
 import { useProduct } from 'server/src/context/ProductContext';
-import { ADD_ONS, ADD_ON_LABELS, TIER_LABELS, TIER_FEATURE_MAP, TIER_FEATURES, type AddOnKey } from '@alga-psa/types';
+import { ADD_ONS, ADD_ON_LABELS, TIER_LABELS, TIER_FEATURE_MAP, TIER_FEATURES, tierHasFeature, type AddOnKey } from '@alga-psa/types';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useFormatAddOnDescription } from '@alga-psa/ui/hooks/useAddOnEnumOptions';
 import type { CancellationReasonCategory } from '../../../lib/cancellationFeedbackValidation';
+import { isBillingCustomerUnverified } from '../../../lib/billingErrorCodes';
+import BillingCustomerUnverifiedNotice, { toastBillingCustomerUnverified } from '@ee/components/licensing/BillingCustomerUnverifiedNotice';
 
 // Keys into msp/account:features — used to look up translated display names
 const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
+  [TIER_FEATURES.CLIENT_SERVICE_SUMMARY]: 'features.clientServiceSummary',
   [TIER_FEATURES.INTEGRATIONS]: 'features.integrations',
   [TIER_FEATURES.EXTENSIONS]: 'features.extensions',
   [TIER_FEATURES.SSO]: 'features.sso',
@@ -75,12 +81,37 @@ const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
   [TIER_FEATURES.PBX_TELEPHONY]: 'features.pbxTelephony',
 };
 
+// Tier features left off the "features included" list. Ticket conversations is still dark:
+// the slice that ships its first Pro screen removes this entry and adds a translation key.
+const UNLISTED_TIER_FEATURES: ReadonlySet<TIER_FEATURES> = new Set([TIER_FEATURES.TICKET_CONVERSATIONS_PRO]);
+
 type AccountManagementProps = {
   selectedAddOn?: AddOnKey;
 };
 
 export default function AccountManagement({ selectedAddOn }: AccountManagementProps) {
   const { t } = useTranslation('msp/account');
+  const { t: tLicensing } = useTranslation('msp/licensing');
+  // Keyed by Stripe's invoice statuses.
+  const invoiceStatusLabels: Record<string, string> = {
+    draft: t('invoices.statuses.draft'),
+    open: t('invoices.statuses.open'),
+    paid: t('invoices.statuses.paid'),
+    uncollectible: t('invoices.statuses.uncollectible'),
+    void: t('invoices.statuses.void'),
+  };
+  // Keyed by the upgrade workflows' step names.
+  const productUpgradeStepLabels: Record<string, string> = {
+    product_upgrade_preflight: t('productUpgrade.steps.preflight'),
+    product_upgrade_backfill_seeds: t('productUpgrade.steps.backfillSeeds'),
+    product_upgrade_rbac_delta: t('productUpgrade.steps.rbacDelta'),
+    product_upgrade_client_backfill: t('productUpgrade.steps.clientBackfill'),
+    product_upgrade_sla_parity: t('productUpgrade.steps.slaParity'),
+    product_upgrade_co_managed: t('productUpgrade.steps.coManaged'),
+    product_upgrade_stripe_swap: t('productUpgrade.steps.stripeSwap'),
+    product_upgrade_flip: t('productUpgrade.steps.flip'),
+    product_upgrade_verify: t('productUpgrade.steps.verify'),
+  };
   const formatAddOnDescription = useFormatAddOnDescription();
   const [loading, setLoading] = useState(true);
   const [licenseInfo, setLicenseInfo] = useState<ILicenseInfo | null>(null);
@@ -91,6 +122,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const [showReduceModal, setShowReduceModal] = useState(false);
   const [showCancellationFeedback, setShowCancellationFeedback] = useState(false);
   const [scheduledChanges, setScheduledChanges] = useState<IScheduledLicenseChange | null>(null);
+  const [billingCustomerUnverified, setBillingCustomerUnverified] = useState(false);
+
+  // A refused Stripe customer is named and points at support; any other failure keeps its message.
+  const toastBillingError = (result: { error?: string }, fallback: string) => {
+    if (isBillingCustomerUnverified(result)) {
+      setBillingCustomerUnverified(true);
+      toastBillingCustomerUnverified(tLicensing);
+      return;
+    }
+    toast.error(result.error || fallback);
+  };
   const {
     tier,
     isMisconfigured,
@@ -237,6 +279,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         // Set scheduled changes
         if (scheduledChangesResult.success && scheduledChangesResult.data) {
           setScheduledChanges(scheduledChangesResult.data);
+        }
+        if (isBillingCustomerUnverified(scheduledChangesResult)) {
+          setBillingCustomerUnverified(true);
         }
 
       } catch (err) {
@@ -486,7 +531,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getIntervalSwitchPreviewAction(targetInterval);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.pricingPreviewFailed'));
+        toastBillingError(preview, t('messages.pricingPreviewFailed'));
         return;
       }
       setIntervalPreview(preview);
@@ -518,7 +563,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setSubscriptionInfo(subResult.data);
         }
       } else {
-        toast.error(result.error || t('messages.intervalSwitchFailed'));
+        toastBillingError(result, t('messages.intervalSwitchFailed'));
       }
     } catch (error) {
       console.error('Error switching billing interval:', error);
@@ -541,7 +586,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowSoloProTrialConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.soloProTrialStartFailed'));
+        toastBillingError(result, t('messages.soloProTrialStartFailed'));
       }
     } catch (error) {
       console.error('Error starting Solo -> Pro trial:', error);
@@ -570,7 +615,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getUpgradePreviewAction(targetTier);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.upgradePricingFailed'));
+        toastBillingError(preview, t('messages.upgradePricingFailed'));
         return;
       }
       setUpgradeTargetTier(targetTier);
@@ -601,7 +646,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       const result = await startIapUpgradeAction(targetTier);
 
       if (!result.success) {
-        toast.error(result.error || t('messages.iapUpgradeStartFailed'));
+        toastBillingError(result, t('messages.iapUpgradeStartFailed'));
         return;
       }
 
@@ -675,7 +720,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowUpgradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.upgradeFailed'));
+        toastBillingError(result, t('messages.upgradeFailed'));
       }
     } catch (error) {
       console.error('Error upgrading plan:', error);
@@ -694,7 +739,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowDowngradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.downgradeFailed'));
+        toastBillingError(result, t('messages.downgradeFailed'));
       }
     } catch (error) {
       console.error('Error downgrading plan:', error);
@@ -708,7 +753,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await purchaseAddOnAction(addOn);
       if (!result.success || !result.data) {
-        toast.error(result.error || `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+        toastBillingError(result, t('addOns.startCheckoutFailed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: 'Failed to start {{name}} checkout',
+        }));
         return;
       }
 
@@ -718,7 +766,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       setCheckoutAddOn(addOn);
     } catch (error) {
       console.error(`Error purchasing ${ADD_ON_LABELS[addOn]} add-on:`, error);
-      toast.error(`Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+      toast.error(t('addOns.startCheckoutFailed', {
+        name: ADD_ON_LABELS[addOn],
+        defaultValue: 'Failed to start {{name}} checkout',
+      }));
     } finally {
       setPurchasingAddOn(null);
     }
@@ -729,15 +780,24 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await cancelAddOnAction(addOn);
       if (result.success) {
-        toast.success(`${ADD_ON_LABELS[addOn]} add-on removed`);
+        toast.success(t('addOns.removed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: '{{name}} add-on removed',
+        }));
         setCancelAddOnConfirm(null);
         await refreshTier();
       } else {
-        toast.error(result.error || `Failed to cancel ${ADD_ON_LABELS[addOn]} add-on`);
+        toast.error(result.error || t('addOns.cancelFailed', {
+          name: ADD_ON_LABELS[addOn],
+          defaultValue: 'Failed to cancel {{name}} add-on',
+        }));
       }
     } catch (error) {
       console.error(`Error cancelling ${ADD_ON_LABELS[addOn]} add-on:`, error);
-      toast.error(`Failed to cancel ${ADD_ON_LABELS[addOn]} add-on`);
+      toast.error(t('addOns.cancelFailed', {
+        name: ADD_ON_LABELS[addOn],
+        defaultValue: 'Failed to cancel {{name}} add-on',
+      }));
     } finally {
       setCancelingAddOn(null);
     }
@@ -757,7 +817,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const canDowngradeToSolo = isPro && tierUpgradeFlowEnabled;
   const hasExtraUsersForDowngrade = (licenseInfo?.active_licenses ?? 0) > 1;
   const canStartSoloProTrial = isSolo && tierUpgradeFlowEnabled && subscriptionStatus === 'active' && !isSoloProTrial;
-  const displayedTierFeatures = isSoloProTrial ? TIER_FEATURE_MAP.pro : TIER_FEATURE_MAP[tier];
+  const displayedTierFeatures = (isSoloProTrial ? TIER_FEATURE_MAP.pro : TIER_FEATURE_MAP[tier])
+    .filter((feature) => !UNLISTED_TIER_FEATURES.has(feature));
   const addOnCards: Array<{
     addOn: AddOnKey;
     description: string;
@@ -776,16 +837,23 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     },
     {
       addOn: ADD_ONS.ENTERPRISE,
-      description: 'Activate Microsoft Entra Sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
-      addTitle: 'Add Enterprise',
-      addBody: 'Purchase the Enterprise add-on to activate Microsoft Entra Sync for this tenant.',
-      activeTitle: 'Enterprise add-on active',
-      activeBody: 'Microsoft Entra Sync is available for this tenant.',
+      description: t('addOns.enterprise.description', {
+        defaultValue: 'Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
+      }),
+      addTitle: t('addOns.enterprise.addTitle', { defaultValue: 'Add Enterprise' }),
+      addBody: t('addOns.enterprise.addBody', {
+        defaultValue: 'Purchase the Enterprise add-on to activate Microsoft Entra sync for this tenant.',
+      }),
+      activeTitle: t('addOns.enterprise.activeTitle', { defaultValue: 'Enterprise add-on active' }),
+      activeBody: t('addOns.enterprise.activeBody', {
+        defaultValue: 'Microsoft Entra sync is available for this tenant.',
+      }),
     },
   ].filter((card) => card.addOn !== ADD_ONS.ENTERPRISE || hasAddOn(ADD_ONS.ENTERPRISE));
 
   return (
     <div className="space-y-6">
+      {billingCustomerUnverified && <BillingCustomerUnverifiedNotice />}
       {/* Apple IAP → Stripe transition banner */}
       {hasPendingIapTransition && iapContext?.iap?.expiresAt && (
         <Alert variant="info">
@@ -863,7 +931,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             <CheckCircle className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="space-y-1">
-            <p className="text-2xl font-bold capitalize">{subscriptionInfo?.status || t('common.unknown')}</p>
+            <p className="text-2xl font-bold">{subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}</p>
             <p className="text-sm text-muted-foreground">{t('summary.status')}</p>
           </div>
         </Card>
@@ -1273,7 +1341,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       )}
 
       {/* Co-managed IT sponsor pool. The editor asks the server whether the purchase surface is open
-          (kill switch, release flag, price id) and renders nothing when it is not, so ordinary
+          (kill switch, configured offer) and renders nothing when it is not, so ordinary
           account/subscription controls are unchanged. Not behind `admits`: a purchase is how the
           first entitlement comes to exist. */}
       <section id="account-co-managed" className="space-y-4 empty:hidden">
@@ -1399,6 +1467,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <p className="text-2xl font-bold text-blue-600">{licenseInfo?.available_licenses ?? t('licenseDetails.unlimited')}</p>
               </div>
             </div>
+            <ServicePrincipalUsageRow
+              hasPro={tier ? tierHasFeature(tier, TIER_FEATURES.SERVICE_PRINCIPALS) : false}
+              className="flex items-center justify-between border-t pt-3 text-sm"
+            />
           </div>
 
           {/* Pricing Info */}
@@ -1504,7 +1576,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">{t('subscriptionDetails.subscriptionStatus')}</h3>
               <Badge variant={subscriptionInfo?.status === 'active' ? 'success' : 'default-muted'}>
-                {subscriptionInfo?.status ? subscriptionInfo.status.charAt(0).toUpperCase() + subscriptionInfo.status.slice(1) : t('common.unknown')}
+                {subscriptionInfo?.status ? subscriptionStatusLabel(t, subscriptionInfo.status) : t('common.unknown')}
               </Badge>
             </div>
 
@@ -1591,7 +1663,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                       <p className="text-xs text-muted-foreground">
                         {invoice.paid_at
                           ? t('invoices.paidOn', { date: new Date(invoice.paid_at).toLocaleDateString() })
-                          : t('invoices.statusLine', { status: invoice.status })}
+                          : t('invoices.statusLine', { status: invoiceStatusLabels[invoice.status] ?? invoice.status })}
                       </p>
                     </div>
                     <div className="text-right">
@@ -1673,12 +1745,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setAddOnCheckoutClientSecret(null);
           setAddOnStripePromise(null);
         }}
-        title={checkoutAddOn ? `${ADD_ON_LABELS[checkoutAddOn]} checkout` : t('aiCheckoutDialog.title')}
+        title={checkoutAddOn ? t('addOns.checkoutTitle', {
+          name: ADD_ON_LABELS[checkoutAddOn],
+          defaultValue: '{{name}} checkout',
+        }) : t('aiCheckoutDialog.title')}
       >
         {addOnCheckoutClientSecret && addOnStripePromise ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Complete checkout to activate this add-on for your tenant.
+              {t('addOns.checkoutBody', {
+                defaultValue: 'Complete checkout to activate this add-on for your tenant.',
+              })}
             </p>
             <EmbeddedCheckoutProvider stripe={addOnStripePromise} options={{ clientSecret: addOnCheckoutClientSecret }}>
               <EmbeddedCheckout />
@@ -1849,16 +1926,24 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isOpen={cancelAddOnConfirm !== null}
         onClose={() => setCancelAddOnConfirm(null)}
         onConfirm={() => cancelAddOnConfirm && handleCancelAddOn(cancelAddOnConfirm)}
-        title={cancelAddOnConfirm ? `Cancel ${ADD_ON_LABELS[cancelAddOnConfirm]} add-on?` : t('cancelAiDialog.title')}
+        title={cancelAddOnConfirm ? t('addOns.cancelTitle', {
+          name: ADD_ON_LABELS[cancelAddOnConfirm],
+          defaultValue: 'Cancel {{name}} add-on?',
+        }) : t('cancelAiDialog.title')}
         confirmLabel={cancelingAddOn ? t('cancelAiDialog.cancelling') : t('cancelAiDialog.confirm')}
         isConfirming={cancelingAddOn !== null}
         message={
           <div className="space-y-3">
             <p>
-              This will cancel the {cancelAddOnConfirm ? ADD_ON_LABELS[cancelAddOnConfirm] : 'selected'} add-on subscription for this tenant.
+              {cancelAddOnConfirm && t('addOns.cancelBody', {
+                name: ADD_ON_LABELS[cancelAddOnConfirm],
+                defaultValue: 'This will cancel the {{name}} add-on subscription for this tenant.',
+              })}
             </p>
             <p className="text-sm text-muted-foreground">
-              Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.
+              {t('addOns.cancelAccessNote', {
+                defaultValue: 'Access remains controlled by the active add-on row and may end when Stripe confirms cancellation.',
+              })}
             </p>
           </div>
         }
@@ -2007,7 +2092,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <span className="text-muted-foreground">{t('productUpgrade.currentStepLabel')}</span>
                 <span className="font-medium">
                   {productUpgradeStatus.currentStep
-                    ? productUpgradeStatus.currentStep.replace(/^product_upgrade_/, '').replace(/_/g, ' ')
+                    ? productUpgradeStepLabels[productUpgradeStatus.currentStep] ?? t('productUpgrade.preparingStep')
                     : t('productUpgrade.preparingStep')}
                 </span>
               </div>

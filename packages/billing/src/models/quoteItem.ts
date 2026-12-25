@@ -3,7 +3,19 @@ import type { IQuoteItem } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { resolveTenantUnitCodeForLabel } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { deriveServiceTaxTreatment } from '@alga-psa/shared/billingClients/serviceTaxTreatment';
 import { knownUnitCodeForLabel } from '@alga-psa/core/unitOfMeasure';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import {
+  withQuoteLineImage,
+  type QuoteLineImage,
+  type QuoteLineImageChoice,
+  type QuoteLineImageSource,
+} from '@alga-psa/shared/lib/quotes/quoteLineImages';
+import { releaseQuoteImageFiles } from '../services/quoteImageFiles';
+import { selectEffectiveCatalogRate } from '../lib/catalog/effectiveCatalogRate';
+import { priceBookCreatedCatalogItemIds } from '../lib/catalog/publishedPriceBookRows';
 
 function ensureIntegerField(value: unknown, fieldName: string): void {
   if (value !== undefined && value !== null && !Number.isInteger(Number(value))) {
@@ -49,6 +61,7 @@ type QuoteItemServiceLookupRow = {
   item_kind?: IQuoteItem['service_item_kind'];
   cost?: number | string | null;
   cost_currency?: string | null;
+  tax_rate_id?: string | null;
 };
 
 type QuoteCurrencyLookupRow = {
@@ -59,9 +72,12 @@ type QuoteCurrencyLookupRow = {
 
 type ServicePriceLookupRow = {
   tenant?: string;
-  service_id?: string;
-  currency_code?: string;
+  service_id: string;
+  currency_code: string;
   rate?: number | string | null;
+  effective_date: unknown;
+  display_order?: number | null;
+  is_retired?: boolean | null;
 };
 
 async function getNextDisplayOrder(
@@ -97,7 +113,20 @@ function normalizeCatalogDescription(value: unknown): string | null {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
+  /** The cost the order was placed at (ordered-quote import). Replaces the catalog cost snapshot on a product line. */
+  costSnapshot?: { cost: number; cost_currency: string };
+  /** Copy flows: the picture of the source line. Without it a product line takes the product's current picture. */
+  imageSnapshot?: QuoteLineImage;
 };
+
+/** Drops what only the server may write, whatever slipped past schema validation. */
+function withoutServerFields<T extends Partial<IQuoteItem>>(item: T & { image_choice?: unknown }): T {
+  const {
+    catalog_description: _snapshot, image_document_id: _document, image_file_id: _file, image_hidden: _hidden,
+    image_choice: _choice, ...rest
+  } = item;
+  return rest as unknown as T;
+}
 
 /** Payload accepted by `QuoteItem.create`. `catalog_description` is excluded:
  *  the snapshot is never part of the caller-facing item shape. */
@@ -110,9 +139,12 @@ type CreateQuoteItemPayload = Omit<
   | 'tax_amount'
   | 'display_order'
   | 'catalog_description'
+  | 'image_document_id'
+  | 'image_file_id'
+  | 'image_hidden'
   | 'created_at'
   | 'updated_at'
-> & Partial<Pick<IQuoteItem, 'display_order'>>;
+> & Partial<Pick<IQuoteItem, 'display_order'>> & { image_choice?: QuoteLineImageChoice };
 
 const QuoteItem = {
   async listByQuoteId(
@@ -150,9 +182,8 @@ const QuoteItem = {
     // past schema validation (defense in depth) is dropped before insert so it
     // can never persist. Verbatim snapshots arrive only through the internal
     // `options.catalogDescriptionSnapshot` channel.
-    const itemPayload: CreateQuoteItemPayload = { ...item };
-    delete (itemPayload as Partial<IQuoteItem>).catalog_description;
-    let resolvedItem: Partial<IQuoteItem> = { ...itemPayload };
+    let resolvedItem: Partial<IQuoteItem> = withoutServerFields(item);
+    let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
 
     const snapshotFromOptions =
       options.catalogDescriptionSnapshot !== undefined
@@ -172,7 +203,8 @@ const QuoteItem = {
           'billing_method',
           'item_kind',
           'cost',
-          'cost_currency'
+          'cost_currency',
+          'tax_rate_id'
         )
         .first();
 
@@ -187,22 +219,41 @@ const QuoteItem = {
           .where({ quote_id: item.quote_id })
           .select('currency_code')
           .first();
-        const currencyCode = quote?.currency_code ?? 'USD';
+        const tenantCurrency = await getEffectiveTenantDefaultCurrency(knexOrTrx, tenant);
+        const currencyCode = quote?.currency_code ?? tenantCurrency;
 
         // Only the price effective today: a future-dated row scheduled through
         // the catalog rollout is not the price to quote yet.
         const today = new Date().toISOString().slice(0, 10);
-        const priceRow = await quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices')
-          .where({ service_id: item.service_id, currency_code: currencyCode })
+        const priceRows = await onlyPublishedPriceBookRows(
+          quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices'),
+          'service_prices',
+        )
+          .where({ service_id: item.service_id })
           .where('effective_date', '<=', today)
           .orderBy('effective_date', 'desc')
-          .select('rate')
-          .first();
-
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+          .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired');
+        const importedItemIds = await priceBookCreatedCatalogItemIds(knexOrTrx, tenant, [item.service_id]);
+        // Zero is a valid quote price only when the caller supplied it
+        // explicitly, so a missing rate stays missing.
+        resolvedUnitPrice = selectEffectiveCatalogRate<ServicePriceLookupRow>({
+          serviceId: item.service_id,
+          priceRows,
+          currencyCode,
+          tenantCurrency,
+          defaultRate: service.default_rate,
+          createdByPriceBook: importedItemIds.has(String(item.service_id)),
+          today,
+        }) ?? undefined;
+        if (resolvedUnitPrice == null) {
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
+      if (!imageSource && service.item_kind === 'product') {
+        imageSource = item.image_choice === 'none' ? 'hidden' : { productId: item.service_id };
+      }
 
       // Catalog-description snapshot policy: a trusted server-internal copy
       // flow that supplies `options.catalogDescriptionSnapshot` keeps that
@@ -214,8 +265,22 @@ const QuoteItem = {
           ? snapshotFromOptions
           : normalizeCatalogDescription(service.description);
 
+      // Tax treatment follows the catalog service unless the caller made an
+      // explicit choice. A service with no tax_rate_id is non-taxable (the
+      // invoice rule), so a quote can no longer charge phantom tax on a
+      // non-taxable service via the client's default rate.
+      const taxTreatment = resolvedItem.is_taxable === undefined
+        ? await deriveServiceTaxTreatment(knexOrTrx, tenant, service.tax_rate_id)
+        : null;
+
       resolvedItem = {
         ...resolvedItem,
+        ...(taxTreatment
+          ? {
+            is_taxable: taxTreatment.isTaxable,
+            tax_region: resolvedItem.tax_region ?? taxTreatment.taxRegion,
+          }
+          : {}),
         service_name: resolvedItem.service_name ?? service.service_name,
         service_sku: resolvedItem.service_sku ?? service.sku ?? null,
         unit_price: resolvedUnitPrice,
@@ -240,6 +305,14 @@ const QuoteItem = {
       };
     }
 
+    if (options.costSnapshot) {
+      resolvedItem = { ...resolvedItem, ...options.costSnapshot };
+    }
+
+    // Always explicit on insert: the column default (true) must never be the
+    // thing that decides a line's tax treatment.
+    resolvedItem.is_taxable = resolvedItem.is_taxable ?? true;
+
     if (resolvedItem.unit_of_measure !== undefined) {
       resolvedItem.unit_code = await resolveTenantUnitCodeForLabel(
         knexOrTrx, tenant, resolvedItem.unit_of_measure, resolvedItem.unit_code,
@@ -251,18 +324,20 @@ const QuoteItem = {
     const totalPrice = quantity * unitPrice;
     const displayOrder = resolvedItem.display_order ?? await getNextDisplayOrder(knexOrTrx, tenant, item.quote_id);
 
-    const [createdItem] = await quoteTable<IQuoteItem>(knexOrTrx, tenant, 'quote_items')
-      .insert({
-        tenant,
-        ...resolvedItem,
-        quantity,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        net_amount: totalPrice,
-        tax_amount: 0,
-        display_order: displayOrder,
-      })
-      .returning('*');
+    const [createdItem] = await withQuoteLineImage(knexOrTrx, tenant, imageSource, async (conn, image) =>
+      quoteTable<IQuoteItem>(conn, tenant, 'quote_items')
+        .insert({
+          tenant,
+          ...resolvedItem,
+          ...image,
+          quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          net_amount: totalPrice,
+          tax_amount: 0,
+          display_order: displayOrder,
+        })
+        .returning('*'));
 
     await recalculateQuoteFinancials(knexOrTrx, tenant, item.quote_id);
 
@@ -277,7 +352,8 @@ const QuoteItem = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     quoteItemId: string,
-    updateData: Omit<Partial<IQuoteItem>, 'catalog_description'>
+    updateData: Omit<Partial<IQuoteItem>, 'catalog_description' | 'image_document_id' | 'image_file_id' | 'image_hidden'>
+      & { image_choice?: QuoteLineImageChoice }
   ): Promise<IQuoteItem> {
     if (!tenant) {
       throw new Error('Tenant context is required for updating quote item');
@@ -302,8 +378,8 @@ const QuoteItem = {
     // `catalog_description` is not caller-writable. Drop it from the update
     // payload unconditionally — even if a value smuggles past schema
     // validation — so ordinary edits can never overwrite the stored snapshot.
-    let resolvedUpdate: Partial<IQuoteItem> = { ...updateData };
-    delete (resolvedUpdate as Partial<IQuoteItem> & { catalog_description?: string | null }).catalog_description;
+    let resolvedUpdate: Partial<IQuoteItem> = withoutServerFields(updateData);
+    let imageSource: QuoteLineImageSource | null = null;
 
     // Catalog selection change: recapture name/SKU/kind/catalog description
     // together from the fresh, tenant-scoped catalog row. Ordinary edits
@@ -316,15 +392,28 @@ const QuoteItem = {
       if (updateData.service_id) {
         const service = await quoteTable<QuoteItemServiceLookupRow>(knexOrTrx, tenant, 'service_catalog')
           .where({ service_id: updateData.service_id })
-          .select('service_name', 'description', 'sku', 'unit_of_measure', 'unit_code', 'billing_method', 'item_kind')
+          .select('service_name', 'description', 'sku', 'unit_of_measure', 'unit_code', 'billing_method', 'item_kind', 'tax_rate_id')
           .first();
 
         if (!service) {
           throw new Error(`Service ${updateData.service_id} not found in tenant ${tenant}`);
         }
 
+        // Re-deriving tax treatment belongs with the rest of the catalog
+        // recapture: a new service brings its own tax configuration unless the
+        // caller sent an explicit choice in the same update.
+        const taxTreatment = updateData.is_taxable === undefined
+          ? await deriveServiceTaxTreatment(knexOrTrx, tenant, service.tax_rate_id)
+          : null;
+
         resolvedUpdate = {
           ...resolvedUpdate,
+          ...(taxTreatment
+            ? {
+              is_taxable: taxTreatment.isTaxable,
+              tax_region: updateData.tax_region ?? taxTreatment.taxRegion,
+            }
+            : {}),
           service_name: service.service_name,
           service_sku: service.sku ?? null,
           unit_of_measure: updateData.unit_of_measure ?? service.unit_of_measure ?? null,
@@ -333,7 +422,9 @@ const QuoteItem = {
           service_item_kind: service.item_kind ?? 'service',
           catalog_description: normalizeCatalogDescription(service.description),
         };
+        imageSource = service.item_kind === 'product' ? { productId: updateData.service_id } : 'none';
       } else {
+        imageSource = 'none';
         resolvedUpdate = {
           ...resolvedUpdate,
           service_name: null,
@@ -342,6 +433,13 @@ const QuoteItem = {
           catalog_description: null,
         };
       }
+    }
+
+    const productId = updateData.service_id === undefined ? existingItem.service_id : updateData.service_id;
+    if (updateData.image_choice === 'none') {
+      imageSource = 'hidden';
+    } else if (updateData.image_choice === 'product' && productId) {
+      imageSource = { productId };
     }
 
     if (resolvedUpdate.unit_of_measure !== undefined || resolvedUpdate.unit_code !== undefined) {
@@ -356,16 +454,23 @@ const QuoteItem = {
       );
     }
 
-    const [updatedItem] = await quoteTable<IQuoteItem>(knexOrTrx, tenant, 'quote_items')
-      .where({ quote_item_id: quoteItemId })
-      .update({
-        ...resolvedUpdate,
-        quantity,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        net_amount: totalPrice,
-      })
-      .returning('*');
+    const [updatedItem] = await withQuoteLineImage(knexOrTrx, tenant, imageSource, async (conn, image) => {
+      const rows = await quoteTable<IQuoteItem>(conn, tenant, 'quote_items')
+        .where({ quote_item_id: quoteItemId })
+        .update({
+          ...resolvedUpdate,
+          ...image,
+          quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          net_amount: totalPrice,
+        })
+        .returning('*');
+      if (imageSource && existingItem.image_file_id !== image.image_file_id) {
+        await releaseQuoteImageFiles(conn, tenant, [existingItem.image_file_id]);
+      }
+      return rows;
+    });
 
     await recalculateQuoteFinancials(knexOrTrx, tenant, existingItem.quote_id);
 
@@ -387,7 +492,7 @@ const QuoteItem = {
 
     const existingItem = await quoteTable<IQuoteItem>(knexOrTrx, tenant, 'quote_items')
       .where({ quote_item_id: quoteItemId })
-      .select('quote_id')
+      .select('quote_id', 'image_file_id')
       .first();
 
     if (!existingItem) {
@@ -397,6 +502,7 @@ const QuoteItem = {
     await quoteTable(knexOrTrx, tenant, 'quote_items')
       .where({ quote_item_id: quoteItemId })
       .del();
+    await releaseQuoteImageFiles(knexOrTrx, tenant, [existingItem.image_file_id]);
 
     const remainingItems = await quoteTable<IQuoteItem>(knexOrTrx, tenant, 'quote_items')
       .where({ quote_id: existingItem.quote_id })

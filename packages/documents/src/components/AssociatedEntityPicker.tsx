@@ -1,21 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { DocumentAssociationEntityType, IClient, IContact } from '@alga-psa/types';
+import type { DocumentAssociationEntityType, IContact } from '@alga-psa/types';
 import SearchableSelect, { type SelectOption as SearchableSelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import AsyncSearchableSelect, { type SelectOption as AsyncSelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { documentEntityTypeLabel, documentEntityTypeNoun } from '../lib/entityTypeLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useClientPickerSearch } from '@alga-psa/ui/context';
+import { useClientNames } from '@alga-psa/ui/hooks';
 import {
-  getDocumentAssociationClientsForPicker,
   getDocumentAssociationContactsForPicker,
   searchDocumentAssociationEntities,
 } from '../actions/documentActions';
 
 export type PickerAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface AssociatedEntityPickerProps {
@@ -43,6 +44,7 @@ const SEARCHABLE_ENTITY_TYPES = new Set<string>([
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
@@ -54,14 +56,8 @@ const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
   'contract',
   'quote',
   'opportunity',
+  'product',
 ];
-
-function formatEntityTypeLabel(entityType: string): string {
-  return entityType
-    .split('_')
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(' ');
-}
 
 export default function AssociatedEntityPicker({
   id,
@@ -79,29 +75,26 @@ export default function AssociatedEntityPicker({
   disabled = false,
 }: AssociatedEntityPickerProps): React.JSX.Element {
   const { t } = useTranslation('common');
-  const [clients, setClients] = useState<IClient[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);
-  const [clientsLoading, setClientsLoading] = useState(false);
   const [contactsLoading, setContactsLoading] = useState(false);
-  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
-  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const allowedSet = useMemo(() => allowedEntityTypes ? new Set<string>(allowedEntityTypes) : null, [allowedEntityTypes]);
   const selectedEntityType = !allowedSet || allowedSet.has(entityType) ? entityType : '';
   const selectedSearchableEntityType = SEARCHABLE_ENTITY_TYPES.has(selectedEntityType)
     ? selectedEntityType as PickerAssociationEntityType
     : undefined;
-  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All Entities');
-  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated Entity Type');
-  const selectedEntityTypeLabel = selectedEntityType ? formatEntityTypeLabel(selectedEntityType) : '';
+  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All entities');
+  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated entity type');
+  const selectedEntityTypeLabel = selectedEntityType ? documentEntityTypeLabel(selectedEntityType, t) : '';
+  const selectedEntityTypeNoun = selectedEntityType ? documentEntityTypeNoun(selectedEntityType, t) : '';
 
   const typeOptions = useMemo<SearchableSelectOption[]>(() => {
     const sourceOptions = entityTypeOptions?.length
       ? entityTypeOptions
-      : DEFAULT_ENTITY_TYPES.map((value) => ({ value, label: formatEntityTypeLabel(value) }));
+      : DEFAULT_ENTITY_TYPES.map((value) => ({ value, label: documentEntityTypeLabel(value, t) }));
 
     const normalizedOptions = sourceOptions
       .map((option) => ({
-        label: typeof option.label === 'string' ? option.label : formatEntityTypeLabel(option.value),
+        label: typeof option.label === 'string' ? option.label : documentEntityTypeLabel(option.value, t),
         value: option.value === 'all_entities' ? noEntityTypeValue : option.value,
       }))
       .filter((option) => option.value === noEntityTypeValue || !allowedSet || allowedSet.has(option.value));
@@ -110,7 +103,7 @@ export default function AssociatedEntityPicker({
     return hasEmptyOption
       ? normalizedOptions
       : [{ value: noEntityTypeValue, label: emptyTypeLabel }, ...normalizedOptions];
-  }, [allowedEntityTypes, allowedSet, emptyTypeLabel, entityTypeOptions, noEntityTypeValue]);
+  }, [allowedEntityTypes, allowedSet, emptyTypeLabel, entityTypeOptions, noEntityTypeValue, t]);
 
   const loadOptions = useCallback(async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
     if (!selectedSearchableEntityType) {
@@ -119,36 +112,6 @@ export default function AssociatedEntityPicker({
 
     return searchDocumentAssociationEntities(selectedSearchableEntityType, search, page, limit);
   }, [selectedSearchableEntityType]);
-
-  useEffect(() => {
-    if (selectedEntityType !== 'client') {
-      return;
-    }
-
-    let cancelled = false;
-    setClientsLoading(true);
-    getDocumentAssociationClientsForPicker()
-      .then((rows) => {
-        if (!cancelled) {
-          setClients(rows);
-        }
-      })
-      .catch((error) => {
-        console.error('[AssociatedEntityPicker] Failed to load clients:', error);
-        if (!cancelled) {
-          setClients([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setClientsLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedEntityType]);
 
   useEffect(() => {
     if (selectedEntityType !== 'contact') {
@@ -180,6 +143,16 @@ export default function AssociatedEntityPicker({
     };
   }, [selectedEntityType]);
 
+  // An already-associated client keeps its name when the caller holds only the id (a deep link or a
+  // restored filter). Resolved by id through the shell's searcher; the client list is never loaded.
+  const { searchClients } = useClientPickerSearch();
+  const clientIdToResolve = selectedSearchableEntityType === 'client' && entityId && !selectedEntityLabel
+    ? [entityId]
+    : [];
+  const { clients: resolvedClients } = useClientNames(clientIdToResolve, searchClients);
+  const resolvedEntityLabel = selectedEntityLabel
+    ?? (selectedSearchableEntityType === 'client' && entityId ? resolvedClients[entityId]?.client_name : undefined);
+
   const handleTypeChange = useCallback((value: string) => {
     onEntityChange('', undefined);
     onEntityTypeChange(value === noEntityTypeValue ? '' : value);
@@ -206,37 +179,7 @@ export default function AssociatedEntityPicker({
       />
 
       {selectedSearchableEntityType && (
-        selectedSearchableEntityType === 'client' ? (
-          <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-600))] mb-1">
-              {entityPickerLabel ?? t('documents.associatedEntityPicker.entityLabel', {
-                entityType: selectedEntityTypeLabel,
-                defaultValue: selectedEntityTypeLabel,
-              })}
-            </label>
-            <ClientPicker
-              id={`${id}-entity`}
-              clients={clients}
-              selectedClientId={entityId || null}
-              onSelect={(clientId) => {
-                const selectedClient = clients.find((client) => client.client_id === clientId);
-                onEntityChange(clientId ?? '', selectedClient?.client_name);
-              }}
-              filterState={clientFilterState}
-              onFilterStateChange={setClientFilterState}
-              clientTypeFilter={clientTypeFilter}
-              onClientTypeFilterChange={setClientTypeFilter}
-              placeholder={clientsLoading
-                ? t('documents.associatedEntityPicker.loadingClients', 'Loading clients...')
-                : t('documents.associatedEntityPicker.entityPlaceholder', {
-                    entityType: selectedEntityTypeLabel.toLowerCase(),
-                    defaultValue: `Select ${selectedEntityTypeLabel.toLowerCase()}`,
-                  })}
-              disabled={disabled || clientsLoading}
-              className="w-full"
-            />
-          </div>
-        ) : selectedSearchableEntityType === 'contact' ? (
+        selectedSearchableEntityType === 'contact' ? (
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-600))] mb-1">
               {entityPickerLabel ?? t('documents.associatedEntityPicker.entityLabel', {
@@ -255,8 +198,8 @@ export default function AssociatedEntityPicker({
               placeholder={contactsLoading
                 ? t('documents.associatedEntityPicker.loadingContacts', 'Loading contacts...')
                 : t('documents.associatedEntityPicker.entityPlaceholder', {
-                    entityType: selectedEntityTypeLabel.toLowerCase(),
-                    defaultValue: `Select ${selectedEntityTypeLabel.toLowerCase()}`,
+                    entityType: selectedEntityTypeNoun,
+                    defaultValue: `Select ${selectedEntityTypeNoun}`,
                   })}
               disabled={disabled || contactsLoading}
               buttonWidth="full"
@@ -270,20 +213,20 @@ export default function AssociatedEntityPicker({
               defaultValue: selectedEntityTypeLabel,
             })}
             value={entityId || ''}
-            selectedLabel={selectedEntityLabel}
+            selectedLabel={resolvedEntityLabel}
             onChange={handleEntityChange}
             loadOptions={loadOptions}
             placeholder={t('documents.associatedEntityPicker.entityPlaceholder', {
-              entityType: selectedEntityTypeLabel.toLowerCase(),
-              defaultValue: `Select ${selectedEntityTypeLabel.toLowerCase()}`,
+              entityType: selectedEntityTypeNoun,
+              defaultValue: `Select ${selectedEntityTypeNoun}`,
             })}
             searchPlaceholder={t('documents.associatedEntityPicker.entitySearchPlaceholder', {
-              entityType: selectedEntityTypeLabel.toLowerCase(),
-              defaultValue: `Search ${selectedEntityTypeLabel.toLowerCase()}...`,
+              entityType: selectedEntityTypeNoun,
+              defaultValue: `Search ${selectedEntityTypeNoun}...`,
             })}
             emptyMessage={t('documents.associatedEntityPicker.noEntities', {
-              entityType: selectedEntityTypeLabel.toLowerCase(),
-              defaultValue: `No ${selectedEntityTypeLabel.toLowerCase()} found`,
+              entityType: selectedEntityTypeNoun,
+              defaultValue: `No ${selectedEntityTypeNoun} found`,
             })}
             dropdownMode="overlay"
             disabled={disabled}

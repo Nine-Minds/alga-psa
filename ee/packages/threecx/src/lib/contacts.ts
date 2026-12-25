@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { removeInvoiceCopyRecipientsForContact } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { ContactModel, type CreateContactInput } from '@alga-psa/shared/models/contactModel';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -21,7 +22,7 @@ export const THREECX_CONTACT_PENDING_ENTITY_TYPE = 'contact-pending';
 export const THREECX_CRM_CREATE_EXTERNAL_ID = 'crm-create';
 export const THREECX_PENDING_QUERY_PARAM = 'threecxPending';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type CreatedContact = Awaited<ReturnType<typeof ContactModel.createContact>>;
 
@@ -121,13 +122,13 @@ function splitName(fullName: string | null | undefined): { firstName: string; la
   return { firstName: trimmed.slice(0, spaceIndex), lastName: trimmed.slice(spaceIndex + 1) };
 }
 
-function buildFullName(firstName: string, lastName: string, fallbacks: string[]): string {
+export function buildFullName(firstName: string, lastName: string, fallbacks: string[]): string {
   const name = `${firstName} ${lastName}`.trim();
   if (name) return name;
   return fallbacks.find((value) => value.trim())?.trim() ?? '';
 }
 
-function buildPhoneNumbers(number: string): CreateContactInput['phone_numbers'] {
+export function buildPhoneNumbers(number: string): CreateContactInput['phone_numbers'] {
   const trimmed = number.trim();
   if (!trimmed) return [];
   return [{ phone_number: trimmed, canonical_type: 'work', is_default: true, display_order: 0 }];
@@ -350,7 +351,7 @@ function metaId(meta: Record<string, unknown>, key: string): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
-function queueRowsQuery(db: ReturnType<typeof tenantDb>, entityType: string) {
+export function queueRowsQuery(db: ReturnType<typeof tenantDb>, entityType: string) {
   return db
     .table(MAPPINGS_TABLE)
     .where({ integration_type: THREECX_PROVIDER, alga_entity_type: entityType })
@@ -445,58 +446,18 @@ export async function mapThreecxContactToClient(
   if (input.clientId) {
     await assertClientExists(db, input.clientId);
     const clientId = input.clientId;
-    await withTransaction(knex, (trx) =>
-      trackContactUpdates(trx, tenantId, [input.contactId], ['client_id'], () =>
+    await withTransaction(knex, async (trx) => {
+      await trackContactUpdates(trx, tenantId, [input.contactId], ['client_id'], () =>
         tenantDb(trx, tenantId)
           .table('contacts')
           .where({ contact_name_id: input.contactId })
           .update({ client_id: clientId, updated_at: trx.fn.now() })
-      )
-    );
+      );
+      await removeInvoiceCopyRecipientsForContact(trx, tenantId, input.contactId, { keepClientId: clientId });
+    });
   }
 
   await queueRowsQuery(db, THREECX_CONTACT_ORIGIN_ENTITY_TYPE).where({ alga_entity_id: input.contactId }).delete();
-}
-
-export interface ThreecxCompletePendingContactInput {
-  pendingId: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  number: string;
-  clientId: string | null;
-}
-
-/** Creates the contact the pending row stood in for, then removes the row. */
-export async function completeThreecxPendingContact(
-  tenantId: string,
-  input: ThreecxCompletePendingContactInput,
-): Promise<{ contactId: string }> {
-  const email = input.email.trim().toLowerCase();
-  if (!EMAIL_PATTERN.test(email)) {
-    throw new Error('VALIDATION_ERROR: Please enter a valid email address');
-  }
-
-  const { knex } = await createTenantKnex(tenantId);
-  const db = tenantDb(knex, tenantId);
-  const pending = await queueRowsQuery(db, THREECX_CONTACT_PENDING_ENTITY_TYPE)
-    .where({ alga_entity_id: input.pendingId })
-    .first('alga_entity_id');
-  if (!pending) {
-    throw new Error('NOT_FOUND: The pending 3CX contact no longer exists');
-  }
-
-  const number = input.number.trim();
-  const created = await createContactRecord(tenantId, {
-    fullName: buildFullName(input.firstName.trim(), input.lastName.trim(), [number, email]),
-    email,
-    number,
-    clientId: input.clientId,
-  });
-
-  await queueRowsQuery(db, THREECX_CONTACT_PENDING_ENTITY_TYPE).where({ alga_entity_id: input.pendingId }).delete();
-
-  return { contactId: created.contact_name_id };
 }
 
 /** Drops a pending row without creating anything. */

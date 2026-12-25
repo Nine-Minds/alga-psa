@@ -16,6 +16,7 @@ import type { BundleStatusPropagationPreview } from '../lib/ticketBundlePropagat
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from './ticket/TicketNotificationSuppressionControl';
+import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
 
 export type BulkStatusConfirmOptions = {
   suppressContactNotifications?: boolean;
@@ -63,10 +64,8 @@ export default function BulkChangeStatusDialog({
 }: BulkChangeStatusDialogProps) {
   const { t } = useTranslation(['features/tickets', 'common']);
   const [selectedStatusId, setSelectedStatusId] = useState<string>('');
-  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>({
-    suppressContactNotifications: false,
-    suppressInternalNotifications: false,
-  });
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
+  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(defaultNotificationSuppression);
   const [bundlePreviews, setBundlePreviews] = useState<Record<string, BundleStatusPropagationPreview>>({});
   const [isLoadingPreviews, setIsLoadingPreviews] = useState(false);
   const [propagationMode, setPropagationMode] = useState<'children' | 'masters'>('children');
@@ -76,16 +75,13 @@ export default function BulkChangeStatusDialog({
   useEffect(() => {
     if (isOpen) {
       setSelectedStatusId('');
-      setNotificationSuppression({
-        suppressContactNotifications: false,
-        suppressInternalNotifications: false,
-      });
+      setNotificationSuppression(defaultNotificationSuppression());
       setBundlePreviews({});
       setPropagationMode('children');
       setResolution('');
       setResolutionIsInternal(false);
     }
-  }, [isOpen]);
+  }, [isOpen, defaultNotificationSuppression]);
 
   // Load the per-master propagation previews whenever a status is chosen.
   useEffect(() => {
@@ -161,7 +157,7 @@ export default function BulkChangeStatusDialog({
       onClose={onClose}
       hasUnsavedChanges={trimmedResolution.length > 0}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.status.dialogTitle', 'Change Status for Selected Tickets')}
+      title={t('bulk.status.dialogTitle', 'Change status for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
@@ -227,7 +223,7 @@ export default function BulkChangeStatusDialog({
                 disabled={isSubmitting}
               />
               <Label htmlFor={`${idPrefix}-resolution-internal`}>
-                {t('info.markResolutionInternal', 'Mark as Internal')}
+                {t('info.markResolutionInternal', 'Mark as internal')}
               </Label>
             </div>
             <p id={`${idPrefix}-resolution-hint`} className="text-xs text-gray-600">
@@ -308,7 +304,7 @@ export default function BulkChangeStatusDialog({
               ? t('bulk.status.submitting', 'Updating...')
               : t('bulk.status.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
         </div>

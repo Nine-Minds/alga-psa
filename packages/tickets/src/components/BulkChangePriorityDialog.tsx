@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from './ticket/TicketNotificationSuppressionControl';
+import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
 
 interface BulkChangePriorityDialogProps {
   isOpen: boolean;
@@ -34,20 +35,15 @@ export default function BulkChangePriorityDialog({
 }: BulkChangePriorityDialogProps) {
   const { t } = useTranslation(['features/tickets', 'common']);
   const [priorityId, setPriorityId] = useState<string>('');
-  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>({
-    suppressContactNotifications: false,
-    suppressInternalNotifications: false,
-  });
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
+  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(defaultNotificationSuppression);
 
   useEffect(() => {
     if (isOpen) {
       setPriorityId('');
-      setNotificationSuppression({
-        suppressContactNotifications: false,
-        suppressInternalNotifications: false,
-      });
+      setNotificationSuppression(defaultNotificationSuppression());
     }
-  }, [isOpen]);
+  }, [isOpen, defaultNotificationSuppression]);
 
   const canConfirm = !!priorityId;
 
@@ -62,7 +58,7 @@ export default function BulkChangePriorityDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.priority.dialogTitle', 'Change Priority for Selected Tickets')}
+      title={t('bulk.priority.dialogTitle', 'Change priority for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
@@ -112,7 +108,7 @@ export default function BulkChangePriorityDialog({
               ? t('bulk.priority.submitting', 'Updating...')
               : t('bulk.priority.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
         </div>

@@ -76,9 +76,12 @@ describe('menuConfig i18n metadata', () => {
 
     expect(keyedSubItems.map((item) => item.translationKey)).toEqual([
       'nav.ticketsAll',
+      'nav.ticketsCustomer',
       'nav.ticketsRecurring',
       'nav.ticketsTemplates',
       'nav.ticketsCannedResponses',
+      'nav.serviceRequestsManage',
+      'nav.serviceRequestsSubmit',
       'nav.projectsAll',
       'nav.projectsTemplates',
       'nav.marketing.calendar',
@@ -93,6 +96,9 @@ describe('menuConfig i18n metadata', () => {
       'nav.assetsAll',
       'nav.assetsMaintenance',
       'nav.assetsCustody',
+      'nav.assetsLicenses',
+      'nav.assetsCheckouts',
+      'nav.assetsAudits',
       'nav.timeEntry',
       'nav.approvals',
       'nav.controlPanel',
@@ -171,6 +177,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.billing.billingCycles',
       'nav.billing.servicePeriods',
       'nav.billing.credits',
+      'nav.billing.payments',
       'nav.billing.quotes',
       'nav.billing.quoteBusinessTemplates',
       'nav.billing.quoteLayouts',
@@ -182,6 +189,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.billing.usageTracking',
       'nav.billing.reports',
       'nav.billing.accountingExports',
+      'nav.billing.marketplaceIssues',
     ]);
   });
 
@@ -220,6 +228,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.inventoryKits',
       'nav.inventoryMargin',
       'nav.inventoryGhostUsage',
+      'nav.inventoryValue',
     ]);
   });
 });

@@ -6,7 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { revalidatePath } from 'next/cache';
-import { assertMspOrClientPortalOwnClientPermission } from '../lib/authHelpers';
+import { assertMspOrClientPortalOwnClientPermission, assertMspPermission, hasMspPermission } from '../lib/authHelpers';
 import {
   createLocation,
   deleteLocation,
@@ -142,6 +142,86 @@ export const getClientLocations = withAuth(async (user, { tenant }, clientId: st
         .orderBy('location_name', 'asc');
 
       return locations;
+    });
+  } catch (error) {
+    const expected = clientLocationActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
+});
+
+export interface ClientLocationContact {
+  contact_name_id: string;
+  full_name: string;
+  is_primary: boolean;
+}
+
+async function readClientLocationContacts(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  locationIds?: string[],
+): Promise<Record<string, ClientLocationContact[]>> {
+  const db = tenantDb(trx, tenant);
+  const query = db.table('contact_locations as cl');
+  db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'cl.contact_name_id');
+  db.tenantJoin(query, 'client_locations as loc', 'loc.location_id', 'cl.location_id');
+
+  if (locationIds) {
+    query.whereIn('cl.location_id', locationIds);
+  }
+
+  const rows = await query
+    .where('loc.client_id', clientId)
+    .select('cl.location_id', 'c.contact_name_id', 'c.full_name', 'cl.is_primary')
+    .orderBy('c.full_name', 'asc') as Array<ClientLocationContact & { location_id: string }>;
+
+  const byLocation: Record<string, ClientLocationContact[]> = {};
+  for (const row of rows) {
+    (byLocation[row.location_id] ??= []).push({
+      contact_name_id: row.contact_name_id,
+      full_name: row.full_name,
+      is_primary: Boolean(row.is_primary),
+    });
+  }
+  return byLocation;
+}
+
+/**
+ * Who works at each of a client's locations, in one batched read for the whole Locations tab, so
+ * the count chip on every card costs a single query rather than one per card.
+ *
+ * Reading it is reading the client's contact list, so it asks for contact read on top of client
+ * read, and only an MSP user may: a portal user has no business with a roster of their colleagues'
+ * names, and the links the chip expands to are MSP pages.
+ */
+export const getClientLocationContacts = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<Record<string, ClientLocationContact[]> | ClientLocationActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertMspPermission(
+        user,
+        'client',
+        'read',
+        'Permission denied: Cannot read client locations',
+        trx
+      );
+      await assertMspPermission(
+        user,
+        'contact',
+        'read',
+        'Permission denied: Cannot read contacts',
+        trx
+      );
+
+      return readClientLocationContacts(trx, tenant, clientId);
     });
   } catch (error) {
     const expected = clientLocationActionErrorFrom(error);
@@ -424,4 +504,72 @@ export const getDefaultClientLocation = withAuth(async (user, { tenant }, client
 
     return location || null;
   });
+});
+
+export interface ClientLocationsWithContacts {
+  locations: IClientLocation[];
+  contactsByLocation: Record<string, ClientLocationContact[]>;
+}
+
+/**
+ * Single-round-trip read for the MSP Client Locations view: loads active locations
+ * and (when the caller also holds MSP `contact:read`) the contacts at each location
+ * in one transaction. Strictly MSP-only — client portal callers use `getClientLocations`
+ * with `showContacts={false}` and are refused here.
+ */
+export const getClientLocationsWithContacts = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<ClientLocationsWithContacts | ClientLocationActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertMspPermission(
+        user,
+        'client',
+        'read',
+        'Permission denied: Cannot read client locations',
+        trx
+      );
+
+      const db = tenantDb(trx, tenant);
+      const locations = await db.table<IClientLocation>('client_locations')
+        .where({
+          client_id: clientId,
+          is_active: true
+        })
+        .orderBy('is_default', 'desc')
+        .orderBy('location_name', 'asc');
+
+      if (locations.length === 0) {
+        return { locations, contactsByLocation: {} };
+      }
+
+      // A failed PostgreSQL query aborts its transaction. Roll back the optional
+      // work to a savepoint so the authorized location read can still commit.
+      try {
+        const contactsByLocation = await trx.transaction(async (contactTrx) => {
+          if (!await hasMspPermission(user, 'contact', 'read', contactTrx)) return {};
+          return readClientLocationContacts(
+            contactTrx,
+            tenant,
+            clientId,
+            locations.map((location) => location.location_id),
+          );
+        });
+        return { locations, contactsByLocation };
+      } catch (error) {
+        console.warn('[getClientLocationsWithContacts] Optional contact lookup failed', error);
+        return { locations, contactsByLocation: {} };
+      }
+    });
+  } catch (error) {
+    const expected = clientLocationActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
 });

@@ -75,6 +75,7 @@
       "loadPermissions": "Impossibile caricare le autorizzazioni.",
       "loadCurrentUser": "Impossibile caricare l'utente corrente.",
       "unknown": "Si è verificato un errore sconosciuto",
+      "deepLinkEntryUnavailable": "Impossibile aprire questa voce del calendario. Potrebbe essere stata eliminata o potresti non avervi accesso.",
       "deleteFailed": "Impossibile eliminare la voce di pianificazione",
       "deleteUnexpected": "Si è verificato un errore durante l'eliminazione della voce del programma",
       "updateFailed": "Impossibile aggiornare la voce di pianificazione: {{error}}",
@@ -90,7 +91,9 @@
       "views": {
         "month": "Mese",
         "week": "Settimana",
-        "day": "Giorno"
+        "day": "Giorno",
+        "agenda": "Agenda",
+        "work_week": "Settimana lavorativa"
       }
     },
     "event": {
@@ -142,7 +145,8 @@
       "title": "Occupato",
       "close": "Chiudi",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Carica altri appuntamenti"
   },
   "weeklyEvent": {
     "actions": {
@@ -196,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Torna all'elenco",
       "title": "Richiedi dettagli",
       "section": {
         "requestInformation": "Richiedi informazioni"
@@ -225,7 +228,7 @@
     "approval": {
       "title": "Dettagli di approvazione",
       "fields": {
-        "assignedTechnician": "Assegna Tecnico *",
+        "assignedTechnician": "Assegna tecnico *",
         "finalDateTime": "Data e ora finali",
         "internalNotes": "Note interne (facoltativo)",
         "linkedTicket": "Link al ticket (facoltativo)",
@@ -411,15 +414,15 @@
       },
       "actions": {
         "save": "Salva ore utente",
-        "retry": "Riprova",
-        "saving": "Salvataggio..."
+        "retry": "Riprova"
       },
       "feedback": {
         "selectUserError": "Seleziona un utente",
         "saveSuccess": "Ore utente salvate",
         "saveError": "Impossibile salvare le ore utente",
         "deleteSuccess": "Disponibilità utente eliminata",
-        "deleteError": "Impossibile eliminare la disponibilità dell'utente"
+        "deleteError": "Impossibile eliminare la disponibilità dell'utente",
+        "loadError": "Impossibile caricare le ore utente"
       },
       "deleteDialog": {
         "title": "Elimina disponibilità utente",
@@ -472,25 +475,44 @@
         "noLimit": "Nessun limite"
       },
       "actions": {
-        "save": "Salva regole di servizio"
+        "save": "Salva regole di servizio",
+        "savePortalBooking": "Salva impostazioni di prenotazione del portale"
       },
       "feedback": {
         "selectServiceError": "Seleziona un servizio",
         "saveSuccess": "Regole del servizio salvate",
         "saveError": "Impossibile salvare le regole del servizio",
         "deleteSuccess": "Regole del servizio eliminate",
-        "deleteError": "Impossibile eliminare le regole del servizio"
+        "deleteError": "Impossibile eliminare le regole del servizio",
+        "portalBookingSaveSuccess": "Impostazioni di prenotazione del portale clienti salvate"
       },
       "deleteDialog": {
         "title": "Elimina regole del servizio",
         "message": "Sei sicuro di voler eliminare le regole per {{serviceName}}? Questa azione non può essere annullata."
+      },
+      "portalBooking": {
+        "title": "Prenotazioni nel portale clienti",
+        "description": "Ciò che i clienti vedono quando richiedono un appuntamento dal portale."
+      },
+      "portalHideContractServices": {
+        "label": "Mostra nel portale clienti solo i servizi configurati per la prenotazione",
+        "help": "Nasconde i servizi che i clienti ereditano dai loro contratti: il portale elenca solo i servizi configurati sopra con «Consenti prenotazione senza contratto»."
+      },
+      "portalDefaultService": {
+        "label": "Servizio di prenotazione predefinito",
+        "none": "Nessun valore predefinito: scelta del cliente",
+        "help": "Viene preselezionato per i clienti, così non devono mai scegliere un servizio. Scegli uno dei servizi configurati: finché non lo fai, non viene preselezionato nulla."
+      },
+      "portalShowServiceRates": {
+        "label": "Mostra ai clienti le tariffe dei servizi",
+        "help": "Se disattivato, i clienti non vedono mai il prezzo di un servizio durante la prenotazione."
       }
     },
     "exceptions": {
       "form": {
         "title": "Aggiungi eccezione",
         "date": {
-          "label": "Seleziona Data"
+          "label": "Seleziona data"
         },
         "user": {
           "label": "Utente (facoltativo: lasciare vuoto per tutta l'azienda)",
@@ -553,8 +575,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Salva",
-        "saving": "Salvataggio...",
         "verify": "Verifica",
         "verifying": "Verifica in corso...",
         "openRunbook": "Apri runbook di configurazione"
@@ -605,7 +625,7 @@
     },
     "fields": {
       "title": "Titolo",
-      "assignedUsers": "Utenti Assegnati *",
+      "assignedUsers": "Utenti assegnati *",
       "privateEntry": "Ingresso privato (non visibile agli altri utenti)",
       "start": "Inizio *",
       "end": "Fine *",
@@ -620,7 +640,6 @@
     "actions": {
       "cancel": "Annulla",
       "close": "Chiudi",
-      "save": "Salva",
       "delete": "Elimina voce"
     },
     "workItem": {
@@ -661,7 +680,7 @@
         "phone": "Telefono"
       },
       "requestedDateTimeLabel": "Data e ora richieste",
-      "assignTechnicianLabel": "Assegna Tecnico *",
+      "assignTechnicianLabel": "Assegna tecnico *",
       "assignTechnicianPlaceholder": "Seleziona tecnico",
       "scheduledDateTimeLabel": "Data e ora pianificate",
       "noNotes": "Nessuna nota fornita",
@@ -821,9 +840,7 @@
       "description": "Libero/occupato mostra solo quando sei occupato. Visualizza dettagli mostra le tue voci, tranne quelle private. Modifica consente anche di aggiungere e modificare voci per te."
     },
     "actions": {
-      "cancel": "Annulla",
-      "saving": "Salvataggio...",
-      "save": "Salva"
+      "cancel": "Annulla"
     },
     "settings": {
       "title": "Condivisione del calendario",

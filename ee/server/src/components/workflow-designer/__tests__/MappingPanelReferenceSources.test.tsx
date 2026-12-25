@@ -139,8 +139,8 @@ describe('MappingPanel reference sources', () => {
     expect(screen.getByTestId('mapping-panel-editor')).toHaveTextContent('"varNames":["ticketResult"]');
     expect(screen.getByTestId('mapping-panel-editor')).toHaveTextContent('"metaCount":1');
     expect(screen.queryByText('Payload')).not.toBeInTheDocument();
-    expect(screen.queryByText('Step Outputs (vars)')).not.toBeInTheDocument();
-    expect(screen.queryByText('Workflow Meta')).not.toBeInTheDocument();
+    expect(screen.queryByText('Step outputs (vars)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Workflow meta')).not.toBeInTheDocument();
     expect(screen.queryByTestId('source-data-tree-search')).not.toBeInTheDocument();
   });
 

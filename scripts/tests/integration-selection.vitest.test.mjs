@@ -19,7 +19,8 @@ test('workflow selector and real integration runner agree on git changes and wid
   // Exercise the production entry points in a disposable repository. The
   // runner shim delegates every invocation to the installed Vitest binary;
   // its optional failure models an unavailable affected-test graph only.
-  for (const file of ['scripts/select-integration-tests.mjs', 'scripts/run-tier1-integration.mjs', 'scripts/lib/integration-selection.mjs', 'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/test-discovery.mjs', 'scripts/lib/test-revision.mjs', 'scripts/lib/test-sharding.mjs', 'scripts/lib/flaky-policy.mjs', 'scripts/lib/vitest-flaky-reporter.mjs']) {
+  for (const file of ['scripts/select-integration-tests.mjs', 'scripts/run-tier1-integration.mjs', 'scripts/lib/integration-selection.mjs', 'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/test-discovery.mjs', 'scripts/lib/test-revision.mjs', 'scripts/lib/test-sharding.mjs', 'scripts/lib/flaky-policy.mjs', 'scripts/lib/vitest-flaky-reporter.mjs', 'scripts/lib/vitest-progress-reporter.mjs', 'scripts/lib/flaky-error.mjs',
+    'scripts/lib/server-unit-durations.mjs']) {
     write(file, '');
     copyFileSync(path.join(repository, file), path.join(root, file));
   }
@@ -120,6 +121,18 @@ process.exit(result.status ?? 1);
   write('server/src/test/integration/tier1.manifest.json', JSON.stringify({ paths: ['src/test/integration/floor.test.js', workerFloor] }));
   base = commit();
   assert.deepEqual(execute(), ['floor.test.js', 'worker.test.js']);
+  const cutover = 'ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts';
+  write(cutover, `import { existsSync } from 'node:fs';
+test('cutover starts after the invoice template build', () => {
+  expect(existsSync('../output/invoice-template-built')).toBe(true);
+});`);
+  write('package.json', JSON.stringify({ scripts: { 'build:assemblyscript': 'touch output/invoice-template-built' } }));
+  write('server/vitest.config.mjs', 'export default {test:{include:["src/test/integration/**/*.test.js","../ee/temporal-workflows/src/__tests__/integration/**/*.test.js","../ee/tests/integration/**/*.test.ts"],globals:true,maxWorkers:1,fileParallelism:false}};');
+  write('server/src/test/integration/tier1.manifest.json', JSON.stringify({ paths: [`../${cutover}`] }));
+  base = commit();
+  assert.deepEqual(execute(), ['marketplaceSharedPoolCutover.integration.test.ts']);
+  write('server/src/test/integration/tier1.manifest.json', JSON.stringify({ paths: [workerFloor] }));
+  base = commit();
   git('mv', 'ee/temporal-workflows/src/__tests__/integration/worker.test.js', 'ee/temporal-workflows/src/__tests__/integration/renamed.test.js');
   const missingWorker = run('scripts/run-tier1-integration.mjs', {});
   assert.notEqual(missingWorker.status, 0);

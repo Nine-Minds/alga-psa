@@ -300,7 +300,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
       const mailbox = microsoftMailboxes.find(m => m.providerId === existing?.config?.inboundProviderId)
         || microsoftMailboxes.find(m => m.status === 'connected');
       if (!mailbox) {
-        toast.error(t('managed.outbound.microsoft.noneConnected', 'Authorize a Microsoft 365 mailbox on the Inbound Email tab first.'));
+        toast.error(t('managed.outbound.microsoft.noneConnected', 'Authorize a Microsoft 365 mailbox on the Inbound email tab first.'));
         setOutboundProvider(resolveOutboundProvider(emailSettings.emailProvider));
         return;
       }
@@ -416,7 +416,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
     setSmtpTestResult(null);
     try {
       // Persist current edits first so the test reflects what's on screen.
-      // The masked password ('***') is resolved to the stored secret server-side.
+      // The masked password ('***') means "unchanged"; the saved password is resolved from the secret store server-side.
       const updated = await persistSmtpSettings();
       if (!updated) return;
       const result = await testOutboundEmail(smtpTestRecipient.trim() || undefined);
@@ -628,7 +628,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Mail className="h-5 w-5" />
-                {t('managed.outbound.microsoft.configTitle', 'Microsoft 365 Configuration')}
+                {t('managed.outbound.microsoft.configTitle', 'Microsoft 365 configuration')}
               </CardTitle>
               <CardDescription>
                 {t('managed.outbound.microsoft.configDescription', 'Choose which authorized Microsoft 365 mailbox sends outbound email.')}
@@ -637,7 +637,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
             <CardContent className="space-y-3">
               <div>
                 <Label htmlFor="microsoft-outbound-mailbox">
-                  {t('managed.outbound.microsoft.mailboxLabel', 'Sending Mailbox')}
+                  {t('managed.outbound.microsoft.mailboxLabel', 'Sending mailbox')}
                 </Label>
                 <CustomSelect
                   id="microsoft-outbound-mailbox"
@@ -655,7 +655,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                 <p className="text-sm text-red-600 dark:text-red-400">{microsoftMailboxError}</p>
               ) : microsoftMailboxes.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  {t('managed.outbound.microsoft.none', 'Add and authorize a Microsoft 365 provider on the Inbound Email tab first.')}
+                  {t('managed.outbound.microsoft.none', 'Add and authorize a Microsoft 365 provider on the Inbound email tab first.')}
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -820,7 +820,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                         onClick={handleSaveSmtp}
                         disabled={outboundBusy}
                       >
-                        {savingSmtp ? t('managed.outbound.smtp.savingButton') : t('managed.outbound.smtp.saveButton')}
+                        {savingSmtp ? t('common:actions.saving') : t('managed.outbound.smtp.saveButton')}
                       </Button>
                     </div>
 
@@ -890,7 +890,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Send className="h-5 w-5" />
-                {t('managed.outbound.diagnosticsButton', 'Run Outbound Diagnostics')}
+                {t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -902,7 +902,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                 aria-describedby="outbound-diagnostics-save-help"
               >
                 <Send className="h-4 w-4 mr-2" />
-                {t('managed.outbound.diagnosticsButton', 'Run Outbound Diagnostics')}
+                {t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
               </Button>
               {smtpDirty && (
                 <p id="outbound-diagnostics-save-help" className="text-sm text-muted-foreground">

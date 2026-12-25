@@ -3,7 +3,20 @@
     "folderCount_one": "{{count}} folder",
     "folderCount_few": "{{count}} foldery",
     "folderCount_many": "{{count}} folderów",
-    "folderCount_other": "{{count}} folderów"
+    "folderCount_other": "{{count}} folderów",
+    "help": {
+      "visibleFolders": "Foldery oznaczone {{icon}} są widoczne w portalu klienta.",
+      "title": "Jak działają foldery domyślne",
+      "description": "Te foldery są tworzone automatycznie przy pierwszym otwarciu dokumentów danego obiektu (np. dokumentów klienta). Każdy klient, zgłoszenie lub inny obiekt otrzymuje własną kopię tych folderów — dokumenty są zawsze rozdzielone według obiektu. Nie trzeba tworzyć folderów takich jak „Klient A / Faktury” czy „Klient B / Faktury” — wystarczy raz zdefiniować „/Faktury”, a każdy klient otrzyma własny folder."
+    },
+    "empty": "Nie skonfigurowano jeszcze folderów domyślnych",
+    "loadSuggested": "Wczytaj sugerowane ustawienia domyślne",
+    "addEntityType": "Dodaj typ obiektu",
+    "noFolders": "Brak folderów",
+    "visibleInPortal": "Widoczny w portalu klienta",
+    "hiddenFromPortal": "Ukryty w portalu klienta",
+    "folderPathPlaceholder": "{{folder}} lub {{nested}}",
+    "unsaved": "niezapisane"
   },
   "title": "Dokumenty",
   "noDocuments": "Brak dołączonych dokumentów",
@@ -31,6 +44,7 @@
   "videoUnsupported": "Format wideo ({{mimeType}}) nie jest obsługiwany przez przeglądarkę",
   "videoTagUnsupported": "Twoja przeglądarka nie obsługuje znacznika video.",
   "unnamed": "Bez tytułu",
+  "untitledDocument": "Dokument bez tytułu",
   "videoDownloadInfo": "Wideo zostanie pobrane i można je odtworzyć w domyślnym odtwarzaczu systemowym",
   "previewUnavailableNoId": "Podgląd niedostępny (brak identyfikatora)",
   "previewLoadFailed": "Nie udało się wczytać podglądu",
@@ -78,7 +92,9 @@
     "moveDocumentsSuccess_many": "{{count}} dokumentów przeniesiono do {{destination}}",
     "suggestedDefaultsLoaded_few": "Wczytano wartości domyślne dla {{count}} typów encji",
     "suggestedDefaultsLoaded_many": "Wczytano wartości domyślne dla {{count}} typów encji",
-    "parseContentFailed": "Nie udało się przeanalizować zawartości dokumentu"
+    "parseContentFailed": "Nie udało się przeanalizować zawartości dokumentu",
+    "openFailed": "Nie udało się otworzyć dokumentu",
+    "visibilityToggleFailed": "Nie udało się zaktualizować widoczności"
   },
   "validation": {
     "nameRequired": "Nazwa dokumentu jest wymagana",
@@ -131,7 +147,10 @@
     "rootOption": "Katalog główny (bez folderu)",
     "empty": "Brak dostępnych folderów. Dokumenty zostaną zapisane w katalogu głównym.",
     "bulkMoveDescription_few": "Wybierz folder docelowy dla {{count}} dokumentów",
-    "bulkMoveDescription_many": "Wybierz folder docelowy dla {{count}} dokumentów"
+    "bulkMoveDescription_many": "Wybierz folder docelowy dla {{count}} dokumentów",
+    "createTitle": "Utwórz nowy folder",
+    "showEntityFolders": "Pokaż foldery jednostki",
+    "showAllFolders": "Pokaż wszystkie foldery"
   },
   "filters": {
     "searchLabel": "Szukaj dokumentów",
@@ -189,7 +208,6 @@
     "searchPlaceholder": "Szukaj dokumentów...",
     "foldersLabel": "Foldery",
     "folderHint": "w folderze \"{{folder}}\"",
-    "saving": "Zapisywanie...",
     "selectDocument": "Wybierz dokument",
     "associateSelected": "Powiąż zaznaczone",
     "errors": {
@@ -210,6 +228,7 @@
     "fileError": "Nie udało się przesłać pliku"
   },
   "folders": {
+    "show": "Pokaż foldery",
     "root": "Główny",
     "loadFailed": "Nie udało się wczytać drzewa folderów",
     "deleteConfirm": "Czy na pewno chcesz usunąć folder \"{{name}}\"? Zadziała to tylko, jeśli folder jest pusty.",
@@ -256,14 +275,15 @@
     "loadError": "Nie udało się załadować artykułów. Spróbuj ponownie.",
     "noContent": "Brak dostępnej treści",
     "articleNotFound": "Nie znaleziono artykułu",
-    "backToArticles": "Powrót do artykułów",
     "views": "wyświetleń",
     "wasHelpful": "Czy ten artykuł był pomocny?",
     "yes": "Tak",
     "no": "Nie",
     "feedbackThanks": "Dziękujemy za opinię!",
     "feedbackError": "Nie udało się przesłać opinii",
-    "filterByTags": "Filtruj po tagach..."
+    "filterByTags": "Filtruj po tagach...",
+    "showCategories": "Pokaż kategorie",
+    "collapseCategories": "Zwiń kategorie"
   },
   "visibility": {
     "cascadeTitle": "Zaktualizuj widoczność dokumentów",
@@ -275,7 +295,8 @@
     "hiddenFromClients": "Ukryty przed klientami"
   },
   "empty": {
-    "default": "Nie znaleziono dokumentów"
+    "default": "Nie znaleziono dokumentów",
+    "folder": "Nie znaleziono dokumentów w tym folderze"
   },
   "shared": {
     "statusLabels": {
@@ -318,8 +339,11 @@
   },
   "ticketDocuments": "Dokumenty zgłoszenia",
   "actions": {
-    "save": "Zapisz",
-    "saving": "Zapisywanie...",
+    "markdown": "Markdown",
+    "print": "Drukuj",
+    "edit": "Edytuj",
+    "upload": "Prześlij",
+    "closePreview": "Zamknij podgląd",
     "cancel": "Anuluj"
   },
   "card": {
@@ -339,7 +363,8 @@
     "connection": {
       "connected": "Połączono",
       "connecting": "Łączenie",
-      "disconnected": "Rozłączono"
+      "disconnected": "Rozłączono",
+      "restoreFailed": "Nie udało się przywrócić wspólnej edycji. Sprawdź połączenie i dostęp do dokumentu, a następnie wczytaj edytor ponownie."
     },
     "presence": {
       "unknownUser": "Użytkownik"
@@ -393,7 +418,44 @@
     "pageCount_many": "{{count}} stron",
     "pageCount_other": "{{count}} strony"
   },
+  "fallbackUserName": "Użytkownik",
+  "selectOrCreate": "Wybierz dokument lub utwórz nowy.",
+  "viewMode": {
+    "grid": "Siatka",
+    "list": "Lista"
+  },
+  "unsavedChanges": {
+    "title": "Niezapisane zmiany",
+    "message": "Czy na pewno chcesz anulować? Wszystkie niezapisane zmiany zostaną utracone.",
+    "confirm": "Odrzuć zmiany",
+    "cancel": "Kontynuuj edycję"
+  },
+  "shareLinks": {
+    "types": {
+      "public": "Publiczny",
+      "passwordProtected": "Chroniony hasłem",
+      "portalUsers": "Użytkownicy portalu",
+      "password": "Hasło",
+      "portal": "Portal"
+    },
+    "title": "Link do udostępniania",
+    "description": "Twórz linki do udostępniania „{{name}}” i zarządzaj nimi",
+    "activeLinks": "Aktywne linki",
+    "downloads": "Pobrania: {{used}}/{{max}}",
+    "created": "Utworzono {{date}}",
+    "expires": "Wygasa {{date}}",
+    "typeLabel": "Typ udostępniania",
+    "typePlaceholder": "Wybierz typ udostępniania",
+    "passwordPlaceholder": "Wprowadź hasło",
+    "setExpiration": "Ustaw datę wygaśnięcia",
+    "expirationPlaceholder": "Wybierz datę wygaśnięcia",
+    "limitDownloads": "Ogranicz liczbę pobrań",
+    "maxDownloadsPlaceholder": "Maks. liczba pobrań",
+    "create": "Utwórz link",
+    "createNew": "Utwórz nowy link do udostępniania"
+  },
   "skeleton": {
     "cardLabel": "Szkielet karty dokumentu"
-  }
+  },
+  "offlineManualSave": "Offline — zapis ręczny"
 }

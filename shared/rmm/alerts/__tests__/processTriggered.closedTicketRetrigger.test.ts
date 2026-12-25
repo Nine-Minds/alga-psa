@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NormalizedRmmAlertEvent } from '../contracts';
 
 /**
  * Automation alert ids are deterministic (`automation:<device>:<name>`), so a
@@ -73,7 +74,7 @@ vi.mock('../ticketCreatedEvent', () => ({ publishRmmTicketCreated: async () => u
 
 import { processRmmAlertEvent } from '../processRmmAlertEvent';
 
-const event = {
+const event: NormalizedRmmAlertEvent = {
   kind: 'triggered',
   tenantId: 'tenant-1',
   integrationId: 'int-1',
@@ -82,7 +83,8 @@ const event = {
   externalDeviceId: 'device-1',
   severity: 'critical',
   occurredAt: '2026-10-16T00:00:00.000Z',
-} as any;
+  raw: {},
+};
 
 function existingRow(overrides: Record<string, unknown> = {}) {
   return { alert_id: 'alert-1', status: 'active', ticket_id: 'ticket-old', device_name: 'SRV-01', ...overrides };
@@ -113,6 +115,22 @@ describe('processTriggered with an existing live-status row', () => {
     expect(h.state.updates.some((u) => u.table === 'rmm_alerts' && u.patch.ticket_id === 'ticket-new')).toBe(true);
   });
 
+  it.each([{}, { automation: { name: 'disk full' }, device_id: 'device-1' }])(
+    'persists ordinary provider metadata when re-ticketing a closed alert: %j',
+    async (raw) => {
+      h.state.linkedTicket = { is_closed: true };
+      const result = await processRmmAlertEvent({ knex: {} as any }, { ...event, raw });
+      expect(result).toMatchObject({ outcome: 'ticket_created', ticketId: 'ticket-new' });
+      const reopen = h.state.updates.find((update) => update.table === 'rmm_alerts' && update.patch.status === 'active');
+      expect(reopen).toBeDefined();
+      expect(reopen?.patch.metadata).toBeDefined();
+      expect(JSON.parse(String(reopen?.patch.metadata))).toMatchObject({
+        ...raw,
+        _algaNormalized: { details: null },
+      });
+    }
+  );
+
   it('treats a deleted linked ticket (no FK) like a closed one', async () => {
     h.state.linkedTicket = undefined;
     const result = await processRmmAlertEvent({ knex: {} as any }, event);
@@ -124,5 +142,19 @@ describe('processTriggered with an existing live-status row', () => {
     h.state.linkedTicket = undefined;
     const result = await processRmmAlertEvent({ knex: {} as any }, event);
     expect(result.outcome).toBe('skipped');
+  });
+
+  it('re-evaluates the rules for an unticketed row the caller re-offers', async () => {
+    // An alert recorded before any rule existed: the retry is the only way the
+    // new rule ever sees it, because the condition will not fire again.
+    h.state.existing = existingRow({ ticket_id: null, status: 'active' });
+    h.state.linkedTicket = undefined;
+    const result = await processRmmAlertEvent({ knex: {} as any }, event, { retryUnticketed: true });
+    expect(result).toMatchObject({ outcome: 'ticket_created', alertId: 'alert-1', ticketId: 'ticket-new' });
+  });
+
+  it('still skips a redelivery with an open ticket while retrying unticketed rows', async () => {
+    const result = await processRmmAlertEvent({ knex: {} as any }, event, { retryUnticketed: true });
+    expect(result).toMatchObject({ outcome: 'skipped', ticketId: 'ticket-old' });
   });
 });

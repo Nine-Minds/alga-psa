@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   editCoManagedProjectTaskAction, getCoManagedProjectTaskSnapshotAction, listCoManagedProjectTaskStatusOptionsAction,
@@ -13,6 +15,7 @@ import {
 import { newCoManagedOperationId } from './coManagedOperationId';
 import CoManagedProjectTaskAssignment from './CoManagedProjectTaskAssignment';
 import CoManagedProjectTaskHistory from './CoManagedProjectTaskHistory';
+import CoManagedProjectTaskConversation from './CoManagedProjectTaskConversation';
 
 type Snapshot = NonNullable<Awaited<ReturnType<typeof getCoManagedProjectTaskSnapshotAction>>>;
 type Patch = Snapshot['values'];
@@ -89,7 +92,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
   const statusNames = Object.fromEntries(statuses.map(option => [option.statusMappingId, option.name]));
 
   return <div id="co-managed-task-editor" className="min-w-0 space-y-6">
-    <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.taskHeading', { defaultValue: 'Shared task' })}</h1>
+    <PageHeader title={t('coManaged.sharedTasks.taskHeading', { defaultValue: 'Shared task' })} />
     {!loaded && <p role="status">{t('coManaged.loading')}</p>}
     {loaded && !snapshot && <>
       <Alert><AlertDescription id="co-managed-task-no-reference">
@@ -111,10 +114,17 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
         {status === 'rejected' && <Alert variant="destructive"><AlertDescription id="co-managed-task-rejected">
           {t('coManaged.sharedTasks.rejected', { defaultValue: 'This task could not be saved.' })}</AlertDescription></Alert>}
         {status === 'saved' && <p id="co-managed-task-saved" role="status">{t('coManaged.sharedTasks.saved', { defaultValue: 'Saved.' })}</p>}
-        <Button id="co-managed-task-save" disabled={!dirty || status === 'saving' || status === 'conflict'} onClick={() => void save()}>
-          {t('coManaged.sharedTasks.save', { defaultValue: 'Save' })}</Button>
+        <FormActions
+          id="co-managed-task"
+          mode="edit"
+          isSaving={status === 'saving'}
+          saveDisabled={!dirty || status === 'conflict'}
+          onSave={() => void save()}
+          className="justify-start"
+        />
       </section>
       {assignment}
+      <CoManagedProjectTaskConversation resource={{ kind: 'project_task', tenant: customerTenant, relationshipId, id: taskId }} />
     </>}
     {loaded && <CoManagedProjectTaskHistory customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} reloadKey={historyKey} statusNames={statusNames} />}
   </div>;

@@ -15,8 +15,8 @@ try {
   // The inventory proves every tracked test is collectable by a runner in THIS
   // run. The integration and infrastructure lanes only execute their full
   // shard matrices when the change selection is `full`; on a Tier-1 selection
-  // (a change inside the reliable import graph) they deliberately run a single
-  // partial shard, so repository-wide discoverability cannot be proven here.
+  // (a change inside the reliable import graph) they deliberately run a
+  // partial collection, so repository-wide discoverability cannot be proven here.
   // Report an explicit not-applicable verdict with the selection reason rather
   // than failing on shards this run was never meant to execute, or silently
   // claiming a partial collection is a complete inventory. Full-coverage runs
@@ -29,7 +29,8 @@ try {
     const read = file => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
     result = verifyRepositoryInventory({ root, revision: source.revision,
       input: path.join(root, 'test-results/inventory-input'), candidates: repositoryTestFiles(root),
-      manualRunners: read('scripts/manual-vitest-runners.json'), exclusions: read('scripts/node-test-exclusions.json') });
+      manualRunners: read('scripts/manual-vitest-runners.json'), exclusions: read('scripts/node-test-exclusions.json'),
+      delegations: read('scripts/delegated-vitest-test-workers.json') });
   }
   const jobs = JSON.parse(process.env.INVENTORY_JOBS || '{}');
   if (jobs.selection?.result !== 'success' || jobs.mobile?.result !== 'success') {

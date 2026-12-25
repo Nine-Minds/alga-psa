@@ -3,11 +3,17 @@ import { z } from 'zod';
 import type { BuiltWorkflowPayload } from '@alga-psa/event-schemas';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { registerAfterCommit } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import ScheduleEntry from '../../../../models/scheduleEntry';
 import { assertHumanWorkAssignee } from '../../../../lib/humanWork/assertHumanWorkAssignee';
 import { IEditScope } from '@alga-psa/types';
 import { withWorkflowPicker } from '@alga-psa/event-schemas';
-import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
+import {
+  buildScheduleEntryCreatedPayload,
+  buildScheduleEntryUpdatedPayload,
+} from '../../../streams/domainEventBuilders/scheduleEntryEventBuilders';
 import {
   buildAppointmentAssignedPayload,
   buildAppointmentCanceledPayload,
@@ -26,6 +32,7 @@ import {
   throwActionError,
   uuidSchema,
   withTenantTransaction,
+  workflowProvenance,
   writeRunAudit,
   type TenantTxContext,
 } from './shared';
@@ -338,7 +345,13 @@ const maybeWorkflowActor = (userId: string): { actorType: 'USER'; actorUserId: s
   ({ actorType: 'USER', actorUserId: userId });
 
 async function publishWorkflowDomainEvent<
-  T extends 'APPOINTMENT_RESCHEDULED' | 'APPOINTMENT_ASSIGNED' | 'APPOINTMENT_CANCELED' | 'APPOINTMENT_COMPLETED',
+  T extends
+    | 'APPOINTMENT_RESCHEDULED'
+    | 'APPOINTMENT_ASSIGNED'
+    | 'APPOINTMENT_CANCELED'
+    | 'APPOINTMENT_COMPLETED'
+    | 'SCHEDULE_ENTRY_CREATED'
+    | 'SCHEDULE_ENTRY_UPDATED',
 >(params: {
   eventType: T;
   payload: BuiltWorkflowPayload<T>;
@@ -361,9 +374,134 @@ async function publishWorkflowDomainEvent<
       },
       idempotencyKey: params.idempotencyKey,
     });
-  } catch {
+  } catch (error) {
     // Best-effort publication; action persistence/audit remains source of truth.
+    logger.warn(`[scheduling] failed to publish ${params.eventType}`, error);
   }
+}
+
+/** Camelcase snapshot shape shared with `sanitizeScheduleEntryForEvent` (calendarSyncSubscriber reads `assignedUserIds`). */
+function toScheduleEntryEventSnapshot(entry: SchedulingEntrySummary) {
+  return {
+    id: entry.entry_id,
+    title: entry.title,
+    scheduledStart: entry.scheduled_start,
+    scheduledEnd: entry.scheduled_end,
+    status: entry.status,
+    workItemId: entry.work_item_id ?? null,
+    workItemType: entry.work_item_type ?? null,
+    isRecurring: entry.is_recurring,
+    assignedUserIds: entry.assigned_user_ids,
+    isPrivate: entry.is_private,
+  };
+}
+
+/**
+ * Queue a publish to run after the owning transaction commits. A rollback drops it, and a failure on the
+ * event bus is logged and swallowed so it can never fail an action that has already committed.
+ */
+function publishAfterCommit(tx: TenantTxContext, label: string, publish: () => Promise<void>): void {
+  registerAfterCommit(
+    tx.trx,
+    async () => {
+      try {
+        await publish();
+      } catch (error) {
+        logger.warn(`[scheduling] after-commit publish failed (${label})`, error);
+      }
+    },
+    label
+  );
+}
+
+function queueScheduleEntryCreated(
+  ctx: ActionContext,
+  tx: TenantTxContext,
+  entry: SchedulingEntrySummary
+): void {
+  const occurredAt = new Date().toISOString();
+  publishAfterCommit(tx, `scheduling.schedule_entry_created:${entry.entry_id}`, () =>
+    publishWorkflowDomainEvent({
+      eventType: 'SCHEDULE_ENTRY_CREATED',
+      payload: buildScheduleEntryCreatedPayload({
+        entryId: entry.entry_id,
+        userId: tx.actorUserId,
+        changes: { after: toScheduleEntryEventSnapshot(entry), assignedUserIds: entry.assigned_user_ids },
+        ...workflowProvenance(ctx, tx),
+      }),
+      tenantId: tx.tenantId,
+      occurredAt,
+      actorUserId: tx.actorUserId,
+      idempotencyKey: `schedule_entry_created:${entry.entry_id}`,
+    })
+  );
+}
+
+/**
+ * Queue SCHEDULE_ENTRY_UPDATED (and, for a recurring split, SCHEDULE_ENTRY_CREATED for the new row).
+ * Only persisted UUIDs are published; a virtual `<id>_<ts>` reference is mapped to its master.
+ */
+function queueScheduleEntryUpdated(
+  ctx: ActionContext,
+  tx: TenantTxContext,
+  params: {
+    entryRef: string;
+    before: SchedulingEntrySummary;
+    updatedEntry: SchedulingEntrySummary;
+    recurrenceScope: RecurrenceScope;
+  }
+): void {
+  const { entryRef, before, updatedEntry, recurrenceScope } = params;
+  const isVirtualRef = entryRef.includes('_');
+  const masterEntryId = isVirtualRef
+    ? before.original_entry_id ?? entryRef.split('_')[0] ?? before.entry_id
+    : before.entry_id;
+  const occurredAt = new Date().toISOString();
+  const updateType = toRecurrenceScope(recurrenceScope);
+
+  if (updatedEntry.entry_id === masterEntryId) {
+    publishAfterCommit(tx, `scheduling.schedule_entry_updated:${masterEntryId}`, () =>
+      publishWorkflowDomainEvent({
+        eventType: 'SCHEDULE_ENTRY_UPDATED',
+        payload: buildScheduleEntryUpdatedPayload({
+          entryId: updatedEntry.entry_id,
+          userId: tx.actorUserId,
+          changes: {
+            before: toScheduleEntryEventSnapshot(before),
+            after: toScheduleEntryEventSnapshot(updatedEntry),
+            updateType,
+          },
+          ...workflowProvenance(ctx, tx),
+        }),
+        tenantId: tx.tenantId,
+        occurredAt,
+        actorUserId: tx.actorUserId,
+        idempotencyKey: `schedule_entry_updated:${updatedEntry.entry_id}:${updatedEntry.scheduled_start}:${updatedEntry.scheduled_end}:${updatedEntry.status}:${updatedEntry.assigned_user_ids.join(',')}`,
+      })
+    );
+    return;
+  }
+
+  // Recurring split: the master's series changed (exception / truncation) and a new row was persisted.
+  // The virtual occurrence inherits the master's assignees, so `before.assigned_user_ids` is the master's
+  // set on both sides - the master's own assignees are not changed by a single/future split.
+  const masterSnapshot = toScheduleEntryEventSnapshot({ ...before, entry_id: masterEntryId });
+  publishAfterCommit(tx, `scheduling.schedule_entry_updated:${masterEntryId}`, () =>
+    publishWorkflowDomainEvent({
+      eventType: 'SCHEDULE_ENTRY_UPDATED',
+      payload: buildScheduleEntryUpdatedPayload({
+        entryId: masterEntryId,
+        userId: tx.actorUserId,
+        changes: { before: masterSnapshot, after: masterSnapshot, updateType },
+        ...workflowProvenance(ctx, tx),
+      }),
+      tenantId: tx.tenantId,
+      occurredAt,
+      actorUserId: tx.actorUserId,
+      idempotencyKey: `schedule_entry_updated:${masterEntryId}:split:${updatedEntry.entry_id}`,
+    })
+  );
+  queueScheduleEntryCreated(ctx, tx, updatedEntry);
 }
 
 export function registerSchedulingActions(): void {
@@ -406,7 +544,7 @@ export function registerSchedulingActions(): void {
       if (!user) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'User not found' });
 
       // Human-work guard (R5.3): schedule assignees must be active internal users.
-      await assertHumanWorkAssignee(tx.trx, tx.tenantId, [input.user_id]);
+      await assertHumanWorkAssignee(tx.trx, tx.tenantId, [input.user_id], { kind: 'unscoped', surface: 'schedule_entry' });
 
       const db = tenantDb(tx.trx, tx.tenantId);
       const technicianRoleQuery = db.table('user_roles as ur');
@@ -512,6 +650,21 @@ export function registerSchedulingActions(): void {
         details: { action_id: 'scheduling.assign_user', action_version: 1, schedule_event_id: entryId },
       });
 
+      queueScheduleEntryCreated(ctx, tx, {
+        entry_id: entryId,
+        original_entry_id: null,
+        title: input.title ?? 'Scheduled work',
+        notes: input.notes ?? null,
+        status: 'scheduled',
+        scheduled_start: start.toISOString(),
+        scheduled_end: end.toISOString(),
+        work_item_id: input.link.id,
+        work_item_type: input.link.type,
+        is_private: false,
+        is_recurring: false,
+        assigned_user_ids: [input.user_id],
+      });
+
       return { schedule_event_id: entryId, assigned_user_id: input.user_id, start: start.toISOString(), end: end.toISOString() };
     }),
   });
@@ -608,7 +761,7 @@ export function registerSchedulingActions(): void {
       }
 
       // Human-work guard (R5.3): schedule assignees must be active internal users.
-      await assertHumanWorkAssignee(tx.trx, tx.tenantId, assignedUserIds);
+      await assertHumanWorkAssignee(tx.trx, tx.tenantId, assignedUserIds, { kind: 'unscoped', surface: 'schedule_entry' });
 
       const nowIso = new Date().toISOString();
       await tenantScopedTable(tx, 'schedule_entries').insert({
@@ -661,6 +814,21 @@ export function registerSchedulingActions(): void {
           link: input.link ?? null,
         },
         details: { action_id: 'scheduling.create_entry', action_version: 1, schedule_event_id: entryId },
+      });
+
+      queueScheduleEntryCreated(ctx, tx, {
+        entry_id: entryId,
+        original_entry_id: null,
+        title: input.title,
+        notes: input.notes ?? null,
+        status: 'scheduled',
+        scheduled_start: start.toISOString(),
+        scheduled_end: end.toISOString(),
+        work_item_id: input.link?.id ?? null,
+        work_item_type: input.link?.type ?? 'ad_hoc',
+        is_private: false,
+        is_recurring: false,
+        assigned_user_ids: assignedUserIds,
       });
 
       return {
@@ -1027,20 +1195,25 @@ export function registerSchedulingActions(): void {
           const updatedAppointmentEntry = toAppointmentScheduleEntry(updatedEntry);
           if (shouldEmitAppointmentEvents(updatedAppointmentEntry)) {
             eventType = 'APPOINTMENT_RESCHEDULED';
-            await publishWorkflowDomainEvent({
-              eventType,
-              payload: buildAppointmentRescheduledPayload({
-                before: beforeAppointmentEntry,
-                after: updatedAppointmentEntry,
-                ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
-                timezone: input.timezone ?? 'UTC',
-              }),
-              tenantId: tx.tenantId,
-              occurredAt: new Date().toISOString(),
-              actorUserId: tx.actorUserId,
-              idempotencyKey: `appointment_rescheduled:${updatedEntry.entry_id}:${updatedEntry.scheduled_start}:${updatedEntry.scheduled_end}`,
-            });
+            const appointmentEventType = eventType;
+            const occurredAt = new Date().toISOString();
+            publishAfterCommit(tx, `scheduling.appointment_rescheduled:${updatedEntry.entry_id}`, () =>
+              publishWorkflowDomainEvent({
+                eventType: appointmentEventType,
+                payload: buildAppointmentRescheduledPayload({
+                  before: beforeAppointmentEntry,
+                  after: updatedAppointmentEntry,
+                  ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
+                  timezone: input.timezone ?? 'UTC',
+                }),
+                tenantId: tx.tenantId,
+                occurredAt,
+                actorUserId: tx.actorUserId,
+                idempotencyKey: `appointment_rescheduled:${updatedEntry.entry_id}:${updatedEntry.scheduled_start}:${updatedEntry.scheduled_end}`,
+              })
+            );
           }
+          queueScheduleEntryUpdated(ctx, tx, { entryRef: input.entry_id, before, updatedEntry, recurrenceScope });
 
           return {
             entry_id: input.entry_id,
@@ -1160,22 +1333,26 @@ export function registerSchedulingActions(): void {
           const updatedAppointmentEntry = toAppointmentScheduleEntry(updatedEntry);
           if (shouldEmitAppointmentEvents(updatedAppointmentEntry)) {
             for (const newAssigneeId of newlyAssigned) {
-              await publishWorkflowDomainEvent({
-                eventType: 'APPOINTMENT_ASSIGNED',
-                payload: buildAppointmentAssignedPayload({
-                  appointmentId: updatedEntry.entry_id,
-                  ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
-                  previousAssigneeId: previousAssignees.length === 1 ? previousAssignees[0] : undefined,
-                  newAssigneeId,
-                }),
-                tenantId: tx.tenantId,
-                occurredAt: new Date().toISOString(),
-                actorUserId: tx.actorUserId,
-                idempotencyKey: `appointment_assigned:${updatedEntry.entry_id}:${newAssigneeId}:${recurrenceScope}`,
-              });
+              const occurredAt = new Date().toISOString();
+              publishAfterCommit(tx, `scheduling.appointment_assigned:${updatedEntry.entry_id}:${newAssigneeId}`, () =>
+                publishWorkflowDomainEvent({
+                  eventType: 'APPOINTMENT_ASSIGNED',
+                  payload: buildAppointmentAssignedPayload({
+                    appointmentId: updatedEntry.entry_id,
+                    ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
+                    previousAssigneeId: previousAssignees.length === 1 ? previousAssignees[0] : undefined,
+                    newAssigneeId,
+                  }),
+                  tenantId: tx.tenantId,
+                  occurredAt,
+                  actorUserId: tx.actorUserId,
+                  idempotencyKey: `appointment_assigned:${updatedEntry.entry_id}:${newAssigneeId}:${recurrenceScope}`,
+                })
+              );
               eventsEmitted += 1;
             }
           }
+          queueScheduleEntryUpdated(ctx, tx, { entryRef: input.entry_id, before, updatedEntry, recurrenceScope });
 
           await writeRunAudit(ctx, tx, {
             operation: 'workflow_action:scheduling.reassign',
@@ -1297,19 +1474,24 @@ export function registerSchedulingActions(): void {
           const updatedAppointmentEntry = toAppointmentScheduleEntry(updatedEntry);
           if (shouldEmitAppointmentEvents(updatedAppointmentEntry) && isAppointmentCanceledStatus(updatedEntry.status)) {
             eventType = 'APPOINTMENT_CANCELED';
-            await publishWorkflowDomainEvent({
-              eventType,
-              payload: buildAppointmentCanceledPayload({
-                appointmentId: updatedEntry.entry_id,
-                ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
-                reason: input.reason,
-              }),
-              tenantId: tx.tenantId,
-              occurredAt: new Date().toISOString(),
-              actorUserId: tx.actorUserId,
-              idempotencyKey: `appointment_canceled:${updatedEntry.entry_id}:${recurrenceScope}:${input.reason ?? ''}`,
-            });
+            const appointmentEventType = eventType;
+            const occurredAt = new Date().toISOString();
+            publishAfterCommit(tx, `scheduling.appointment_canceled:${updatedEntry.entry_id}`, () =>
+              publishWorkflowDomainEvent({
+                eventType: appointmentEventType,
+                payload: buildAppointmentCanceledPayload({
+                  appointmentId: updatedEntry.entry_id,
+                  ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
+                  reason: input.reason,
+                }),
+                tenantId: tx.tenantId,
+                occurredAt,
+                actorUserId: tx.actorUserId,
+                idempotencyKey: `appointment_canceled:${updatedEntry.entry_id}:${recurrenceScope}:${input.reason ?? ''}`,
+              })
+            );
           }
+          queueScheduleEntryUpdated(ctx, tx, { entryRef: input.entry_id, before, updatedEntry, recurrenceScope });
 
           return {
             entry_id: input.entry_id,
@@ -1413,19 +1595,23 @@ export function registerSchedulingActions(): void {
           const updatedAppointmentEntry = toAppointmentScheduleEntry(updatedEntry);
           if (shouldEmitAppointmentEvents(updatedAppointmentEntry) && isAppointmentCompletedStatus(updatedEntry.status) && !isAppointmentNoShowStatus(updatedEntry.status)) {
             eventType = 'APPOINTMENT_COMPLETED';
-            await publishWorkflowDomainEvent({
-              eventType,
-              payload: buildAppointmentCompletedPayload({
-                appointmentId: updatedEntry.entry_id,
-                ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
-                outcome: input.outcome,
-              }),
-              tenantId: tx.tenantId,
-              occurredAt: completedAt,
-              actorUserId: tx.actorUserId,
-              idempotencyKey: `appointment_completed:${updatedEntry.entry_id}:${recurrenceScope}:${input.outcome ?? ''}`,
-            });
+            const appointmentEventType = eventType;
+            publishAfterCommit(tx, `scheduling.appointment_completed:${updatedEntry.entry_id}`, () =>
+              publishWorkflowDomainEvent({
+                eventType: appointmentEventType,
+                payload: buildAppointmentCompletedPayload({
+                  appointmentId: updatedEntry.entry_id,
+                  ticketId: getTicketIdFromScheduleEntry(updatedAppointmentEntry),
+                  outcome: input.outcome,
+                }),
+                tenantId: tx.tenantId,
+                occurredAt: completedAt,
+                actorUserId: tx.actorUserId,
+                idempotencyKey: `appointment_completed:${updatedEntry.entry_id}:${recurrenceScope}:${input.outcome ?? ''}`,
+              })
+            );
           }
+          queueScheduleEntryUpdated(ctx, tx, { entryRef: input.entry_id, before, updatedEntry, recurrenceScope });
 
           return {
             entry_id: input.entry_id,

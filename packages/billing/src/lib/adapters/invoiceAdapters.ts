@@ -19,6 +19,8 @@ import { Temporal } from '@js-temporal/polyfill';
 import { blockNoteToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { displayAddressField, displayCountry, formatPostalAddress, toISODate, toPlainDate } from '@alga-psa/core';
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { buildBundleComponents } from '../invoiceBundleComponents/components';
+import { roundInvoiceQuantity } from '../invoiceQuantity';
 // toPlainDate is likely not needed here as we format to string for Wasm
 
 // Helper function to convert DateValue (Date or ISO string or Temporal) to ISO string for Wasm
@@ -314,16 +316,6 @@ export function buildInvoiceLocationGroups(items: WasmInvoiceLineItem[]): WasmIn
 const minutesToHours = (minutes: number): number => Math.round((minutes / 60) * 1e6) / 1e6;
 
 /**
- * Display rounding for invoice quantities (2dp, integers untouched — the same
- * rule as the `formatQuantity` helpers in billing/compute). Applied to the
- * by-ticket presentation rows only; the 6dp stored/derived hours and the
- * authoritative minutes are never altered.
- */
-// LEVERAGE: pattern invoice-quantity-format — formatQuantity is copy-pasted in computeBucketCharges, computeUsageBasedCharges and computeRecurringQuantityCharges; this is a 4th variant. Extract one shared invoice quantity formatter.
-const roundInvoiceQuantity = (quantity: number): number =>
-  Number.isInteger(quantity) ? quantity : Math.round(quantity * 100) / 100;
-
-/**
  * Read-time description for a by-ticket row: plain text of the ticket description
  * (snapshots written before the write-time fix still hold BlockNote JSON), else
  * the ticket title, else an empty cell. Never JSON.
@@ -535,7 +527,8 @@ function attachTicketPresentation(
   const eligible = new Set<string>();
   const sources: InvoiceTimeCollectionSource[] = [];
   const canonicalRow = (item: WasmInvoiceViewModel['items'][number]): InvoiceTicketPresentationRow => ({
-    ...item, timePresentation: true, label: '', rate: isTime(item.id) ? null : item.unitPrice,
+    ...item, quantity: roundInvoiceQuantity(toFiniteNumber(item.quantity)),
+    timePresentation: true, label: '', rate: isTime(item.id) ? null : item.unitPrice,
     ...(isTime(item.id) ? { rateKind: 'unknown' as const } : {}),
     rateDisplay: isTime(item.id) ? null : item.unitPrice, amount: item.total,
     contributions: [{ itemId: item.id, entryId: null, amount: item.total }],
@@ -576,11 +569,31 @@ function attachTicketPresentation(
 }
 
 /**
+ * Derives `discountTotal` (positive magnitude of all `isDiscount` lines, minor units)
+ * and `grossSubtotal` (`subtotal + discountTotal`) on the view model. `subtotal` is
+ * left untouched (net, before tax), so `grossSubtotal - discountTotal === subtotal`
+ * always holds. Idempotent, and safe on legacy payloads: with no `isDiscount` item the
+ * result is `discountTotal = 0` and `grossSubtotal = subtotal`.
+ */
+export function applyInvoiceDiscountSummary(vm: WasmInvoiceViewModel): WasmInvoiceViewModel {
+  const discountSum = (vm.items ?? []).reduce(
+    (sum, item) => (item.isDiscount === true ? sum + toFiniteNumber(item.total) : sum),
+    0
+  );
+  // `0 - 0` normalises -0 to 0.
+  const discountTotal = 0 - discountSum;
+  vm.discountTotal = discountTotal;
+  vm.grossSubtotal = toFiniteNumber(vm.subtotal) + discountTotal;
+  return vm;
+}
+
+/**
  * Enriches a WasmInvoiceViewModel with recurring/one-time grouped item
  * collections and their separate subtotals, tax, and totals.
  * Derives grouping from existing timing fields — no database migration needed.
  */
 export function enrichWithGroupedItems(vm: WasmInvoiceViewModel): WasmInvoiceViewModel {
+  applyInvoiceDiscountSummary(vm);
   if (!vm.ticketPresentationRows) attachTicketPresentation(vm, []);
   const recurringItems = vm.items.filter(isRecurringItem);
   const onetimeItems = vm.items.filter((item) => !isRecurringItem(item));
@@ -690,12 +703,31 @@ export function mapDbInvoiceToWasmViewModel(inputData: DbInvoiceViewModel | Wasm
             return timings.length === 1 ? timings[0] ?? null : null;
           })();
 
+        // Bundle rows keep qty 1 / rate = total; component rows ride alongside.
+        // Prices are present only when the loader was asked for amounts, which
+        // callers do only for templates that bind a component price.
+        const rawAmounts = item.bundle_component_amounts ?? null;
+        const bundle = buildBundleComponents(item.bundle_presentation ?? null, {
+          includePricing: rawAmounts !== null,
+          amounts: rawAmounts
+            ? Object.fromEntries(
+                Object.entries(rawAmounts).map(([detailId, amount]) => [
+                  detailId,
+                  {
+                    allocated_amount: toMinorUnits(amount.allocated_amount),
+                    rate: toMinorUnits(amount.rate),
+                  },
+                ]),
+              )
+            : null,
+        });
+
         return {
           id: String(item.item_id ?? ''),
           unit_code: item.unit_code ?? null,
           unit_label: item.unit_label ?? null,
           description: String(item.description ?? ''),
-          quantity: toFiniteNumber(item.quantity),
+          quantity: roundInvoiceQuantity(toFiniteNumber(item.quantity)),
           unitPrice: toMinorUnits(item.unit_price),
           total: toMinorUnits(item.net_amount ?? item.total_price),
           taxAmount: toMinorUnits(item.tax_amount),
@@ -719,6 +751,9 @@ export function mapDbInvoiceToWasmViewModel(inputData: DbInvoiceViewModel | Wasm
           adjustmentScope: item.adjustment_scope ?? null,
           adjustmentReason: item.adjustment_reason ?? null,
           manualLineMetadata: item.manual_line_metadata ?? null,
+          ...(bundle
+            ? { subtitle: bundle.subtitle, hasComponents: bundle.hasComponents, components: bundle.components }
+            : {}),
         };
       });
       const computedSubtotal = normalizedItems.reduce((sum, item) => sum + item.total, 0);
@@ -769,7 +804,7 @@ export function mapDbInvoiceToWasmViewModel(inputData: DbInvoiceViewModel | Wasm
         // Ensure numeric types are correct in case they were strings
         viewModel.items = (viewModel.items ?? []).map(item => ({
             ...item,
-            quantity: Number(item.quantity ?? 0),
+            quantity: roundInvoiceQuantity(toFiniteNumber(item.quantity)),
             unitPrice: Number(item.unitPrice ?? 0),
             total: Number(item.total ?? 0),
             ...(item.servicePeriodLabel === undefined

@@ -150,6 +150,16 @@ directory, then provision the agent with its `client_id` (Entra `azp`/`appid`) o
 `sub` (Google) as the subject. The subject-claim guidance in the form names the right claim per
 provider.
 
+### Capabilities and event subscriptions
+
+`initialize` advertises `tools`. In a workspace where an Admin switched events on, it also advertises
+`capabilities.extensions["io.modelcontextprotocol/events"]` and the older top-level `capabilities.events`,
+and the server answers `server/discover` (protocol 2026-07-28) with the same capabilities. With events
+off, which is the default, `server/discover` and every `events/*` method answer `-32601`.
+
+A client can then subscribe to ticket events and receive them at its own callback URL.
+See [MCP event subscriptions](./mcp-events.md).
+
 ### Admin API reference (EE, session-admin or API-key auth)
 
 | Method | Path | |
@@ -159,6 +169,7 @@ provider.
 | GET/POST | `/api/v1/mcp/agents` | list / provision agents (duplicate `(issuer, subject)` → `409`) |
 | GET | `/api/v1/mcp/roles` | assignable MSP roles |
 | GET | `/api/v1/mcp/audit` | export agent audit (`?agentId=`, `?limit=`) |
+| GET/PUT | `/api/v1/mcp/events/settings` | read / change the event subscription switch (`{ "enabled": true }`) |
 
 ## Edition matrix
 
@@ -167,6 +178,13 @@ provider.
 | Local stdio connector (user-scoped) | ✓ | ✓ |
 | Registry endpoint (`/api/v1/meta/mcp-registry`) | ✓ | ✓ |
 | Remote MCP server (`/api/mcp`) + agent identity + IdP auth + audit | — | ✓ |
+| Ticket event subscriptions over MCP | — | ✓ |
+
+## Migration note — existing IdP registrations without an audience
+
+Migration `20261030090000_deactivate_agent_idp_providers_without_audience.cjs` (shipped 2026-10-30) automatically deactivates any `agent_idp_providers` row whose `audience` column is NULL or blank.
+
+If you registered a trusted IdP before the audience field was required, that registration is now deactivated and token validation will reject new agent connections against it. To restore access, open **Settings → MCP Server**, delete the deactivated provider entry, and re-add it with an explicit audience value. See [The easy path — provider presets](#the-easy-path--provider-presets-reuse-and-hosted-built-ins) for the correct audience per provider type.
 
 ## Known MVP limitations
 
@@ -179,3 +197,21 @@ provider.
   in-process dispatch is a later optimization.
 - **Not yet in MVP** (Phase 3): agent-specific ABAC policy, approval gates (human-in-the-loop),
   and quotas/rate-limits.
+
+## Security note: audit redaction of returned secrets (alga-2026-0003021, f2)
+
+`mcp_agent_audit` (and so `GET /api/v1/mcp/audit`) no longer stores secrets that tools return,
+e.g. the `signing_secret` from `POST /api/v1/webhooks/{id}/secret/rotate`. Redaction happens in
+`writeAgentAudit` (`redactToolResult` / `redactToolArguments` in `@alga-psa/agent-tooling`); the tool
+response to the agent is unchanged. Keys named `signing_secret`, `client_secret`, `secret`, `password`,
+`private_key`, `api_key`, `webhook_secret`, or ending in `_secret` / `_password` / `_token` are replaced
+with `[redacted]` (deliberately broad).
+
+**Release note:** secrets returned before this fix may still be in existing audit rows. Run the
+remediation (idempotent, per tenant) and **rotate any webhook signing secrets that were rotated via
+MCP before the fix** — removing the stored copy does not un-leak it:
+
+```
+npx tsx ee/server/scripts/redact-mcp-audit-secrets.ts --tenant=<tenant-id> --dry-run
+npx tsx ee/server/scripts/redact-mcp-audit-secrets.ts --tenant=<tenant-id>     # or --all-tenants
+```

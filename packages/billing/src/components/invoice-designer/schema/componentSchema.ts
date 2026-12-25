@@ -107,7 +107,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
           label: 'Mode',
           path: 'layout.display',
           options: [
-            { value: 'flex', label: 'Stack (Flex)' },
+            { value: 'flex', label: 'Stack (flex)' },
             { value: 'grid', label: 'Grid' },
           ],
         },
@@ -133,7 +133,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'enum',
           id: 'alignItems',
-          label: 'Align Items',
+          label: 'Align items',
           path: 'layout.alignItems',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'flex' },
           options: [
@@ -146,22 +146,22 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'enum',
           id: 'justifyContent',
-          label: 'Justify Content',
+          label: 'Justify content',
           path: 'layout.justifyContent',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'flex' },
           options: [
             { value: 'flex-start', label: 'Start' },
             { value: 'center', label: 'Center' },
             { value: 'flex-end', label: 'End' },
-            { value: 'space-between', label: 'Space Between' },
-            { value: 'space-around', label: 'Space Around' },
-            { value: 'space-evenly', label: 'Space Evenly' },
+            { value: 'space-between', label: 'Space between' },
+            { value: 'space-around', label: 'Space around' },
+            { value: 'space-evenly', label: 'Space evenly' },
           ],
         },
         {
           kind: 'enum',
           id: 'gridAutoFlow',
-          label: 'Auto Flow',
+          label: 'Auto flow',
           path: 'layout.gridAutoFlow',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'grid' },
           options: [
@@ -175,7 +175,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'string',
           id: 'gridTemplateColumns',
-          label: 'Template Columns',
+          label: 'Template columns',
           path: 'layout.gridTemplateColumns',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'grid' },
           placeholder: 'repeat(2, minmax(0, 1fr))',
@@ -183,7 +183,7 @@ const COMMON_INSPECTOR: DesignerInspectorSchema = {
         {
           kind: 'string',
           id: 'gridTemplateRows',
-          label: 'Template Rows',
+          label: 'Template rows',
           path: 'layout.gridTemplateRows',
           visibleWhen: { kind: 'pathEquals', path: 'layout.display', value: 'grid' },
           placeholder: 'auto',
@@ -335,14 +335,55 @@ const TYPOGRAPHY_INSPECTOR: DesignerInspectorSchema = {
 };
 
 const VALUE_TYPOGRAPHY_INSPECTOR: DesignerInspectorSchema = {
-  panels: [createTypographyPanel('value-typography', 'Value Text')],
+  panels: [createTypographyPanel('value-typography', 'Value text')],
+};
+
+/**
+ * Document kinds that print onto pages, so pagination is meaningful. Work tags
+ * are fixed-size labels whose sheets are composed by the label batch pipeline.
+ */
+const PAGE_DOCUMENT_KINDS = ['invoice', 'quote', 'sales-order', 'staging-manifest', 'rma-return-slip'] as const;
+
+/**
+ * Forced breaks and keep-together bands, the two pagination rules an author
+ * reaches for when a quote has to read as a cover page, a pricing page and a
+ * signature page. Unchecking removes the property so the document's own flow
+ * decides again.
+ */
+const PAGINATION_INSPECTOR: DesignerInspectorSchema = {
+  panels: [
+    {
+      id: 'pagination',
+      title: 'Pagination',
+      tab: 'layout',
+      visibleWhen: { kind: 'documentKindIn', kinds: PAGE_DOCUMENT_KINDS },
+      fields: [
+        {
+          kind: 'boolean',
+          id: 'breakBefore',
+          domId: 'designer-pagination-start-new-page',
+          label: 'Start on a new page',
+          path: 'style.breakBefore',
+          checkedValue: 'page',
+        },
+        {
+          kind: 'boolean',
+          id: 'breakInside',
+          domId: 'designer-pagination-keep-together',
+          label: 'Keep together on one page',
+          path: 'style.breakInside',
+          checkedValue: 'avoid',
+        },
+      ],
+    },
+  ],
 };
 
 const SECTION_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'section-border',
-      title: 'Section Border',
+      title: 'Section border',
       tab: 'style',
       fields: [
         {
@@ -364,7 +405,7 @@ const SECTION_INSPECTOR: DesignerInspectorSchema = {
 
 const createLabelStylePanel = (): DesignerInspectorSchema['panels'][number] => ({
   id: 'label-style',
-  title: 'Label Style',
+  title: 'Label style',
   tab: 'style',
   fields: [
     {
@@ -446,7 +487,7 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'field-binding',
-      title: 'Field Binding',
+      title: 'Field binding',
       fields: [
         {
           kind: 'string',
@@ -455,6 +496,7 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
           label: 'Label',
           path: 'metadata.label',
           placeholder: 'Invoice #',
+          placeholderIsText: true,
           translation: 'node-label',
         },
         {
@@ -510,20 +552,20 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
     createLabelStylePanel(),
     {
       id: 'field-layout',
-      title: 'Field Layout',
+      title: 'Field layout',
       tab: 'layout',
       fields: [
         {
           kind: 'icon-enum',
           id: 'fieldJustifyContent',
           domId: 'designer-field-justify-content',
-          label: 'Label / Value Alignment',
+          label: 'Label / value alignment',
           path: 'style.justifyContent',
           columns: 3,
           options: [
             {
               value: 'space-between',
-              label: 'Space Between',
+              label: 'Space between',
               tooltip: 'Push label and value to opposite edges',
               icon: AlignHorizontalSpaceBetween,
             },
@@ -547,13 +589,13 @@ const FIELD_INSPECTOR: DesignerInspectorSchema = {
             },
             {
               value: 'space-around',
-              label: 'Space Around',
+              label: 'Space around',
               tooltip: 'Distribute label and value with space around each',
               icon: AlignHorizontalSpaceAround,
             },
             {
               value: 'space-evenly',
-              label: 'Space Evenly',
+              label: 'Space evenly',
               tooltip: 'Distribute label and value with even spacing',
               icon: AlignHorizontalDistributeCenter,
             },
@@ -568,7 +610,7 @@ const TEXT_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'text-content',
-      title: 'Text Content',
+      title: 'Text content',
       fields: [
         {
           kind: 'textarea',
@@ -577,6 +619,7 @@ const TEXT_INSPECTOR: DesignerInspectorSchema = {
           label: 'Text',
           path: 'metadata.text',
           placeholder: 'Enter text or {{binding.path}}',
+          placeholderIsText: true,
           enableExpressionInsert: true,
           translation: 'text-content',
         },
@@ -589,7 +632,7 @@ const LABEL_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'label-style',
-      title: 'Label Text',
+      title: 'Label text',
       fields: [
         {
           kind: 'string',
@@ -598,6 +641,7 @@ const LABEL_INSPECTOR: DesignerInspectorSchema = {
           label: 'Text',
           path: 'metadata.text',
           placeholder: 'Label',
+          placeholderIsText: true,
         },
       ],
     },
@@ -608,7 +652,7 @@ const TOTALS_ROW_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'totals-row',
-      title: 'Totals Row',
+      title: 'Totals row',
       fields: [
         {
           kind: 'string',
@@ -636,7 +680,7 @@ const CUSTOM_TOTAL_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'totals-row',
-      title: 'Totals Row',
+      title: 'Totals row',
       fields: [
         {
           kind: 'string',
@@ -679,6 +723,7 @@ const ACTION_BUTTON_INSPECTOR: DesignerInspectorSchema = {
           label: 'Label',
           path: 'metadata.label',
           placeholder: 'Button',
+          placeholderIsText: true,
         },
         {
           kind: 'enum',
@@ -706,7 +751,7 @@ const SIGNATURE_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'signature',
-      title: 'Signature Block',
+      title: 'Signature block',
       fields: [
         {
           kind: 'string',
@@ -714,7 +759,8 @@ const SIGNATURE_INSPECTOR: DesignerInspectorSchema = {
           domId: 'designer-signature-label',
           label: 'Signer label',
           path: 'metadata.signerLabel',
-          placeholder: 'Authorized Signature',
+          placeholder: 'Authorized signature',
+          placeholderIsText: true,
         },
         {
           kind: 'boolean',
@@ -742,7 +788,7 @@ const TABLE_INSPECTOR: DesignerInspectorSchema = {
     },
     {
       id: 'table-header-style',
-      title: 'Header Style',
+      title: 'Header style',
       tab: 'style',
       fields: [
         {
@@ -768,7 +814,7 @@ const TOTALS_ROWS_INSPECTOR: DesignerInspectorSchema = {
   panels: [
     {
       id: 'totals-rows',
-      title: 'Totals Rows',
+      title: 'Totals rows',
       fields: [
         {
           kind: 'widget',
@@ -781,7 +827,7 @@ const TOTALS_ROWS_INSPECTOR: DesignerInspectorSchema = {
   ],
 };
 
-export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSchema> = {
+const BASE_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSchema> = {
   document: {
     type: 'document',
     label: 'Document',
@@ -847,6 +893,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         'action-button',
         'divider',
         'spacer',
+        'page-break',
       ],
       allowedParents: ['document'],
     },
@@ -894,6 +941,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         'attachment-list',
         'divider',
         'spacer',
+        'page-break',
       ],
       allowedParents: ['page'],
     },
@@ -928,6 +976,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         'attachment-list',
         'divider',
         'spacer',
+        'page-break',
         'container',
       ],
       allowedParents: ['section'],
@@ -972,7 +1021,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
   totals: {
     type: 'totals',
     label: 'Totals',
-    description: 'Subtotal/Tax/Grand total summary.',
+    description: 'Subtotal/tax/grand total summary.',
     category: 'Content',
     defaults: {
       size: { width: 360, height: 140 },
@@ -1049,7 +1098,19 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
       allowedChildren: [],
       allowedParents: ['page', 'column', 'container', 'section'],
     },
-    inspector: mergeInspectorSchemas(TABLE_INSPECTOR, COMMON_INSPECTOR),
+    inspector: mergeInspectorSchemas(
+      TABLE_INSPECTOR,
+      {
+        panels: [
+          {
+            id: 'bundle-component-rows',
+            title: 'Bundle component rows',
+            fields: [{ kind: 'widget', id: 'bundleComponentRows', widget: 'bundle-component-rows' }],
+          },
+        ],
+      },
+      COMMON_INSPECTOR,
+    ),
   },
   field: {
     type: 'field',
@@ -1108,6 +1169,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         variant: 'subtotal',
         label: 'Subtotal',
         bindingKey: 'invoice.subtotal',
+        format: 'currency',
       },
     },
     hierarchy: {
@@ -1127,6 +1189,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         variant: 'tax',
         label: 'Tax',
         bindingKey: 'invoice.tax',
+        format: 'currency',
       },
     },
     hierarchy: {
@@ -1138,14 +1201,17 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
   discount: {
     type: 'discount',
     label: 'Discount Row',
-    description: 'Displays discount amount.',
+    description: 'Displays the total of discounts and credits.',
     category: 'Content',
     defaults: {
       size: { width: 320, height: 56 },
       metadata: {
         variant: 'discount',
-        label: 'Discount',
-        bindingKey: 'invoice.discount',
+        label: 'Discounts',
+        // Positive magnitude of discount and credit lines. The legacy `invoice.discount` key
+        // was never bound; saved nodes that still carry it stay blank (alga0002295).
+        bindingKey: 'invoice.discountTotal',
+        format: 'currency',
       },
     },
     hierarchy: {
@@ -1165,6 +1231,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         variant: 'custom',
         label: 'Total',
         bindingKey: 'invoice.total',
+        format: 'currency',
       },
     },
     hierarchy: {
@@ -1255,7 +1322,7 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
   'action-button': {
     type: 'action-button',
     label: 'Action Button',
-    description: 'Call-to-action button (e.g., Pay Now).',
+    description: 'Call-to-action button (e.g., Pay now).',
     category: 'Content',
     defaults: {
       size: { width: 200, height: 48 },
@@ -1358,13 +1425,67 @@ export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerC
         'attachment-list',
         'divider',
         'spacer',
+        'page-break',
         'container',
       ],
       allowedParents: ['page', 'column', 'container', 'section'],
     },
     inspector: CONTAINER_INSPECTOR,
   },
+  'page-break': {
+    type: 'page-break',
+    label: 'Page Break',
+    description: 'Starts the next block on a new page.',
+    category: 'Structure',
+    defaults: {
+      // Zero height: the break is an instruction, not content. The canvas draws
+      // its own marker band; the document gets nothing but the break itself.
+      size: { width: 320, height: 24 },
+      style: { breakAfter: 'page' },
+      metadata: {},
+    },
+    hierarchy: {
+      allowedChildren: [],
+      allowedParents: ['page', 'column', 'container', 'section'],
+    },
+    inspector: COMMON_INSPECTOR,
+  },
 };
+
+/**
+ * The document root is the page sequence itself and the Page Break block is a
+ * forced break already; everything else an author can place on a page can open
+ * one or ask to stay whole.
+ */
+const UNPAGINATED_COMPONENT_TYPES: ReadonlySet<DesignerComponentType> = new Set(['document', 'page-break']);
+
+/**
+ * Pagination belongs on every block, not only on containers: authors reach for
+ * it on the block they want on its own page — a line-items table as readily as
+ * a section — and wrapping that block in a container first is not an answer.
+ *
+ * It is deliberately not filtered by block type. What decides whether a forced
+ * break is honoured is the PARENT's layout, not the child's kind: a block in a
+ * column stack fragments, a block among a row's items has its break swallowed
+ * (measured in real Chromium — see pageBreaks.pdf.test.ts). A label in a
+ * column can open a page; the same label inside a totals row cannot. Offering
+ * the toggle by type would therefore both hide it where it works and show it
+ * where it does not, so every block is offered it and the parent decides.
+ */
+const withPaginationPanel = (
+  schemas: Record<DesignerComponentType, DesignerComponentSchema>
+): Record<DesignerComponentType, DesignerComponentSchema> =>
+  Object.fromEntries(
+    Object.entries(schemas).map(([type, schema]) => [
+      type,
+      UNPAGINATED_COMPONENT_TYPES.has(type as DesignerComponentType)
+        ? schema
+        : { ...schema, inspector: mergeInspectorSchemas(schema.inspector, PAGINATION_INSPECTOR) },
+    ])
+  ) as Record<DesignerComponentType, DesignerComponentSchema>;
+
+export const DESIGNER_COMPONENT_SCHEMAS: Record<DesignerComponentType, DesignerComponentSchema> =
+  withPaginationPanel(BASE_COMPONENT_SCHEMAS);
 
 export const getComponentSchema = (type: DesignerComponentType): DesignerComponentSchema =>
   DESIGNER_COMPONENT_SCHEMAS[type];
