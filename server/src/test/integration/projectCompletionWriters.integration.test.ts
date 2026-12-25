@@ -182,7 +182,8 @@ describe('project completion writers', () => {
 
   it('AMP import: a project imported closed records the import, an open one starts empty', async () => {
     const references: Record<string, string> = { 'state-closed': done, 'state-open': planning, org: clientId };
-    const context = { tenant: tenantId, actorUserId: userId, resolveReference: async (_trx: unknown, _type: unknown, id: string) => references[id] ?? null };
+    const context = { tenant: tenantId, actorUserId: userId, resolveReference: async (_trx: unknown, _type: unknown, id: string) => references[id] ?? null,
+      columns: (trx: Knex, name: string) => trx(name).columnInfo() };
     const imported = await db.transaction(async (trx) => {
       const applied = [];
       for (const state of ['state-closed', 'state-open']) {
