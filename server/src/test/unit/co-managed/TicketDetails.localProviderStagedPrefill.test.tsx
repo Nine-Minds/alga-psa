@@ -101,15 +101,40 @@ describe.each(['entry', 'grid'] as const)('%s through the local co-managed provi
     expect(actions.begin).not.toHaveBeenCalled();
   });
 
-  it('sends retained Shared IT file bytes through the real draft writer after a failed attempt', async () => {
+  it.each(['requester', 'organization_private'] as const)(
+    'refuses content-only replacement of a staged %s draft',
+    async (destination) => {
+      const composer = await mount();
+      fireEvent.change(composer.audience, { target: { value: destination } });
+      pasteText(composer.editor(), 'Original note');
+      composer.stage();
+
+      act(() => {
+        expect(composerHandleRef.current!.prefill({ content: paragraph('Replacement') }, { replace: true }))
+          .toEqual({ ok: false, reason: 'unsupported-attachments' });
+      });
+      expect(composer.audience).toHaveValue(destination);
+      expect(composer.editor()).toHaveTextContent('Original note');
+      expect(screen.getByText('selected.txt')).toBeInTheDocument();
+      expect(actions.nativeWrite).not.toHaveBeenCalled();
+      expect(actions.begin).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['explicit', 'inherited'] as const)('sends retained Shared IT file bytes with an %s audience after a failed attempt', async (selection) => {
     const nativeWrite = actions.nativeWrite;
     const composer = await mount();
     fireEvent.change(composer.audience, { target: { value: 'shared_it' } });
     const file = composer.stage();
-    fireEvent.change(composer.audience, { target: { value: 'requester' } });
+    if (selection === 'explicit') fireEvent.change(composer.audience, { target: { value: 'requester' } });
     act(() => {
-      expect(composerHandleRef.current!.prefill({ content: paragraph('Shared replacement'), audience: 'shared_it' }, { replace: true })).toEqual({ ok: true });
+      expect(composerHandleRef.current!.prefill({
+        content: paragraph('Shared replacement'),
+        ...(selection === 'explicit' ? { audience: 'shared_it' as const } : {}),
+      }, { replace: true })).toEqual({ ok: true });
     });
+    expect(composer.audience).toHaveValue('shared_it');
+    expect(screen.getByText('selected.txt')).toBeInTheDocument();
     actions.begin.mockImplementation(async (_resource, request) => ({ ok: true, draft: {
       storeTenant: resource.tenant, operationId: request.operationId, status: 'draft', uploadedAttachmentIds: [],
     } }));

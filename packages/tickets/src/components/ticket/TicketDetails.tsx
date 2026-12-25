@@ -1679,14 +1679,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [isEditing, setIsEditing] = useState(false);
     const [currentComment, setCurrentComment] = useState<IComment | null>(null);
 
-    const timeDescription = commentDraft.snapshot.timeLog?.workDescription ?? commentDraft.snapshot.timeDescription;
-    const setTimeDescription = (value: string) => {
-        const current = commentDraft.read();
-        // The existing stopwatch field also supplies the draft's work description while Log time is open.
-        commentDraft.update(current.timeLog
-            ? { timeLog: { ...current.timeLog, workDescription: value } }
-            : { timeDescription: value });
-    };
+    const timeDescription = commentDraft.snapshot.timeDescription;
+    const setTimeDescription = (value: string) => commentDraft.update({ timeDescription: value });
     const [timeEntriesRefreshKey, setTimeEntriesRefreshKey] = useState(0);
     const { refresh: refreshStopwatch, session: stopwatchSession } = useStopwatch();
     const timeWorkItem = resolveTicketTimeWorkItem(dataSource, ticket);
@@ -2370,7 +2364,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
         // note's text never becomes the entry's notes, so the typed work description goes along.
         const submittedDraft = commentDraft.read();
-        const workDescription = (submittedDraft.timeLog?.workDescription ?? submittedDraft.timeDescription).trim();
+        const workDescription = submittedDraft.timeDescription.trim();
         const timeEntry = requestedTimeEntry && !schedule && canLogTimeWithComment
             ? { ...requestedTimeEntry, ...(workDescription ? { workDescription } : {}) }
             : undefined;

@@ -18,10 +18,14 @@ describe.each(['entry', 'grid'] as const)('comment time from %s', (layout) => {
   const next = layout === 'entry' ? 'grid' : 'entry';
   const minutes = () => document.querySelector<HTMLInputElement>('[id$="-log-time-duration-minutes"]')!;
   const submit = (composer: ReturnType<typeof setup>) => act(async () => { fireEvent.click(composer.send()); });
+  const openTime = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Log time' }));
+    await waitFor(() => expect(document.querySelector('[id$="-log-time-service"]')).toHaveTextContent('Support'));
+  };
 
   async function start({ ordinary = false } = {}) {
     const resize = observeGridWidth();
-    const composer = setup(layout, undefined, true, { renderTimeFields: (props) => <CommentTimeLogFields {...props} /> });
+    const composer = setup(layout, undefined, true, { withHandle: !ordinary, renderTimeFields: (props) => <CommentTimeLogFields {...props} /> });
     if (layout === 'grid') await resize(900, 'medium');
     if (ordinary) {
       await composer.open();
@@ -29,10 +33,32 @@ describe.each(['entry', 'grid'] as const)('comment time from %s', (layout) => {
     } else {
       await composer.prefill(paragraph('Work completed'), false, false);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Log time' }));
-    await waitFor(() => expect(document.querySelector('[id$="-log-time-service"]')).toHaveTextContent('Support'));
+    await openTime();
     return { ...composer, resize };
   }
+
+  it('keeps the latest ordinary work description when removing and reopening Log time', async () => {
+    const composer = setup(layout, undefined, true, {
+      withHandle: false, renderTimeFields: (props) => <CommentTimeLogFields {...props} />,
+    });
+    const description = () => screen.getByRole('textbox', { name: 'Work description' });
+    fireEvent.change(description(), { target: { value: 'Older notes' } });
+    await composer.open();
+    pasteText(composer.editor(), 'Normal comment');
+    await openTime();
+    fireEvent.change(minutes(), { target: { value: '19' } });
+    fireEvent.change(description(), { target: { value: 'Latest notes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Do not log time' }));
+    expect(minutes()).toBeNull();
+    expect(description()).toHaveValue('Latest notes');
+
+    await openTime();
+    expect(minutes()).not.toHaveValue(19);
+    fireEvent.change(minutes(), { target: { value: '23' } });
+    await submit(composer);
+    expect(composer.writeComment).toHaveBeenCalledTimes(1);
+    expect(composer.writeComment.mock.calls[0][9]).toMatchObject({ durationMinutes: 23, workDescription: 'Latest notes' });
+  });
 
   it('retains the actual fields through resize, a failed write and a layout change', async () => {
     const composer = await start();
@@ -91,7 +117,7 @@ describe.each(['entry', 'grid'] as const)('comment time from %s', (layout) => {
     else await act(async () => { fireEvent.click(composer.control(layout === 'entry' ? 'cancel-comment-btn' : 'composer-cancel')); });
     await composer.open();
     expect(minutes()).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Work description' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Work description' })).toHaveValue('Earlier work');
     pasteText(composer.editor(), 'Another comment');
     await submit(composer);
     expect(composer.writeComment).toHaveBeenCalledTimes(exit === 'submit' ? 2 : 1);

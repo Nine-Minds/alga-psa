@@ -133,7 +133,7 @@ interface DraftRecord {
   recipients: CommentEmailRecipientsDraft;
   recipientsExpanded: boolean;
   timeDescription: string;
-  timeLog: { fields?: CommentTimeLogFieldDraft; draft?: CommentTimeLogDraft; workDescription?: string } | null;
+  timeLog: { fields?: CommentTimeLogFieldDraft; draft?: CommentTimeLogDraft } | null;
 }
 
 function emptyDraftRecipients() {
@@ -216,8 +216,7 @@ export function useTicketCommentDraft(stagedAttachments = emptyStaging) {
       key !== 'generation' && key !== 'restoreOnMount' && key !== 'pendingResolution' && key !== 'placement'
       && key !== 'recipientsExpanded' && key !== 'timeLog' && changed(key),
     ) || (changed('timeLog') && (Boolean(previous.timeLog) !== Boolean(changes.timeLog) ||
-      previous.timeLog?.fields !== changes.timeLog?.fields ||
-      previous.timeLog?.workDescription !== changes.timeLog?.workDescription));
+      previous.timeLog?.fields !== changes.timeLog?.fields));
     current.current = { ...previous, ...changes, revision: previous.revision + Number(changesSubmission) };
     setSnapshot(current.current);
   }, []);
@@ -796,7 +795,7 @@ function resolvePrefillDestination({
       : wasOpen ? internal : (seedVisibility?.(false) ?? (internal ? 'internal' : 'client')) === 'internal';
   }
   return {
-    audience, isInternal: internal, isResolution: resolution,
+    audience, isInternal: audienceSelectable && audience != null ? audienceIsInternal(audience) : internal, isResolution: resolution,
     ownership: { visibility, requiresAudiencePicker: audienceSelectable || (previouslyRequiredPicker && prefill.audience == null) },
   };
 }
