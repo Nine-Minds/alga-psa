@@ -221,6 +221,7 @@ describe('project webhook delivery integration fixtures', () => {
   it.each([
     ['PROJECT_TASK_DELETED', 'project.task.deleted'],
     ['PROJECT_TASK_UNASSIGNED', 'project.task.unassigned'],
+    ['PROJECT_TASK_CHECKLIST_UPDATED', 'project.task.checklist.updated'],
     ['PROJECT_TASK_COMMENT_UPDATED', 'project.task.comment.updated'],
     ['PROJECT_TASK_COMMENT_DELETED', 'project.task.comment.deleted'],
   ])('delivers %s once, as %s', async (eventType, publicName) => {

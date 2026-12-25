@@ -97,6 +97,8 @@ export const WEBHOOK_PROJECT_PAYLOAD_FIELDS = [
   'task_counts',
   'comment',
   'comment_id',
+  'checklist',
+  'checklist_items',
   'previous_assigned_to',
   'task_id',
   'phase_id',

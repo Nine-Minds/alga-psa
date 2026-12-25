@@ -494,6 +494,7 @@ Project webhooks fire for both project-level and project-task lifecycle changes:
 - `project.task.completed`
 - `project.task.unassigned`
 - `project.task.deleted`
+- `project.task.checklist.updated`
 - `project.task.comment.added`
 - `project.task.comment.updated`
 - `project.task.comment.deleted`
@@ -511,7 +512,7 @@ Two keys are always retained regardless of the allowlist:
 - `project_id` — present on every project-family delivery.
 - `task_id` — additionally retained on every `project.task.*` delivery.
 
-Comment events also carry `comment` and `comment_id`; both can be left out through the allowlist.
+Comment events also carry `comment` and `comment_id`, and checklist events carry `checklist` and `checklist_items`; all of them can be left out through the allowlist.
 
 The supported allowlist values are documented inline in `payload_fields` on the `POST /api/v1/webhooks` request schema (and in the source of truth at `server/src/lib/webhooks/payloadFields.ts`).
 
@@ -810,6 +811,60 @@ Carries the task as it was just before it was deleted, in the project-task envel
     "status_name": "In Progress",
     "is_closed": false,
     "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333"
+  }
+}
+```
+
+#### `project.task.checklist.updated`
+
+Fires once per save that changes the task's checklist, wherever the change was made. A task created with a checklist, duplicated with it, or made from a template sends it after `project.task.created`, with its items in `added`. Checklist changes never send `project.task.updated`.
+
+`checklist` names the items the save touched:
+
+- `added`: new items, also when they are added already done.
+- `changed`: existing items whose text, description, assignee, done state, due date or position changed.
+- `completed`: the items in `changed` that went from not done to done. An item that was unticked is only in `changed`.
+- `removed`: deleted items.
+
+`checklist_items` is the whole checklist at the time of delivery, in order. Item ids are stable: an item keeps its `checklist_item_id` until it is removed. Endpoints with `payload_mode` `ids_only` receive `task_id` and `checklist`.
+
+```json
+{
+  "event_id": "abc12300-aaaa-bbbb-cccc-d00000000000",
+  "event_type": "project.task.checklist.updated",
+  "occurred_at": "2026-05-20T08:30:00.000Z",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "data": {
+    "project_id": "33333333-3333-3333-3333-333333333333",
+    "task_id": "99999999-9999-9999-9999-999999999999",
+    "task_name": "Inventory legacy mailboxes",
+    "url": "https://algapsa.com/msp/projects/33333333-3333-3333-3333-333333333333?taskId=99999999-9999-9999-9999-999999999999",
+    "checklist": {
+      "added": ["eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2"],
+      "changed": ["eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1"],
+      "completed": ["eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1"],
+      "removed": []
+    },
+    "checklist_items": [
+      {
+        "checklist_item_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1",
+        "item_name": "Export the mailbox list",
+        "description": null,
+        "assigned_to": null,
+        "completed": true,
+        "due_date": null,
+        "order_number": 1
+      },
+      {
+        "checklist_item_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2",
+        "item_name": "Confirm shared mailboxes",
+        "description": null,
+        "assigned_to": null,
+        "completed": false,
+        "due_date": null,
+        "order_number": 2
+      }
+    ]
   }
 }
 ```
