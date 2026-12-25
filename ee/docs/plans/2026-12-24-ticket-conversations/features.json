@@ -75,7 +75,7 @@
     "id": "F009",
     "area": "Core",
     "description": "Every native comment writer refuses a reply to a thread that belongs to a named conversation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]

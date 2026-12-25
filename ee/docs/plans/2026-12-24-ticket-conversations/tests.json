@@ -38,7 +38,7 @@
   {
     "id": "T005",
     "description": "Migrated database: action, REST, inbound, workflow and portal writers all refuse a reply to a named thread, and a main-stream reply is unchanged",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F009"
     ]

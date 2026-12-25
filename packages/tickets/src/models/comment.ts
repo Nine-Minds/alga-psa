@@ -246,12 +246,15 @@ const Comment = {
             'parent.thread_id',
             'parent.deleted_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', parentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist. This must stay
+        // ahead of the client re-root below, which would otherwise publish the reply.
+        if (!parent || parent.thread_conversation_id) {
           throw new Error('Parent comment not found');
         }
 

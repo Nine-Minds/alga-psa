@@ -102,6 +102,8 @@ vi.mock('@alga-psa/db', () => ({
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => conn(table).where({ tenant }),
+    // Join predicates belong to the real facade; the builders here answer by root table.
+    tenantJoin: (builder: any) => builder,
   }),
 }));
 
@@ -1128,7 +1130,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
           };
           if (table === 'comments') {
             builder.first = vi.fn(async () => {
-              if (criteria.comment_id) return { ticketId: TICKET, threadId: 'thread-internal' };
+              if (criteria['comments.comment_id']) return { ticketId: TICKET, threadId: 'thread-internal' };
               return { parentCommentId: criteria.thread_id === 'thread-public' ? 'public-latest' : 'internal-latest' };
             });
             return builder;
