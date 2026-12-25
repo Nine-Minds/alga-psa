@@ -837,6 +837,7 @@ data on a screen. The rules and values are in
 | About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
 | Fields fixed at 38 px with `h-[38px]` | `MspClientTickets`, `MspContactTickets`, client portal `TicketList`, `ClientContactsList`, `OverallInteractionsFeed`, `ContractReports`, `WorkflowEventList`, `SlaPolicyForm`, `TicketSelect` |
 | Icon row to title is 6 px, not 12: `CardHeader` with `space-y-3` no longer wins over the shared step | `AccountingIntegrationsSetup`, `TelephonyIntegrationSettings` |
+| Card padding is 24 px, not 32: `CardContent` with `p-8` no longer wins over the shared step | Client portal: `ClientDashboard` (error and loading), `ClientDevicesPage` |
 | Raw `<button>` and `<input>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
 | The heading stands above the content, not beside it | Cost rates tab: its tables need the width |
 | Old section layout | Price books and pricing policies tabs in billing settings |

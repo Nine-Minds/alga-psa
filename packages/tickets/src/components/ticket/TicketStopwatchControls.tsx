@@ -38,13 +38,13 @@ export interface TicketStopwatchControlsProps {
   onTimeEntryLogged?: () => void;
 }
 
+// Buttons stand inside the chip's own frame.
+const CHIP_BUTTON = 'h-[calc(var(--ui-control-height)-4px)] px-2';
+
 /**
  * The stopwatch on a ticket: presentational, driven by the server session in StopwatchContext
  * (plan D9). Used by BOTH the Grid layout time tile and the classic Time Entry card.
  */
-// Buttons stand inside the chip's own frame.
-const CHIP_BUTTON = 'h-[calc(var(--ui-control-height)-4px)] px-2';
-
 export function TicketStopwatchControls({
   id,
   ticketId,
