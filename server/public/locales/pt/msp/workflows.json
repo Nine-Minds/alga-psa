@@ -2075,11 +2075,11 @@
       "roots": {
         "payload": {
           "detail": "Dados de entrada do fluxo de trabalho",
-          "documentation": "Acesse o payload do fluxo de trabalho (dados do gatilho)"
+          "documentation": "Acesse a carga útil do fluxo de trabalho (dados do gatilho)"
         },
         "event": {
           "detail": "Evento recebido",
-          "documentation": "Acesse o evento de gatilho recebido (use event.payload para o payload de origem)"
+          "documentation": "Acesse o evento de gatilho recebido (use event.payload para a carga útil de origem)"
         },
         "vars": {
           "detail": "Variáveis do fluxo de trabalho",
@@ -2287,13 +2287,13 @@
         }
       },
       "uppercase": {
-        "description": "Converte uma string em maiúsculas",
+        "description": "Converte uma string para maiúsculas",
         "params": {
           "str": "A string a converter"
         }
       },
       "lowercase": {
-        "description": "Converte uma string em minúsculas",
+        "description": "Converte uma string para minúsculas",
         "params": {
           "str": "A string a converter"
         }
@@ -2376,7 +2376,7 @@
         }
       },
       "power": {
-        "description": "Retorna base elevado à potência de exponent",
+        "description": "Retorna base elevada à potência de exponent",
         "params": {
           "base": "O número base",
           "exponent": "O expoente"
@@ -2392,7 +2392,7 @@
         "description": "Retorna um número aleatório entre 0 e 1"
       },
       "formatNumber": {
-        "description": "Formata um número usando uma string de padrão de formatação",
+        "description": "Formata um número usando um padrão de formatação",
         "params": {
           "number": "O número a formatar",
           "picture": "Padrão de formatação",
@@ -2402,7 +2402,7 @@
       "count": {
         "description": "Retorna o número de elementos de uma matriz",
         "params": {
-          "array": "A matriz cujos elementos contar"
+          "array": "A matriz com os elementos a contar"
         }
       },
       "sum": {
@@ -2632,14 +2632,14 @@
       "parameters": "Parâmetros:",
       "properties": "Propriedades:",
       "payload": {
-        "summary": "Dados de entrada do fluxo de trabalho (payload do gatilho).",
+        "summary": "Dados de entrada do fluxo de trabalho (carga útil do gatilho).",
         "usage": "Acesse campos com a notação de ponto: `payload.fieldName`",
         "unavailable": "**payload** não está disponível neste contexto.",
         "useEvent": "Use `event.payload` em vez disso."
       },
       "event": {
         "summary": "Evento de gatilho recebido.",
-        "usage": "O payload de origem está em `event.payload`."
+        "usage": "A carga útil de origem está em `event.payload`."
       },
       "vars": {
         "summary": "Variáveis do fluxo de trabalho definidas por etapas anteriores.",
@@ -2656,8 +2656,8 @@
         "object": "O objeto de erro capturado."
       },
       "forEach": {
-        "item": "Item atual no laço forEach.",
-        "index": "Índice atual no laço forEach (a partir de 0)."
+        "item": "Item atual no loop forEach.",
+        "index": "Índice atual no loop forEach (a partir de 0)."
       },
       "items": "Itens:",
       "values": "Valores:",
@@ -2680,8 +2680,8 @@
         }
       },
       "literals": {
-        "true": "Literal booleano que representa verdadeiro.",
-        "false": "Literal booleano que representa falso.",
+        "true": "Literal booleano que representa o valor verdadeiro.",
+        "false": "Literal booleano que representa o valor falso.",
         "null": "Literal nulo que representa a ausência de um valor."
       }
     },
