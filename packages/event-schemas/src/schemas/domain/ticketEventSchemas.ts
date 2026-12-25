@@ -123,6 +123,12 @@ export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
     .describe(
       'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers preserve the explicit suppression even if comment-email settings change',
     ),
+  contactGroupOnly: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when the update changed nothing but the contact group the ticket is shared with. Nobody is notified of such an update. `changes` does not list every changed field, so this cannot be derived from it',
+    ),
 }).describe('Payload for TICKET_UPDATED');
 
 export type TicketUpdatedEventPayload = z.infer<typeof ticketUpdatedEventPayloadSchema>;

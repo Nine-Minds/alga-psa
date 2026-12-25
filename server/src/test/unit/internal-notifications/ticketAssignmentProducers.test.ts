@@ -21,13 +21,14 @@ function table(name: string, committedRead = false) {
     if (name === 'ticket_resources') return committedRead ? state.committedResources : state.resources;
     if (name === 'team_members') return [{ user_id: 'lead' }, { user_id: 'member' }];
     if (name === 'teams') return [{ team_name: 'Support team' }];
+    if (name === 'client_portal_visibility_groups') return [{ group_id: 'group' }];
     if (name === 'users') return [{ first_name: 'Test', last_name: 'Agent' }];
     return [];
   };
   const query: any = {
     select: () => query, where: () => query, whereIn: () => query,
     andWhere: () => query, whereNotNull: () => query,
-    forUpdate: () => query,
+    forUpdate: () => query, forShare: () => query,
     first: async () => rows()[0],
     update: (data: Record<string, any>) => {
       if (!name.startsWith('tickets')) throw new Error(`Unexpected write: ${name}`);
@@ -266,16 +267,32 @@ describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
   });
 });
 
-it('notifies nobody in-app when only the contact group changed, and still announces a mixed update', async () => {
-  Object.assign(state.ticket, { assigned_to: 'lead', contact_name_id: 'requester' });
-  const updated = (changes: Record<string, unknown>) =>
-    deliverEvent({ eventType: 'TICKET_UPDATED', payload: { tenantId: 'tenant', ticketId: 'ticket', userId: 'actor', changes } });
-  const group = { contact_group_id: { old: null, new: 'group' } };
-  await updated(group);
-  expect(state.notify).not.toHaveBeenCalled();
-  await updated({ ...group, title: { old: 'a', new: 'b' } });
-  expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).toContain('ticket-updated');
-  expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).toContain('ticket-updated-client');
+describe('REST update of a ticket shared with a contact group', () => {
+  const rung = async (patch: Record<string, unknown>) => {
+    Object.assign(state.ticket, { assigned_to: 'lead', contact_name_id: 'requester', contact_group_id: 'old-group' });
+    await update('REST', patch);
+    await deliver();
+    return state.notify.mock.calls.map((call: any) => call[1].template_name);
+  };
+
+  it.each([
+    ['another group', { contact_group_id: 'group' }],
+    ['no group', { contact_group_id: null }],
+    ['another group next to an unchanged requester', { contact_group_id: 'group', contact_name_id: 'requester' }],
+  ])('notifies nobody in-app for %s', async (_name, patch) => {
+    expect(await rung(patch)).toEqual([]);
+    expect(state.events.map(event => event.eventType)).toEqual(['TICKET_UPDATED']);
+  });
+
+  it.each([
+    ['a client change, which drops the group', { client_id: 'other-client', location_id: null }],
+    ['a new requester', { contact_name_id: 'new-requester', contact_group_id: 'group' }],
+    ['a new location', { location_id: 'location', contact_group_id: 'group' }],
+    ['a new description', { attributes: { description: 'text' }, contact_group_id: 'group' }],
+    ['a new title', { title: 'Changed title', contact_group_id: 'group' }],
+  ])('notifies the staff and the requester of %s', async (_name, patch) => {
+    expect(await rung(patch)).toEqual(expect.arrayContaining(['ticket-updated', 'ticket-updated-client']));
+  });
 });
 
 it('honors REST internal suppression across both domain events', async () => {

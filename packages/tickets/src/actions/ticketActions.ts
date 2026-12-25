@@ -99,7 +99,8 @@ import {
   buildCuratedTicketDiffWithLabels,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
-import { prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
+import { diffTicketFields } from '../lib/liveUpdates';
+import { isContactGroupOnlyChange, prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { TicketModelEventPublisher } from '@alga-psa/shared/services/tickets/ticketModelEventPublisher';
 import { createTicketWithSideEffects } from '@alga-psa/shared/services/tickets/createTicketWithSideEffects';
 import { TicketModelAnalyticsTracker } from '../lib/adapters/TicketModelAnalyticsTracker';
@@ -2098,6 +2099,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
             changes: structuredChanges,
             suppressContactNotifications,
             suppressInternalNotifications,
+            contactGroupOnly: isContactGroupOnlyChange(diffTicketFields(currentTicket, updateData)),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',

@@ -56,12 +56,12 @@ async function assertGroupOfClient(
 }
 
 /**
- * Sharing a ticket with a contact group notifies nobody, so an update that changed only the group
- * sends no email and no in-app notification.
+ * Sharing a ticket with a contact group notifies nobody, so the writer marks an update that changed
+ * nothing else. Pass every field the write changed: the event's own `changes` leaves out the client,
+ * requester, location and description, so subscribers cannot tell from it.
  */
-export function isContactGroupOnlyChange(changes: Record<string, unknown> | null | undefined): boolean {
-  const fields = Object.keys(changes ?? {});
-  return fields.length === 1 && fields[0] === 'contact_group_id';
+export function isContactGroupOnlyChange(changedFields: string[]): boolean {
+  return changedFields.length === 1 && changedFields[0] === 'contact_group_id';
 }
 
 export async function resolveTicketContactGroupForCreate(

@@ -9,6 +9,7 @@ import { ticketEmailSubscriberTestHarness } from '../ticketEmailSubscriber';
 
 const {
   handleTicketUpdated,
+  splitAccumulatedChangesForContact,
   resolveChangeItems,
   resolveAccumulatedChangeGroups,
   flattenChangeGroups,
@@ -77,10 +78,15 @@ describe('ticket email change items', () => {
     const accumulator = vi.spyOn(NotificationAccumulator, 'getInstance').mockReturnValue({ isReady: () => true, accumulate } as any);
     try {
       const group = { contact_group_id: { old: null, new: randomUUID() } };
-      const updated = (changes: Record<string, unknown>) =>
-        handleTicketUpdated({ id: randomUUID(), eventType: 'TICKET_UPDATED', payload: { tenantId: tenant, ticketId: randomUUID(), changes } } as any);
-      await updated(group);
+      const updated = (changes: Record<string, unknown>, contactGroupOnly?: boolean) =>
+        handleTicketUpdated({ id: randomUUID(), eventType: 'TICKET_UPDATED', payload: { tenantId: tenant, ticketId: randomUUID(), changes, contactGroupOnly } } as any);
+      await updated(group, true);
       expect(accumulate).not.toHaveBeenCalled();
+      // A client change that also dropped the group: `changes` names only the group, and a batch
+      // with nothing to list is skipped, as it is for a ticket without a group.
+      const accumulated = (changes: Record<string, unknown>) => ({ timestamp: '2026-12-24T10:00:00.000Z', userId: graceId, eventType: 'TICKET_UPDATED', payload: { changes } }) as any;
+      expect(splitAccumulatedChangesForContact([accumulated(group)]).allChanges).toEqual([]);
+      expect(splitAccumulatedChangesForContact([accumulated({ ...group, title: { old: 'a', new: 'b' } })]).allChanges).toMatchObject([{ changes: { title: { old: 'a', new: 'b' } } }]);
       await updated({ ...group, title: { old: 'a', new: 'b' } });
       expect(accumulate).toHaveBeenCalledTimes(1);
 

@@ -218,14 +218,31 @@ describe('ticket contact group (migrated database)', () => {
     });
 
     it.each([['updateTicketWithCache', updateTicketWithCache], ['updateTicket', updateTicket]] as const)(
-      '%s names the group change in the update event',
+      '%s names the group change in the update event, and marks it only when nothing else changed',
       async (_name, update) => {
-        const ticketId = await addSharedTicket();
-        vi.mocked(publishWorkflowEvent).mockClear();
-        expect(await update(ticketId, { contact_group_id: null })).toBe('success');
-        const events = vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event as any).filter((event) => event.eventType === 'TICKET_UPDATED');
-        expect(events).toHaveLength(1);
-        expect(events[0].payload.changes).toMatchObject({ contact_group_id: { old: fx.approvers, new: null } });
+        const published = async (patch: Record<string, unknown>) => {
+          const ticketId = await addSharedTicket();
+          vi.mocked(publishWorkflowEvent).mockClear();
+          expect(await update(ticketId, patch as any)).toBe('success');
+          const events = vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event as any).filter((event) => event.eventType === 'TICKET_UPDATED');
+          expect(events).toHaveLength(1);
+          expect(events[0].payload.changes).toMatchObject({ contact_group_id: { old: fx.approvers } });
+          // Later cases count the tickets that carry a group.
+          await table('tickets').where({ ticket_id: ticketId }).update({ contact_group_id: null });
+          return events[0].payload;
+        };
+        const removed = await published({ contact_group_id: null });
+        expect(removed.changes.contact_group_id.new).toBeNull();
+
+        // Only an update of nothing but the group is marked as one nobody is notified of.
+        expect(removed.contactGroupOnly).toBe(true);
+        for (const patch of [
+          { client_id: fx.globex, contact_name_id: null, location_id: null },
+          { contact_name_id: fx.bob, contact_group_id: fx.empty },
+          { attributes: { description: 'New text' }, contact_group_id: fx.empty },
+        ]) {
+          expect(await published(patch)).not.toHaveProperty('contactGroupOnly');
+        }
       }
     );
 

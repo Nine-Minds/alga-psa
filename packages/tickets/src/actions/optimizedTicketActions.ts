@@ -80,7 +80,7 @@ import { Knex } from 'knex';
 import { runGatedPreloads, gatedPreload } from '../lib/ticketPreloads';
 import { NATIVE_TICKET_CAPABILITIES, type TicketCapabilities } from '../lib/ticketDataSource';
 import { prepareTicketFieldPatchOrThrow } from '../lib/ticketFieldReferences';
-import { prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
+import { isContactGroupOnlyChange, prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth/rbac';
 import { z } from 'zod';
@@ -3671,6 +3671,7 @@ export async function updateTicketInTransaction(
             suppressContactNotifications,
             suppressInternalNotifications,
             ...(contactNotificationCarriedByComment ? { contactNotificationCarriedByComment: true } : {}),
+            contactGroupOnly: isContactGroupOnlyChange(updatedFields),
           }),
           ctx: workflowCtx,
           eventName: 'Ticket Updated',

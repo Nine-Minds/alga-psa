@@ -69,7 +69,9 @@ import {
   isBoardFieldRuleError,
   prepareTicketFieldPatch,
 } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { diffTicketFields } from '@alga-psa/tickets/lib/liveUpdates';
 import {
+  isContactGroupOnlyChange,
   isTicketContactGroupError,
   prepareTicketContactGroupPatch,
 } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
@@ -2805,6 +2807,9 @@ export class TicketService extends BaseService<ITicket> {
           changes: structuredChanges,
           suppressContactNotifications,
           suppressInternalNotifications,
+          contactGroupOnly: isContactGroupOnlyChange(
+            diffTicketFields(currentTicket, cleanedData as Record<string, unknown>)
+          ),
         });
         // Notification subscribers read routing/resources on another connection.
         // They must see the committed row before assignment delivery is deduplicated.
