@@ -524,10 +524,6 @@
       "returnLocationRequired": "Escolha uma localização de devolução.",
       "sharedMailboxContact": "Caixas de correio compartilhadas não podem receber empréstimos. Escolha uma pessoa ou deixe Contato em branco."
     },
-    "openingBalance": {
-      "conflict": "A importação está em conflito com registros de estoque existentes. Valide o arquivo novamente e tente de novo.",
-      "recordInvalid": "Um dos registros de saldo inicial selecionados não é mais válido. Valide o arquivo novamente e tente de novo."
-    },
     "permissions": {
       "inventoryRead": "Permissão negada: é necessária permissão de leitura de estoque",
       "inventoryUpdate": "Permissão negada: é necessária permissão de atualização de estoque",
@@ -817,39 +813,70 @@
     "actions": {
       "import": "Importar",
       "importRows": "Importar {{count}} linhas",
-      "importing": "Importando…",
       "validate": "Validar",
       "validating": "Validando…"
     },
     "andMore": "…e mais {{count}}",
     "andMoreValidRows": "…e mais {{count}} linhas válidas",
-    "apply": {
-      "receipt": "{{count}} recebimento",
-      "receipts": "{{count}} recebimentos",
-      "success": "Importados {{receipts}} ({{units}}, {{value}}) como \"{{label}}\".",
-      "unit": "{{count}} unidade",
-      "units": "{{count}} unidades"
-    },
     "chooseFileFirst": "Escolha primeiro um arquivo CSV.",
     "dialogTitle": "Importar saldos iniciais",
     "errors": {
-      "headingPlural": "{{count}} erros — nada será importado até que todas as linhas estejam corretas:",
-      "headingSingular": "{{count}} erro — nada será importado até que todas as linhas estejam corretas:"
+      "heading": "Linhas que não podem ser importadas: {{count}}"
     },
     "fields": {
       "batchLabel": "Rótulo do lote",
       "csvFile": "Arquivo CSV",
       "enableTracking": "Ativar rastreamento de estoque para produtos ainda não rastreados"
     },
-    "importFailed": "Falha na importação — nada foi gravado.",
     "intro": {
       "downloadTemplate": "Baixe o modelo",
       "forColumns": "para ver as colunas esperadas.",
-      "text": "Configure o estoque do primeiro dia a partir de um CSV. Cada linha entra como um recebimento real no razão, marcado com o rótulo do lote — linhas com número de série tornam-se unidades individuais, linhas sem número de série tornam-se quantidades a granel."
+      "text": "Configure o estoque do primeiro dia a partir de um CSV. Cada linha entra como um recebimento real no razão, marcado com o rótulo do lote — linhas com número de série tornam-se unidades individuais, linhas sem número de série tornam-se quantidades a granel.",
+      "repeat": "Um produto é adicionado a uma localização uma vez por rótulo do lote, e um número de série uma única vez. Assim, você pode importar o mesmo arquivo novamente com segurança."
     },
     "openButton": "Importar saldos iniciais",
     "readFileFailed": "Não foi possível ler o arquivo.",
     "rowPrefix": "Linha {{row}}: ",
+    "rows": {
+      "headerRowMissing": "O arquivo precisa de uma linha de cabeçalho",
+      "tooManyRows": "Um arquivo pode conter no máximo {{max}} linhas",
+      "columnMissing": "Coluna ausente: {{column}}",
+      "rowTooLong": "Esta linha é longa demais para ser importada",
+      "productMissing": "SKU ou produto é obrigatório",
+      "locationMissing": "A localização é obrigatória",
+      "quantityInvalid": "A quantidade deve ser um número inteiro positivo",
+      "serialQuantity": "Uma linha com número de série deve ter quantidade 1 ou nenhuma",
+      "quantityMissing": "A quantidade é obrigatória em uma linha sem número de série",
+      "costInvalid": "O custo unitário deve ser zero ou um valor positivo",
+      "locationNotFound": "Localização de estoque não encontrada, ou você não pode adicionar estoque a ela",
+      "productNotFound": "Produto não encontrado",
+      "alreadyImported": "Este produto já tem um saldo inicial nesta localização com este rótulo do lote",
+      "alreadyImportedOther": "Este rótulo do lote já adicionou {{imported}} nesta localização, e a linha indica {{quantity}}. O estoque permanece como está. Importe uma quantidade que falte com outro rótulo do lote",
+      "serialExists": "Já existe uma unidade com este número de série",
+      "macExists": "Já existe uma unidade com este endereço MAC",
+      "trackingMissing": "O rastreamento de estoque não está configurado para este produto",
+      "trackingOff": "O rastreamento de estoque está desativado para este produto",
+      "serialNeeded": "Este produto é rastreado por número de série, e a linha não tem nenhum",
+      "serialNotAllowed": "Este produto não é rastreado por número de série",
+      "mixedKinds": "Algumas linhas deste produto têm número de série e outras não. Use um só tipo para todo o produto",
+      "duplicatePair": "Mesmo produto e localização da linha {{row}}. Nenhuma dessas linhas é importada: coloque o total em uma única linha",
+      "duplicateSerial": "Mesmo produto e número de série da linha {{row}}",
+      "duplicateMac": "Mesmo endereço MAC da linha {{row}}",
+      "willAdd": "A localização já tem {{quantity}} em estoque. A importação será somada",
+      "conflict": "A linha entra em conflito com uma unidade existente. Importe-a novamente.",
+      "referenceMissing": "O produto ou a localização desta linha não existe mais. Importe o arquivo novamente.",
+      "invalidValue": "Um dos valores desta linha é inválido.",
+      "created": "Estoque adicionado"
+    },
+    "skipInvalid": {
+      "label": "Ignorar linhas inválidas",
+      "off": "Ative esta opção para importar apenas as linhas válidas, ou corrija o arquivo e escolha-o novamente.",
+      "on": "As linhas listadas acima ficam de fora. Corrija-as e importe o arquivo novamente: as linhas já importadas não são adicionadas duas vezes."
+    },
+    "skipped": {
+      "heading": "Linhas já importadas que serão ignoradas: {{count}}"
+    },
+    "skippedHelp": "O estoque que já havia sido importado não foi adicionado novamente. Para adicionar outro lote dos mesmos produtos, importe-o com outro rótulo do lote.",
     "summary": {
       "bulkQuantity": "Quantidade a granel:",
       "locations": "Localizações:",

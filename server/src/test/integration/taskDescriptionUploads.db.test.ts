@@ -5,8 +5,6 @@ import { withTransaction } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { createInstance } from 'i18next';
-import projectMessages from '../../../public/locales/en/projects.json';
 
 const auth = vi.hoisted(() => ({
   user: { user_id: '', tenant: '', user_type: 'internal' },
@@ -29,16 +27,6 @@ vi.mock('@alga-psa/authorization/kernel', async original => ({
   createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: auth.projectAllowed }) }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
-// CSV imports localize row errors before returning them. Exercise that boundary
-// with real translations instead of exposing the generic fallback via a no-op.
-vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
-  getServerTranslation: async (_locale: unknown, namespace: string) => {
-    const i18n = createInstance();
-    await i18n.init({ lng: 'en', fallbackLng: false, interpolation: { escapeValue: false },
-      resources: { en: { projects: projectMessages } } });
-    return { t: i18n.getFixedT('en', namespace) };
-  },
-}));
 vi.mock('@alga-psa/auth', async () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args),
   localizeActionError: (await import('@alga-psa/auth/localizeActionError')).localizeActionError,
@@ -61,6 +49,7 @@ vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async (_u: unkno
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({ getClientContactVisibilityContext: async () => auth.visibility }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
   isResolverGovernedUser: async () => auth.governed,
+  assertAssigneesInActorProjection: async () => {},
   isDocumentAssociationCreateAllowed: async () => auth.denied !== 'document:associate',
 }));
 vi.mock('@shared/lib/documentAccess', () => ({ loadAuthorizedDocumentById: async (trx: any, tenant: string, user: any, id: string, action: string) => {
@@ -124,7 +113,8 @@ import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from
 import { updateTemplateFromEditor, saveTemplateAsNew, createTemplateFromWizard } from '@alga-psa/projects/actions/projectTemplateWizardActions';
 import '@alga-psa/projects/actions/inboundActions';
 import { getAction } from '@alga-psa/shared/inboundWebhooks/actions/registry';
-import { importPhasesAndTasks } from '@alga-psa/projects/actions/phaseTaskImportActions';
+import { parseProjectTaskImportOptions } from '@alga-psa/projects/lib/recordsImport/fields';
+import { createProjectTaskRowImporter } from '@alga-psa/projects/lib/recordsImport/projectTaskRowImporter';
 import { registerProjectActions } from '@shared/workflow/runtime/actions/businessOperations/projects';
 import { getActionRegistryV2 } from '@shared/workflow/runtime/registries/actionRegistry';
 import { deniedTaskDescriptionDrafts } from '@shared/lib/taskDescriptionDraftAuthorization';
@@ -191,7 +181,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.uuid('tenant'); t.uuid('project_id'); t.uuid('client_id'); t.uuid('assigned_to');
       t.uuid('contact_name_id'); t.boolean('is_inactive').defaultTo(false); t.jsonb('client_portal_config');
     });
-    await db.schema.createTable('project_phases', t => { t.uuid('tenant'); t.uuid('phase_id'); t.uuid('project_id'); t.text('phase_name').defaultTo('Phase'); t.text('order_key'); });
+    await db.schema.createTable('project_phases', t => { t.uuid('tenant'); t.uuid('phase_id'); t.uuid('project_id'); t.text('phase_name').defaultTo('Phase'); t.text('order_key'); t.text('wbs_code'); });
     await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); t.text('order_key');
       t.uuid('assigned_team_id'); t.integer('actual_hours'); t.uuid('status_id'); t.text('wbs_code');
       t.uuid('project_status_mapping_id'); t.uuid('assigned_to'); t.text('task_type_key'); t.integer('estimated_hours'); t.date('start_date'); t.date('due_date'); t.timestamp('created_at'); t.timestamp('updated_at'); t.uuid('priority_id'); t.uuid('service_id'); });
@@ -1504,35 +1494,31 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
           await db('documents').update({ tenant: randomUUID() });
         }
         vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
+        const importer = createProjectTaskRowImporter(parseProjectTaskImportOptions({ projectId: destinationProject, defaultPhaseName: 'Phase' }));
         const run = async () => {
           if (writer === 'workflow') {
             const action = getActionRegistryV2().get('projects.duplicate_task', 1)!;
             await action.handler({ source_task_id: taskId, target_phase_id: destinationPhase } as any, {} as any);
           } else {
-            return await importPhasesAndTasks(destinationProject, [{ phase_name: 'Phase', tasks: [{
-              task_name: 'Imported', description: serializeTaskDescriptions(blocks).description,
-              assigned_to: null, tags: [], additional_agent_ids: [], task_type_key: 'task',
-              status_mapping_id: statusId,
-            }] }] as any);
+            await withTransaction(db, trx => importer.importRow({ trx, tenant: auth.tenant, user: auth.user as any, existing: 'skip' }, {
+              task_name: 'Imported', description: serializeTaskDescriptions(blocks).description, phase: 'Phase', status_mapping_id: statusId,
+            }));
           }
         };
         if (scenario !== 'allowed') {
           if (writer === 'workflow') {
             await expect(run()).rejects.toThrow(/Permission denied|no longer available/);
           } else {
-            const reason = scenario === 'foreign'
-              ? projectMessages.errors.taskImport.imageUnavailable
-              : projectMessages.errors.permissions.descriptionImages;
-            expect(await run()).toMatchObject({ success: false, tasksCreated: 0, errors: [
-              projectMessages.errors.taskImport.taskFailed.replace('{{taskName}}', 'Imported').replace('{{error}}', reason),
-            ] });
+            const error = await run().then(() => null, (thrown: unknown) => thrown);
+            expect(importer.describeError(error)?.key).toBe(
+              `features/projects:import.rows.${scenario === 'foreign' ? 'imageUnavailable' : 'imageNotPermitted'}`,
+            );
           }
           expect(await db('project_tasks').where({ phase_id: destinationPhase })).toHaveLength(0);
           expect(publishEvent).not.toHaveBeenCalled();
           expect(publishWorkflowEvent).not.toHaveBeenCalled();
         } else {
-          const result = await run();
-          if (writer === 'CSV') expect(result).toMatchObject({ success: true, tasksCreated: 1, errors: [] });
+          await run();
           const [copied] = await db('project_tasks').where({ phase_id: destinationPhase });
           expect(copied.description).toBe(serializeTaskDescriptions(blocks).description);
           if (writer === 'workflow') expect(JSON.parse(copied.description_rich_text)).toEqual(blocks);

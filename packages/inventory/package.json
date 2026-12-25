@@ -40,6 +40,10 @@
       "types": "./src/lib/*.ts",
       "import": "./dist/lib/*.js",
       "require": "./dist/lib/*.js"
+    },
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {

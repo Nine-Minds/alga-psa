@@ -524,10 +524,6 @@
       "returnLocationRequired": "Kies een retourlocatie.",
       "sharedMailboxContact": "Gedeelde postvakken kunnen geen leenapparaat beheren. Kies een persoon of laat Contactpersoon leeg."
     },
-    "openingBalance": {
-      "conflict": "De import is in conflict met bestaande voorraadrecords. Valideer het bestand opnieuw en probeer het nogmaals.",
-      "recordInvalid": "Een van de geselecteerde beginvoorraadrecords is niet meer geldig. Valideer het bestand opnieuw en probeer het nogmaals."
-    },
     "permissions": {
       "inventoryRead": "Toestemming geweigerd: leesrechten voor voorraad vereist",
       "inventoryUpdate": "Toestemming geweigerd: bijwerkrechten voor voorraad vereist",
@@ -817,39 +813,70 @@
     "actions": {
       "import": "Importeren",
       "importRows": "{{count}} rijen importeren",
-      "importing": "Importeren…",
       "validate": "Valideren",
       "validating": "Valideren…"
     },
     "andMore": "…en nog {{count}} meer",
     "andMoreValidRows": "…en nog {{count}} geldige rijen",
-    "apply": {
-      "receipt": "{{count}} ontvangst",
-      "receipts": "{{count}} ontvangsten",
-      "success": "{{receipts}} geïmporteerd ({{units}}, {{value}}) als \"{{label}}\".",
-      "unit": "{{count}} eenheid",
-      "units": "{{count}} eenheden"
-    },
     "chooseFileFirst": "Kies eerst een CSV-bestand.",
     "dialogTitle": "Beginvoorraad importeren",
     "errors": {
-      "headingPlural": "{{count}} fouten — er wordt niets geïmporteerd totdat elke rij foutloos is:",
-      "headingSingular": "{{count}} fout — er wordt niets geïmporteerd totdat elke rij foutloos is:"
+      "heading": "Rijen die niet kunnen worden geïmporteerd: {{count}}"
     },
     "fields": {
       "batchLabel": "Batchlabel",
       "csvFile": "CSV-bestand",
       "enableTracking": "Voorraadregistratie inschakelen voor producten die nog niet worden gevolgd"
     },
-    "importFailed": "Import mislukt — er is niets weggeschreven.",
     "intro": {
       "downloadTemplate": "Download de sjabloon",
       "forColumns": "voor de verwachte kolommen.",
-      "text": "Zet day-one voorraad op vanuit een CSV. Elke rij komt binnen als een echte grootboekontvangst met het batchlabel — rijen met een serienummer worden afzonderlijke eenheden, rijen zonder worden bulkaantallen."
+      "text": "Zet day-one voorraad op vanuit een CSV. Elke rij komt binnen als een echte grootboekontvangst met het batchlabel — rijen met een serienummer worden afzonderlijke eenheden, rijen zonder worden bulkaantallen.",
+      "repeat": "Een product wordt per batchlabel één keer aan een locatie toegevoegd en een serienummer één keer. Hetzelfde bestand kan dus veilig opnieuw worden geïmporteerd."
     },
     "openButton": "Beginvoorraad importeren",
     "readFileFailed": "Kon het bestand niet lezen.",
     "rowPrefix": "Rij {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Het bestand heeft een kopregel nodig",
+      "tooManyRows": "Een bestand kan maximaal {{max}} rijen bevatten",
+      "columnMissing": "Ontbrekende kolom: {{column}}",
+      "rowTooLong": "Deze rij is te lang om te importeren",
+      "productMissing": "SKU of product is verplicht",
+      "locationMissing": "Locatie is verplicht",
+      "quantityInvalid": "Het aantal moet een positief geheel getal zijn",
+      "serialQuantity": "Een rij met een serienummer moet aantal 1 of geen aantal hebben",
+      "quantityMissing": "Aantal is verplicht voor een rij zonder serienummer",
+      "costInvalid": "De kostprijs per eenheid moet nul of een positief bedrag zijn",
+      "locationNotFound": "Voorraadlocatie niet gevonden, of u kunt er geen voorraad aan toevoegen",
+      "productNotFound": "Product niet gevonden",
+      "alreadyImported": "Dit product heeft op deze locatie al een beginvoorraad met dit batchlabel",
+      "alreadyImportedOther": "Met dit batchlabel zijn op deze locatie al {{imported}} toegevoegd, en in de rij staat {{quantity}}. De voorraad blijft zoals die is. Importeer een ontbrekende hoeveelheid met een ander batchlabel",
+      "serialExists": "Er bestaat al een eenheid met dit serienummer",
+      "macExists": "Er bestaat al een eenheid met dit MAC-adres",
+      "trackingMissing": "Voorraadregistratie is niet ingesteld voor dit product",
+      "trackingOff": "Voorraadregistratie is uitgeschakeld voor dit product",
+      "serialNeeded": "Dit product wordt op serienummer gevolgd en de rij heeft er geen",
+      "serialNotAllowed": "Dit product wordt niet op serienummer gevolgd",
+      "mixedKinds": "Sommige rijen van dit product hebben een serienummer en andere niet. Gebruik één soort voor het hele product",
+      "duplicatePair": "Zelfde product en locatie als rij {{row}}. Geen van deze rijen wordt geïmporteerd: zet het totaal op één regel",
+      "duplicateSerial": "Zelfde product en serienummer als rij {{row}}",
+      "duplicateMac": "Zelfde MAC-adres als rij {{row}}",
+      "willAdd": "De locatie heeft al {{quantity}} op voorraad. De import wordt daarbij opgeteld",
+      "conflict": "De rij conflicteert met een bestaande eenheid. Importeer deze opnieuw.",
+      "referenceMissing": "Het product of de locatie van deze rij bestaat niet meer. Importeer het bestand opnieuw.",
+      "invalidValue": "Een van de waarden in deze rij is ongeldig.",
+      "created": "Voorraad toegevoegd"
+    },
+    "skipInvalid": {
+      "label": "Ongeldige rijen overslaan",
+      "off": "Schakel dit in om alleen de geldige rijen te importeren, of corrigeer het bestand en kies het opnieuw.",
+      "on": "De bovenstaande rijen worden weggelaten. Corrigeer ze en importeer het bestand opnieuw: rijen die al zijn geïmporteerd, worden niet twee keer toegevoegd."
+    },
+    "skipped": {
+      "heading": "Rijen die al zijn geïmporteerd en worden overgeslagen: {{count}}"
+    },
+    "skippedHelp": "Voorraad die al was geïmporteerd, is niet opnieuw toegevoegd. Importeer een volgende batch van dezelfde producten met een ander batchlabel.",
     "summary": {
       "bulkQuantity": "Bulkaantal:",
       "locations": "Locaties:",
