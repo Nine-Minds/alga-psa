@@ -153,6 +153,11 @@ The card review guide is served at http://100.69.47.127:4780/ (outside this repo
 | Require-SSO with break-glass | 229d05b1 | step 9 (`#b9`) |
 | Credential canary (T021) over HTTP | 229d05b1 | step 5 (`#b5`) |
 | Calendar provider user update (F032): form edits persist; vendorConfig keeps only client/calendar columns; DB test server/src/test/integration/calendar/calendarProviderUserUpdate.integration.test.ts (fails with the picker removed); Microsoft delta sync over the msgraph emulator (paging and stored delta link, no resetRequired) | 229d05b1 + this commit | step 12 (`#b12`) |
+| T008 role actions with the real policy (server/src/test/integration/roleAssignmentActions.db.test.ts): policyActions and roleActions assignRoleToUser refuse MSP Admin to a user:update-only caller for self and others, assign an in-authority role, let a security_settings:update holder assign Admin; both getRoles hide Admin from that caller; a client-portal admin assigns a client role to a same-company portal user. Removing either authorizeRoleAssignment call or either filterRolesVisibleToUser call fails the suite | d39ccf42 (DB run; application code as d51f2115) | step 13 (`#b13`) |
 
 Not demonstrated live: Gmail and Google calendar against real Google (a local stand-in was used); Microsoft against real Entra (algasim emulator); Require-SSO through a real SSO provider (policy written directly); portal-domain one-time tokens (DB test only); operator key rotation.
+
+### Open review defect (for Draft Implementation)
+T008 is red in 6 cases at d39ccf42. MSP callers without security_settings cannot manage pure client-portal roles: loadHolder gives an MSP caller only MSP-flagged permission keys, and authorizeRoleAssignment / filterRolesVisibleToUser compare them with the client-flagged keys of the client role. Before this change, user:update, or client:update for a pure client role, was enough. In the review tenant, MSP Finance (client:update) cannot assign client User, Finance or Admin, and Project Manager cannot assign client Finance or Admin; both also lose those roles from getRoles. Client-portal admins are unaffected. Fix and acceptance criteria: review guide section D (`#defect`).
+
 
