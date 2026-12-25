@@ -1088,7 +1088,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [commentUploadSessionKey, setCommentUploadSessionKey] = useState(0);
     const {
         read: readCommentDraft, update: updateCommentDraft, reset: resetCommentDraft,
-        stagedAttachments: stagedCommentAttachments, pendingOperation: pendingCommentOperation,
+        pendingOperation: pendingCommentOperation,
     } = commentDraft;
     const handleComposerSurfaceChange = useCallback(() => {
         const current = readCommentDraft();
@@ -1096,13 +1096,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         // next responsive transition can reset that draft as usual.
         if (current.pendingResolution) {
             updateCommentDraft({ generation: current.generation + 1 });
-        } else if (current.prefill || current.restoreOnMount || stagedCommentAttachments.getSnapshot().length > 0 || pendingCommentOperation.current) {
+        } else if (current.prefill || current.restoreOnMount || pendingCommentOperation.current) {
             updateCommentDraft({ generation: current.generation + 1, restoreOnMount: true });
         } else {
+            // The co-managed picker owns staged files independently of the editor.
             resetCommentDraft();
             setCommentUploadSessionKey((key) => key + 1);
         }
-    }, [readCommentDraft, updateCommentDraft, resetCommentDraft, stagedCommentAttachments, pendingCommentOperation]);
+    }, [readCommentDraft, updateCommentDraft, resetCommentDraft, pendingCommentOperation]);
 
     if (draftUsesGrid !== useGridLayout) {
         handleComposerSurfaceChange();
