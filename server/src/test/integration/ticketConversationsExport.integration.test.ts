@@ -1,0 +1,127 @@
+/**
+ * Workspace transfer (AMP) carries no named conversations, so nothing of one may be in the package:
+ * a comment exported without its conversation would arrive in the ticket's main stream.
+ *
+ * The same ticket is exported before and after a named conversation is added to it. The package
+ * must not change, which also shows that no dropped row leaves a dangling reference behind.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { tenantDb } from '@alga-psa/db';
+import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import { AmpExportService, type AmpExportResult } from '@alga-psa/jobs/lib/migrations/AmpExportService';
+import '@alga-psa/co-managed/attachmentExport';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+
+const objects = vi.hoisted(() => new Map<string, Buffer>());
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({
+    getReadStream: async (path: string) => Readable.from([objects.get(path)!]),
+  }) },
+}));
+
+const TABLES = ['tickets', 'ticket_comments', 'conversation_threads', 'conversation_files', 'ticket_reactions',
+  'documents', 'document_links', 'document_text', 'files', 'exclusions'] as const;
+type Package = Record<(typeof TABLES)[number], Record<string, unknown>[]>;
+type Fixture = { comment: string; thread: string; document: string; file: string; reaction: string };
+
+let db: Knex;
+let tenant: string;
+let userId: string;
+let ticketId: string;
+let main: Fixture;
+let named: Fixture;
+const before: Record<string, Package> = {};
+const after: Record<string, Package> = {};
+const t = (table: string) => tenantDb(db, tenant).table(table);
+
+async function insertComment(text: string, conversationId: string | null): Promise<Fixture> {
+  const fixture = { comment: randomUUID(), thread: randomUUID(), document: randomUUID(), file: randomUUID(), reaction: randomUUID() };
+  await t('comment_threads').insert({ tenant, thread_id: fixture.thread, ticket_id: ticketId, root_comment_id: fixture.comment,
+    conversation_id: conversationId, is_internal: false, created_by: userId });
+  await t('comments').insert({ tenant, comment_id: fixture.comment, thread_id: fixture.thread, ticket_id: ticketId, user_id: userId,
+    note: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]), markdown_content: text,
+    author_type: 'internal', is_internal: false, is_resolution: false, publish_state: 'published' });
+  const bytes = Buffer.from(`${text} file`);
+  const storagePath = `${tenant}/${fixture.file}`;
+  objects.set(storagePath, bytes);
+  await t('external_files').insert({ tenant, file_id: fixture.file, file_name: fixture.file, original_name: `${text}.txt`,
+    mime_type: 'text/plain', file_size: bytes.length, storage_path: storagePath, uploaded_by_id: userId });
+  await t('documents').insert({ tenant, document_id: fixture.document, document_name: `${text}.txt`, user_id: userId,
+    created_by: userId, file_id: fixture.file, content: `${text} body` });
+  await t('document_associations').insert({ tenant, association_id: randomUUID(), document_id: fixture.document,
+    entity_type: 'ticket', entity_id: ticketId });
+  await t('ticket_comment_attachments').insert({ tenant, attachment_id: randomUUID(), ticket_id: ticketId, comment_id: fixture.comment,
+    document_id: fixture.document, created_by: userId, state: 'attached', expires_at: new Date(Date.now() + 86_400_000) });
+  await t('comment_reactions').insert({ tenant, reaction_id: fixture.reaction, comment_id: fixture.comment, user_id: userId, emoji: '👍' });
+  return fixture;
+}
+
+function read(result: AmpExportResult): Package {
+  const reader = new AmpSqliteReader(result.path);
+  try {
+    return Object.fromEntries(TABLES.map(table => [table, reader.allRows(table)])) as Package;
+  } finally { reader.close(); }
+}
+
+/** Both routes out: the co-managed workspace export and the tenant owner's own. */
+async function exportBoth(into: Record<string, Package>): Promise<void> {
+  const service = new AmpExportService(db, tenant);
+  const coManaged = await service.exportWorkspace();
+  try { into.coManaged = read(coManaged); } finally { await coManaged.dispose(); }
+  await service.withTenantOwnerSnapshot({ includeFiles: true }, async snapshot => {
+    const owner = await service.writeAmpPackage(snapshot);
+    try { into.tenantOwner = read(owner); } finally { await owner.dispose(); }
+  });
+}
+
+beforeAll(async () => {
+  wireLocalTestDbEnv();
+  db = await createTestDbConnection();
+  tenant = await createTenant(db, `Transfer ${randomUUID().slice(0, 8)}`);
+  const clientId = await createClient(db, tenant, 'Northwind');
+  userId = await createUser(db, tenant, { email: `tech-${randomUUID()}@msp.example` });
+  ticketId = randomUUID();
+  await t('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: 'T-1', title: 'Printer offline', client_id: clientId, entered_by: userId });
+  main = await insertComment('mainline', null);
+  await exportBoth(before);
+
+  const conversationId = randomUUID();
+  await t('conversations').insert({ tenant, conversation_id: conversationId, owner_type: 'ticket', owner_id: ticketId,
+    name: 'Vendor: case 4471', kind: 'internal', audience: 'organization_private', created_by: userId, creation_operation_id: randomUUID() });
+  named = await insertComment('namedsecret', conversationId);
+  await exportBoth(after);
+}, 600_000);
+
+afterAll(async () => { await db?.destroy().catch(() => undefined); });
+
+const ids = (rows: Record<string, unknown>[]) => rows.map(row => String(row.source_record_id));
+
+describe.each(['coManaged', 'tenantOwner'])('%s export of a ticket with a named conversation', profile => {
+  it('keeps the main-stream comment with its thread, attachment, document and reaction', () => {
+    const pkg = after[profile];
+    expect(ids(pkg.ticket_comments)).toEqual([main.comment]);
+    expect(ids(pkg.conversation_threads)).toEqual([main.thread]);
+    expect(pkg.conversation_files).toHaveLength(1);
+    expect(pkg.ticket_reactions).toHaveLength(1);
+    expect(ids(pkg.documents)).toEqual([main.document]);
+    expect(pkg.files).toHaveLength(1);
+  });
+
+  it('carries nothing of the named conversation', () => {
+    const text = JSON.stringify(after[profile]);
+    for (const value of ['namedsecret', ...Object.values(named)]) expect(text).not.toContain(value);
+  });
+
+  it('is otherwise the package it was before the conversation existed', () => {
+    // The tenant owner's export says that named conversations exist and are not in it.
+    const declaration = 'not-carried:records:ticket_conversations';
+    const compared = { ...after[profile], exclusions: after[profile].exclusions.filter(row => row.package_record_id !== declaration) };
+    for (const table of TABLES) expect(compared[table], table).toEqual(before[profile][table]);
+    expect(after[profile].exclusions.length - compared.exclusions.length).toBe(profile === 'tenantOwner' ? 1 : 0);
+  });
+});

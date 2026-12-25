@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { registerConversationFileExportSource } from '@alga-psa/shared/lib/conversationFileExport';
+import { mainStreamCommentRefSql } from '@alga-psa/shared/lib/commentAudience';
 import { coManagedAttachmentParent } from './attachmentParent';
 import { assertCoManagedAttachmentPath } from './attachmentStoragePath';
 import { coManagedArchiveStorageProvider } from './archiveStorageProvider';
@@ -45,6 +46,8 @@ function conversationDocumentMetadata(row: any, storagePath: string): Conversati
 function exportableConversationFiles(db: Knex, tenant: string) {
   const owner = tenantDb(db, tenant);
   return owner.table(TABLE).where({ status: 'ready' }).whereNull('discarded_at').whereNull('purged_at')
+    // Files on a named conversation's comments are not part of the ticket's published files.
+    .whereRaw('?', [mainStreamCommentRefSql(db, TABLE)])
     .where(query => query.whereNull('draft_operation_id').orWhereExists(owner.table('co_management_conversation_drafts as d')
       .where('d.status', 'published').whereRaw('d.operation_id = co_management_conversation_attachments.draft_operation_id')
       .whereRaw('d.relationship_id = co_management_conversation_attachments.relationship_id')))

@@ -1,5 +1,6 @@
 import { assetOriginFields, clientBillingFields, locationBillingFields } from './workspaceBillingSupport';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { canonicalizeAlgaContent } from './algaContent';
 import {
   CO_MANAGED_EXPORT_PROFILE,
@@ -524,6 +525,8 @@ export class AmpExportService {
         ))
       .whereNull('deleted_at')
       .whereNotNull('note')
+      // AMP carries no conversation: a named comment would arrive in the ticket's main stream.
+      .whereRaw('?', [mainStreamCommentSql(this.knex, 'comments')])
       .orderBy('comment_id');
     return this.readCoreRows(query, 'comment_id', 'ticket_comments', (row) => String(row.note ?? '').trim().length === 0 ? null : ({
         package_record_id: `comment-${row.comment_id}`,

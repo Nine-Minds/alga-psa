@@ -28,6 +28,7 @@ import { readTicketCommentAudience } from '@alga-psa/shared/lib/notificationAudi
 import { isTicketUntouched } from '@alga-psa/shared/rmm/alerts/untouched';
 import { buildGhostTicketInputs } from '@alga-psa/inventory/lib/ghostUsage';
 import { ticketStatusAgeSource } from '@alga-psa/jobs/lib/dateTriggers/sources/ticketStatusAge';
+import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -222,6 +223,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await db?.destroy();
 });
+
+/** For tickets a case makes for itself: the portal dashboard lists only the client's most recent few. */
+const anotherClient = async () => ({ client_id: await createClient(db, tenant, `Other ${randomUUID().slice(0, 8)}`), contact_name_id: null });
 
 const inTenant = <T>(work: () => Promise<T>) => runWithTenant(tenant, work);
 
@@ -482,11 +486,73 @@ describe('automation', () => {
       { tenant, status_id: closed, board_id: ownBoard, name: 'Done', status_type: 'ticket', item_type: 'ticket', order_number: 2, is_default: false, is_closed: true },
     ]);
     // Idle for months on the main stream; only a named conversation was busy yesterday.
-    const idle = await insertTicket(`Idle ${RUN}`, { board_id: ownBoard, status_id: waiting });
+    const idle = await insertTicket(`Idle ${RUN}`, { board_id: ownBoard, status_id: waiting, ...await anotherClient() });
     await insertComment({ ticket: idle, text: NAMED, at: ago(1), conversationId: await insertConversation(idle) });
     await t('board_auto_close_rules').insert({ tenant, rule_id: randomUUID(), board_id: ownBoard, trigger_status_id: waiting,
       inactivity_days: 5, warning_days_before: null, close_to_status_id: closed, is_enabled: true });
     await inTenant(() => autoCloseTicketsHandler({ tenantId: tenant }));
     expect((await t('tickets').where({ ticket_id: idle }).first('status_id')).status_id).toBe(closed);
+  });
+});
+
+describe('live updates', () => {
+  it('recovery badges a ticket for a new main-stream comment, not for a newer named one', async () => {
+    const { getTicketChangeCounts } = await import('@alga-psa/tickets/actions/optimizedTicketActions');
+    harness.user = msp;
+    const id = await insertTicket(`Recovery ${RUN}`, await anotherClient());
+    const since = ago(2).getTime();
+    const changed = () => inTenant(() => getTicketChangeCounts(
+      { statusId: TICKET_STATUS_FILTER_ALL, boardId, boardFilterState: 'all' } as any, [id], since,
+    )) as Promise<any>;
+    const written = [await insertComment({ ticket: id, text: NAMED, at: ago(0.01), author: vendorUser, conversationId: await insertConversation(id) })];
+    const afterNamed = await changed();
+    expect(afterNamed.loadedChanged).toEqual([false]);
+    written.push(await insertComment({ ticket: id, text: MAIN, at: ago(0.02), author: portal, authorType: 'client' }));
+    expect((await changed()).loadedChanged).toEqual([true]);
+    // Other cases count this client's tickets and comments.
+    for (const comment of written) await deleteComment(comment);
+  });
+});
+
+describe('workflow', () => {
+  useNativeCoManagedVerdict();
+
+  it('tickets.find returns the latest comment, the comments and their count from the main stream', async () => {
+    const { registerTicketActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/tickets');
+    const { getActionRegistryV2 } = await import('../../../../shared/workflow/runtime/registries/actionRegistry');
+    registerTicketActions();
+    const workflowId = randomUUID();
+    const runId = randomUUID();
+    const now = new Date().toISOString();
+    await t('workflow_definitions').insert({
+      workflow_id: workflowId, tenant, name: 'Find ticket', payload_schema_ref: 'schema://test', trigger: {},
+      draft_definition: { id: workflowId }, draft_version: 1, status: 'published', created_by: msp.user_id,
+      updated_by: msp.user_id, created_at: now, updated_at: now,
+    });
+    await t('workflow_definition_versions').insert({
+      version_id: randomUUID(), workflow_id: workflowId, tenant, version: 1, definition_json: { id: workflowId },
+      payload_schema_json: {}, published_by: msp.user_id, published_at: now, created_at: now, updated_at: now,
+    });
+    await t('workflow_runs').insert({
+      run_id: runId, workflow_id: workflowId, workflow_version: 1, tenant, status: 'running',
+      trigger_metadata_json: '{}', started_at: now, updated_at: now,
+    });
+    // The action authorizes the run's actor against real role grants.
+    const roleId = randomUUID();
+    const permissionId = randomUUID();
+    await t('roles').insert({ tenant, role_id: roleId, role_name: `Reader ${RUN}`, msp: true, client: false });
+    await t('permissions').insert({ tenant, permission_id: permissionId, resource: 'ticket', action: 'read', msp: true, client: false });
+    await t('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+    await t('user_roles').insert({ tenant, role_id: roleId, user_id: msp.user_id });
+    const action = getActionRegistryV2().get('tickets.find', 1)!;
+    const result = action.outputSchema.parse(await action.handler(
+      action.inputSchema.parse({ ticket_id: ticketId, include: { comments: true } }),
+      { runId, stepPath: 'steps.find', idempotencyKey: randomUUID(), attempt: 1, nowIso: () => now, env: {}, tenantId: tenant, knex: db } as any,
+    )) as any;
+    expect(result.latest_comment.comment_id).toBe(mainComment);
+    expect(result.latest_customer_comment.comment_id).toBe(mainComment);
+    expect(result.comments.map((c: any) => c.comment_id)).toEqual([mainComment]);
+    expect(result.comments_meta.total_count).toBe(1);
+    expectMainOnly(result);
   });
 });

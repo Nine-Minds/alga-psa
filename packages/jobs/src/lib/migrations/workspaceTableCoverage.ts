@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
 import { notCarriedId } from './transferBlockers';
@@ -207,7 +208,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     if (!columns.length) return [];
     const query = ownRows(own, table);
     // A deleted comment is not exported, so nothing of it is missing.
-    if (entity === 'ticket_comments') query.whereNull('deleted_at');
+    if (entity === 'ticket_comments') query.whereNull('deleted_at').whereRaw('?', [mainStreamCommentSql(trx, 'comments')]);
     const row = await query.select(columns.map((column, index) => {
       const remainder = REMAINDERS[`${table}.${column}`];
       if (remainder) return trx.raw(`bool_or(${remainder}) as ??`, [`c${index}`]);

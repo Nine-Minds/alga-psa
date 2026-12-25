@@ -23,7 +23,18 @@ import { mainStreamCommentCondition as stubCommentCondition } from '../../../../
 
 const REPO = path.resolve(__dirname, '../../../..');
 const ROOTS = ['packages', 'shared', 'server', 'ee', 'services'];
-const SKIP_DIRECTORY = /^(node_modules|dist|build|coverage|migrations|seeds|test|tests|__tests__|test-data|test-utils|\.next.*)$/;
+/** Skipped wherever they are: installed, built or test-only by convention. */
+const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*)$/;
+/**
+ * Skipped by path only. A name such as `migrations` or `test` also names production code (the
+ * migration jobs, the `/test` API routes), so nothing is skipped by those names.
+ */
+const SKIP_PATHS = new Set([
+  // Schema migrations and seeds.
+  'server/migrations', 'server/seeds', 'ee/server/migrations', 'ee/server/seeds', 'services/ai-gateway/migrations',
+  // Test harnesses, fixtures and helpers.
+  'server/src/test', 'ee/test-data',
+]);
 const SOURCE_FILE = /\.(tsx?|[cm]?js)$/;
 const SKIP_FILE = /\.(test|spec)\.|\.d\.ts$|\.generated\./;
 
@@ -31,6 +42,7 @@ const TABLE_NAME = /^(public\.)?(comments|comment_threads)(\s+as\s+\w+)?$/i;
 const SQL_READ = /\b(from|join)\s+(public\.)?(comments|comment_threads)\b/gi;
 const GUARDS = new Set([
   'mainStreamThreadSql', 'mainStreamThreadCondition', 'mainStreamCommentSql', 'mainStreamCommentCondition',
+  'mainStreamCommentRefSql', 'mainStreamCommentRefCondition',
 ]);
 const WRITES = new Set(['insert', 'update', 'del', 'delete', 'increment', 'decrement']);
 /** Calls that take the word "comments" as a field or key, never as a table. */
@@ -63,11 +75,18 @@ function scopeName(node: ts.Node): string {
   return '<module>';
 }
 
+/** The variable an object literal initializes, through `as const` and `satisfies`. */
+function holderName(literal: ts.Node): string {
+  let at = literal.parent;
+  while (ts.isAsExpression(at) || ts.isSatisfiesExpression(at)) at = at.parent;
+  return ts.isVariableDeclaration(at) ? at.name.getText() : '';
+}
+
 function isTablePosition(literal: ts.Node): boolean {
   const parent = literal.parent;
   if (ts.isCallExpression(parent)) return !NOT_TABLE_CALLS.has(calleeName(parent)) && !GUARDS.has(calleeName(parent));
   if (ts.isConditionalExpression(parent) || ts.isVariableDeclaration(parent)) return true;
-  if (ts.isPropertyAssignment(parent)) return parent.name.getText() === 'table';
+  if (ts.isPropertyAssignment(parent)) return parent.name.getText() === 'table' || /TABLES/.test(holderName(parent.parent));
   if (ts.isArrayLiteralExpression(parent)) {
     // A list of tables, or a `[table, column]` reference check.
     const second = parent.elements[1];
@@ -120,7 +139,7 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
   for (const entry of readdirSync(path.join(REPO, directory), { withFileTypes: true })) {
     const relative = `${directory}/${entry.name}`;
     if (entry.isDirectory()) {
-      if (!SKIP_DIRECTORY.test(entry.name)) sourceFiles(relative, out);
+      if (!SKIP_DIRECTORY.test(entry.name) && !SKIP_PATHS.has(relative)) sourceFiles(relative, out);
     } else if (SOURCE_FILE.test(entry.name) && !SKIP_FILE.test(entry.name)) {
       out.push(relative);
     }
@@ -162,8 +181,11 @@ const HIDES_ONLY = 'Only hides or restricts rows another read returned; excludin
 const LIFECYCLE = 'Deletion, export, reference checks and table metadata must handle every thread.';
 const WRITE_PATH = 'Read as part of a write (parent, existing row, lock or recheck). Named-thread refusal belongs to S4.';
 const INBOUND = 'Inbound email matching and dedupe, part of a write. Named threads carry no ticket email identity; quarantine is a later slice.';
-const PROJECT_TASK = 'Project-task threads only: comment_threads_conversation_ticket_only_check keeps them out of conversations.';
+const PROJECT_TASK = 'Project-task threads only: comment_threads_conversation_ticket_check keeps them out of conversations.';
 const FEEDS_GUARDED = 'Selects ids or bookkeeping only; what is shown or sent is read by a guarded function.';
+
+const IMPORT = 'Import path: reads back only the records this job itself creates from the package, which carries no named conversation.';
+const MIGRATIONS = 'packages/jobs/src/lib/migrations';
 
 const allow = (file: string, scope: string, reads: number, guards: number, reason: string): Allowance =>
   ({ file, scope, reads, guards, reason });
@@ -355,6 +377,20 @@ const EXEMPT_READERS: Allowance[] = [
     PROJECT_TASK),
   allow('packages/ee/src/services/documentAssistContextService.ts', 'mainStreamCommentCondition', 1, 0,
     'The Community stub copy of the helper itself.'),
+  // Workspace transfer (AMP). The export statements themselves carry the helper.
+  allow(`${MIGRATIONS}/apply/workspaceMapping.ts`, 'WORKSPACE_MAPPING', 1, 0,
+    'Names the conversation_threads table. exportWorkspaceRecords adds mainStreamThreadSql when it reads that entity.'),
+  allow(`${MIGRATIONS}/exportMemory.ts`, 'CORE_ENTITY_TABLES', 1, 0,
+    'Sizes the export in memory from a row count and byte sum. Counting named comments only over-estimates; nothing is returned.'),
+  allow(`${MIGRATIONS}/workspaceTableCoverage.ts`, 'UNCARRIED_DETAILS', 1, 0,
+    'Names the comments table for counting uncarried details. heldColumns adds mainStreamCommentSql to that count.'),
+  allow(`${MIGRATIONS}/MigrationReportService.ts`, 'retainedHistoryBatch', 1, 0,
+    'Joins the comments this job imported, by outcome target id, for dates and author names in the report. No text is read.'),
+  allow(`${MIGRATIONS}/apply/MigrationDomainApplier.ts`, 'bindAttachmentOwners', 1, 0, IMPORT),
+  allow(`${MIGRATIONS}/apply/quietCoreApplier.ts`, 'applyQuietCore', 1, 0, IMPORT),
+  allow(`${MIGRATIONS}/apply/reconcileTransfer.ts`, 'core', 1, 0, IMPORT),
+  allow(`${MIGRATIONS}/tenantImportFreshness.ts`, 'DEPENDENT_TABLES', 2, 0,
+    'A list of tables left out of the import baseline; none of them is read through it.'),
 ];
 
 const scanned = sourceFiles('packages');
@@ -376,6 +412,9 @@ describe('readers of ticket comments keep the main stream only', () => {
       'server/src/app/api/tickets/[id]/email-html/route.ts',
       'shared/lib/ticketActivity/readTicketActivity.ts',
       'ee/server/src/lib/mcp/events/access.ts',
+      'packages/jobs/src/lib/migrations/AmpExportService.ts',
+      'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+      'packages/jobs/src/lib/migrations/exportMemory.ts',
     ]) expect(found.some((scope) => scope.file === file), file).toBe(true);
   });
 

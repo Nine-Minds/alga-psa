@@ -498,6 +498,20 @@ export function mainStreamCommentSql(db: Knex | Knex.Transaction, commentAlias: 
   return db.raw(mainStreamCommentCondition(commentAlias));
 }
 
+/**
+ * For a row that only names its comment (`comment_id`): an attachment or a reaction. True unless
+ * that comment is in a named thread; a row naming no comment passes. `rowAlias` needs `tenant`
+ * and `comment_id`, and must not be `ms_r` or `ms_t`.
+ */
+export function mainStreamCommentRefCondition(rowAlias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM comments ms_r WHERE ms_r.tenant = ${rowAlias}.tenant`
+    + ` AND ms_r.comment_id = ${rowAlias}.comment_id AND NOT (${mainStreamCommentCondition('ms_r')}))`;
+}
+
+export function mainStreamCommentRefSql(db: Knex | Knex.Transaction, rowAlias: string): Knex.Raw {
+  return db.raw(mainStreamCommentRefCondition(rowAlias));
+}
+
 /** Where a query exposes the comment's audience and its owning organization. */
 export interface CommentAudienceSqlSource {
   /** `comment_threads` alias. */
