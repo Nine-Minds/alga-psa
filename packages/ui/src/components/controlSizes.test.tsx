@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
+import { CardContent, CardFooter, CardHeader } from './Card';
 import CustomSelect from './CustomSelect';
 import { Dialog } from './Dialog';
 import { Input } from './Input';
@@ -64,6 +65,31 @@ describe('shared control sizes', () => {
     expect(cn('h-fit min-h-control', 'size-6')).toBe('size-6');
     expect(cn('h-fit min-h-control', 'min-h-[44px]')).toBe('h-fit min-h-[44px]');
     expect(cn('h-fit min-h-control', 'h-auto min-h-control')).toBe('h-auto min-h-control');
+  });
+});
+
+describe('card parts', () => {
+  const classesOf = (part: React.ReactElement) => render(part).container.firstElementChild!.className.split(/\s+/);
+
+  it('keep their own size when the caller passes none, or one that never had an effect', () => {
+    expect(classesOf(<CardHeader />)).toEqual(expect.arrayContaining(['space-y-title', 'p-card-header']));
+    expect(classesOf(<CardContent />)).toContain('p-card');
+    expect(classesOf(<CardFooter />)).toContain('p-card');
+    expect(classesOf(<CardHeader className="space-y-1 p-4 pb-3" />)).toEqual(
+      expect.arrayContaining(['space-y-title', 'p-card-header']),
+    );
+    for (const size of ['p-0', 'p-4', 'p-6', 'p-12', 'pt-8', 'space-y-4']) {
+      expect(classesOf(<CardContent className={size} />)).toContain('p-card');
+    }
+  });
+
+  it('give way to a size that wins over the stock one', () => {
+    expect(classesOf(<CardContent className="p-8 pt-8" />)).not.toContain('p-card');
+    expect(classesOf(<CardContent className="p-[30px]" />)).not.toContain('p-card');
+    expect(classesOf(<CardFooter className="p-8" />)).not.toContain('p-card');
+    const header = classesOf(<CardHeader className="space-y-3 p-4 pb-3" />);
+    expect(header).not.toContain('space-y-title');
+    expect(header).toContain('p-card-header');
   });
 });
 

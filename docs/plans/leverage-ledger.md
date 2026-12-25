@@ -312,6 +312,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   - Tailwind emits named values after numbered ones. In components that join classes as text the
     shared size therefore wins over a caller's number. Those joins stay as they are: moving them to
     `cn` would revive about 100 overrides that have no effect today.
+  - The parts of `Card` drop their own step when a caller passes a size that won over the former
+    `p-6` or `space-y-1.5` (`p-8`, `space-y-3`), so those cards look as before.
   - Card and tile padding is one shorthand (`p-card`, `p-tile`), so a caller's `pt-0` still wins.
 - **Axis-2 (how to land):** **staged-migration.** Shared controls first, then screens. A page gets
   the compact set in the change that reworks its gaps.
