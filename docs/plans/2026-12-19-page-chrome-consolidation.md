@@ -823,6 +823,10 @@ data on a screen. The rules and values are in
 - Compact controls are 32 px, comfortable ones 36 px. Touch screens get 40 px in both.
 - Settings sections put the title and description at the left and the controls at the
   right.
+- A shared `Card` part has the same padding and title gap on every screen, and a screen
+  cannot override them. This card removed five such overrides: the error and loading cards
+  in `ClientDashboard`, the error card in `ClientDevicesPage`, and the tile headers in
+  `AccountingIntegrationsSetup` and `TelephonyIntegrationSettings`.
 - The compact set is scoped to the reworked pages. Applied everywhere, it would put
   smaller controls into the old gaps and make those pages look emptier. The list is in
   `packages/ui/src/lib/uiDensity.ts`.
