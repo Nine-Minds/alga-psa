@@ -255,18 +255,18 @@
             "deleteTitle": "Excluir mapeamento de desconto"
           },
           "taxCodes": {
-            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto do Xero. O tipo de imposto aparece na coluna \"TaxType\" da exportação CSV. Encontre os tipos de imposto no Xero em Configurações → Alíquotas de impostos.",
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto do Xero. O tipo de imposto aparece na coluna \"TaxType\" da exportação CSV. Encontre os tipos de imposto no Xero em Configurações → Taxas de imposto.",
             "addButton": "Adicionar mapeamento de código fiscal",
             "externalColumn": "Tipo de imposto do Xero",
             "addTitle": "Adicionar mapeamento de tipo de imposto do Xero",
             "editTitle": "Editar mapeamento de tipo de imposto do Xero",
-            "helpText": "Informe o código do tipo de imposto do Xero (por exemplo, OUTPUT2, ZERORATEDINPUT, TAX001). Encontre esses códigos em Configurações → Alíquotas de impostos no Xero.",
+            "helpText": "Informe o código do tipo de imposto do Xero (por exemplo, OUTPUT2, ZERORATEDINPUT, TAX001). Encontre esses códigos em Configurações → Taxas de imposto no Xero.",
             "deleteTitle": "Excluir mapeamento de código fiscal"
           }
         },
         "qbo": {
           "itemsServices": {
-            "description": "Mapeie os serviços do Alga para os itens do QuickBooks. Os itens são carregados em tempo real da empresa conectada no QuickBooks.",
+            "description": "Mapeie os serviços do Alga para os itens do QuickBooks. Os itens são carregados em tempo real da empresa conectada do QuickBooks.",
             "addButton": "Adicionar mapeamento de item",
             "externalColumn": "Item do QuickBooks",
             "addTitle": "Adicionar mapeamento de item do QuickBooks em tempo real",
@@ -275,7 +275,7 @@
             "deleteTitle": "Excluir mapeamento de item"
           },
           "taxCodes": {
-            "description": "Mapeie as regiões fiscais do Alga para os códigos fiscais da empresa conectada no QuickBooks.",
+            "description": "Mapeie as regiões fiscais do Alga para os códigos fiscais da empresa conectada do QuickBooks.",
             "addButton": "Adicionar mapeamento de código fiscal",
             "externalColumn": "Código fiscal do QuickBooks",
             "addTitle": "Adicionar mapeamento fiscal do QuickBooks em tempo real",
@@ -284,7 +284,7 @@
             "deleteTitle": "Excluir mapeamento de código fiscal"
           },
           "paymentTerms": {
-            "description": "Mapeie as condições de pagamento do Alga para as condições de pagamento da empresa conectada no QuickBooks.",
+            "description": "Mapeie as condições de pagamento do Alga para as condições de pagamento da empresa conectada do QuickBooks.",
             "addButton": "Adicionar mapeamento de condição de pagamento",
             "externalColumn": "Condição de pagamento do QuickBooks",
             "addTitle": "Adicionar mapeamento de condição de pagamento do QuickBooks em tempo real",
@@ -312,7 +312,7 @@
             "externalField": "Item ou conta do Xero",
             "helpText": "Código de item e código de conta são conceitos distintos no Xero: um item vem de Produtos e serviços, enquanto uma conta de receita vem do plano de contas. Escolha primeiro o tipo de destino e depois selecione o registro. O JSON opcional de metadados pode incluir {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; os mapeamentos de itens também podem definir {\"accountCode\":\"200\"}.",
             "deleteTitle": "Excluir mapeamento de serviço",
-            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada no Xero. Escolha um item válido do Xero ou altere explicitamente o destino para uma conta de receita do Xero — a conversão não será automática."
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada do Xero. Escolha um item válido do Xero ou altere explicitamente o destino para uma conta de receita do Xero — a conversão não será automática."
           },
           "discounts": {
             "description": "Escolha onde os descontos automáticos de contrato serão lançados no Xero. As linhas de desconto não têm um serviço do Alga associado, por isso precisam de um item ou de uma conta de receita própria no Xero.",
@@ -320,12 +320,12 @@
             "externalColumn": "Destino no Xero",
             "addTitle": "Adicionar mapeamento de desconto do Xero em tempo real",
             "editTitle": "Editar mapeamento de desconto do Xero em tempo real",
-            "helpText": "Escolha o item ou a conta de receita do Xero a ser usado na exportação das linhas de desconto.",
+            "helpText": "Escolha o item ou a conta de receita do Xero para usar na exportação das linhas de desconto.",
             "deleteTitle": "Excluir mapeamento de desconto",
-            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada no Xero. Escolha um item ou uma conta de receita válida do Xero."
+            "invalidNotice": "Este mapeamento não corresponde mais a um registro utilizável na organização conectada do Xero. Escolha um item ou uma conta de receita válida do Xero."
           },
           "taxCodes": {
-            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto da organização padrão conectada no Xero.",
+            "description": "Mapeie as regiões fiscais do Alga para os tipos de imposto da organização padrão conectada do Xero.",
             "addButton": "Adicionar mapeamento de código fiscal",
             "externalColumn": "Tipo de imposto do Xero",
             "addTitle": "Adicionar mapeamento fiscal do Xero em tempo real",
