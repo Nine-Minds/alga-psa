@@ -63,6 +63,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 import { editClientContractLine, removeClientContractLine, updateClientContractLine } from '@alga-psa/clients/actions/clientContractLineActions';
 import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
 import { previewGroupedInvoicesForSelectionInputs, previewRecurringRevisionInvoiceImpact } from '@alga-psa/billing/actions/invoiceGeneration';
+import { deleteDraftInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import {
   generateCalendarMonthEndCloseInvoices,
   generateGroupedInvoicesAsRecurringBillingRun,
@@ -474,6 +475,28 @@ describe('billing after a contract line is removed', () => {
 
       const finished = (await dueWork(line)).find((candidate) => candidate.servicePeriodStart === `${lastMonth()}-01`);
       expect(await generate(finished)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      expect(await refusalOf(switchOff, line)).toBeUndefined();
+      expect(await isActive(line)).toBe(false);
+    }, TIMEOUT);
+
+    it('waits again when the draft of a finished month is deleted: its fee is no longer invoiced', async () => {
+      const line = await billedLine('client', undefined, 'arrears', 1);
+      const monthStart = `${lastMonth()}-01`;
+      const invoiceFinishedMonth = async () => {
+        const finished = (await dueWork(line)).find((candidate) => candidate.servicePeriodStart === monthStart);
+        expect(await generate(finished)).toMatchObject({ invoicesCreated: 1, failures: [] });
+      };
+      const period = () => table('recurring_service_periods')
+        .where({ obligation_id: line.lineId, service_period_start: monthStart }).first('lifecycle_state', 'invoice_id');
+
+      await invoiceFinishedMonth();
+      expect(await deleteDraftInvoice((await period()).invoice_id)).toEqual({ success: true });
+      expect(await period()).toEqual({ lifecycle_state: 'locked', invoice_id: null });
+
+      expect(await refusalOf(switchOff, line)).toContain(`${dayFromToday(0).slice(0, 7)}-01`);
+      expect(await isActive(line)).toBe(true);
+
+      await invoiceFinishedMonth();
       expect(await refusalOf(switchOff, line)).toBeUndefined();
       expect(await isActive(line)).toBe(false);
     }, TIMEOUT);

@@ -97,7 +97,7 @@ describe('DELETE /api/v1/client-contract-lines/{id}', () => {
     expect(await fx.isActive(lineId)).toBe(false);
   });
 
-  it('deactivates a line whose draft invoice was deleted, though its period is still locked', async () => {
+  it('deactivates a line whose draft for a running period was deleted, though the period is still locked', async () => {
     const { clientId, lineId } = await clientLine();
     const [start, end] = [dayFromToday(-20), dayFromToday(10)];
     const invoiceId = await fx.invoice(clientId, lineId, { start, end });
@@ -114,13 +114,16 @@ describe('DELETE /api/v1/client-contract-lines/{id}', () => {
     expect(await fx.isActive(lineId)).toBe(false);
   });
 
-  it('refuses a line with a finished period nobody invoiced, unless the caller gives up its fee', async () => {
+  it.each([
+    ['was never invoiced', 'generated'],
+    ['was on a draft that is deleted', 'locked'],
+  ])('refuses a line with a finished period that %s, unless the caller gives up its fee', async (_name, state) => {
     const { lineId } = await clientLine();
     const [start, end] = [dayFromToday(-31), dayFromToday(0)];
     await fx.table('recurring_service_periods').insert({
       tenant: fx.tenant, schedule_key: `schedule:${lineId}`, period_key: `period:${start}:${end}`,
       obligation_id: lineId, charge_family: 'fixed', cadence_owner: 'client', due_position: 'arrears',
-      lifecycle_state: 'generated', service_period_start: start, service_period_end: end,
+      lifecycle_state: state, service_period_start: start, service_period_end: end,
       invoice_window_start: end, invoice_window_end: dayFromToday(30), provenance_kind: 'generated', source_rule_version: 'v1',
     });
 
