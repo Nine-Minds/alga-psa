@@ -1512,6 +1512,7 @@ type VisibilityGroupListItem = {
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
   limits_portal_visibility: boolean;
+  service_request_scope: 'client' | 'contact' | 'group';
 };
 
 type VisibilityGroupRow = Omit<VisibilityGroupListItem, 'board_count'>;
@@ -1664,7 +1665,7 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
 
       const groups = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
         .where({ client_id: clientId })
-        .select('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'limits_portal_visibility')
+        .select('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'limits_portal_visibility', 'service_request_scope')
         .orderBy('name') as VisibilityGroupRow[];
 
       const boardCounts = groups.length

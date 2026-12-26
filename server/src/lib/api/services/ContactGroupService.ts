@@ -116,6 +116,7 @@ export class ContactGroupService {
         ticketScope: data.ticket_scope,
         assetScope: data.asset_scope,
         projectScope: data.project_scope,
+        serviceRequestScope: data.service_request_scope,
         boardIds: data.board_ids,
       });
       if (data.contact_ids?.length) {
@@ -136,6 +137,7 @@ export class ContactGroupService {
         ticketScope: data.ticket_scope,
         assetScope: data.asset_scope,
         projectScope: data.project_scope,
+        serviceRequestScope: data.service_request_scope,
         boardIds: data.board_ids ?? group.boards.map((board) => board.board_id),
       });
       return this.loadGroupWithMembers(access, clientId, groupId);
@@ -156,6 +158,7 @@ export class ContactGroupService {
         if (usage && (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0 || usage.ticketCount > 0)) {
           throw new ConflictError('Contact group is in use. Repeat the request with force=true to delete it.', {
             limits_portal_visibility: usage.limitsPortalVisibility,
+            service_request_scope: usage.serviceRequestScope,
             members: usage.members,
             hidden_member_count: usage.hiddenMemberCount,
             service_requests: usage.serviceRequests.map(({ definition_id, name, leftWithoutAudience }) => ({

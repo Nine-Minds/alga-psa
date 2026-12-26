@@ -80,6 +80,8 @@ type VisibilityContact = {
 /** What deleting a group touches. Client portal users get a count of forms, never their names. */
 export type VisibilityGroupDeleteImpact = {
   limitsPortalVisibility: boolean;
+  /** Whose service requests the group shares with its members; 'contact' shares nobody's. */
+  serviceRequestScope: 'client' | 'contact' | 'group';
   members: Array<{ contact_name_id: string; full_name: string }>;
   /** Members outside a staff user's contact scope; always 0 for a client portal admin. */
   hiddenMemberCount: number;
@@ -636,6 +638,7 @@ async function readDeleteImpact(
   const usage = await readContactGroupUsage(trx, { tenant, groupId, narrowMembers });
   return usage && {
     limitsPortalVisibility: usage.limitsPortalVisibility,
+    serviceRequestScope: usage.serviceRequestScope,
     members: usage.members.map(({ contact_name_id, full_name }) => ({ contact_name_id, full_name })),
     hiddenMemberCount: usage.hiddenMemberCount,
     serviceRequestCount: usage.serviceRequests.length,

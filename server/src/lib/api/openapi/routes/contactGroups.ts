@@ -8,6 +8,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
   const tag = 'Contact Groups';
   const uuid = () => zOpenApi.string().guid();
   const scope = () => zOpenApi.enum(['client', 'contact']);
+  const serviceRequestScope = () => zOpenApi.enum(['client', 'contact', 'group']);
 
   const clientId = uuid().describe('Client UUID from clients.client_id.');
   const groupId = uuid().describe('Contact group UUID; the group must belong to the client in the path.');
@@ -32,11 +33,14 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     name: zOpenApi.string().min(1).max(255).describe('Unique among the groups of the client.'),
     description: zOpenApi.string().nullable().optional(),
     limits_portal_visibility: zOpenApi.boolean().optional().describe(
-      'true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. Boards and scopes sent for a group that does not limit are not stored.',
+      'true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. board_ids and the ticket, asset and project scopes sent for a group that does not limit are not stored.',
     ),
     ticket_scope: scope().optional().describe('client: every ticket of the client on the group\'s boards. contact: only the member\'s own tickets.'),
     asset_scope: scope().optional().describe('client: every asset of the client. contact: only the member\'s own assets.'),
     project_scope: scope().optional().describe('client: every project of the client. contact: only the member\'s own projects.'),
+    service_request_scope: serviceRequestScope().optional().describe(
+      'Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility.',
+    ),
     board_ids: zOpenApi.array(uuid()).max(500).optional().describe('Boards whose tickets the group shows. None: the group shows no tickets.'),
   };
   const contactIds = () => zOpenApi.array(uuid()).max(500);
@@ -73,6 +77,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     ticket_scope: scope(),
     asset_scope: scope(),
     project_scope: scope(),
+    service_request_scope: serviceRequestScope(),
     boards: zOpenApi.array(zOpenApi.object({ board_id: uuid(), board_name: zOpenApi.string() })),
     member_count: zOpenApi.number().int().describe('All members, including contacts the caller may not see.'),
   };
@@ -103,6 +108,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
         message: zOpenApi.string(),
         details: zOpenApi.object({
           limits_portal_visibility: zOpenApi.boolean(),
+          service_request_scope: serviceRequestScope().describe('group or client: members lose access to the service requests the group shared.'),
           members: zOpenApi.array(zOpenApi.object({
             contact_name_id: uuid(),
             full_name: zOpenApi.string(),
@@ -185,7 +191,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: GROUPS,
     summary: 'Create a contact group',
-    description: 'Creates a contact group for the client, optionally with its first members. A contact can be in several groups. In the client portal a contact in several limiting groups sees what each of them grants; groups that do not limit change nothing.',
+    description: 'Creates a contact group for the client, optionally with its first members. A contact can be in several groups. In the client portal a contact in several limiting groups sees what each of them grants; groups that do not limit restrict nothing. service_request_scope applies to every group, limiting or not, and the groups add up.',
     params: ClientParams,
     body: CreateBody,
     success: { status: 201, description: 'Contact group created.', schema: GroupEnvelope },
@@ -216,7 +222,7 @@ export function registerContactGroupRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: GROUP,
     summary: 'Delete a contact group',
-    description: 'Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal.',
+    description: 'Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.',
     params: GroupParams,
     query: DeleteQuery,
     success: { status: 204, description: 'Contact group deleted.', emptyBody: true },

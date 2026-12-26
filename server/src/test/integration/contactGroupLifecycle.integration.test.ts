@@ -150,8 +150,21 @@ describe('contact group lifecycle (migrated database)', () => {
 
       const { groups: listed } = await groups.listClientContactGroups(client) as { groups: groups.ClientContactGroup[] };
       expect(listed).toEqual([expect.objectContaining({
-        group_id, name: 'Approvers', limits_portal_visibility: false, ticket_scope: 'client', boards: [], members: [],
+        group_id, name: 'Approvers', limits_portal_visibility: false, ticket_scope: 'client', service_request_scope: 'contact', boards: [], members: [],
       })]);
+    });
+
+    it('saves the service request scope with the limit off, and keeps it when it is not sent', async () => {
+      const client = await insertClient();
+      const { group_id } = await groups.createClientContactGroup(client, { name: 'HR', serviceRequestScope: 'group' }) as { group_id: string };
+      const stored = () => table(GROUPS).where({ group_id }).first('limits_portal_visibility', 'ticket_scope', 'service_request_scope');
+      expect(await stored()).toEqual({ limits_portal_visibility: false, ticket_scope: 'client', service_request_scope: 'group' });
+
+      await groups.updateClientContactGroup(group_id, { name: 'HR', limitsPortalVisibility: false });
+      expect(await stored()).toMatchObject({ service_request_scope: 'group' });
+      await groups.updateClientContactGroup(group_id, { name: 'HR', limitsPortalVisibility: false, serviceRequestScope: 'client' });
+      expect(await stored()).toMatchObject({ service_request_scope: 'client' });
+      expect(await groups.updateClientContactGroup(group_id, { name: 'HR', serviceRequestScope: 'everyone' as never })).toHaveProperty('actionError');
     });
 
     it('switching the limit off keeps the setup for switching it back on', async () => {
@@ -300,6 +313,7 @@ describe('contact group lifecycle (migrated database)', () => {
         code: 'CONFIRMATION_REQUIRED',
         usage: {
           limitsPortalVisibility: true,
+          serviceRequestScope: 'contact',
           members: [{ contact_name_id: member }],
           serviceRequests: [
             { definition_id: onlyThis, leftWithoutAudience: true },

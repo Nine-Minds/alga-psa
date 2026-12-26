@@ -17645,7 +17645,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/contact-groups",
     "displayName": "Create a contact group",
     "summary": "Create a contact group",
-    "description": "Creates a contact group for the client, optionally with its first members. A contact can be in several groups. In the client portal a contact in several limiting groups sees what each of them grants; groups that do not limit change nothing.",
+    "description": "Creates a contact group for the client, optionally with its first members. A contact can be in several groups. In the client portal a contact in several limiting groups sees what each of them grants; groups that do not limit restrict nothing. service_request_scope applies to every group, limiting or not, and the groups add up.",
     "tags": [
       "Contact Groups"
     ],
@@ -17680,7 +17680,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "limits_portal_visibility": {
           "type": "boolean",
-          "description": "true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. Boards and scopes sent for a group that does not limit are not stored."
+          "description": "true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. board_ids and the ticket, asset and project scopes sent for a group that does not limit are not stored."
         },
         "ticket_scope": {
           "type": "string",
@@ -17705,6 +17705,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "contact"
           ],
           "description": "client: every project of the client. contact: only the member's own projects."
+        },
+        "service_request_scope": {
+          "type": "string",
+          "enum": [
+            "client",
+            "contact",
+            "group"
+          ],
+          "description": "Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility."
         },
         "board_ids": {
           "type": "array",
@@ -17848,7 +17857,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "limits_portal_visibility": {
           "type": "boolean",
-          "description": "true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. Boards and scopes sent for a group that does not limit are not stored."
+          "description": "true: the group limits what its members see in the client portal to its boards and scopes. false: it only names a set of people. board_ids and the ticket, asset and project scopes sent for a group that does not limit are not stored."
         },
         "ticket_scope": {
           "type": "string",
@@ -17873,6 +17882,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "contact"
           ],
           "description": "client: every project of the client. contact: only the member's own projects."
+        },
+        "service_request_scope": {
+          "type": "string",
+          "enum": [
+            "client",
+            "contact",
+            "group"
+          ],
+          "description": "Whose service requests the members see in the client portal. contact (the default for a new group): their own and those of their direct and indirect reports. group: also those of the other members of this group. client: every service request of the client. Stored and applied whether or not the group limits portal visibility."
         },
         "board_ids": {
           "type": "array",
@@ -17908,7 +17926,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/contact-groups/{groupId}",
     "displayName": "Delete a contact group",
     "summary": "Delete a contact group",
-    "description": "Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal.",
+    "description": "Deletes a contact group. A group with members, on tickets, or named by a service request audience is refused with 409 and what the delete would touch unless force=true; then members leave the group, and the tickets and the audience drop it. Members of a deleted limiting group can see more in the client portal, except for service requests: they no longer see those the group shared.",
     "tags": [
       "Contact Groups"
     ],

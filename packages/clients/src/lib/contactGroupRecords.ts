@@ -6,6 +6,7 @@ import {
   hasValidContactGroupScopes,
   type ContactGroupPayload,
   type ContactGroupScope,
+  type ContactGroupServiceRequestScope,
 } from './contactGroupValidation';
 
 /** A client's contact groups with their boards; the staff screens and the REST API share these. */
@@ -18,6 +19,7 @@ export interface ContactGroupRecord {
   ticket_scope: ContactGroupScope;
   asset_scope: ContactGroupScope;
   project_scope: ContactGroupScope;
+  service_request_scope: ContactGroupServiceRequestScope;
   boards: Array<{ board_id: string; board_name: string }>;
 }
 
@@ -30,7 +32,7 @@ export async function listContactGroups(
   const db = tenantDb(conn, tenant);
   const groups: Array<Omit<ContactGroupRecord, 'boards'>> = await db.table('client_portal_visibility_groups')
     .where({ client_id: clientId, ...(groupId ? { group_id: groupId } : {}) })
-    .select('group_id', 'name', 'description', 'limits_portal_visibility', 'ticket_scope', 'asset_scope', 'project_scope')
+    .select('group_id', 'name', 'description', 'limits_portal_visibility', 'ticket_scope', 'asset_scope', 'project_scope', 'service_request_scope')
     .orderBy('name');
   if (groups.length === 0) return [];
 
@@ -103,13 +105,17 @@ export async function insertContactGroup(
       ticket_scope: (limits && input.ticketScope) || 'client',
       asset_scope: (limits && input.assetScope) || 'client',
       project_scope: (limits && input.projectScope) || 'client',
+      service_request_scope: input.serviceRequestScope ?? 'contact',
     })
     .returning('group_id');
   if (limits) await writeBoards(trx, tenant, group.group_id, boardIds);
   return group.group_id;
 }
 
-/** Boards and scopes of a group that does not limit are left stored, so switching the limit back on restores them. */
+/**
+ * Boards and scopes of a group that does not limit are left stored, so switching the limit back on
+ * restores them. The service request scope is outside the limit and is always saved.
+ */
 export async function updateContactGroup(
   trx: Knex.Transaction,
   tenant: string,
@@ -130,6 +136,7 @@ export async function updateContactGroup(
       ...(limits && input.ticketScope !== undefined ? { ticket_scope: input.ticketScope } : {}),
       ...(limits && input.assetScope !== undefined ? { asset_scope: input.assetScope } : {}),
       ...(limits && input.projectScope !== undefined ? { project_scope: input.projectScope } : {}),
+      ...(input.serviceRequestScope !== undefined ? { service_request_scope: input.serviceRequestScope } : {}),
       updated_at: new Date().toISOString(),
     });
   if (limits) {

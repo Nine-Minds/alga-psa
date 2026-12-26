@@ -148,7 +148,7 @@ describe('contact groups REST API', () => {
     expect(created.status).toBe(201);
     expect(created.data).toMatchObject({
       client_id: fx.acme, name: 'Approvers', description: 'Sign-off', limits_portal_visibility: true,
-      ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client',
+      ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client', service_request_scope: 'contact',
       boards: [{ board_id: fx.board, board_name: 'Support' }], member_count: 2,
     });
     expect(names(created.data.members)).toEqual(['Ann', 'Bob']);
@@ -171,6 +171,18 @@ describe('contact groups REST API', () => {
     expect((await call(group.PUT, 'PUT', path, { body: { board_ids: [], description: null, asset_scope: 'contact' } })).data)
       .toMatchObject({ name: 'Managers', description: null, boards: [], asset_scope: 'contact' });
     expect((await call(group.PUT, 'PUT', path, { body: {} })).status).toBe(400);
+  });
+
+  it('stores the service request scope of a group that does not limit, and keeps it when it is not sent', async () => {
+    const { group_id } = await createGroup({ name: 'HR', service_request_scope: 'group', ticket_scope: 'contact' });
+    const path = `${clientGroups()}/${group_id}`;
+    expect((await call(group.GET, 'GET', path)).data).toMatchObject({
+      limits_portal_visibility: false, ticket_scope: 'client', service_request_scope: 'group',
+    });
+    expect((await call(group.PUT, 'PUT', path, { body: { name: 'People' } })).data).toMatchObject({ name: 'People', service_request_scope: 'group' });
+    expect((await call(group.PUT, 'PUT', path, { body: { service_request_scope: 'client' } })).data)
+      .toMatchObject({ limits_portal_visibility: false, service_request_scope: 'client' });
+    expect((await call(group.PUT, 'PUT', path, { body: { service_request_scope: 'everyone' } })).status).toBe(400);
   });
 
   it('manages members without touching their other groups', async () => {
@@ -227,7 +239,7 @@ describe('contact groups REST API', () => {
   });
 
   it('refuses to delete a group in use unless forced', async () => {
-    const { group_id } = await createGroup({ name: 'Approvers', contact_ids: [fx.ann] });
+    const { group_id } = await createGroup({ name: 'Approvers', service_request_scope: 'group', contact_ids: [fx.ann] });
     const definition_id = randomUUID();
     await table(fx.tenant, 'service_request_definitions').insert({
       tenant: fx.tenant, definition_id, name: 'New laptop', form_schema: { fields: [] }, execution_provider: 'store-only', execution_config: {},
@@ -242,6 +254,7 @@ describe('contact groups REST API', () => {
     const refused = await call(group.DELETE, 'DELETE', path);
     expect(refused.status).toBe(409);
     expect(refused.error.details).toMatchObject({
+      limits_portal_visibility: false, service_request_scope: 'group',
       members: [{ contact_name_id: fx.ann, full_name: 'Ann' }], hidden_member_count: 0, ticket_count: 1,
       service_requests: [{ definition_id, name: 'New laptop', left_without_audience: true }],
     });

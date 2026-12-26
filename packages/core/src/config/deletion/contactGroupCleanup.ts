@@ -13,6 +13,8 @@ const TAG_PATHS = ['client.tags', 'contact.tags'];
 
 export interface ContactGroupUsage {
   limitsPortalVisibility: boolean;
+  /** Whose service requests the group shares with its members; 'contact' shares nobody's. */
+  serviceRequestScope: 'client' | 'contact' | 'group';
   /** Members that belong to the group's client. */
   members: Array<{ contact_name_id: string; full_name: string; email: string | null }>;
   /** Members of the group's client that `narrowMembers` kept out of `members`. */
@@ -59,7 +61,7 @@ export async function readContactGroupUsage(
 ): Promise<ContactGroupUsage | null> {
   const group = await table(trx, tenant, 'client_portal_visibility_groups')
     .where({ group_id: groupId })
-    .first('client_id', 'limits_portal_visibility');
+    .first('client_id', 'limits_portal_visibility', 'service_request_scope');
   if (!group) return null;
 
   const clientMembersQuery = () => trx('contacts')
@@ -82,6 +84,7 @@ export async function readContactGroupUsage(
 
   return {
     limitsPortalVisibility: group.limits_portal_visibility !== false,
+    serviceRequestScope: group.service_request_scope,
     members,
     hiddenMemberCount: clientMembers.length - members.length,
     serviceRequests: definitions.map(({ definition_id, name, audience }) => ({

@@ -2,6 +2,8 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
 export type ContactGroupScope = 'client' | 'contact';
+/** 'group': also the requests of the group's other members. */
+export type ContactGroupServiceRequestScope = ContactGroupScope | 'group';
 
 export interface ContactGroupPayload {
   name: string;
@@ -12,12 +14,15 @@ export interface ContactGroupPayload {
   ticketScope?: ContactGroupScope;
   assetScope?: ContactGroupScope;
   projectScope?: ContactGroupScope;
+  /** Whose service requests the members see. Applies whether or not the group limits the portal. */
+  serviceRequestScope?: ContactGroupServiceRequestScope;
 }
 
 const isScope = (value: unknown): boolean => value === undefined || value === 'client' || value === 'contact';
 
 export function hasValidContactGroupScopes(input: ContactGroupPayload): boolean {
-  return isScope(input.ticketScope) && isScope(input.assetScope) && isScope(input.projectScope);
+  return isScope(input.ticketScope) && isScope(input.assetScope) && isScope(input.projectScope)
+    && (input.serviceRequestScope === 'group' || isScope(input.serviceRequestScope));
 }
 
 /** Every board must be active, or already on the group so an inactive one survives an edit. */
