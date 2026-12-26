@@ -29,6 +29,7 @@ type EeInstallConfigModule = {
     installId: string;
     versionId: string;
     contentHash: string;
+    bundleRefused?: boolean;
     providers?: string[];
     secretEnvelope?: unknown;
     config?: Record<string, string>;
@@ -66,6 +67,10 @@ async function resolveInstallContext(tenantId: string, extensionId: string): Pro
   if (eeModule?.getInstallConfig) {
     try {
       const config = await eeModule.getInstallConfig({ tenantId, extensionId });
+      // Refused by the signature policy: never ask the fallback for the hash.
+      if (config?.bundleRefused) {
+        return null;
+      }
       if (config?.contentHash) {
         return {
           installId: config.installId,

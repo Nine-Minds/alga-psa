@@ -11,6 +11,9 @@ import { isKnownCapability, normalizeCapability } from '../extensions/providers'
 import { getJobRunnerInstance, initializeJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { withOptionalAuth, hasPermission } from '@alga-psa/auth';
 import { ExtensionUpdateBlockedError } from './extRegistryV2Errors';
+import { assertVersionInstallable } from '../extensions/bundles/publishPolicy';
+// Registers the bundle manifest reader that install and update revalidate with.
+import './extBundleActions';
 
 type ExtensionPermissionAction = 'read' | 'write';
 
@@ -210,6 +213,7 @@ export const updateExtensionForCurrentTenantV2 = withOptionalAuth(async (user, c
       return { success: false, message: 'Target version not found' };
     }
     const newVersionId = String((ev as any).id);
+    await assertVersionInstallable(trx, { tenantId: tenant, registryId, versionId: newVersionId });
 
     // Ensure endpoints are materialized for the new version.
     await materializeEndpointsForVersion(trx, newVersionId);
@@ -413,6 +417,7 @@ export const installExtensionForCurrentTenantV2 = withOptionalAuth(async (user, 
     .where({ registry_id: params.registryId, version: params.version })
     .first(['id', 'capabilities']);
   if (!ev) throw new Error('Version not found');
+  await assertVersionInstallable(knex, { tenantId: tenant, registryId: params.registryId, versionId: String(ev.id) });
 
   let capabilities: string[] = [];
   try {

@@ -3,7 +3,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { ManifestV2, ManifestEndpoint } from './bundles/manifest';
 import { isValidSemverLike, isWildcardVersion, resolveWildcardVersion } from './bundles/manifest';
-import type { SignatureVerificationResult } from './bundles/verify';
+import { BundlePolicyError, type SignatureVerificationResult } from './bundles/verify';
 import { computeDomain, enqueueProvisioningWorkflow } from './runtime/provision';
 import { isKnownCapability, normalizeCapability } from './providers';
 import { upsertInstallConfigRecord } from './installConfig';
@@ -223,50 +223,6 @@ export class ExtensionRegistryServiceV2 {
     }
   }
 
-  // 5) Attach bundle to a version
-  async attachBundle(
-    versionId: VersionId,
-    b: Omit<BundleDescriptor, 'id' | 'versionId'>
-  ): Promise<BundleDescriptor> {
-    const contentHash = b.contentHash;
-    const signature = b.signature;
-
-    if (!/^sha256:[0-9a-f]{64}$/i.test(contentHash)) {
-      throw new Error('Invalid content_hash format; expected sha256:<64-hex>');
-    }
-
-    if (signature) {
-      const ok = await this.verifySignature(contentHash, signature);
-      if (!ok) {
-        throw new Error('Signature verification failed');
-      }
-    }
-
-    const row: any = {
-      version_id: versionId,
-      content_hash: contentHash,
-      signature: signature ?? null,
-      precompiled: b.precompiled ? JSON.stringify(b.precompiled) : null,
-      // storage_url / size_bytes are optional; set via future publish pipeline
-      storage_url: null,
-      size_bytes: null,
-    };
-
-    const [ins] = await tenantDb(this.db, EXTENSION_REGISTRY_GLOBAL_TENANT).table('extension_bundle')
-      .insert(row)
-      .returning(['id', 'version_id', 'content_hash', 'signature', 'precompiled']);
-
-    return {
-      id: ins.id,
-      versionId: ins.version_id,
-      contentHash: ins.content_hash,
-      signature: ins.signature ?? undefined,
-      precompiled: ins.precompiled
-        ? (typeof ins.precompiled === 'string' ? JSON.parse(ins.precompiled) : ins.precompiled)
-        : undefined,
-    };
-  }
-
   // 6a) Install (upsert) for tenant
   async install(
     tenantId: string,
@@ -392,24 +348,6 @@ export class ExtensionRegistryServiceV2 {
 
     return { version_id: ti.version_id, content_hash: bundle.content_hash };
   }
-
-  // Signature verification seam
-  // See ee/docs/extension-system/security_signing.md
-  private async verifySignature(contentHash: string, signature: string): Promise<boolean> {
-    const trustBundle = process.env.SIGNING_TRUST_BUNDLE;
-    // TODO: Implement actual crypto verification. Load PEMs from trustBundle (or path), verify detached signature.
-    // Stub acceptance for now: ensure shapes are present; log for observability.
-    const hashOk = /^sha256:[0-9a-f]{64}$/i.test(contentHash);
-    const sigOk = typeof signature === 'string' && signature.trim().length > 0;
-
-    // eslint-disable-next-line no-console
-    console.info(
-      '[ext-registry-v2] verifySignature (stub):',
-      { contentHash, signaturePreview: signature.slice(0, 16) + '...', hasTrustBundle: !!trustBundle }
-    );
-
-    return hashOk && sigOk;
-  }
 }
 
 // ========= M1 Task Additions: Adapter-agnostic registry v2 with content-hash version methods =========
@@ -440,11 +378,12 @@ export interface CreateExtensionVersionInput {
   signature?: {
     required: boolean;
     verified: boolean;
-    algorithm?: 'cosign' | 'x509' | 'pgp';
+    algorithm?: 'ed25519';
     subject?: string;
     issuer?: string;
     timestamp?: string;
     reason?: string;
+    text?: string;
   };
 }
 
@@ -536,7 +475,7 @@ function ensureLeadingSlash(p: string): string {
   return p.startsWith('/') ? p : `/${p}`;
 }
 
-function normalizeEndpoints(endpoints: Array<{ method: string; path: string; handler: string }>): Array<{ method: string; path: string; handler: string }> {
+export function normalizeEndpoints(endpoints: Array<{ method: string; path: string; handler: string }>): Array<{ method: string; path: string; handler: string }> {
   const eps = Array.isArray(endpoints) ? endpoints : [];
   return eps.map((e) => ({
     method: String(e.method || '').toUpperCase(),
@@ -545,7 +484,7 @@ function normalizeEndpoints(endpoints: Array<{ method: string; path: string; han
   }));
 }
 
-function normalizeCapabilities(capabilities?: string[]): string[] {
+export function normalizeCapabilities(capabilities?: string[]): string[] {
   if (!Array.isArray(capabilities)) return [];
   return capabilities.filter((c) => typeof c === 'string' && c.trim().length > 0);
 }
@@ -599,6 +538,7 @@ export async function createExtensionVersion(input: CreateExtensionVersionInput)
         issuer: input.signature.issuer,
         timestamp: input.signature.timestamp,
         reason: input.signature.reason,
+        text: input.signature.text,
       }
     : undefined;
 
@@ -674,6 +614,11 @@ export async function upsertVersionFromManifest(
 ): Promise<{ extension: ExtensionRecord; version: ExtensionVersionRecord; resolvedVersion?: string }> {
   const { manifest, contentHash, parsed, signature } = input;
 
+  // A caller that skips the policy check must not be able to publish.
+  if (signature.required && !signature.verified) {
+    throw new BundlePolicyError(400, 'SIGNATURE_INVALID', 'Refusing to register a bundle whose required signature is unverified');
+  }
+
   // Ensure extension registry record exists
   const extension = await createExtensionIfMissing({
     name: manifest.name,
@@ -702,6 +647,7 @@ export async function upsertVersionFromManifest(
     issuer: signature.issuer,
     timestamp: signature.timestamp,
     reason: signature.reason,
+    text: signature.text,
   } as CreateExtensionVersionInput['signature'];
 
   // Create version; enforce strict immutability on (extensionId, version).

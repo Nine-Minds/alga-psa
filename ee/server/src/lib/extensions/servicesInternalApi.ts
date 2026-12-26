@@ -84,7 +84,7 @@ export async function handleInternalServicesInstallRequest(params: {
     const base = operationSchema.parse(params.body)
 
     const config = await getInstallConfigByInstallId(params.installId)
-    if (!config) {
+    if (!config || config.bundleRefused) {
       return { status: 404, body: { error: 'Install not found', code: 'NOT_FOUND' } }
     }
 

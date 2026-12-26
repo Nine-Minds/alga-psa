@@ -101,7 +101,7 @@ createRoot(document.getElementById('root')!).render(
 
 - Produce bundle with `manifest.json`, WASM artifacts under `dist/`, UI assets under `ui/`
 - Compute SHA256 over the canonical bundle
-- Sign using your publisher certificate; write `SIGNATURE`
+- Sign the packed bundle with your publisher's Ed25519 key (`alga sign`); the signature is a detached sidecar file
 - Publish to the Registry (CI step)
 
 See: [security_signing.md](security_signing.md)

@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
-import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -38,6 +37,8 @@ type ApiError = {
 };
 
 const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
+/** Matches the server's cap on signature text. */
+const MAX_SIGNATURE_FILE_BYTES = 4096;
 
 export default function InstallerPanel() {
   const { t } = useTranslation('msp/extensions');
@@ -48,33 +49,16 @@ export default function InstallerPanel() {
   const [file, setFile] = useState<File | null>(null);
   const [installing, setInstalling] = useState(false);
 
+  // Optional detached signature written by `alga sign`
+  const [signatureFile, setSignatureFile] = useState<File | null>(null);
+  const signatureInputRef = useRef<HTMLInputElement | null>(null);
+
   // Background flow state
   const uploadKeyRef = useRef<string | null>(null);
-  const manifestFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Outcomes
   const [error, setError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState<FinalizeSuccess | null>(null);
-
-  // Optional manifest override (collapsed by default, user can expand to customize)
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [manifestJson, setManifestJson] = useState('');
-
-  // Legacy: only shown if extraction fails
-  const [needsManifest, setNeedsManifest] = useState(false);
-
-  const handleManifestFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) {
-      try {
-        const text = await f.text();
-        setManifestJson(text);
-      } catch {
-        toast.error(t('messages.manifestReadFailed'));
-      }
-    }
-    e.target.value = '';
-  }, [t]);
 
   const reset = useCallback(async () => {
     try {
@@ -90,13 +74,22 @@ export default function InstallerPanel() {
     setInstalling(false);
     setError(null);
     setSuccess(null);
-    setNeedsManifest(false);
-    setShowAdvanced(false);
-    setManifestJson('');
-    if (manifestFileInputRef.current) {
-      manifestFileInputRef.current.value = '';
+    setSignatureFile(null);
+    if (signatureInputRef.current) {
+      signatureInputRef.current.value = '';
     }
   }, []);
+
+  const handleSignatureChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    if (f && f.size > MAX_SIGNATURE_FILE_BYTES) {
+      toast.error(t('messages.invalidSignatureFile', { filename: f.name }));
+      e.currentTarget.value = '';
+      setSignatureFile(null);
+      return;
+    }
+    setSignatureFile(f);
+  }, [t]);
 
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -119,7 +112,6 @@ export default function InstallerPanel() {
     setInstalling(true);
     setError(null);
     setSuccess(null);
-    setNeedsManifest(false);
 
     try {
       // 0) Refuse a bundle over the server's limit before sending it
@@ -148,26 +140,20 @@ export default function InstallerPanel() {
       }
       uploadKeyRef.current = key;
 
-      // 2) Finalize - manifest is auto-extracted from bundle, but user can override
+      // 2) Finalize - the server reads the manifest from the bundle
       try {
-        const trimmedManifest = manifestJson.trim();
+        const signatureText = signatureFile ? await signatureFile.text() : undefined;
         const finalizeResponse = await extFinalizeUpload({
           key,
           size: file.size,
-          // Only pass manifestJson if user provided an override
-          ...(trimmedManifest ? { manifestJson: trimmedManifest } : {}),
+          ...(signatureText ? { signature: { text: signatureText } } : {}),
           responseMode: 'result' as const,
         });
 
         if (!finalizeResponse.success) {
           const { code, message, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
-          // Show manual manifest input if extraction failed or manifest is invalid
-          const manifestIssue = code === 'MANIFEST_NOT_FOUND' || code === 'MANIFEST_EXTRACTION_FAILED' || code === 'INVALID_MANIFEST';
-          if (manifestIssue) {
-            setNeedsManifest(true);
-          }
           setError({
-            error: message || (manifestIssue ? t('installer.manifestMissing') : t('installer.finalizeError')),
+            error: message || t('installer.finalizeError'),
             code,
             details,
           });
@@ -207,81 +193,12 @@ export default function InstallerPanel() {
       setError({ error: err?.message ?? t('installer.installUnexpected'), details: err });
       setInstalling(false);
     }
-  }, [file, manifestJson, t]);
-
-  // Secondary finalize step if manifest is required
-  const handleFinalizeWithManifest = useCallback(async () => {
-    const key = uploadKeyRef.current;
-    if (!key) return;
-    const trimmedManifest = manifestJson.trim();
-    if (!trimmedManifest) {
-      setError({ error: t('installer.finalizeRequireManifest') });
-      return;
-    }
-
-    setInstalling(true);
-    setError(null);
-
-    try {
-      // Validate JSON locally to avoid server round trip with invalid payload
-      JSON.parse(trimmedManifest);
-
-      const finalizeResponse = await extFinalizeUpload({
-        key,
-        size: file?.size,
-        manifestJson: trimmedManifest,
-        responseMode: 'result' as const,
-      });
-
-      if (!finalizeResponse.success) {
-        const { message, code, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
-        setError({
-          error: message || t('installer.finalizeProvidedFailed'),
-          code,
-          details,
-        });
-        return;
-      }
-
-      const fin = finalizeResponse.data;
-      try {
-        const installResult = await installExtensionForCurrentTenantV2({
-          registryId: fin.extension.id,
-          version: fin.version.version,
-        });
-        if (!installResult?.success) {
-          throw new Error(t('installer.installCompleteError', {
-            defaultValue: 'Extension finalized, but install did not complete',
-          }));
-        }
-      } catch (installErr: any) {
-        setError({
-          error: installErr?.message ?? t('installer.installCompleteError', {
-            defaultValue: 'Extension finalized, but install did not complete',
-          }),
-          code: installErr?.code,
-          details: installErr?.details,
-        });
-        return;
-      }
-
-      setSuccess(fin);
-      setNeedsManifest(false);
-    } catch (err: any) {
-      setError({
-        error: err?.message ?? t('installer.finalizeProvidedFailed'),
-        code: err?.code,
-        details: err?.details,
-      });
-    } finally {
-      setInstalling(false);
-    }
-  }, [manifestJson, file?.size, t]);
+  }, [file, signatureFile, t]);
 
   // Build the dynamic action buttons shown in a sticky 2x grid
   const renderActionButtons = () => {
     const buttons: React.ReactNode[] = [];
-    if (!success && !needsManifest) {
+    if (!success) {
       buttons.push(
         <Button key="install" id="installer-install-btn" variant="default" disabled={!file || installing} onClick={handleInstall}>
           {installing ? t('installer.installing') : t('installer.install')}
@@ -292,18 +209,7 @@ export default function InstallerPanel() {
           {t('installer.reset')}
         </Button>
       );
-    } else if (!success && needsManifest) {
-      buttons.push(
-        <Button key="finalize" id="installer-finalize-btn" variant="default" disabled={installing || !manifestJson.trim()} onClick={handleFinalizeWithManifest}>
-          {installing ? t('installer.finalizing') : t('installer.finalize')}
-        </Button>
-      );
-      buttons.push(
-        <Button key="cancel" id="installer-cancel-btn" variant="ghost" disabled={installing} onClick={reset}>
-          {t('installer.cancel')}
-        </Button>
-      );
-    } else if (success) {
+    } else {
       buttons.push(
         <Link
           key="manage"
@@ -354,100 +260,20 @@ export default function InstallerPanel() {
               </p>
             </div>
 
-            {/* Optional manifest override - collapsible */}
-            {!needsManifest && (
-              <div className="border-t border-gray-200 pt-4">
-                <button
-                  type="button"
-                  className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
-                  onClick={() => setShowAdvanced(!showAdvanced)}
-                  disabled={installing}
-                >
-                  <span className={`transform transition-transform ${showAdvanced ? 'rotate-90' : ''}`}>▶</span>
-                  {t('installer.advancedOptions')}
-                </button>
-                {showAdvanced && (
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="installer-manifest-json" className="text-sm">
-                        {t('installer.customManifestLabel')}
-                      </Label>
-                      <div>
-                        <Input
-                          id="installer-manifest-file"
-                          type="file"
-                          accept=".json"
-                          ref={manifestFileInputRef}
-                          className="hidden"
-                          onChange={handleManifestFileChange}
-                          disabled={installing}
-                        />
-                        <Button
-                          id="installer-manifest-browse-btn"
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => manifestFileInputRef.current?.click()}
-                          disabled={installing}
-                        >
-                          {t('installer.browse')}
-                        </Button>
-                      </div>
-                    </div>
-                    <TextArea
-                      id="installer-manifest-json"
-                      placeholder={t('installer.customManifestPlaceholder')}
-                      rows={8}
-                      value={manifestJson}
-                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
-                      disabled={installing}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Fallback: shown only if manifest extraction failed */}
-            {needsManifest && (
-              <div className="space-y-3">
-                <div className="text-sm text-warning">
-                  {t('installer.manifestExtractFailed')}
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="installer-manifest-json">{t('installer.manifestJsonLabel')}</Label>
-                    <div>
-                      <Input
-                        id="installer-manifest-file-fallback"
-                        type="file"
-                        accept=".json"
-                        ref={manifestFileInputRef}
-                        className="hidden"
-                        onChange={handleManifestFileChange}
-                        disabled={installing}
-                      />
-                      <Button
-                        id="installer-manifest-browse-btn-fallback"
-                        type="button"
-                        variant="outline"
-                        onClick={() => manifestFileInputRef.current?.click()}
-                        disabled={installing}
-                      >
-                        {t('installer.browse')}
-                      </Button>
-                    </div>
-                  </div>
-                  <TextArea
-                    id="installer-manifest-json-fallback"
-                    placeholder={t('installer.manifestJsonPlaceholder')}
-                    rows={10}
-                    value={manifestJson}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
-                    disabled={installing}
-                  />
-                </div>
-              </div>
-            )}
+            <div className="space-y-2">
+              <Label htmlFor="installer-signature-input">{t('installer.signatureLabel')}</Label>
+              <Input
+                id="installer-signature-input"
+                type="file"
+                accept=".SIGNATURE,.json"
+                ref={signatureInputRef}
+                disabled={installing}
+                onChange={handleSignatureChange}
+              />
+              <p className="text-xs text-gray-500">
+                {t('installer.signatureHint')}
+              </p>
+            </div>
           </>
         )}
 

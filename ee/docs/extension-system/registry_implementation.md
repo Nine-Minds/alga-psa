@@ -30,8 +30,8 @@ Tenant isolation enforced via RLS and query predicates.
 - `update(tenantId, registryId, semver)`
 
 ### Signature Verification
-- Load trust bundle from `SIGNING_TRUST_BUNDLE` (PEM)
-- Verify bundle signature and content hash for `content_hash`
+- Load the Ed25519 trust bundle from `SIGNING_TRUST_BUNDLE` (file path or inline PEM)
+- Verify the signature over `content_hash` and the key's publisher binding (`bundles/verify.ts`); see [security_signing.md](security_signing.md)
 
 ## Bundle Access
 

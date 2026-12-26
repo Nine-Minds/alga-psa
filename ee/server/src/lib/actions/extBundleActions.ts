@@ -17,20 +17,18 @@ import * as tarStream from "tar-stream";
 import { getS3Client, getBundleBucket } from "../storage/s3-client";
 import { createTenantKnex } from '@/lib/db/index';
 import { HeadBucketCommand } from "@aws-sdk/client-s3";
+import { BundlePolicyError, hashSha256Stream } from "../extensions/bundles/verify";
 import {
-  hashSha256Stream,
-  loadTrustBundle,
-  verifySignature,
-} from "../extensions/bundles/verify";
-import {
-  parseManifestJson,
-  extractEndpoints,
-  getUiEntry,
-  getUiHooks,
-  getRuntime,
-  getCapabilities,
-  type ManifestV2,
-} from "../extensions/bundles/manifest";
+  assertSameManifest,
+  assertStagingUnchanged,
+  checkPublishSignature,
+  copyPrecondition,
+  deriveManifestFields,
+  readBundledManifest,
+  registerBundleManifestExtractor,
+} from "../extensions/bundles/publishPolicy";
+import { stagingObjectChanged } from "../storage/bundles/pinned-etag";
+import { parseManifestJson, type ManifestV2 } from "../extensions/bundles/manifest";
 import { upsertVersionFromManifest } from "../extensions/registry-v2";
 import { ensureRegistryV2KnexRepo } from "../extensions/registry-v2-repo-knex";
 import type { Knex } from "knex";
@@ -147,6 +145,8 @@ async function extractManifestFromBundle(key: string): Promise<string | null> {
   });
 }
 
+registerBundleManifestExtractor(extractManifestFromBundle);
+
 // Types
 // Initiate/presign flow removed; uploads now use server-proxied streaming.
 export async function extUploadProxy(formData: FormData): Promise<{ upload: { key: string; strategy: "staging" }; filename: string; size: number; declaredHash?: string; }> {
@@ -245,12 +245,12 @@ export type FinalizeUploadResponse =
 type FinalizeParamsInternal = Omit<FinalizeParams, "responseMode">;
 
 function formatFinalizeError(err: unknown): { message: string; code?: string; details?: unknown } {
-  if (err instanceof HttpError) {
+  if (err instanceof HttpError || err instanceof BundlePolicyError) {
     const payload: { message: string; code?: string; details?: unknown } = {
       message: err.message,
     };
     if (err.code) payload.code = err.code;
-    if (typeof err.details !== "undefined") payload.details = err.details;
+    if (err instanceof HttpError && typeof err.details !== "undefined") payload.details = err.details;
     return payload;
   }
 
@@ -356,22 +356,29 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
 
   // canonical copy moved below after registry upsert to know tenant/extension
 
-  // Extract manifest from bundle if not provided
-  let resolvedManifestJson = manifestJson;
-  if (typeof resolvedManifestJson === "undefined" || (typeof resolvedManifestJson === "string" && resolvedManifestJson.trim().length === 0)) {
-    try {
-      console.info("ext.finalize.extracting_manifest", { key });
-      const extracted = await extractManifestFromBundle(key);
-      if (!extracted) {
-        throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
-      }
-      resolvedManifestJson = extracted;
-      console.info("ext.finalize.manifest_extracted", { key, length: extracted.length });
-    } catch (e: any) {
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
+  // Signature policy, over the computed hash and before anything is decompressed
+  const signatureCheck = checkPublishSignature(computedHash, signature?.text);
+
+  // The manifest always comes from the hashed bytes
+  let resolvedManifestJson: string;
+  try {
+    console.info("ext.finalize.extracting_manifest", { key });
+    const extracted = await readBundledManifest({
+      key,
+      eTag: got.eTag,
+      enforced: signatureCheck.enforced,
+      extract: extractManifestFromBundle,
+    });
+    if (!extracted) {
+      throw new HttpError(400, "MANIFEST_NOT_FOUND", "manifest.json not found in bundle");
     }
+    resolvedManifestJson = extracted;
+    console.info("ext.finalize.manifest_extracted", { key, length: extracted.length });
+  } catch (e: any) {
+    if (e instanceof HttpError || e instanceof BundlePolicyError) throw e;
+    throw new HttpError(500, "MANIFEST_EXTRACTION_FAILED", `Failed to extract manifest from bundle: ${e?.message || 'unknown error'}`);
   }
+  assertSameManifest(resolvedManifestJson, manifestJson);
 
   // Temporary debug logging to disambiguate flows and surface parse issues
   try {
@@ -402,38 +409,18 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
   }
 
   const manifest = parsed.manifest as ManifestV2;
-  const parsedEndpoints = extractEndpoints(manifest);
-  const parsedUiEntry = getUiEntry(manifest);
-  // Build a sanitized UI object (type/entry/known hooks only) for persistence
-  const parsedUi = (() => {
-    try {
-      const ui = (manifest as any).ui;
-      if (!ui || ui.type !== 'iframe') return undefined;
-      const entry = parsedUiEntry ?? (typeof ui.entry === 'string' ? ui.entry : undefined);
-      if (!entry) return undefined;
-      const hooks = getUiHooks(manifest);
-      return hooks ? { type: 'iframe' as const, entry, hooks } : { type: 'iframe' as const, entry };
-    } catch {
-      return undefined;
-    }
-  })();
-  const parsedRuntime = getRuntime(manifest);
-  const parsedCapabilities = getCapabilities(manifest);
+  signatureCheck.authorizeManifest(manifest);
+  const {
+    ui: parsedUi,
+    uiEntry: parsedUiEntry,
+    endpoints: parsedEndpoints,
+    runtime,
+    capabilities: parsedCapabilities,
+  } = deriveManifestFields(manifest);
 
   // manifest write moved below after canonical copy
 
-  // Signature policy
-  const trustBundle = loadTrustBundle(process.env as any);
-  const sigResult = await verifySignature({
-    bundleBytes: undefined,
-    signatureText: signature?.text,
-    algorithm: signature?.algorithm,
-    trustBundle,
-  });
-
   // Registry upsert
-  const runtime = parsedRuntime ?? manifest.runtime;
-
   try {
     // eslint-disable-next-line no-console
     console.info("ext.finalize.debug.upsert_start", {
@@ -449,6 +436,8 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     // ignore
   }
 
+  await assertStagingUnchanged(key, got.eTag);
+
   const upsertResult = await upsertVersionFromManifest({
     manifest,
     contentHash: computedHash,
@@ -459,7 +448,7 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
       runtime,
       capabilities: parsedCapabilities,
     },
-    signature: sigResult,
+    signature: signatureCheck.signature,
   });
 
   try { console.info("ext.finalize.debug.upsert_ok", { extensionId: upsertResult.extension.id, versionId: upsertResult.version.id }); } catch {}
@@ -472,11 +461,20 @@ async function finalizeUploadInternal(params: FinalizeParamsInternal): Promise<F
     const s3 = getS3Client();
     const bucket = getBundleBucket();
     // Pass CopySource without encoding slashes to avoid invalid source path
-    const cmd = new CopyObjectCommand({ Bucket: bucket, Key: canonicalKey, CopySource: `${bucket}/${key}` } as any);
+    const cmd = new CopyObjectCommand({ Bucket: bucket, Key: canonicalKey, CopySource: `${bucket}/${key}`, ...copyPrecondition(got.eTag) } as any);
     const mwName = `copy-if-none-match-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     s3.middlewareStack.addRelativeTo((next: any) => async (args: any) => { const req = args.request as any; req.headers = { ...(req.headers ?? {}), 'if-none-match': '*' }; return next(args); }, { name: mwName, relation: 'after', toMiddleware: 'contentLengthMiddleware' });
-    try { await s3.send(cmd); } finally { s3.middlewareStack.remove(mwName); }
+    try {
+      await s3.send(cmd);
+    } catch (e: any) {
+      // 412 covers both preconditions; report the one about the source.
+      if (e?.$metadata?.httpStatusCode === 412) {
+        const source = await store.headObject(key);
+        if (got.eTag && source.eTag !== got.eTag) throw stagingObjectChanged();
+      }
+      throw e;
+    } finally { s3.middlewareStack.remove(mwName); }
     // Verify
     try { const h2 = await store.headObject(canonicalKey); try { console.info("ext.finalize.debug.canonical_head", { key: canonicalKey, exists: h2.exists, contentLength: h2.contentLength, eTag: h2.eTag }); } catch {}; if (!h2.exists) throw new Error('canonical missing'); }
     catch (e: any) { throw new HttpError(500, 'CANONICAL_MISSING', e?.message || 'Canonical object missing'); }

@@ -7,6 +7,7 @@ import { getAdminConnection } from '@alga-psa/db/admin';
 import type { Knex } from 'knex';
 import { computeDomain, enqueueProvisioningWorkflow } from '@ee/lib/extensions/runtime/provision';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
+import { isBundleRowTrusted, latestBundleRow } from '../extensions/bundles/loadPolicy';
 
 const EXTENSION_REGISTRY_GLOBAL_TENANT = '__extension_registry_global__';
 
@@ -30,26 +31,27 @@ export async function getInstallInfo(registryId: string): Promise<InstallInfo | 
     .first(['id']);
   if (!reg) return null;
 
-  // Join with extension_bundle to get content_hash for Docker backend
   const result = await tenantDb(adminDb, tenant).table('tenant_extension_install as ti')
-    .leftJoin('extension_bundle as eb', 'eb.version_id', 'ti.version_id')
     .where({ 'ti.registry_id': registryId })
-    .orderBy('eb.created_at', 'desc')
     .first([
       'ti.id as install_id',
       'ti.runner_domain',
       'ti.runner_status',
       'ti.version_id',
-      'eb.content_hash'
     ]);
 
   if (!result) return null;
+
+  // content_hash feeds the extension iframe for the Docker backend
+  const versionId = (result as any).version_id;
+  const bundle = await latestBundleRow(adminDb, tenant, versionId);
+  const trusted = await isBundleRowTrusted(adminDb, tenant, versionId, bundle);
   return {
     install_id: (result as any).install_id,
     runner_domain: (result as any).runner_domain || null,
     runner_status: (result as any).runner_status || { state: 'pending' },
     tenant_id: tenant,
-    content_hash: (result as any).content_hash || null,
+    content_hash: (trusted && bundle?.content_hash) || null,
     version_id: (result as any).version_id || null,
   };
 }

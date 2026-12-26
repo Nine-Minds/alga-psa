@@ -39,7 +39,7 @@ npm install -g @alga-psa/cli
 | `alga extension publish <dir>` | Build, pack, and publish to an Alga instance |
 | `alga extension install <id>` | Install an extension from the registry |
 | `alga extension uninstall <id>` | Uninstall an extension |
-| `alga sign <bundle>` | Sign a bundle with cosign, x509, or pgp |
+| `alga sign <bundle> --key <pem>` | Sign a packed bundle with an Ed25519 key |
 
 ### SDK Packages
 
@@ -159,7 +159,7 @@ alga extension publish . --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID
    - Create the canonical tarball (zstd recommended):
      `tar --zstd -cf bundle.tar.zst manifest.json dist/main.wasm ui/dist`
    - Compute the content hash: `shasum -a 256 bundle.tar.zst` → `sha256:...`
-   - Produce `SIGNATURE` (detached) with your publisher key per [security_signing.md](security_signing.md).
+   - Produce a detached signature with `alga sign bundle.tar.zst --key <pem>` per [security_signing.md](security_signing.md).
 
 6. **Publish & install**
    - Upload `bundle.tar.zst`, `manifest.json`, `SIGNATURE`, and metadata via your CI/registry flow.
@@ -290,7 +290,7 @@ The `cap:ui.proxy` capability is required in your manifest to use the proxy patt
   - WASM artifacts under `dist/`
   - UI assets under `ui/`
   - Optional precompiled artifacts (cwasm) under `precompiled/`
-- Generate a SHA256 for the canonical bundle; sign with your publisher certificate; include `SIGNATURE`
+- Sign the packed bundle with your publisher's Ed25519 key (`alga sign`), which writes a detached `.SIGNATURE` file
 - CI outputs an artifact ready for publish (e.g., `bundle.tar.zst`)
 
 See [Security & Signing](security_signing.md).

@@ -44,7 +44,7 @@ export async function handleInternalInvoicingInstallRequest(params: {
     }
 
     const config = await getInstallConfigByInstallId(params.installId)
-    if (!config) {
+    if (!config || config.bundleRefused) {
       return { status: 404, body: { error: 'Install not found' } }
     }
 

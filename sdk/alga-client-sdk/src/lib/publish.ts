@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { packProject } from './pack-project.js';
@@ -14,6 +14,11 @@ export interface PublishExtensionOptions {
   baseUrl?: string;
   /** Whether to install after publishing (default: true) */
   install?: boolean;
+  /**
+   * Signature file written by `sign`. Requires `projectPath` to be the signed
+   * bundle itself, because repacking a project changes its bytes.
+   */
+  signaturePath?: string;
   /** Force overwrite of existing bundle file when packing */
   force?: boolean;
   /** Custom fetch implementation */
@@ -81,6 +86,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
     tenantId,
     baseUrl,
     install = true,
+    signaturePath,
     force = false,
     fetchImpl,
     timeoutMs,
@@ -114,6 +120,9 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
       manifestPath = resolve(dir, 'manifest.json');
       logger.info(`Using existing bundle: ${bundlePath}`);
     } else {
+      if (signaturePath) {
+        throw new Error('A signature covers one packed bundle: run pack, then sign, then publish that .tar.zst file');
+      }
       // It's a project directory - pack it
       logger.info(`Packing extension from: ${resolved}`);
       bundlePath = await packProject({ projectPath: resolved, force, logger });
@@ -121,10 +130,13 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
       logger.info(`✓ Bundle created: ${bundlePath}`);
     }
 
-    // Read manifest
-    const manifestContent = readFileSync(manifestPath, 'utf8');
-    const manifest = JSON.parse(manifestContent);
-    logger.info(`Extension: ${manifest.publisher || 'local-dev'}/${manifest.name} v${manifest.version}`);
+    // Read manifest. A bundle published on its own carries it inside; the server reads it there.
+    const manifestContent = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : undefined;
+    const manifest = manifestContent ? JSON.parse(manifestContent) : undefined;
+    if (manifest) {
+      logger.info(`Extension: ${manifest.publisher || 'local-dev'}/${manifest.name} v${manifest.version}`);
+    }
+    const signatureText = signaturePath ? readFileSync(resolve(signaturePath), 'utf8') : undefined;
 
     // Read bundle and compute hash
     const bundleData = readFileSync(bundlePath);
@@ -175,6 +187,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
         declaredHash: bundleHash,
         size: bundleSize,
         manifestJson: manifestContent,
+        ...(signatureText ? { signature: { text: signatureText } } : {}),
       }),
       signal: controller?.signal,
     });
@@ -210,7 +223,7 @@ export async function publishExtension(options: PublishExtensionOptions): Promis
         },
         body: JSON.stringify({
           registryId,
-          version: manifest.version,
+          version: manifest?.version ?? finalizeResult.version?.version,
         }),
         signal: controller?.signal,
       });

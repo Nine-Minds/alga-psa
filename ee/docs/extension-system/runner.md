@@ -25,7 +25,7 @@ References:
   - Immutable content-addressed bundles (tar/zstd or similar) stored in object storage.
   - Pod-local cache keyed by content hash for hot assets and module bytes.
 - Security:
-  - Signature verification at publish/install (via Registry) and prior to execution/load.
+  - Signature verification by the app server at publish, install, update and load.
   - Capability-based host API; deny-by-default for egress and privileged operations.
   - Strict header and size limits on inbound/outbound HTTP.
 
@@ -127,7 +127,7 @@ Earlier versions included an `endpoint` field pointing at `dist/handlers/...`. C
 - `RUNNER_BASE_URL`: Gateway’s internal URL to call Runner (e.g., `http://runner:8080`).
 - `RUNNER_DOCKER_HOST`: Override Runner base URL when using the Docker backend (e.g., `http://localhost:8085`).
 - `RUNNER_PUBLIC_BASE`: Public base used in iframe src for UI assets. Accepts absolute URLs or relative paths (e.g., `/runner`) when the gateway proxies Runner assets.
-- `SIGNING_TRUST_BUNDLE`: Path or value for trusted publisher certificates/keys.
+- `SIGNING_TRUST_BUNDLE`: Read by the app server. See [security_signing.md](security_signing.md).
 - `BUNDLE_STORE_BASE` / `BUNDLE_STORAGE_*`: Object storage configuration for content-addressed bundle retrieval (S3 or equivalent).
 - `REGISTRY_BASE_URL`, `ALGA_AUTH_KEY`: Used to fetch install metadata/signature info from the EE server.
 - `EXT_EGRESS_ALLOWLIST`: Comma-separated list of hostnames allowed for `alga.http.fetch`.

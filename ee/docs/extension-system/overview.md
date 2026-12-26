@@ -82,7 +82,7 @@ Runner-related configuration (host environment):
 - `RUNNER_BASE_URL`: internal URL used by the Gateway to call POST /v1/execute
 - `RUNNER_PUBLIC_BASE`: public base used to construct ext-ui iframe src
 - `EXT_GATEWAY_TIMEOUT_MS`: gateway → runner request timeout
-- `SIGNING_TRUST_BUNDLE`: path or inline bundle of trusted public keys/certificates for signature verification
+- `SIGNING_TRUST_BUNDLE`: path or inline PEM of trusted Ed25519 public keys, each bound to a publisher ([format](security_signing.md#trust--verification))
 - `RUNNER_DEBUG_REDIS_URL`, `RUNNER_DEBUG_REDIS_STREAM_PREFIX`, `RUNNER_DEBUG_REDIS_MAXLEN`: enable Redis-backed debug streaming
 - `UI_PROXY_BASE_URL`, `UI_PROXY_TIMEOUT_MS`: configure the runner-side UI proxy capability (UI proxy calls authenticate with the extension's own `api_key` secret, not a shared runner key)
 

@@ -167,7 +167,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
           id: uuid() || undefined,
           version_id: v.id,
           content_hash: withSha256Prefix(contentHashHex),
-          signature: null,
+          signature: input.signature?.text ?? null,
           precompiled: null,
           storage_url: null,
           size_bytes: null,
@@ -225,20 +225,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
     },
   };
 
-  // Expose attachBundle on the repo object used by upsertVersionFromManifest
-  const attachBundle = async (versionId: string, b: { contentHash: string; signature?: string; precompiled?: any }) => {
-    await registryDb.table('extension_bundle').insert({
-      id: uuid() || undefined,
-      version_id: versionId,
-      content_hash: b.contentHash,
-      signature: b.signature ?? null,
-      precompiled: b.precompiled ? JSON.stringify(b.precompiled) : null,
-      storage_url: null,
-      size_bytes: null,
-    });
-  };
-
-  setRegistryV2Repository({ extensions, versions, attachBundle } as any);
+  setRegistryV2Repository({ extensions, versions } as any);
 }
 
 let registered = false;
