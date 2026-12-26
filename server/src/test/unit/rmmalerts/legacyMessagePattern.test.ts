@@ -135,6 +135,48 @@ describe('stored unsupported patterns', () => {
   });
 });
 
+describe('leading-zero repeats', () => {
+  // Native RegExp repeats on these; RE2 would look for the braces as text.
+  it.each(['a{05}', 'a{0,05}', 'a{00}', 'a{01,}', '(?:ab){02}', '[0-9]{03}', '\\d{002,4}?'])(
+    'rejects %s on save and skips it at evaluation',
+    (pattern) => {
+      const parsed = rmmAlertRuleConditionsSchema.safeParse({ messagePattern: pattern });
+      expect(parsed.error?.issues).toEqual([expect.objectContaining({
+        params: { messageKey: 'msp/integrations:errors.rmm.validation.messagePatternUnsupported' },
+      })]);
+
+      const stored = storedRule(pattern);
+      const next = storedRule();
+      const result = evaluateAlertRules([stored, next], event('aaaaa 12345 ababab'));
+      expect(result.rule).toBe(next);
+      expect(result.warnings).toEqual([expect.stringContaining('unsupported')]);
+      expect(result.warnings[0]).toContain(stored.rule_id);
+    },
+  );
+
+  // Each means the same in both engines, so it must keep running.
+  it.each<[string, string]>([
+    ['a{5}', 'aaaaa'],
+    ['a{0}b', 'b'],
+    ['a{0,5}b', 'aab'],
+    ['a{10,}', 'aaaaaaaaaa'],
+    ['a\\{05}', 'a{05}'],
+    ['a{05\\}', 'a{05}'],
+    ['[{05}]', '0'],
+    ['[a{05}]x', '{x'],
+    ['a{05', 'a{05'],
+    ['x{,5}', 'x{,5}'],
+    ['x{,05}', 'x{,05}'],
+  ])('accepts %s on save and matches it at evaluation', (pattern, message) => {
+    expect(new RegExp(pattern).test(message)).toBe(true);
+    expect(rmmAlertRuleConditionsSchema.safeParse({ messagePattern: pattern }).success).toBe(true);
+    const stored = storedRule(pattern);
+    const result = evaluateAlertRules([stored], event(message));
+    expect(result.rule).toBe(stored);
+    expect(result.warnings).toEqual([]);
+  });
+});
+
 describe('per-alert work budget', () => {
   it('stops regex rules at the budget while rules without a regex still run', () => {
     const regexRules = Array.from({ length: 300 }, () => storedRule('never-present'));

@@ -55,7 +55,9 @@ export function compileLegacyMessagePattern(pattern: string, budget?: CompileBud
 
   let translated: string;
   try { translated = RE2JS.translateRegExp(pattern); } catch { return { ok: false, reason: 'unsupported' }; }
-  const { size, classes } = estimateSize(translated);
+  const { size, classes, zeroPaddedRepeat } = estimateSize(translated);
+  // RE2 reads a{05} as that literal text, so the rule would silently stop matching.
+  if (zeroPaddedRepeat) return { ok: false, reason: 'unsupported' };
   if (size > MAX_ESTIMATED_SIZE) return { ok: false, reason: 'too_complex' };
 
   if (budget) {
@@ -89,11 +91,12 @@ function compile(translated: string): CompiledMessagePattern {
  * atoms count one each and counted repeats multiply their operand. It only has
  * to follow RE2's syntax closely enough that nothing expensive looks cheap.
  */
-function estimateSize(source: string): { size: number; classes: number } {
+function estimateSize(source: string): { size: number; classes: number; zeroPaddedRepeat: boolean } {
   const groups: Array<{ total: number; capturing: boolean }> = [];
   let total = 0;
   let last = 0;
   let classes = 0;
+  let zeroPaddedRepeat = false;
   let i = 0;
 
   const atom = (size: number) => { total += size; last = size; };
@@ -111,6 +114,8 @@ function estimateSize(source: string): { size: number; classes: number } {
   };
 
   const counted = /\{(0|[1-9]\d*)(,(0|[1-9]\d*)?)?\}/y;
+  /** A repeat natively, but literal text to RE2 when a count has a leading zero. */
+  const nativeCounted = /\{\d+(,\d*)?\}/y;
 
   while (i < source.length) {
     const char = source[i];
@@ -170,6 +175,9 @@ function estimateSize(source: string): { size: number; classes: number } {
         repeat(Math.max(1, size));
         i = quantifierEnd(i + bounds[0].length);
       } else {
+        // \Q text and classes are consumed above, so this brace is unescaped.
+        nativeCounted.lastIndex = i;
+        if (char === '{' && nativeCounted.test(source)) zeroPaddedRepeat = true;
         atom(1);
         i += 1;
       }
@@ -177,5 +185,5 @@ function estimateSize(source: string): { size: number; classes: number } {
   }
   // Unbalanced groups are rejected by the syntax check; count them anyway.
   for (const group of groups) total += group.total;
-  return { size: total, classes };
+  return { size: total, classes, zeroPaddedRepeat };
 }
