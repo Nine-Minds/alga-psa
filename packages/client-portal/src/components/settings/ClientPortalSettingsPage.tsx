@@ -115,7 +115,7 @@ export default function ClientPortalSettingsPage() {
       label: tProfile('clientSettings.tabs.userManagement'),
       content: <UserManagementSettings />,
     },
-    'visibility-groups': {
+    'contact-groups': {
       label: tProfile('clientSettings.tabs.visibilityGroups'),
       content: <VisibilityGroupsSettings />,
     },

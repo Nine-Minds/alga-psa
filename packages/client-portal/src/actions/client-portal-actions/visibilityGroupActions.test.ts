@@ -329,7 +329,7 @@ describe('client portal visibility group actions', () => {
       { tenant: 'tenant-1', group_id: 'group-new', board_id: boardIdOne },
       { tenant: 'tenant-1', group_id: 'group-new', board_id: boardIdTwo },
     ]);
-    expect(revalidatePathMock).toHaveBeenCalledWith('/client-portal/client-settings?tab=visibility-groups');
+    expect(revalidatePathMock).toHaveBeenCalledWith('/client-portal/client-settings?tab=contact-groups');
   });
 
   it('T022: client portal admin can edit a group name and board membership', async () => {
@@ -705,7 +705,7 @@ describe('client portal visibility group actions', () => {
       expect(auditLogMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
         operation: 'contact_group_deleted', recordId: groupId, changedData: expect.objectContaining({ cleared_ticket_count: 2 }),
       }));
-      expect(revalidatePathMock).toHaveBeenCalledWith('/client-portal/client-settings?tab=visibility-groups');
+      expect(revalidatePathMock).toHaveBeenCalledWith('/client-portal/client-settings?tab=contact-groups');
     });
 
     it('reads another client\'s group, or a missing one, as not found', async () => {

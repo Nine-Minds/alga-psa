@@ -522,7 +522,7 @@ export const createClientPortalVisibilityGroup = withAuth(async (
           })));
       }
 
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
 
       return { group_id: group.group_id };
     });
@@ -599,7 +599,7 @@ export const updateClientPortalVisibilityGroup = withAuth(async (
           })));
       }
 
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
@@ -707,7 +707,7 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
         details: { group_name: group.name, client_id: group.client_id },
       });
 
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
       return { ok: true };
     });
   } catch (error) {
@@ -739,7 +739,7 @@ async function changeGroupMember(
         throw new Error('Assigned visibility group is invalid for this contact');
       }
       await change(trx, member);
-      revalidatePath('/client-portal/client-settings?tab=visibility-groups');
+      revalidatePath('/client-portal/client-settings?tab=contact-groups');
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);
