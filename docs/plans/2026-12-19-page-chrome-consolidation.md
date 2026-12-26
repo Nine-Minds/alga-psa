@@ -864,12 +864,12 @@ data on a screen. The rules and values are in
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
-| Old section layout | The settings screens of cards A, B and C, counted below. They already have the new page frame, except SLA, Security, License, the profile and account screens and the portal |
+| Old section layout | The settings screens of cards A, B2 and C, counted below. They already have the new page frame, except SLA, Security, License, the profile and account screens and the portal |
 | Own control sizes | Extension iframes |
 
 ### Settings screens and tabs
 
-91 screens and tabs, 29 moved. Security (10 tabs) and License are not in the 91 and
+91 screens and tabs, 38 moved. Security (10 tabs) and License are not in the 91 and
 belong to card C.
 
 | Area | Screens and tabs | Moved | Card |
@@ -883,12 +883,18 @@ belong to card C.
 | Email: inbound, outbound, quarantine queue | 3 | 3 | Settings layout |
 | Experimental features | 1 | 1 | Settings layout |
 | Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 0 | A |
-| Secrets 1, Imports and exports 2, Integrations 10, Entra 1, Extensions 5, MCP server 1 | 20 | 0 | B |
+| Secrets 1, Imports and exports 2, Extensions 5, MCP server 1 | 9 | 9 | B |
+| Integrations 10, Entra 1 | 11 | 0 | B2 |
 | MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 0 | C |
 
 The heading stands above the content on Price books, Pricing policies, Email branding and
 the quarantine queue. The lists on Users and Teams stand on the page without a card, because
 the title of their card became the page title.
+
+Card B: the heading stands above the content on Saved connections (6 columns), Exports (7) and
+Allowed download hosts (5). In a 1440 window they do not fit at the right in every language. The
+lists of Secrets and Extensions stand on the page without a card. The page of one import and of
+one export has one title now; its panels are as they were.
 
 Smaller follow-ups:
 
