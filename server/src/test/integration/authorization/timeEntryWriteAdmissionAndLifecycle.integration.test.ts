@@ -16,6 +16,10 @@
  *  - T010 (F012, F020): deleteTimeEntryCore (UI action, REST delete, REST bulk delete) locks parent sheet
  *    and rejects SUBMITTED/APPROVED sheets and invoiced entries (including Finance role deleting a SUBMITTED
  *    entry on an APPROVED sheet), while permitting DRAFT/CHANGES_REQUESTED.
+ *
+ * The "ticket auto-assignment" block covers PSA alga-2026-0003793: logging time may staff a ticket only with
+ * update authority on a locked, current row and outside a bundle lock, on both the persistTimeEntry and the
+ * workflow path. A fault while deciding fails the save.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -36,7 +40,23 @@ const ref = vi.hoisted(() => ({
   currentUser: null as any,
   grantsByUser: new Map<string, Set<string>>(),
   publishedWorkflowEvents: [] as any[],
+  /** When set, the ticket record policy throws this for `update`, standing in for a failed policy load. */
+  ticketUpdatePolicyFault: null as Error | null,
 }));
+
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>();
+  const faulting = <T extends (input: any) => Promise<any>>(authorize: T) =>
+    (async (input: any) => {
+      if (ref.ticketUpdatePolicyFault && input.action === 'update') throw ref.ticketUpdatePolicyFault;
+      return authorize(input);
+    }) as T;
+  return {
+    ...real,
+    authorizeTicketRecordAccess: faulting(real.authorizeTicketRecordAccess),
+    authorizeTicketRecordAccessConcealed: faulting(real.authorizeTicketRecordAccessConcealed),
+  };
+});
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -92,7 +112,7 @@ vi.mock('server/src/lib/eventBus/publishers', () => ({
 }));
 
 import { TimeEntryService } from '@/lib/api/services/TimeEntryService';
-import { ForbiddenError, ConflictError } from '@/lib/api/middleware/apiMiddleware';
+import { ForbiddenError, ConflictError, NotFoundError } from '@/lib/api/middleware/apiMiddleware';
 import {
   saveTimeEntry,
   deleteTimeEntry,
@@ -102,6 +122,7 @@ import { persistTimeEntry } from '../../../../../packages/scheduling/src/lib/tim
 import { startSession, logSession } from '../../../../../packages/scheduling/src/lib/stopwatch/stopwatchCore';
 import { getTicketBillableItems } from '../../../../../packages/billing/src/actions/ticketInvoiceActions';
 import { writeCoManagedTimeEntry } from '@/lib/co-managed/timeEntryWrite';
+import { createWorkflowTimeEntry } from '../../../../../shared/workflow/runtime/actions/businessOperations/timeDomain';
 
 const HOOK_TIMEOUT = 120_000;
 
@@ -500,7 +521,7 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
         } as any,
         ctxFor(ids.boardRestrictedTech),
       ),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect((await db('tickets').where({ tenant, ticket_id: ids.ticketAHiddenBoard }).first()).assigned_to).toBeNull();
     expect(await db('time_entries').where({ tenant, user_id: ids.boardRestrictedTech })).toHaveLength(0);
     expect(ref.publishedWorkflowEvents).toHaveLength(0);
@@ -969,5 +990,261 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
     const uiDraftDel = await deleteTimeEntry(draftEntryUi.entryId);
     expect(isActionError(uiDraftDel)).toBe(false);
     expect(await db('time_entries').where({ tenant, entry_id: draftEntryUi.entryId }).first()).toBeUndefined();
+  });
+
+  describe('ticket auto-assignment (alga-2026-0003793)', () => {
+    let day = 0;
+
+    const insertTicket = async (overrides: Record<string, unknown> = {}) => {
+      const ticketId = uuidv4();
+      await db('tickets').insert({
+        tenant,
+        ticket_id: ticketId,
+        ticket_number: `AA-${ticketId.slice(0, 8)}`,
+        title: 'Auto-assign ticket',
+        client_id: ids.clientA,
+        board_id: ids.boardA,
+        status_id: ids.status,
+        priority_id: ids.priority,
+        entered_by: ids.admin,
+        ...overrides,
+      });
+      return ticketId;
+    };
+    const ticketRow = (ticketId: string) => db('tickets').where({ tenant, ticket_id: ticketId }).first();
+    const resourcesOf = (ticketId: string) => db('ticket_resources').where({ tenant, ticket_id: ticketId });
+    const entriesOn = (ticketId: string) => db('time_entries').where({ tenant, work_item_id: ticketId });
+
+    const newUser = async (grants: string[]) => {
+      const userId = await createUser(db, tenant, { user_type: 'internal', first_name: 'Auto', last_name: 'Assign' });
+      ref.grantsByUser.set(userId, new Set(grants));
+      return userId;
+    };
+
+    // One sheet per user and period.
+    const sheetFor = async (userId: string) => {
+      const existing = await db('time_sheets').where({ tenant, user_id: userId, period_id: ids.period }).first('id');
+      if (existing) return existing.id as string;
+      const sheetId = uuidv4();
+      await db('time_sheets').insert({ tenant, id: sheetId, user_id: userId, period_id: ids.period, approval_status: 'DRAFT' });
+      return sheetId;
+    };
+
+    const entryFor = (userId: string, ticketId: string, sheetId: string) => {
+      const minute = String((day++ % 50) + 1).padStart(2, '0');
+      return {
+        entry_id: null,
+        work_item_type: 'ticket',
+        work_item_id: ticketId,
+        service_id: ids.service,
+        user_id: userId,
+        time_sheet_id: sheetId,
+        start_time: `2026-01-08T09:00:00Z`,
+        end_time: `2026-01-08T09:${minute}:00Z`,
+        billable_duration: 30,
+        notes: 'auto-assign',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      } as any;
+    };
+
+    const persist = (userId: string, ticketId: string, sheetId: string) =>
+      db.transaction((trx) =>
+        persistTimeEntry(trx, { tenant, actor: userObj(userId), entry: entryFor(userId, ticketId, sheetId) }),
+      );
+
+    const persistAs = async (userId: string, ticketId: string) => persist(userId, ticketId, await sheetFor(userId));
+
+    const workflowLog = (userId: string, ticketId: string) =>
+      db.transaction((trx) =>
+        createWorkflowTimeEntry({
+          trx,
+          tenantId: tenant,
+          actorUserId: userId,
+          workflow: { workflowId: uuidv4(), lineage: [] } as any,
+          input: {
+            user_id: userId,
+            service_id: ids.service,
+            start: '2026-01-08T13:00:00Z',
+            duration_minutes: 30,
+            link: { type: 'ticket', id: ticketId },
+          },
+        }),
+      );
+
+    beforeEach(() => {
+      ref.ticketUpdatePolicyFault = null;
+    });
+
+    it('G1: a ticket assigned to someone else while the save waits keeps that assignee and gains the entry owner as an additional agent', async () => {
+      const ticketId = await insertTicket();
+      const sheetId = await sheetFor(ids.admin);
+
+      let save!: Promise<unknown>;
+      await db.transaction(async (holder) => {
+        await holder('time_sheets').where({ tenant, id: sheetId }).forUpdate().first();
+        save = persist(ids.admin, ticketId, sheetId);
+        save.catch(() => undefined);
+        // Admission has read the ticket once the save is queued on the sheet lock.
+        await vi.waitFor(async () => {
+          const waiting = await db.raw(
+            `select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%time_sheets%'`,
+          );
+          expect(waiting.rows.length).toBeGreaterThan(0);
+        }, { timeout: 15_000, interval: 50 });
+        await db('tickets').where({ tenant, ticket_id: ticketId }).update({ assigned_to: ids.portfolioTech });
+      });
+      await save;
+
+      expect((await ticketRow(ticketId)).assigned_to).toBe(ids.portfolioTech);
+      expect(await resourcesOf(ticketId)).toEqual([
+        expect.objectContaining({ assigned_to: ids.portfolioTech, additional_user_id: ids.admin }),
+      ]);
+      expect(await entriesOn(ticketId)).toHaveLength(1);
+    });
+
+    it('G2: a sync_updates bundle child stays unassigned while the entry saves; a link_only child is assigned', async () => {
+      const children: Record<string, string> = {};
+      for (const mode of ['sync_updates', 'link_only']) {
+        const masterId = await insertTicket();
+        await db('ticket_bundle_settings').insert({ tenant, master_ticket_id: masterId, mode });
+        children[mode] = await insertTicket({ master_ticket_id: masterId });
+      }
+
+      await persistAs(ids.admin, children.sync_updates);
+      await persistAs(ids.admin, children.link_only);
+
+      expect(await entriesOn(children.sync_updates)).toHaveLength(1);
+      expect((await ticketRow(children.sync_updates)).assigned_to).toBeNull();
+      expect((await ticketRow(children.link_only)).assigned_to).toBe(ids.admin);
+
+      // The workflow path honours the same lock.
+      await workflowLog(ids.admin, children.sync_updates);
+      expect((await ticketRow(children.sync_updates)).assigned_to).toBeNull();
+      expect(await entriesOn(children.sync_updates)).toHaveLength(2);
+    });
+
+    it('G3: workflow create_entry staffs only with ticket update authority', async () => {
+      const readOnly = await insertTicket();
+      await workflowLog(ids.readOnlyTicketTech, readOnly);
+      expect(await entriesOn(readOnly)).toHaveLength(1);
+      expect((await ticketRow(readOnly)).assigned_to).toBeNull();
+
+      // A refusal skips the additional-agent row as well as the assignment.
+      const assigned = await insertTicket({ assigned_to: ids.admin });
+      await workflowLog(ids.readOnlyTicketTech, assigned);
+      expect(await resourcesOf(assigned)).toHaveLength(0);
+
+      const allowed = await insertTicket();
+      await workflowLog(ids.admin, allowed);
+      expect(await ticketRow(allowed)).toMatchObject({ assigned_to: ids.admin, updated_by: ids.admin });
+      expect(await entriesOn(allowed)).toHaveLength(1);
+    });
+
+    it('G4: time_entry:create without ticket:read cannot log time on a ticket', async () => {
+      const userId = await newUser(['time_entry:create', 'time_entry:read']);
+      const ticketId = await insertTicket();
+
+      await expect(persistAs(userId, ticketId)).rejects.toThrow('Permission denied: Cannot access ticket');
+      // Refused the same way for a ticket that does not exist.
+      await expect(persistAs(userId, uuidv4())).rejects.toThrow('Permission denied: Cannot access ticket');
+
+      expect(await db('time_entries').where({ tenant, user_id: userId })).toHaveLength(0);
+    });
+
+    it('G5: a hidden ticket and a missing ticket are refused with the same error', async () => {
+      const hidden = await insertTicket({ board_id: ids.boardB });
+      const failure = (ticketId: string) =>
+        persistAs(ids.boardRestrictedTech, ticketId).then(
+          () => 'saved',
+          (error: Error) => error.message,
+        );
+
+      expect(await failure(hidden)).toBe('Ticket not found');
+      expect(await failure(uuidv4())).toBe('Ticket not found');
+      expect(await entriesOn(hidden)).toHaveLength(0);
+    });
+
+    it('case 6: saveTimeEntry on a policy-hidden unassigned ticket writes no entry and no assignment', async () => {
+      const hidden = await insertTicket({ board_id: ids.boardB });
+      const sheetId = await sheetFor(ids.boardRestrictedTech);
+      ref.currentUser = userObj(ids.boardRestrictedTech);
+
+      const result = await saveTimeEntry({
+        ...entryFor(ids.boardRestrictedTech, hidden, sheetId),
+        entry_id: undefined,
+        approval_status: 'DRAFT',
+      });
+
+      expect(isActionError(result)).toBe(true);
+      expect(await entriesOn(hidden)).toHaveLength(0);
+      expect((await ticketRow(hidden)).assigned_to).toBeNull();
+      expect(await resourcesOf(hidden)).toHaveLength(0);
+    });
+
+    it('case 8: ticket:update permission with a bundle that allows read but not update saves without staffing', async () => {
+      const userId = await newUser(['time_entry:create', 'time_entry:read', 'ticket:read', 'ticket:update']);
+      const bundle = await createAuthorizationBundle(db, {
+        tenant,
+        name: `Update Board A ${userId}`,
+        bundleKey: `update-board-a-${userId}`,
+        actorUserId: ids.admin,
+      });
+      await upsertBundleRule(db, {
+        tenant,
+        bundleId: bundle.bundleId,
+        revisionId: bundle.revisionId,
+        resourceType: 'ticket',
+        action: 'update',
+        templateKey: 'selected_boards',
+        config: { selectedBoardIds: [ids.boardA] },
+        actorUserId: ids.admin,
+      });
+      await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: ids.admin });
+
+      const unassigned = await insertTicket({ board_id: ids.boardB });
+      const assigned = await insertTicket({ board_id: ids.boardB, assigned_to: ids.admin });
+      await persistAs(userId, unassigned);
+      await persistAs(userId, assigned);
+
+      expect(await entriesOn(unassigned)).toHaveLength(1);
+      expect((await ticketRow(unassigned)).assigned_to).toBeNull();
+      expect(await entriesOn(assigned)).toHaveLength(1);
+      expect(await resourcesOf(assigned)).toHaveLength(0);
+
+      // The workflow path applies the same record-level decision.
+      const viaWorkflow = await insertTicket({ board_id: ids.boardB });
+      await workflowLog(userId, viaWorkflow);
+      expect((await ticketRow(viaWorkflow)).assigned_to).toBeNull();
+      expect(await resourcesOf(viaWorkflow)).toHaveLength(0);
+    });
+
+    it('case 9: an allowed actor is assigned with updated_by set, and becomes an additional agent on an assigned ticket', async () => {
+      const unassigned = await insertTicket();
+      await persistAs(ids.admin, unassigned);
+      expect(await ticketRow(unassigned)).toMatchObject({ assigned_to: ids.admin, updated_by: ids.admin });
+      expect(await resourcesOf(unassigned)).toHaveLength(0);
+
+      const assigned = await insertTicket({ assigned_to: ids.portfolioTech });
+      await persistAs(ids.admin, assigned);
+      await persistAs(ids.admin, assigned);
+      expect((await ticketRow(assigned)).assigned_to).toBe(ids.portfolioTech);
+      expect(await resourcesOf(assigned)).toEqual([
+        expect.objectContaining({ assigned_to: ids.portfolioTech, additional_user_id: ids.admin }),
+      ]);
+    });
+
+    it('a fault while deciding on staffing fails the save and leaves no entry', async () => {
+      for (const save of [persistAs, workflowLog]) {
+        const ticketId = await insertTicket();
+        ref.ticketUpdatePolicyFault = new Error('authorization policy load failed');
+
+        await expect(save(ids.admin, ticketId)).rejects.toThrow('authorization policy load failed');
+
+        expect(await entriesOn(ticketId)).toHaveLength(0);
+        expect((await ticketRow(ticketId)).assigned_to).toBeNull();
+      }
+    });
   });
 });

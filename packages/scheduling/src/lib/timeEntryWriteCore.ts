@@ -5,7 +5,6 @@ import {
   assertTimeEntryWorkItemAccess,
   authorizeTimeEntryMutation,
   canStaffProjectTaskOnTimeEntry,
-  canStaffTicketOnTimeEntry,
   type TimeEntryWorkItemAccessResult,
 } from './timeEntryAuthorization';
 import type { Knex } from 'knex';
@@ -14,7 +13,6 @@ import { formatISO } from 'date-fns';
 import {
   computeWorkDateFields,
   recalculateProjectTaskActualHoursForEntryChange,
-  recordTicketAssigneeChange,
   resolveUserTimeZone,
   tenantDb,
   truncateToMinute,
@@ -24,11 +22,13 @@ import {
   type ContractLineSource,
   type ITimeEntry,
   type IUser,
+  type IUserWithRoles,
 } from '@alga-psa/types';
 // Bucket usage MUST go through the shared canonical service. See the note in
 // actions/timeEntryCrudActions.ts history: a local fork once queried the dropped
 // `client_contract_lines` table and caused a prod outage on time-entry save.
 import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { staffTicketOnTimeEntry } from '@alga-psa/shared/services/tickets/timeEntryTicketStaffing';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { adjustTimeSpanDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import { isBucketUsageError } from '@alga-psa/shared/billingClients/bucketUsageErrors';
@@ -79,16 +79,10 @@ export { assertTimeEntryCreateInScope };
 
 export type TimeEntrySearchEventType = 'TIME_ENTRY_CREATED' | 'TIME_ENTRY_UPDATED';
 
-export type TimeEntryWriteAuthorizationContext =
-  | { kind: 'user'; user: IUser & SubjectUserInput }
-  | { kind: 'system'; actor: IUser; reason: string };
-
 export interface PersistTimeEntryInput {
   tenant: string;
   /** The acting user (who is doing the write; may differ from the entry's subject). May carry `apiKeyId`. */
   actor: IUser & SubjectUserInput;
-  /** Explicit authorization context; defaults to `{ kind: 'user', user: actor }`. */
-  authorizationContext?: TimeEntryWriteAuthorizationContext;
   /** Optional EE attribution supplied by an authenticated API boundary. */
   viaPrincipalUserId?: string | null;
   /** Already validated with saveTimeEntryParamsSchema. */
@@ -276,7 +270,6 @@ export async function persistTimeEntry(
   if (!actor?.user_id) {
     throw new Error('Permission denied: Explicit actor authorization context is required to persist a time entry');
   }
-  const authContext: TimeEntryWriteAuthorizationContext = input.authorizationContext ?? { kind: 'user', user: actor };
   const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
   // Time-source seam: a registered non-native source may own this write; native falls through (0 statements).
   const delegated = await delegateToTimeSource(
@@ -338,24 +331,22 @@ export async function persistTimeEntry(
     } else {
       await assertHumanWorkOwner(trx, tenant, actorUserId, 'user_id');
     }
-    if (authContext.kind === 'user') {
-      await assertTimeEntryCreateInScope(trx, tenant, authContext.user, timeEntryUserId, validatedTimeEntry, requestCache);
-      workItemAccess = await assertTimeEntryWorkItemAccess(trx, {
-        tenant,
-        user: authContext.user,
-        workItemType: validatedTimeEntry.work_item_type,
-        workItemId: validatedTimeEntry.work_item_id,
-        requestCache,
-      });
-    }
+    await assertTimeEntryCreateInScope(trx, tenant, actor, timeEntryUserId, validatedTimeEntry, requestCache);
+    workItemAccess = await assertTimeEntryWorkItemAccess(trx, {
+      tenant,
+      user: actor,
+      workItemType: validatedTimeEntry.work_item_type,
+      workItemId: validatedTimeEntry.work_item_id,
+      requestCache,
+    });
   } else {
     const destinationChanged =
       (validatedTimeEntry.work_item_type ?? null) !== (existingRow?.work_item_type ?? null) ||
       (validatedTimeEntry.work_item_id ?? null) !== (existingRow?.work_item_id ?? null);
-    if (destinationChanged && authContext.kind === 'user') {
+    if (destinationChanged) {
       const destDecision = await authorizeTimeEntryMutation(trx, {
         tenant,
-        user: authContext.user,
+        user: actor,
         action: 'update',
         entryId: validatedTimeEntry.entry_id,
         ownerUserId: timeEntryUserId,
@@ -368,7 +359,7 @@ export async function persistTimeEntry(
       }
       workItemAccess = await assertTimeEntryWorkItemAccess(trx, {
         tenant,
-        user: authContext.user,
+        user: actor,
         workItemType: validatedTimeEntry.work_item_type,
         workItemId: validatedTimeEntry.work_item_id,
         requestCache,
@@ -630,14 +621,12 @@ export async function persistTimeEntry(
     if (work_item_type === 'project_task') {
       await recalculateProjectTaskActualHoursForEntryChange(trx, tenant, null, inserted);
 
-      const canStaffTask =
-        authContext.kind === 'system' ||
-        await canStaffProjectTaskOnTimeEntry(trx, {
-          tenant,
-          user: authContext.user,
-          projectRow: workItemAccess.projectRow,
-          requestCache,
-        });
+      const canStaffTask = await canStaffProjectTaskOnTimeEntry(trx, {
+        tenant,
+        user: actor,
+        projectRow: workItemAccess.projectRow,
+        requestCache,
+      });
 
       if (canStaffTask) {
         // Get current task to check if it already has an assignee
@@ -683,65 +672,13 @@ export async function persistTimeEntry(
         }
       }
     } else if (work_item_type === 'ticket') {
-      const canStaffTicket =
-        authContext.kind === 'system' ||
-        await canStaffTicketOnTimeEntry(trx, {
-          tenant,
-          user: authContext.user,
-          ticketId: work_item_id,
-          ticketRow: workItemAccess.ticketRow,
-          requestCache,
-        });
-
-      if (canStaffTicket) {
-        // Check if user is already in ticket_resources for this ticket
-        const existingResource = await tenantScopedDb.table('ticket_resources')
-          .where({
-            ticket_id: work_item_id,
-          })
-          .where(function(this: any) {
-            this.where('assigned_to', timeEntryUserId)
-              .orWhere('additional_user_id', timeEntryUserId);
-          })
-          .first();
-
-        if (!existingResource) {
-          // Get current ticket to check if it already has an assignee
-          const ticket = workItemAccess.ticketRow ?? await tenantScopedDb.table('tickets')
-            .where({
-              ticket_id: work_item_id,
-            })
-            .first();
-
-          if (ticket) {
-            // If ticket already has an assignee, add user as additional_user_id
-            if (ticket.assigned_to && ticket.assigned_to !== timeEntryUserId) {
-              await tenantScopedDb.table('ticket_resources').insert({
-                ticket_id: work_item_id,
-                assigned_to: ticket.assigned_to,
-                additional_user_id: timeEntryUserId,
-                assigned_at: new Date(),
-                tenant,
-              });
-            } else if (!ticket.assigned_to) {
-              // If ticket has no assignee, update the ticket to set user as assigned_to
-              // Note: We do NOT create a ticket_resources record here because that table
-              // is only for additional agents, not the primary assignee
-              await tenantScopedDb.table('tickets')
-                .where({
-                  ticket_id: work_item_id,
-                })
-                .update({
-                  assigned_to: timeEntryUserId,
-                  updated_at: new Date().toISOString(),
-                  updated_by: actorUserId,
-                });
-              // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-              await recordTicketAssigneeChange(trx, tenant, work_item_id);
-            }
-          }
-        }
-      }
+      await staffTicketOnTimeEntry(trx, {
+        tenant,
+        actor: actor as IUserWithRoles,
+        ticketId: work_item_id,
+        entryUserId: timeEntryUserId,
+        admissionRow: workItemAccess.ticketRow,
+      });
     }
   }
 

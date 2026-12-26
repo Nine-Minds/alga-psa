@@ -134,6 +134,7 @@ async function grantTimeEntryPermissions(connection: Knex, tenant: string, user:
   for (const perm of [
     { resource: 'time_entry', action: 'create' },
     { resource: 'time_entry', action: 'update' },
+    { resource: 'ticket', action: 'read' },
   ]) {
     const existing = await scopedDb.table('permissions')
       .where({ resource: perm.resource, action: perm.action })

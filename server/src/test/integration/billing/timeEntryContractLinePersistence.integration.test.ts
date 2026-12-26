@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
+import { grantPermissions } from '../../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 /**
  * DB-backed check of the contract-line provenance contract the time entry form
@@ -112,6 +113,8 @@ describe('time entry contract line persistence (picker -> persistTimeEntry -> DB
       first_name: 'L', last_name: 'P', user_type: 'internal', created_at: db.fn.now(), updated_at: db.fn.now(),
     });
     setupCommonMocks({ tenantId, userId, permissionCheck: () => true });
+    // Logging time on a ticket reads real RBAC for `ticket:read`.
+    await grantPermissions(db, tenantId, userId, [{ resource: 'ticket', action: 'read' }]);
 
     const clientId = uuidv4();
     await table('clients').insert({

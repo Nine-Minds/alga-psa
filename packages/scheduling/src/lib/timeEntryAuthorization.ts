@@ -165,7 +165,8 @@ const CLIENTLESS_WORK_ITEM_TYPES = new Set(['ad_hoc', 'non_billable_category']);
  * Shared row-level work-item destination admission (F015, F002, F006, F011).
  *
  * Run inside the write transaction for creates and for updates whose `work_item_type` or `work_item_id` changed:
- * - `ticket`: row-level read authorization via `authorizeTicketRecordAccess` (preserving `apiKeyId`).
+ * - `ticket`: `ticket:read`, then row-level read authorization via `authorizeTicketRecordAccess` (preserving
+ *   `apiKeyId`). A ticket the actor may not see is reported exactly like a missing one.
  * - `project_task`: parent project existence + read policy via `createProjectActionDecider`.
  * - `interaction`: interaction existence + `interaction:read` kernel evaluation.
  * - other client-resolvable kinds: `work_item` resolver + `<kind>:read` kernel evaluation.
@@ -199,6 +200,10 @@ export async function assertTimeEntryWorkItemAccess(
     if (!workItemId) {
       throw new Error('Permission denied: Cannot access ticket');
     }
+    // Asked on every tenant, and before the row is read so the answer says nothing about the ticket.
+    if (!await hasPermission({ ...user, tenant }, 'ticket', 'read', trx)) {
+      throw new Error('Permission denied: Cannot access ticket');
+    }
     const ticketRow = (await db
       .table('tickets')
       .where({ ticket_id: workItemId })
@@ -217,14 +222,21 @@ export async function assertTimeEntryWorkItemAccess(
       throw new Error('Ticket not found');
     }
     if (needsPolicyCheck) {
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant,
-        user: user as IUserWithRoles,
-        ticketId: workItemId,
-        action: 'read',
-        ticketRow,
-      });
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId: workItemId,
+          action: 'read',
+          ticketRow,
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Permission denied: Cannot access ticket') {
+          throw new Error('Ticket not found');
+        }
+        throw error;
+      }
     }
     return { ticketRow };
   }
@@ -326,48 +338,6 @@ export async function assertTimeEntryWorkItemAccess(
 }
 
 /**
- * Whether the acting user has `ticket:update` authority (both coarse RBAC and per-record policy) to run automatic
- * staffing side effects (`ticket_resources` / `tickets.assigned_to`) when logging time on a ticket.
- * Read-only callers record the time entry without altering ticket staffing.
- */
-export async function canStaffTicketOnTimeEntry(
-  trx: Knex | Knex.Transaction,
-  input: {
-    tenant: string;
-    user: SubjectUserInput & IUser;
-    ticketId: string;
-    ticketRow?: TicketRecordRow;
-    requestCache?: AuthorizationRequestCache;
-  },
-): Promise<boolean> {
-  const canUpdateRbac = await hasPermission({ ...input.user, tenant: input.tenant }, 'ticket', 'update', trx);
-  if (!canUpdateRbac) return false;
-
-  const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
-  const tenantScope = await probeTenantAuthorizationScope(trx, input.tenant, requestCache);
-  const needsPolicyCheck =
-    tenantScope.publishedAssignments ||
-    tenantScope.resolverSubjects !== false ||
-    !isMspPrincipalUserType(input.user.user_type);
-
-  if (!needsPolicyCheck) return true;
-
-  try {
-    await authorizeTicketRecordAccess({
-      trx,
-      tenant: input.tenant,
-      user: input.user as IUserWithRoles,
-      ticketId: input.ticketId,
-      action: 'update',
-      ticketRow: input.ticketRow,
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Whether the acting user has `project:update` authority (both coarse RBAC and parent-project update policy) to run
  * automatic staffing side effects (`task_resources` / `project_tasks.assigned_to`) when logging time on a task.
  */
@@ -394,10 +364,7 @@ export async function canStaffProjectTaskOnTimeEntry(
 
   if (!needsPolicyCheck) return true;
 
-  try {
-    const decide = await createProjectActionDecider(trx, input.tenant, input.user, 'update');
-    return (await decide(input.projectRow)).allowed;
-  } catch {
-    return false;
-  }
+  // A denial is a decision; a failed policy load propagates.
+  const decide = await createProjectActionDecider(trx, input.tenant, input.user, 'update');
+  return (await decide(input.projectRow)).allowed;
 }
