@@ -78,7 +78,7 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
+import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { Eye, EyeOff } from 'lucide-react';
 import { getLicenseUsageAction, getUserSeatAvailabilityAction, type UserSeatAvailability } from '@/lib/actions/licensingActions';
 import { LicenseLimitMessage } from './LicenseLimitMessage';
@@ -1186,7 +1186,7 @@ const UserManagement = (): React.JSX.Element => {
 
   // Which users the list shows: search, status and, for portal users, the client.
   const toolbar = (
-    <div className="flex flex-wrap items-end justify-between gap-toolbar">
+    <div className="flex flex-wrap items-start justify-between gap-toolbar">
       <SettingsRow>
         <SearchInput
           placeholder={t('users.search')}
@@ -1268,58 +1268,71 @@ const UserManagement = (): React.JSX.Element => {
         {portalType === 'msp' ? (
           <>
             {/* The list is a list page of its own: it stands on the page, not in a card. */}
-            <Tabs value={userView} onValueChange={(v) => setUserView(v as 'list' | 'org')}>
-              <TabsList>
-                <TabsTrigger value="list">{t('users.tabs.list')}</TabsTrigger>
-                <TabsTrigger value="org">{t('users.tabs.structure')}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="list">
-                <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.listDescription')}</p>
-                {loading || seatsPending ? (
-                  <div className="flex items-center justify-center py-8">
-                    <LoadingIndicator
-                      layout="stacked"
-                      text={t('users.loading')}
-                      spinnerProps={{ size: 'md' }}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <UserList
-                      users={staffFilteredUsers}
-                      onUpdate={fetchUsers}
-                      onDeleteSuccess={handleDeleteSuccess}
-                      selectedClientId={null}
-                    />
-                    {seatTechnicianUsers.length > 0 && seatListings && (
-                      <SeatTechnicianUsers users={seatTechnicianUsers} listings={seatListings} />
-                    )}
-                  </>
-                )}
-              </TabsContent>
-              <TabsContent value="org">
-                <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.structureDescription')}</p>
-                {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <LoadingIndicator
-                      layout="stacked"
-                      text={t('users.loading')}
-                      spinnerProps={{ size: 'md' }}
-                    />
-                  </div>
-                ) : (
-                  <OrgChart
-                    users={staffUsers.filter(u =>
-                      filterStatus === 'all' ||
-                      (filterStatus === 'active' && !u.is_inactive) ||
-                      (filterStatus === 'inactive' && u.is_inactive)
-                    )}
-                    onUserUpdated={fetchUsers}
-                    searchTerm={searchTerm}
-                  />
-                )}
-              </TabsContent>
-            </Tabs>
+            <CustomTabs
+              idPrefix="user-view"
+              value={userView}
+              onTabChange={(v) => setUserView(v as 'list' | 'org')}
+              tabs={[
+                {
+                  id: 'list',
+                  label: t('users.tabs.list'),
+                  content: (
+                    <>
+                      <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.listDescription')}</p>
+                      {loading || seatsPending ? (
+                        <div className="flex items-center justify-center py-8">
+                          <LoadingIndicator
+                            layout="stacked"
+                            text={t('users.loading')}
+                            spinnerProps={{ size: 'md' }}
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <UserList
+                            users={staffFilteredUsers}
+                            onUpdate={fetchUsers}
+                            onDeleteSuccess={handleDeleteSuccess}
+                            selectedClientId={null}
+                          />
+                          {seatTechnicianUsers.length > 0 && seatListings && (
+                            <SeatTechnicianUsers users={seatTechnicianUsers} listings={seatListings} />
+                          )}
+                        </>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: 'org',
+                  label: t('users.tabs.structure'),
+                  content: (
+                    <>
+                      <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.structureDescription')}</p>
+                      {loading ? (
+                        <div className="flex items-center justify-center py-8">
+                          <LoadingIndicator
+                            layout="stacked"
+                            text={t('users.loading')}
+                            spinnerProps={{ size: 'md' }}
+                          />
+                        </div>
+                      ) : (
+                        <OrgChart
+                          users={staffUsers.filter(u =>
+                            filterStatus === 'all' ||
+                            (filterStatus === 'active' && !u.is_inactive) ||
+                            (filterStatus === 'inactive' && u.is_inactive)
+                          )}
+                          onUserUpdated={fetchUsers}
+                          searchTerm={searchTerm}
+                        />
+                      )}
+                    </>
+                  ),
+                },
+              ]}
+            />
             {pendingInvitations.length > 0 && (
               <SettingsSection
                 title={t('users.invitations.title', { defaultValue: 'Pending invitations' })}

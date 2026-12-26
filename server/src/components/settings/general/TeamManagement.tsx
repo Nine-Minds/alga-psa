@@ -6,6 +6,7 @@ import TeamDetails from './TeamDetails';
 import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { isTeamActionError, teamActionErrorMessage } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
 import { ITeam } from '@alga-psa/types';
+import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -76,14 +77,11 @@ const TeamManagement: React.FC = () => {
 
   if (error) {
     return (
-      <div>
-        <p className="text-accent-500 mb-4">{error}</p>
-        <button 
-          onClick={fetchTeams} 
-          className="bg-primary-500 text-white px-4 py-2 rounded hover:bg-primary-600 transition-colors"
-        >
+      <div className="space-y-field">
+        <p className="text-accent-500">{error}</p>
+        <Button id="retry-load-teams-button" onClick={fetchTeams}>
           {t('experimentalFeatures.actions.retry')}
-        </button>
+        </Button>
       </div>
     );
   }

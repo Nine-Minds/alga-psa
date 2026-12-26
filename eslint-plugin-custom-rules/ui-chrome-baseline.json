@@ -830,9 +830,6 @@
   "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
     "ui-raw-button": 2
   },
-  "packages/integrations/src/components/email/forms/InboundEmailRuleForm.tsx": {
-    "ui-settings-group": 2
-  },
   "packages/integrations/src/components/email/providers/gmail/BasicConfigCard.tsx": {
     "ui-settings-group": 3
   },
@@ -1414,9 +1411,6 @@
   "server/src/components/settings/general/TeamList.tsx": {
     "ui-raw-button": 1,
     "ui-settings-group": 1
-  },
-  "server/src/components/settings/general/TeamManagement.tsx": {
-    "ui-raw-button": 1
   },
   "server/src/components/settings/general/TicketNumberingSettings.tsx": {
     "ui-settings-group": 1

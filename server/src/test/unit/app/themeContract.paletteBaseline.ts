@@ -392,7 +392,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/integrations/src/components/email/admin/Microsoft365DiagnosticsDialog.tsx', 3],
   ['packages/integrations/src/components/email/admin/OutboundEmailDiagnosticsDialog.tsx', 7],
   ['packages/integrations/src/components/email/forms/InboundEmailRuleForm.tsx', 2],
-  ['packages/integrations/src/components/email/forms/InboundTicketDefaultsForm.tsx', 1],
   ['packages/integrations/src/components/email/providers/gmail/BasicConfigCard.tsx', 4],
   ['packages/integrations/src/components/settings/integrations/AccountingIntegrationsSetup.tsx', 5],
   ['packages/integrations/src/components/settings/integrations/QboIntegrationSettings.tsx', 4],
