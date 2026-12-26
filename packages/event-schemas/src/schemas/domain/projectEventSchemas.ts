@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { BaseDomainEventPayloadSchema, changesSchema, updatedFieldsSchema, uuidSchema, entityIdSchema } from './commonEventPayloadSchemas';
+import { BaseDomainEventPayloadSchema, changesSchema, updatedFieldsSchema, uuidSchema, entityIdSchema, writeOriginField } from './commonEventPayloadSchemas';
+
+const TaskDomainEventPayloadSchema = BaseDomainEventPayloadSchema.extend(writeOriginField);
 
 const projectIdSchema = entityIdSchema('Project ID', 'project');
 const taskIdSchema = uuidSchema('Task ID');
@@ -34,7 +36,7 @@ export const projectStatusChangedEventPayloadSchema = BaseDomainEventPayloadSche
 
 export type ProjectStatusChangedEventPayload = z.infer<typeof projectStatusChangedEventPayloadSchema>;
 
-export const projectTaskCreatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskCreatedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   createdByUserId: userIdSchema.optional(),
@@ -46,7 +48,7 @@ export const projectTaskCreatedEventPayloadSchema = BaseDomainEventPayloadSchema
 
 export type ProjectTaskCreatedEventPayload = z.infer<typeof projectTaskCreatedEventPayloadSchema>;
 
-export const projectTaskUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskUpdatedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   updatedAt: z.string().datetime().optional(),
@@ -56,7 +58,7 @@ export const projectTaskUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema
 
 export type ProjectTaskUpdatedEventPayload = z.infer<typeof projectTaskUpdatedEventPayloadSchema>;
 
-export const projectTaskAssignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskAssignedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   assignedToId: z.string().guid(),
@@ -68,7 +70,7 @@ export const projectTaskAssignedEventPayloadSchema = BaseDomainEventPayloadSchem
 
 export type ProjectTaskAssignedEventPayload = z.infer<typeof projectTaskAssignedEventPayloadSchema>;
 
-export const projectTaskUnassignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskUnassignedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   previousAssignedToId: z.string().guid().describe('User or team the task was assigned to before'),
@@ -90,7 +92,7 @@ export const projectTaskChecklistChangesSchema = z.object({
 
 export type ProjectTaskChecklistChanges = z.infer<typeof projectTaskChecklistChangesSchema>;
 
-export const projectTaskChecklistUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskChecklistUpdatedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   phaseId: uuidSchema('Phase ID').optional(),
@@ -101,7 +103,7 @@ export const projectTaskChecklistUpdatedEventPayloadSchema = BaseDomainEventPayl
 
 export type ProjectTaskChecklistUpdatedEventPayload = z.infer<typeof projectTaskChecklistUpdatedEventPayloadSchema>;
 
-export const projectTaskStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskStatusChangedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   previousStatus: z.string().min(1),
@@ -111,7 +113,7 @@ export const projectTaskStatusChangedEventPayloadSchema = BaseDomainEventPayload
 
 export type ProjectTaskStatusChangedEventPayload = z.infer<typeof projectTaskStatusChangedEventPayloadSchema>;
 
-export const projectTaskCompletedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskCompletedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   completedByUserId: userIdSchema.optional(),
@@ -120,7 +122,7 @@ export const projectTaskCompletedEventPayloadSchema = BaseDomainEventPayloadSche
 
 export type ProjectTaskCompletedEventPayload = z.infer<typeof projectTaskCompletedEventPayloadSchema>;
 
-export const projectTaskDependencyBlockedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskDependencyBlockedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   blockedByTaskId: taskIdSchema,
@@ -131,7 +133,7 @@ export type ProjectTaskDependencyBlockedEventPayload = z.infer<
   typeof projectTaskDependencyBlockedEventPayloadSchema
 >;
 
-export const projectTaskDependencyUnblockedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskDependencyUnblockedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   unblockedByTaskId: taskIdSchema,
@@ -198,7 +200,7 @@ export const projectClosedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
 
 export type ProjectClosedEventPayload = z.infer<typeof projectClosedEventPayloadSchema>;
 
-export const projectTaskAdditionalAgentAssignedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const projectTaskAdditionalAgentAssignedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   primaryAgentId: userIdSchema,
@@ -211,7 +213,7 @@ export type ProjectTaskAdditionalAgentAssignedEventPayload = z.infer<
   typeof projectTaskAdditionalAgentAssignedEventPayloadSchema
 >;
 
-export const taskCommentAddedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const taskCommentAddedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   taskCommentId: taskCommentIdSchema,
@@ -222,7 +224,7 @@ export const taskCommentAddedEventPayloadSchema = BaseDomainEventPayloadSchema.e
 
 export type TaskCommentAddedEventPayload = z.infer<typeof taskCommentAddedEventPayloadSchema>;
 
-export const taskCommentUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+export const taskCommentUpdatedEventPayloadSchema = TaskDomainEventPayloadSchema.extend({
   taskId: taskIdSchema,
   projectId: projectIdSchema,
   taskCommentId: taskCommentIdSchema,
