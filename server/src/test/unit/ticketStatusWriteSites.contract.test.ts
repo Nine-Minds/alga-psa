@@ -18,6 +18,8 @@ const EXEMPT: Record<string, string> = {
   'packages/tickets/src/lib/recordsImport/ticketRowImporter.ts': 'bulk import is silent by design (silentTicketCreation)',
   'packages/assets/src/actions/assetActions.ts':
     'maintenance only sets the linked ticket assignee (setOccurrenceTicketAssignee); it never writes status_id/board_id, and it publishes no ticket lifecycle event today',
+  'shared/services/tickets/ticketAssigneeCore.ts':
+    'assignTicketToUser only sets or clears the assignee; it never writes status_id/board_id',
   'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': 'data migration is silent by design (silentTicketCreation)',
 };
 

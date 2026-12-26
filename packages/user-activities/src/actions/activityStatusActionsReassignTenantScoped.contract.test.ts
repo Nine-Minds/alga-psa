@@ -17,11 +17,10 @@ describe('activity reassignment tenant-scoped query contract', () => {
   it('uses structural tenant scoping for reassignment roots', () => {
     const section = sectionFrom('export const reassignActivity');
 
-    expect(section).toContain('const tenantScopedTable = (table: string) => tenantDb(trx, ');
-    expect(section).toContain('tenantScopedTable("schedule_entries")');
+    // Each supported type goes through its authorized command; the action writes no table itself.
     expect(section).toContain('editProjectTask(trx, tenant, ');
-    expect(section).toContain('tenantScopedTable("tickets")');
-    expect(section).toContain('tenantScopedTable("workflow_tasks")');
+    expect(section).toContain('assignTicketToUser(trx, tenant, user as IUserWithRoles, activityId, newAssigneeId)');
+    expect(section).not.toContain('tenantScopedTable(');
 
     expect(section).not.toMatch(/trx\("(schedule_entries|project_tasks|tickets|workflow_tasks)"\)\s*[\r\n]+\s*\.(?:where|update|first)/);
     expect(section).not.toContain('.where("tenant", tenant)');

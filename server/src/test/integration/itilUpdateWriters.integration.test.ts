@@ -50,6 +50,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   cleanupItilSecondBoardFixture,
   createItilSecondBoardFixture,
+  grantItilFixtureTicketUpdate,
   type ItilSecondBoardFixture,
 } from './fixtures/itilSecondBoardFixture';
 
@@ -626,6 +627,7 @@ describe('ITIL update writers (integration)', () => {
     it('T161: both action variants refuse a priority that does not fit the ticket’s board', async () => {
       await withFixture();
       const ticketId = await insertTicket({ boardId: fixture.boards.itilTwo });
+      await grantItilFixtureTicketUpdate(db, fixture);
       const { updateActivityPriority, updateActivityPriorityById } = await import(
         '../../../../packages/user-activities/src/actions/activityStatusActions'
       );
@@ -649,6 +651,7 @@ describe('ITIL update writers (integration)', () => {
         impact: 2,
         urgency: 2,
       });
+      await grantItilFixtureTicketUpdate(db, fixture);
       const { updateActivityPriorityById } = await import(
         '../../../../packages/user-activities/src/actions/activityStatusActions'
       );

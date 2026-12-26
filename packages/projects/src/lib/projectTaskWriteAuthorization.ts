@@ -7,7 +7,7 @@ import {
 } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import ProjectModel from '../models/project';
-import { createProjectReadAuthorizer } from './projectReadAuthorization';
+import { assertProjectReadAllowed, createProjectReadAuthorizer } from './projectReadAuthorization';
 import { assertProjectChildFieldsWritable, isWholeProjectRedacted } from './projectReadProjection';
 
 /**
@@ -139,4 +139,25 @@ export async function assertTaskEditAllowed(
   assertProjectChildFieldsWritable(redactions, 'project_tasks', Object.keys(patch));
   if (read.governed) assertGovernedTaskFieldsWritable(task, patch, redactions);
   await assertTaskAssigneesInActorProjection(trx, tenant, user, [patch.assigned_to as string | null | undefined], read);
+}
+
+/**
+ * The coarse permission and the record-level read decision on a task's project, for surfaces that
+ * show a task's choices from elsewhere (My Activities).
+ */
+export async function assertTaskReadAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string,
+): Promise<void> {
+  if (!(await hasPermission(user, 'project', 'read', trx))) throw new Error('Permission denied: Cannot read project');
+  const db = tenantDb(trx, tenant);
+  const taskQuery = db.table('project_tasks');
+  db.tenantJoin(taskQuery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
+  const task = await taskQuery
+    .where('project_tasks.task_id', taskId)
+    .first('project_phases.project_id') as { project_id: string } | undefined;
+  if (!task) throw new Error('Task not found');
+  await assertProjectReadAllowed(trx, tenant, user, task.project_id);
 }

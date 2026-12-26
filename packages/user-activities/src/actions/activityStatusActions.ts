@@ -9,7 +9,6 @@ import { createTenantKnex, tenantDb } from "@alga-psa/db";
 import { withAuth } from "@alga-psa/auth";
 import { revalidatePath } from "next/cache";
 import { withTransaction } from '@alga-psa/db';
-import { prepareTicketAssigneeChange } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import {
@@ -18,13 +17,19 @@ import {
 } from '@shared/lib/tickets/ticketLifecycleEvents';
 import { ticketUpdateStamp } from '@shared/lib/tickets/ticketUpdateStamp';
 import { prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardFieldRules';
-import { assertTaskEditAllowed } from '@alga-psa/projects/lib/projectTaskWriteAuthorization';
+import { assertTaskEditAllowed, assertTaskReadAllowed } from '@alga-psa/projects/lib/projectTaskWriteAuthorization';
 import { moveProjectTaskStatus, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
+import { assignTicketToUser, authorizeTicketUpdate } from '@alga-psa/shared/services/tickets/ticketAssigneeCore';
+import { hasPermission } from '@alga-psa/authorization/rbac';
+import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
 
 function formatLiveUpdateDisplayName(user: any): string {
   return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Workflow';
 }
+
+// Schedule entries, time entries and workflow tasks each have their own access or approval rules,
+// which these actions do not apply. They change none of them and refuse those types as unsupported.
 
 /** Priority and assignee edits, under the same checks as the project board. */
 async function editProjectTask(
@@ -62,12 +67,6 @@ export const updateActivityStatus = withAuth(async (
       const tenantScopedTable = (table: string) => scopedDb.table(table);
 
       switch (activityType) {
-        case ActivityType.SCHEDULE:
-          await tenantScopedTable("schedule_entries")
-            .where("entry_id", activityId)
-            .update({ status: newStatus, updated_at: new Date() });
-          break;
-          
         case ActivityType.PROJECT_TASK:
           // The name counts only among the statuses this task can have.
           const statusOption = (await loadProjectTaskStatusOptions(trx, tenant, activityId))
@@ -86,6 +85,7 @@ export const updateActivityStatus = withAuth(async (
           break;
           
         case ActivityType.TICKET:
+          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
           // For tickets, we need to get the status ID
           const status = await tenantScopedTable("statuses")
             .where("name", newStatus)
@@ -106,26 +106,8 @@ export const updateActivityStatus = withAuth(async (
             });
           break;
           
-        case ActivityType.TIME_ENTRY:
-          await tenantScopedTable("time_entries")
-            .where("entry_id", activityId)
-            .update({ 
-              approval_status: newStatus,
-              updated_at: new Date()
-            });
-          break;
-          
-        case ActivityType.WORKFLOW_TASK:
-          await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              status: newStatus,
-              updated_at: new Date()
-            });
-          break;
-          
         default:
-          throw new Error(`Unsupported activity type: ${activityType}`);
+          throw new Error(`Status update not supported for activity type: ${activityType}`);
       }
     });
 
@@ -158,7 +140,6 @@ export const updateActivityStatus = withAuth(async (
  *
  * For tickets: statusId is tickets.status_id (from statuses table)
  * For project tasks: statusId is project_status_mappings.project_status_mapping_id
- * For schedule/workflow tasks: statusId is treated as a free-form status string
  *
  * @param activityId The ID of the activity to update
  * @param activityType The type of the activity
@@ -179,6 +160,7 @@ export const updateActivityStatusById = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET: {
+          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
           const transitionBefore = await captureTicketTransitionSnapshot(trx, tenant, activityId);
           const updatedRows = await tenantScopedTable("tickets")
             .where("ticket_id", activityId)
@@ -203,16 +185,6 @@ export const updateActivityStatusById = withAuth(async (
             statusMappingId: statusId,
             keepPlace: true,
           });
-
-        case ActivityType.SCHEDULE:
-          return await tenantScopedTable("schedule_entries")
-            .where("entry_id", activityId)
-            .update({ status: statusId, updated_at: new Date() });
-
-        case ActivityType.WORKFLOW_TASK:
-          return await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({ status: statusId, updated_at: new Date() });
 
         default:
           throw new Error(`Status update by ID not supported for activity type: ${activityType}`);
@@ -361,7 +333,7 @@ export interface ActivityStatusOption {
 }
 
 export const getActivityStatusOptions = withAuth(async (
-  _user,
+  user,
   { tenant },
   activityId: string,
   activityType: ActivityType
@@ -373,17 +345,22 @@ export const getActivityStatusOptions = withAuth(async (
     const tenantScopedTable = (table: string) => scopedDb.table(table);
 
     if (activityType === ActivityType.TICKET) {
-      const ticket = await tenantScopedTable("tickets")
-        .where("ticket_id", activityId)
-        .select("board_id")
-        .first();
+      if (!(await hasPermission({ ...user, tenant }, 'ticket', 'read', trx))) return [];
 
-      if (!ticket) return [];
+      let ticket;
+      try {
+        ticket = await authorizeTicketRecordAccessConcealed({
+          trx, tenant, user: user as IUserWithRoles, ticketId: activityId, action: 'read', conceal: 'all',
+        });
+      } catch (error) {
+        return noOptionsWhenRefused(error);
+      }
+      const boardId = ticket.board_id;
 
       const statuses = await tenantScopedTable("statuses")
         .where("status_type", "ticket")
         .modify((qb) => {
-          if (ticket.board_id) qb.andWhere("board_id", ticket.board_id);
+          if (boardId) qb.andWhere("board_id", boardId);
         })
         .select("status_id", "name", "is_closed", "order_number")
         .orderBy("order_number");
@@ -397,6 +374,11 @@ export const getActivityStatusOptions = withAuth(async (
     }
 
     if (activityType === ActivityType.PROJECT_TASK) {
+      try {
+        await assertTaskReadAllowed(trx, tenant, user as IUserWithRoles, activityId);
+      } catch (error) {
+        return noOptionsWhenRefused(error);
+      }
       return loadProjectTaskStatusOptions(trx, tenant, activityId);
     }
 
@@ -404,6 +386,20 @@ export const getActivityStatusOptions = withAuth(async (
     return [];
   });
 });
+
+/** The refusals of the two read checks. Anything else is a failure and must reach the caller. */
+const STATUS_OPTION_REFUSALS = new Set([
+  'Ticket not found',
+  'Permission denied: Cannot access ticket',
+  'Task not found',
+  'Project not found',
+  'Permission denied: Cannot read project',
+]);
+
+function noOptionsWhenRefused(error: unknown): ActivityStatusOption[] {
+  if (error instanceof Error && STATUS_OPTION_REFUSALS.has(error.message)) return [];
+  throw error;
+}
 
 /**
  * R3/R5/R6 for the inline priority picker: the chosen priority has to fit the ticket's board, and
@@ -459,6 +455,7 @@ export const updateActivityPriority = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET:
+          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
           // For tickets, we need to get the priority ID
           const ticketPriority = await tenantScopedTable("priorities")
             .where("priority_name", newPriority)
@@ -491,15 +488,6 @@ export const updateActivityPriority = withAuth(async (
           }
 
           await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: projectTaskPriority.priority_id });
-          break;
-
-        case ActivityType.WORKFLOW_TASK:
-          await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({
-              priority: newPriority,
-              updated_at: new Date()
-            });
           break;
 
         default:
@@ -554,6 +542,7 @@ export const updateActivityPriorityById = withAuth(async (
 
       switch (activityType) {
         case ActivityType.TICKET:
+          await authorizeTicketUpdate(trx, tenant, user as IUserWithRoles, activityId);
           await tenantScopedTable("tickets")
             .where("ticket_id", activityId)
             .update({
@@ -612,64 +601,15 @@ export const reassignActivity = withAuth(async (
 
     // Update the assignee based on the activity type
     await withTransaction(db, async (trx: Knex.Transaction) => {
-      const tenantScopedTable = (table: string) => tenantDb(trx, tenant).table(table);
-
       switch (activityType) {
-        case ActivityType.SCHEDULE:
-          // For schedule entries, we need to update the assigned_user_ids array
-          const scheduleEntry = await tenantScopedTable("schedule_entries")
-            .where("entry_id", activityId)
-            .first();
-            
-          if (!scheduleEntry) {
-            throw new Error(`Schedule entry not found: ${activityId}`);
-          }
-          
-          // Replace the assigned users with the new assignee
-          await tenantScopedTable("schedule_entries")
-            .where("entry_id", activityId)
-            .update({ 
-              assigned_user_ids: [newAssigneeId],
-              updated_at: new Date()
-            });
-          break;
-          
         case ActivityType.PROJECT_TASK:
           await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { assigned_to: newAssigneeId });
           break;
-          
-        case ActivityType.TICKET: {
-          // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
-          const recordAssigneeChange = await prepareTicketAssigneeChange(trx, tenant, activityId);
-          await tenantScopedTable("tickets")
-            .where("ticket_id", activityId)
-            .update({ 
-              assigned_to: newAssigneeId,
-              ...ticketUpdateStamp(trx, user.user_id),
-            });
-          await recordAssigneeChange(newAssigneeId);
+
+        case ActivityType.TICKET:
+          await assignTicketToUser(trx, tenant, user as IUserWithRoles, activityId, newAssigneeId);
           break;
-        }
-          
-        case ActivityType.WORKFLOW_TASK:
-          // For workflow tasks, we need to update the assigned_users array
-          const workflowTask = await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .first();
-            
-          if (!workflowTask) {
-            throw new Error(`Workflow task not found: ${activityId}`);
-          }
-          
-          // Replace the assigned users with the new assignee
-          await tenantScopedTable("workflow_tasks")
-            .where("task_id", activityId)
-            .update({ 
-              assigned_users: [newAssigneeId],
-              updated_at: new Date()
-            });
-          break;
-          
+
         default:
           throw new Error(`Reassignment not supported for activity type: ${activityType}`);
       }

@@ -21,7 +21,8 @@ describe('activity status options tenant-scoped query contract', () => {
 
     expect(section).toContain('const scopedDb = tenantDb(trx, tenant);');
     expect(section).toContain('const tenantScopedTable = (table: string) => scopedDb.table(table);');
-    expect(section).toContain('tenantScopedTable("tickets")');
+    expect(section).toContain('authorizeTicketRecordAccessConcealed({');
+    expect(section).toContain('assertTaskReadAllowed(trx, tenant, ');
     expect(section).toContain('tenantScopedTable("statuses")');
     expect(section).toContain('tenantScopedTable("project_tasks")');
     expect(section).toContain('.table("project_status_mappings as psm');
