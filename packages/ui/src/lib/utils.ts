@@ -12,6 +12,7 @@ export const uiTwMerge = extendTailwindMerge<'min-h-step'>({
       h: [{ h: HEIGHT_NAMES }],
       'min-h-step': [{ 'min-h': HEIGHT_NAMES }],
       w: [{ w: HEIGHT_NAMES }],
+      'min-w': [{ 'min-w': HEIGHT_NAMES }],
     },
     // A button's height is a named minimum. A caller's own height (`h-6`) replaces it.
     conflictingClassGroups: {

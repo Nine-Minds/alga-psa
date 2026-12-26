@@ -127,7 +127,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
             id="refresh-rmm-vitals-btn"
             variant="ghost" 
             size="sm" 
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={onRefresh}
             disabled={isRefreshing}
           >

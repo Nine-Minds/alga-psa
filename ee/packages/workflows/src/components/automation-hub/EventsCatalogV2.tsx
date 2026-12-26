@@ -131,9 +131,9 @@ const EventCardSkeleton: React.FC<{ viewMode: ViewMode }> = ({ viewMode }) => {
             <Skeleton className="h-3 w-2/3" />
           </div>
           <div className="flex items-center gap-2">
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-10 rounded-md" />
+            <Skeleton className="h-control w-24 rounded-md" />
+            <Skeleton className="h-control w-24 rounded-md" />
+            <Skeleton className="h-control w-10 rounded-md" />
           </div>
         </div>
       </Card>

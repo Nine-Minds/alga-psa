@@ -462,7 +462,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 <Input
                   id="preview-amount"
                   type="number"
-                  className="w-32 h-8"
+                  className="w-32"
                   value={previewAmount}
                   onChange={(e) => setPreviewAmount(parseFloat(e.target.value) || 0)}
                 />

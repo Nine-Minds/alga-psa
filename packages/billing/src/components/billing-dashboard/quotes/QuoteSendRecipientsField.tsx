@@ -300,7 +300,7 @@ export function QuoteSendRecipientsField({
           placeholder={t('quoteRecipients.searchPlaceholder', {
             defaultValue: 'Search by name or email...',
           })}
-          className="h-8 border-0 bg-transparent px-0 focus-visible:ring-0"
+          className="border-0 bg-transparent px-0 focus-visible:ring-0"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.stopPropagation();

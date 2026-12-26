@@ -187,7 +187,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
             <button
               type="button"
               id={`${domBaseId}-color-picker`}
-              className="h-8 w-8 shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
+              className="h-control w-control shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
               title={label}
               aria-label={label}
             >

@@ -5,7 +5,7 @@
  * list, so a name added here works in both.
  */
 
-/** `h-control`, `min-h-control-sm`, `w-control`: `--ui-<name with height>`. */
+/** `h-control`, `min-h-control-sm`, `w-control`, `min-w-control`: `--ui-<name with height>`. */
 export const UI_HEIGHTS = {
   control: 'var(--ui-control-height)',
   'control-xs': 'var(--ui-control-height-xs)',

@@ -110,14 +110,14 @@
    8 from a row to what it heads, 12 between fields and between blocks. */
 :root {
     --ui-control-height-xs: 1.5rem;
-    --ui-control-height-sm: 2rem;
-    --ui-control-height: 2rem;
+    --ui-control-height-sm: 2.125rem;
+    --ui-control-height: 2.125rem;
     --ui-control-height-lg: 2.5rem;
     --ui-space-control-x: 0.75rem;
     --ui-space-control-x-sm: 0.75rem;
     --ui-space-tab-y: 0.25rem;
 
-    --ui-topbar-height: 3.0625rem;
+    --ui-topbar-height: 3.4375rem;
     --ui-nav-item-height: 2.25rem;
 
     --ui-space-page-edge: 0.75rem;

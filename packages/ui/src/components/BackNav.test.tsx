@@ -58,7 +58,7 @@ describe('BackNav', () => {
     expect(button.hasAttribute('data-back-nav')).toBe(true);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
     expect(button.textContent).toBe('');
-    expect(button.className).toMatch(/\bh-8\b.*\bw-8\b/); // 32 px each way
+    expect(button.className).toMatch(/\bh-control\b.*\bw-control\b/); // square, the height of a control
     expect(button.className).toContain('bg-[rgb(var(--color-primary-500)/0.18)]'); // the soft variant
   });
 

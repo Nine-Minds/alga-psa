@@ -54,7 +54,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
             id="save-contact-note-btn"
             variant="ghost"
             size="sm"
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={handleSave}
             disabled={isSaving || !!error}
           >

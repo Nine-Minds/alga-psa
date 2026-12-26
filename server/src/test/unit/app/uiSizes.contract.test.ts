@@ -32,13 +32,13 @@ describe('size variables', () => {
     }
   });
 
-  it('gives buttons and fields 32px, and one top bar height', () => {
+  it('gives buttons and fields 34px, and one top bar height', () => {
     expect(base).toMatchObject({
       '--ui-control-height-xs': 24,
-      '--ui-control-height-sm': 32,
-      '--ui-control-height': 32,
+      '--ui-control-height-sm': 34,
+      '--ui-control-height': 34,
       '--ui-control-height-lg': 40,
-      '--ui-topbar-height': 49,
+      '--ui-topbar-height': 55,
       '--ui-nav-item-height': 36,
     });
   });
@@ -57,7 +57,7 @@ describe('size variables', () => {
     const extend = tailwindConfig.theme!.extend as Record<string, Record<string, string>>;
     expect(extend.spacing).toMatchObject(UI_SPACING);
     expect(extend.padding).toMatchObject(UI_PADDINGS);
-    for (const key of ['height', 'minHeight', 'width']) expect(extend[key]).toMatchObject(UI_HEIGHTS);
+    for (const key of ['height', 'minHeight', 'width', 'minWidth']) expect(extend[key]).toMatchObject(UI_HEIGHTS);
   });
 });
 

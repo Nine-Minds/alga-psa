@@ -129,7 +129,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <BackNav id="tenant-export-detail-back-button" onBack={onBack} backTo="exports" />
           {record ? (
-            <h2 className="flex min-h-8 min-w-0 flex-wrap items-center gap-3 text-lg font-semibold">
+            <h2 className="flex min-h-control min-w-0 flex-wrap items-center gap-3 text-lg font-semibold">
               {t('importExport.export.detail.title', { defaultValue: 'Export of {{started}}', started: formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language) })}
               {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
             </h2>

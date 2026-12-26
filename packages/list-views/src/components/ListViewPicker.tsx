@@ -210,7 +210,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
               value={query}
               placeholder={t('listViews.searchPlaceholder', 'Search views')}
               onChange={(event) => setQuery(event.target.value)}
-              className="h-8 text-sm"
+              className="text-sm"
             />
           </div>
         )}

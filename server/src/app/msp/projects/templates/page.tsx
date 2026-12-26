@@ -62,10 +62,10 @@ function TemplatesListSkeleton() {
       <div className="flex justify-between items-center mt-4">
         <div className="h-4 w-32 skeleton-fill rounded animate-pulse" />
         <div className="flex gap-2">
-          <div className="h-8 w-20 skeleton-fill rounded animate-pulse" />
-          <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
-          <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
-          <div className="h-8 w-20 skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-20 skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-control skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-control skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-20 skeleton-fill rounded animate-pulse" />
         </div>
       </div>
     </div>

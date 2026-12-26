@@ -370,7 +370,7 @@ describe('ClientPicker', () => {
   ])('keeps the %s trigger as tall as a field once a client is selected', async (_mode, source) => {
     render(<ClientPicker id="cp8" {...source} onSelect={vi.fn()} selectedClientId="Client-0" />);
     const trigger = document.getElementById('cp8-trigger')!;
-    // 24px picture + 4px padding + 2px border. The height is a minimum, so more than 32 would stretch it.
+    // 24px picture + 4px padding + 2px border. The height is a minimum, so a larger picture would stretch it.
     expect((await within(trigger).findByTestId('avatar')).dataset.size).toBe('xs');
     expect(trigger.className.split(/\s+/)).toContain('py-0.5');
     expect(trigger.className.split(/\s+/)).not.toContain('py-1');

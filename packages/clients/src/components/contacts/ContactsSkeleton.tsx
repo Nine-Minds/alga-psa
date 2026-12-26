@@ -33,9 +33,9 @@ export default function ContactsSkeleton() {
           <div className="flex justify-between items-center mt-4">
             <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
             <div className="flex gap-2">
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-8"></div>
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-8"></div>
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-8"></div>
+              <div className="h-control bg-gray-200 dark:bg-gray-700 rounded w-control"></div>
+              <div className="h-control bg-gray-200 dark:bg-gray-700 rounded w-control"></div>
+              <div className="h-control bg-gray-200 dark:bg-gray-700 rounded w-control"></div>
             </div>
           </div>
         </div>

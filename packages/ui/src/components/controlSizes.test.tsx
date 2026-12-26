@@ -43,6 +43,7 @@ describe('shared control sizes', () => {
     expect(cn('mb-6', 'mb-page-head')).toBe('mb-page-head');
     expect(cn('p-card', 'p-0')).toBe('p-0');
     expect(cn('h-control', 'text-sm')).toBe('h-control text-sm');
+    expect(cn('min-w-8', 'min-w-control')).toBe('min-w-control');
   });
 
   it('still lets a screen override a button height', () => {

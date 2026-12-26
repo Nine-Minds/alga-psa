@@ -8,7 +8,7 @@ export function TicketDetailsSkeleton() {
     <div className="space-y-block">
       {/* Header skeleton */}
       <div className="flex items-center space-x-5 mb-4">
-        <Skeleton className="h-10 w-24" /> {/* Back button */}
+        <Skeleton className="h-control w-control" /> {/* Back button */}
         <Skeleton className="h-6 w-20" /> {/* Ticket number */}
         <Skeleton className="h-8 w-64" /> {/* Title */}
       </div>
@@ -28,23 +28,23 @@ export function TicketDetailsSkeleton() {
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <Skeleton className="h-5 w-20 mb-2" /> {/* Label */}
-                <Skeleton className="h-8 w-32" /> {/* Dropdown */}
+                <Skeleton className="h-control w-32" /> {/* Dropdown */}
               </div>
               <div>
                 <Skeleton className="h-5 w-20 mb-2" /> {/* Label */}
-                <Skeleton className="h-8 w-32" /> {/* Dropdown */}
+                <Skeleton className="h-control w-32" /> {/* Dropdown */}
               </div>
               <div>
                 <Skeleton className="h-5 w-20 mb-2" /> {/* Label */}
-                <Skeleton className="h-8 w-32" /> {/* Dropdown */}
+                <Skeleton className="h-control w-32" /> {/* Dropdown */}
               </div>
               <div>
                 <Skeleton className="h-5 w-20 mb-2" /> {/* Label */}
-                <Skeleton className="h-8 w-32" /> {/* Dropdown */}
+                <Skeleton className="h-control w-32" /> {/* Dropdown */}
               </div>
               <div className="col-span-2">
                 <Skeleton className="h-5 w-20 mb-2" /> {/* Label */}
-                <Skeleton className="h-8 w-48" /> {/* Category picker */}
+                <Skeleton className="h-control w-48" /> {/* Category picker */}
               </div>
             </div>
             <div className="mb-6">
@@ -57,9 +57,9 @@ export function TicketDetailsSkeleton() {
           <div className="bg-white rounded-lg shadow p-6 space-y-4">
             <div className="flex justify-between items-center mb-4">
               <Skeleton className="h-7 w-32" /> {/* Comments header */}
-              <Skeleton className="h-10 w-32" /> {/* Add comment button */}
+              <Skeleton className="h-control w-32" /> {/* Add comment button */}
             </div>
-            <Skeleton className="h-10 w-full mb-4" /> {/* Tabs */}
+            <Skeleton className="h-control w-full mb-4" /> {/* Tabs */}
             <div className="space-y-6">
               {/* Comment items */}
               {[1, 2, 3].map((i) => (
@@ -80,14 +80,14 @@ export function TicketDetailsSkeleton() {
           {/* Time entry skeleton */}
           <div className="bg-white rounded-lg shadow p-6 space-y-4">
             <Skeleton className="h-6 w-32 mb-2" /> {/* Time entry header */}
-            <Skeleton className="h-8 w-full mb-4" /> {/* Timer display */}
+            <Skeleton className="h-control w-full mb-4" /> {/* Timer display */}
             <div className="flex justify-center space-x-2 mb-4">
-              <Skeleton className="h-10 w-24" /> {/* Start/pause button */}
-              <Skeleton className="h-10 w-24" /> {/* Reset button */}
+              <Skeleton className="h-control w-24" /> {/* Start/pause button */}
+              <Skeleton className="h-control w-24" /> {/* Reset button */}
             </div>
             <Skeleton className="h-5 w-24 mb-2" /> {/* Description label */}
-            <Skeleton className="h-10 w-full mb-4" /> {/* Description input */}
-            <Skeleton className="h-10 w-full" /> {/* Add time entry button */}
+            <Skeleton className="h-control w-full mb-4" /> {/* Description input */}
+            <Skeleton className="h-control w-full" /> {/* Add time entry button */}
           </div>
 
           {/* Contact info skeleton */}
@@ -133,7 +133,7 @@ export function TicketDetailsSkeleton() {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <Skeleton className="h-5 w-40" /> {/* Additional agents label */}
-                <Skeleton className="h-8 w-8" /> {/* Add button */}
+                <Skeleton className="h-control w-control" /> {/* Add button */}
               </div>
               {[1, 2].map((i) => (
                 <div key={i} className="flex items-center justify-between p-2">
@@ -144,7 +144,7 @@ export function TicketDetailsSkeleton() {
                       <Skeleton className="h-4 w-24 mt-1" /> {/* Scheduled hours */}
                     </div>
                   </div>
-                  <Skeleton className="h-8 w-16" /> {/* Remove button */}
+                  <Skeleton className="h-control w-16" /> {/* Remove button */}
                 </div>
               ))}
             </div>

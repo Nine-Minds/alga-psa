@@ -36,6 +36,7 @@ const config: Config = {
       height: UI_HEIGHTS,
       minHeight: UI_HEIGHTS,
       width: UI_HEIGHTS,
+      minWidth: UI_HEIGHTS,
       fontFamily: {
         sans: [
           'var(--font-inter)',

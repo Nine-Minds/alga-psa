@@ -280,7 +280,7 @@ export function InternalNotificationPreferences() {
                           id={`reset-user-internal-subtype-priority-${subtype.internal_notification_subtype_id}`}
                           variant="ghost"
                           size="sm"
-                          className="h-8 w-8 p-0"
+                          className="h-control w-control p-0"
                           title={t('notifications.preferences.resetPriority', 'Reset')}
                           aria-label={t('notifications.preferences.resetPriority', 'Reset')}
                           onClick={() => handleSubtypePriorityChange(

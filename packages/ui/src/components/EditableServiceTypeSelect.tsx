@@ -211,7 +211,7 @@ export function EditableServiceTypeSelect({
                         value={editingName}
                         onChange={(e) => setEditingName(e.target.value)}
                         onKeyDown={(e) => handleKeyDown(e, 'edit')}
-                        className="flex-1 h-8 text-sm"
+                        className="flex-1 text-sm"
                         autoFocus
                         disabled={isSaving}
                       />
@@ -219,7 +219,7 @@ export function EditableServiceTypeSelect({
                         id={`save-edit-service-type-${type.id}`}
                         variant="ghost"
                         size="sm"
-                        className="h-8 w-8 p-0"
+                        className="h-control w-control p-0"
                         onClick={handleSaveEdit}
                         disabled={isSaving || !editingName.trim()}
                       >
@@ -229,7 +229,7 @@ export function EditableServiceTypeSelect({
                         id={`cancel-edit-service-type-${type.id}`}
                         variant="ghost"
                         size="sm"
-                        className="h-8 w-8 p-0"
+                        className="h-control w-control p-0"
                         onClick={handleCancelEdit}
                         disabled={isSaving}
                       >
@@ -294,7 +294,7 @@ export function EditableServiceTypeSelect({
                       setCreateError(null);
                     }}
                     onKeyDown={(e) => handleKeyDown(e, 'add')}
-                    className="flex-1 h-8 text-sm"
+                    className="flex-1 text-sm"
                     placeholder={t('serviceTypeSelect.newNamePlaceholder')}
                     autoFocus
                     disabled={isSaving}
@@ -303,7 +303,7 @@ export function EditableServiceTypeSelect({
                     id="save-new-service-type-button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 w-8 p-0"
+                    className="h-control w-control p-0"
                     onClick={handleSaveAdd}
                     disabled={isSaving || !newTypeName.trim()}
                   >
@@ -313,7 +313,7 @@ export function EditableServiceTypeSelect({
                     id="cancel-new-service-type-button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 w-8 p-0"
+                    className="h-control w-control p-0"
                     onClick={handleCancelAdd}
                     disabled={isSaving}
                   >
