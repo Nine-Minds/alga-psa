@@ -481,7 +481,7 @@ export function TicketList() {
                 </>
               )}
               {record.contact_group_name && (
-                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[rgb(var(--color-primary-50))] px-1.5 py-0.5 text-[rgb(var(--color-primary-500))]">
+                <span className="chip-primary inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5">
                   <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{t('contactGroup.sharedWithGroup', { defaultValue: 'Shared with {{group}}', group: record.contact_group_name })}</span>
                 </span>
