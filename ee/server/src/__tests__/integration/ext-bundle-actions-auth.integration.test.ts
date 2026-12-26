@@ -14,9 +14,9 @@ vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ getJobRunnerInstance
 import { CoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import { extAbortUpload, extFinalizeUpload, extUploadProxy } from '../../lib/actions/extBundleActions';
 import * as registry from '../../lib/extensions/registry-v2';
-import { installExtensionForCurrentTenantV2 } from '../../lib/actions/extRegistryV2Actions';
+import { installExtensionForCurrentTenantV2, updateExtensionForCurrentTenantV2 } from '../../lib/actions/extRegistryV2Actions';
 import {
-  bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, signIn, signOut, stagingKey,
+  bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, seedEntry, signIn, signOut, stagingKey,
   type ExtensionAuthHarness,
 } from './helpers/extensionAuthHarness';
 
@@ -133,10 +133,80 @@ describe('in-app installer as an authorized user', () => {
       .toMatchObject({ tenant_id: h.tenant, registry_id: finalized.data.extension.id });
   });
 
+  it('updates to a new version it uploaded', async () => {
+    signIn(h.publisher);
+    const name = `ext-${randomUUID()}`;
+    const publish = async (version: string) => {
+      const { upload } = await extUploadProxy(form(`bundle ${name} ${version}`));
+      return extFinalizeUpload({ key: upload.key, manifestJson: manifest(name, { version }) });
+    };
+    const first = await publish('1.0.0');
+    await installExtensionForCurrentTenantV2({ registryId: first.extension.id, version: '1.0.0' });
+    const second = await publish('1.1.0');
+    expect(second.extension.id).toBe(first.extension.id);
+
+    expect(await updateExtensionForCurrentTenantV2({ registryId: first.extension.id, version: '1.1.0' }))
+      .toEqual({ success: true, message: 'Updated' });
+    expect(await h.db('tenant_extension_install').where({ registry_id: first.extension.id }).first())
+      .toMatchObject({ tenant_id: h.tenant, version_id: second.version.id });
+  });
+
   it('aborts a staged upload', async () => {
     signIn(h.publisher);
     const { upload } = await extUploadProxy(form());
     expect(await extAbortUpload({ key: upload.key })).toEqual({ status: 'deleted', key: upload.key, area: 'staging' });
     expect(bucket.objects.size).toBe(0);
+  });
+});
+
+describe('publishing a name that is already in use', () => {
+  const finalize = async (name: string, overrides?: { version?: string; publisher?: string }) => {
+    const { upload } = await extUploadProxy(form(`bundle ${randomUUID()}`));
+    return extFinalizeUpload({ key: upload.key, manifestJson: manifest(name, overrides), responseMode: 'result' });
+  };
+
+  it('gives two tenants their own entry for the same publisher, name and version', async () => {
+    const name = `ext-${randomUUID()}`;
+    signIn(h.publisher);
+    const mine = await finalize(name);
+    signIn(h.otherPublisher);
+    const theirs = await finalize(name);
+    if (!mine.success || !theirs.success) throw new Error(JSON.stringify({ mine, theirs }));
+
+    expect(theirs.data.extension.id).not.toBe(mine.data.extension.id);
+    expect(theirs.data.canonicalKey.startsWith(`tenants/${h.otherTenant}/extensions/${theirs.data.extension.id}/`)).toBe(true);
+    expect(await h.db('extension_version').where({ registry_id: mine.data.extension.id })).toHaveLength(1);
+  });
+
+  it('names the version when the tenant already published it', async () => {
+    signIn(h.publisher);
+    const name = `ext-${randomUUID()}`;
+    await finalize(name, { version: '1.2.3' });
+    expect(await finalize(name, { version: '1.2.3' })).toEqual({
+      success: false,
+      error: {
+        code: 'EXTENSION_VERSION_ALREADY_EXISTS',
+        message: 'Version "1.2.3" already exists for this extension. Publish a new version and try again.',
+        details: { version: '1.2.3' },
+      },
+    });
+  });
+
+  it.each([
+    ['EXTENSION_ENTRY_UNASSIGNED', 'Contact support', async (name: string) => {
+      await seedEntry(h.db, { owner: null, name, installers: [h.tenant, h.otherTenant] });
+    }],
+    ['EXTENSION_PUBLISHER_REQUIRED', 'Add a publisher', async (name: string) => {
+      for (const publisher of ['Acme', 'Globex']) await seedEntry(h.db, { owner: h.tenant, name, publisher });
+    }],
+  ])('refuses with %s and publishes nothing', async (code, advice, seed) => {
+    const name = `ext-${randomUUID()}`;
+    await seed(name);
+    signIn(h.publisher);
+    const before = await registryCounts(h.db);
+    expect(await finalize(name, { version: '2.0.0', publisher: undefined }))
+      .toEqual({ success: false, error: { code, message: expect.stringContaining(advice) } });
+    expect(await registryCounts(h.db)).toEqual(before);
+    expect([...bucket.objects.keys()].filter((key) => key.includes('/extensions/'))).toEqual([]);
   });
 });
