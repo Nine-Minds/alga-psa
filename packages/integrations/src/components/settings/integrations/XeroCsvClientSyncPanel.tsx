@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useTransition } from 'react';
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Users, Download, Upload, AlertCircle, CheckCircle2, FileUp } from 'lucide-react';
@@ -101,7 +102,7 @@ export function XeroCsvClientSyncPanel() {
     setCsvFilename(file.name);
 
     try {
-      const content = await file.text();
+      const content = decodeCsvBytes(await file.arrayBuffer()).text;
       setCsvContent(content);
 
       // Generate preview
@@ -274,7 +275,7 @@ export function XeroCsvClientSyncPanel() {
                       matchBy: e.target.value as 'name' | 'email' | 'xero_id'
                     }))
                   }
-                  className="w-full max-w-xs rounded-md border px-3 py-2 text-sm"
+                  className="w-full max-w-xs rounded-md border px-3 h-control text-sm"
                 >
                   <option value="name">{t('integrations.xero.csv.clientSync.matchBy.contactName', { defaultValue: 'Contact name' })}</option>
                   <option value="email">{t('integrations.xero.csv.clientSync.matchBy.emailAddress', { defaultValue: 'Email address' })}</option>

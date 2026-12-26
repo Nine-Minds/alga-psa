@@ -2577,6 +2577,39 @@
       "message": "Messaggio"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Codifica del testo",
+      "delimiter": "Separatore di colonna",
+      "decimalMark": "Separatore decimale",
+      "comma": "Virgola (,)",
+      "semicolon": "Punto e virgola (;)",
+      "tab": "Tabulazione",
+      "pipe": "Barra verticale (|)",
+      "decimalPoint": "Punto (12.50)",
+      "decimalComma": "Virgola (12,50)",
+      "detected": "{{name}} – rilevato",
+      "help": "Modifica queste impostazioni se le lettere appaiono sbagliate o le colonne non corrispondono.",
+      "sample": "Riga di esempio:"
+    },
+    "unevenRows": {
+      "heading": "Righe con un numero di colonne errato, che verranno escluse: {{rows}}",
+      "none": "Nessuna riga ha tante colonne quante la riga di intestazione, quindi non è possibile importare nulla. Controlla il separatore di colonna o correggi il file.",
+      "more": "…e altre {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" può indicare un numero decimale o migliaia, quindi non viene importato. Cambia il separatore decimale o correggi il file.",
+      "unusableAmount": "{{column}}: \"{{value}}\" non è un importo utilizzabile, quindi non viene importato. Controlla il separatore decimale o correggi il file.",
+      "ambiguousDate": "{{column}}: \"{{value}}\" non indica quale numero è il giorno e quale il mese, quindi non viene importato. Scrivi la data come 2026-12-24 o 24.12.2026."
+    },
+    "errors": {
+      "empty": "Questo file è vuoto o non ha righe sotto la riga di intestazione.",
+      "noHeader": "Questo file non ha una riga di intestazione. La prima riga deve contenere i nomi delle colonne.",
+      "columnCount": "La riga {{row}} ha un numero di colonne errato: {{found}} invece di {{expected}}.",
+      "unclosedQuote": "Le virgolette nella riga {{row}} non sono chiuse correttamente.",
+      "encoding": "Impossibile leggere la codifica del testo di questo file. Salvalo come \"CSV UTF-8\" e riprova."
+    }
+  },
   "backTo": {
     "previous": "Indietro",
     "tickets": "Torna ai ticket",

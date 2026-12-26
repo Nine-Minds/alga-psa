@@ -695,7 +695,6 @@ export function ActivitiesTableFilters({
               placeholder={t('filters.placeholders.allClients', { defaultValue: 'All clients' })}
               fitContent={false}
               className="min-w-0 flex-1"
-              triggerButtonClassName="h-9"
             />
             {filters.clientId && (
               <Button
