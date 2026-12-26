@@ -1609,6 +1609,8 @@
     "searchProducts": "Soek produkte...",
     "noProductsFound": "Geen produkte gevind nie",
     "loadingPrices": "Laai tans pryse...",
+    "pricesLoadError": "Kan nie kataloguspryse laai nie.",
+    "clientCurrencyLoadError": "Kan nie die kliënt se geldeenheid laai nie.",
     "noPrices": "Geen pryse is vir hierdie produk opgestel nie.",
     "selectCurrency": "Kies geldeenheid...",
     "descriptionOptional": "Beskrywing (opsioneel)",
@@ -1653,7 +1655,23 @@
     "stockInsufficient": "Net {{onHand}} voorhande, {{requested}} aangevra.",
     "reservedStockTitle": "Voorraad is vir ’n verkoopsbestelling of projek gereserveer.",
     "reservedStockMessage": "Net {{free}} van hierdie produk is vrylik beskikbaar. Van die voorraad voorhande is {{reserved}} vir verkoopsbestellings of projekte gereserveer. U het {{requested}} aangevra. As u dit tog byvoeg, kan daar te min voorraad vir ’n verkoopsbestelling of projek oorbly.",
-    "reservedStockConfirm": "Voeg tog by"
+    "reservedStockConfirm": "Voeg tog by",
+    "billingMode": "Faktureringsmetode",
+    "billingModeBillable": "Faktureerbaar",
+    "billingModeNonBillable": "Nie faktureerbaar nie",
+    "billingModeContractCovered": "Deur kontrak gedek",
+    "contract": "Kontrak",
+    "noSpecificContract": "Geen spesifieke kontrak nie",
+    "noActiveContracts": "Hierdie kliënt het geen aktiewe kontrakte nie. Die materiaal word sonder ’n kontrak aangeteken.",
+    "contractsLoadError": "Kan nie kontrakte laai nie.",
+    "selectedContractUnavailable": "{{contract}} is nie meer beskikbaar nie. Kies ’n aktiewe kontrak of gaan sonder ’n spesifieke kontrak voort.",
+    "listPrice": "Lysprys: {{price}}",
+    "zeroRateNote": "Hierdie item word nie gefaktureer nie, dus bly die prys nul.",
+    "assetOwnership": "Eienaarskap van bate",
+    "assetOwnershipClient": "Behoort aan die kliënt",
+    "assetOwnershipMsp": "Behoort aan die MSP",
+    "nonBillable": "Nie faktureerbaar nie",
+    "contractCovered": "Deur kontrak gedek"
   },
   "watchList": {
     "title": "Volgerslys",
@@ -1779,7 +1797,8 @@
       "productRequired": "Kies ’n produk.",
       "currencyRequired": "Kies ’n geldeenheid.",
       "quantityMin": "Die hoeveelheid moet minstens 1 wees.",
-      "unitRequired": "Kies die reeksnommer of eenheid vir aflewering."
+      "unitRequired": "Kies die reeksnommer of eenheid vir aflewering.",
+      "priceInvalid": "Voer ’n prys van nul of meer in."
     },
     "watchList": {
       "invalidEmail": "Voer ’n geldige e-posadres in.",
@@ -1895,6 +1914,7 @@
       "itilPriorityNameCollision": "Die ITIL-prioriteit “{{priority}}” kan nie bygevoeg word nie omdat ’n prioriteit reeds dié naam het. Hernoem die bestaande prioriteit en probeer weer."
     },
     "material": {
+      "contractUnavailable": "Kies ’n aktiewe kontrak of gaan sonder een voort.",
       "invalidValue": "Een van die gekose materiaalwaardes is ongeldig. Verfris en probeer weer.",
       "missingField": "’n Verpligte materiaalveld ontbreek.",
       "missingFieldNamed": "’n Verpligte materiaalveld ontbreek: {{field}}.",

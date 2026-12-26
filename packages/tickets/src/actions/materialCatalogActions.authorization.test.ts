@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
       this.name = 'TicketRecordAccessDeniedError';
     }
   },
+  TicketRecordNotFoundError: class extends Error {},
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -57,11 +58,13 @@ vi.mock('@alga-psa/inventory/lib/consume', () => ({
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: any[]) => h.authorizeTicket(...args),
   TicketRecordAccessDeniedError: h.TicketRecordAccessDeniedError,
+  TicketRecordNotFoundError: h.TicketRecordNotFoundError,
 }));
 
 import {
   addTicketMaterial,
   deleteTicketMaterial,
+  getClientDefaultCurrencyForMaterial,
   getTicketCatalogCategories,
   getServicePrices,
   listTicketMaterials,
@@ -70,6 +73,8 @@ import {
 } from './materialCatalogActions';
 
 const ticketMaterialId = 'material-1';
+const currencyClientId = 'a8580000-0000-4000-8000-0000000000c9';
+const currencyTicketId = 'a8580000-0000-4000-8000-0000000000a2';
 
 function user(user_type: string = 'internal') {
   return { user_id: 'user-1', user_type, tenant: h.tenant };
@@ -154,11 +159,45 @@ beforeEach(() => {
 });
 
 describe('material catalog action authorization', () => {
+  it('denies a material currency read when the ticket is inaccessible', async () => {
+    await expect(getClientDefaultCurrencyForMaterial(currencyClientId, currencyTicketId))
+      .resolves.toHaveProperty('permissionError');
+    expect(h.authorizeTicket).toHaveBeenCalledWith(expect.objectContaining({ ticketId: currencyTicketId, action: 'read' }));
+    expect(h.tenantDb).not.toHaveBeenCalled();
+  });
+
+  it('checks the requested currency belongs to the authorized ticket client', async () => {
+    h.authorizeTicket.mockResolvedValue({ ticket_id: currencyTicketId, client_id: 'another-client' });
+    await expect(getClientDefaultCurrencyForMaterial(currencyClientId, currencyTicketId))
+      .resolves.toHaveProperty('permissionError');
+    expect(h.tenantDb).not.toHaveBeenCalled();
+  });
+
+  it('conceals a missing ticket when loading its client currency', async () => {
+    h.authorizeTicket.mockRejectedValue(new h.TicketRecordNotFoundError());
+    await expect(getClientDefaultCurrencyForMaterial(currencyClientId, currencyTicketId))
+      .resolves.toHaveProperty('permissionError', 'Permission denied: Cannot access ticket');
+    expect(h.tenantDb).not.toHaveBeenCalled();
+  });
+
+  it('reads only the currency of the authorized ticket client', async () => {
+    h.authorizeTicket.mockResolvedValue({ ticket_id: currencyTicketId, client_id: currencyClientId });
+    const first = vi.fn().mockResolvedValue({ default_currency_code: ' EUR ' });
+    const where = vi.fn().mockReturnValue({ first });
+    const table = vi.fn().mockReturnValue({ where });
+    h.tenantDb.mockReturnValue({ table });
+    await expect(getClientDefaultCurrencyForMaterial(currencyClientId, currencyTicketId)).resolves.toBe('EUR');
+    expect(h.authorizeTicket.mock.invocationCallOrder[0]).toBeLessThan(table.mock.invocationCallOrder[0]);
+    expect(table).toHaveBeenCalledWith('clients');
+    expect(where).toHaveBeenCalledWith({ client_id: currencyClientId });
+    expect(first).toHaveBeenCalledWith('default_currency_code');
+  });
+
   it('denies clients catalog and price reads before reaching internal catalog queries', async () => {
     h.currentUser = user('client');
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
     expect(await getTicketCatalogCategories()).toEqual([]);
-    expect(await getServicePrices('service-1')).toEqual([]);
+    expect(await getServicePrices('service-1')).toHaveProperty('permissionError');
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     expect(h.queryCategories).not.toHaveBeenCalled();
@@ -182,14 +221,14 @@ describe('material catalog action authorization', () => {
     setPermission('inventory', 'read', false);
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
     expect(await getTicketCatalogCategories()).toEqual([]);
-    expect(await getServicePrices('service-1')).toEqual([]);
+    expect(await getServicePrices('service-1')).toHaveProperty('permissionError');
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     setPermission('inventory', 'read', true);
     setPermission('service', 'read', false);
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
     expect(await getTicketCatalogCategories()).toEqual([]);
-    expect(await getServicePrices('service-1')).toEqual([]);
+    expect(await getServicePrices('service-1')).toHaveProperty('permissionError');
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     expect(h.queryCategories).not.toHaveBeenCalled();
@@ -202,6 +241,12 @@ describe('material catalog action authorization', () => {
     expect(h.queryCatalog).toHaveBeenCalledTimes(1);
     expect(h.queryPrices).toHaveBeenCalledTimes(1);
     expect(h.queryCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns an empty price list when the authorized query finds no prices', async () => {
+    h.queryPrices.mockResolvedValue([]);
+    await expect(getServicePrices('service-1')).resolves.toEqual([]);
+    expect(h.queryPrices).toHaveBeenCalledExactlyOnceWith(expect.anything(), h.tenant, 'service-1');
   });
 
   it('denies clients protected material operations without invoking inventory mutations or reads', async () => {
