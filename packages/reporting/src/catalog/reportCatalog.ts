@@ -425,8 +425,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     // No `href`: the only other place this report exists is a client's billing view, which is a URL per
     // client rather than one screen, so the hub mounts it with a client picker of its own.
     rangeMode: 'days',
-    // Takes one client id, so narrowing is the per-client scope check rather than a scoped handle: a
-    // viewer asking about a client outside their scope is refused.
+    // Takes one client id, so a viewer asking about a client outside their scope is refused by the
+    // per-client scope check. Its queries also start from the scoped handle, as a second layer.
     clientScope: 'narrowed',
     employeeScope: 'none',
   },
