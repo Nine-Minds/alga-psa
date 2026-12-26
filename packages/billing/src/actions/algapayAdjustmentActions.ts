@@ -19,6 +19,7 @@ import {
 import {
   calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements, quoteAlgaPayAdjustment,
 } from '../services/algapay/adjustmentQuote';
+import { readAlgaPayAdjustmentQuoteMapping } from '../services/algapay/adjustmentQuoteMapping';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
 const keys = 'msp/billing:payments.adjustments';
@@ -130,7 +131,13 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
     const amounts = { currency, fractionDigits: currencyFractionDigits(currency, 'en'), gross, cash, futureCredit };
     const result = await quoteAlgaPayAdjustment(trx, tenant, input.source, input.mode === 'repayment'
       ? { ...amounts, mode: input.mode }
-      : { ...amounts, mode: input.mode, selection: input.selection });
+      : {
+        ...amounts,
+        mode: input.mode,
+        selection: input.selection.kind === 'custom'
+          ? { ...input.selection, mapping: await readAlgaPayAdjustmentQuoteMapping(trx, tenant, invoice.invoice_id) }
+          : input.selection,
+      });
     if (result.kind === 'needs_resolution') {
       const error = actionError(
         'Resolve the adjustment item, revenue and tax mappings before quoting.', `${keys}.mappingRequired`,
@@ -148,7 +155,9 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
       ...quote,
       source: publicSource(source),
       lines: lines.map(({ lineId, quantity, currency, gross, revenue, discount, taxes, cash, futureCredit }) => ({
-        lineId, quantity, currency, gross, revenue, discount, taxes, cash, futureCredit,
+        lineId, quantity, currency, gross, revenue, discount,
+        taxes: taxes.map(({ taxId, amount, cash, futureCredit }) => ({ taxId, amount, cash, futureCredit })),
+        cash, futureCredit,
       })),
     } };
   },

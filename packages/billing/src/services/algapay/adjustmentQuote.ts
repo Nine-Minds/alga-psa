@@ -1124,7 +1124,7 @@ async function loadQuoteStates(
   };
   return selectedSources.map(source => {
     const posting = matchingTxn(source.connectionId, source.transactionId);
-    requireEvidence(posting?.applied_at, 'Reconcile the original AlgaPay posting date.');
+    requireEvidence(posting?.applied_at, 'Reconcile the original AlgaPay posting.');
     const method = posting.metadata?.method;
     const state: AdjustmentQuoteState = {
       ...common, source: { ...source, clientId, billingProfileId: profileId, billingProfileActive: Boolean(profile.is_active), currency },
@@ -1132,7 +1132,7 @@ async function loadQuoteStates(
     return {
       state,
       billingProfileName: profile.name as string,
-      settledAt: posting.applied_at.toISOString(),
+      paymentDate: payments.find(payment => payment.payment_id === source.paymentId)?.payment_date as Date | null,
       method: method === 'card' || method === 'ach_debit' ? method : null,
     };
   });
@@ -1142,7 +1142,13 @@ async function loadQuoteStates(
 export async function inspectAlgaPayAdjustmentSettlements(
   trx: Knex.Transaction, tenant: string, invoiceId: string, transactionReference?: string,
 ) {
-  return loadQuoteStates(trx, tenant, invoiceId, transactionReference === undefined ? undefined : { transactionReference });
+  const settlements = await loadQuoteStates(
+    trx, tenant, invoiceId, transactionReference === undefined ? undefined : { transactionReference },
+  );
+  return settlements.map(({ paymentDate, ...settlement }) => ({
+    ...settlement,
+    settledAt: paymentDate?.toISOString() ?? null,
+  }));
 }
 
 /**

@@ -63,6 +63,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 wireLocalTestDbEnv();
 const describeDb = await describeWithDb();
 const date = new Date('2026-12-20T12:00:00Z');
+const postedAt = new Date('2026-12-21T09:00:00Z');
 const key = 'msp/billing:payments.adjustments';
 const sourceUnavailable = {
   actionError: 'This AlgaPay settlement is unavailable or needs review.',
@@ -103,7 +104,7 @@ async function settlement(trx: Knex.Transaction, tenant: string) {
     merchant_ref: mappingId, provider: 'algapay',
   });
   await db.table('invoice_payments').insert({
-    tenant, invoice_id: invoiceId, payment_id: paymentId, status: 'completed', payment_method: 'algapay', amount: 50000,
+    tenant, invoice_id: invoiceId, payment_id: paymentId, status: 'completed', payment_method: 'algapay', amount: 50000, payment_date: date,
     metadata: {
       algapay_connection_id: connectionId, algapay_delegation_id: delegationId,
       algapay_payment_id: remotePaymentId, algapay_transaction_id: transactionReference, algapay_allocation_id: allocationId,
@@ -111,12 +112,12 @@ async function settlement(trx: Knex.Transaction, tenant: string) {
   });
   await db.table('algapay_transaction_identities').insert({
     tenant, connection_id: connectionId, delegation_id: delegationId, transaction_id: transactionReference,
-    transaction_kind: 'payment', amount_minor: 50000, currency_code: 'USD', applied_at: date,
+    transaction_kind: 'payment', amount_minor: 50000, currency_code: 'USD', applied_at: postedAt,
     metadata: { status: 'succeeded', method: 'card', payment_id: remotePaymentId, alga_payment_id: paymentId },
   });
   await db.table('algapay_allocation_identities').insert({
     tenant, connection_id: connectionId, invoice_id: invoiceId, allocation_id: allocationId, transaction_id: transactionReference,
-    alga_payment_id: paymentId, amount_minor: 50000, currency_code: 'USD', applied_at: date,
+    alga_payment_id: paymentId, amount_minor: 50000, currency_code: 'USD', applied_at: postedAt,
   });
   return { source: { invoiceId, paymentId, allocationId, connectionId }, clientId, profileId, transactionReference, lineId, remotePaymentId, tenant, delegationId };
 }
@@ -324,6 +325,35 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     expect(context.connect).not.toHaveBeenCalled();
   });
 
+  it('rejects payment details in every text field with the same safe error', async () => {
+    await grant(true, true);
+    const input = quoteInput(fixture);
+    for (const field of ['reason', 'staffNotes', 'clientSafeText'] as const) {
+      for (const details of [
+        '4111  1111  1111  1111',
+        '4111\u00a01111\u20131111\t1111',
+        'GB82WEST12345698765432',
+        'GB82 WEST 1234 5698 7654 32',
+        '{"routing_number": "021000021"}',
+      ]) {
+        const result = await quoteAlgaPayAdjustmentAction({ ...input, [field]: `Payment details: ${details}` });
+        expect(result).toEqual({
+          actionError: 'Check the adjustment details and provide a valid reason when requesting a quote.',
+          messageKey: `${key}.invalidInput`,
+        });
+      }
+    }
+    expect(context.connect).not.toHaveBeenCalled();
+  });
+
+  it('discloses the verified payment occurrence even when posting was delayed', async () => {
+    await grant(true, false);
+    for (const result of await Promise.all(discover(fixture))) {
+      expect(result).toMatchObject({ settlements: [{ settledAt: date.toISOString() }] });
+      expect(JSON.stringify(result)).not.toContain(postedAt.toISOString());
+    }
+  });
+
   it('preserves the S3 quote and keeps the three text fields separate and out of the response', async () => {
     await grant(true, true);
     const input = quoteInput(fixture, 'split');
@@ -380,6 +410,59 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
       }) }] });
     }
     expect(await quoteAlgaPayAdjustmentAction(input)).toHaveProperty('messageKey', `${key}.capacityExceeded`);
+  });
+
+  it('quotes a custom amount using only the approved invoice mapping and original tax', async () => {
+    await grant(true, false);
+    const scoped = tenantDb(trx, tenant);
+    const invoice = { invoice_id: fixture.source.invoiceId };
+    const adjustmentItemId = randomUUID();
+    const serviceTypeId = randomUUID();
+    await scoped.table('service_types').insert({ tenant, id: serviceTypeId, name: 'Adjustments', is_active: true, order_number: 1 });
+    await scoped.table('service_catalog').insert({
+      tenant, service_id: adjustmentItemId, service_name: 'Approved adjustment', billing_method: 'fixed',
+      custom_service_type_id: serviceTypeId,
+      default_rate: 0, unit_of_measure: 'Each', item_kind: 'product', is_active: true,
+    });
+    await scoped.table('invoices').where(invoice).update({ subtotal: 40000, tax: 10000 });
+    const [{ tax_rate: rate }] = await scoped.table('invoice_charges').where({ item_id: fixture.lineId }).update({
+      net_amount: 40000, tax_amount: 10000, is_taxable: true, tax_treatment: 'taxable', tax_rate: 25,
+      tax_region: 'TEST',
+    }).returning('tax_rate');
+
+    const input = { ...quoteInput(fixture), mode: 'refund' as const, selection: { kind: 'custom' as const } };
+    const mapping = {
+      adjustmentItemId,
+      lines: [{ lineId: fixture.lineId, revenueAccountId: 'approved-revenue', taxTreatment: 'original',
+        taxes: [{ taxId: `internal:TEST:${rate}`, taxCode: 'approved-tax' }] }],
+    };
+    await scoped.table('invoices').where(invoice).update({
+      algapay_preferences: { adjustment_quote_mapping: mapping },
+    });
+    const result = await quoteAlgaPayAdjustmentAction(input);
+    expect(result).toMatchObject({ kind: 'quoted', quote: {
+      version: expect.stringMatching(/^v1:/),
+      amounts: { gross: 15000 },
+      lines: [{ lineId: fixture.lineId, gross: 15000, revenue: 12000, taxes: [{ amount: 3000 }] }],
+    } });
+    expect(JSON.stringify(result)).not.toMatch(/approved-revenue|approved-tax/);
+
+    const forged = { ...input, selection: { kind: 'custom' as const, mapping } };
+    expect(await quoteAlgaPayAdjustmentAction(forged)).toHaveProperty('messageKey', `${key}.invalidInput`);
+
+    await scoped.table('invoices').where(invoice).update({
+      algapay_preferences: { adjustment_quote_mapping: { ...mapping, lines: [{ ...mapping.lines[0], taxes: [] }] } },
+    });
+    expect(await quoteAlgaPayAdjustmentAction(input)).toMatchObject({
+      messageKey: `${key}.mappingRequired`,
+      resolutionIssues: [expect.objectContaining({ code: 'unresolved_tax_treatment' })],
+    });
+    await scoped.table('invoices').where(invoice).update({ algapay_preferences: { adjustment_quote_mapping: mapping } });
+    await scoped.table('service_catalog').where({ service_id: adjustmentItemId }).update({ is_active: false });
+    expect(await quoteAlgaPayAdjustmentAction(input)).toMatchObject({
+      messageKey: `${key}.mappingRequired`,
+      resolutionIssues: expect.arrayContaining([{ code: 'missing_adjustment_item' }]),
+    });
   });
 
   it('keeps accepted recovery scoped to its persisted leg and original client without opening admission', async () => {

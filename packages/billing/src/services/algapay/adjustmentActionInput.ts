@@ -4,16 +4,41 @@ import { z } from 'zod';
 const uuid = z.string().uuid().transform(id => id.toLowerCase());
 const minorUnits = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const positiveMinorUnits = minorUnits.min(1);
+const maxTextLength = 500;
+
+/** Detect compact or grouped IBANs in prose using the IBAN check digits. */
+function containsIban(value: string): boolean {
+  const candidates = value.toUpperCase().matchAll(/\b(?=([A-Z]{2}\d{2}[A-Z0-9]*(?:[\s.-]+[A-Z0-9]+)*))/g);
+  for (const [, candidate] of candidates) {
+    let iban = '';
+    for (const group of candidate.split(/[\s.-]+/)) {
+      iban += group;
+      if (iban.length > 34) break;
+      if (iban.length < 15) continue;
+      const rearranged = iban.slice(4) + iban.slice(0, 4);
+      let remainder = 0;
+      for (const character of rearranged) {
+        const digit = Number.parseInt(character, 36);
+        remainder = (remainder * (digit < 10 ? 10 : 100) + digit) % 97;
+      }
+      if (remainder === 1) return true;
+    }
+  }
+  return false;
+}
 
 function excludesPaymentDetails(value: string): boolean {
-  return sanitizeAlgaPayErrorMessage(value) === value
-    && !/\b(?:\d[\p{Zs}\t.-]?){12,}\d\b/u.test(value)
-    && !/\b(?:iban|routing(?:\s+number)?|account(?:\s+number)?|card(?:\s+number)?|cvv|cvc|security\s+code)\s*[:=#-]?\s*[a-z]*\d[\da-z -]*/iu.test(value);
+  if (value.length > maxTextLength) return false;
+  const normalized = value.normalize('NFKC').replace(/\p{Pd}/gu, '-').replace(/\p{Cf}/gu, '');
+  return sanitizeAlgaPayErrorMessage(normalized) === normalized
+    && !/\b\d(?:[\s.-]*\d){12,}\b/u.test(normalized)
+    && !containsIban(normalized)
+    && !/\b(?:iban|routing(?:[\s_-]+number)?|account(?:[\s_-]+number)?|card(?:[\s_-]+number)?|cvv|cvc|security[\s_-]+code)["']?\s*[:=#-]?\s*["']?[a-z]*\d/iu.test(normalized);
 }
 
 const reference = OpaqueReferenceSchema
   .refine(value => !/[\p{Cc}\p{Cf}\s]/u.test(value) && excludesPaymentDetails(value));
-const privateOrClientText = z.string().trim().min(1).max(500).refine(excludesPaymentDetails);
+const privateOrClientText = z.string().trim().min(1).max(maxTextLength).refine(excludesPaymentDetails);
 
 export const adjustmentInvoiceInput = z.object({ invoiceId: uuid }).strict();
 export const adjustmentCollectionsInput = adjustmentInvoiceInput.extend({ transactionReference: reference }).strict();
@@ -34,7 +59,7 @@ const lineSelection = z.discriminatedUnion('kind', [
 const selection = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('lines'), lines: z.array(lineSelection).min(1).refine(lines =>
     new Set(lines.map(line => line.lineId)).size === lines.length) }).strict(),
-  // S3 reports which original tax and revenue mappings need resolution.
+  // The server loads any approved mapping for the selected invoice.
   z.object({ kind: z.literal('custom') }).strict(),
 ]);
 
