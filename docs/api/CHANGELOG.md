@@ -11,6 +11,7 @@ Notable, externally visible changes to the Alga PSA REST API, newest first.
 - **New optional field.** Ticket create and update accept `contact_group_id`, one of the contact groups of the ticket's client; `null` removes it. It sits next to `contact_name_id`, which stays the requester. A group of another client is refused with `400` against `contact_group_id`.
 - **Client change.** Moving a ticket to another client removes its contact group unless the same request sets one of the new client.
 - **Reading.** Ticket responses carry `contact_group_id` and `contact_group_name`, and the list accepts a `contact_group_id` filter. Callers signed in as client portal users never receive either field.
+- **Client portal callers.** A portal user who is in a ticket's contact group now also receives that ticket from the list and by id, on the boards that user may see, even when their group limits them to their own tickets. The group fields stay hidden from them.
 - **Deleting a group.** A group that is on tickets now needs `force=true`: without it the delete answers `409`, and the details include `ticket_count`. With it, the group is removed from those tickets.
 
 ## 2026-12-24 — Time sheets: submit uses `time_sheet:submit`, UTC offsets are accepted, comments have their own endpoints

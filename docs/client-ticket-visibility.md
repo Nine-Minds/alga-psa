@@ -52,11 +52,20 @@ With **Only their own tickets**, a member sees a ticket on that group's boards w
 
 - they are the ticket's contact, or the contact is one of their reports;
 - the ticket belongs to a billing profile they have been granted ticket access to, or to the client's default profile when that profile is granted;
-- they are an active contact watcher (CC) on the ticket.
+- they are an active contact watcher (CC) on the ticket;
+- they are in the contact group the ticket is shared with, whether or not that group limits the portal.
 
 Ordinary members cannot see tickets with no contact unless one of the other rules applies. To make one visible, assign a contact to the ticket, add the person as a watcher, or grant the billing profile. Tickets created in the client portal are assigned to the submitting contact. Tickets created by staff, email or integrations may have no contact, so review them before switching a group to **Only their own tickets**.
 
-A manager does not inherit the tickets their reports watch; watching only counts for the person who is the watcher.
+A manager does not inherit the tickets their reports watch, nor the ones shared with a group that only a report is in; watching and group membership only count for the person themselves.
+
+### Tickets shared with a contact group
+
+A ticket's **Contact group** opens it to every member of that group as if they were its requester: they find it in their list, reply, attach files, and close or reopen it. The requester stays the same.
+
+Sharing never overrides boards. A member who is limited to other boards, or a ticket on a board hidden from the portal, stays without access. Access ends with the next request after the contact leaves the group or the group is removed from the ticket.
+
+Everyone who can open the ticket sees the group's name on it. Contacts who are in a group can filter their ticket list by **Shared with my groups**. Members who already see all of the client's tickets see the same tickets as before.
 
 The restriction applies to ticket lists, details, documents, dashboard totals and activity, and API access. A direct ticket link does not grant access. Comments and status changes require access to the ticket.
 
