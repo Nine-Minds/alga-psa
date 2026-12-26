@@ -3,6 +3,7 @@ import { createLogger, format, transports } from "winston";
 import * as activities from "./activities/non-authored-index.js";
 import { initializeJobHandlersForWorker } from "./activities/job-activities.js";
 import * as dotenv from "dotenv";
+import { closeAllRedisClients } from "@alga-psa/core/redis";
 import express from "express";
 import {
   validateStartup,
@@ -125,6 +126,7 @@ function setupGracefulShutdown(queues: RunningQueue[]): void {
           .filter(({ worker }) => worker.getState() === "RUNNING")
           .map(({ worker }) => worker.shutdown()),
       );
+      await closeAllRedisClients();
       logger.info("Worker shutdown completed");
       process.exit(0);
     } catch (error) {

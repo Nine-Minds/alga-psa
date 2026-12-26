@@ -20,6 +20,7 @@ import { WorkflowDataStoreSweepWorker } from '@alga-psa/workflows/workers';
 import { WorkflowRuntimeV2EventStreamWorker } from './v2/WorkflowRuntimeV2EventStreamWorker.js';
 import { WorkflowRuntimeV2TemporalWorker } from './v2/WorkflowRuntimeV2TemporalWorker.js';
 import logger from '@alga-psa/core/logger';
+import { closeAllRedisClients } from '@alga-psa/core/redis';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { featureFlags } from '@alga-psa/core/server';
 import { TenantEmailService, StaticTemplateProcessor, EmailProviderManager } from '@alga-psa/email';
@@ -140,6 +141,7 @@ async function startServices() {
         dataStoreSweepWorker.stop(),
         healthServer.stop(),
       ]);
+      await closeAllRedisClients();
       process.exit(0);
     }
   } catch (error) {

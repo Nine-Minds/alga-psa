@@ -24,9 +24,6 @@ export async function initializeEventBus(): Promise<void> {
     await getEventBus().initialize();
     if (isEnterpriseEdition()) startOutlookWeekStartRecovery();
 
-    // Register SIGTERM handler for graceful shutdown
-    process.on('SIGTERM', () => cleanupEventBus());
-
     logger.info('Event bus initialized successfully');
   } catch (error) {
     logger.error('Failed to initialize event bus:', error);
@@ -38,6 +35,8 @@ export async function cleanupEventBus(): Promise<void> {
   try {
     logger.info('Shutting down event bus subscribers');
     stopOutlookWeekStartRecovery();
+    // Stops the consumer loop and closes its reader; initializeApp owns the signals.
+    await getEventBus().close();
     logger.info('Event bus cleanup completed successfully');
   } catch (error) {
     logger.error('Failed to cleanup event bus:', error);
