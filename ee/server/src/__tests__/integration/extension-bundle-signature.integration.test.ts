@@ -34,6 +34,7 @@ vi.mock('../../lib/storage/s3-client', async () => {
   return state.s3.module;
 });
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn(async () => state.db) }));
+vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => state.db) }));
 vi.mock('@/lib/db', () => ({ createTenantKnex: vi.fn(async () => ({ knex: state.db, tenant: state.tenant })) }));
 vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ knex: state.db, tenant: state.tenant })) }));
 vi.mock('@alga-psa/auth', () => {
@@ -84,6 +85,7 @@ import { handleInternalInvoicingInstallRequest } from '../../lib/extensions/invo
 import { handleInternalServicesInstallRequest } from '../../lib/extensions/servicesInternalApi';
 import { getInstallConfig, getInstallConfigByInstallId } from '../../lib/extensions/installConfig';
 import { POST as runnerInstallConfig } from '../../app/api/internal/ext-runner/install-config/route';
+import { POST as storageRoute } from '../../app/api/internal/ext-storage/install/[installId]/route';
 import { POST as schedulerRoute } from '../../app/api/internal/ext-scheduler/install/[installId]/route';
 
 const s3 = () => state.s3 as ReturnType<typeof createMemoryS3>;
@@ -119,6 +121,30 @@ async function install(published: Published, version = '1.0.0'): Promise<string>
   const out = await installExtensionForCurrentTenantV2({ registryId: published.registryId, version });
   await db('tenant_extension_install').where({ tenant_id: state.tenant, id: out.installId }).update({ runner_domain: HOST });
   return out.installId as string;
+}
+
+const storage = (installId: string, body: Record<string, unknown>) =>
+  storageRoute(
+    new Request(`http://x/api/internal/ext-storage/install/${installId}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-runner-auth': 'runner-token' },
+      body: JSON.stringify({ namespace: 'settings', key: 'greeting', ...body }),
+    }) as any,
+    { params: Promise.resolve({ installId }) },
+  );
+const storedRecords = () => db('ext_storage_records').select('value', 'revision');
+
+async function publishUnsigned(): Promise<Published> {
+  const bytes = await makeBundle(manifestText());
+  const staging = `tenants/${state.tenant}/_staging/${uuidv4()}/bundle.tar.zst`;
+  s3().set(staging, bytes);
+  const result = await extFinalizeUpload({ key: staging });
+  return {
+    registryId: result.extension.id,
+    versionId: result.version.id,
+    hash: `sha256:${result.contentHash}`,
+    canonicalKey: result.canonicalKey,
+  };
 }
 
 const bundleRows = (published: Published) => db('extension_bundle').where({ version_id: published.versionId });
@@ -166,6 +192,7 @@ beforeAll(async () => {
     '20250820120000_add_runner_domain_and_status_to_install.cjs',
     '20251031130000_create_install_config_tables.cjs',
     '20260101120000_create_extension_schedule_tables.cjs',
+    '202510081215_create_ext_storage_tables.cjs',
   ]) {
     await require(path.join(migrations, name)).up(db);
   }
@@ -179,6 +206,8 @@ afterAll(async () => {
 beforeEach(async () => {
   s3().reset();
   for (const table of [
+    'ext_storage_records',
+    'ext_storage_usage',
     'tenant_extension_install_config',
     'tenant_extension_install',
     'extension_api_endpoint',
@@ -320,6 +349,21 @@ describe('a refused extension cannot act', () => {
     );
     expect(scheduler.status).toBe(404);
   });
+
+  it('can neither read nor write its stored data', async () => {
+    const installId = await install(await publish('1.0.0'));
+    expect((await storage(installId, { operation: 'put', value: 'hello' })).status).toBe(200);
+    const read = await storage(installId, { operation: 'get' });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ value: 'hello' });
+    const before = await storedRecords();
+
+    vi.stubEnv('SIGNING_TRUST_BUNDLE', removeKey());
+
+    expect((await storage(installId, { operation: 'get' })).status).toBe(404);
+    expect((await storage(installId, { operation: 'put', value: 'changed' })).status).toBe(404);
+    expect(await storedRecords()).toEqual(before);
+  });
 });
 
 describe('/api/ext install context', () => {
@@ -366,16 +410,7 @@ describe('/api/ext install context', () => {
 describe('with no policy configured', () => {
   it('installs and loads an unsigned bundle, without reading it at install', async () => {
     vi.stubEnv('SIGNING_TRUST_BUNDLE', '');
-    const bytes = await makeBundle(manifestText());
-    const staging = `tenants/${state.tenant}/_staging/${uuidv4()}/bundle.tar.zst`;
-    s3().set(staging, bytes);
-    const result = await extFinalizeUpload({ key: staging });
-    const published: Published = {
-      registryId: result.extension.id,
-      versionId: result.version.id,
-      hash: `sha256:${result.contentHash}`,
-      canonicalKey: result.canonicalKey,
-    };
+    const published = await publishUnsigned();
     s3().objects.clear();
 
     const installId = await install(published);
@@ -383,5 +418,15 @@ describe('with no policy configured', () => {
       expect(await load(published, installId), name).toBe(published.hash);
     }
     expect((await getInstallConfigByInstallId(installId))).not.toHaveProperty('bundleRefused');
+  });
+
+  it('keeps storage working for an unsigned install, with or without a bundle row', async () => {
+    vi.stubEnv('SIGNING_TRUST_BUNDLE', '');
+    const published = await publishUnsigned();
+    const installId = await install(published);
+
+    expect((await storage(installId, { operation: 'put', value: 'hello' })).status).toBe(200);
+    await bundleRows(published).delete();
+    expect((await storage(installId, { operation: 'get' })).status).toBe(200);
   });
 });

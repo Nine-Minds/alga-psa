@@ -71,7 +71,7 @@ With a policy:
 | --- | --- |
 | Publish (finalize) | Signature over the computed hash, before decompression; key authorized for the manifest's publisher; exact (non-wildcard) version |
 | Install and update | Signature and publisher; the tenant's stored bundle hashes to the signed value; its manifest matches the version row |
-| Load (proxy, `/api/ext`, scheduler, runner install-config, host lookup and validation, UI iframe) | Signature and publisher. A refused bundle yields no content hash, no runner secrets or capabilities, and no host API access |
+| Load (proxy, `/api/ext`, scheduler, runner install-config, internal APIs including extension storage, host lookup and validation, UI iframe) | Signature and publisher. A refused bundle yields no content hash, no runner secrets or capabilities, and no host API access |
 
 ### Turning a policy on
 
