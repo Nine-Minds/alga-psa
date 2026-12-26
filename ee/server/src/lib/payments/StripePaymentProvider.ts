@@ -133,6 +133,8 @@ export type AutopaySubmissionReservation = {
   existingPaymentIds?: string[];
 };
 
+export type AutopayCheckoutEvidence = Pick<Stripe.PaymentIntent, 'id' | 'status' | 'currency' | 'amount_received'>;
+
 // Leave an hour of margin before Stripe can prune a v1 idempotency key.
 export const AUTOPAY_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
 
@@ -300,7 +302,7 @@ export class StripePaymentProvider implements PaymentProvider {
     reservation: AutopaySubmissionReservation,
     intentId: string | null,
     isResolvedCheckout?: (intent: Stripe.PaymentIntent) => Promise<boolean>,
-    capturePage?: (intents: Stripe.PaymentIntent[], unidentifiedEvidence?: boolean) => Promise<boolean>,
+    capturePage?: (intents: Stripe.PaymentIntent[], unidentifiedEvidence?: boolean, checkout?: AutopayCheckoutEvidence[]) => Promise<boolean>,
   ): Promise<Stripe.PaymentIntent | null | undefined> {
     if (await this.getAutopayProviderScope() !== reservation.providerScope) return undefined;
     const stripe = await this.getStripe();
@@ -324,6 +326,13 @@ export class StripePaymentProvider implements PaymentProvider {
         /^[a-z]{3}$/i.test(intent.currency) && (intent.created === undefined ||
           (Number.isSafeInteger(intent.created) && intent.created >= created.gte && intent.created <= created.lte));
     };
+    const attributableCheckout = (intent: Stripe.PaymentIntent) => validEntry(intent) &&
+      intent.metadata.invoice_id === invoiceId && !intent.metadata.autopay_attempt_id &&
+      (intent.metadata.tenant_id === undefined || intent.metadata.tenant_id === this.tenantId) &&
+      intent.currency.toUpperCase() === currency.toUpperCase() &&
+      (intent.status === 'canceled' ? intent.amount_received === 0 :
+        intent.status === 'succeeded' && Number.isSafeInteger(intent.amount_received) &&
+        intent.amount_received > 0 && intent.amount_received <= intent.amount);
     if (intentId) {
       const intent = await stripe.paymentIntents.retrieve(intentId);
       return validEntry(intent) ? intent : undefined;
@@ -341,15 +350,17 @@ export class StripePaymentProvider implements PaymentProvider {
       const invalidPage = !Array.isArray(page?.data) || typeof page.has_more !== 'boolean' ||
         (page.has_more && (!last || !usableId(last) || seen.has(last.id)));
       const candidates = entries.filter(identifiesAttempt);
+      const checkout = entries.filter(attributableCheckout).map(({ id, status, currency, amount_received }) =>
+        ({ id, status, currency, amount_received }));
       const unidentifiedEvidence = invalidPage || candidates.some((intent) => !usableId(intent)) ||
         entries.some((intent) => !identifiesAttempt(intent) && !validEntry(intent));
       // Journal the entire page's attributable identities, including conflicting
       // entries, before making any decision about which payment can be used.
-      if (unidentifiedEvidence) {
-        await capturePage?.(candidates, true);
-        inconclusive = true;
-      } else if (candidates.length && capturePage && !await capturePage(candidates)) {
-        inconclusive = true;
+      if (unidentifiedEvidence || candidates.length || checkout.length) {
+        const captured = checkout.length
+          ? await capturePage?.(candidates, unidentifiedEvidence, checkout)
+          : unidentifiedEvidence ? await capturePage?.(candidates, true) : await capturePage?.(candidates);
+        if (unidentifiedEvidence || captured === false) inconclusive = true;
       }
       if (invalidPage) return undefined;
       for (const intent of entries) {
@@ -375,7 +386,9 @@ export class StripePaymentProvider implements PaymentProvider {
         const ambiguous = (attributedInvoice === invoiceId && (!metadata.autopay_attempt_id || !terminalFailure))
           || (!attributedInvoice && !terminalFailure &&
             intent.amount === amount && intent.currency.toUpperCase() === currency.toUpperCase());
-        if (ambiguous && (metadata.autopay_attempt_id || (intent.status !== 'succeeded' && intent.status !== 'canceled') ||
+        if (ambiguous && attributableCheckout(intent)) {
+          if (!await isResolvedCheckout?.(intent)) inconclusive = true;
+        } else if (ambiguous && (metadata.autopay_attempt_id || (intent.status !== 'succeeded' && intent.status !== 'canceled') ||
             intent.currency.toUpperCase() !== currency.toUpperCase() ||
             (metadata.tenant_id !== undefined && metadata.tenant_id !== this.tenantId) ||
             !await isResolvedCheckout?.(intent).catch(async (error) => {
