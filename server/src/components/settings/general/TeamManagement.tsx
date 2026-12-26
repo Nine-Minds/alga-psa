@@ -89,15 +89,16 @@ const TeamManagement: React.FC = () => {
   }
 
   return (
-    <div className="flex gap-4 min-h-0">
-      <div className="flex-shrink-0 w-1/3 min-w-0">
+    // Two panes: the list of teams stands beside the chosen team.
+    <div className="flex min-h-0 flex-col gap-block lg:flex-row">
+      <div className="min-w-0 lg:w-1/3 lg:shrink-0">
         <TeamList teams={teams} onSelectTeam={handleTeamUpdate} />
       </div>
       <div className="flex-1 min-w-0">
         {selectedTeam ? (
           <TeamDetails teamId={selectedTeam.team_id} onUpdate={handleTeamUpdate} />
         ) : (
-          <Card className="flex items-center justify-center h-full min-h-[400px] p-8">
+          <Card className="flex items-center justify-center h-full min-h-[400px] p-card">
             <p className="text-lg text-text-500 text-center">{t('teams.emptyState')}</p>
           </Card>
         )}

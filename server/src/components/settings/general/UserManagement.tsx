@@ -2,7 +2,8 @@
 
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import UserList from './UserList';
 import SeatTechnicianUsers from './SeatTechnicianUsers';
 import { useCapability } from '@alga-psa/ui/hooks';
@@ -845,12 +846,9 @@ const UserManagement = (): React.JSX.Element => {
   };
 
   const renderNewUserForm = () => (
-    <div className="mb-4 p-4 border rounded-md">
-      <h3 className="text-lg font-semibold mb-2">
-        {portalType === 'msp' ? t('users.form.title.msp') : t('users.form.title.client')}
-      </h3>
+    <SettingsSection title={portalType === 'msp' ? t('users.form.title.msp') : t('users.form.title.client')}>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive">
           <AlertDescription>
             {errorIsSeatLimit ? (
               <LicenseLimitMessage
@@ -864,7 +862,7 @@ const UserManagement = (): React.JSX.Element => {
         </Alert>
       )}
       {formSeatLimitReached && seatAvailability?.purchaseInApp && !errorIsSeatLimit && (
-        <Alert id="new-user-license-limit-notice" variant="warning" className="mb-4">
+        <Alert id="new-user-license-limit-notice" variant="warning">
           <AlertDescription>
             <LicenseLimitMessage
               message={seatLimitMessage}
@@ -875,291 +873,289 @@ const UserManagement = (): React.JSX.Element => {
           </AlertDescription>
         </Alert>
       )}
-      <div className="space-y-2">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Left column: manual details */}
-          <div className="space-y-2">
-            <div>
-              <Label htmlFor="first-name">{t('users.form.fields.firstName')} <span className="text-destructive">*</span></Label>
-              <Input
-                id="first-name"
-                value={newUser.firstName}
-                onChange={(e) => {
-                  handleFieldChange('first_name', e.target.value);
-                }}
-                onBlur={() => {
-                  validateField('first_name', newUser.firstName);
-                }}
-                className={fieldErrors.first_name.length > 0 ? 'border-destructive' : ''}
-              />
-              {fieldErrors.first_name.length > 0 && (
-                <div className="text-sm text-destructive mt-1">
-                  {fieldErrors.first_name.map((error, idx) => (
-                    <p key={idx}>{error}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="last-name">{t('users.form.fields.lastName')} <span className="text-destructive">*</span></Label>
-              <Input
-                id="last-name"
-                value={newUser.lastName}
-                onChange={(e) => {
-                  handleFieldChange('last_name', e.target.value);
-                }}
-                onBlur={() => {
-                  validateField('last_name', newUser.lastName);
-                }}
-                className={fieldErrors.last_name.length > 0 ? 'border-destructive' : ''}
-              />
-              {fieldErrors.last_name.length > 0 && (
-                <div className="text-sm text-destructive mt-1">
-                  {fieldErrors.last_name.map((error, idx) => (
-                    <p key={idx}>{error}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="email">{t('users.form.fields.email')} <span className="text-destructive">*</span></Label>
-              <Input
-                id="email"
-                type="email"
-                value={newUser.email}
-                onChange={(e) => {
-                  handleFieldChange('email', e.target.value);
-                }}
-                onBlur={() => {
-                  validateField('email', newUser.email);
-                }}
-                className={fieldErrors.email.length > 0 ? 'border-destructive' : ''}
-              />
-              <FieldWarnings warnings={fieldWarnings.email ?? []} />
-              {fieldErrors.email.length > 0 && (
-                <div className="text-sm text-destructive mt-1">
-                  {fieldErrors.email.map((error, idx) => (
-                    <p key={idx}>{error}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-            {portalType === 'client' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('users.form.fields.client')}
-                  <span className="text-sm text-gray-500"> {t('users.form.fields.clientOptional')}</span>
-                </label>
-                <ClientPicker
-                  id="new-user-client-picker"
-                  searchClients={searchClientsForPicker}
-                  selectedClientId={newUser.clientId || null}
-                  onSelect={(clientId) => setNewUser({ ...newUser, clientId: clientId || '' })}
-                  filterState={clientFilterState}
-                  onFilterStateChange={(state) => setClientFilterState(state)}
-                  clientTypeFilter={clientClientTypeFilter}
-                  onClientTypeFilterChange={(filter) => setClientClientTypeFilter(filter)}
-                  placeholder={t('users.form.fields.selectClient')}
-                  fitContent={false}
-                />
-              </div>
-            )}
-            <div>
-              <CustomSelect
-                label={t('users.form.fields.primaryRole')}
-                value={newUser.role}
-                onValueChange={(value) => setNewUser({ ...newUser, role: value })}
-                options={roles.map((role): SelectOption => ({
-                  value: role.role_id,
-                  label: role.role_name
-                }))}
-                placeholder={t('users.form.fields.selectRole')}
-              />
-            </div>
-            {portalType === 'msp' && (
-              <div>
-                <Label>{t('users.form.fields.reportsTo')} <span className="text-sm text-muted-foreground font-normal">{t('users.form.fields.reportsToOptional')}</span></Label>
-                <UserPicker
-                  value={newUser.reportsTo}
-                  onValueChange={(value) => setNewUser({ ...newUser, reportsTo: value || '' })}
-                  users={users.filter(u => !u.is_inactive)}
-                  getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                  labelStyle="none"
-                  buttonWidth="full"
-                  size="sm"
-                  placeholder={t('users.form.fields.selectManager')}
-                />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+        {/* Left column: manual details */}
+        <div className="space-y-field">
+          <div>
+            <Label htmlFor="first-name">{t('users.form.fields.firstName')} <span className="text-destructive">*</span></Label>
+            <Input
+              id="first-name"
+              value={newUser.firstName}
+              onChange={(e) => {
+                handleFieldChange('first_name', e.target.value);
+              }}
+              onBlur={() => {
+                validateField('first_name', newUser.firstName);
+              }}
+              className={fieldErrors.first_name.length > 0 ? 'border-destructive' : ''}
+            />
+            {fieldErrors.first_name.length > 0 && (
+              <div className="text-sm text-destructive mt-1">
+                {fieldErrors.first_name.map((error, idx) => (
+                  <p key={idx}>{error}</p>
+                ))}
               </div>
             )}
           </div>
+          <div>
+            <Label htmlFor="last-name">{t('users.form.fields.lastName')} <span className="text-destructive">*</span></Label>
+            <Input
+              id="last-name"
+              value={newUser.lastName}
+              onChange={(e) => {
+                handleFieldChange('last_name', e.target.value);
+              }}
+              onBlur={() => {
+                validateField('last_name', newUser.lastName);
+              }}
+              className={fieldErrors.last_name.length > 0 ? 'border-destructive' : ''}
+            />
+            {fieldErrors.last_name.length > 0 && (
+              <div className="text-sm text-destructive mt-1">
+                {fieldErrors.last_name.map((error, idx) => (
+                  <p key={idx}>{error}</p>
+                ))}
+              </div>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="email">{t('users.form.fields.email')} <span className="text-destructive">*</span></Label>
+            <Input
+              id="email"
+              type="email"
+              value={newUser.email}
+              onChange={(e) => {
+                handleFieldChange('email', e.target.value);
+              }}
+              onBlur={() => {
+                validateField('email', newUser.email);
+              }}
+              className={fieldErrors.email.length > 0 ? 'border-destructive' : ''}
+            />
+            <FieldWarnings warnings={fieldWarnings.email ?? []} />
+            {fieldErrors.email.length > 0 && (
+              <div className="text-sm text-destructive mt-1">
+                {fieldErrors.email.map((error, idx) => (
+                  <p key={idx}>{error}</p>
+                ))}
+              </div>
+            )}
+          </div>
+          {portalType === 'client' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('users.form.fields.client')}
+                <span className="text-sm text-gray-500"> {t('users.form.fields.clientOptional')}</span>
+              </label>
+              <ClientPicker
+                id="new-user-client-picker"
+                searchClients={searchClientsForPicker}
+                selectedClientId={newUser.clientId || null}
+                onSelect={(clientId) => setNewUser({ ...newUser, clientId: clientId || '' })}
+                filterState={clientFilterState}
+                onFilterStateChange={(state) => setClientFilterState(state)}
+                clientTypeFilter={clientClientTypeFilter}
+                onClientTypeFilterChange={(filter) => setClientClientTypeFilter(filter)}
+                placeholder={t('users.form.fields.selectClient')}
+                fitContent={false}
+              />
+            </div>
+          )}
+          <div>
+            <CustomSelect
+              label={t('users.form.fields.primaryRole')}
+              value={newUser.role}
+              onValueChange={(value) => setNewUser({ ...newUser, role: value })}
+              options={roles.map((role): SelectOption => ({
+                value: role.role_id,
+                label: role.role_name
+              }))}
+              placeholder={t('users.form.fields.selectRole')}
+            />
+          </div>
+          {portalType === 'msp' && (
+            <div>
+              <Label>{t('users.form.fields.reportsTo')} <span className="text-sm text-muted-foreground font-normal">{t('users.form.fields.reportsToOptional')}</span></Label>
+              <UserPicker
+                value={newUser.reportsTo}
+                onValueChange={(value) => setNewUser({ ...newUser, reportsTo: value || '' })}
+                users={users.filter(u => !u.is_inactive)}
+                getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                labelStyle="none"
+                buttonWidth="full"
+                size="sm"
+                placeholder={t('users.form.fields.selectManager')}
+              />
+            </div>
+          )}
+        </div>
 
-          {/* Right column: existing contact OR set password */}
-          <div className="space-y-4">
-            {portalType === 'client' && (
-              <div>
-                <Label className="block text-sm font-medium text-gray-700 mb-1">{t('users.form.fields.existingContact')}
-                  <span className="text-sm text-gray-500"> {t('users.form.fields.existingContactOptional')}</span> </Label>
-                <ContactPicker
-                  id="new-user-contact-picker"
-                  contacts={contacts}
-                  value={selectedContactId || ''}
-                  onValueChange={(cid) => {
-                    setSelectedContactId(cid || null);
-                    setContactValidationError(null);
-                    if (cid) {
-                      const c = contacts.find((x) => x.contact_name_id === cid);
-                      if (c) {
-                        const parts = (c.full_name || '').trim().split(' ');
-                        setNewUser({
-                          ...newUser,
-                          firstName: parts[0] || c.full_name || '',
-                          lastName: parts.slice(1).join(' '),
-                          email: c.email || '',
-                          clientId: c.client_id || ''
-                        });
+        {/* Right column: existing contact OR set password */}
+        <div className="space-y-field">
+          {portalType === 'client' && (
+            <div>
+              <Label className="block text-sm font-medium text-gray-700 mb-1">{t('users.form.fields.existingContact')}
+                <span className="text-sm text-gray-500"> {t('users.form.fields.existingContactOptional')}</span> </Label>
+              <ContactPicker
+                id="new-user-contact-picker"
+                contacts={contacts}
+                value={selectedContactId || ''}
+                onValueChange={(cid) => {
+                  setSelectedContactId(cid || null);
+                  setContactValidationError(null);
+                  if (cid) {
+                    const c = contacts.find((x) => x.contact_name_id === cid);
+                    if (c) {
+                      const parts = (c.full_name || '').trim().split(' ');
+                      setNewUser({
+                        ...newUser,
+                        firstName: parts[0] || c.full_name || '',
+                        lastName: parts.slice(1).join(' '),
+                        email: c.email || '',
+                        clientId: c.client_id || ''
+                      });
 
-                        // Check if contact has a usable email when sending invitation
-                        if (!newUser.password) {
-                          if (!c.email || c.email.trim() === '') {
-                            setContactValidationError(t('users.messages.error.contactMissingEmail', { name: c.full_name }));
-                          } else if (!isValidEmail(c.email.trim())) {
-                            setContactValidationError(t('users.messages.error.contactInvalidEmail'));
-                          }
+                      // Check if contact has a usable email when sending invitation
+                      if (!newUser.password) {
+                        if (!c.email || c.email.trim() === '') {
+                          setContactValidationError(t('users.messages.error.contactMissingEmail', { name: c.full_name }));
+                        } else if (!isValidEmail(c.email.trim())) {
+                          setContactValidationError(t('users.messages.error.contactInvalidEmail'));
                         }
                       }
-                    } else {
-                      setContactValidationError(null);
                     }
-                  }}
-                  clientId={newUser.clientId || undefined}
-                  label={newUser.password ? t('users.form.fields.selectExistingContact') : t('users.form.fields.selectExistingContactRequired')}
-                  placeholder={newUser.password ? t('users.form.fields.selectExistingContact') : t('users.form.fields.selectContactToInvite')}
-                  onAddNew={() => setIsQuickAddContactOpen(true)}
-                />
-                <QuickAddContact
-                  isOpen={isQuickAddContactOpen}
-                  onClose={() => setIsQuickAddContactOpen(false)}
-                  onContactAdded={(newContact) => {
-                    setContacts((prevContacts) => {
-                      const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
-                      if (existingIndex >= 0) {
-                        const nextContacts = [...prevContacts];
-                        nextContacts[existingIndex] = newContact;
-                        return nextContacts;
-                      }
-                      return [...prevContacts, newContact];
-                    });
-                    setSelectedContactId(newContact.contact_name_id);
-                    const parts = (newContact.full_name || '').trim().split(' ');
-                    setNewUser((prevUser) => ({
-                      ...prevUser,
-                      firstName: parts[0] || newContact.full_name || '',
-                      lastName: parts.slice(1).join(' '),
-                      email: newContact.email || '',
-                      clientId: newContact.client_id || prevUser.clientId,
-                    }));
+                  } else {
                     setContactValidationError(null);
-                    setIsQuickAddContactOpen(false);
-                  }}
-                  selectedClientId={newUser.clientId || undefined}
-                />
-              </div>
-            )}
-            <div>
-              <Label htmlFor="password">
-                {t('users.form.fields.password')} <span className="text-sm text-gray-500">{t('users.form.fields.passwordOptional')}</span>
-              </Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={newUser.password}
-                  onChange={(e) => {
-                    setNewUser({ ...newUser, password: e.target.value });
-                    // Clear validation error when password is entered
-                    if (e.target.value && contactValidationError) {
-                      setContactValidationError(null);
+                  }
+                }}
+                clientId={newUser.clientId || undefined}
+                label={newUser.password ? t('users.form.fields.selectExistingContact') : t('users.form.fields.selectExistingContactRequired')}
+                placeholder={newUser.password ? t('users.form.fields.selectExistingContact') : t('users.form.fields.selectContactToInvite')}
+                onAddNew={() => setIsQuickAddContactOpen(true)}
+              />
+              <QuickAddContact
+                isOpen={isQuickAddContactOpen}
+                onClose={() => setIsQuickAddContactOpen(false)}
+                onContactAdded={(newContact) => {
+                  setContacts((prevContacts) => {
+                    const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
+                    if (existingIndex >= 0) {
+                      const nextContacts = [...prevContacts];
+                      nextContacts[existingIndex] = newContact;
+                      return nextContacts;
                     }
-                  }}
-                  className="pr-10"
-                  placeholder={t('users.form.fields.passwordPlaceholder.client')}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  id={showPassword ? 'hide-password-button' : 'show-password-button'}
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <Eye className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-              </div>
-              <Alert variant={newUser.password ? 'info' : 'warning'} className="mt-2">
-                <AlertDescription>
-                  {newUser.password
-                    ? t('users.form.passwordAlert.withPassword')
-                    : portalType === 'client'
-                      ? t('users.form.passwordAlert.withoutPassword')
-                      : t('users.form.passwordAlert.withoutPasswordMsp', {
-                          defaultValue: 'No password required — we will send them an email invitation to set it themselves.'
-                        })}
-                </AlertDescription>
-              </Alert>
+                    return [...prevContacts, newContact];
+                  });
+                  setSelectedContactId(newContact.contact_name_id);
+                  const parts = (newContact.full_name || '').trim().split(' ');
+                  setNewUser((prevUser) => ({
+                    ...prevUser,
+                    firstName: parts[0] || newContact.full_name || '',
+                    lastName: parts.slice(1).join(' '),
+                    email: newContact.email || '',
+                    clientId: newContact.client_id || prevUser.clientId,
+                  }));
+                  setContactValidationError(null);
+                  setIsQuickAddContactOpen(false);
+                }}
+                selectedClientId={newUser.clientId || undefined}
+              />
             </div>
+          )}
+          <div>
+            <Label htmlFor="password">
+              {t('users.form.fields.password')} <span className="text-sm text-gray-500">{t('users.form.fields.passwordOptional')}</span>
+            </Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={newUser.password}
+                onChange={(e) => {
+                  setNewUser({ ...newUser, password: e.target.value });
+                  // Clear validation error when password is entered
+                  if (e.target.value && contactValidationError) {
+                    setContactValidationError(null);
+                  }
+                }}
+                className="pr-10"
+                placeholder={t('users.form.fields.passwordPlaceholder.client')}
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                id={showPassword ? 'hide-password-button' : 'show-password-button'}
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-5 w-5 text-gray-400" />
+                ) : (
+                  <Eye className="h-5 w-5 text-gray-400" />
+                )}
+              </button>
+            </div>
+            <Alert variant={newUser.password ? 'info' : 'warning'} className="mt-2">
+              <AlertDescription>
+                {newUser.password
+                  ? t('users.form.passwordAlert.withPassword')
+                  : portalType === 'client'
+                    ? t('users.form.passwordAlert.withoutPassword')
+                    : t('users.form.passwordAlert.withoutPasswordMsp', {
+                        defaultValue: 'No password required — we will send them an email invitation to set it themselves.'
+                      })}
+              </AlertDescription>
+            </Alert>
           </div>
         </div>
-        <div className="flex gap-2 justify-end">
-          <Button
-            id={`submit-new-${portalType}-user-btn`}
-            onClick={handleCreateUser}
-            disabled={portalType === 'client' && !newUser.password && !!contactValidationError}
-          >
-            {newUser.password
-                ? t('users.actions.createUser')
-                : portalType === 'client'
-                  ? t('users.actions.sendInvitation')
-                  : t('users.actions.sendTeamInvitation', { defaultValue: 'Send invitation' })}
-          </Button>
-          <Button
-            id={`cancel-new-${portalType}-user-btn`}
-            variant="outline"
-            onClick={() => {
-              setShowNewUserForm(false);
-              setNewUser({
-                firstName: '',
-                lastName: '',
-                email: '',
-                password: '',
-                role: roles.length > 0 ? roles[0].role_id : '',
-                clientId: '',
-                reportsTo: ''
-              });
-              setError(null);
-              setErrorIsSeatLimit(false);
-              setFieldErrors({
-                first_name: [],
-                last_name: [],
-                email: []
-              });
-            }}
-          >
-            {t('users.actions.cancel')}
-          </Button>
-        </div>
       </div>
-    </div>
+      <SettingsRow>
+        <Button
+          id={`submit-new-${portalType}-user-btn`}
+          onClick={handleCreateUser}
+          disabled={portalType === 'client' && !newUser.password && !!contactValidationError}
+        >
+          {newUser.password
+              ? t('users.actions.createUser')
+              : portalType === 'client'
+                ? t('users.actions.sendInvitation')
+                : t('users.actions.sendTeamInvitation', { defaultValue: 'Send invitation' })}
+        </Button>
+        <Button
+          id={`cancel-new-${portalType}-user-btn`}
+          variant="outline"
+          onClick={() => {
+            setShowNewUserForm(false);
+            setNewUser({
+              firstName: '',
+              lastName: '',
+              email: '',
+              password: '',
+              role: roles.length > 0 ? roles[0].role_id : '',
+              clientId: '',
+              reportsTo: ''
+            });
+            setError(null);
+            setErrorIsSeatLimit(false);
+            setFieldErrors({
+              first_name: [],
+              last_name: [],
+              email: []
+            });
+          }}
+        >
+          {t('users.actions.cancel')}
+        </Button>
+      </SettingsRow>
+    </SettingsSection>
   );
 
   const renderCreateUserActions = () => (
-    <div className="flex items-center gap-3">
+    <SettingsRow>
       {portalType === 'client' && (
         <CopyClientPortalLinkButton id="copy-client-portal-link-users-button" />
       )}
       {!showNewUserForm && (
-        <div className="flex flex-col items-end gap-1">
+        <div className="flex flex-col items-start gap-help">
           <Button
             id={`create-new-${portalType}-user-btn`}
             onClick={() => setShowNewUserForm(true)}
@@ -1185,35 +1181,65 @@ const UserManagement = (): React.JSX.Element => {
           )}
         </div>
       )}
+    </SettingsRow>
+  );
+
+  // Which users the list shows: search, status and, for portal users, the client.
+  const toolbar = (
+    <div className="flex flex-wrap items-end justify-between gap-toolbar">
+      <SettingsRow>
+        <SearchInput
+          placeholder={t('users.search')}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          onClear={() => setSearchTerm('')}
+          containerClassName="p-0"
+          className="w-64"
+        />
+        <CustomSelect
+          value={filterStatus}
+          onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')}
+          options={statusOptions}
+          placeholder={t('users.filter.selectStatus')}
+        />
+        {portalType === 'client' && (
+          <ClientPicker
+            id="user-management-client-filter"
+            searchClients={searchClientsForPicker}
+            selectedClientId={selectedClientId}
+            onSelect={(clientId) => setSelectedClientId(clientId)}
+            filterState={clientFilterState}
+            onFilterStateChange={(state) => setClientFilterState(state)}
+            clientTypeFilter={clientClientTypeFilter}
+            onClientTypeFilterChange={(filter) => setClientClientTypeFilter(filter)}
+            placeholder={t('users.form.fields.selectClient')}
+            fitContent={true}
+          />
+        )}
+      </SettingsRow>
+      {renderCreateUserActions()}
     </div>
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex justify-between items-center">
-          <div>
-            <CardTitle>{t('users.title')}</CardTitle>
-            <CardDescription>
-              {portalType === 'msp' ? t('users.description.msp') : t('users.description.client')}
-            </CardDescription>
-          </div>
-          <ViewSwitcher
-            currentView={portalType}
-            onChange={handlePortalTypeChange}
-            options={viewOptions}
-          />
-        </div>
-      </CardHeader>
-      <CardContent>
-        {/* License Usage Banner for MSP Portal */}
+    <SettingsPageFrame
+      title={t('users.title')}
+      subtitle={portalType === 'msp' ? t('users.description.msp') : t('users.description.client')}
+      actions={(
+        <ViewSwitcher
+          currentView={portalType}
+          onChange={handlePortalTypeChange}
+          options={viewOptions}
+        />
+      )}
+    >
+      <SettingsSections>
         {portalType === 'msp' && licenseUsage && (
           <Alert
             id="msp-licence-usage-banner"
             variant="info"
-            className="mb-4"
           >
-            <AlertDescription className="flex items-center justify-between">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
               <span>
                 {t('users.license.usage', {
                   used: licenseUsage.used,
@@ -1236,101 +1262,19 @@ const UserManagement = (): React.JSX.Element => {
             </AlertDescription>
           </Alert>
         )}
+
+        {toolbar}
+        {showNewUserForm && renderNewUserForm()}
         {portalType === 'msp' ? (
           <>
-            <div className="flex justify-between mb-4">
-              <div className="flex gap-6 items-center">
-                <div className="relative p-0.5">
-                  <SearchInput
-                    placeholder={t('users.search')}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    onClear={() => setSearchTerm('')}
-                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
-                  />
-                </div>
-                <div>
-                  <CustomSelect
-                    value={filterStatus}
-                    onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')}
-                    options={statusOptions}
-                    placeholder={t('users.filter.selectStatus')}
-                  />
-                </div>
-              </div>
-              {renderCreateUserActions()}
-            </div>
-            {showNewUserForm && renderNewUserForm()}
-            {invitationSettingsReadable && (
-              <div className="mb-4 flex items-start justify-between gap-6 border rounded-lg p-4">
-                <div>
-                  <h4 className="text-sm font-medium">
-                    {t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
-                  </h4>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t('users.invitations.validityHelp', {
-                      defaultValue:
-                        'How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again. A pending invitation holds a licensed user seat until it is accepted or expires, so a longer period holds that seat longer.'
-                    })}
-                  </p>
-                </div>
-                <div className="w-48 shrink-0">
-                  <CustomSelect
-                    id="user-invitation-validity-days"
-                    value={String(invitationValidityDays)}
-                    options={invitationValidityOptions}
-                    onValueChange={handleInvitationValidityDaysChange}
-                    disabled={invitationSettingsLoading || invitationSettingsSaving}
-                    data-automation-id="user-invitation-validity-days-select"
-                  />
-                </div>
-              </div>
-            )}
-            {pendingInvitations.length > 0 && (
-              <div className="mb-4 border rounded-lg p-4 space-y-3">
-                <div>
-                  <h4 className="text-sm font-medium">
-                    {t('users.invitations.title', { defaultValue: 'Pending invitations' })}
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    {t('users.invitations.description', { defaultValue: "Invited team members who haven't set up their account yet." })}
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  {pendingInvitations.map((invitation) => (
-                    <div key={invitation.invitation_id} className="flex items-center justify-between p-3 border rounded-lg">
-                      <div className="space-y-1">
-                        <div className="text-sm font-medium">
-                          {invitation.first_name} {invitation.last_name}
-                          <span className="ml-2 font-normal text-muted-foreground">{invitation.email}</span>
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {t('users.invitations.expiresPrefix', { defaultValue: 'Expires:' })} {formatInvitationExpiry(invitation.expires_at)}
-                        </div>
-                      </div>
-                      <Button
-                        id={`revoke-invitation-${invitation.invitation_id}`}
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleRevokeInvitation(invitation.invitation_id)}
-                        disabled={revokingInvitationId === invitation.invitation_id}
-                      >
-                        {revokingInvitationId === invitation.invitation_id
-                          ? t('users.invitations.revoking', { defaultValue: 'Revoking...' })
-                          : t('users.invitations.revoke', { defaultValue: 'Revoke' })}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* The list is a list page of its own: it stands on the page, not in a card. */}
             <Tabs value={userView} onValueChange={(v) => setUserView(v as 'list' | 'org')}>
               <TabsList>
                 <TabsTrigger value="list">{t('users.tabs.list')}</TabsTrigger>
                 <TabsTrigger value="org">{t('users.tabs.structure')}</TabsTrigger>
               </TabsList>
               <TabsContent value="list">
-                <p className="text-sm text-muted-foreground mt-3 mb-4">{t('users.tabs.listDescription')}</p>
+                <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.listDescription')}</p>
                 {loading || seatsPending ? (
                   <div className="flex items-center justify-center py-8">
                     <LoadingIndicator
@@ -1354,7 +1298,7 @@ const UserManagement = (): React.JSX.Element => {
                 )}
               </TabsContent>
               <TabsContent value="org">
-                <p className="text-sm text-muted-foreground mt-3 mb-4">{t('users.tabs.structureDescription')}</p>
+                <p className="text-sm text-muted-foreground mb-head">{t('users.tabs.structureDescription')}</p>
                 {loading ? (
                   <div className="flex items-center justify-center py-8">
                     <LoadingIndicator
@@ -1376,68 +1320,76 @@ const UserManagement = (): React.JSX.Element => {
                 )}
               </TabsContent>
             </Tabs>
-          </>
-        ) : (
-          <>
-            <div className="flex justify-between mb-4">
-              <div className="flex gap-6 items-center">
-                <div className="relative p-0.5">
-                  <SearchInput
-                    placeholder={t('users.search')}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    onClear={() => setSearchTerm('')}
-                    className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
-                  />
+            {pendingInvitations.length > 0 && (
+              <SettingsSection
+                title={t('users.invitations.title', { defaultValue: 'Pending invitations' })}
+                description={t('users.invitations.description', { defaultValue: "Invited team members who haven't set up their account yet." })}
+              >
+                <div className="space-y-head">
+                  {pendingInvitations.map((invitation) => (
+                    <div key={invitation.invitation_id} className="flex items-center justify-between gap-toolbar p-tile border border-border rounded-lg">
+                      <div className="min-w-0 space-y-title">
+                        <div className="text-sm font-medium">
+                          {invitation.first_name} {invitation.last_name}
+                          <span className="ml-2 font-normal text-muted-foreground">{invitation.email}</span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {t('users.invitations.expiresPrefix', { defaultValue: 'Expires:' })} {formatInvitationExpiry(invitation.expires_at)}
+                        </div>
+                      </div>
+                      <Button
+                        id={`revoke-invitation-${invitation.invitation_id}`}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRevokeInvitation(invitation.invitation_id)}
+                        disabled={revokingInvitationId === invitation.invitation_id}
+                      >
+                        {revokingInvitationId === invitation.invitation_id
+                          ? t('users.invitations.revoking', { defaultValue: 'Revoking...' })
+                          : t('users.invitations.revoke', { defaultValue: 'Revoke' })}
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <CustomSelect
-                    value={filterStatus}
-                    onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')}
-                    options={statusOptions}
-                    placeholder={t('users.filter.selectStatus')}
-                  />
-                </div>
-                {portalType === 'client' && (
-                  <div>
-                    <ClientPicker
-                      id="user-management-client-filter"
-                      searchClients={searchClientsForPicker}
-                      selectedClientId={selectedClientId}
-                      onSelect={(clientId) => setSelectedClientId(clientId)}
-                      filterState={clientFilterState}
-                      onFilterStateChange={(state) => setClientFilterState(state)}
-                      clientTypeFilter={clientClientTypeFilter}
-                      onClientTypeFilterChange={(filter) => setClientClientTypeFilter(filter)}
-                      placeholder={t('users.form.fields.selectClient')}
-                      fitContent={true}
-                    />
-                  </div>
-                )}
-              </div>
-              {renderCreateUserActions()}
-            </div>
-            {showNewUserForm && renderNewUserForm()}
-            {loading ? (
-              <div className="flex items-center justify-center py-8">
-                <LoadingIndicator
-                  layout="stacked"
-                  text={t('users.loading')}
-                  spinnerProps={{ size: 'md' }}
+              </SettingsSection>
+            )}
+            {invitationSettingsReadable && (
+              <SettingsSection
+                title={t('users.invitations.validityLabel', { defaultValue: 'Invitation validity' })}
+                description={t('users.invitations.validityHelp', {
+                  defaultValue:
+                    'How long a team invitation link stays usable. Applies to invitations sent from now on; invitations already sent keep the period they were sent with. Resending an invitation gives it the full period again. A pending invitation holds a licensed user seat until it is accepted or expires, so a longer period holds that seat longer.'
+                })}
+              >
+                <CustomSelect
+                  id="user-invitation-validity-days"
+                  value={String(invitationValidityDays)}
+                  options={invitationValidityOptions}
+                  onValueChange={handleInvitationValidityDaysChange}
+                  disabled={invitationSettingsLoading || invitationSettingsSaving}
+                  data-automation-id="user-invitation-validity-days-select"
                 />
-              </div>
-            ) : (
-              <UserList
-                users={filteredUsers}
-                onUpdate={fetchUsers}
-                onDeleteSuccess={handleDeleteSuccess}
-                selectedClientId={portalType === 'client' ? selectedClientId : null}
-              />
+              </SettingsSection>
             )}
           </>
+        ) : loading ? (
+          <div className="flex items-center justify-center py-8">
+            <LoadingIndicator
+              layout="stacked"
+              text={t('users.loading')}
+              spinnerProps={{ size: 'md' }}
+            />
+          </div>
+        ) : (
+          <UserList
+            users={filteredUsers}
+            onUpdate={fetchUsers}
+            onDeleteSuccess={handleDeleteSuccess}
+            selectedClientId={portalType === 'client' ? selectedClientId : null}
+          />
         )}
-      </CardContent>
-    </Card>
+      </SettingsSections>
+    </SettingsPageFrame>
   );
 };
 

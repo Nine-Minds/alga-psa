@@ -759,7 +759,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/components/settings/general/TicketingSettings.tsx', 1],
   ['server/src/components/settings/general/UserDetails.tsx', 6],
   ['server/src/components/settings/general/UserList.tsx', 8],
-  ['server/src/components/settings/general/UserManagement.tsx', 9],
+  ['server/src/components/settings/general/UserManagement.tsx', 7],
   ['server/src/components/settings/profile/ApiKeysSetup.tsx', 4],
   ['server/src/components/settings/profile/UserProfile.tsx', 1],
   ['server/src/components/settings/secrets/SecretDialog.tsx', 6],
