@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
       "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
     },
+    "adjustments": {
+      "permissionDenied": "Du har inte behörighet att göra den här AlgaPay-justeringen.",
+      "sourceUnavailable": "Den här avräknade AlgaPay-betalningen är inte tillgänglig eller behöver granskas.",
+      "invalidInput": "Kontrollera uppgifterna för justeringen och ange ett giltigt skäl när du begär en förhandsgranskning.",
+      "disabled": "AlgaPay-justeringar är inaktiverade för det här kontot.",
+      "noCapacity": "Betalningen har inget tillgängligt belopp för det här alternativet.",
+      "mappingRequired": "Kontrollera justeringsartikeln och kopplingarna för intäkter och skatt innan du begär en förhandsgranskning.",
+      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet."
+    },
     "alerts": {
       "openReviewQueue": "Öppna granskningskö",
       "viewPayouts": "Visa utbetalningar",

@@ -1092,6 +1092,15 @@
       "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
       "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
     },
+    "adjustments": {
+      "permissionDenied": "Je hebt geen toestemming voor deze AlgaPay-correctie.",
+      "sourceUnavailable": "Deze verwerkte AlgaPay-betaling is niet beschikbaar of moet worden beoordeeld.",
+      "invalidInput": "Controleer de correctiegegevens en geef een geldige reden op wanneer je een voorbeeld aanvraagt.",
+      "disabled": "AlgaPay-correcties zijn uitgeschakeld voor dit account.",
+      "noCapacity": "Voor deze keuze is er bij deze betaling geen bedrag beschikbaar.",
+      "mappingRequired": "Controleer het correctieartikel en de omzet- en belastingtoewijzingen voordat je een voorbeeld aanvraagt.",
+      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag."
+    },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",
       "viewPayouts": "Uitbetalingen bekijken",
