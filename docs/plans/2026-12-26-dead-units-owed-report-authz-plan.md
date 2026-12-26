@@ -19,6 +19,9 @@ cases. Other RMA reads applied only an asset record check, which does not cover 
 - Callers must not add `limit` or `first`, because rows are still dropped after the query.
 
 The dead-units report, list, detail, events, print data and client Equipment tab read through it.
+
+The inventory dashboard's RMA rows and numbers use the same scope: dead units owed (the same read as the
+report), receivables, overdue vendor returns and the weekly RMA count.
 No migration, UI change or new permission is needed.
 
 ## Behaviour for restricted users

@@ -16,7 +16,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { publishInventoryEvent, recordStockMovement, timestampPayload } from '../lib';
 import { resolveTenantCurrency } from '../lib';
-import { readRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
+import { readRmaCases, resolveRmaReadScope, readDeadUnitsOwed } from '../lib/rma/rmaReadAccess';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 
 /**
@@ -860,14 +860,7 @@ export const deadUnitsOwedReport = withAuth(async (user, { tenant }): Promise<De
     await requireInvPerm(user, 'read');
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
-      const rows = await readRmaCases(trx, tenant, user, { unitCases: true }, (query) =>
-        query
-          // Stock-unit track only: a warranty case in dead_unit_owed is a client-asset dead unit owed to the VENDOR,
-          // not a stock unit owed by a client, and it has no unit/cost/product to report.
-          .andWhere({ 'r.status': 'dead_unit_owed' })
-          .whereNotNull('r.returned_unit_id')
-          .orderBy('r.dead_unit_due_date', 'asc'),
-      );
+      const rows = await readDeadUnitsOwed(trx, tenant, user);
       const now = Date.now();
       return rows.map((r) => ({
         ...r,

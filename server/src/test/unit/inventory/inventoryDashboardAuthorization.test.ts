@@ -34,6 +34,11 @@ vi.mock('@alga-psa/db', () => ({
 // tests; this file is about vendor-return authorization, so the dependency is a no-op (nothing narrows)
 // rather than a hand-rolled fake of bundle/authorization-subject resolution.
 vi.mock('@alga-psa/inventory/lib/ghostUsageScope', () => ({ ghostTicketNarrowing: async () => undefined }));
+// RMA client narrowing is covered on a real database by rmaReadAuthorization.db.test.ts; nothing narrows here.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ narrowing: async () => ({ apply: (query: unknown) => query }) }),
+}));
+vi.mock('@alga-psa/authorization/clientReadScope', () => ({ resolveClientReadScope: async () => ({ narrowed: false }) }));
 vi.mock('@alga-psa/assets/lib/assetReadAuthorization', () => ({
   createAssetReadContext: async () => ({}),
   filterReadableAssets: mocks.filterReadableAssets,

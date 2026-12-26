@@ -106,3 +106,18 @@ export async function readRmaCases(
   const rows = (await refine(narrowing.apply(rmaCaseQuery(trx, tenant)))) as IRmaCase[];
   return filterReadableRmaCases(trx, tenant, user, rows, scope);
 }
+
+/**
+ * Stock units clients still owe back, soonest due first. The dead-units report and the dashboard both read this, so
+ * they list the same cases.
+ */
+export function readDeadUnitsOwed(trx: Knex.Transaction, tenant: string, user: any): Promise<IRmaCase[]> {
+  return readRmaCases(trx, tenant, user, { unitCases: true }, (query) =>
+    query
+      // Stock-unit track only: a warranty case in dead_unit_owed is a client-asset dead unit owed to the VENDOR,
+      // not a stock unit owed by a client, and it has no unit/cost/product to report.
+      .andWhere({ 'r.status': 'dead_unit_owed' })
+      .whereNotNull('r.returned_unit_id')
+      .orderBy('r.dead_unit_due_date', 'asc'),
+  );
+}

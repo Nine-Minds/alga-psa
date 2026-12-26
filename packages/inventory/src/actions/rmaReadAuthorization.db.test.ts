@@ -32,6 +32,7 @@ vi.mock('@alga-psa/db', async (orig) => ({
 import { deadUnitsOwedReport, getRmaCase, listRmaCases } from './rmaActions';
 import { listRmaCaseEvents } from './rmaWarrantyActions';
 import { listClientRmas } from './clientEquipmentActions';
+import { getInventoryDashboardData } from './inventoryDashboardActions';
 import { loadReadableRmaCases } from '../lib/rmaPrintData';
 import { recordRmaEvent } from '../lib/rma/recordRmaEvent';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
@@ -282,5 +283,111 @@ describe('RMA read authorization', () => {
     as('closedBundle');
     expect(await report()).toEqual([]);
     expect(ok(await listRmaCases())).toEqual([]);
+  });
+});
+
+describe('inventory dashboard RMA rows', () => {
+  const dashboard = async () => ok(await getInventoryDashboardData()) as any;
+  const attentionIds = (data: any, kind: 'rma_client' | 'rma_vendor' | 'rma_vendor_return'): string[] => {
+    const prefix = `${kind.replace(/_/g, '-')}-`;
+    return data.attention.filter((a: any) => a.kind === kind).map((a: any) => a.id.slice(prefix.length));
+  };
+
+  /** A case at the vendor, `ageDays` old (no rma_out movement, so it ages from opened_at). */
+  async function newSentCase(clientId: string, serial: string, cost: number, ageDays: number, assetId: string | null = null) {
+    const created = await newStockCase({ clientId, assetId, serial, mac: `DD:${serial}`, cost, dueInDays: 30, withEvent: false });
+    await knex('rma_cases').where({ tenant: holder.tenant, rma_id: created.rmaId })
+      .update({ status: 'sent_to_vendor', opened_at: new Date(Date.now() - ageDays * DAY - 60_000).toISOString() });
+    return created;
+  }
+
+  it.each(Object.keys(VISIBLE) as UserKey[])('dead units owed match the report: %s', async (user) => {
+    as(user);
+    const owed = keysOf(attentionIds(await dashboard(), 'rma_client'));
+    expect(owed).toEqual(VISIBLE[user]);
+    expect(owed).toEqual(await reportKeys());
+  });
+
+  it('nothing of client B is anywhere in a client-limited response, and the header counts only readable rows', async () => {
+    const all = await dashboard();
+    as('limitedA');
+    const limited = await dashboard();
+    const body = JSON.stringify(limited);
+    for (const secret of ['Bravo Secret GmbH', CLIENT_B, rma.bPlain, rma.bAsset, rma.noClient, 'REF-SN-BRAVO', `RMA-${rma.bPlain.slice(0, 8)}`, `RMA-${rma.bAsset.slice(0, 8)}`]) {
+      expect(body, secret).not.toContain(secret);
+    }
+    expect(all.header.attention_count - limited.header.attention_count).toBe(3); // bPlain, bAsset, noClient
+    expect(limited.header.attention_count).toBe(limited.attention.length);
+    // aAsset is due within two days, so hiding it also lowers the urgent count.
+    as('ownAssetsOnly');
+    const ownAssets = await dashboard();
+    expect(all.header.urgent_count - ownAssets.header.urgent_count).toBe(1);
+  });
+
+  it('receivables are derived from readable cases only', async () => {
+    // Passes client narrowing (the case says client A) but its asset now belongs to client B.
+    const movedAsset = await newAsset(CLIENT_B, 'ASSET-SN-SENT');
+    const added: Array<{ rmaId: string; unitId: string }> = [];
+    try {
+      const add = async (...args: Parameters<typeof newSentCase>) => {
+        const created = await newSentCase(...args);
+        added.push(created);
+        return created.rmaId;
+      };
+      const hidden = await add(CLIENT_A, 'SENT-HIDDEN', 5000, 40, movedAsset);
+      const b1 = await add(CLIENT_B, 'SENT-B1', 1000, 30);
+      const b2 = await add(CLIENT_B, 'SENT-B2', 2000, 20);
+      const a1 = await add(CLIENT_A, 'SENT-A1', 100, 10);
+      const a2 = await add(CLIENT_A, 'SENT-A2', 200, 8);
+      const a3 = await add(CLIENT_A, 'SENT-A3', 300, 6, assets.aAsset);
+      await add(CLIENT_A, 'SENT-A4', 400, 4);
+
+      const expectReceivables = async (ids: string[], total: number, oldest: number, more: number) => {
+        const data = await dashboard();
+        const { rows, ...summary } = data.rma_receivables;
+        expect(summary).toEqual({ total, oldest_days: oldest, more_count: more });
+        expect(rows.map((r: any) => r.rma_id)).toEqual(ids);
+        expect(attentionIds(data, 'rma_vendor').sort()).toEqual([...ids].sort());
+        return data;
+      };
+      await expectReceivables([hidden, b1, b2], 9000, 40, 4);
+      as('assetOperatorA');
+      const restricted = await expectReceivables([a1, a2, a3], 1000, 10, 1);
+      expect(JSON.stringify(restricted)).not.toContain(hidden);
+      expect(JSON.stringify(restricted)).not.toContain(b1);
+    } finally {
+      for (const c of added) await removeCase(c.rmaId, c.unitId);
+    }
+  });
+
+  it('overdue vendor returns and the weekly count include readable cases only', async () => {
+    const weekly = async () => {
+      const counts = {} as Record<UserKey, number>;
+      for (const user of Object.keys(VISIBLE) as UserKey[]) {
+        as(user);
+        counts[user] = (await dashboard()).footer.week.rmas;
+      }
+      return counts;
+    };
+    // ownAssetsOnly loses aAsset to the asset check alone.
+    expect(await weekly()).toEqual({ unrestricted: 5, limitedA: 2, assetOperatorA: 2, ownAssetsOnly: 4, closedBundle: 0 });
+
+    const returns = { a: randomUUID(), b: randomUUID() };
+    const yesterday = new Date(Date.now() - 2 * DAY).toISOString().slice(0, 10);
+    try {
+      for (const [rmaId, clientId, assetId] of [[returns.a, CLIENT_A, assets.aAsset], [returns.b, CLIENT_B, assets.bAsset]]) {
+        await knex('rma_cases').insert({
+          tenant: holder.tenant, rma_id: rmaId, rma_number: `RMA-${rmaId.slice(0, 8)}`, client_id: clientId, asset_id: assetId,
+          rma_type: 'advance_replacement', status: 'replaced', return_by: yesterday,
+        });
+      }
+      as('limitedA');
+      expect(attentionIds(await dashboard(), 'rma_vendor_return')).toEqual([returns.a]);
+      as('unrestricted');
+      expect(attentionIds(await dashboard(), 'rma_vendor_return').sort()).toEqual([returns.a, returns.b].sort());
+    } finally {
+      await removeCase(returns.a);
+      await removeCase(returns.b);
+    }
   });
 });
