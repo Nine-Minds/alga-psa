@@ -24,7 +24,7 @@ This starts every emulator on its default port and the console at
 | `qbo` | `@alga-psa/emulator-qbo` | 4020 | Intuit OAuth + QBO v3 company API (query, CDC, void/delete, SyncTokens, credits) |
 | `webhook-sink` | `@alga-psa/emulator-webhook-sink` | 4030 | Any webhook receiver; records requests, echoes Graph validation tokens |
 | `smtp-sink` | `@alga-psa/emulator-smtp-sink` | 4040 | SMTP capture (MailHog stand-in) |
-| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions, Connect accounts, AccountLinks, capabilities, webhook endpoints) + simulated hosted Checkout & Connect onboarding with signed webhooks |
+| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions, SetupIntents and payment methods, charges, refunds, disputes, application fees, balance transactions, Connect accounts, AccountLinks, capabilities, webhook endpoints) + simulated hosted Checkout, setup authentication & Connect onboarding with signed webhooks |
 | `xero` | `@alga-psa/emulator-xero` | 4060 | Xero identity OAuth + connections list + api.xro/2.0 accounting API (invoices, contacts, settings) |
 | `levelio` | `@alga-psa/emulator-levelio` | 4080 | Level v2 REST API (groups, devices, alerts, updates) with API-key auth and cursor pagination; sends Level's native webhooks (signed envelopes, retries, re-run) and monitor-automation HTTP Request actions rendered with Level's system variables |
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
@@ -986,6 +986,11 @@ state and faults. Responses from requests started before reset are excluded
 from the new history. Reset does not cancel application jobs or outstanding
 vendor operations; stop or drain those before reusing a provider for another
 scenario. Request history is not restored from persisted provider snapshots.
+
+Saved payment methods and corrections (refunds, disputes, late ACH returns,
+application-fee refunds) are driven by seeders and actions; the
+[Stripe README](stripe/README.md#controls-for-saved-methods-and-corrections)
+lists them with the webhooks each one sends.
 
 To exercise duplicate Stripe callback handling, use
 `algasim action stripe redeliver-event -p '{"eventId":"evt_..."}'` with an ID
