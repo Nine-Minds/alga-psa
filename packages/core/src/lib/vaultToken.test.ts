@@ -6,12 +6,12 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../logger', () => ({
+vi.mock('./logger', () => ({
   default: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { VaultSecretProvider } from '../VaultSecretProvider';
-import { resolveVaultToken } from '../vaultToken';
+import { VaultSecretProvider } from './secrets/VaultSecretProvider';
+import { resolveVaultToken } from './vaultToken';
 
 let directory: string;
 let tokenFile: string;

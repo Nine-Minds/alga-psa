@@ -7,7 +7,7 @@ import './fixNode26FsStats';
 import vault from 'node-vault';
 import logger from '../logger';
 import type { ISecretProvider } from './ISecretProvider';
-import { resolveVaultToken, type VaultTokenReader } from './vaultToken';
+import { resolveVaultToken, type VaultTokenReader } from '../vaultToken';
 
 type VaultClient = ReturnType<typeof vault>;
 type SecretDocument = Record<string, unknown>;

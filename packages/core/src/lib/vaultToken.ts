@@ -10,7 +10,7 @@
  * an error at the moment of use and never looks like "Vault is not configured",
  * because callers respond to that by storing secrets some other way.
  */
-import { loadBuiltin } from './lazyBuiltin';
+import { loadBuiltin } from './secrets/lazyBuiltin';
 
 export type VaultTokenReader = () => Promise<string>;
 
