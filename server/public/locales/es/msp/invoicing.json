@@ -2079,6 +2079,44 @@
           "running": "En curso",
           "success": "Correcto",
           "error": "Error"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Servicios simples",
+            "description": "Factura pequeña de servicios con conceptos sencillos de mano de obra y monitoreo."
+          },
+          "sample-mixed-recurring": {
+            "label": "Servicios recurrentes + cargos únicos",
+            "description": "Factura con servicios recurrentes y cargos únicos de proyecto."
+          },
+          "sample-discount-credit": {
+            "label": "Descuento + crédito",
+            "description": "Factura con ajustes por descuento y crédito."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Detalle de tiempo por ticket",
+            "description": "Tiempo facturado asociado a tickets y agrupado por ticket, con un ticket de tarifas mixtas y tiempo de tareas de proyecto."
+          },
+          "sample-high-line-count": {
+            "label": "Gran cantidad de líneas",
+            "description": "Factura extensa para validar la visualización de tablas densas y totales."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Paquetes de servicios administrados",
+            "description": "Paquetes fijos con filas de componentes: cantidad de puestos, cambio +/- respecto al período anterior y un paquete mixto que combina cobro por puesto y reparto del precio del paquete."
+          },
+          "sample-simple-quote": {
+            "label": "Cotización simple",
+            "description": "Cotización pequeña de servicios con conceptos recurrentes sencillos."
+          },
+          "sample-phased-quote": {
+            "label": "Proyecto por fases",
+            "description": "Cotización de un proyecto de varias fases con complementos opcionales y descuentos."
+          },
+          "sample-large-quote": {
+            "label": "Gran empresa",
+            "description": "Cotización con una gran cantidad de líneas para una implementación empresarial."
+          }
         }
       },
       "tabs": {

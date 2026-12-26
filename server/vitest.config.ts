@@ -269,6 +269,7 @@ export default defineConfig({
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../packages/workflow-streams/src/streams/$1') },
       { find: /^@alga-psa\/validation$/, replacement: path.resolve(__dirname, '../packages/validation/src/index.ts') },
       { find: /^@alga-psa\/conversations$/, replacement: path.resolve(__dirname, '../packages/conversations/src/index.ts') },
+      { find: /^@alga-psa\/conversations\/server$/, replacement: path.resolve(__dirname, '../packages/conversations/src/server.ts') },
       { find: /^@alga-psa\/conversations\/files$/, replacement: path.resolve(__dirname, '../packages/conversations/src/files/index.ts') },
       { find: /^@alga-psa\/conversations\/files\/(.*)$/, replacement: path.resolve(__dirname, '../packages/conversations/src/files/$1.ts') },
       { find: /^@alga-psa\/co-managed$/, replacement: path.resolve(__dirname, '../packages/co-managed/src/index.ts') },

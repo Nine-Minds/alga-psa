@@ -391,11 +391,18 @@ export const AMP_ASSUMED_CURRENCY_EXTENSION_KEY = '__assumed_currency';
  * `catalog_prices` record whose price could not be read. `rate_minor` is then
  * null, `__price_text` carries the original cell text and `__price_error` the
  * reason: `currency_unresolved` (no row currency and no job/tenant currency),
- * `currency_unsupported`, `negative`, `precision`, `invalid` or `overflow`.
+ * `currency_unsupported`, `negative`, `precision`, `invalid`, `overflow` or `ambiguous`.
  * The planner reports such a row as invalid instead of silently dropping it.
  */
 export const AMP_PRICE_TEXT_EXTENSION_KEY = '__price_text';
 export const AMP_PRICE_ERROR_EXTENSION_KEY = '__price_error';
+
+/**
+ * The same for the cost of the item on that row. The item is still created, without a cost, and the price preview names
+ * the cell. `__cost_error` is a reason of an amount, never of a currency.
+ */
+export const AMP_COST_TEXT_EXTENSION_KEY = '__cost_text';
+export const AMP_COST_ERROR_EXTENSION_KEY = '__cost_error';
 
 /**
  * Reserved `extension_json` key holding a contract's billing frequency as the

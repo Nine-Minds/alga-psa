@@ -76,6 +76,7 @@ describe('service module external catalog', () => {
       {
         id: 'item:CONSULT',
         name: 'Item · Consulting (CONSULT)',
+        storedName: 'Item · Consulting (CONSULT)',
         kind: 'item',
         code: 'CONSULT',
         baseName: 'Consulting',
@@ -83,6 +84,7 @@ describe('service module external catalog', () => {
       {
         id: 'account:200',
         name: 'Revenue account · Sales - IT Professional Services (200)',
+        storedName: 'Revenue account · Sales - IT Professional Services (200)',
         kind: 'account',
         code: '200',
         baseName: 'Sales - IT Professional Services',
@@ -90,6 +92,7 @@ describe('service module external catalog', () => {
       {
         id: 'account:400',
         name: 'Revenue account · Global Sales (400)',
+        storedName: 'Revenue account · Global Sales (400)',
         kind: 'account',
         code: '400',
         baseName: 'Global Sales',

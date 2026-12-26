@@ -624,6 +624,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'email_reply_tokens', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'ticket_id', table: 'tickets' }], [{ column: 'project_id', table: 'projects' }], [{ column: 'comment_id', table: 'comments' }, { column: 'ticket_id', table: 'tickets' }]] } },
   { table: 'comments', deletion: 'ordered', export: { rank: 7 }, clientKeyed: { by: 'parent', chain: [{ column: 'ticket_id', table: 'tickets' }] } },
   { table: 'comment_threads', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'ticket_id', table: 'tickets' }], [{ column: 'project_task_id', table: 'project_tasks', parentColumn: 'task_id' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }]] } },
+  { table: 'conversations', deletion: 'ordered', export: { rank: 4.5 }, citus: 'distributed', note: 'Deleted after comment_threads, whose foreign key to it is NO ACTION.' },
   { table: 'gmail_processed_history', deletion: 'ordered' },
   { table: 'email_processed_attachments', deletion: 'ordered' },
   { table: 'email_processed_messages', deletion: 'ordered' },
