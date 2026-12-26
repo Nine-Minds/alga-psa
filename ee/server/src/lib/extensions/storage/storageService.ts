@@ -16,6 +16,13 @@ import {
 } from '../errors';
 
 /**
+ * Upper bound on every cache entry. A fill or write can reach Redis after a newer
+ * write's invalidation, and an invalidation is lost while Redis is down; this is
+ * how long such a stale value can be served. A miss costs one keyed lookup.
+ */
+const MAX_CACHE_TTL_SECONDS = 60;
+
+/**
  * Redis cache adapter for extension storage
  */
 class RedisCacheAdapter {
@@ -138,7 +145,7 @@ class RedisCacheAdapter {
   }
   
   /**
-   * Set a value in the cache with optional TTL
+   * Set a value in the cache for the requested TTL, at most MAX_CACHE_TTL_SECONDS
    */
   async set<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
     // Skip operation if circuit breaker is open
@@ -151,10 +158,9 @@ class RedisCacheAdapter {
     
     try {
       const redis = await getSharedRedisClient();
-      if (ttlSeconds === undefined) {
-        await redis.set(redisKey, serializedValue);
-      } else if (ttlSeconds >= 1) {
-        await redis.set(redisKey, serializedValue, { EX: Math.floor(ttlSeconds) });
+      const ttl = Math.min(ttlSeconds ?? MAX_CACHE_TTL_SECONDS, MAX_CACHE_TTL_SECONDS);
+      if (ttl >= 1) {
+        await redis.set(redisKey, serializedValue, { EX: Math.floor(ttl) });
       } else {
         // Redis cannot express a sub-second EX; drop any older value instead.
         await redis.del(redisKey);
@@ -455,7 +461,7 @@ export class ExtensionStorageService implements IExtensionStorageService {
       if (this.inTransaction()) {
         this.invalidateAfterCommit(() => this.redisCache.delete(key));
       } else {
-        // Update Redis cache with the same TTL (fire and forget)
+        // Update the Redis cache (fire and forget)
         this.redisCache.set(key, value, options.expiresIn || undefined)
           .catch(error => {
             // Just log and continue - cache errors shouldn't impact the main flow
