@@ -18,6 +18,7 @@ import {
 } from '../payments/StripeCustomerImportService';
 import type { ImportPlan, MatchAmbiguity, MatchProposal } from '../payments/stripeImportClassifier';
 import { resolveImportRows, type RawImportRow } from '../payments/stripeImportRows';
+import { STRIPE_ACCOUNT_MISMATCH_MESSAGE } from '../payments/stripeTenantAccount';
 
 interface ActionResult<T> {
   success: boolean;
@@ -29,7 +30,7 @@ interface ActionResult<T> {
 const IMPORT_CONFIGURATION_ERRORS: Record<string, string> = {
   'stripe-import/no-tenant-stripe-account': 'This tenant has no Stripe account configured. Connect a tenant Stripe account in Billing settings to enable imports.',
   'stripe-import/account-unbound': 'The tenant Stripe account has not been verified. Reconnect Stripe in Billing settings before importing.',
-  'stripe-import/account-mismatch': 'The saved Stripe credentials now point to a different account than the tenant’s verified binding. Restore the bound account credentials or contact support.',
+  'stripe-import/account-mismatch': STRIPE_ACCOUNT_MISMATCH_MESSAGE,
 };
 
 function importActionError(error: unknown, fallback: string): ActionResult<never> {

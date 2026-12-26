@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 let rejectConfigWrite = false;
 const endpoints = { create: vi.fn(), update: vi.fn(), del: vi.fn(), list: vi.fn(), retrieve: vi.fn() };
 
-const store: { row: Record<string, any> | null; accountId: string; stripeOptions: any[] } = { row: null, accountId: 'acct_1', stripeOptions: [] };
+const store: { row: Record<string, any> | null; accountId: string; accountError: Error | null; stripeOptions: any[] } = { row: null, accountId: 'acct_1', accountError: null, stripeOptions: [] };
 const vault = vi.hoisted(() => ({
   values: new Map<string, string>(),
   failValue: null as string | null,
@@ -43,6 +43,7 @@ vi.mock('stripe', async (importOriginal: () => Promise<typeof import('stripe')>)
     store.stripeOptions.push(options);
     return {
       accounts: { retrieve: async () => {
+        if (store.accountError) throw store.accountError;
         if (store.accountId === 'error') throw new Error('offline');
         return { id: key === 'sk_test_A' ? 'acct_A' : key === 'sk_test_B' ? 'acct_B' : store.accountId };
       } },
@@ -414,5 +415,47 @@ describe('testStripeConnectionAction permission', () => {
     expect(hasPermission).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: 'user-1' }), 'billing', 'update', fakeKnex);
     expect(store.stripeOptions).toHaveLength(0);
     expect(store.row).toEqual(legacy);
+  });
+});
+
+describe('testStripeConnectionAction refusals', () => {
+  beforeEach(() => {
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform');
+    vault.values.clear();
+    store.accountId = 'acct_1';
+    store.accountError = null;
+    store.row = {
+      config_id: 'cfg-1', tenant: 'tenant-1', provider_type: 'stripe', is_enabled: true,
+      credentials_vault_path: 'tenant/tenant-1/stripe_payment_secret_key',
+      configuration: { publishable_key: 'pk_test_x' },
+    };
+  });
+  afterEach(() => {
+    store.accountError = null;
+    vi.unstubAllEnvs();
+  });
+
+  it.each<[string, () => void, string, string]>([
+    ['missing billing:update', () => { hasPermission.mockResolvedValueOnce(false); },
+      'stripe-payment/permission-denied', 'Permission denied: Cannot test the Stripe connection'],
+    ['an unavailable platform account ID', () => { vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', ''); },
+      'stripe-payment/platform-identity-unavailable', 'Stripe platform account identity is unavailable. Contact your operator.'],
+    ['a key for the platform account', () => { store.accountId = 'acct_platform'; },
+      'stripe-payment/platform-account-refused', 'The platform Stripe account cannot be used for tenant payments'],
+    ['an account other than the bound one', () => { store.row!.configuration.stripe_account_id = 'acct_original'; },
+      'stripe-import/account-mismatch', 'The saved Stripe credentials now point to a different account than the tenant’s verified binding. Restore the bound account credentials or contact support.'],
+    ['a key Stripe rejects', () => { store.accountError = Object.assign(new Error('Invalid API Key provided: sk_test_****'), { type: 'StripeAuthenticationError' }); },
+      'stripe-payment/invalid-api-key', 'Invalid API key - please reconnect'],
+  ])('explains %s', async (_case, arrange, code, error) => {
+    arrange();
+    expect(await testStripeConnectionAction()).toEqual({ success: false, code, error });
+  });
+
+  it.each([
+    ['a plain error', new Error('connect ECONNREFUSED 10.0.0.4:443')],
+    ['a Stripe error that has its own code', Object.assign(new Error('No such account: acct_internal'), { type: 'StripeInvalidRequestError', code: 'resource_missing' })],
+  ])('keeps %s generic and uncoded', async (_case, thrown) => {
+    store.accountError = thrown;
+    expect(await testStripeConnectionAction()).toEqual({ success: false, error: 'Connection test failed' });
   });
 });

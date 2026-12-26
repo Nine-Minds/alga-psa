@@ -20,7 +20,10 @@ import {
   reconcileStripeWebhookEvents, stageStripeWebhook, stripeConfigQuery, stripeWebhookUrls,
   verifyStripeWebhookConfig,
 } from '../payments/stripeWebhookEvents';
-import { stripeCredentialFingerprint, verifyNonPlatformStripeAccount, verifyStripeTenantConfiguration } from '../payments/stripeTenantAccount';
+import {
+  STRIPE_ACCOUNT_MISMATCH_MESSAGE, StripeAccountRefusalError, StripeTenantAccountMismatchError,
+  stripeCredentialFingerprint, verifyNonPlatformStripeAccount, verifyStripeTenantConfiguration,
+} from '../payments/stripeTenantAccount';
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { stripeTenantSecretName } from '../payments/stripeTenantConfig';
@@ -364,7 +367,7 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     const { knex } = await createTenantKnex();
     // Verification can write the tenant's first account binding, so it needs the same permission as import.
     if (!(await hasPermission(user, 'billing', 'update', knex))) {
-      return { success: false, error: 'Permission denied: Cannot test the Stripe connection' };
+      return { success: false, error: 'Permission denied: Cannot test the Stripe connection', code: 'stripe-payment/permission-denied' };
     }
     const config = await stripeConfigQuery(knex, tenant).where({ is_enabled: true }).first();
     const { accountId } = await verifyStripeTenantConfiguration(knex, tenant, config);
@@ -372,8 +375,15 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
   } catch (error: any) {
     logger.error('[PaymentActions] Stripe connection test failed', { error });
 
+    // Only our own refusals are explained. Stripe SDK errors carry a `code` too, and stay generic.
+    if (error instanceof StripeAccountRefusalError) {
+      return { success: false, error: error.message, code: error.code };
+    }
+    if (error instanceof StripeTenantAccountMismatchError) {
+      return { success: false, error: STRIPE_ACCOUNT_MISMATCH_MESSAGE, code: error.code };
+    }
     if (error.type === 'StripeAuthenticationError') {
-      return { success: false, error: 'Invalid API key - please reconnect' };
+      return { success: false, error: 'Invalid API key - please reconnect', code: 'stripe-payment/invalid-api-key' };
     }
 
     return { success: false, error: 'Connection test failed' };

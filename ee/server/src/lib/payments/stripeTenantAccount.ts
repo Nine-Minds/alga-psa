@@ -8,6 +8,17 @@ import type { IPaymentProviderConfig } from 'server/src/interfaces/payment.inter
 import { createStripeClient } from './stripeClient';
 import { stripeTenantSecretName } from './stripeTenantConfig';
 
+export const STRIPE_ACCOUNT_MISMATCH_MESSAGE =
+  'The saved Stripe credentials now point to a different account than the tenant’s verified binding. Restore the bound account credentials or contact support.';
+
+/** A refusal whose message is written for the user; `code` is one of ours, never a Stripe SDK code. */
+export class StripeAccountRefusalError extends Error {
+  constructor(
+    readonly code: 'stripe-payment/platform-identity-unavailable' | 'stripe-payment/platform-account-refused',
+    message: string,
+  ) { super(message); this.name = 'StripeAccountRefusalError'; }
+}
+
 export class StripeTenantAccountMismatchError extends Error {
   readonly code = 'stripe-import/account-mismatch';
   constructor() { super('stripe-import/account-mismatch'); this.name = 'StripeTenantAccountMismatchError'; }
@@ -26,10 +37,14 @@ export function platformStripeAccountId(): string | undefined {
 
 export async function verifyNonPlatformStripeAccount(stripe: Stripe): Promise<string> {
   const platformId = platformStripeAccountId();
-  if (!platformId) throw new Error('Stripe platform account identity is unavailable. Contact your operator.');
+  if (!platformId) {
+    throw new StripeAccountRefusalError('stripe-payment/platform-identity-unavailable', 'Stripe platform account identity is unavailable. Contact your operator.');
+  }
   const { id } = await stripe.accounts.retrieve();
   if (!id || !/^acct_[A-Za-z0-9_]+$/.test(id)) throw new Error('Stripe did not return a valid account identity');
-  if (id === platformId) throw new Error('The platform Stripe account cannot be used for tenant payments');
+  if (id === platformId) {
+    throw new StripeAccountRefusalError('stripe-payment/platform-account-refused', 'The platform Stripe account cannot be used for tenant payments');
+  }
   return id;
 }
 

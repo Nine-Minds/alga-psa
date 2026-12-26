@@ -40,6 +40,14 @@ const ALGA_BARREL_RESTRICTED_PATHS = [
     })),
 ];
 
+// The platform's own Stripe credentials. Flat config replaces, rather than merges, a rule's
+// options when a later block matches the same file, so every block that sets
+// `no-restricted-imports` over tenant request paths has to carry this.
+const OPERATOR_STRIPE_CONFIG_PATTERNS = [{
+    group: ["**/operatorStripeConfig", "**/operatorStripeConfig.*"],
+    message: "Operator Stripe credentials are forbidden in tenant request paths."
+}];
+
 const TS_IGNORES = [
     "eslint-plugin-custom-rules/**/*",
     "eslint.config.js",
@@ -312,12 +320,7 @@ export default [
         ],
         ignores: ["ee/server/src/lib/actions/applianceLicenseActions.ts"],
         rules: {
-            "no-restricted-imports": ["error", {
-                patterns: [{
-                    group: ["**/operatorStripeConfig", "**/operatorStripeConfig.*"],
-                    message: "Operator Stripe credentials are forbidden in tenant request paths."
-                }]
-            }]
+            "no-restricted-imports": ["error", { patterns: OPERATOR_STRIPE_CONFIG_PATTERNS }]
         }
     },
     // Server-action barrel guardrail (dev RSC server-reference-manifest bloat → OOM).
@@ -356,7 +359,8 @@ export default [
         ],
         ignores: ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
         rules: {
-            "no-restricted-imports": ["error", { paths: ALGA_BARREL_RESTRICTED_PATHS }],
+            // LEVERAGE: friction eslint-restricted-imports-replace — overlapping blocks must restate each other's restrictions.
+            "no-restricted-imports": ["error", { paths: ALGA_BARREL_RESTRICTED_PATHS, patterns: OPERATOR_STRIPE_CONFIG_PATTERNS }],
         },
     },
     // Configuration for test files

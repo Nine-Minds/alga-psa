@@ -167,7 +167,8 @@ export const StripeConnectionSettings: React.FC = () => {
         toast.success(result.data?.status || t('integrations.stripe.toasts.connectionSuccess', { defaultValue: 'Connection successful!' }));
       } else {
         console.error('Stripe test failed:', result.error);
-        toast.error(t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }));
+        // A coded refusal carries an explanation written for the user.
+        toast.error((result.code && result.error) || t('integrations.stripe.errors.testConnection', { defaultValue: 'Connection test failed' }));
       }
     } catch (error) {
       console.error('Stripe test error:', error);
