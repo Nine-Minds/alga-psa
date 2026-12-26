@@ -633,6 +633,9 @@ vaultAgent:
   role: alga-psa
   secretPath: secret/data/alga-psa/server
   sharedSecretPath: secret/data/alga-psa/shared
+  # Read the agent's own renewed token from a file instead of a fixed VAULT_TOKEN.
+  # The agent's role then needs every permission the server uses.
+  injectToken: false
   gcpServiceAccount:
     # Optional Vault-injected Google service account JSON for ADC on non-GKE/on-prem.
     # When secretPath is set, the chart injects a file and sets GOOGLE_APPLICATION_CREDENTIALS.

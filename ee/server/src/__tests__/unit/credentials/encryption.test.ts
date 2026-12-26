@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { getSecretMock } = vi.hoisted(() => ({
@@ -204,6 +208,46 @@ describe('credential encryption — Vault Transit round-trip (mocked HTTP)', () 
     await expect(
       encryptCredentialValues({ password: 'x', otpSecret: null })
     ).rejects.toThrow(/Vault Transit/);
+  });
+});
+
+describe('credential encryption — VAULT_TOKEN_FILE', () => {
+  let directory: string;
+  let tokenFile: string;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'vault-token-'));
+    tokenFile = join(directory, 'token');
+    delete process.env.ALGA_VAULT_TOKEN;
+    delete process.env.VAULT_TOKEN;
+    process.env.VAULT_ADDR = 'https://vault.example.test';
+    process.env.VAULT_TOKEN_FILE = tokenFile;
+  });
+  afterEach(() => rm(directory, { recursive: true, force: true }));
+
+  it('sends a renewed token on the next request', async () => {
+    const tokens: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      tokens.push((init?.headers as Record<string, string>)['x-vault-token']);
+      return new Response(JSON.stringify({ data: { ciphertext: 'vault:v1:x' } }), { status: 200 });
+    }));
+
+    await writeFile(tokenFile, 'first\n');
+    await encryptCredentialValues({ password: 'x', otpSecret: null });
+    await writeFile(tokenFile, 'renewed\n');
+    await encryptCredentialValues({ password: 'x', otpSecret: null });
+
+    expect(tokens).toEqual(['first', 'renewed']);
+  });
+
+  it('fails when the file is missing instead of switching to the AES key', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(schemeForNewWrites()).toBe(CREDENTIAL_SCHEME_VAULT_TRANSIT);
+    await expect(encryptCredentialValues({ password: 'x', otpSecret: null })).rejects.toThrow(/VAULT_TOKEN_FILE/);
+    expect(getSecretMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

@@ -119,6 +119,10 @@
       "import": "./dist/lib/numberInput.js",
       "types": "./src/lib/numberInput.ts"
     },
+    "./vaultToken": {
+      "import": "./dist/lib/vaultToken.js",
+      "types": "./src/lib/vaultToken.ts"
+    },
     "./secrets": {
       "import": "./dist/lib/secrets/index.js",
       "types": "./src/lib/secrets/index.ts"

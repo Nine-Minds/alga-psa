@@ -96,6 +96,7 @@ When using the `vault` provider, ensure these environment variables are set:
 
 - `VAULT_ADDR` - Vault server URL (e.g., `https://vault.example.com`)
 - `VAULT_TOKEN` - Authentication token for Vault
+- `VAULT_TOKEN_FILE` - Path of a file holding the token. It is read for every request, so a renewed token takes effect without a restart. Used instead of `VAULT_TOKEN` when both are set
 - `VAULT_APP_SECRET_PATH` - Path for application secrets (default: `kv/data/app/secrets`)
 - `VAULT_TENANT_SECRET_PATH_TEMPLATE` - Path template for tenant secrets (default: `kv/data/tenants/{tenantId}/secrets`)
 
