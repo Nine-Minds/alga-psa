@@ -746,7 +746,7 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | Notifications and email templates | `settings:read` to view, `settings:update` to change |
 | RMM, Entra, Microsoft, Google, Teams and Hudu integrations | `system_settings:read` to view, `system_settings:update` to change |
 | NinjaOne and Huntress | `settings:read` and `settings:update` |
-| QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage` |
+| QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage`. The sync health panel's errored operations list also needs `exports_execute`; without it the errored count shows as plain text. |
 
 **Other settings and admin pages**
 
