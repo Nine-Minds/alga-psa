@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '@ee/lib/testing/db-test-utils';
+import { prepareTicketCommentAdmission } from '@alga-psa/search/acl';
 import { buildRelevanceRequest } from '../../services/smartSearch/scoreBatch';
 import { TICKET_RELEVANCE } from '../../services/smartSearch/entities/ticket';
 
 vi.mock('@alga-psa/search/acl', () => ({
   aclPredicateSql: vi.fn(() => ({ sql: 'TRUE', bindings: [] })),
+  // The live comment check is proven on the real schema by commentAudienceSurfaces (server
+  // integration); this file's temporary tables have no comments to admit.
+  prepareTicketCommentAdmission: vi.fn(async () => ({ sql: 'TRUE', bindings: [] })),
 }));
 vi.mock('@alga-psa/search/runAppSearch', () => ({
   resolveSearchPrincipal: vi.fn(async () => ({ userId: 'reader', permissions: ['ticket:read'], clientAccess: { mode: 'all' } })),
@@ -53,7 +57,7 @@ describe('ticket smart-search SQL redaction', () => {
         CREATE TEMP TABLE users (tenant uuid, user_id uuid, first_name text, last_name text) ON COMMIT DROP;
         CREATE TEMP TABLE teams (tenant uuid, team_id uuid, team_name text) ON COMMIT DROP;
         CREATE TEMP TABLE app_search_index (
-          tenant uuid, object_type text, parent_id uuid, body text, metadata jsonb, source_updated_at timestamptz
+          tenant uuid, object_type text, parent_id text, body text, metadata jsonb, source_updated_at timestamptz
         ) ON COMMIT DROP;
       `);
       const boardId = '71000000-0000-4000-8000-000000000021';
@@ -130,6 +134,10 @@ describe('ticket smart-search SQL redaction', () => {
       expect(commentQuery?.bindings).not.toContain(IDS.restricted);
       expect(commentQuery?.bindings).not.toContain(IDS.otherMask);
       expect(commentQuery?.bindings).not.toContain(IDS.wildcard);
+      // The live check is prepared for unredacted tickets only.
+      const admitted = vi.mocked(prepareTicketCommentAdmission).mock.calls.flatMap((call) => call[3]);
+      expect(admitted).toContain(IDS.open);
+      for (const redacted of [IDS.restricted, IDS.otherMask, IDS.wildcard]) expect(admitted).not.toContain(redacted);
     } finally {
       await trx.rollback();
     }

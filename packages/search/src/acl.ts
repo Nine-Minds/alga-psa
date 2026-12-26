@@ -370,6 +370,70 @@ export function registerSearchVisibilityVerifier(
   };
 }
 
+/**
+ * The live comment check for an index row aliased `s`: the comment exists, is not deleted, is
+ * published, is on a ticket in `readableTickets`, and has an audience this reader may see.
+ * `matchIndexedParent` also requires the live ticket to be the row's indexed parent, for readers
+ * that group comment text by `s.parent_id`. The caller has already checked `user.tenant`.
+ */
+function ticketCommentAdmissionSql(
+  knex: Knex,
+  user: SearchAclPrincipal & { tenant: string },
+  readableTickets: Knex.QueryBuilder,
+  { matchIndexedParent }: { matchIndexedParent: boolean },
+): SqlFragment {
+  const comments = tenantDb(knex, user.tenant).table('comments as c');
+  const scoped = tenantDb(knex, user.tenant);
+  scoped.tenantJoin(comments, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id', { type: 'left' });
+  scoped.tenantJoin(comments, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
+  comments.select('c.comment_id').whereRaw("c.comment_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END")
+    .whereNull('c.deleted_at').where('c.publish_state', 'published')
+    .whereIn('c.ticket_id', readableTickets.clone());
+  if (matchIndexedParent) comments.whereRaw('c.ticket_id::text = s.parent_id');
+  const reader = restrictedAudienceReader(user);
+  if (!user.isInternal) comments.where('c.is_internal', false).whereRaw('(?) = ?', [commentAudienceSql(knex, 'ct', 'rc', 'c'), 'requester']);
+  else if (reader !== undefined) {
+    if (reader?.kind !== 'seat') comments.whereRaw('FALSE');
+    else comments.whereRaw('(?) = ANY(?::text[])', [commentAudienceSql(knex, 'ct', 'rc', 'c'), contentAudiencesVisibleTo('seat')]);
+  }
+  const commentSql = comments.toSQL();
+  return { sql: `EXISTS (${commentSql.sql})`, bindings: [...commentSql.bindings] };
+}
+
+/**
+ * The live comment check for a reader of `ticket_comment` index rows that does not go through
+ * `prepareSearchVisibility`, resolved over `ticketIds` only: a policy SQL cannot express loads and
+ * evaluates every candidate ticket, so the candidates are the caller's chunk, not the tenant. The
+ * predicate expects the index aliased `s` and only removes rows; keep `aclPredicateSql` beside it.
+ * Anything that stops the check from being made admits no comment.
+ */
+export async function prepareTicketCommentAdmission(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity: IUserWithRoles,
+  ticketIds: readonly string[],
+  requestCache = new RequestLocalAuthorizationCache(),
+): Promise<SqlFragment> {
+  const deny = (reason: string): SqlFragment => {
+    logger.warn('[SearchACL] ticket comments withheld', { reason, userId: user.userId, tenant: user.tenant });
+    return { sql: 'FALSE', bindings: [] };
+  };
+  const { tenant } = user;
+  if (!tenant) return deny('principal has no tenant');
+  // A replacement verifier owns ticket_comment visibility; the built-in predicate cannot stand in for it.
+  if (visibilityVerifiers.get('ticket_comment')?.verifier !== defaultTicketVerifiers.get('ticket_comment')) {
+    return deny('custom ticket_comment verifier registered');
+  }
+  try {
+    const scope = await createTicketReadScope(knex, tenant, identity, requestCache);
+    const tickets = tenantDb(knex, tenant).table('tickets as t').select('t.ticket_id').whereIn('t.ticket_id', [...ticketIds]);
+    await narrowTicketQueryToReadable(knex, scope, tickets, 't');
+    return ticketCommentAdmissionSql(knex, { ...user, tenant }, tickets, { matchIndexedParent: true });
+  } catch (error) {
+    return deny(`policy resolution failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 /** Bind compilation to the active verifier; a replacement without a compiler uses the scan. */
 export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincipal, identity: IUserWithRoles, allowedTypes: readonly SearchObjectType[], requestCache = new RequestLocalAuthorizationCache()): Promise<void> {
   const fragments: SqlFragment[] = [];
@@ -387,22 +451,9 @@ export async function prepareSearchVisibility(knex: Knex, user: SearchAclPrincip
       await narrowTicketQueryToReadable(knex, scope, tickets, 't');
       const readable = tickets.toSQL();
       const ticketSql: SqlFragment = { sql: `EXISTS (SELECT 1 FROM (${readable.sql}) readable WHERE readable.ticket_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END)`, bindings: [...readable.bindings] };
-      const comments = tenantDb(knex, user.tenant).table('comments as c');
-      const scoped = tenantDb(knex, user.tenant);
-      scoped.tenantJoin(comments, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id', { type: 'left' });
-      scoped.tenantJoin(comments, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
-      comments.select('c.comment_id').whereRaw("c.comment_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END")
-        .whereNull('c.deleted_at').where('c.publish_state', 'published')
-        .whereIn('c.ticket_id', tickets.clone());
-      const reader = restrictedAudienceReader(user);
-      if (!user.isInternal) comments.where('c.is_internal', false).whereRaw('(?) = ?', [commentAudienceSql(knex, 'ct', 'rc', 'c'), 'requester']);
-      else if (reader !== undefined) {
-        if (reader?.kind !== 'seat') comments.whereRaw('FALSE');
-        else comments.whereRaw('(?) = ANY(?::text[])', [commentAudienceSql(knex, 'ct', 'rc', 'c'), contentAudiencesVisibleTo('seat')]);
-      }
-      const commentSql = comments.toSQL();
+      const commentSql = ticketCommentAdmissionSql(knex, { ...user, tenant: user.tenant }, tickets, { matchIndexedParent: false });
       // A custom registration remains authoritative; these predicates belong only to the built-ins.
-      for (const [type, fragment] of [['ticket', ticketSql], ['ticket_comment', { sql: `EXISTS (${commentSql.sql})`, bindings: [...commentSql.bindings] }]] as const) {
+      for (const [type, fragment] of [['ticket', ticketSql], ['ticket_comment', commentSql]] as const) {
         if (visibilityVerifiers.get(type)?.verifier !== defaultTicketVerifiers.get(type)) continue;
         fragments.push({ sql: `(s.object_type <> ? OR (${fragment.sql}))`, bindings: [type, ...fragment.bindings] });
         user.fallbackTypes = user.fallbackTypes.filter(candidate => candidate !== type);
