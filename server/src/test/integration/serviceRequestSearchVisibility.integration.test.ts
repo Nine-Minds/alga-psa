@@ -22,6 +22,8 @@ import { getIndexer } from '@alga-psa/search';
 import { runAppSearch, runAppTypeahead, resolveClientAccess } from '@alga-psa/search/runAppSearch';
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
+import { reindexRowsAfterWatermark } from '@alga-psa/jobs/lib/handlers/searchReconcileHandler';
+import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { registerServerLocaleResolver } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { contactGroupIds, setContactGroups } from '../../../test-utils/contactGroups';
@@ -1315,7 +1317,57 @@ describe('service-request visibility across search and portal reads', () => {
     await expectPortalAndSearch(fixture, []);
   });
 
-  it('rejects missing and stale sources, null scope, foreign tenant index rows and failed visibility resolution', async () => {
+  it.each([
+    { hidden: [] },
+    { hidden: ['request_name'] },
+  ])('keeps a request on every surface after its ticket is deleted (hidden fields: $hidden)', async ({ hidden }) => {
+    const fixture = await seed();
+    const { tenant, table, ids, client, internal } = fixture;
+    const ticketId = randomUUID();
+    await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: '3688', title: 'Execution result', client_id: client });
+    // Written without a new timestamp, so that only the deletion leaves the index row behind its source.
+    await table('service_request_submissions').where({ submission_id: ids.direct }).update({ created_ticket_id: ticketId });
+    if (hidden.length > 0) {
+      for (const user of [viewer, internal]) await publishPolicy(fixture, user, 'selected_clients', hidden);
+    }
+    const expectEverywhere = async () => {
+      const own = groupRows.map(key => ids[key]).sort();
+      const all = companyRows.map(key => ids[key]).concat(hidden.length > 0 ? [] : ids.other).sort();
+      expect((await listMyServiceRequestSubmissionsAction()).map(row => row.submission_id).sort()).toEqual(own);
+      expect(await getDashboardMetrics()).toMatchObject({ serviceRequests: own.length });
+      for (const [user, expected] of [[viewer, own], [internal, all]] as const) {
+        const page = await search(fixture, user);
+        expect(page.results.map(row => row.id).sort()).toEqual(expected);
+        expect(page.totalCount).toBe(expected.length);
+        const recent = await search(fixture, user, { sort: 'recent', limit: 1 });
+        const rest = await search(fixture, user, { sort: 'recent', cursor: recent.nextCursor });
+        expect([...recent.results, ...rest.results].map(row => row.id).sort()).toEqual(expected);
+        expect((await typeahead(fixture, user)).totalCount).toBe(expected.length);
+        const admitted = await runWithTenant(tenant, async () => {
+          const acl = await resolveSearchAclPrincipal(trx, user, await resolveClientAccess(trx, tenant, user));
+          return verifyResultVisibility(trx, acl, Object.values(ids).map(id => ({ type, id })));
+        });
+        expect(admitted.map(row => row.id).sort()).toEqual(expected);
+      }
+    };
+    await expectEverywhere();
+
+    await runWithTenant(tenant, () => deleteTicketChildRecords(trx, ticketId, tenant, { ticket_number: '3688' }));
+    await table('tickets').where({ ticket_id: ticketId }).delete();
+    const live = await table('service_request_submissions').where({ submission_id: ids.direct }).first('created_ticket_id', 'updated_at');
+    const indexed = await table('app_search_index').where({ object_type: type, object_id: ids.direct }).first('source_updated_at');
+    expect(live.created_ticket_id).toBeNull();
+    expect(live.updated_at.getTime()).not.toBe(indexed.source_updated_at.getTime());
+    await expectEverywhere();
+
+    // A later submission moves the reconcile watermark past the lagging row, which then stays as it is.
+    await table('service_request_submissions').where({ submission_id: ids.same }).update({ updated_at: new Date(Date.now() + 60_000) });
+    await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids.same))!);
+    expect((await reindexRowsAfterWatermark(trx, tenant, getIndexer(type)!)).reindexed).toBe(0);
+    await expectEverywhere();
+  });
+
+  it('rejects missing sources, null scope, foreign tenant index rows and failed visibility resolution', async () => {
     const fixture = await seed();
     const { tenant, table, ids, group, client, internal } = fixture;
     const missing = randomUUID();
@@ -1325,7 +1377,7 @@ describe('service-request visibility across search and portal reads', () => {
       acl: { clientScopeId: client, requiredPermission: 'service_request:read' },
     });
     await upsertSearchDoc(trx, { tenant: foreign, objectType: type, objectId: ids.viewer, title: 'orchid foreigntenant', url: '/foreign', sourceUpdatedAt: new Date() });
-    await table('service_request_submissions').where({ submission_id: ids.direct }).update({ updated_at: new Date() });
+    await table('app_search_index').where({ object_type: type, object_id: ids.direct }).delete();
     await table('app_search_index').where({ object_type: type, object_id: ids.same }).update({ client_scope_id: null });
     const expected = [ids.viewer, ids.indirect];
     expect((await search(fixture)).results.map(row => row.id)).toEqual(expected);

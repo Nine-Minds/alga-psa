@@ -21,7 +21,7 @@ export interface ServiceRequestSearchSource extends ServiceRequestAuthorizationR
   url?: string;
 }
 
-/** Match the timestamp precision of the Date passed by the indexer. */
+/** Millisecond precision, so a timestamp read back as a Date (projection, page cursor) still matches. */
 const sourceUpdatedAt = "date_trunc('milliseconds', coalesce(submission.updated_at, submission.created_at))";
 
 export function serviceRequestSearchSource(knex: Knex, tenant: string, clientIds: readonly string[] | null) {
@@ -41,11 +41,14 @@ export function selectServiceRequestSearchContent(knex: Knex, query: Knex.QueryB
   );
 }
 
+/**
+ * The index row of a submission. It only says the request is indexed and carries ACL hints; every
+ * searchable field comes from the live row, so an index row older than its source still counts.
+ */
 export function currentServiceRequestIndexRow(index: string) {
   return `${index}.tenant = submission.tenant
       AND ${index}.object_id = submission.submission_id::text
-      AND ${index}.client_scope_id = submission.client_id
-      AND ${index}.source_updated_at = ${sourceUpdatedAt}`;
+      AND ${index}.client_scope_id = submission.client_id`;
 }
 
 export interface ServiceRequestSearchAccess {
@@ -155,6 +158,7 @@ export function projectServiceRequestSearchIndex(
     parent_type: 'NULL::text',
     parent_id: 'NULL::text',
     metadata: "'{}'::jsonb",
+    source_updated_at: 'submission.source_updated_at',
     search_vector: `setweight(public.process_large_lexemes(coalesce(${title}, '')), 'A') || setweight(public.process_large_lexemes(coalesce(${body}, '')), 'C')`,
   };
   return {
@@ -166,7 +170,7 @@ export function projectServiceRequestSearchIndex(
       SELECT ${INDEX_COLUMNS.map(column => `${projectedColumns[column] ?? `s.${column}`} AS ${column}`).join(', ')}
       FROM ${index.sql}
       JOIN (${access.source.sql}) AS submission ON ${currentServiceRequestIndexRow('s')}
-      ${projectedTable ? 'JOIN pg_temp.?? AS doc ON doc.object_id = s.object_id AND doc.source_updated_at = s.source_updated_at' : ''}
+      ${projectedTable ? 'JOIN pg_temp.?? AS doc ON doc.object_id = s.object_id AND doc.source_updated_at = submission.source_updated_at' : ''}
       WHERE s.object_type = '${SERVICE_REQUEST_SEARCH_TYPE}'
     ) s`,
     bindings: [...index.bindings, ...index.bindings, ...access.source.bindings, ...(projectedTable ? [projectedTable] : [])],

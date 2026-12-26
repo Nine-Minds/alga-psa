@@ -22,7 +22,7 @@ describe('submission search relation', () => {
     expect(aclPredicateSql(acl, true).sql).toContain("(s.object_type <> 'service_request_submission' OR (FALSE))");
   });
 
-  it('compiles owner, tenant, client and freshness checks without executing a payload query', async () => {
+  it('compiles owner, tenant and client checks without executing a payload query', async () => {
     const runner = vi.spyOn(db.client, 'runner');
     const access = prepareServiceRequestSearchAccess(db, {
       tenant, subject: { tenant, userId, userType: 'internal' }, contactVisibility: undefined,
@@ -49,7 +49,9 @@ describe('submission search relation', () => {
     expect(sql).toContain('"submission"."submitted_by_user_id" in (?)');
     expect(sql).toContain('"submission"."submitted_by_user_id" is null and "submission"."requester_user_id" in (?)');
     expect(sql).toContain('s.tenant = submission.tenant');
-    expect(sql).toContain('s.source_updated_at = date_trunc');
+    // The index row may lag behind its source, so its own timestamp is neither compared nor returned.
+    expect(sql).not.toContain('s.source_updated_at = ');
+    expect(sql).toContain('submission.source_updated_at AS source_updated_at');
     expect(sql).toContain('public.search_service_request_answers(submission.submitted_payload) AS body');
     expect(sql).toContain("'{}'::jsonb AS metadata");
     expect(bindings.slice(6, 12)).toEqual([tenant, tenant, tenant, clientId, userId, userId]);
@@ -70,6 +72,7 @@ describe('submission search relation', () => {
     expect(() => projectServiceRequestSearchIndex(index, access)).toThrow('requires a projected relation');
     const projected = projectServiceRequestSearchIndex(index, access, 'projected_submissions');
     expect(projected.sql).toContain('JOIN pg_temp.?? AS doc');
+    expect(projected.sql).toContain('doc.source_updated_at = submission.source_updated_at');
     expect(projected.sql).toContain('doc.title AS title');
     expect(projected.sql).toContain('doc.body AS body');
     expect(projected.sql).not.toContain('search_service_request_answers');
