@@ -181,6 +181,20 @@ describe('VisibilityGroupsSettings behavior', () => {
     }));
   });
 
+  it('offers each board as a shared checkbox, marking the ones hidden from the portal', async () => {
+    getClientPortalVisibilityGroupBoardsMock.mockResolvedValue([
+      { board_id: 'board-1', board_name: 'General Support', client_portal_visible: true },
+      { board_id: 'board-2', board_name: 'Internal', client_portal_visible: false },
+    ]);
+    render(<VisibilityGroupsSettings />);
+
+    const hidden = await screen.findByRole('checkbox', { name: 'Internal Hidden from client portal' });
+    expect(hidden).toHaveClass('alga-checkbox');
+    fireEvent.click(screen.getByText('General Support'));
+    expect(screen.getByRole('checkbox', { name: 'General Support' })).toBeChecked();
+    expect(hidden).not.toBeChecked();
+  });
+
   it('lists a group without a limit as not limited, with its service request setting', async () => {
     getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false, service_request_scope: 'group' }]);
     render(<VisibilityGroupsSettings />);

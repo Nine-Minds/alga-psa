@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useToast } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -390,23 +391,22 @@ export function VisibilityGroupsSettings() {
                         }
 
                         const boardId = board.board_id;
-                        const checked = boardIds.includes(boardId);
                         return (
-                          <label key={boardId} className="flex items-center gap-2 text-sm">
-                            <input
-                              id={`visibility-group-board-${boardId}`}
-                              type="checkbox"
-                              checked={checked}
-                              disabled={isSaving || isLoading}
-                              onChange={() => handleSelectBoards(boardId)}
-                            />
-                            <span>{board.board_name}</span>
-                            {board.client_portal_visible === false && (
-                              <span className="text-xs text-muted-foreground">
-                                {t('clientSettings.visibilityGroups.boardHiddenFromPortal', 'Hidden from client portal')}
-                              </span>
-                            )}
-                          </label>
+                          <Checkbox
+                            key={boardId}
+                            id={`visibility-group-board-${boardId}`}
+                            label={board.client_portal_visible === false ? (
+                              <>
+                                {board.board_name}{' '}
+                                <span className="text-xs text-muted-foreground">
+                                  {t('clientSettings.visibilityGroups.boardHiddenFromPortal', 'Hidden from client portal')}
+                                </span>
+                              </>
+                            ) : board.board_name}
+                            checked={boardIds.includes(boardId)}
+                            disabled={isSaving || isLoading}
+                            onChange={() => handleSelectBoards(boardId)}
+                          />
                         );
                       })
                     ) : (

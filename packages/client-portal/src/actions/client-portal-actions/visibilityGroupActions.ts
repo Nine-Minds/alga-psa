@@ -431,7 +431,7 @@ export const getClientPortalVisibilityGroupBoards = withAuth(async (
 
       return tenantDb(trx, tenant).table('boards')
         .where('is_inactive', false)
-        .select('board_id', 'board_name');
+        .select('board_id', 'board_name', 'client_portal_visible');
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);

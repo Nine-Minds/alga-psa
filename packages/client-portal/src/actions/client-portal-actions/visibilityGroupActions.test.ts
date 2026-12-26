@@ -210,12 +210,11 @@ describe('client portal visibility group actions', () => {
   });
 
   it('T002: client portal admin board loading returns active tenant boards without requiring board client ownership', async () => {
-    const boardsWhereMock = vi.fn(() => ({
-      select: vi.fn().mockResolvedValue([
-        { board_id: boardIdOne, board_name: 'General Support' },
-        { board_id: boardIdTwo, board_name: 'Projects' },
-      ]),
-    }));
+    const boardsSelectMock = vi.fn().mockResolvedValue([
+      { board_id: boardIdOne, board_name: 'General Support', client_portal_visible: true },
+      { board_id: boardIdTwo, board_name: 'Projects', client_portal_visible: false },
+    ]);
+    const boardsWhereMock = vi.fn(() => ({ select: boardsSelectMock }));
 
     withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) => {
       const trx = (table: string) => {
@@ -252,9 +251,11 @@ describe('client portal visibility group actions', () => {
     // received the active tenant and that the boards query still filters to active boards.
     expect(tenantDbMock).toHaveBeenCalledWith(expect.anything(), 'tenant-1');
     expect(boardsWhereMock).toHaveBeenCalledWith('is_inactive', false);
+    // The form marks boards that are hidden from the portal.
+    expect(boardsSelectMock).toHaveBeenCalledWith('board_id', 'board_name', 'client_portal_visible');
     expect(boards).toEqual([
-      { board_id: boardIdOne, board_name: 'General Support' },
-      { board_id: boardIdTwo, board_name: 'Projects' },
+      { board_id: boardIdOne, board_name: 'General Support', client_portal_visible: true },
+      { board_id: boardIdTwo, board_name: 'Projects', client_portal_visible: false },
     ]);
   });
 
