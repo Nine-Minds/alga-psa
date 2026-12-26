@@ -1,6 +1,5 @@
 import React from 'react';
-import { Switch } from "@alga-psa/ui/components/Switch";
-import { Label } from "@alga-psa/ui/components/Label";
+import { SettingsField, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import toast from 'react-hot-toast';
@@ -172,28 +171,24 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center space-x-2">
-        <Switch
-          id="credit-auto-apply-enabled"
-          checked={settings.creditAutoApplyEnabled ?? true}
-          onCheckedChange={handleAutoApplyChange}
-        />
-        <div className="space-y-1">
-          <Label htmlFor="credit-auto-apply-enabled">
-            {t('general.creditDrawdown.fields.autoApply.label', {
-              defaultValue: 'Automatically apply credit at finalization'
-            })}
-          </Label>
-          <p className="text-sm text-muted-foreground">
-            {t('general.creditDrawdown.fields.autoApply.help', {
-              defaultValue: 'When enabled, available credit is applied automatically when an invoice is finalized'
-            })}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-field">
+      <SettingsSwitchField
+        id="credit-auto-apply-enabled"
+        checked={settings.creditAutoApplyEnabled ?? true}
+        onCheckedChange={handleAutoApplyChange}
+        label={t('general.creditDrawdown.fields.autoApply.label', {
+          defaultValue: 'Automatically apply credit at finalization'
+        })}
+        help={t('general.creditDrawdown.fields.autoApply.help', {
+          defaultValue: 'When enabled, available credit is applied automatically when an invoice is finalized'
+        })}
+      />
 
-      <div className="space-y-2">
+      <SettingsField
+        help={t('general.creditDrawdown.fields.order.help', {
+          defaultValue: 'Choose the order in which credits are consumed'
+        })}
+      >
         <CustomSelect
           id="credit-application-order"
           options={orderOptions}
@@ -206,15 +201,15 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
             defaultValue: 'Credit application order'
           })}
           className="!w-fit"
+          containerClassName="mb-0"
         />
-        <p className="text-sm text-muted-foreground">
-          {t('general.creditDrawdown.fields.order.help', {
-            defaultValue: 'Choose the order in which credits are consumed'
-          })}
-        </p>
-      </div>
+      </SettingsField>
 
-      <div className="space-y-2">
+      <SettingsField
+        help={t('general.creditDrawdown.fields.serviceTypes.help', {
+          defaultValue: 'Choose whether credit can be applied to all charges or only to charges for the selected service types.'
+        })}
+      >
         <CustomSelect
           id="credit-service-type-restriction-mode"
           options={restrictionModeOptions}
@@ -224,39 +219,35 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
             defaultValue: 'Eligible service types'
           })}
           className="!w-fit"
+          containerClassName="mb-0"
         />
-        <p className="text-sm text-muted-foreground">
-          {t('general.creditDrawdown.fields.serviceTypes.help', {
-            defaultValue: 'Choose whether credit can be applied to all charges or only to charges for the selected service types.'
-          })}
-        </p>
-        {restrictionMode === 'restricted' && (
-          <div className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
-            {serviceTypes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t('general.creditDrawdown.fields.serviceTypes.empty', {
-                  defaultValue: 'No service types configured.'
-                })}
-              </p>
-            ) : (
-              serviceTypes.map((serviceType) => (
-                <Checkbox
-                  key={serviceType.id}
-                  id={`credit-eligible-service-type-${serviceType.id}`}
-                  label={serviceType.name}
-                  checked={selectedIds.includes(serviceType.id)}
-                  onChange={(event) => handleServiceTypeToggle(serviceType.id, event.target.checked)}
-                />
-              ))
-            )}
-            <p className="text-xs text-muted-foreground">
-              {t('general.creditDrawdown.fields.serviceTypes.restricted', {
-                defaultValue: 'Credit is restricted to the selected service types.'
+      </SettingsField>
+      {restrictionMode === 'restricted' && (
+        <div className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          {serviceTypes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t('general.creditDrawdown.fields.serviceTypes.empty', {
+                defaultValue: 'No service types configured.'
               })}
             </p>
-          </div>
-        )}
-      </div>
+          ) : (
+            serviceTypes.map((serviceType) => (
+              <Checkbox
+                key={serviceType.id}
+                id={`credit-eligible-service-type-${serviceType.id}`}
+                label={serviceType.name}
+                checked={selectedIds.includes(serviceType.id)}
+                onChange={(event) => handleServiceTypeToggle(serviceType.id, event.target.checked)}
+              />
+            ))
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t('general.creditDrawdown.fields.serviceTypes.restricted', {
+              defaultValue: 'Credit is restricted to the selected service types.'
+            })}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

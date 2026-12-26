@@ -1249,7 +1249,7 @@ export default function PolicyManagement() {
                       onBack={() => closeWorkspace()}
                       backTo="authorizationBundles"
                     />
-                    <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <div className="flex min-h-control min-w-0 flex-1 flex-wrap items-center gap-2">
                       <CardTitle>{selectedBundleEntry?.name ?? editorData?.bundle.name ?? t('policyManagement.workspace.fallbackBundleName')}</CardTitle>
                       {selectedBundleEntry ? (
                         <Badge variant={selectedBundleEntry.status === 'active' ? 'default' : 'secondary'}>

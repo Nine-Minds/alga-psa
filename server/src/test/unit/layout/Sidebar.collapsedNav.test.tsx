@@ -128,8 +128,8 @@ describe('collapsed active highlight', () => {
 
     const row = sectionRow('menu-home');
     expect(row.className).toContain(ACTIVE_CLASS_HINT);
-    // 40x40 centred, matching the collapsed search button directly above it.
-    expect(row.className).toContain('h-10');
+    // As tall as an open entry, centred, matching the collapsed search button directly above it.
+    expect(row.className).toContain('h-nav-item');
     expect(row.className).toContain('w-10');
     expect(row.className).toContain('mx-auto');
     expect(row.className).toContain('justify-center');

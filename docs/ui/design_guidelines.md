@@ -10,8 +10,9 @@ structure use those tokens.
 ## Principles
 
 1. **One surface, one density.** A card ("tile") is a compact, self-contained
-   unit: `p-4` padding, small type, quiet meta text. Don't mix full-page
-   density (`p-6`, `text-xl` headings) into tile contexts.
+   unit: `p-tile` padding, small type, quiet meta text. Don't mix full-page
+   density (`p-card`, `text-xl` headings) into tile contexts. Sizes and gaps come
+   from the named steps in [Sizes and spacing](#sizes-and-spacing).
 2. **Tokens only.** All colors via `rgb(var(--color-*))` or semantic Tailwind
    tokens (see theming.md). No raw hex, no `text-gray-*` in new code.
 3. **Truncate, never overflow.** Every flex row that carries text needs
@@ -19,6 +20,123 @@ structure use those tokens.
    Horizontal scrolling inside a card is a defect.
 4. **Fail visible.** Loading = pulse skeleton; error = red boxed message;
    empty = quiet sentence with an action. Never a blank card.
+
+## Sizes and spacing
+
+Control heights, button padding and the gaps between things are named steps. The
+values are CSS variables in `server/src/app/globals.css`, the names are listed in
+`packages/ui/src/lib/uiSizes.ts`, and Tailwind and the class merger both read that
+list. A live sample is at `/msp/test/ui-kit`, "Sizes and spacing".
+
+**One set.** The MSP app, the client portal and the public pages (sign-in, quote, payment,
+survey and share links) read the same values. No page, dialog or app picks other sizes.
+Only a touch screen (`pointer: coarse`) gets larger controls. Extension iframes have their
+own styles.
+
+**Control sizes** in px:
+
+| Size | Classes | Pointer | Touch |
+|---|---|---|---|
+| Default: buttons, fields, selects, pickers | `h-control` | 34 | 40 |
+| `sm` | `h-control-sm` | 34 | 40 |
+| `xs` | `h-control-xs` | 24 | 32 |
+| `lg` | `h-control-lg` | 40 | 44 |
+| Button side padding | `px-control-x` | 12 | 12 |
+
+**A screen picks a step, never a number.** Use the control's `size` prop. Don't set
+`h-*`, `min-h-*`, `p-*` or `text-*` on a shared control to change its size. If no step
+fits, change the shared control or add a step. A field or a read-only value drawn by hand
+beside shared controls takes `h-control` and no vertical padding. An icon button in a row of
+controls is square: `h-control w-control p-0`. A loading placeholder of a control takes the
+same step as the control.
+
+**No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
+Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
+moves a button to the next line before its label breaks.
+
+### Spacing rules
+
+The closer two things belong together, the closer they stand. Nothing is scaled by a
+factor: find the relation in this table and use its step.
+
+| Relation | Step | Distance |
+|---|---|---|
+| Page content to the edge of the window | `page-edge` | 12 |
+| Top bar to the first row | `page-top` | 8 |
+| First row (title, actions) to what it heads | `page-head` | 8 |
+| Any other row to what it heads, such as tabs to their content | `head` | 8 |
+| Block to block: sections, cards, tiles | `block` | 12 |
+| Group label to the card under it | `group-label` | 4 |
+| Control to control in a toolbar | `toolbar` | 8 |
+| Card padding, sides / top and bottom | `p-card` (`card-x`, `card-y`) | 16 / 12 |
+| Card heading to the first field | `card-head` | 8 |
+| Title to its description | `title` | 2 |
+| Tile padding, sides / top and bottom | `p-tile` (`tile-x`, `tile-y`) | 16 / 12 |
+| Tile heading to its content | `tile-head` | 6 |
+| Text to a dividing line | `line` | 6 |
+| Fact line to fact line | `fact` | 4 |
+| Field to field | `field` | 12 |
+| Label to its field | `label` | 4 |
+| Field to its help text | `help` | 4 |
+| Dialog padding, sides / top and bottom | `dialog-x`, `dialog-y` | 16 / 12 |
+| List row, above and below its text | `list-row` | 8 |
+| Comment author to the text | `comment-name` | 4 |
+| Comment to comment | `comment` | 12 |
+| Top bar height | `min-h-topbar` | 55 |
+| Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
+
+The side menu values were set on 2026-12-24, the top bar and control heights on
+2026-12-26. The MSP app and the client portal
+have the same top bar height, and the logo row is as tall as the bar beside it. The search
+field and the collapsed menu follow the entry height.
+
+**Page edge.** The shell gives it: `DefaultLayout` and `AlgaDeskMspShell` around every page of
+the main menu, `ClientPortalLayout` in the portal. A page adds no edge of its own. Pages that
+replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
+themselves, with `px-page-edge pt-page-top pb-page-edge`.
+
+**Side menus.** The MSP app and the client portal have the same side menu measures: entry
+height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
+row, footer, collapse button and loading rows. Both take them from `sideMenu` in
+`packages/ui/src/components/sideMenu.tsx`. Change a measure there, never in one menu.
+
+A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,
+`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box.
+
+- Named classes come after the numbered ones in the stylesheet. In a component that
+  joins its classes as text, `h-control` therefore beats a caller's `h-8`.
+- `space-y-*` outranks a margin on a child. A child that needs another gap takes the
+  important form, such as `!mt-line`.
+- A line between two things needs the `line` step on both sides. Where the gap already
+  separates them, leave the line out.
+
+**Settings pages** use `SettingsSections`, `SettingsSection` and `SettingsField` from
+`@alga-psa/ui/components/SettingsSection`: title and description at the left, controls
+at the right, stacked when the card is under 900 px wide.
+
+```tsx
+<SettingsSections>
+  <SettingsSection title={t('currency.title')} description={t('currency.description')}>
+    <SettingsField label={t('currency.label')} htmlFor="default-currency" help={t('currency.help')}>
+      <CustomSelect id="default-currency" … />
+    </SettingsField>
+  </SettingsSection>
+</SettingsSections>
+```
+
+`SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
+subject inside a section, under a line. A table stands at the right like any other
+control, with its "Add" button under it.
+
+**Cards of different heights** stand in `CardColumns` (`@alga-psa/ui/components/CardColumns`),
+not in a grid, so a short card leaves no hole under it. It gives 1 to 4 columns by window
+width, one `block` apart; card *i* stands in column *i* mod *N*, and the cards stay in list
+order for Tab and screen readers. Offer page sizes that fill whole rows at every width: 12,
+24, 36, 48. In Firefox, which can't break a column on demand, each row is as tall as its
+tallest card.
+
+**Pagination** with `variant="clients"` has no background or padding. Under cards it stands on
+the page, one `block` below them; `DataTable` puts it on its own card.
 
 ## Typography scale
 
@@ -48,8 +166,8 @@ Notes:
 ## Composition patterns
 
 **Tile surface** (see `BentoTile.tsx`):
-`rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 flex flex-col min-w-0`.
-Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-2`.
+`rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile flex flex-col min-w-0`.
+Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-tile-head`.
 
 **Header action slot.** Exactly one compact control: a count chip, a
 `h-6 w-6 p-0` ghost icon button (`＋`), or a "View all" text link. Full-size
@@ -104,8 +222,8 @@ tooltip, on hover and on keyboard focus. It is never visible text on the page. E
 destination is one full string under `common:backTo.*`: "Back to tickets", "Back to
 contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
 
-Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a 32 px square button in
-the `soft` variant (tinted fill, neutral arrow) on every screen.
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a square button of the control
+height in the `soft` variant (tinted fill, neutral arrow) on every screen.
 
 ```tsx
 <BackNav href="/msp/billing?tab=quotes" backTo="quotes" />
@@ -359,7 +477,7 @@ node tools/i18n/sentence-case.cjs --check
 
 ## Checklist for a new tile/panel
 
-- [ ] Uses `BentoTile` (or matches its surface exactly) with `p-4`, `min-w-0`
+- [ ] Uses `BentoTile` (or matches its surface exactly) with `p-tile`, `min-w-0`
 - [ ] Title `text-sm font-semibold`, `h-4 w-4` primary icon
 - [ ] Body type from the scale above — nothing larger than `text-sm` except
       hero numerals/timers

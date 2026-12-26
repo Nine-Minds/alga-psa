@@ -404,11 +404,12 @@ describe('billing details of a full transfer', () => {
     };
     const before = (await declared('before')).said;
     for (const absent of ['tags', 'opportunities', 'canned_responses']) expect(before).not.toContain(absent);
-    expect(before).toContain('tickets: opened_closed_by');
-    expect(before.some(line => line.startsWith('organizations'))).toBe(false);
+    expect(before.some(line => /^(tickets|organizations|contacts)/.test(line))).toBe(false);
 
     await db('tag_definitions').insert({ tenant: source, tag_id: randomUUID(), tag_text: 'vip', tagged_type: 'client' });
-    await db('tickets').where({ tenant: source }).update({ due_date: '2026-12-01T00:00:00Z', escalated: true });
+    await db('webhooks').insert({ tenant: source, webhook_id: randomUUID(), name: 'Tickets', url: 'https://hooks.example.invalid', signing_secret_vault_path: 'webhooks/one', created_by_user_id: id.user });
+    // Carried since 2.10, except for the bundle a ticket is in and automatic invoicing.
+    await db('tickets').where({ tenant: source }).update({ due_date: '2026-12-01T00:00:00Z', escalated: true, duplicated_from_ticket_id: randomUUID() });
     await db('clients').where({ tenant: source }).update({ notes: 'Call first', account_manager_id: id.user, auto_invoice: true, properties: { phone: '555', industry: 'Law' } });
     await db('contacts').where({ tenant: source }).update({ notes: 'Prefers email' });
     const opportunity = randomUUID();
@@ -416,11 +417,12 @@ describe('billing details of a full transfer', () => {
       owner_id: id.user, created_by: id.user, currency_code: 'USD', last_activity_at: '2026-09-01T00:00:00Z' });
     await db('quotes').where({ tenant: source }).update({ opportunity_id: opportunity });
     const { path, said } = await declared('after');
-    expect(said).toEqual(expect.arrayContaining(['tags', 'tickets: due_date,opened_closed_by,escalation', 'organizations: notes,account_manager,profile,automatic_invoicing', 'contacts: notes', 'opportunities', 'quotes: opportunity']));
+    expect(said).toEqual(expect.arrayContaining(['webhooks', 'tickets: bundle', 'organizations: automatic_invoicing', 'opportunities', 'quotes: opportunity']));
+    expect(said.some(line => line === 'tags' || line.startsWith('contacts'))).toBe(false);
 
     const preflight = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(preflight).toMatchObject({ state: 'ready', issues: [] });
-    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Tags: these records are not part of this export.', expect.stringMatching(/^tickets: .*due date/),
+    expect(preflight.notCarried).toEqual(expect.arrayContaining(['Webhooks: these records are not part of this export. They hold signing secrets, which never leave a workspace.', 'tickets: the records travel without bundled and duplicated tickets.',
       'Opportunities: these records are not part of this export.', 'quotes: the records travel without linked opportunity.']));
     const unaccepted = randomUUID();
     await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant: unaccepted, name: 'Waiting', email: 'admin@example.invalid', transfer: true, expectedDigest: preflight.package.sha256 }))

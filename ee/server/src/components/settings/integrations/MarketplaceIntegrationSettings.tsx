@@ -1731,7 +1731,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   const p = providersByKey.get(key);
                   setInitialStreamKey(p?.streams[0]?.streamKey ?? '');
                 }}
-                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                 required
               >
                 {providers.map((p) => (
@@ -1806,7 +1806,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     id="marketplace-initial-stream-select"
                     value={initialStreamKey}
                     onChange={(e) => setInitialStreamKey(e.target.value)}
-                    className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                    className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                   >
                     {selectedProvider.streams.map((s) => (
                       <option key={s.streamKey} value={s.streamKey}>
@@ -1905,7 +1905,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 id="marketplace-source-stream-select"
                 value={newSourceStreamKey}
                 onChange={(e) => setNewSourceStreamKey(e.target.value)}
-                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                 required
               >
                 {(

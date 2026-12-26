@@ -587,7 +587,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="h-10 px-3 py-2 bg-white border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
                     {productPrices[0].currency_code}
                   </div>
                 ) : (
@@ -620,7 +620,7 @@ export default function ProjectMaterialsDrawer({
                 </div>
                 <div className="space-y-2">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
-                  <div className="h-10 px-3 py-2 bg-gray-100 border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
                       ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                       : materialsT('costNotConfigured', 'Not configured')}
@@ -645,7 +645,7 @@ export default function ProjectMaterialsDrawer({
               </div>
               <div className="space-y-2">
                 <Label>{materialsT('total', 'Total')}</Label>
-                <div className="h-10 px-3 py-2 bg-white border rounded-md text-gray-700 flex items-center">
+                <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
                   {selectedPrice
                     ? money(saleRate * quantity, selectedPrice.currency_code)
                     : '-'}

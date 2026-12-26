@@ -1580,10 +1580,10 @@
   },
   "clientsGrid": {
     "itemLabel": "klanten",
-    "itemsPerPage18": "18 kaarten/pagina",
-    "itemsPerPage27": "27 kaarten/pagina",
+    "itemsPerPage12": "12 kaarten/pagina",
+    "itemsPerPage24": "24 kaarten/pagina",
     "itemsPerPage36": "36 kaarten/pagina",
-    "itemsPerPage9": "9 kaarten/pagina"
+    "itemsPerPage48": "48 kaarten/pagina"
   },
   "status": {
     "error": "Fout",
