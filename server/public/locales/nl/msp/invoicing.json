@@ -757,6 +757,10 @@
       "integrity_repair": "Gerepareerd voor integriteit",
       "invoice_linkage_repair": "Hersteld na correctie van factuurkoppeling",
       "admin_correction": "Administratief gecorrigeerd",
+      "hourly_usage_arrears_repair": "Overgezet naar facturering achteraf (uur- en verbruiksregels worden achteraf gefactureerd)",
+      "stranded_advance_catch_up": "Inhaalslag voor tijd die is geregistreerd nadat een factuur vooraf was verstuurd",
+      "contract_line_inactive": "Contractregel was inactief",
+      "contract_line_fee_discarded": "Bedrag vervallen bij het verwijderen van de contractregel",
       "initial_materialization": "Gegenereerd op basis van broncadans",
       "backfill_materialization": "Gegenereerd tijdens het aanvullen"
     },

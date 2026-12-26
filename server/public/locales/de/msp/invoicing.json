@@ -757,6 +757,10 @@
       "integrity_repair": "Aus Gründen der Integrität repariert",
       "invoice_linkage_repair": "Nach Korrektur der Rechnungsverknüpfung repariert",
       "admin_correction": "Administrativ korrigiert",
+      "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (stunden- und nutzungsbasierte Zeilen werden im Nachhinein abgerechnet)",
+      "stranded_advance_catch_up": "Nachholung für Zeit, die nach Ausstellung einer Vorausrechnung erfasst wurde",
+      "contract_line_inactive": "Vertragszeile war inaktiv",
+      "contract_line_fee_discarded": "Gebühr beim Entfernen der Vertragszeile verworfen",
       "initial_materialization": "Generiert aus der Quellkadenz",
       "backfill_materialization": "Wird während des Backfills generiert"
     },

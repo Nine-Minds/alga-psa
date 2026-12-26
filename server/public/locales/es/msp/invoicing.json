@@ -794,6 +794,10 @@
       "integrity_repair": "Reparado por integridad",
       "invoice_linkage_repair": "Reparado después de la corrección de vinculación de factura",
       "admin_correction": "Corregido administrativamente",
+      "hourly_usage_arrears_repair": "Pasado a facturación a período vencido (las líneas por horas y por uso se facturan a período vencido)",
+      "stranded_advance_catch_up": "Recuperación del tiempo registrado después de emitir una factura anticipada",
+      "contract_line_inactive": "La línea de contrato estaba inactiva",
+      "contract_line_fee_discarded": "Tarifa descartada al eliminar la línea de contrato",
       "initial_materialization": "Generado a partir de la cadencia fuente",
       "backfill_materialization": "Generado durante el relleno"
     },

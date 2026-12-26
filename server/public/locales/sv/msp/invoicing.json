@@ -757,6 +757,10 @@
       "integrity_repair": "Reparerad för dataintegritet",
       "invoice_linkage_repair": "Reparerad efter rättelse av fakturakoppling",
       "admin_correction": "Rättad administrativt",
+      "hourly_usage_arrears_repair": "Flyttad till fakturering i efterskott (timdebiterade och förbrukningsbaserade avtalsrader faktureras i efterskott)",
+      "stranded_advance_catch_up": "Komplettering för tid som registrerats efter att en förskottsfaktura utfärdats",
+      "contract_line_inactive": "Avtalsraden var inaktiv",
+      "contract_line_fee_discarded": "Avgiften ströks när avtalsraden togs bort",
       "initial_materialization": "Skapad utifrån källans intervall",
       "backfill_materialization": "Skapad vid efterhandskomplettering"
     },

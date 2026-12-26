@@ -757,6 +757,10 @@
       "integrity_repair": "⟦Řḗƥȧīřḗḓ ƒȯř īƞŧḗɠřīŧẏ⟧",
       "invoice_linkage_repair": "⟦Řḗƥȧīřḗḓ ȧƒŧḗř īƞṽȯīƈḗ-ŀīƞķȧɠḗ ƈȯřřḗƈŧīȯƞ⟧",
       "admin_correction": "⟦Ƈȯřřḗƈŧḗḓ ȧḓḿīƞīşŧřȧŧīṽḗŀẏ⟧",
+      "hourly_usage_arrears_repair": "⟦Ḿȯṽḗḓ ŧȯ ȧřřḗȧřş ƀīŀŀīƞɠ (ħȯŭřŀẏ ȧƞḓ ŭşȧɠḗ ŀīƞḗş ƀīŀŀ īƞ ȧřřḗȧřş)⟧",
+      "stranded_advance_catch_up": "⟦Ƈȧŧƈħ-ŭƥ ƒȯř ŧīḿḗ ŀȯɠɠḗḓ ȧƒŧḗř ȧƞ ȧḓṽȧƞƈḗ īƞṽȯīƈḗ ẇȧş īşşŭḗḓ⟧",
+      "contract_line_inactive": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗ ẇȧş īƞȧƈŧīṽḗ⟧",
+      "contract_line_fee_discarded": "⟦Ƒḗḗ ḓīşƈȧřḓḗḓ ẇħḗƞ ŧħḗ ƈȯƞŧřȧƈŧ ŀīƞḗ ẇȧş řḗḿȯṽḗḓ⟧",
       "initial_materialization": "⟦Ɠḗƞḗřȧŧḗḓ ƒřȯḿ şȯŭřƈḗ ƈȧḓḗƞƈḗ⟧",
       "backfill_materialization": "⟦Ɠḗƞḗřȧŧḗḓ ḓŭřīƞɠ ƀȧƈķƒīŀŀ⟧"
     },

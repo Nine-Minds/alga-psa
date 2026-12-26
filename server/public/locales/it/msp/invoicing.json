@@ -757,6 +757,10 @@
       "integrity_repair": "Riparato per integrità",
       "invoice_linkage_repair": "Riparato dopo la correzione del collegamento della fattura",
       "admin_correction": "Corretto amministrativamente",
+      "hourly_usage_arrears_repair": "Passato alla fatturazione posticipata (le righe orarie e a consumo si fatturano in via posticipata)",
+      "stranded_advance_catch_up": "Recupero del tempo registrato dopo l'emissione di una fattura anticipata",
+      "contract_line_inactive": "La riga di contratto era inattiva",
+      "contract_line_fee_discarded": "Importo annullato alla rimozione della riga di contratto",
       "initial_materialization": "Generato dalla cadenza della sorgente",
       "backfill_materialization": "Generato durante il riempimento"
     },

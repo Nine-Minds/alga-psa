@@ -757,6 +757,10 @@
       "integrity_repair": "Reparado para integridade",
       "invoice_linkage_repair": "Reparado após correção de vinculação de fatura",
       "admin_correction": "Corrigido administrativamente",
+      "hourly_usage_arrears_repair": "Movido para faturamento após o período (as linhas por hora e por uso são faturadas após o fim do período)",
+      "stranded_advance_catch_up": "Compensação do tempo registrado após a emissão de uma fatura antecipada",
+      "contract_line_inactive": "A linha de contrato estava inativa",
+      "contract_line_fee_discarded": "Taxa descartada quando a linha de contrato foi removida",
       "initial_materialization": "Gerado a partir da cadência de origem",
       "backfill_materialization": "Gerado durante o preenchimento"
     },
