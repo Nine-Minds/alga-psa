@@ -33,8 +33,45 @@ import { bootstrapInboundWebhookActions } from './inboundWebhooks/actions/bootst
 import { WebhookDeliveryQueue } from './webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from './webhooks/processWebhookDeliveryJob';
 import { setupDevelopmentEnvironment } from './developmentEnvironmentSetup';
+import { createOrderedShutdown } from './shutdown/orderedShutdown';
+import { trackHttpServers } from './shutdown/httpServerDrain';
 
 let isFunctionExecuted = false;
+
+/**
+ * The only owner of SIGTERM and SIGINT in the web process. `next start` must be
+ * launched with NEXT_MANUAL_SIG_HANDLE set, or Next.js exits before this finishes.
+ */
+function registerShutdownHandlers(): void {
+  if (process.env.NODE_ENV === 'production' && !process.env.NEXT_MANUAL_SIG_HANDLE) {
+    logger.warn('NEXT_MANUAL_SIG_HANDLE is not set: Next.js may exit before the ordered shutdown finishes');
+  }
+
+  const shutdown = createOrderedShutdown({
+    // The local dev supervisor sends SIGKILL 5 s after SIGTERM.
+    deadlineMs: 4000,
+    stepTimeoutMs: 1000,
+    logger,
+    exit: (code) => process.exit(code),
+    // Redis closes last: requests, queues and the event bus still use it while stopping.
+    steps: [
+      { name: 'HTTP server', stop: trackHttpServers(), timeoutMs: 1500 },
+      { name: 'notification accumulator', stop: shutdownNotificationAccumulator, timeoutMs: 1500 },
+      { name: 'rate limiter', stop: () => TokenBucketRateLimiter.getInstance().shutdown() },
+      { name: 'delayed email queue', stop: () => DelayedEmailQueue.getInstance().shutdown() },
+      { name: 'event email retry queue', stop: () => EventEmailRetryQueue.getInstance().shutdown() },
+      { name: 'webhook delivery queue', stop: () => WebhookDeliveryQueue.getInstance().shutdown() },
+      { name: 'job runner', stop: stopJobRunner },
+      { name: 'event bus', stop: cleanupEventBus },
+      { name: 'telemetry', stop: async () => (await import('./telemetry/initialization')).shutdownTelemetry() },
+      { name: 'redis clients', stop: closeAllRedisClients },
+    ],
+  });
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+  logger.info('Cleanup handlers registered');
+}
 
 export async function initializeApp() {
   // Prevent multiple executions
@@ -42,6 +79,9 @@ export async function initializeApp() {
     return;
   }
   isFunctionExecuted = true;
+
+  // Before anything that needs stopping, so a signal during startup is handled too.
+  registerShutdownHandlers();
 
   try {
     // Load environment configuration
@@ -386,41 +426,6 @@ export async function initializeApp() {
     }
 
     // Standard invoice templates are shipped as data (AST) and do not require compilation/sync at startup.
-
-    // Register cleanup handlers
-    try {
-      let shuttingDown = false;
-      const shutdown = async () => {
-        if (shuttingDown) return;
-        shuttingDown = true;
-        // Redis closes last: the queues and the event bus still use it while stopping.
-        const steps: Array<[string, () => unknown]> = [
-          ['notification accumulator', shutdownNotificationAccumulator],
-          ['rate limiter', () => TokenBucketRateLimiter.getInstance().shutdown()],
-          ['delayed email queue', () => DelayedEmailQueue.getInstance().shutdown()],
-          ['event email retry queue', () => EventEmailRetryQueue.getInstance().shutdown()],
-          ['webhook delivery queue', () => WebhookDeliveryQueue.getInstance().shutdown()],
-          ['job runner', stopJobRunner],
-          ['event bus', cleanupEventBus],
-          ['redis clients', closeAllRedisClients],
-        ];
-        for (const [name, stop] of steps) {
-          try {
-            await stop();
-          } catch (error) {
-            logger.error(`Failed to stop ${name} during shutdown:`, error);
-          }
-        }
-        process.exit(0);
-      };
-
-      process.on('SIGTERM', shutdown);
-      process.on('SIGINT', shutdown);
-      logger.info('Cleanup handlers registered');
-    } catch (error) {
-      logger.error('Failed to register cleanup handlers:', error);
-      // Continue startup - cleanup handlers are nice to have but not critical
-    }
 
     // Initialize enterprise features
     if (isEnterprise) {

@@ -300,11 +300,6 @@ export async function initializeTelemetry(): Promise<void> {
       logger.error('Failed to create test trace span:', error);
     }
 
-    // Register shutdown handler
-    process.on('SIGTERM', async () => {
-      await shutdownObservability();
-    });
-
   } catch (error) {
     logger.error('Failed to initialize observability:', error);
     // Don't throw - allow application to continue without observability
