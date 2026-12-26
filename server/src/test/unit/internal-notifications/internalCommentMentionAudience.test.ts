@@ -45,6 +45,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
           : [];
     const api: any = {
       select: () => api,
+      whereRaw: () => api,
       whereIn: (col: string, values: any[]) => { rows = rows.filter((r) => values.includes(r[col])); return api; },
       where: (colOrObj: any, val?: any) => {
         const cond = typeof colOrObj === 'string' ? { [colOrObj]: val } : colOrObj;

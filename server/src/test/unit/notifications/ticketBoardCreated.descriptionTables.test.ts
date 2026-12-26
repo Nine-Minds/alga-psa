@@ -16,7 +16,7 @@ vi.mock('@alga-psa/tenancy/lib/tenantDefaultCountry', () => ({ resolveTenantDefa
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual: any = await importOriginal().catch(() => ({}));
   const query: any = {
-    select: () => query, where: () => query, orderBy: () => query, whereNull: () => query,
+    select: () => query, where: () => query, orderBy: () => query, whereNull: () => query, whereRaw: () => query,
     first: async () => null,
   };
   return { ...actual, tenantDb: () => ({ table: () => query, tenantJoin: () => undefined }), getConnection: vi.fn(async () => ({})) };
@@ -61,7 +61,7 @@ const ticketRow: any = {
 
 async function contextFor(description: unknown) {
   const row = { ...ticketRow, attributes: { description: typeof description === 'string' ? description : JSON.stringify(description) } };
-  const knex: any = Object.assign(() => ({ where: () => ({ first: async () => null }) }), {});
+  const knex: any = Object.assign(() => ({ where: () => ({ first: async () => null }) }), { raw: (sql: string) => sql });
   return (await buildTicketSummaryEmailContext(knex, '11111111-2222-3333-4444-555555555555', row, undefined)).baseTicketContext;
 }
 

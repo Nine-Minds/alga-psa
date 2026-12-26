@@ -31,7 +31,7 @@ function fakeDb(rows: Record<string, any>) {
     const key = table.split(' as ')[0];
     let row = rows[key];
     const chain: any = {
-      select: () => chain, where: () => chain, whereNotNull: () => chain, whereNot: () => chain, whereIn: () => chain, orderBy: () => chain,
+      select: () => chain, where: () => chain, whereNotNull: () => chain, whereNot: () => chain, whereIn: () => chain, orderBy: () => chain, whereRaw: () => chain,
       andWhere: (column: string, value: unknown) => {
         if (Array.isArray(row)) row = row.filter(member => member[column.split('.').pop()!] === value);
         return chain;

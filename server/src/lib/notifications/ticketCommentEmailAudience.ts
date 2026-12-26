@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { getActiveWatchListEmails } from '@shared/lib/tickets/watchList';
@@ -127,6 +128,7 @@ async function admitsInternalReader(
     if (!audience) return true;
     const row = await tenantDb(conn, tenant).table('comments')
       .where({ comment_id: commentId, ticket_id: ticketId })
+      .whereRaw('?', [mainStreamCommentSql(conn, 'comments')])
       .first('comment_id', conn.raw('(?) as audience_visible', [audience.commentVisible('comments.comment_id')]));
     if (row?.audience_visible === true) return true;
   }
@@ -158,7 +160,8 @@ export async function resolveCommentEmailAudience(
     .first('ticket_id', 'client_id', 'board_id', 'attributes', 'contact_name_id', 'assigned_to',
       'priority_id', 'category_id', 'ticket_origin', 'source', 'email_metadata');
   if (!ticket) return REFUSED;
-  const comment = await db.table('comments').where({ comment_id: commentId, ticket_id: ticketId }).first();
+  const comment = await db.table('comments').where({ comment_id: commentId, ticket_id: ticketId })
+    .whereRaw('?', [mainStreamCommentSql(conn, 'comments')]).first();
   if (!comment || comment.deleted_at || comment.publish_state === 'canceled') return REFUSED;
 
   const users = await db.table('users').whereRaw('lower(email) = ?', [address]);

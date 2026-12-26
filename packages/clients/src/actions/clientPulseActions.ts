@@ -1,5 +1,6 @@
 'use server';
 
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
@@ -624,6 +625,7 @@ async function fetchService(
 
   const latestComments = trx('comments as c')
     .where('c.tenant', tenant)
+    .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
     .select(
       'c.tenant',
       'c.ticket_id',

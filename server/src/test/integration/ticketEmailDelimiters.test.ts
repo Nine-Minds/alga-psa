@@ -371,6 +371,7 @@ function createQuery(getter: () => any) {
       return builder;
     },
     where: () => builder,
+    whereRaw: () => builder,
     orderBy: () => builder,
     toSQL: () => ({ sql: 'mock-query', bindings: [] }),
     first: () => {

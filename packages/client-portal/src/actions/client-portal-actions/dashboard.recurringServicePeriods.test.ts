@@ -45,6 +45,7 @@ function buildChain(result: any) {
   builder.where = vi.fn(() => builder);
   builder.whereIn = vi.fn(() => builder);
   builder.whereNotNull = vi.fn(() => builder);
+  builder.whereRaw = vi.fn(() => builder);
   builder.modify = vi.fn((callback: (query: any) => void) => {
     callback(builder);
     return builder;

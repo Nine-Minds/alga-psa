@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle';
 import { coManagedConversationBodySources as historySources, coManagedConversationAuthorSources as authorSources } from './conversationPolicy';
@@ -75,6 +76,7 @@ async function readConversation(context: CoManagedSharedWorkContext, cursor?: Co
   customer.tenantJoin(comments, 'comments as root', 't.root_comment_id', 'root.comment_id', {
     on: join => join.andOn('root.thread_id', '=', 't.thread_id').andOn('root.ticket_id', '=', 'c.ticket_id') });
   comments.where('root.publish_state', 'published');
+  comments.whereRaw('?', [mainStreamThreadSql(trx, 't')]);
   const audience = commentAudienceSql(trx, 't', 'root', 'c');
   // The reader's organization is their tenant here: the owner reads everything, the other side of
   // the relationship reads requester and shared_it.

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveCoManagedCommentStep, audienceRecipients } from '../../notifications/coManagedCommentDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { CO_MANAGED_LEDGER } from '@shared/lib/deliveryLedger';
@@ -2144,6 +2145,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         ? await tenantScopedTable(db, 'comments', tenantId)
             .select('author_type')
             .where({ comment_id: comment.id })
+            .whereRaw('?', [mainStreamCommentSql(db, 'comments')])
             .first()
         : null;
       resolvedAuthorType = commentAuthorRow?.author_type

@@ -1,3 +1,4 @@
+import { mainStreamCommentRefSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod, tenantBillingDefaultFields, tenantBillingDefaultReferences } from './workspaceBillingSupport';
 import { declareUncarriedData } from './workspaceTableCoverage';
@@ -353,6 +354,8 @@ export async function exportWorkspaceRecords(
     await declareUncarriedData(trx, tenant, exclude);
   }
   const recordTypes = new RecordTypes(own);
+  // Documents attached in named conversations. One attachment per document, so none is also a main-stream one.
+  const conversationOnly = new Set<string>();
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -389,8 +392,17 @@ export async function exportWorkspaceRecords(
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
     }
+    // AMP carries no conversation, so nothing of a named one travels: neither its threads nor what hangs off its comments.
+    if (entity === 'conversation_threads') query = query.whereRaw('?', [mainStreamThreadSql(trx, mapping.table)]);
+    if (entity === 'ticket_reactions') query = query.whereRaw('?', [mainStreamCommentRefSql(trx, mapping.table)]);
+    // Attachments are all read, marked: a named one's document has to be withheld below.
+    if (entity === 'conversation_files') query = query.select({ main_stream: mainStreamCommentRefSql(trx, mapping.table) });
     let native = await query;
     if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
+    if (entity === 'conversation_files') {
+      for (const row of native) if (row.main_stream === false) conversationOnly.add(String(row.document_id));
+      native = native.filter(row => row.main_stream !== false);
+    }
     if (entity === 'recurring_periods') {
       const supported = native.filter(row => supportedPeriod(row.period_key, row.timing_metadata) && row.schedule_key === recurringSchedule(tenant, row));
       if (supported.length !== native.length) {
@@ -614,12 +626,22 @@ export async function exportWorkspaceRecords(
     const comments = new Set((rows.ticket_comments ?? []).map(row => row.source_record_id));
     for (const attachment of attachments) if (attachment.state !== 'attached' || !comments.has(String(attachment.comment_id))) blocked.add(String(attachment.document_id));
   }
-  const blockedFiles = new Set(documents.filter(row => blocked.has(String(row.document_id))).flatMap(row => [row.file_id, row.thumbnail_file_id, row.preview_file_id]).filter(Boolean).map(String));
+  // A document that is only a named conversation's attachment would arrive as an ordinary ticket
+  // document, without what kept it private. The conversation itself is declared as not carried.
+  // Not counted among the omitted documents below: the named conversation is what is declared.
+  for (const id of conversationOnly) blocked.delete(id);
+  const withheld = new Set([...blocked, ...conversationOnly]);
+  const blockedFiles = new Set(documents.filter(row => withheld.has(String(row.document_id))).flatMap(row => [row.file_id, row.thumbnail_file_id, row.preview_file_id]).filter(Boolean).map(String));
   // A picture kept for a quote outlives its product document, so no document row would block it.
   if (!profile.includeBilling) for (const fileId of await own.table('external_files').whereRaw("metadata->>'kept_for_quotes' = 'true'").pluck('file_id')) blockedFiles.add(String(fileId));
   // A file shared with an admitted document is still legitimate workspace content.
-  for (const row of documents) if (!blocked.has(String(row.document_id))) for (const id of [row.file_id, row.thumbnail_file_id, row.preview_file_id]) blockedFiles.delete(String(id));
-  output.documents = (output.documents ?? []).filter(row => !blocked.has(String(row.source_record_id)));
+  for (const row of documents) if (!withheld.has(String(row.document_id))) for (const id of [row.file_id, row.thumbnail_file_id, row.preview_file_id]) blockedFiles.delete(String(id));
+  output.documents = (output.documents ?? []).filter(row => !withheld.has(String(row.source_record_id)));
+  // Its links, versions and text go with it, without a second statement of something missing.
+  const conversationDocumentIds = new Set([...conversationOnly].map(id => workspaceId('documents', id)));
+  for (const [entity, records] of Object.entries(output)) {
+    output[entity] = records.filter(row => !conversationDocumentIds.has(String(row.document_package_record_id)));
+  }
   output.files = (output.files ?? []).filter(row => !blockedFiles.has(String(row.source_record_id)));
   withholdProductArtifacts(rows, await productArtifactFileIds(trx, tenant), exclude);
   if (blocked.size) {

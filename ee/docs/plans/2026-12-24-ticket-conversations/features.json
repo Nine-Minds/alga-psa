@@ -57,7 +57,7 @@
     "id": "F007",
     "area": "Core",
     "description": "Every existing thread reader excludes named conversations through one shared helper",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -66,7 +66,7 @@
     "id": "F008",
     "area": "Core",
     "description": "A contract test fails when a new thread reader neither uses the helper nor is listed as conversation-aware",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]

@@ -241,7 +241,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.text('state'); t.timestamp('expires_at');
     });
     await db.schema.createTable('comment_threads', t => {
-      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
+      for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by', 'conversation_id']) t.uuid(col);
       t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
     });
     await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });

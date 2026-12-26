@@ -4,7 +4,7 @@ import { createTenantScopedIndexerQuery, tenantJoinIndexerTable } from '../tenan
 import { flattenBlockNote, flattenMarkdown } from '../normalize';
 import type { EntityIndexer, SearchDoc } from '@alga-psa/types';
 import { recordPath } from '@alga-psa/types';
-import { commentAudienceSql } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 
 interface TicketCommentSearchRow {
   comment_id: string;
@@ -102,6 +102,8 @@ function baseTicketCommentQuery(knex: Knex, tenant: string) {
   return query
     .whereNull('c.deleted_at')
     .where('c.publish_state', 'published')
+    // A named conversation is not indexed; loading one returns nothing, which removes any row.
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
     .select(
       'c.comment_id',
       'c.ticket_id',

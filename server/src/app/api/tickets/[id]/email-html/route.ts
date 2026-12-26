@@ -13,6 +13,7 @@
  * render the ticket itself, so this endpoint can never widen them.
  */
 
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -99,7 +100,8 @@ async function readCommentEmailIdentity(
   const scoped = tenantDb(trx, tenant);
   const query = scoped
     .table('comments as c')
-    .where({ 'c.ticket_id': ticketId, 'c.comment_id': commentId });
+    .where({ 'c.ticket_id': ticketId, 'c.comment_id': commentId })
+    .whereRaw('?', [mainStreamCommentSql(trx, 'c')]);
 
   if (portalVisibleOnly) {
     scoped.tenantJoin(query, 'comment_threads as ct', 'c.thread_id', 'ct.thread_id', { type: 'left' });
