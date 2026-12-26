@@ -767,7 +767,7 @@ export class AutopayService {
     }
     if (intent === undefined || (attempt.payment_intent_id && intent?.id !== attempt.payment_intent_id)) return unresolved;
     const terminalFailure = intent?.status === 'requires_payment_method' || intent?.status === 'canceled';
-    const heldLegacyFailure = creditHeld && terminalFailure && intent.amount_received === 0 &&
+    const heldLegacyFailure = creditHeld && intent !== null && terminalFailure && intent.amount_received === 0 &&
       attempt.payment_intent_id === intent.id;
     if (creditHeld && intent?.status !== 'succeeded' && !heldLegacyFailure) return unresolved;
     if (!intent && reservation) {
