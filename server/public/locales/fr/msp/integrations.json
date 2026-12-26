@@ -2897,7 +2897,12 @@
           "sourceTypes": "Types de source",
           "titleTemplate": "Modèle de titre du ticket",
           "titleTemplatePlaceholder": "p. ex. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Non affecté"
+          "unassigned": "Non affecté",
+          "patternSkipped": {
+            "invalid": "Règle ignorée : modèle de message non valide",
+            "unsupported": "Règle ignorée : modèle de message non pris en charge",
+            "too_complex": "Règle ignorée : modèle de message trop complexe"
+          }
         },
         "schedule": {
           "crossesMidnight": "L’heure de fin précède l’heure de début — la fenêtre traverse minuit.",
@@ -5644,7 +5649,9 @@
         "startBeforeEnd": "L’heure de début doit précéder l’heure de fin.",
         "timesMustDiffer": "Les heures de début et de fin doivent être différentes. Utilisez plusieurs jours pour une fenêtre couvrant une journée entière.",
         "unknownTimezone": "Fuseau horaire inconnu : {{timezone}}.",
-        "messagePatternInvalid": "Le modèle de message n’est pas une expression régulière valide."
+        "messagePatternInvalid": "Le modèle de message n’est pas une expression régulière valide.",
+        "messagePatternUnsupported": "Le modèle de message utilise une syntaxe non prise en charge, comme des assertions avant ou arrière ou des références arrière. Supprimez-le et utilisez plutôt des conditions « contient ».",
+        "messagePatternTooComplex": "Le modèle de message est trop long ou trop complexe. Supprimez-le et utilisez plutôt des conditions « contient »."
       }
     },
     "mappings": {

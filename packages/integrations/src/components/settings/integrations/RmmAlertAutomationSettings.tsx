@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { PredicateGroup } from '@alga-psa/predicates';
-import { normalizeRmmAlertConditions } from '@alga-psa/shared/rmm/alerts/contracts';
+import { normalizeRmmAlertConditions, type RmmAlertPatternIssue } from '@alga-psa/shared/rmm/alerts/contracts';
 import RmmAlertPredicateEditor from './RmmAlertPredicateEditor';
 import { RMM_ALERT_PREDICATE_FIELDS } from './rmmAlertPredicateFields';
 import { formatPredicateSummary } from './predicateSummary';
@@ -73,6 +73,7 @@ interface RmmAlertRuleRow {
   priority_order: number;
   conditions: RuleConditions;
   actions: RuleActions;
+  patternIssue?: RmmAlertPatternIssue;
 }
 
 interface RmmMaintenanceWindowRow {
@@ -1616,6 +1617,17 @@ export function RmmAlertAutomationSettings({
                       </div>
                     )}
                     <div className="flex flex-wrap gap-1 mt-1">
+                      {rule.patternIssue && (
+                        <Badge
+                          id={`rule-pattern-issue-${rule.rule_id}`}
+                          variant="warning"
+                          className="text-xs"
+                        >
+                          {t(
+                            `integrations.rmm.alertAutomation.rules.patternSkipped.${rule.patternIssue}`,
+                          )}
+                        </Badge>
+                      )}
                       {ruleSummaryChips(rule, t).map((chip) => (
                         <Badge
                           key={chip}

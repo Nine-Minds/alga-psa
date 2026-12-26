@@ -1,4 +1,6 @@
 export * from './contracts';
+export { rmmAlertRuleConditionsSchema } from './conditionsInput';
+export { compileLegacyMessagePattern, createCompileBudget } from './legacyMessagePattern';
 export { processRmmAlertEvent } from './processRmmAlertEvent';
 export { evaluateAlertRules } from './ruleEvaluator';
 export { findMatchingWindow, isInstantInWindow } from './windowMatcher';

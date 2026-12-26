@@ -15,6 +15,10 @@ import {
   rmmAlertRuleConditionsSchema,
   rmmAlertRuleActionsSchema,
   rmmMaintenanceWindowRecurrenceSchema,
+  normalizeRmmAlertConditions,
+  compileLegacyMessagePattern,
+  createCompileBudget,
+  type RmmAlertPatternIssue,
   type RmmAlertRuleRow,
   type RmmMaintenanceWindowRow,
 } from '@alga-psa/shared/rmm/alerts';
@@ -90,6 +94,25 @@ const windowInputSchema = z
     }
   });
 
+/**
+ * Why evaluation would skip this rule's stored message pattern, if it would.
+ * Rules past the compile budget are left unflagged.
+ */
+function patternIssue(
+  rule: RmmAlertRuleRow,
+  budget: ReturnType<typeof createCompileBudget>,
+): RmmAlertPatternIssue | undefined {
+  let pattern: string | undefined;
+  try {
+    pattern = normalizeRmmAlertConditions(rule.conditions).legacyMessagePattern;
+  } catch {
+    return undefined;
+  }
+  if (pattern === undefined) return undefined;
+  const compiled = compileLegacyMessagePattern(pattern, budget);
+  return compiled.ok === false && compiled.reason !== 'over_budget' ? compiled.reason : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Alert rules
 // ---------------------------------------------------------------------------
@@ -103,7 +126,11 @@ export const listRmmAlertRules = withAuth(
     const rules = await tenantDb(knex, tenant).table('rmm_alert_rules')
       .where({ integration_id: input.integrationId })
       .orderBy('priority_order', 'asc');
-    return { success: true, data: rules as RmmAlertRuleRow[] };
+    const budget = createCompileBudget();
+    return {
+      success: true,
+      data: (rules as RmmAlertRuleRow[]).map((rule) => ({ ...rule, patternIssue: patternIssue(rule, budget) })),
+    };
   }
 );
 

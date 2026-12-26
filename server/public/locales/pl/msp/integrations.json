@@ -2909,7 +2909,12 @@
           "sourceTypes": "Typy źródeł",
           "titleTemplate": "Szablon tytułu zgłoszenia",
           "titleTemplatePlaceholder": "np. [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Nieprzypisane"
+          "unassigned": "Nieprzypisane",
+          "patternSkipped": {
+            "invalid": "Reguła pominięta: nieprawidłowy wzorzec wiadomości",
+            "unsupported": "Reguła pominięta: nieobsługiwany wzorzec wiadomości",
+            "too_complex": "Reguła pominięta: zbyt złożony wzorzec wiadomości"
+          }
         },
         "schedule": {
           "crossesMidnight": "Czas zakończenia jest wcześniejszy niż czas rozpoczęcia — okno przechodzi przez północ.",
@@ -5670,7 +5675,9 @@
         "startBeforeEnd": "Czas rozpoczęcia musi być wcześniejszy niż czas zakończenia.",
         "timesMustDiffer": "Czas rozpoczęcia i zakończenia muszą się różnić. Dla okna obejmującego pełną dobę użyj wielu dni.",
         "unknownTimezone": "Nieznana strefa czasowa: {{timezone}}.",
-        "messagePatternInvalid": "Wzorzec wiadomości nie jest prawidłowym wyrażeniem regularnym."
+        "messagePatternInvalid": "Wzorzec wiadomości nie jest prawidłowym wyrażeniem regularnym.",
+        "messagePatternUnsupported": "Wzorzec wiadomości używa nieobsługiwanej składni, np. asercji wyprzedzających lub wstecznych albo odwołań wstecznych. Usuń go i użyj warunków „zawiera”.",
+        "messagePatternTooComplex": "Wzorzec wiadomości jest zbyt długi lub zbyt złożony. Usuń go i użyj warunków „zawiera”."
       }
     },
     "mappings": {
