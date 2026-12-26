@@ -37,8 +37,8 @@ own styles.
 
 | Size | Classes | Pointer | Touch |
 |---|---|---|---|
-| Default: buttons, fields, selects, pickers | `h-control` | 32 | 40 |
-| `sm` | `h-control-sm` | 32 | 40 |
+| Default: buttons, fields, selects, pickers | `h-control` | 34 | 40 |
+| `sm` | `h-control-sm` | 34 | 40 |
 | `xs` | `h-control-xs` | 24 | 32 |
 | `lg` | `h-control-lg` | 40 | 44 |
 | Button side padding | `px-control-x` | 12 | 12 |
@@ -46,7 +46,9 @@ own styles.
 **A screen picks a step, never a number.** Use the control's `size` prop. Don't set
 `h-*`, `min-h-*`, `p-*` or `text-*` on a shared control to change its size. If no step
 fits, change the shared control or add a step. A field or a read-only value drawn by hand
-beside shared controls takes `h-control` and no vertical padding.
+beside shared controls takes `h-control` and no vertical padding. An icon button in a row of
+controls is square: `h-control w-control p-0`. A loading placeholder of a control takes the
+same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
@@ -80,10 +82,11 @@ factor: find the relation in this table and use its step.
 | List row, above and below its text | `list-row` | 8 |
 | Comment author to the text | `comment-name` | 4 |
 | Comment to comment | `comment` | 12 |
-| Top bar height | `min-h-topbar` | 49 (55 allowed) |
+| Top bar height | `min-h-topbar` | 55 |
 | Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
 
-The top bar and side menu values were set on 2026-12-24. The MSP app and the client portal
+The side menu values were set on 2026-12-24, the top bar and control heights on
+2026-12-26. The MSP app and the client portal
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
@@ -122,8 +125,18 @@ at the right, stacked when the card is under 900 px wide.
 ```
 
 `SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
-subject inside a section, under a line. Tables that need the full width stay outside
-the two columns.
+subject inside a section, under a line. A table stands at the right like any other
+control, with its "Add" button under it.
+
+**Cards of different heights** stand in `CardColumns` (`@alga-psa/ui/components/CardColumns`),
+not in a grid, so a short card leaves no hole under it. It gives 1 to 4 columns by window
+width, one `block` apart; card *i* stands in column *i* mod *N*, and the cards stay in list
+order for Tab and screen readers. Offer page sizes that fill whole rows at every width: 12,
+24, 36, 48. In Firefox, which can't break a column on demand, each row is as tall as its
+tallest card.
+
+**Pagination** with `variant="clients"` has no background or padding. Under cards it stands on
+the page, one `block` below them; `DataTable` puts it on its own card.
 
 ## Typography scale
 
@@ -209,8 +222,8 @@ tooltip, on hover and on keyboard focus. It is never visible text on the page. E
 destination is one full string under `common:backTo.*`: "Back to tickets", "Back to
 contracts". Never interpolate "Back to {{name}}": Polish and German decline the noun.
 
-Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a 32 px square button in
-the `soft` variant (tinted fill, neutral arrow) on every screen.
+Use `BackNav` from `@alga-psa/ui/components/BackNav`. It is a square button of the control
+height in the `soft` variant (tinted fill, neutral arrow) on every screen.
 
 ```tsx
 <BackNav href="/msp/billing?tab=quotes" backTo="quotes" />

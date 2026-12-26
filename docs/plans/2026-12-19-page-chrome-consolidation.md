@@ -820,14 +820,19 @@ data on a screen. The rules and values are in
 
 - Spacing follows how closely two things belong together: 4 inside a pair, 8 from a row to
   what it heads, 12 between fields and between blocks.
-- Controls are 32 px, on touch screens 40 px.
+- Controls are 34 px, on touch screens 40 px. The top bar is 55 px (operator, 2026-12-26,
+  after 32 and 49 were tried in the app).
 - One set of sizes for the MSP app, the client portal and the public pages (operator,
   2026-12-25). An earlier version had a second, roomier set and a list of pages that joined the
   tighter one; both are gone.
 - When a screen's own size disagrees with the shared one, the shared one wins and the
   screen's override is deleted.
 - Settings sections put the title and description at the left and the controls at the
-  right.
+  right, tables included.
+- The ticket title that appears on scroll stands in the top row, not on a line of its own. It
+  takes the width that is left, and a narrow row does not show it.
+- Client cards stand in `CardColumns`, 12, 24, 36 or 48 to a page. The other card grids take it
+  in the list pages card.
 - The side menus of the MSP app and the client portal have identical paddings (operator,
   2026-12-24). Both read `packages/ui/src/components/sideMenu.tsx`.
 - A shared `Card` part has the same padding and title gap on every screen, and a screen
@@ -841,12 +846,13 @@ data on a screen. The rules and values are in
 |---|---|
 | Pages outside the five have the shared controls, cards and page edge, but keep the gaps they set themselves. Pages that add their own `p-6` stand 36 px from the menu | Every other page of the MSP app, the client portal and the public pages, until its card |
 | Drawer padding is 24 px | `Drawer`: the screens inside are laid out for it |
-| About 340 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. The ones taller than 32 px beside a field are gone |
+| About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
 | 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
 | About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
 | Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
-| Loading placeholders of 36 to 40 px stand in for 32 px fields | `h-9` and `h-10` skeletons in the screens |
-| The heading stands above the content, not beside it | Cost rates tab: its tables need the width |
+| Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
+| Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
+| Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
 | Old section layout | Price books and pricing policies tabs in billing settings |
 | Own control sizes | Extension iframes |
