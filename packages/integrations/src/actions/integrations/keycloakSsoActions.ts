@@ -8,8 +8,12 @@ import {
   buildKeycloakIssuer,
   readTenantKeycloakConfig,
 } from '@alga-psa/auth/lib/sso/mspSsoResolution';
+import { assertOidcEndpoint, createOidcFetch, OidcFetchError } from '@alga-psa/shared/lib/net/oidcFetch';
 
-const DISCOVERY_TIMEOUT_MS = 8000;
+// One message for every way discovery can fail: distinct ones would let a caller
+// probe what the server can reach.
+const UNVERIFIED_REALM_MESSAGE =
+  'AlgaPSA could not verify this realm. Check that the server URL is a public HTTPS address and the realm name is correct.';
 const REALM_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export interface KeycloakSsoStatus {
@@ -61,7 +65,7 @@ function normalizeServerUrl(raw: string): string | null {
   } catch {
     return null;
   }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.protocol !== 'https:') return null;
   if (parsed.search || parsed.hash || parsed.username || parsed.password) return null;
   const pathname = parsed.pathname.replace(/\/+$/, '');
   return `${parsed.protocol}//${parsed.host}${pathname}`;
@@ -91,34 +95,38 @@ async function getRedirectUri(): Promise<string> {
   return `${computeBaseUrl(base)}/api/auth/callback/keycloak`;
 }
 
-// NextAuth fetches this same document at sign-in, so an unreachable realm or a
-// mismatched issuer would fail every login; catch it at save time instead.
+function rejectDiscovery(issuer: string, reason: string): string {
+  // Reason and hostname only: no response body, secret or resolved address.
+  console.warn('[keycloak-sso] realm verification failed', { reason, hostname: new URL(issuer).hostname });
+  return UNVERIFIED_REALM_MESSAGE;
+}
+
+// NextAuth fetches this same document at sign-in, so an unreachable realm, a
+// mismatched issuer or a refused token endpoint would fail every login; catch it
+// at save time instead.
 async function verifyOidcDiscovery(issuer: string): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
   try {
-    const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
-      signal: controller.signal,
+    const response = await createOidcFetch()(`${issuer}/.well-known/openid-configuration`, {
       headers: { accept: 'application/json' },
     });
-    if (!response.ok) {
-      return `The realm did not answer OpenID discovery (HTTP ${response.status}). Check the server URL and realm name.`;
-    }
-    const document = (await response.json().catch(() => null)) as { issuer?: unknown } | null;
-    if (!document || typeof document.issuer !== 'string') {
-      return 'The realm returned an unexpected OpenID discovery document.';
-    }
+    if (response.status !== 200) return rejectDiscovery(issuer, `http_${response.status}`);
+    const document = (await response.json().catch(() => null)) as
+      { issuer?: unknown; token_endpoint?: unknown } | null;
+    if (!document || typeof document.issuer !== 'string') return rejectDiscovery(issuer, 'malformed_document');
     if (document.issuer.replace(/\/+$/, '') !== issuer) {
-      return `The realm reports issuer ${document.issuer}, which does not match ${issuer}. Use the public URL Keycloak is configured with.`;
+      return `The realm reports a different issuer than ${issuer}.`;
+    }
+    if (typeof document.token_endpoint !== 'string') return rejectDiscovery(issuer, 'no_token_endpoint');
+    try {
+      // Sign-in sends the client secret here, through the same guard.
+      await assertOidcEndpoint(document.token_endpoint);
+    } catch (error) {
+      const reason = error instanceof OidcFetchError ? error.reason : 'network';
+      return rejectDiscovery(issuer, `token_endpoint_${reason}`);
     }
     return null;
   } catch (error) {
-    const reason = error instanceof Error && error.name === 'AbortError'
-      ? 'timed out'
-      : error instanceof Error ? error.message : String(error);
-    return `AlgaPSA could not reach the realm's OpenID discovery endpoint (${reason}).`;
-  } finally {
-    clearTimeout(timer);
+    return rejectDiscovery(issuer, error instanceof OidcFetchError ? error.reason : 'network');
   }
 }
 
@@ -166,6 +174,9 @@ export const saveKeycloakSsoSettings = withAuth(async (
   try {
     if (!(await canManage(user))) return { success: false, error: 'Forbidden' };
 
+    if (/^http:\/\//i.test(cleanInput(input.url))) {
+      return { success: false, error: 'The Keycloak server URL must start with https://. Plain HTTP would send the client secret unencrypted.' };
+    }
     const url = normalizeServerUrl(input.url);
     if (!url) return { success: false, error: 'Enter the Keycloak server URL, for example https://keycloak.example.com' };
 

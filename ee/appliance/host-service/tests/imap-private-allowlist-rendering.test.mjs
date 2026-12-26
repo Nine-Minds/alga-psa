@@ -22,8 +22,8 @@ function deploymentContainer(documents, name) {
   return deployment.spec.template.spec.containers.find((container) => container.name === name);
 }
 
-function configuredAllowlist(container) {
-  return container.env?.find((entry) => entry.name === 'EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST')?.value;
+function configuredAllowlist(container, name = 'EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST') {
+  return container.env?.find((entry) => entry.name === name)?.value;
 }
 
 test('on-prem Helm values reach both the application and email-service IMAP policy consumers', () => {
@@ -32,4 +32,13 @@ test('on-prem Helm values reach both the application and email-service IMAP poli
 
   assert.equal(configuredAllowlist(deploymentContainer(application, 'sebastian')), allowlist);
   assert.equal(configuredAllowlist(deploymentContainer(emailService, 'email-service')), allowlist);
+});
+
+test('on-prem Helm values reach the application OIDC private-target policy', () => {
+  const application = render('helm', 'oidc-policy-app', 'oidc.privateTargetAllowlist');
+
+  assert.equal(
+    configuredAllowlist(deploymentContainer(application, 'sebastian'), 'OIDC_PRIVATE_TARGET_ALLOWLIST'),
+    allowlist,
+  );
 });

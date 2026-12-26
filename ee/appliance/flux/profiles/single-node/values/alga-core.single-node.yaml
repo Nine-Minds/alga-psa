@@ -6,6 +6,8 @@ edition: enterprise
 deploymentProfile: appliance
 imap:
   privateTargetAllowlist: ""
+oidc:
+  privateTargetAllowlist: ""
 host: alga.local
 appUrl: https://alga.local
 publicWebhookBaseUrl: "$(NEXT_PUBLIC_BASE_URL)"

@@ -93,6 +93,7 @@ services:
       WORKFLOW_RUNTIME_V2_EVENT_CORRELATION_PATHS_JSON: ${WORKFLOW_RUNTIME_V2_EVENT_CORRELATION_PATHS_JSON:-}
       IMAP_WEBHOOK_SECRET: ${IMAP_WEBHOOK_SECRET:-}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
+      OIDC_PRIVATE_TARGET_ALLOWLIST: ${OIDC_PRIVATE_TARGET_ALLOWLIST:-}
       # NinjaOne Integration Configuration
       # These can be set via environment variables OR via secrets files (mounted at /run/secrets/)
       # The secret provider will check filesystem secrets first (if SECRET_READ_CHAIN includes 'filesystem')

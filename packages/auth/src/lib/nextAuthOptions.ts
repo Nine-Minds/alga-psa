@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import "@alga-psa/auth/types/next-auth";
+import { customFetch } from "@auth/core";
 
 type NextAuthConfig = any;
 // AnalyticsEvents imported dynamically when needed to avoid circular dependency
@@ -784,17 +785,29 @@ async function mapKeycloakProfile(
     });
 }
 
+// Tenant settings are untrusted: their discovery and token requests go through
+// the SSRF guard. Loaded on use so `undici` stays out of bundles that import
+// these options.
+const tenantKeycloakFetch: typeof fetch = async (input, init) => {
+    const { createOidcFetch } = await import("@alga-psa/shared/lib/net/oidcFetch");
+    return createOidcFetch()(input, init);
+};
+
 function buildKeycloakProvider(config: {
     clientId: string;
     clientSecret: string;
     url: string;
     realm: string;
+    fromTenantSettings: boolean;
 }, context?: { teamsTenantId?: string }) {
     return KeycloakProvider({
         clientId: config.clientId,
         clientSecret: config.clientSecret,
         issuer: buildKeycloakIssuer(config.url, config.realm),
         profile: (profile: Record<string, any>) => mapKeycloakProfile(profile, context),
+        // Deployment-level KEYCLOAK_* settings are operator-owned and may point
+        // to an in-cluster HTTP address, so they keep the default fetch.
+        ...(config.fromTenantSettings ? { [customFetch]: tenantKeycloakFetch } : {}),
     });
 }
 
@@ -1756,6 +1769,7 @@ async function getOAuthSecrets(context?: BuildAuthOptionsContext) {
         keycloakClientSecret: keycloakClientSecret || process.env.KEYCLOAK_CLIENT_SECRET || '',
         keycloakUrl: keycloakUrl || process.env.KEYCLOAK_URL || '',
         keycloakRealm: keycloakRealm || process.env.KEYCLOAK_REALM || '',
+        keycloakFromTenantSettings: false,
         microsoftClientId: microsoftClientId || process.env.MICROSOFT_OAUTH_CLIENT_ID || '',
         microsoftClientSecret: microsoftClientSecret || process.env.MICROSOFT_OAUTH_CLIENT_SECRET || '',
         microsoftTenantId: microsoftTenantId || process.env.MICROSOFT_OAUTH_TENANT_ID || '',
@@ -1842,6 +1856,7 @@ async function getOAuthSecrets(context?: BuildAuthOptionsContext) {
                 resolved.keycloakRealm = tenantKeycloak.realm;
                 resolved.keycloakClientId = tenantKeycloak.clientId;
                 resolved.keycloakClientSecret = tenantKeycloak.clientSecret;
+                resolved.keycloakFromTenantSettings = true;
             }
         }
     } catch (error) {
@@ -2149,6 +2164,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                     clientSecret: secrets.keycloakClientSecret,
                     url: secrets.keycloakUrl,
                     realm: secrets.keycloakRealm,
+                    fromTenantSettings: secrets.keycloakFromTenantSettings,
                 }, context),
             ]
             : []),

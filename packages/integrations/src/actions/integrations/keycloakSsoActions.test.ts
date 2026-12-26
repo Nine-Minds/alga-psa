@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// The guarded fetch resolves and connects through these; no external network.
+const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch: fetchMock,
+}));
+vi.mock('node:dns/promises', () => {
+  const lookup = async () => [{ address: '93.184.215.14', family: 4 }];
+  return { default: { lookup }, lookup };
+});
+
 const tenantSecrets = new Map<string, string>();
 const TENANT = 'tenant-1';
 let mockUser: { user_id: string; user_type: string } = { user_id: 'user-1', user_type: 'internal' };
@@ -34,24 +45,21 @@ import {
   saveKeycloakSsoSettings,
 } from './keycloakSsoActions';
 
-function discoveryResponse(issuer: string, ok = true, status = 200) {
-  return { ok, status, json: async () => ({ issuer }) };
+function discoveryResponse(issuer: string) {
+  return Response.json({ issuer, token_endpoint: `${issuer}/protocol/openid-connect/token` });
 }
 
 describe('keycloakSsoActions', () => {
-  const fetchMock = vi.fn();
-
   beforeEach(() => {
     tenantSecrets.clear();
     mockUser = { user_id: 'user-1', user_type: 'internal' };
     hasPermissionValue = true;
     fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
     process.env.NEXTAUTH_URL = 'https://psa.example.com';
   });
 
   it('verifies OpenID discovery, normalizes the URL, and stores the four tenant secrets', async () => {
-    fetchMock.mockResolvedValue(discoveryResponse('https://kc.example.com/realms/acme'));
+    fetchMock.mockImplementation(async () => discoveryResponse('https://kc.example.com/realms/acme'));
 
     const result = await saveKeycloakSsoSettings({
       url: ' https://kc.example.com/ ',
@@ -72,7 +80,7 @@ describe('keycloakSsoActions', () => {
   });
 
   it('rejects a realm whose issuer does not match and writes nothing', async () => {
-    fetchMock.mockResolvedValue(discoveryResponse('http://internal:8080/realms/acme'));
+    fetchMock.mockImplementation(async () => discoveryResponse('http://internal:8080/realms/acme'));
 
     const result = await saveKeycloakSsoSettings({
       url: 'https://kc.example.com',
@@ -82,11 +90,11 @@ describe('keycloakSsoActions', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain('does not match');
+    expect(result.error).toBe('The realm reports a different issuer than https://kc.example.com/realms/acme.');
     expect(tenantSecrets.size).toBe(0);
   });
 
-  it('rejects an unreachable realm with a readable reason', async () => {
+  it('rejects an unreachable realm without repeating the transport error', async () => {
     fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
 
     const result = await saveKeycloakSsoSettings({
@@ -97,12 +105,13 @@ describe('keycloakSsoActions', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain('ECONNREFUSED');
+    expect(result.error).toContain('could not verify this realm');
+    expect(result.error).not.toContain('ECONNREFUSED');
   });
 
   it('keeps the saved secret when the form leaves it blank', async () => {
     tenantSecrets.set(`${TENANT}:keycloak_client_secret`, 'existing');
-    fetchMock.mockResolvedValue(discoveryResponse('https://kc.example.com/realms/acme'));
+    fetchMock.mockImplementation(async () => discoveryResponse('https://kc.example.com/realms/acme'));
 
     const result = await saveKeycloakSsoSettings({
       url: 'https://kc.example.com',
