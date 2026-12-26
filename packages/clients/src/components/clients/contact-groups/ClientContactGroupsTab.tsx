@@ -72,6 +72,12 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
     ? t('clientDetails.contactGroups.scopeSummaryOwn')
     : t('clientDetails.contactGroups.scopeSummaryAll');
 
+  const serviceRequestText = (scope: ClientContactGroup['service_request_scope']) => {
+    if (scope === 'client') return t('clientDetails.contactGroups.serviceRequestSummaryClient');
+    if (scope === 'group') return t('clientDetails.contactGroups.scopeSummaryGroup');
+    return t('clientDetails.contactGroups.serviceRequestSummaryContact');
+  };
+
   const createButton = canManage ? (
     <Button id="client-contact-groups-create-button" onClick={() => setForm({})}>
       {t('clientDetails.contactGroups.create')}
@@ -119,16 +125,21 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
                     ? t('clientDetails.contactGroups.portalVisibilityLimited', { count: group.boards.length })
                     : t('clientDetails.contactGroups.portalVisibilityNotLimited')}
                 </p>
-                {group.limits_portal_visibility && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('clientDetails.contactGroups.scopeSummary', {
-                      tickets: scopeText(group.ticket_scope),
-                      devices: scopeText(group.asset_scope),
-                      projects: scopeText(group.project_scope),
-                    })}
-                    {group.boards.length > 0 && ` · ${group.boards.map((board) => board.board_name).join(', ')}`}
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground">
+                  {group.limits_portal_visibility ? (
+                    <>
+                      {t('clientDetails.contactGroups.scopeSummary', {
+                        tickets: scopeText(group.ticket_scope),
+                        devices: scopeText(group.asset_scope),
+                        projects: scopeText(group.project_scope),
+                        serviceRequests: serviceRequestText(group.service_request_scope),
+                      })}
+                      {group.boards.length > 0 && ` · ${group.boards.map((board) => board.board_name).join(', ')}`}
+                    </>
+                  ) : t('clientDetails.contactGroups.serviceRequestSummary', {
+                    serviceRequests: serviceRequestText(group.service_request_scope),
+                  })}
+                </p>
               </div>
               <div className="flex shrink-0 gap-2">
                 <Button id={`client-contact-groups-tickets-${group.group_id}`} variant="ghost" size="sm" asChild>

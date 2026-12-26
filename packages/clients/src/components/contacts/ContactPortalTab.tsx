@@ -73,6 +73,7 @@ interface VisibilityGroup {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  service_request_scope: 'client' | 'contact' | 'group';
   limits_portal_visibility: boolean;
   group_id: string;
   name: string;
@@ -431,16 +432,18 @@ export function ContactPortalTab({
     }
   };
 
-  const limitingGroups = visibilityGroups.filter(
-    (group) => selectedGroupIds.includes(group.group_id) && group.limits_portal_visibility !== false
-  );
-  // The reports-to tree drives tickets, devices and projects alike. Ticket scope applies per group;
-  // for devices and projects the widest scope wins.
+  const selectedGroups = visibilityGroups.filter((group) => selectedGroupIds.includes(group.group_id));
+  const limitingGroups = selectedGroups.filter((group) => group.limits_portal_visibility !== false);
+  // The reports-to tree drives tickets, devices, projects and service requests alike. Ticket scope
+  // applies per group; for the others the widest scope wins. Service requests reach own and reports
+  // even without a group.
   const hasOwnRecordsScope =
-    limitingGroups.length > 0 && (
-      limitingGroups.some((group) => group.ticket_scope === 'contact') ||
-      limitingGroups.every((group) => group.asset_scope === 'contact') ||
-      limitingGroups.every((group) => group.project_scope === 'contact')
+    selectedGroups.every((group) => group.service_request_scope !== 'client') || (
+      limitingGroups.length > 0 && (
+        limitingGroups.some((group) => group.ticket_scope === 'contact') ||
+        limitingGroups.every((group) => group.asset_scope === 'contact') ||
+        limitingGroups.every((group) => group.project_scope === 'contact')
+      )
     );
 
   useEffect(() => {
@@ -462,9 +465,19 @@ export function ContactPortalTab({
     };
   }, [hasOwnRecordsScope, contact.client_id, contact.contact_name_id, contact.manager_contact_id]);
 
+  const serviceRequestText = (scope: VisibilityGroup['service_request_scope']): string => {
+    if (scope === 'client') return t('portal.visibilityGroups.serviceRequestSummaryClient', { defaultValue: 'Entire company' });
+    if (scope === 'group') return t('portal.visibilityGroups.scopeSummaryGroup', { defaultValue: 'Group and reports' });
+    return t('portal.visibilityGroups.serviceRequestSummaryContact', { defaultValue: 'Own and reports' });
+  };
+
   const groupSummary = (group: VisibilityGroup): string => {
+    const serviceRequests = serviceRequestText(group.service_request_scope);
     if (group.limits_portal_visibility === false) {
-      return t('portal.visibilityGroups.notLimited', { defaultValue: 'not limited' });
+      return [
+        t('portal.visibilityGroups.notLimited', { defaultValue: 'not limited' }),
+        t('portal.visibilityGroups.serviceRequestSummary', { defaultValue: 'Service requests: {{serviceRequests}}', serviceRequests }),
+      ].join(' · ');
     }
     const scopeText = (scope: 'client' | 'contact') => scope === 'contact'
       ? t('portal.visibilityGroups.scopeSummaryOwn', { defaultValue: 'Own' })
@@ -472,10 +485,11 @@ export function ContactPortalTab({
     return [
       t('contactPortalTab.boardCount', { defaultValue: '{{count}} boards', count: group.board_count }),
       t('portal.visibilityGroups.scopeSummary', {
-        defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}',
+        defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}',
         tickets: scopeText(group.ticket_scope),
         devices: scopeText(group.asset_scope),
         projects: scopeText(group.project_scope),
+        serviceRequests,
       }),
     ].join(' · ');
   };
@@ -906,7 +920,7 @@ export function ContactPortalTab({
                 <p className="text-sm text-muted-foreground">
                   {t('portal.visibilityGroups.assignmentHelp')}{' '}
                   {t('portal.visibilityGroups.assignmentRules', {
-                    defaultValue: 'Each group that limits grants its own boards with its own ticket visibility, and the groups add up. Without one, this person has full portal access.'
+                    defaultValue: 'Each group that limits grants its own boards with its own ticket visibility, and the groups add up. Without one, this person sees all of this client’s tickets, devices and projects. Service requests stay limited to their own and those of their reports, unless a group shares more.'
                   })}
                 </p>
               </div>

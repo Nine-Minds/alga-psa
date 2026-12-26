@@ -32,6 +32,16 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
 
   const addable = contacts.filter((contact) => !contact.group_ids.includes(group.group_id) && !contact.is_inactive);
 
+  // Leaving matters in the portal when the group limits its members or shares service requests with them.
+  const changesPortalAccess = group.limits_portal_visibility || group.service_request_scope !== 'contact';
+  const removalName = pendingRemoval?.full_name ?? '';
+  const removalMessage = [
+    t('clientDetails.contactGroups.removeMessage', { name: removalName }),
+    group.limits_portal_visibility && t('clientDetails.contactGroups.removePortalNote'),
+    group.service_request_scope === 'group' && t('clientDetails.contactGroups.removeSharedRequestsNote', { name: removalName }),
+    group.service_request_scope === 'client' && t('clientDetails.contactGroups.removeAllRequestsNote', { name: removalName }),
+  ].filter(Boolean).join(' ');
+
   const run = async (work: () => Promise<void>) => {
     setIsBusy(true);
     try {
@@ -84,7 +94,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
                   variant="ghost"
                   size="sm"
                   aria-label={t('clientDetails.contactGroups.removeMemberLabel', { name: member.full_name })}
-                  onClick={() => group.limits_portal_visibility
+                  onClick={() => changesPortalAccess
                     ? setPendingRemoval(member)
                     : void removeMember(member.contact_name_id)}
                   disabled={isBusy}
@@ -138,7 +148,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
           if (member) await removeMember(member.contact_name_id);
         }}
         title={t('clientDetails.contactGroups.removeTitle')}
-        message={t('clientDetails.contactGroups.removeMessage', { name: pendingRemoval?.full_name ?? '' })}
+        message={removalMessage}
         confirmLabel={t('clientDetails.contactGroups.removeMember')}
         cancelLabel={t('common.actions.cancel')}
       />

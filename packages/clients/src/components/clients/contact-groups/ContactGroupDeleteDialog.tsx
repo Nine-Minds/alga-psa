@@ -86,6 +86,13 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
           {t('clientDetails.contactGroups.deletePortalNote')}
         </p>
       )}
+      {memberCount > 0 && usage.serviceRequestScope !== 'contact' && (
+        <p id="client-contact-groups-delete-requests-note" className="font-medium">
+          {usage.serviceRequestScope === 'group'
+            ? t('clientDetails.contactGroups.deleteSharedRequestsNote')
+            : t('clientDetails.contactGroups.deleteAllRequestsNote')}
+        </p>
+      )}
       {usage.ticketCount > 0 && (
         <p id="client-contact-groups-delete-tickets">
           {t('clientDetails.contactGroups.deleteTickets', { count: usage.ticketCount })}

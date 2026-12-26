@@ -384,7 +384,7 @@
       "selectedClients": "registros em escopos de cliente selecionados",
       "sameTeam": "registros pertencentes à mesma equipe",
       "selectedBoards": "registros em painéis selecionados",
-      "sameVisibilityGroup": "registros de contatos no grupo de visibilidade ou na hierarquia de quem visualiza, incluindo seus subordinados diretos e indiretos"
+      "sameVisibilityGroup": "registros de contatos que compartilham um grupo de contatos com quem visualiza"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloqueia a autoaprovação",
@@ -664,7 +664,7 @@
       "contact": "Contatos",
       "interaction": "Interações",
       "schedule_entry": "Entradas de agenda",
-      "service_request_submission": "Service requests"
+      "service_request_submission": "Solicitações de serviço"
     },
     "actions": {
       "read": "Ler",

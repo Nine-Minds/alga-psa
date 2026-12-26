@@ -22,12 +22,13 @@ export interface VisibilityGroupMemberContact {
 interface VisibilityGroupMembersProps {
   groupId: string;
   limitsPortalVisibility: boolean;
+  serviceRequestScope: 'client' | 'contact' | 'group';
   /** Every contact of the client; the ones in this group are its members. */
   contacts: VisibilityGroupMemberContact[];
   onChanged: () => Promise<void>;
 }
 
-export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, contacts, onChanged }: VisibilityGroupMembersProps) {
+export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, serviceRequestScope, contacts, onChanged }: VisibilityGroupMembersProps) {
   const { t } = useTranslation('client-portal');
   const { toast } = useToast();
   const [selectedContactId, setSelectedContactId] = useState('');
@@ -36,6 +37,22 @@ export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, contac
 
   const members = contacts.filter((contact) => contact.group_ids.includes(groupId));
   const addable = contacts.filter((contact) => !contact.group_ids.includes(groupId));
+
+  // Leaving matters in the portal when the group limits its members or shares service requests with them.
+  const changesPortalAccess = limitsPortalVisibility || serviceRequestScope !== 'contact';
+  const removalName = pendingRemoval?.full_name || pendingRemoval?.email || '';
+  const removalMessage = [
+    t('clientSettings.visibilityGroups.removeMessage', { defaultValue: '{{name}} leaves this group.', name: removalName }),
+    limitsPortalVisibility && t('clientSettings.visibilityGroups.removeFullAccessNote', 'If no other group limits them, they see all of this client’s tickets, devices and projects in the client portal.'),
+    serviceRequestScope === 'group' && t('clientSettings.visibilityGroups.removeSharedRequestsNote', {
+      defaultValue: '{{name}} and the other members no longer see each other’s service requests, unless another group shares them.',
+      name: removalName,
+    }),
+    serviceRequestScope === 'client' && t('clientSettings.visibilityGroups.removeAllRequestsNote', {
+      defaultValue: '{{name}} then sees only their own service requests and those of their reports, unless another group shares more.',
+      name: removalName,
+    }),
+  ].filter(Boolean).join(' ');
 
   const showError = (description?: string) => toast({
     variant: 'destructive',
@@ -88,7 +105,7 @@ export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, contac
                   defaultValue: 'Remove {{name}} from the group',
                   name: member.full_name || member.email,
                 })}
-                onClick={() => limitsPortalVisibility
+                onClick={() => changesPortalAccess
                   ? setPendingRemoval(member)
                   : void removeMember(member.contact_name_id)}
                 disabled={isBusy}
@@ -144,10 +161,7 @@ export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, contac
           if (member) await removeMember(member.contact_name_id);
         }}
         title={t('clientSettings.visibilityGroups.removeTitle', 'Remove from group?')}
-        message={t('clientSettings.visibilityGroups.removeMessage', {
-          defaultValue: '{{name}} leaves this group. If no other group limits them, they get full access in the client portal.',
-          name: pendingRemoval?.full_name || pendingRemoval?.email || '',
-        })}
+        message={removalMessage}
         confirmLabel={t('clientSettings.visibilityGroups.removeMember', 'Remove')}
         cancelLabel={t('clientSettings.visibilityGroups.cancel', 'Cancel')}
       />

@@ -446,7 +446,7 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('bulkPortalInvitation.visibilityNote', {
             defaultValue:
-              'Each invitation grants the access the contact already has: {{grouped}} are limited by a contact group, {{full}} get full access to their client\'s portal data.',
+              'Each invitation grants the access the contact already has: {{grouped}} are limited by a contact group, {{full}} see all of their client’s tickets, devices and projects. Service requests stay limited to their own and those of their reports, unless a contact group shares more.',
             grouped: preview.groupScoped,
             full: preview.fullAccess,
           })}

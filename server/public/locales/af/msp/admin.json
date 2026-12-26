@@ -384,7 +384,7 @@
       "selectedClients": "rekords van die gekose kliënte",
       "sameTeam": "rekords wat aan dieselfde span behoort",
       "selectedBoards": "rekords op die gekose borde",
-      "sameVisibilityGroup": "rekords vir kontakte in die kyker se sigbaarheidsgroep of verslagdoeningshiërargie, insluitend direkte en indirekte ondergeskiktes"
+      "sameVisibilityGroup": "rekords vir kontakte wat ’n kontakgroep met die kyker deel"
     },
     "constraintSummaries": {
       "notSelfApprover": "die reël verhoed selfgoedkeuring",
@@ -664,7 +664,7 @@
       "contact": "Kontakpersone",
       "interaction": "Interaksies",
       "schedule_entry": "Skedule-inskrywings",
-      "service_request_submission": "Service requests"
+      "service_request_submission": "Diensversoeke"
     },
     "actions": {
       "read": "Lees",

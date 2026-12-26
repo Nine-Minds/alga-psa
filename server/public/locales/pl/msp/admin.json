@@ -384,7 +384,7 @@
       "selectedClients": "rekordy w wybranych zakresach klientów",
       "sameTeam": "rekordy należące do tego samego zespołu",
       "selectedBoards": "rekordy na wybranych tablicach",
-      "sameVisibilityGroup": "rekordy kontaktów w grupie widoczności lub hierarchii podległości osoby przeglądającej, w tym jej bezpośrednich i pośrednich podwładnych"
+      "sameVisibilityGroup": "rekordy kontaktów, które należą do wspólnej grupy kontaktów z osobą przeglądającą"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokuje samozatwierdzenie",
@@ -664,7 +664,7 @@
       "contact": "Kontakty",
       "interaction": "Interakcje",
       "schedule_entry": "Wpisy harmonogramu",
-      "service_request_submission": "Service requests"
+      "service_request_submission": "Wnioski o usługi"
     },
     "actions": {
       "read": "Odczyt",

@@ -116,6 +116,7 @@ const group = {
   board_count: 0,
   assigned_contact_count: 1,
   limits_portal_visibility: true,
+  service_request_scope: 'contact',
 };
 
 const contact = {
@@ -143,6 +144,7 @@ describe('VisibilityGroupsSettings behavior', () => {
     updateClientPortalVisibilityGroupMock.mockResolvedValue(undefined);
     getDeleteImpactMock.mockResolvedValue({
       limitsPortalVisibility: true,
+      serviceRequestScope: 'contact',
       members: [{ contact_name_id: 'contact-1', full_name: 'Restricted User 0415' }],
       serviceRequestCount: 2,
       ticketCount: 3,
@@ -156,7 +158,7 @@ describe('VisibilityGroupsSettings behavior', () => {
   const boardCheckbox = () => document.querySelector('#visibility-group-board-board-1') as HTMLInputElement | null;
   const warning = () => screen.queryByText('This group shows its members no tickets in the client portal.');
 
-  it('limits a new group by default, warns while no board is selected, and hides the controls when off', async () => {
+  it('limits a new group by default, and with the limit off keeps only the service request setting', async () => {
     render(<VisibilityGroupsSettings />);
     await waitFor(() => expect(boardCheckbox()).toBeInTheDocument());
 
@@ -168,19 +170,37 @@ describe('VisibilityGroupsSettings behavior', () => {
 
     fireEvent.click(limit);
     expect(boardCheckbox()).toBeNull();
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByRole('radio', { name: /serviceRequestScopeContact$/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: /serviceRequestScopeGroup$/ }));
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Approvers' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
     await waitFor(() => expect(createClientPortalVisibilityGroupMock).toHaveBeenCalledWith({
-      name: 'Approvers', description: null, limitsPortalVisibility: false,
+      name: 'Approvers', description: null, limitsPortalVisibility: false, serviceRequestScope: 'group',
     }));
   });
 
-  it('lists a group without a limit as not limited', async () => {
-    getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false }]);
+  it('lists a group without a limit as not limited, with its service request setting', async () => {
+    getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false, service_request_scope: 'group' }]);
     render(<VisibilityGroupsSettings />);
-    expect(await screen.findByText(/Portal visibility: not limited/)).toBeInTheDocument();
+    expect(await screen.findByText(/Portal visibility: not limited · Service requests: Group and reports/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['contact', null],
+    ['group', 'Members no longer see each other’s service requests, unless another group shares them.'],
+    ['client', 'Members then see only their own service requests and those of their reports, unless another group shares more.'],
+  ])('says before deleting what a group with %s scope stops sharing', async (serviceRequestScope, note) => {
+    getDeleteImpactMock.mockResolvedValue({
+      limitsPortalVisibility: false, serviceRequestScope, members: [{ contact_name_id: 'contact-1', full_name: 'Restricted User 0415' }],
+      serviceRequestCount: 0, ticketCount: 0,
+    });
+    render(<VisibilityGroupsSettings />);
+    await screen.findByText('Assigned Empty Group');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByTestId('visibility-group-delete-confirmation');
+    expect(document.querySelector('#visibility-group-delete-requests-note')?.textContent ?? null).toBe(note);
   });
 
   it('names the members and counts the forms before deleting, and reports a group that is already gone', async () => {
@@ -193,7 +213,7 @@ describe('VisibilityGroupsSettings behavior', () => {
     const dialog = within(await screen.findByTestId('visibility-group-delete-confirmation'));
     expect(dialog.getByText('Delete this contact group?')).toBeInTheDocument();
     expect(dialog.getByText('Restricted User 0415')).toBeInTheDocument();
-    expect(dialog.getByText('Members that no other group limits get full access in the client portal.')).toBeInTheDocument();
+    expect(dialog.getByText('Members that no other group limits see all of this client’s tickets, devices and projects in the client portal.')).toBeInTheDocument();
     expect(dialog.getByText(/offered to this group: 2\./)).toBeInTheDocument();
     expect(dialog.getByText(/shared with this group: 3\./)).toBeInTheDocument();
 
@@ -238,13 +258,23 @@ describe('VisibilityGroupsSettings behavior', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Restricted User 0415 from the group' }));
 
     const dialog = within(screen.getByTestId('visibility-group-remove-member-confirmation'));
-    expect(dialog.getByText(/Restricted User 0415 leaves this group/)).toBeInTheDocument();
+    expect(dialog.getByText(/^Restricted User 0415 leaves this group\. If no other group limits them, they see all .* client portal\.$/)).toBeInTheDocument();
     expect(removeMemberMock).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(removeMemberMock).toHaveBeenCalledWith({ groupId: 'group-1', contactId: 'contact-1' }));
   });
 
-  it('removes a member of a group that does not limit at once, and reports a refusal', async () => {
+  it('asks before removing a member of a group that only shares service requests', async () => {
+    getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false, service_request_scope: 'group' }]);
+    await toggleMembers();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Restricted User 0415 from the group' }));
+
+    const dialog = within(screen.getByTestId('visibility-group-remove-member-confirmation'));
+    expect(dialog.getByText('Restricted User 0415 leaves this group. Restricted User 0415 and the other members no longer see each other’s service requests, unless another group shares them.')).toBeInTheDocument();
+    expect(removeMemberMock).not.toHaveBeenCalled();
+  });
+
+  it('removes a member of a group that neither limits nor shares at once, and reports a refusal', async () => {
     getClientPortalVisibilityGroupsMock.mockResolvedValue([{ ...group, limits_portal_visibility: false }]);
     removeMemberMock.mockResolvedValue({ actionError: 'Contact not found.' });
     await toggleMembers();
@@ -289,9 +319,9 @@ describe('VisibilityGroupsSettings behavior', () => {
     expect(getClientPortalVisibilityGroupsMock).toHaveBeenCalledTimes(2);
   });
   it.each([
-    ['contact', 'Contact', 'serviceRequestSummaryContact'],
-    ['group', 'Group', 'scopeSummaryGroup'],
-    ['client', 'Client', 'serviceRequestSummaryClient'],
+    ['contact', 'Contact', 'Own and reports'],
+    ['group', 'Group', 'Group and reports'],
+    ['client', 'Client', 'Entire company'],
   ] as const)('selects and summarizes service-request %s scope while retaining the other scopes', async (scope, option, summary) => {
     const saved = { ...group, ticket_scope: 'contact', asset_scope: 'client', project_scope: 'contact', service_request_scope: 'group' };
     getClientPortalVisibilityGroupsMock.mockResolvedValueOnce([saved]).mockResolvedValueOnce([saved])
@@ -318,7 +348,6 @@ describe('VisibilityGroupsSettings behavior', () => {
     await waitFor(() => expect(updateClientPortalVisibilityGroupMock).toHaveBeenCalledWith('group-1', expect.objectContaining({
       ticketScope: 'contact', assetScope: 'client', projectScope: 'contact', serviceRequestScope: scope,
     })));
-    expect(await screen.findByText(new RegExp(`Service requests: clientSettings.visibilityGroups.${summary} ·`))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`Service requests: ${summary} ·`))).toBeInTheDocument();
   });
-
 });

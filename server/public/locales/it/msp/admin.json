@@ -384,7 +384,7 @@
       "selectedClients": "record negli ambiti cliente selezionati",
       "sameTeam": "record di proprietà dello stesso team",
       "selectedBoards": "record nelle bacheche selezionate",
-      "sameVisibilityGroup": "record dei contatti nel gruppo di visibilità o nella gerarchia di chi consulta, compresi i suoi subordinati diretti e indiretti"
+      "sameVisibilityGroup": "record dei contatti che condividono un gruppo di contatti con chi consulta"
     },
     "constraintSummaries": {
       "notSelfApprover": "blocca l'auto-approvazione",
@@ -664,7 +664,7 @@
       "contact": "Contatti",
       "interaction": "Interazioni",
       "schedule_entry": "Voci di pianificazione",
-      "service_request_submission": "Service requests"
+      "service_request_submission": "Richieste di servizio"
     },
     "actions": {
       "read": "Leggi",

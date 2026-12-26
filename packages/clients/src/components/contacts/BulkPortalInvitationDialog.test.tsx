@@ -90,7 +90,7 @@ describe('BulkPortalInvitationDialog', () => {
         onSent={vi.fn()}
       />,
     );
-    expect(await screen.findByText(/1 are limited by a contact group, 1 get full access/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 are limited by a contact group, 1 see all of their client’s tickets, devices and projects\. Service requests stay limited/)).toBeInTheDocument();
   });
 
   it('counts the invitable, names the skip reasons and accounts for every chosen contact', async () => {
@@ -122,7 +122,7 @@ describe('BulkPortalInvitationDialog', () => {
     expect(screen.getByText('1 — no usable email address')).toBeInTheDocument();
     expect(screen.getByText('1 — shared mailbox')).toBeInTheDocument();
     expect(
-      screen.getByText(/1 are limited by a contact group, 0 get full access/),
+      screen.getByText(/1 are limited by a contact group, 0 see all of their client’s tickets, devices and projects\. Service requests stay limited/),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Send 1 invitations'));

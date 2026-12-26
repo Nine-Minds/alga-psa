@@ -384,7 +384,7 @@
       "selectedClients": "poster för valda kunder",
       "sameTeam": "poster som ägs av samma team",
       "selectedBoards": "poster på valda tavlor",
-      "sameVisibilityGroup": "poster för kontakter i den aktuella användarens synlighetsgrupp eller rapporteringshierarki, inklusive direkt och indirekt underställda"
+      "sameVisibilityGroup": "poster för kontakter som delar en kontaktgrupp med den aktuella användaren"
     },
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",
@@ -664,7 +664,7 @@
       "contact": "Kontakter",
       "interaction": "Interaktioner",
       "schedule_entry": "Schemaposter",
-      "service_request_submission": "Service requests"
+      "service_request_submission": "Tjänsteförfrågningar"
     },
     "actions": {
       "read": "Läs",

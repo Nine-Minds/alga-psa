@@ -51,12 +51,12 @@ import ClientContactGroupsTab from './ClientContactGroupsTab';
 
 const named = {
   group_id: 'g-named', name: 'Approvers', description: 'Sign off purchases', limits_portal_visibility: false,
-  ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', boards: [],
+  ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', service_request_scope: 'contact', boards: [],
   members: [{ contact_name_id: 'c-dorothy', full_name: 'Dorothy Gale', email: 'dorothy@oz.test', is_inactive: false }],
 };
 const limited = {
   group_id: 'g-limited', name: 'Night shift', description: null, limits_portal_visibility: true,
-  ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client',
+  ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client', service_request_scope: 'group',
   boards: [{ board_id: 'b-support', board_name: 'Support' }, { board_id: 'b-retired', board_name: 'Retired' }],
   members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null, is_inactive: false }],
 };
@@ -94,8 +94,9 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.getByText('Approvers')).toBeInTheDocument();
     expect(screen.getByText('1 member · Portal visibility: not limited')).toBeInTheDocument();
     expect(screen.getByText('1 member · Portal visibility: limited to 2 boards')).toBeInTheDocument();
-    // Scopes mean something only for the limiting group.
-    expect(screen.getAllByText(/Tickets: Own · Devices: All · Projects: All · Support, Retired/)).toHaveLength(1);
+    // Ticket, device and project scopes mean something only for the limiting group; service requests for both.
+    expect(screen.getByText('Tickets: Own · Devices: All · Projects: All · Service requests: Group and reports · Support, Retired')).toBeInTheDocument();
+    expect(screen.getByText('Service requests: Own and reports')).toBeInTheDocument();
     expect(screen.queryByText(/Dorothy Gale/)).toBeNull();
     click('client-contact-groups-members-toggle-g-named');
     expect(screen.getByText('Dorothy Gale')).toBeInTheDocument();
@@ -120,14 +121,15 @@ describe('ClientContactGroupsTab', () => {
 
     expect(screen.getByRole('switch', { name: 'Limit what members see in the client portal' })).not.toBeChecked();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByRole('radio', { name: 'Own requests and reports' })).toBeChecked();
     expect(byId('client-contact-groups-form-save-button')).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: ' Purchasing ' } });
     click('client-contact-groups-form-save-button');
 
     await waitFor(() => expect(actions.createClientContactGroup).toHaveBeenCalledWith('client-1', {
-      name: 'Purchasing', description: null, limitsPortalVisibility: false,
+      name: 'Purchasing', description: null, limitsPortalVisibility: false, serviceRequestScope: 'contact',
     }));
     await waitFor(() => expect(actions.listClientContactGroups).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -138,7 +140,7 @@ describe('ClientContactGroupsTab', () => {
     click('client-contact-groups-create-button');
     click('client-contact-groups-limit-portal-switch');
 
-    expect(screen.getAllByRole('radio')).toHaveLength(6);
+    expect(screen.getAllByRole('radio')).toHaveLength(9);
     expect(screen.getByText(NO_TICKETS)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('HR'));
     expect(screen.queryByText(NO_TICKETS)).toBeNull();
@@ -147,7 +149,7 @@ describe('ClientContactGroupsTab', () => {
     click('client-contact-groups-form-save-button');
     await waitFor(() => expect(actions.createClientContactGroup).toHaveBeenCalledWith('client-1', {
       name: 'HR only', description: null, limitsPortalVisibility: true, boardIds: ['b-hr'],
-      ticketScope: 'client', assetScope: 'client', projectScope: 'client',
+      ticketScope: 'client', assetScope: 'client', projectScope: 'client', serviceRequestScope: 'contact',
     }));
   });
 
@@ -162,10 +164,12 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.getByText(new RegExp(`${NO_TICKETS} This affects 1 member\\.`))).toBeInTheDocument();
 
     click('client-contact-groups-limit-portal-switch');
-    expect(screen.getByText('1 member gets full access in the client portal when you save, unless another group limits them.')).toBeInTheDocument();
+    expect(screen.getByText('1 member sees all of this client’s tickets, devices and projects when you save, unless another group limits them.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Contact group and reports' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Entire company' }));
     click('client-contact-groups-form-save-button');
     await waitFor(() => expect(actions.updateClientContactGroup).toHaveBeenCalledWith('g-limited', {
-      name: 'Night shift', description: null, limitsPortalVisibility: false,
+      name: 'Night shift', description: null, limitsPortalVisibility: false, serviceRequestScope: 'client',
     }));
   });
 
@@ -192,7 +196,7 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('removes a member at once, but asks first when that gives them full portal access', async () => {
+  it('removes a member at once, but asks first when that changes what they see in the portal', async () => {
     await renderTab();
     click('client-contact-groups-members-toggle-g-named');
     click('client-contact-groups-remove-member-g-named-c-dorothy');
@@ -201,7 +205,7 @@ describe('ClientContactGroupsTab', () => {
 
     click('client-contact-groups-members-toggle-g-limited');
     click('client-contact-groups-remove-member-g-limited-c-tin');
-    expect(await screen.findByText(/Tin Man leaves this group\. If no other group limits them/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Tin Man leaves this group\. If no other group limits them, .* Tin Man and the other members no longer see each other’s service requests/)).toBeInTheDocument();
     expect(actions.removeContactFromGroup).toHaveBeenCalledTimes(1);
     click('client-contact-groups-remove-member-dialog-confirm');
     await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenLastCalledWith('g-limited', 'c-tin'));
@@ -210,7 +214,7 @@ describe('ClientContactGroupsTab', () => {
   it('tells apart the remove buttons of one contact in two open groups', async () => {
     actions.listClientContactGroups.mockResolvedValue({
       canManage: true,
-      groups: [named, { ...limited, limits_portal_visibility: false, members: named.members }],
+      groups: [named, { ...limited, limits_portal_visibility: false, service_request_scope: 'contact', members: named.members }],
     });
     await renderTab();
     click('client-contact-groups-members-toggle-g-named');
@@ -223,9 +227,19 @@ describe('ClientContactGroupsTab', () => {
     await waitFor(() => expect(actions.removeContactFromGroup).toHaveBeenCalledWith('g-limited', 'c-dorothy'));
   });
 
+  it('asks before removing a member of a group that only shares every request of the client', async () => {
+    actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: [{ ...named, service_request_scope: 'client' }] });
+    await renderTab();
+    click('client-contact-groups-members-toggle-g-named');
+    click('client-contact-groups-remove-member-g-named-c-dorothy');
+    expect(await screen.findByText('Dorothy Gale leaves this group. Dorothy Gale then sees only their own service requests and those of their reports, unless another group shares more.')).toBeInTheDocument();
+    expect(actions.removeContactFromGroup).not.toHaveBeenCalled();
+  });
+
   it('names what a delete touches before running it', async () => {
     actions.getContactGroupDeleteImpact.mockResolvedValue({
       limitsPortalVisibility: true,
+      serviceRequestScope: 'group',
       members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null }],
       hiddenMemberCount: 0,
       serviceRequests: [
@@ -239,7 +253,8 @@ describe('ClientContactGroupsTab', () => {
 
     expect(await screen.findByText('Delete “Night shift”?')).toBeInTheDocument();
     await waitFor(() => expect(byId('client-contact-groups-delete-members')).toHaveTextContent('Tin Man'));
-    expect(byId('client-contact-groups-delete-portal-note')).toHaveTextContent('full access in the client portal');
+    expect(byId('client-contact-groups-delete-portal-note')).toHaveTextContent('see all of this client’s tickets, devices and projects');
+    expect(byId('client-contact-groups-delete-requests-note')).toHaveTextContent('Members no longer see each other’s service requests');
     expect(byId('client-contact-groups-delete-forms')).toHaveTextContent('New laptop (no longer offered to anyone)Password reset');
     expect(byId('client-contact-groups-delete-tickets')).toHaveTextContent('The group is removed from 3 tickets.');
     expect(actions.deleteClientContactGroup).not.toHaveBeenCalled();
@@ -250,7 +265,7 @@ describe('ClientContactGroupsTab', () => {
   });
 
   it('counts the members the user may not see instead of calling the group unused', async () => {
-    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: true, members: [], hiddenMemberCount: 2, serviceRequests: [], ticketCount: 0 });
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: true, serviceRequestScope: 'client', members: [], hiddenMemberCount: 2, serviceRequests: [], ticketCount: 0 });
     await renderTab();
     click('client-contact-groups-delete-g-limited');
 
@@ -258,11 +273,12 @@ describe('ClientContactGroupsTab', () => {
       .toHaveTextContent('2 contacts you don’t have access to are removed from the group.'));
     expect(byId('client-contact-groups-delete-members')).toBeNull();
     expect(byId('client-contact-groups-delete-portal-note')).toBeInTheDocument();
+    expect(byId('client-contact-groups-delete-requests-note')).toHaveTextContent('Members then see only their own service requests');
     expect(screen.queryByText('Nothing uses this group.')).toBeNull();
   });
 
   it('does not call a group unused when only tickets carry it', async () => {
-    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: [], hiddenMemberCount: 0, serviceRequests: [], ticketCount: 1 });
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, serviceRequestScope: 'group', members: [], hiddenMemberCount: 0, serviceRequests: [], ticketCount: 1 });
     await renderTab();
     click('client-contact-groups-delete-g-named');
     await waitFor(() => expect(byId('client-contact-groups-delete-tickets')).toHaveTextContent('The group is removed from 1 ticket.'));
@@ -281,11 +297,12 @@ describe('ClientContactGroupsTab', () => {
   });
 
   it('does not mention the portal when deleting a group that never limited it', async () => {
-    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, members: named.members, hiddenMemberCount: 0, serviceRequests: [], ticketCount: 0 });
+    actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, serviceRequestScope: 'contact', members: named.members, hiddenMemberCount: 0, serviceRequests: [], ticketCount: 0 });
     await renderTab();
     click('client-contact-groups-delete-g-named');
     await waitFor(() => expect(byId('client-contact-groups-delete-members')).toBeInTheDocument());
     expect(byId('client-contact-groups-delete-portal-note')).toBeNull();
+    expect(byId('client-contact-groups-delete-requests-note')).toBeNull();
   });
 
   it('shows groups and members but no controls without permission to update contacts', async () => {

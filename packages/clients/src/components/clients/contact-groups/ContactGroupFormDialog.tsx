@@ -19,7 +19,7 @@ import {
   type ClientContactGroup,
   type ContactGroupOptions,
 } from '../../../actions/contactGroupActions';
-import type { ContactGroupScope } from '../../../lib/contactGroupValidation';
+import type { ContactGroupScope, ContactGroupServiceRequestScope } from '../../../lib/contactGroupValidation';
 import { isContactGroupError } from './contactGroupsResult';
 
 interface ContactGroupFormDialogProps {
@@ -43,6 +43,9 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
     asset: group?.asset_scope ?? 'client',
     project: group?.project_scope ?? 'client',
   });
+  const [serviceRequestScope, setServiceRequestScope] = useState<ContactGroupServiceRequestScope>(
+    group?.service_request_scope ?? 'contact'
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   const memberCount = group?.members.length ?? 0;
@@ -62,6 +65,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
         name: name.trim(),
         description: description.trim() || null,
         limitsPortalVisibility: limitsPortal,
+        serviceRequestScope,
         ...(limitsPortal
           ? { boardIds, ticketScope: scopes.ticket, assetScope: scopes.asset, projectScope: scopes.project }
           : {}),
@@ -207,6 +211,36 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
               ))}
             </>
           )}
+
+          <div className="space-y-1">
+            <RadioGroup
+              id="client-contact-groups-service-request-scope"
+              name="client-contact-groups-service-request-scope"
+              label={t('clientDetails.contactGroups.serviceRequestScopeLabel')}
+              value={serviceRequestScope}
+              onChange={(value) => setServiceRequestScope(value as ContactGroupServiceRequestScope)}
+              disabled={isSaving}
+              orientation="vertical"
+              options={[
+                {
+                  value: 'contact',
+                  label: t('clientDetails.contactGroups.serviceRequestScopeContact'),
+                  description: t('clientDetails.contactGroups.serviceRequestScopeContactDescription'),
+                },
+                {
+                  value: 'group',
+                  label: t('clientDetails.contactGroups.serviceRequestScopeGroup'),
+                  description: t('clientDetails.contactGroups.serviceRequestScopeGroupDescription'),
+                },
+                {
+                  value: 'client',
+                  label: t('clientDetails.contactGroups.serviceRequestScopeClient'),
+                  description: t('clientDetails.contactGroups.serviceRequestScopeClientDescription'),
+                },
+              ]}
+            />
+            <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.serviceRequestScopeHelp')}</p>
+          </div>
         </section>
 
         <DialogFooter>

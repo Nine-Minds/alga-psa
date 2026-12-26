@@ -11,6 +11,7 @@ const getUserByContactIdMock = vi.fn();
 const getClientPortalVisibilityGroupsForContactMock = vi.fn();
 const getContactGroupIdsForContactMock = vi.fn();
 const setContactGroupsForContactMock = vi.fn();
+const getContactReportCountMock = vi.fn();
 const getRolesMock = vi.fn();
 const getPortalInvitationsMock = vi.fn();
 const sendPortalInvitationMock = vi.fn();
@@ -111,17 +112,20 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
   // The real Checkbox is a styled native input: consumers pass the standard
   // onChange prop (ContactPortalTab does). Keep onCheckedChange for any
   // callers still using the old callback shape.
-  Checkbox: ({ checked, onChange, onCheckedChange, disabled, id }: any) => (
-    <input
-      type="checkbox"
-      id={id}
-      checked={checked}
-      onChange={(event) => {
-        onChange?.(event);
-        onCheckedChange?.(!checked);
-      }}
-      disabled={disabled}
-    />
+  Checkbox: ({ checked, onChange, onCheckedChange, disabled, id, label }: any) => (
+    <>
+      <input
+        type="checkbox"
+        id={id}
+        checked={checked}
+        onChange={(event) => {
+          onChange?.(event);
+          onCheckedChange?.(!checked);
+        }}
+        disabled={disabled}
+      />
+      <span>{label}</span>
+    </>
   ),
 }));
 
@@ -140,7 +144,7 @@ vi.mock('@alga-psa/ui/components/skeletons/SettingsTabSkeleton', () => ({
 vi.mock('../../actions/contact-actions/contactActions', () => ({
   updateContactPortalAdminStatus: vi.fn(),
   getUserByContactId: (...args: any[]) => getUserByContactIdMock(...args),
-  getContactReportCount: async () => 0,
+  getContactReportCount: (...args: any[]) => getContactReportCountMock(...args),
   getClientPortalVisibilityGroupsForContact: (...args: any[]) =>
     getClientPortalVisibilityGroupsForContactMock(...args),
   getContactGroupIdsForContact: (...args: any[]) =>
@@ -178,6 +182,7 @@ describe('ContactPortalTab visibility groups', () => {
     getPortalInvitationsMock.mockResolvedValue([]);
     sendPortalInvitationMock.mockResolvedValue({ success: true });
     getContactGroupIdsForContactMock.mockResolvedValue({ group_ids: ['group-1'] });
+    getContactReportCountMock.mockResolvedValue(0);
   });
 
   afterEach(() => {
@@ -185,9 +190,9 @@ describe('ContactPortalTab visibility groups', () => {
   });
 
   const groups = [
-    { group_id: 'group-1', name: 'Standard', description: null, board_count: 1, limits_portal_visibility: true, ticket_scope: 'client', asset_scope: 'client', project_scope: 'client' },
-    { group_id: 'group-2', name: 'HR', description: null, board_count: 2, limits_portal_visibility: true, ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client' },
-    { group_id: 'group-3', name: 'Approvers', description: null, board_count: 0, limits_portal_visibility: false, ticket_scope: 'client', asset_scope: 'client', project_scope: 'client' },
+    { group_id: 'group-1', name: 'Standard', description: null, board_count: 1, limits_portal_visibility: true, ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', service_request_scope: 'client' },
+    { group_id: 'group-2', name: 'HR', description: null, board_count: 2, limits_portal_visibility: true, ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client', service_request_scope: 'contact' },
+    { group_id: 'group-3', name: 'Approvers', description: null, board_count: 0, limits_portal_visibility: false, ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', service_request_scope: 'group' },
   ];
   const box = (groupId: string) => document.getElementById(`contact-portal-group-${groupId}`) as HTMLInputElement;
   const renderTab = async () => {
@@ -213,6 +218,30 @@ describe('ContactPortalTab visibility groups', () => {
 
     fireEvent.click(box('group-1'));
     await waitFor(() => expect(setContactGroupsForContactMock).toHaveBeenLastCalledWith('contact-1', ['group-2']));
+  });
+
+  it('shows the service request setting of every group, limiting or not', async () => {
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue(groups);
+    await renderTab();
+    const list = document.getElementById('contact-portal-groups')!;
+    expect(list).toHaveTextContent('Service requests: Entire company');
+    expect(list).toHaveTextContent('Service requests: Own and reports');
+    expect(list).toHaveTextContent('not limited · Service requests: Group and reports');
+  });
+
+  it('counts the reports unless a group already shows every service request of the client', async () => {
+    getClientPortalVisibilityGroupsForContactMock.mockResolvedValue(groups);
+    getContactReportCountMock.mockResolvedValue(2);
+    getContactGroupIdsForContactMock.mockResolvedValue({ group_ids: ['group-3'] });
+    const view = render(
+      <ContactPortalTab contact={contact} currentUserPermissions={{ canInvite: true, canUpdateRoles: true, canRead: true }} />
+    );
+    await waitFor(() => expect(document.getElementById('visibility-group-report-count')).toBeInTheDocument());
+    view.unmount();
+
+    getContactGroupIdsForContactMock.mockResolvedValue({ group_ids: ['group-1'] });
+    await renderTab();
+    await waitFor(() => expect(document.getElementById('visibility-group-report-count')).toBeNull());
   });
 
   it('puts the box back when the change is refused', async () => {

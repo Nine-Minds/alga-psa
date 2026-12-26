@@ -27,7 +27,7 @@ describe('policy screen resource sections', () => {
 });
 
 describe('policy screen relationship summaries', () => {
-  it('uses the same visibility group summary in the policy editor and all admin locales', () => {
+  it('uses the same contact group summary in the policy editor and all admin locales', () => {
     const editor = readFileSync(new URL(
       '../../../../../ee/server/src/components/settings/policy/PolicyManagement.tsx', import.meta.url,
     ), 'utf8');
@@ -36,7 +36,7 @@ describe('policy screen relationship summaries', () => {
 
     const locales = new URL('../../../../public/locales/', import.meta.url);
     const summary = en.policyManagement.templateSummaries.sameVisibilityGroup;
-    expect(summary).toContain('visibility group or reporting tree, including direct and indirect reports');
+    expect(summary).toBe('records for contacts who share a contact group with the viewer');
     for (const locale of readdirSync(locales, { withFileTypes: true }).filter(entry => entry.isDirectory())) {
       const admin = JSON.parse(readFileSync(new URL(`${locale.name}/msp/admin.json`, locales), 'utf8'));
       expect(admin.policyManagement.templateSummaries.sameVisibilityGroup, locale.name).toEqual(expect.any(String));

@@ -33,6 +33,8 @@ import {
 } from '../../actions/client-portal-actions/visibilityGroupActions';
 import { VisibilityGroupMembers, type VisibilityGroupMemberContact } from './VisibilityGroupMembers';
 
+type ServiceRequestScope = 'client' | 'contact' | 'group';
+
 type VisibilityGroup = {
   group_id: string;
   client_id: string;
@@ -41,6 +43,7 @@ type VisibilityGroup = {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  service_request_scope: ServiceRequestScope;
   limits_portal_visibility: boolean;
   board_ids: string[];
   board_count: number;
@@ -74,6 +77,7 @@ export function VisibilityGroupsSettings() {
   const [ticketScope, setTicketScope] = useState<'client' | 'contact'>('client');
   const [assetScope, setAssetScope] = useState<'client' | 'contact'>('client');
   const [projectScope, setProjectScope] = useState<'client' | 'contact'>('client');
+  const [serviceRequestScope, setServiceRequestScope] = useState<ServiceRequestScope>('contact');
   const [limitsPortal, setLimitsPortal] = useState(true);
   const [boardIds, setBoardIds] = useState<string[]>([]);
   const [expandedGroupIds, setExpandedGroupIds] = useState<string[]>([]);
@@ -146,6 +150,7 @@ export function VisibilityGroupsSettings() {
     setTicketScope('client');
     setAssetScope('client');
     setProjectScope('client');
+    setServiceRequestScope('contact');
     setLimitsPortal(true);
   };
 
@@ -180,6 +185,7 @@ export function VisibilityGroupsSettings() {
       setTicketScope(group.ticket_scope);
       setAssetScope(group.asset_scope ?? 'client');
       setProjectScope(group.project_scope ?? 'client');
+      setServiceRequestScope(group.service_request_scope ?? 'contact');
       setLimitsPortal(group.limits_portal_visibility !== false);
     } catch (error) {
       console.error('Failed to load contact group', error);
@@ -208,6 +214,7 @@ export function VisibilityGroupsSettings() {
       name: trimmedName,
       description: description.trim() || null,
       limitsPortalVisibility: limitsPortal,
+      serviceRequestScope,
       ...(limitsPortal ? { boardIds, ticketScope, assetScope, projectScope } : {})
     };
 
@@ -317,6 +324,12 @@ export function VisibilityGroupsSettings() {
     }
   };
 
+  const serviceRequestText = (scope: ServiceRequestScope) => {
+    if (scope === 'client') return t('clientSettings.visibilityGroups.serviceRequestSummaryClient', 'Entire company');
+    if (scope === 'group') return t('clientSettings.visibilityGroups.scopeSummaryGroup', 'Group and reports');
+    return t('clientSettings.visibilityGroups.serviceRequestSummaryContact', 'Own and reports');
+  };
+
   const toggleMembers = (groupId: string) =>
     setExpandedGroupIds((ids) => ids.includes(groupId) ? ids.filter((id) => id !== groupId) : [...ids, groupId]);
 
@@ -362,7 +375,7 @@ export function VisibilityGroupsSettings() {
               />
               {!limitsPortal && (
                 <p id="visibility-group-limit-off-note" className="text-sm text-muted-foreground">
-                  {t('clientSettings.visibilityGroups.limitOffNote', 'This group does not limit what its members see in the client portal.')}
+                  {t('clientSettings.visibilityGroups.limitOffNote', 'This group does not limit which tickets, devices and projects its members see in the client portal.')}
                 </p>
               )}
               {limitsPortal && (
@@ -451,6 +464,25 @@ export function VisibilityGroupsSettings() {
                 />
                 </>
               )}
+              <div className="space-y-1">
+                <RadioGroup
+                  id="portal-visibility-service-request-scope"
+                  name="portal-visibility-service-request-scope"
+                  label={t('clientSettings.visibilityGroups.serviceRequestScopeLabel')}
+                  value={serviceRequestScope}
+                  onChange={(value) => setServiceRequestScope(value as ServiceRequestScope)}
+                  disabled={isSaving || isLoading}
+                  orientation="vertical"
+                  options={[
+                    { value: 'contact', label: t('clientSettings.visibilityGroups.serviceRequestScopeContact'), description: t('clientSettings.visibilityGroups.serviceRequestScopeContactDescription') },
+                    { value: 'group', label: t('clientSettings.visibilityGroups.serviceRequestScopeGroup'), description: t('clientSettings.visibilityGroups.serviceRequestScopeGroupDescription') },
+                    { value: 'client', label: t('clientSettings.visibilityGroups.serviceRequestScopeClient'), description: t('clientSettings.visibilityGroups.serviceRequestScopeClientDescription') },
+                  ]}
+                />
+                <p className="text-sm text-muted-foreground">
+                  {t('clientSettings.visibilityGroups.serviceRequestScopeHelp', 'This applies even when the group does not limit the portal.')}
+                </p>
+              </div>
             </section>
             <div className="flex gap-2">
               <Button id="visibility-group-submit" type="submit" disabled={isSaving || isLoading}>
@@ -480,12 +512,16 @@ export function VisibilityGroupsSettings() {
                       {group.description ? <p className="text-sm text-muted-foreground">{group.description}</p> : null}
                       <p className="text-xs text-muted-foreground">
                         {group.limits_portal_visibility === false
-                          ? t('clientSettings.visibilityGroups.portalVisibilityNotLimited', 'Portal visibility: not limited')
+                          ? <>{t('clientSettings.visibilityGroups.portalVisibilityNotLimited', 'Portal visibility: not limited')} · {t('clientSettings.visibilityGroups.serviceRequestSummary', {
+                            defaultValue: 'Service requests: {{serviceRequests}}',
+                            serviceRequests: serviceRequestText(group.service_request_scope),
+                          })}</>
                           : <>{t('clientSettings.visibilityGroups.scopeSummary', {
-                            defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}',
+                            defaultValue: 'Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}',
                             tickets: t(group.ticket_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
                             devices: t(group.asset_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
                             projects: t(group.project_scope === 'contact' ? 'clientSettings.visibilityGroups.scopeSummaryOwn' : 'clientSettings.visibilityGroups.scopeSummaryAll'),
+                            serviceRequests: serviceRequestText(group.service_request_scope),
                           })} · {group.board_count} {t('clientSettings.visibilityGroups.boardCount', 'boards')}</>} · {group.assigned_contact_count} {t('clientSettings.visibilityGroups.assignmentCount', 'assigned contacts')}
                       </p>
                     </div>
@@ -528,6 +564,7 @@ export function VisibilityGroupsSettings() {
                     <VisibilityGroupMembers
                       groupId={group.group_id}
                       limitsPortalVisibility={group.limits_portal_visibility !== false}
+                      serviceRequestScope={group.service_request_scope}
                       contacts={contacts}
                       onChanged={refreshGroupsAndContacts}
                     />
@@ -555,7 +592,14 @@ export function VisibilityGroupsSettings() {
                   {deleteImpact.members.map((member) => <li key={member.contact_name_id}>{member.full_name}</li>)}
                 </ul>
                 {deleteImpact.limitsPortalVisibility && (
-                  <p>{t('clientSettings.visibilityGroups.deleteFullAccessNote', 'Members that no other group limits get full access in the client portal.')}</p>
+                  <p>{t('clientSettings.visibilityGroups.deleteFullAccessNote', 'Members that no other group limits see all of this client’s tickets, devices and projects in the client portal.')}</p>
+                )}
+                {deleteImpact.serviceRequestScope !== 'contact' && (
+                  <p id="visibility-group-delete-requests-note">
+                    {deleteImpact.serviceRequestScope === 'group'
+                      ? t('clientSettings.visibilityGroups.deleteSharedRequestsNote', 'Members no longer see each other’s service requests, unless another group shares them.')
+                      : t('clientSettings.visibilityGroups.deleteAllRequestsNote', 'Members then see only their own service requests and those of their reports, unless another group shares more.')}
+                  </p>
                 )}
               </>
             )}

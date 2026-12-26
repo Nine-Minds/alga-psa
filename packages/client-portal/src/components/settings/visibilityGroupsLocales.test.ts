@@ -20,19 +20,20 @@ describe.each([
 ])('%s visibility groups', (file, namespace) => {
   const english = readGroup('en', file, namespace);
   const controls = [
-    'noGroup', 'noGroupContactHelp', 'noGroupAdminHelp', 'assignmentHelp', 'scopeSummary',
-    'serviceRequestScopeLabel', 'serviceRequestScopeClient', 'serviceRequestScopeContact', 'serviceRequestScopeGroup',
-    'serviceRequestScopeClientDescription', 'serviceRequestScopeContactDescription', 'serviceRequestScopeGroupDescription',
-    'serviceRequestSummaryClient', 'serviceRequestSummaryContact', 'scopeSummaryGroup',
-    ...(namespace === 'clientSettings' ? ['assignmentsDescription'] : ['assignmentLabel', 'assignmentPlaceholder']),
+    'scopeSummary', 'serviceRequestSummary', 'serviceRequestSummaryClient', 'serviceRequestSummaryContact', 'scopeSummaryGroup',
+    ...(namespace === 'clientSettings'
+      ? [
+        'serviceRequestScopeLabel', 'serviceRequestScopeClient', 'serviceRequestScopeContact', 'serviceRequestScopeGroup',
+        'serviceRequestScopeClientDescription', 'serviceRequestScopeContactDescription', 'serviceRequestScopeGroupDescription',
+        'serviceRequestScopeHelp', 'removeSharedRequestsNote', 'removeAllRequestsNote', 'deleteSharedRequestsNote', 'deleteAllRequestsNote',
+      ]
+      : ['assignmentLabel', 'assignmentHelp', 'assignmentRules']),
   ];
 
-  it('explains the ungrouped rule and distinguishes company access', () => {
-    expect(english.noGroup).toBe('No visibility group');
-    expect(english.noGroupContactHelp).toContain('direct and indirect reports');
-    expect(english.noGroupAdminHelp).toContain('entire company');
-    expect(english.serviceRequestScopeClient).toBe('Entire company');
+  it('summarizes the service request setting and promises full access nowhere', () => {
+    expect(english.serviceRequestSummaryClient).toBe('Entire company');
     expect(placeholders(english.scopeSummary)).toEqual(['devices', 'projects', 'serviceRequests', 'tickets']);
+    expect(Object.values(english).join(' ')).not.toMatch(/full (portal )?access|visibility group/i);
   });
 
   it.each([...translated, ...pseudo])('preserves all keys and placeholders in %s', locale => {
@@ -51,8 +52,11 @@ describe.each([
 
 
 it('has matching MSP scope keys in every locale', () => {
-  const keys = ['scopeLabel', 'scopeClient', 'scopeContact', 'scopeClientDescription', 'scopeContactDescription'];
-  for (const locale of ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'xx', 'yy']) {
+  const keys = [
+    'scopeLabel', 'scopeClient', 'scopeContact', 'scopeClientDescription', 'scopeContactDescription',
+    'serviceRequestScopeLabel', 'serviceRequestScopeClient', 'serviceRequestScopeContact', 'serviceRequestScopeGroup',
+  ];
+  for (const locale of ['en', ...translated, ...pseudo]) {
     const data = JSON.parse(fs.readFileSync(path.join(localeRoot, locale, 'msp/clients.json'), 'utf8'));
     for (const key of keys) expect(data.clientDetails.contactGroups[key], `${locale}: ${key}`).toEqual(expect.any(String));
   }
