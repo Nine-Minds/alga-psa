@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Solo se pueden reabrir las hojas de horas aprobadas.",
       "invoicedCannotReopen": "Esta hoja de horas contiene tiempo facturado y no se puede reabrir.",
       "notEditable": "Esta hoja de tiempo está bloqueada. Elige una hoja borrador o una hoja con cambios solicitados.",
-      "selfApprovalDenied": "Los aprobadores no pueden aprobar sus propios registros de tiempo."
+      "selfApprovalDenied": "Los aprobadores no pueden aprobar sus propios registros de tiempo.",
+      "approveSubjectDenied": "No tiene autorización para aprobar el tiempo de este usuario."
     },
     "timeEntry": {
       "notFoundRefresh": "No se encontró la entrada de tiempo. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",

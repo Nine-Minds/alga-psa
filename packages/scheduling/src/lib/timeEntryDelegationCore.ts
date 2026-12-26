@@ -14,7 +14,7 @@ import {
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { buildTimeEntryAuthorizationRecord } from './timeEntryAuthorization';
-import { SELF_APPROVAL_DENIED_MESSAGE, SelfApprovalDeniedError } from './selfApprovalDeniedError';
+import { ApproveSubjectDeniedError, SelfApprovalDeniedError } from './selfApprovalDeniedError';
 
 export type DelegationScope = 'self' | 'tenant-wide' | 'manager';
 
@@ -246,7 +246,7 @@ export async function assertCanApproveSubject(
 
   if (!approvalDecision.allowed) {
     if (subjectUserId === actor.user_id) throw new SelfApprovalDeniedError();
-    throw new Error(SELF_APPROVAL_DENIED_MESSAGE);
+    throw new ApproveSubjectDeniedError(approvalDecision.reasons?.find((reason) => reason.message)?.message);
   }
 
   return scope;

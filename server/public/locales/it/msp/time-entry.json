@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Solo i fogli ore approvati possono essere riaperti.",
       "invoicedCannotReopen": "Questo foglio ore contiene tempo fatturato e non può essere riaperto.",
       "notEditable": "Questa scheda attività è bloccata. Scegli una bozza o una scheda con modifiche richieste.",
-      "selfApprovalDenied": "Gli approvatori non possono approvare le proprie registrazioni di tempo."
+      "selfApprovalDenied": "Gli approvatori non possono approvare le proprie registrazioni di tempo.",
+      "approveSubjectDenied": "Non sei autorizzato ad approvare il tempo di questo utente."
     },
     "timeEntry": {
       "notFoundRefresh": "Inserimento ore non trovato. Potrebbe essere stato eliminato. Aggiornare la pagina e riprovare.",

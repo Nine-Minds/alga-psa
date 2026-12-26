@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Slegs goedgekeurde tydstate kan heropen word.",
       "invoicedCannotReopen": "Hierdie tydstaat bevat tyd wat reeds gefaktureer is en kan nie heropen word nie.",
       "notEditable": "Hierdie tydstaat is gesluit. Kies ’n konseptydstaat of ’n tydstaat waarvoor wysigings versoek is.",
-      "selfApprovalDenied": "Goedkeurders kan nie hul eie tydinskrywings goedkeur nie."
+      "selfApprovalDenied": "Goedkeurders kan nie hul eie tydinskrywings goedkeur nie.",
+      "approveSubjectDenied": "U is nie gemagtig om hierdie gebruiker se tyd goed te keur nie."
     },
     "timeEntry": {
       "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",

@@ -931,6 +931,40 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
+  it("a policy refusal of someone else's sheet is not reported as self-approval (single and bulk, UI and REST)", async () => {
+    const f = await seed();
+    const other = await seedUiApprovalSheet(f, 'SUBMITTED');
+    const mine = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);
+    actAsUiApprover(f);
+    grants.byUser.set(f.actor, new Set(['time_sheet:approve', 'time_sheet:read_all']));
+    // The approver may act for the employee (read_all) but the approval policy only lets them approve their own records.
+    approvalBundleRules.rules = [{ resource: 'time_entry', action: 'approve', templateKey: 'own' }];
+    const ids = [other.sheetId, mine.sheetId];
+    const snapshot = async () => ({
+      sheets: await tenantTable(f.tenantId, 'time_sheets').whereIn('id', ids).orderBy('id').select('*'),
+      entries: await tenantTable(f.tenantId, 'time_entries').whereIn('time_sheet_id', ids).orderBy('entry_id').select('*'),
+      comments: await tenantTable(f.tenantId, 'time_sheet_comments').whereIn('time_sheet_id', ids).orderBy('comment_id').select('*'),
+    });
+    const before = await snapshot();
+    const refusal = {
+      permissionError: "Permission denied: You are not authorized to approve this user's time",
+      messageKey: 'msp/time-entry:errors.timeSheet.approveSubjectDenied',
+    };
+
+    expect(await approveTimeSheetAction(other.sheetId, f.actor)).toEqual(refusal);
+    // A non-self refusal rolls back the whole batch, even with the approver's own sheet in it.
+    expect(await bulkApproveTimeSheets([mine.sheetId, other.sheetId], f.actor)).toEqual(refusal);
+    expect(await snapshot()).toEqual(before);
+
+    // REST: a 403 that never claims self-approval.
+    const service = serviceFor(f.tenantId);
+    const ctx = contextFor(f.tenantId, f.actor);
+    const rest = runWithTenant(f.tenantId, () => service.approveTimeSheet(other.sheetId, { approval_notes: 'no' }, ctx));
+    await expect(rest).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(rest).rejects.not.toThrow(/own time submissions/);
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("UI bulk approval skips the approver's own sheet and approves the other employee's sheet", async () => {
     const f = await seed();
     const self = await seedUiApprovalSheet(f, 'SUBMITTED', f.actor);

@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Only approved time sheets can be reopened.",
       "invoicedCannotReopen": "This time sheet contains invoiced time and cannot be reopened.",
       "notEditable": "This time sheet is locked. Choose a draft sheet or a sheet with changes requested.",
-      "selfApprovalDenied": "Approvers cannot approve their own time submissions."
+      "selfApprovalDenied": "Approvers cannot approve their own time submissions.",
+      "approveSubjectDenied": "You are not authorized to approve this user's time."
     },
     "timeEntry": {
       "notFoundRefresh": "Time entry not found. It may have been deleted. Please refresh and try again.",

@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Alleen goedgekeurde urenstaten kunnen worden heropend.",
       "invoicedCannotReopen": "Deze urenstaat bevat gefactureerde tijd en kan niet worden heropend.",
       "notEditable": "Deze urenstaat is vergrendeld. Kies een conceptstaat of een staat met aangevraagde wijzigingen.",
-      "selfApprovalDenied": "Goedkeurders kunnen hun eigen tijdregistraties niet goedkeuren."
+      "selfApprovalDenied": "Goedkeurders kunnen hun eigen tijdregistraties niet goedkeuren.",
+      "approveSubjectDenied": "U bent niet gemachtigd om de tijd van deze gebruiker goed te keuren."
     },
     "timeEntry": {
       "notFoundRefresh": "Tijdregistratie niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",

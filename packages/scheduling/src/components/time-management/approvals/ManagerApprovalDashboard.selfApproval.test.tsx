@@ -9,9 +9,10 @@ import React, { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 
 import { timeSheetActionErrorFrom } from '../../../actions/timeSheetActionErrors';
+import { ApproveSubjectDeniedError } from '../../../lib/selfApprovalDeniedError';
 
 // What the server really returns: the engine throws the refusal inside the row-locked transaction, and the
 // action boundary maps it. Built by the real mapper so this test cannot drift from the server's shape.
@@ -19,6 +20,9 @@ const SELF_APPROVAL_REFUSAL = timeSheetActionErrorFrom(
   new Error('Permission denied: Cannot approve your own time submissions'),
 );
 const REFUSAL_TEXT = /approvers cannot approve their own time/i;
+// Another user's sheet refused by the approval policy: the toast must not claim self-approval.
+const OTHER_REFUSAL = timeSheetActionErrorFrom(new ApproveSubjectDeniedError('policy said no'));
+const OTHER_REFUSAL_TEXT = /not authorized to approve this user's time/i;
 
 const mocks = vi.hoisted(() => {
   const t = (key: string, options?: string | Record<string, any>) => {
@@ -147,6 +151,7 @@ describe('self-approval refusal is visible in the approvals UI', () => {
       addEventListener: () => {}, removeEventListener: () => {},
       addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
     })) as unknown as typeof window.matchMedia;
+    toast.remove(); // toasts are module-global; an earlier test's refusal must not leak into this one
     mocks.drawer.content = null;
     mocks.fetchTimeSheetsForApproval.mockResolvedValue([ownSheet]);
     mocks.fetchTimeEntriesForTimeSheet.mockResolvedValue([]);
@@ -171,6 +176,18 @@ describe('self-approval refusal is visible in the approvals UI', () => {
     expect(mocks.approveTimeSheet).toHaveBeenCalledWith('sheet-own', 'approver-1');
     expect(screen.getByTestId('drawer-slot')).not.toBeEmptyDOMElement();
     expect(mocks.fetchTimeSheetsForApproval).toHaveBeenCalledTimes(1);
+  });
+
+  it("a policy refusal of someone else's sheet renders its own text, never the self-approval one", async () => {
+    mocks.fetchTimeSheetsForApproval.mockResolvedValue(mixedSheets);
+    mocks.bulkApproveTimeSheets.mockResolvedValue(OTHER_REFUSAL);
+    renderDashboard();
+    await screen.findByText('Alan Analyst');
+    fireEvent.click(checkboxFor('sheet-a'));
+    fireEvent.click(await screen.findByRole('button', { name: /Bulk approve selected/ }));
+
+    expect(await screen.findByText(OTHER_REFUSAL_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSAL_TEXT)).not.toBeInTheDocument();
   });
 
   it('drawer Request Changes renders the refusal and leaves the drawer open', async () => {

@@ -9,7 +9,7 @@ import {
   bucketUsageErrorMessageKey,
   findBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
-import { SELF_APPROVAL_DENIED_MESSAGE } from '../lib/selfApprovalDeniedError';
+import { SELF_APPROVAL_DENIED_MESSAGE, isApproveSubjectDeniedError, isSelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
 
 /** Thrown by `assertCanApproveSubject` (timeEntryDelegationCore) when the approver owns the subject's time. */
 const SELF_APPROVAL_DENIED_MARKER = SELF_APPROVAL_DENIED_MESSAGE;
@@ -45,11 +45,19 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
     return actionError(bucketUsageErrorMessage(bucketError), bucketUsageErrorMessageKey(bucketError));
   }
 
+  // Typed refusals first: a refused approval of someone else's time must not read as self-approval.
+  if (isApproveSubjectDeniedError(error)) {
+    return permissionError(
+      "Permission denied: You are not authorized to approve this user's time",
+      'msp/time-entry:errors.timeSheet.approveSubjectDenied',
+    );
+  }
+
   if (error instanceof Error) {
     const message = error.message;
     // Self-approval is refused for every approver; say so in words the approver can act on
     // (and localize it) instead of surfacing the engine's internal refusal sentence.
-    if (message.includes(SELF_APPROVAL_DENIED_MARKER)) {
+    if (isSelfApprovalDeniedError(error) || message.includes(SELF_APPROVAL_DENIED_MARKER)) {
       return permissionError(
         'Approvers cannot approve their own time submissions.',
         'msp/time-entry:errors.timeSheet.selfApprovalDenied',

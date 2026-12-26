@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { timeSheetActionErrorFrom } from './timeSheetActionErrors';
+import { ApproveSubjectDeniedError, SelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
 import {
   BUCKET_USAGE_ERROR_MESSAGES,
   BucketUsageError,
@@ -28,6 +29,29 @@ describe('timeSheetActionErrorFrom', () => {
       permissionError: 'Approvers cannot approve their own time submissions.',
       messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied',
     });
+  });
+
+  it('maps the typed self-approval refusal to the self-approval message', () => {
+    expect(timeSheetActionErrorFrom(new SelfApprovalDeniedError())).toEqual({
+      permissionError: 'Approvers cannot approve their own time submissions.',
+      messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied',
+    });
+  });
+
+  it('does not show the self-approval message when someone else\'s sheet is refused', () => {
+    const mapped = timeSheetActionErrorFrom(new ApproveSubjectDeniedError('policy said no'));
+    expect(mapped).toEqual({
+      permissionError: "Permission denied: You are not authorized to approve this user's time",
+      messageKey: 'msp/time-entry:errors.timeSheet.approveSubjectDenied',
+    });
+    expect(mapped).not.toMatchObject({ messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied' });
+  });
+
+  it('never matches the self-approval marker inside a non-self refusal', () => {
+    const mapped = timeSheetActionErrorFrom(
+      new ApproveSubjectDeniedError('Permission denied: Cannot approve your own time submissions'),
+    );
+    expect(mapped).toMatchObject({ messageKey: 'msp/time-entry:errors.timeSheet.approveSubjectDenied' });
   });
 
   it('says a locked entry is locked, not its open sheet', () => {

@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Somente planilhas de horas aprovadas podem ser reabertas.",
       "invoicedCannotReopen": "Esta planilha de horas contém horas faturadas e não pode ser reaberta.",
       "notEditable": "Esta folha de horas está bloqueada. Escolha uma folha de rascunho ou uma folha com alterações solicitadas.",
-      "selfApprovalDenied": "Os aprovadores não podem aprovar os seus próprios registos de tempo."
+      "selfApprovalDenied": "Os aprovadores não podem aprovar os seus próprios registos de tempo.",
+      "approveSubjectDenied": "Você não tem autorização para aprovar o tempo deste usuário."
     },
     "timeEntry": {
       "notFoundRefresh": "Lançamento de horas não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",

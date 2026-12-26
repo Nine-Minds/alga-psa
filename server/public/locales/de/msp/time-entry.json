@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Nur genehmigte Stundenzettel können wieder geöffnet werden.",
       "invoicedCannotReopen": "Dieser Stundenzettel enthält abgerechnete Zeit und kann nicht wieder geöffnet werden.",
       "notEditable": "Dieser Stundenzettel ist gesperrt. Wählen Sie einen Entwurf oder einen Stundenzettel mit angeforderten Änderungen.",
-      "selfApprovalDenied": "Genehmiger können ihre eigenen Zeiterfassungen nicht genehmigen."
+      "selfApprovalDenied": "Genehmiger können ihre eigenen Zeiterfassungen nicht genehmigen.",
+      "approveSubjectDenied": "Sie sind nicht berechtigt, die Zeit dieses Benutzers zu genehmigen."
     },
     "timeEntry": {
       "notFoundRefresh": "Zeiteintrag nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

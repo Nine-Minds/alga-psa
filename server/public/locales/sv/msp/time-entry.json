@@ -470,7 +470,8 @@
       "onlyApprovedReopenable": "Endast godkända tidrapporter kan öppnas igen.",
       "invoicedCannotReopen": "Den här tidrapporten innehåller fakturerad tid och kan inte öppnas igen.",
       "notEditable": "Den här tidrapporten är låst. Välj en tidrapport i utkastform eller en där ändringar har begärts.",
-      "selfApprovalDenied": "Godkännare kan inte godkänna sina egna tidsrapporter."
+      "selfApprovalDenied": "Godkännare kan inte godkänna sina egna tidsrapporter.",
+      "approveSubjectDenied": "Du har inte behörighet att godkänna den här användarens tid."
     },
     "timeEntry": {
       "notFoundRefresh": "Tidposten hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",

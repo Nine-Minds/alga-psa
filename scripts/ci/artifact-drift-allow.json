@@ -1373,5 +1373,45 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1submit/post/requestBody/content/application~1json/schema/$ref",
     "reason": "GitHub #3806: the submit body was the untyped WorkV1GenericBody record (any keys, any values), so the spec did not name submission_notes. It now points at a schema generated from the runtime zod shape (submitTimeSheetSchema). Nothing the server accepts changed: the controller already parsed exactly this shape."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet bulk/reject docs now describe the real controller (bulkApprove/reject), so the stale route/controller-mismatch marker is dropped."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "POST /api/v1/time-sheets/bulk request body is now the real bulk-approval schema (was the generic body); the route has always parsed bulkApproveTimeSheetSchema."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet bulk/reject docs now describe the real controller (bulkApprove/reject), so the stale route/controller-mismatch marker is dropped."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "POST /api/v1/time-sheets/{id}/reject request body is now the real strict note-only schema (was the generic body); the route has always parsed rejectTimeSheetSchema."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet bulk/reject docs now describe the real controller (bulkApprove/reject), so the stale route/controller-mismatch marker is dropped."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1bulk/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "POST /api/v1/time-sheets/bulk request body is now the real bulk-approval schema (was the generic body); the route has always parsed bulkApproveTimeSheetSchema."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/extensions/x-route-controller-mismatch",
+    "reason": "Time sheet bulk/reject docs now describe the real controller (bulkApprove/reject), so the stale route/controller-mismatch marker is dropped."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}~1reject/post/requestBody/content/application~1json/schema/$ref",
+    "reason": "POST /api/v1/time-sheets/{id}/reject request body is now the real strict note-only schema (was the generic body); the route has always parsed rejectTimeSheetSchema."
   }
 ]
