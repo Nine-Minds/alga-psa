@@ -113,6 +113,21 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'ticket-conversations', 'marketplace-core', 'marketplace-subscriptions'].includes(flagKey))).toBe(true);
   });
 
+  it("hands the browser this deployment's PostHog project, read at request time", async () => {
+    vi.stubEnv('POSTHOG_HOST', 'https://eu.i.posthog.com');
+    vi.stubEnv('POSTHOG_KEY', 'phc_eu');
+    try {
+      const provider = findElement(await RootLayout({ children: null }), PostHogProvider);
+      expect((provider!.props as any).connection).toEqual({
+        key: 'phc_eu',
+        host: 'https://eu.i.posthog.com',
+        uiHost: 'https://eu.posthog.com',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('FORCE_CAPABILITIES=co-managed:on reaches the client hook through the layout', async () => {
     process.env.FORCE_CAPABILITIES = 'co-managed:on';
     const state = await renderLayoutProvider();

@@ -1,7 +1,8 @@
 import { PostHog } from 'posthog-node';
 import crypto from 'crypto';
 import os from 'os';
-import { posthogConfig, isPostHogEnabled } from '../../config/posthog.config';
+import { resolvePostHogConnection } from '@alga-psa/core/posthogConnection';
+import { isPostHogEnabled } from '../../config/posthog.config';
 import { getAppVersion } from '../utils/version';
 
 export class UsageAnalytics {
@@ -11,7 +12,8 @@ export class UsageAnalytics {
   
   constructor() {
     this.anonymizeUserIds = process.env.ANALYTICS_ANONYMIZE_USER_IDS !== 'false';
-    this.isEnabled = isPostHogEnabled();
+    const connection = isPostHogEnabled() ? resolvePostHogConnection() : null;
+    this.isEnabled = connection !== null;
     
     // Show usage stats notice in terminal on first run (server-side only)
     if (typeof window === 'undefined') {
@@ -22,11 +24,11 @@ export class UsageAnalytics {
       });
     }
     
-    if (this.isEnabled) {
+    if (connection) {
       this.client = new PostHog(
-        posthogConfig.apiKey,
+        connection.key,
         { 
-          host: posthogConfig.apiHost,
+          host: connection.host,
           flushAt: 20,
           flushInterval: 30000,
         }
