@@ -62,7 +62,7 @@ export function ThemeToggle({ labels, initialPreference }: ThemeToggleProps) {
           variant="ghost"
           size="icon"
           aria-label={ariaLabel}
-          className="h-10 w-10"
+          className="h-control w-control"
         >
           <ActiveIcon className="h-5 w-5" />
         </Button>

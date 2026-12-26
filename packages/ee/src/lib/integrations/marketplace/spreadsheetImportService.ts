@@ -31,6 +31,7 @@ export interface MarketplaceSpreadsheetSellPriceInput {
 
 export interface MarketplaceSpreadsheetRowInput {
   sourceRow: number;
+  dataRow?: number;
   itemRef: string | null;
   sku: string | null;
   name: string | null;
@@ -49,6 +50,7 @@ export interface MarketplaceSpreadsheetRowInput {
   wholesaleCurrencyError: string | null;
   suggestedRetail: string | null;
   suggestedRetailRaw: string | null;
+  suggestedRetailError?: string | null;
   suggestedRetailCurrency: string | null;
   sellPrices: MarketplaceSpreadsheetSellPriceInput[];
 }
@@ -66,6 +68,11 @@ export interface MarketplaceSpreadsheetJobConfig {
 }
 
 export type MarketplaceSpreadsheetMatchStatus = 'matched' | 'unmatched' | 'ambiguous';
+
+export interface MarketplaceRefusedAmount {
+  text: string;
+  reason: string;
+}
 
 export interface MarketplaceSpreadsheetPreviewRow {
   sourceRow: number;
@@ -98,6 +105,8 @@ export interface MarketplaceSpreadsheetPreviewRow {
   competingSources: MarketplaceCostSourceKind[];
   requiresAuthorityChoice: boolean;
   validationError: string | null;
+  refusedWholesaleCost?: MarketplaceRefusedAmount;
+  refusedSuggestedRetail?: MarketplaceRefusedAmount;
 }
 
 export interface MarketplaceSpreadsheetPreviewSummary {

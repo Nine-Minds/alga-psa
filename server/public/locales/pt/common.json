@@ -2577,6 +2577,39 @@
       "message": "Mensagem"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Codificação do texto",
+      "delimiter": "Separador de colunas",
+      "decimalMark": "Separador decimal",
+      "comma": "Vírgula (,)",
+      "semicolon": "Ponto e vírgula (;)",
+      "tab": "Tabulação",
+      "pipe": "Barra vertical (|)",
+      "decimalPoint": "Ponto (12.50)",
+      "decimalComma": "Vírgula (12,50)",
+      "detected": "{{name}} – detectado",
+      "help": "Altere estas opções se as letras parecerem erradas ou as colunas não corresponderem.",
+      "sample": "Linha de exemplo:"
+    },
+    "unevenRows": {
+      "heading": "Linhas com número incorreto de colunas, que serão deixadas de fora: {{rows}}",
+      "none": "Nenhuma linha tem tantas colunas quanto a linha de cabeçalho, então nada pode ser importado. Verifique o separador de colunas ou corrija o arquivo.",
+      "more": "…e mais {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" pode significar um número decimal ou milhares, por isso não é importado. Altere o separador decimal ou corrija o arquivo.",
+      "unusableAmount": "{{column}}: \"{{value}}\" não é um valor que possa ser usado, por isso não é importado. Verifique o separador decimal ou corrija o arquivo.",
+      "ambiguousDate": "{{column}}: \"{{value}}\" não indica qual número é o dia e qual é o mês, por isso não é importado. Escreva a data como 2026-12-24 ou 24.12.2026."
+    },
+    "errors": {
+      "empty": "Este arquivo está vazio ou não tem linhas abaixo da linha de cabeçalho.",
+      "noHeader": "Este arquivo não tem linha de cabeçalho. A primeira linha deve conter os nomes das colunas.",
+      "columnCount": "A linha {{row}} tem um número incorreto de colunas: {{found}} em vez de {{expected}}.",
+      "unclosedQuote": "As aspas na linha {{row}} não estão fechadas corretamente.",
+      "encoding": "Não foi possível ler a codificação do texto deste arquivo. Salve-o como \"CSV UTF-8\" e tente novamente."
+    }
+  },
   "backTo": {
     "previous": "Voltar",
     "tickets": "Voltar para tickets",

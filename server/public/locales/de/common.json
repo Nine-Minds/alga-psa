@@ -2575,6 +2575,39 @@
       "message": "Meldung"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Textkodierung",
+      "delimiter": "Spaltentrennzeichen",
+      "decimalMark": "Dezimaltrennzeichen",
+      "comma": "Komma (,)",
+      "semicolon": "Semikolon (;)",
+      "tab": "Tabulator",
+      "pipe": "Senkrechter Strich (|)",
+      "decimalPoint": "Punkt (12.50)",
+      "decimalComma": "Komma (12,50)",
+      "detected": "{{name}} – erkannt",
+      "help": "Ändern Sie dies, wenn Buchstaben falsch aussehen oder die Spalten nicht stimmen.",
+      "sample": "Beispielzeile:"
+    },
+    "unevenRows": {
+      "heading": "Zeilen mit falscher Spaltenanzahl, die ausgelassen werden: {{rows}}",
+      "none": "Keine Zeile hat so viele Spalten wie die Kopfzeile, daher kann nichts importiert werden. Prüfen Sie das Spaltentrennzeichen oder korrigieren Sie die Datei.",
+      "more": "…und {{rows}} weitere"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: „{{value}}“ kann eine Dezimalzahl oder Tausender bedeuten und wird deshalb nicht importiert. Ändern Sie das Dezimaltrennzeichen oder korrigieren Sie die Datei.",
+      "unusableAmount": "{{column}}: „{{value}}“ ist kein verwendbarer Betrag und wird deshalb nicht importiert. Prüfen Sie das Dezimaltrennzeichen oder korrigieren Sie die Datei.",
+      "ambiguousDate": "{{column}}: Bei „{{value}}“ ist nicht klar, welche Zahl der Tag und welche der Monat ist. Der Wert wird deshalb nicht importiert. Schreiben Sie ihn als 2026-12-24 oder 24.12.2026."
+    },
+    "errors": {
+      "empty": "Diese Datei ist leer oder enthält keine Zeilen unter der Kopfzeile.",
+      "noHeader": "Diese Datei hat keine Kopfzeile. Die erste Zeile muss die Spaltennamen enthalten.",
+      "columnCount": "Zeile {{row}} hat eine falsche Spaltenanzahl: {{found}} statt {{expected}}.",
+      "unclosedQuote": "Ein Anführungszeichen in Zeile {{row}} ist nicht richtig geschlossen.",
+      "encoding": "Die Textkodierung dieser Datei konnte nicht gelesen werden. Speichern Sie sie als „CSV UTF-8“ und versuchen Sie es erneut."
+    }
+  },
   "backTo": {
     "previous": "Zurück",
     "tickets": "Zurück zu den Tickets",

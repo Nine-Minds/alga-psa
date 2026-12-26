@@ -364,7 +364,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               defaultValue: 'Schedule key',
             })}
             <input
-              className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-md border px-3 h-control text-sm"
               value={scheduleKeyInput}
               onChange={(event) => setScheduleKeyInput(event.target.value)}
               placeholder={t('recurringServicePeriods.fields.scheduleKeyPlaceholder', {
@@ -374,7 +374,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
           </label>
           <button
             type="button"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="min-h-control rounded-md bg-primary px-4 py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
             onClick={() => {
               startTransition(() => {
                 void loadView(scheduleKeyInput);
@@ -496,7 +496,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
               </div>
               <button
                 type="button"
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                className="min-h-control rounded-md bg-primary px-4 py-1 text-sm font-medium text-primary-foreground disabled:opacity-50"
                 onClick={() => {
                   startTransition(() => {
                     void handleRepairMissingRows();
@@ -652,7 +652,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                 </label>
                 <button
                   type="button"
-                  className="rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
+                  className="min-h-control rounded-md border px-4 py-1 text-sm font-medium disabled:opacity-50"
                   onClick={() => {
                     startTransition(() => {
                       void handlePreviewRegeneration();

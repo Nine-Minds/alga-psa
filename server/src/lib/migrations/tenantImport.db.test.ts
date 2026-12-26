@@ -3,12 +3,11 @@ import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { MockActivityEnvironment } from '@temporalio/testing';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * A tenant admin's own import, from the export screen of tenant A to the confirmed result in
@@ -56,7 +55,7 @@ import '@alga-psa/co-managed/seatRole';
 import { getUserWithRoles, isTenantSuspended, runWithTenant, tenantDb } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
-import { createTenantComplete } from '../../../../ee/server/src/lib/testing/tenant-creation';
+import { signUp, type Edition, type Workspace } from '../../../test-utils/signedUpWorkspace';
 import * as wizard from '@alga-psa/onboarding/actions/onboarding-actions/onboardingActions';
 import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
@@ -94,7 +93,6 @@ const only = async (table: string, tenant: string, where: Record<string, unknown
 
 beforeAll(async () => {
   db = openAmpTestDatabase(ampTestDatabaseName(), 16);
-  if (!await db.schema.hasTable('tenant_workflow_schedule')) include = seed => !seed.startsWith('10_');
   directory = await mkdtemp(join(tmpdir(), 'tenant-import-test-'));
   storage = new LocalStorageProvider({ type: 'local', basePath: join(directory, 'storage'), maxFileSize: 100_000_000, allowedMimeTypes: ['*/*'], retentionDays: 7 });
   vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
@@ -109,33 +107,7 @@ afterAll(async () => {
 });
 beforeEach(() => { scheduled.length = 0; });
 
-type Edition = 'community' | 'enterprise';
-interface Workspace { tenant: string; admin: string; email: string }
-
-/** The opportunity workflows need a table only the Enterprise migrations create; this lane may run on either schema. */
-let include: (seed: string) => boolean = () => true;
-
-/** The hosted signup's own steps. Named at run time: the worker compiles under its own module settings. */
-const hosted = (file: string) => import(/* @vite-ignore */ resolve(__dirname, '../../../../ee/temporal-workflows/src/db', file));
-
-/** What each edition runs when somebody signs up, and nothing else. */
-async function createWorkspace(edition: Edition, name: string): Promise<Workspace> {
-  const email = `admin-${randomUUID()}@example.test`;
-  const { runOnboardingSeeds } = await hosted('onboarding-seeds-operations.ts');
-  if (edition === 'community') {
-    const created = await createTenantComplete(db, { tenantName: name, clientName: name, companyName: name,
-      adminUser: { firstName: 'Dana', lastName: 'Admin', email, password: 'Passw0rd!test' } });
-    await runOnboardingSeeds(created.tenantId, 'psa', { include, log: { info: () => undefined, error: console.error } });
-    return { tenant: created.tenantId, admin: created.adminUserId, email };
-  }
-  const activity = new MockActivityEnvironment();
-  const { createTenantInDB, setupTenantDataInDB } = await hosted('tenant-operations.ts'), { createAdminUserInDB } = await hosted('user-operations.ts');
-  const created = await activity.run(createTenantInDB as any, { tenantName: name, companyName: name, email, productCode: 'psa' }) as { tenantId: string; clientId: string };
-  await activity.run(runOnboardingSeeds as any, created.tenantId, 'psa', { include });
-  const user = await activity.run(createAdminUserInDB as any, { tenantId: created.tenantId, email, firstName: 'Dana', lastName: 'Admin', clientId: created.clientId }) as { userId: string };
-  await activity.run(setupTenantDataInDB as any, { tenantId: created.tenantId, adminUserId: user.userId, clientId: created.clientId });
-  return { tenant: created.tenantId, admin: user.userId, email };
-}
+const createWorkspace = (edition: Edition, name: string) => signUp(db, edition, name);
 
 /** The wizard step every tenant has to finish. */
 async function finishTicketing(workspace: Workspace, boardName: string): Promise<void> {
@@ -899,8 +871,8 @@ describe('the contracts, discounts and tax rules of a tenant admin', { timeout: 
     const id = await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
     const older = await rewritten((await exportPackage(source)).bytes, (records, manifest) => {
       manifest.format_version = '2.8.0';
-      for (const table of AMP_29_TABLES) delete records[table];
-      for (const [table, columns] of Object.entries(AMP_29_COLUMNS)) for (const row of records[table]) for (const column of columns!) delete row[column];
+      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES]) delete records[table];
+      for (const [table, columns] of [...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS)]) for (const row of records[table] ?? []) for (const column of columns!) delete row[column];
       // As that version declared them.
       records.exclusions.push({ package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'contract_pricing' }, 1), reason: 'deferred', detail: 'Contract buckets, block schedules and unit pricing: this format does not carry these records, which prevents a complete transfer.' },
         { package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'hour_blocks', fields: 'prepaid_origin' }, 2), reason: 'deferred', detail: 'hour_blocks: the billing records travel without where a prepaid block came from.' });
