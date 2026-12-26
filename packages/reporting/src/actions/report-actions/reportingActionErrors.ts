@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Knex } from 'knex';
 import { FEATURE_MINIMUM_TIER, TIER_LABELS, type TIER_FEATURES } from '@alga-psa/types';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
+import type { ReportScopeResource } from '../../catalog/reportCatalog';
 import { resolveReportClientScope } from '../../lib/reports/clientScope/reportClientScope';
 import {
   ClientScopeRefusedError,
@@ -128,10 +129,11 @@ export async function clientOutOfScopeError(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput,
-  clientId: string
+  clientId: string,
+  options: { resources?: readonly ReportScopeResource[] } = {}
 ): Promise<ReportingActionError | null> {
   if (user.user_type === 'client') return null;
-  const scope = await resolveReportClientScope(conn, { tenant, user });
+  const scope = await resolveReportClientScope(conn, { tenant, user, resources: options.resources });
   if (await scope.permitsClient(conn, tenant, clientId)) return null;
   return permissionError('You do not have access to this client.', 'msp/reports:errors.report.clientOutOfScope');
 }

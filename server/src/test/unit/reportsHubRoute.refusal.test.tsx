@@ -55,7 +55,7 @@ function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubj
       'opportunities:read',
       'billing_profile_report:read',
     ]),
-    clientScopeNarrowed: false,
+    narrowedResources: new Set(),
     ...overrides,
   };
 }
@@ -89,7 +89,7 @@ describe('/msp/reports/[reportId] refusals', () => {
   });
 
   it('404s every report for a client-portal session, whatever permissions it holds', async () => {
-    resolveSubjectMock.mockResolvedValue(subject({ userType: 'client', clientScopeNarrowed: true }));
+    resolveSubjectMock.mockResolvedValue(subject({ userType: 'client', narrowedResources: new Set(['client']) }));
 
     for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin', 'client-service-summary']) {
       await expect(render(reportId)).rejects.toBe(NOT_FOUND);
@@ -120,7 +120,7 @@ describe('/msp/reports/[reportId] refusals', () => {
   });
 
   it('404s the unrestricted-only reports for a client-restricted viewer', async () => {
-    resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
+    resolveSubjectMock.mockResolvedValue(subject({ narrowedResources: new Set(['client']) }));
 
     for (const reportId of ['deferred-revenue', 'inventory-margin', 'inventory-write-offs', 'profitability']) {
       await expect(render(reportId)).rejects.toBe(NOT_FOUND);
@@ -188,13 +188,13 @@ describe('/msp/reports/[reportId] refusals', () => {
     });
 
     it('404s inventory value for a client-restricted viewer but still opens the other two', async () => {
-      resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
+      resolveSubjectMock.mockResolvedValue(subject({ narrowedResources: new Set(['client']) }));
 
       await expect(render('inventory-value')).rejects.toBe(NOT_FOUND);
       expect(await canShowInventoryValue()).toBe(false);
       resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['inventory:read']) }));
       expect(await canShowInventoryValue()).toBe(false);
-      resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
+      resolveSubjectMock.mockResolvedValue(subject({ narrowedResources: new Set(['client']) }));
       // Receivables and tickets are client-owned, so these narrow to the viewer's clients instead.
       expect((await render('ar-aging')).props.selectedReportId).toBe('ar-aging');
       expect((await render('sla-breach')).props.selectedReportId).toBe('sla-breach');
