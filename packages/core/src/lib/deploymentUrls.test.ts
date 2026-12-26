@@ -3,8 +3,8 @@ import {
   DeploymentUrlNotConfiguredError,
   computeCanonicalHost,
   resolveAppUrl,
-  resolveWebhookBaseUrl,
 } from './deploymentUrls';
+import { resolveWebhookBaseUrl } from './webhookUrl';
 
 const SETTINGS = [
   'NGROK_URL',

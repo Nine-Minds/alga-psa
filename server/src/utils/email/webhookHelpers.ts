@@ -5,7 +5,7 @@
 import { createHmac } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-export { resolveWebhookBaseUrl as getWebhookBaseUrl } from '@alga-psa/core/deploymentUrls';
+export { resolveWebhookBaseUrl as getWebhookBaseUrl } from '@alga-psa/core/webhookUrl';
 
 /**
  * Generate a secure client state for Microsoft webhook validation

@@ -14,6 +14,7 @@ From `main` at `ea04424816f`, one branch and worktree per change:
 - (2026-12-26) Read the Vault token from a file kept current by the Vault agent, rather than adding a Kubernetes login to Alga. The agent already runs beside the server and worker and handles renewal.
 - (2026-12-26) Remove the hosted check in the Microsoft callbacks rather than adding an `IS_HOSTED` flag. The redirect in the sign-in state already decides the result.
 - (2026-12-26) `POSTHOG_API_HOST` (flag management) still wins when set. Otherwise it follows `POSTHOG_UI_HOST`.
+- (2026-12-26) `deploymentUrls.ts` loads no Node builtins, because browser-side tests and code reach it through server actions. The webhook address reads a tunnel file, so it is in `webhookUrl.ts`.
 - (2026-12-26) Keep `skipTrailingSlashRedirect` although it was added for the `/ingest` proxy. Removing it would redirect every address that ends in a slash.
 - (2026-12-26) Whether Vault is configured depends on settings only, not on the token file being readable. Callers treat "not configured" as permission to store secrets another way.
 

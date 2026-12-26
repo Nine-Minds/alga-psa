@@ -1,4 +1,4 @@
-import { resolveWebhookBaseUrl } from '@alga-psa/core/deploymentUrls';
+import { resolveWebhookBaseUrl } from '@alga-psa/core/webhookUrl';
 import { getMicrosoftGraphBaseUrl } from './microsoftGraphEndpoints';
 
 /**

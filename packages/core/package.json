@@ -35,6 +35,10 @@
       "import": "./dist/lib/deploymentUrls.js",
       "types": "./src/lib/deploymentUrls.ts"
     },
+    "./webhookUrl": {
+      "import": "./dist/lib/webhookUrl.js",
+      "types": "./src/lib/webhookUrl.ts"
+    },
     "./features": {
       "import": "./dist/lib/features.js",
       "types": "./src/lib/features.ts"

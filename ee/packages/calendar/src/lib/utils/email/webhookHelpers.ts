@@ -4,7 +4,7 @@
 
 import { createHmac } from 'crypto';
 
-export { resolveWebhookBaseUrl as getWebhookBaseUrl } from '@alga-psa/core/deploymentUrls';
+export { resolveWebhookBaseUrl as getWebhookBaseUrl } from '@alga-psa/core/webhookUrl';
 
 export function generateWebhookClientState(): string {
   return Buffer.from(
