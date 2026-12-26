@@ -1173,8 +1173,8 @@ async function resolveCanonicalClientCadenceSelectorInput(params: {
 
 /**
  * Resolves every live recurring obligation (anything not archived or
- * superseded) in a client's invoice window, **including obligations that are
- * already billed**. It is meant for whole-window previews such as
+ * superseded) of the active lines in a client's invoice window, **including
+ * obligations that are already billed**. It is meant for whole-window previews such as
  * previewRecurringUnitRevisionInvoiceImpact. Generation must not select its
  * members here: a billed member trips the duplicate-invoice guard for the whole
  * request. Generation selects members through due-work
@@ -1205,6 +1205,7 @@ async function resolveCanonicalSelectorInputsForClientWindow(params: {
         'c.client_id': params.clientId,
         'rsp.invoice_window_start': normalizedWindowStart,
         'rsp.invoice_window_end': normalizedWindowEnd,
+        'cl.is_active': true,
       })
       .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
       .orderBy('rsp.service_period_start', 'asc')
@@ -1667,6 +1668,8 @@ async function resolveApprovalBlockerRowsForSelectorInputs(params: {
       .where('ct.owner_client_id', canonicalSelection.clientId)
       .where('rsp.invoice_window_start', canonicalSelection.windowStart)
       .where('rsp.invoice_window_end', canonicalSelection.windowEnd)
+      // Same rows as the due-work list: nothing bills an inactive line, so its time blocks nothing.
+      .where('cl.is_active', true)
       .whereIn('rsp.lifecycle_state', [...DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES])
       .select('rsp.obligation_id', 'rsp.service_period_start', 'rsp.service_period_end', 'rsp.schedule_key');
   });

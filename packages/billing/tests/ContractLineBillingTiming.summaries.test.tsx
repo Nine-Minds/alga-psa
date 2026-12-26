@@ -249,6 +249,28 @@ describe('effective billing timing on summary rows', () => {
   });
 });
 
+describe('a removed contract line', () => {
+  it('is marked inactive on the Overview and left out of its line count', async () => {
+    mocks.getContractOverview.mockResolvedValue(overviewOf(
+      { ...overviewLine('line-fixed', 'Fixed', 'advance'), is_active: true } as any,
+      { ...overviewLine('line-hourly', 'Hourly', 'advance'), is_active: false } as any,
+    ));
+    render(<ContractOverview contractId="contract-1" />);
+    expect((await screen.findByTestId('overview-line-inactive-line-hourly')).textContent).toBe('Inactive');
+    expect(screen.queryByTestId('overview-line-inactive-line-fixed')).toBeNull();
+    expect(screen.getAllByText('Contract lines')[0].closest('div.rounded-lg')!.textContent).toMatch(/Contract lines1/);
+  });
+
+  it('is marked inactive on the Contract Lines tab', async () => {
+    mocks.getDetailedContractLines.mockResolvedValue([
+      { ...detailedLine('line-fixed', 'Fixed'), is_active: true }, { ...detailedLine('line-hourly', 'Hourly'), is_active: false },
+    ]);
+    render(<ContractLines contract={contract} />);
+    expect((await screen.findByTestId('contract-line-inactive-line-hourly')).textContent).toBe('Inactive');
+    expect(screen.queryByTestId('contract-line-inactive-line-fixed')).toBeNull();
+  });
+});
+
 describe('Overview Edit deep link, through the real ContractDetail', () => {
   const renderDetail = () => render(<ContractDetail resolvedContractId="contract-1" resolvedClientContractId={null} />);
   const editorOf = (id: string) => screen.queryByTestId(`timing-editor-billing-timing-${id}`);

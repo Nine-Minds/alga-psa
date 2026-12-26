@@ -4,7 +4,6 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { Knex } from 'knex';
 import type { IClientContractLine } from '@alga-psa/types';
-import { Temporal } from '@js-temporal/polyfill';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { normalizeLiveRecurringStorage, normalizeRecurringStorageForLineType } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 import {
@@ -19,7 +18,15 @@ import {
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
-import { assertContractClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
+import {
+  assertContractClientScope,
+  assertContractLineClientScope,
+} from '@alga-psa/shared/billingClients/contractClientScope';
+import {
+  getContractLineDeactivationRefusal,
+  getLatestInvoicedServicePeriodEnd,
+} from '@alga-psa/shared/billingClients/contractLineDeactivationGuard';
+import { retireContractLineBilling } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import {
   legacyCloneAmountReader,
   resolveTemplateAmountsForContract,
@@ -63,6 +70,8 @@ function clientContractLineActionErrorFrom(error: unknown): ActionMessageError |
     if (
       message.includes('Cannot replace contract line assignment after it has authoritative recurring detail periods') ||
       message.includes('Cannot deactivate contract line assignment before') ||
+      message.includes('Cannot deactivate contract line assignment while') ||
+      message.includes('Cannot reactivate contract line assignment here') ||
       message.includes('Cannot set end date to')
     ) {
       return actionError(message);
@@ -119,6 +128,15 @@ const assertCanUpdateClientContractLines = (user: any) =>
     'client',
     'update',
     'Permission denied: Cannot update client contract lines'
+  );
+
+// Lines are billing records: the same permission the contract screens and the REST API ask for.
+const assertCanChangeBilling = (user: any, action: 'update' | 'delete') =>
+  assertMspPermission(
+    user,
+    'billing',
+    action,
+    `Permission denied: Cannot ${action} billing`
   );
 
 const parseClientContractLineIdentity = (value: string): { clientContractId?: string; contractLineId: string } => {
@@ -187,91 +205,8 @@ const assertSharedHeaderMutationIsExplicit = async (
   }
 };
 
-// Historical flat invoices can still lack canonical recurring detail rows during rollout.
-// Mutation guards therefore prefer recurring detail periods and fall back only for old flat invoices.
-async function getLatestHistoricalInvoicedEndDate(db: any, tenant: string, clientContractLineId: string): Promise<Date | null> {
-  const identity = parseClientContractLineIdentity(clientContractLineId);
-
-  // First, get the client_contract_id associated with the clientContractLineId
-  const scopedDb = tenantDb(db, tenant);
-  const planInfoQuery = scopedDb.table('contract_lines as cl');
-  scopedDb.tenantJoin(planInfoQuery, 'client_contracts as cc', 'cl.contract_id', 'cc.contract_id');
-  planInfoQuery
-    .select('cc.client_id', 'cl.contract_line_id', 'cc.client_contract_id')
-    .where({ 'cl.contract_line_id': identity.contractLineId });
-
-  if (identity.clientContractId) {
-    planInfoQuery.andWhere('cc.client_contract_id', identity.clientContractId);
-  }
-  const planInfo = await planInfoQuery.first();
-
-  if (!planInfo) {
-    console.warn(`Contract line ${clientContractLineId} not found for tenant ${tenant}`);
-    return null; // No contract line assignment found
-  }
-
-  const { client_id, contract_line_id, client_contract_id } = planInfo;
-
-  // Check for invoices with items linked to this specific client_contract via client_contract_id
-  // This ensures we only check invoices generated from THIS specific contract assignment
-  const latestInvoiceQuery = scopedDb.table('invoices as i');
-  scopedDb.tenantJoin(latestInvoiceQuery, 'invoice_charges as ii', 'i.invoice_id', 'ii.invoice_id');
-  scopedDb.tenantJoin(latestInvoiceQuery, 'client_contracts as cc', 'ii.client_contract_id', 'cc.client_contract_id');
-  const latestInvoice = await latestInvoiceQuery
-    .where({
-      'cc.client_contract_id': client_contract_id,
-    })
-    .orderBy('i.invoice_date', 'desc')
-    .select({
-      billing_period_end: 'i.billing_period_end',
-      invoice_date: 'i.invoice_date',
-    })
-    .first();
-
-  // If we found an invoice, determine the appropriate date to return
-  if (latestInvoice) {
-    // NOTE: `billing_period_end` is the INVOICE WINDOW end (when the cycle could be cut),
-    // not the service period end. For arrears billing this over-reports "billed through" by
-    // roughly one cycle. Acceptable here only because this is the legacy-flat-invoice fallback;
-    // the canonical path reads `recurring_service_periods`. Column rename to `invoice_window_*` is pending.
-    if (latestInvoice.billing_period_end) {
-      return new Date(latestInvoice.billing_period_end);
-    }
-    // Otherwise, fall back to invoice_date
-    else if (latestInvoice.invoice_date) {
-      console.log(`Using invoice_date as fallback for plan ${contract_line_id} since billing_period_end is null`);
-      return new Date(latestInvoice.invoice_date);
-    }
-  }
-
-  // If no invoices found or no usable dates, return null
-  return null;
-}
-
-async function getLatestAuthoritativeRecurringPeriodEndDate(
-  db: any,
-  tenant: string,
-  clientContractLineId: string,
-): Promise<Temporal.PlainDate | null> {
-  const scopedDb = tenantDb(db, tenant);
-  const canonicalDetailQuery = scopedDb.table('invoice_charge_details as iid');
-  scopedDb.tenantJoin(canonicalDetailQuery, 'contract_line_service_configuration as clsc', 'iid.config_id', 'clsc.config_id');
-  const canonicalDetail = await canonicalDetailQuery
-    .andWhere('clsc.contract_line_id', clientContractLineId)
-    .whereNotNull('iid.service_period_end')
-    .orderBy('iid.service_period_end', 'desc')
-    .first({ service_period_end: 'iid.service_period_end' });
-
-  if (canonicalDetail?.service_period_end) {
-    return toPlainDate(canonicalDetail.service_period_end);
-  }
-
-  const historicalInvoiceEndDate = await getLatestHistoricalInvoicedEndDate(db, tenant, clientContractLineId);
-  return historicalInvoiceEndDate ? toPlainDate(historicalInvoiceEndDate) : null;
-}
-
 function assertContractLineMutationAllowed(
-  latestInvoicedPeriodEnd: Temporal.PlainDate | null,
+  latestInvoicedPeriodEnd: string | null,
   clientContractLineId: string,
   updates: Partial<IClientContractLine>,
 ): void {
@@ -286,29 +221,77 @@ function assertContractLineMutationAllowed(
     proposedReplacementLineId !== clientContractLineId
   ) {
     throw new Error(
-      `Cannot replace contract line assignment after it has authoritative recurring detail periods through ${latestInvoicedPeriodEnd.toString()}. End the current line and add a new contract line instead.`
+      `Cannot replace contract line assignment after it has authoritative recurring detail periods through ${latestInvoicedPeriodEnd}. End the current line and add a new contract line instead.`
     );
   }
 
-  const proposedEndDate = updates.end_date ? toPlainDate(new Date(updates.end_date)) : null;
-  const today = toPlainDate(new Date());
-
-  if (
-    updates.is_active === false &&
-    !proposedEndDate &&
-    Temporal.PlainDate.compare(today, latestInvoicedPeriodEnd) < 0
-  ) {
+  const proposedEndDate = updates.end_date ? toPlainDate(new Date(updates.end_date)).toString() : null;
+  if (proposedEndDate && proposedEndDate < latestInvoicedPeriodEnd) {
     throw new Error(
-      `Cannot deactivate contract line assignment before ${latestInvoicedPeriodEnd.toString()} as it has been invoiced through that date.`
+      `Cannot set end date to ${proposedEndDate} as the contract line has been invoiced through ${latestInvoicedPeriodEnd}. The earliest end date allowed is ${latestInvoicedPeriodEnd}.`
     );
   }
+}
 
-  if (
-    proposedEndDate &&
-    Temporal.PlainDate.compare(proposedEndDate, latestInvoicedPeriodEnd) < 0
-  ) {
+/**
+ * The rule every way to switch a line off shares (contractLineDeactivationGuard): throws when
+ * the line may not be deactivated, and answers false when it is inactive already.
+ */
+async function needsLineDeactivation(
+  trx: Knex.Transaction,
+  tenant: string,
+  identity: { clientContractId: string; contractLineId: string },
+): Promise<boolean> {
+  const db = tenantDb(trx, tenant);
+  const query = db.table('contract_lines as cl');
+  db.tenantJoin(query, 'contracts as c', 'cl.contract_id', 'c.contract_id');
+  const line = await query
+    .where('cl.contract_line_id', identity.contractLineId)
+    .first({ is_active: 'cl.is_active' });
+  if (!line) {
+    throw new Error(`Contract line ${identity.contractLineId} not found.`);
+  }
+  if (line.is_active === false) return false;
+
+  const refusal = await getContractLineDeactivationRefusal(trx, tenant, identity.contractLineId);
+  switch (refusal?.reason) {
+    case undefined:
+      return true;
+    case 'SHARED_BY_ASSIGNMENTS':
+      throw new Error(`Contract line mutation is ambiguous for assignment ${identity.clientContractId}.`);
+    case 'INVOICED_THROUGH':
+      throw new Error(
+        `Cannot deactivate contract line assignment before ${refusal.date} as it has been invoiced through that date.`
+      );
+    case 'ACTIVE_BUCKET_USAGE':
+      throw new Error(
+        `Cannot deactivate contract line assignment while its bucket of hours has usage recorded for a period that ends on ${refusal.date}.`
+      );
+    case 'UNBILLED_PERIODS':
+      throw new Error(
+        `Cannot deactivate contract line assignment while its service periods that ended by ${refusal.date} are not invoiced.`
+      );
+  }
+}
+
+/**
+ * Deactivating a line cancels its service periods and scheduled prepaid block. Only
+ * the billing package can schedule them again, and clients must not depend on it, so a
+ * line switched on here would be active and never invoiced.
+ */
+async function assertNotReactivated(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  updates: Partial<IClientContractLine>,
+): Promise<void> {
+  if (!updates.is_active) return;
+  const line = await tenantDb(trx, tenant).table('contract_lines')
+    .where({ contract_line_id: contractLineId })
+    .first('is_active');
+  if (line?.is_active === false) {
     throw new Error(
-      `Cannot set end date to ${proposedEndDate.toString()} as the contract line has been invoiced through ${latestInvoicedPeriodEnd.toString()}. The earliest end date allowed is ${latestInvoicedPeriodEnd.toString()}.`
+      'Cannot reactivate contract line assignment here: its invoicing schedule was cancelled when it was deactivated. Add the line to the contract again instead.'
     );
   }
 }
@@ -445,13 +428,17 @@ export const updateClientContractLine = withAuth(async (
 ): Promise<ClientContractLineMutationResult> => {
   try {
     await assertCanUpdateClientContractLines(_user);
+    await assertCanChangeBilling(_user, 'update');
 
     const { knex: db } = await createTenantKnex();
     const identity = ensureAssignmentScopedIdentity(parseClientContractLineIdentity(clientContractLineId));
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       // An invoice run can bill this line until the lock is held.
       await lockTenantBilling(trx, tenant);
-      const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, clientContractLineId);
+      await assertContractLineClientScope(trx, tenant, _user, identity.contractLineId);
+      await assertNotReactivated(trx, tenant, identity.contractLineId, updates);
+      if (updates.is_active === false) await needsLineDeactivation(trx, tenant, identity);
+      const latestInvoicedPeriodEnd = await getLatestInvoicedServicePeriodEnd(trx, tenant, identity.contractLineId);
       assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
       const cadenceColumns = await resolveStoredLineCadenceColumns(
@@ -481,11 +468,15 @@ export const updateClientContractLine = withAuth(async (
         delete validUpdates.billing_frequency;
       }
 
-      return await tenantDb(trx, tenant).table('contract_lines')
+      const updated = await tenantDb(trx, tenant).table('contract_lines')
         .where({
           contract_line_id: identity.contractLineId,
         })
-        .update(validUpdates);
+        .update({ ...validUpdates, updated_at: trx.fn.now() });
+      if (updates.is_active === false) {
+        await retireContractLineBilling(trx, tenant, identity.contractLineId);
+      }
+      return updated;
     });
 
     if (result === 0) {
@@ -651,6 +642,7 @@ export const removeClientContractLine = withAuth(async (
 ): Promise<ClientContractLineMutationResult> => {
   try {
     await assertCanUpdateClientContractLines(_user);
+    await assertCanChangeBilling(_user, 'delete');
 
     const { knex: db } = await createTenantKnex();
     const identity = ensureAssignmentScopedIdentity(parseClientContractLineIdentity(clientContractLineId));
@@ -658,16 +650,16 @@ export const removeClientContractLine = withAuth(async (
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       // An invoice run can bill this line until the lock is held.
       await lockTenantBilling(trx, tenant);
-      const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, clientContractLineId);
-      assertContractLineMutationAllowed(latestInvoicedPeriodEnd, clientContractLineId, {
-        is_active: false,
-      });
+      await assertContractLineClientScope(trx, tenant, _user, identity.contractLineId);
+      if (!await needsLineDeactivation(trx, tenant, identity)) return;
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
-      return await tenantDb(trx, tenant).table('contract_lines')
+      const updated = await tenantDb(trx, tenant).table('contract_lines')
         .where({
           contract_line_id: identity.contractLineId,
         })
-        .update({ is_active: false }); // end_date removed as it's not on contract_lines
+        .update({ is_active: false, updated_at: trx.fn.now() }); // end_date removed as it's not on contract_lines
+      await retireContractLineBilling(trx, tenant, identity.contractLineId);
+      return updated;
     });
 
     if (result === 0) {
@@ -689,6 +681,7 @@ export const editClientContractLine = withAuth(async (
 ): Promise<ClientContractLineMutationResult> => {
   try {
     await assertCanUpdateClientContractLines(_user);
+    await assertCanChangeBilling(_user, 'update');
 
     const { knex: db } = await createTenantKnex();
     const identity = ensureAssignmentScopedIdentity(parseClientContractLineIdentity(clientContractLineId));
@@ -715,7 +708,10 @@ export const editClientContractLine = withAuth(async (
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       // An invoice run can bill this line until the lock is held.
       await lockTenantBilling(trx, tenant);
-      const latestInvoicedPeriodEnd = await getLatestAuthoritativeRecurringPeriodEndDate(trx, tenant, clientContractLineId);
+      await assertContractLineClientScope(trx, tenant, _user, identity.contractLineId);
+      await assertNotReactivated(trx, tenant, identity.contractLineId, updates);
+      if (updates.is_active === false) await needsLineDeactivation(trx, tenant, identity);
+      const latestInvoicedPeriodEnd = await getLatestInvoicedServicePeriodEnd(trx, tenant, identity.contractLineId);
       assertContractLineMutationAllowed(latestInvoicedPeriodEnd, identity.contractLineId, updates);
       await assertSharedHeaderMutationIsExplicit(trx, tenant, identity);
       const cadenceColumns = await resolveStoredLineCadenceColumns(
@@ -745,11 +741,15 @@ export const editClientContractLine = withAuth(async (
         delete validUpdates.billing_frequency;
       }
 
-      return await tenantDb(trx, tenant).table('contract_lines')
+      const updated = await tenantDb(trx, tenant).table('contract_lines')
         .where({
           contract_line_id: identity.contractLineId,
         })
-        .update(validUpdates);
+        .update({ ...validUpdates, updated_at: trx.fn.now() });
+      if (updates.is_active === false) {
+        await retireContractLineBilling(trx, tenant, identity.contractLineId);
+      }
+      return updated;
     });
 
     if (result === 0) {

@@ -415,7 +415,8 @@ export const createAppointmentRequest = withAuth(async (
         const contractService = await contractServiceQuery
           .where({
             'cls.service_id': validatedData.service_id,
-            'cc.client_id': clientId
+            'cc.client_id': clientId,
+            'cl.is_active': true
           })
           .where('cc.start_date', '<=', now)
           .where(function() {

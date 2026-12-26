@@ -26,8 +26,9 @@ describe('contract line service helper tenant-scoped query contract', () => {
     expect(helperSection).toContain(".table('contract_lines')");
     expect(helperSection).toContain(".table('contracts')");
     expect(helperSection).toContain(".table('clients')");
-    expect(helperSection).toContain(".table('invoices')");
-    expect(helperSection).toContain(".table('bucket_usage')");
+    // `invoices` has no contract-line column: the removal rule lives in one shared, tenant-scoped guard.
+    expect(helperSection).toContain('getContractLineDeactivationRefusal(trx, context.tenant');
+    expect(helperSection).not.toContain('client_contract_line_id');
     expect(helperSection).toContain(".table('service_catalog')");
     expect(helperSection).toContain(".tenantJoin(q, 'clients as cl'");
     expect(helperSection).not.toContain(".andOn('cl.tenant', '=', 'cc.tenant')");
@@ -37,8 +38,6 @@ describe('contract line service helper tenant-scoped query contract', () => {
     expect(helperSection).not.toMatch(/trx\('contract_lines'\)\s*\.(?:where|update|delete)/);
     expect(helperSection).not.toMatch(/trx\('contracts'\)\s*\.(?:where|first)/);
     expect(helperSection).not.toMatch(/trx\('clients'\)\s*\.(?:where|first)/);
-    expect(helperSection).not.toMatch(/trx\('invoices'\)\s*\.(?:where|first|count)/);
-    expect(helperSection).not.toMatch(/trx\('bucket_usage'\)\s*\.(?:where|first|count)/);
     expect(helperSection).not.toMatch(/trx\('service_catalog'\)\s*\.(?:where|first)/);
     expect(helperSection).not.toMatch(/\.where\('(?:clx\.)?tenant', context\.tenant\)/);
   });

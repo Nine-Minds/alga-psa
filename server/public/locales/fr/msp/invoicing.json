@@ -345,6 +345,15 @@
       "nextInvoice": "Facturé sur la prochaine facture",
       "outsideLookback": "Hors de la période de rétroaction — non facturé"
     },
+    "inactiveLineWork": {
+      "title": "Non facturé : travail sur des lignes de contrat inactives",
+      "description": "Ce temps et cette utilisation approuvés n'ont jamais été facturés, et leur ligne de contrat a été supprimée ou désactivée. Aucune facture ne les inclura tant que la ligne est inactive.",
+      "columns": {
+        "contractLine": "Ligne de contrat",
+        "quantity": "Quantité"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Profil de facturation — {{client}}, facture {{index}}",
       "automatic": "Utiliser le profil attribué aux prestations sélectionnées"
@@ -768,6 +777,10 @@
       "integrity_repair": "Réparé pour l'intégrité",
       "invoice_linkage_repair": "Réparé après correction du lien avec la facture",
       "admin_correction": "Corrigé administrativement",
+      "hourly_usage_arrears_repair": "Passé à la facturation à terme échu (les lignes horaires et à l'utilisation sont facturées à terme échu)",
+      "stranded_advance_catch_up": "Rattrapage du temps saisi après l'émission d'une facture anticipée",
+      "contract_line_inactive": "La ligne de contrat était inactive",
+      "contract_line_fee_discarded": "Frais abandonnés lors du retrait de la ligne de contrat",
       "initial_materialization": "Généré à partir de la cadence source",
       "backfill_materialization": "Généré lors du remplissage",
       "hourly_usage_arrears_repair": "Passé à la facturation à terme échu (les lignes horaires et à l’usage sont facturées à terme échu)",

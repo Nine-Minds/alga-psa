@@ -14,6 +14,14 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import {
+    describeContractLineDeactivationRefusal,
+    getContractLineDeactivationRefusal,
+} from '@shared/billingClients/contractLineDeactivationGuard';
+import {
+    retireContractLineServicePeriods,
+    retirePeriodsOfInactiveLine,
+} from '@shared/billingClients/contractLineBillingRetirement';
 import { lockTenantBilling } from './billingMutationLock';
 import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
@@ -261,6 +269,7 @@ export async function updateContractLineInTransaction(
         throw new Error(`Contract Line with ID ${planId} not found.`);
     }
     await assertContractLineIsAuthorable(trx, tenant, planId);
+    await retirePeriodsOfInactiveLine(trx, tenant, existingPlan);
 
     // Invoice text only: write it and stop. It must not re-resolve recurring
     // policy or touch the line window.
@@ -301,6 +310,10 @@ export async function updateContractLineInTransaction(
     }
     if ('end_date' in safeUpdateData) {
         safeUpdateData.end_date = normalizeContractLineDate(safeUpdateData.end_date);
+    }
+    if (safeUpdateData.is_active === false && existingPlan.is_active !== false) {
+        const refusal = await getContractLineDeactivationRefusal(trx, tenant, planId);
+        if (refusal) throw new Error(describeContractLineDeactivationRefusal(refusal, 'deactivate'));
     }
     const protectedPeriods = await getProtectedContractLinePeriods(trx, tenant, planId, true);
     const persistedStart = normalizeContractLineDate(existingPlan.start_date);
@@ -377,6 +390,7 @@ export async function updateContractLineInTransaction(
     // Proceed with the update using the potentially modified data
     // Ensure ContractLine.update handles empty updateData gracefully if all fields were removed
     const plan = await ContractLine.update(trx, planId, safeUpdateData);
+    if (safeUpdateData.is_active === false) await retireContractLineServicePeriods(trx, tenant, planId);
     const enrichedPlan: IContractLine = normalizeLiveRecurringStorage(plan);
 
     return { line: enrichedPlan, updatedFields: Object.keys(safeUpdateData), isTemplate: false, presentationOnly: false };
@@ -409,7 +423,7 @@ export function contractLineActionErrorFrom(error: unknown): ContractLineActionE
         if (isClientCadenceFrequencyNotAllowedError(error)) {
             return clientCadenceFrequencyActionError(error);
         }
-        if (error.message.startsWith('Cannot update fixed')) {
+        if (error.message.startsWith('Cannot update fixed') || error.message.startsWith('Cannot deactivate this contract line')) {
             return actionError(error.message);
         }
         if (error.message.includes('must be zero or greater')) {

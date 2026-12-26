@@ -351,5 +351,25 @@ describe("contract simulator result components", () => {
     expect(
       screen.getByText(/Update the simulation to recalculate invoices/),
     ).toBeInTheDocument();
+
+    // A removed line is not billed, so it asks for no activity.
+    rerender(
+      <AssumptionsPanel
+        scenario={{
+          ...scenario,
+          lines: scenario.lines.map((line) => ({ ...line, is_active: false })),
+        }}
+        periodCount={2}
+        periodLabels={["Aug", "Sep"]}
+        onFlatChange={flat}
+        onOverrideChange={override}
+        onUseRecentAverages={recent}
+        onReplay={replay}
+        isPrefilling={false}
+        prefillError={null}
+        prefillFeedback={null}
+      />,
+    );
+    expect(screen.queryByText(/Remote support/)).toBeNull();
   });
 });

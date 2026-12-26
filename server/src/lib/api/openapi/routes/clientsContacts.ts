@@ -27,6 +27,14 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({ id: zOpenApi.string().guid() }),
   );
 
+  const RemoveContractLineQuery = registry.registerSchema(
+    'RemoveContractLineQuery',
+    zOpenApi.object({
+      discard_unbilled_periods: zOpenApi.enum(['true', 'false']).optional()
+        .describe('true removes the line without invoicing its finished service periods. Their fees are given up for good.'),
+    }),
+  );
+
   const ClientListQuery = registry.registerSchema(
     'ClientListQuery',
     zOpenApi.object({
@@ -1122,7 +1130,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/client-contract-lines',
     summary: 'List client contract lines',
     description:
-      'Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+      'Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:read.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ClientContractLineQuery },
@@ -1130,6 +1138,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Paginated client contract lines returned.', schema: ClientContractLineListEnvelope },
       400: { description: 'Invalid query parameters.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ApiError },
       500: { description: 'Unhandled failure.', schema: ApiError },
     },
     extensions: {
@@ -1143,7 +1152,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/client-contract-lines',
     summary: 'Assign contract line to client',
-    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ClientContractLineBody } },
@@ -1151,6 +1160,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Client contract line assignment created.', schema: ClientContractLineEnvelope },
       400: { description: 'Invalid request payload.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ApiError },
       500: { description: 'Unhandled assignment failure.', schema: ApiError },
     },
     extensions: {
@@ -1165,15 +1175,18 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/client-contract-lines/{id}',
     summary: 'Unassign contract line from client',
-    description: 'Deactivates the client-owned contract line for the provided id. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+    description: 'A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
-    request: { params: ClientContractLineIdParam },
+    request: { params: ClientContractLineIdParam, query: RemoveContractLineQuery },
     responses: {
       204: { description: 'Client contract line unassigned.', emptyBody: true },
-      400: { description: 'Invalid assignment id format.', schema: ApiError },
+      400: { description: 'Invalid assignment id format or query parameter.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
-      500: { description: 'Unassignment failure.', schema: ApiError },
+      403: { description: 'Permission denied: billing:delete is required.', schema: ApiError },
+      404: { description: 'Client contract line not found.', schema: ApiError },
+      409: { description: 'Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).', schema: ApiError },
+      500: { description: 'Unexpected failure.', schema: ApiError },
     },
     extensions: {
       'x-tenant-scoped': true,

@@ -382,6 +382,15 @@
       "nextInvoice": "Se factura en la próxima factura",
       "outsideLookback": "Fuera del período de revisión — no se factura"
     },
+    "inactiveLineWork": {
+      "title": "No facturado: trabajo en líneas de contrato inactivas",
+      "description": "Este tiempo y uso aprobados nunca se facturaron, y su línea de contrato se eliminó o se desactivó. Ninguna factura los incluirá mientras la línea esté inactiva.",
+      "columns": {
+        "contractLine": "Línea de contrato",
+        "quantity": "Cantidad"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Perfil de facturación — {{client}}, factura {{index}}",
       "automatic": "Usar el perfil asignado al trabajo seleccionado"
@@ -805,6 +814,10 @@
       "integrity_repair": "Reparado por integridad",
       "invoice_linkage_repair": "Reparado después de la corrección de vinculación de factura",
       "admin_correction": "Corregido administrativamente",
+      "hourly_usage_arrears_repair": "Pasado a facturación a período vencido (las líneas por horas y por uso se facturan a período vencido)",
+      "stranded_advance_catch_up": "Recuperación del tiempo registrado después de emitir una factura anticipada",
+      "contract_line_inactive": "La línea de contrato estaba inactiva",
+      "contract_line_fee_discarded": "Tarifa descartada al eliminar la línea de contrato",
       "initial_materialization": "Generado a partir de la cadencia fuente",
       "backfill_materialization": "Generado durante el relleno",
       "hourly_usage_arrears_repair": "Cambiado a facturación vencida (las líneas por hora y por uso se facturan a período vencido)",

@@ -35,8 +35,10 @@ import {
   
   // Template and copying schemas
   copyContractLineSchema,
+  unassignContractLineQuerySchema,
   createPlanTemplateSchema,
   createPlanFromTemplateSchema,
+  usageMetricsQuerySchema,
   contractTemplateListQuerySchema,
   updateContractTemplateLineSchema,
   
@@ -82,6 +84,7 @@ import {
   BulkAssignPlansToClientData,
   BulkUnassignPlansFromClientData
 } from '../schemas/contractLineSchemas';
+import { uuidSchema } from '../schemas/common';
 import { z } from 'zod';
 import { createApiResponse, createErrorResponse, createPaginatedResponse } from '../utils/response';
 import { getHateoasLinks } from '../utils/hateoas';
@@ -101,11 +104,18 @@ function idListParam(params: URLSearchParams, name: string): string[] | null {
   return values.length > 0 ? values : null;
 }
 
+const invalidContractLineId = () =>
+  createErrorResponse('Contract line id must be a UUID', 400, 'VALIDATION_ERROR');
+
 export class ApiContractLineController {
   private contractLineService: ContractLineService;
 
   constructor() {
     this.contractLineService = new ContractLineService();
+  }
+
+  getPermissionRequirements(): Array<{ resource: string; action: string }> {
+    return ['read', 'create', 'update', 'delete'].map((action) => ({ resource: 'billing', action }));
   }
 
   /**
@@ -155,8 +165,9 @@ export class ApiContractLineController {
    */
   list() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'read');
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       
       // Validate query parameters
       const validation = contractLineListQuerySchema.safeParse(query);
@@ -206,8 +217,9 @@ export class ApiContractLineController {
    */
   getById() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
       const url = new URL(req.url);
       
       // Parse service options from query parameters
@@ -235,8 +247,9 @@ export class ApiContractLineController {
    */
   create() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const data = await req.json();
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'create');
+      const data = await req.json();
       
       // Validate request body
       const validation = createContractLineSchema.safeParse(data);
@@ -258,9 +271,10 @@ export class ApiContractLineController {
    */
   update() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = updateContractLineSchema.safeParse(data);
@@ -282,8 +296,9 @@ export class ApiContractLineController {
    */
   delete() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'delete');
+      const params = await context.params;
       
       await this.contractLineService.delete(params.id, requestContext);
       
@@ -296,8 +311,9 @@ export class ApiContractLineController {
    */
   getPlanServices() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
       
       const services = await this.contractLineService.getPlanServices(params.id, requestContext);
       
@@ -310,9 +326,10 @@ export class ApiContractLineController {
    */
   addServiceToPlan() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = addServiceToPlanSchema.safeParse(data);
@@ -331,9 +348,10 @@ export class ApiContractLineController {
    */
   updatePlanService() {
     return async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = updatePlanServiceSchema.safeParse(data);
@@ -352,8 +370,9 @@ export class ApiContractLineController {
    */
   removeServiceFromPlan() {
     return async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
+      const params = await context.params;
       
       await this.contractLineService.removeServiceFromPlan(params.contractLineId, params.serviceId, requestContext);
       
@@ -366,8 +385,9 @@ export class ApiContractLineController {
    */
   getFixedPlanConfig() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
       
       const config = await this.contractLineService.getFixedPlanConfig(params.id, requestContext);
       
@@ -384,9 +404,10 @@ export class ApiContractLineController {
    */
   upsertFixedPlanConfig() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = createFixedPlanConfigSchema.safeParse(data);
@@ -405,8 +426,9 @@ export class ApiContractLineController {
    */
   getCombinedFixedPlanConfig() {
     return async (req: NextRequest, context: { params: Promise<{ contractLineId: string; serviceId: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
       
       const config = await this.contractLineService.getCombinedFixedPlanConfig(params.contractLineId, params.serviceId, requestContext);
       
@@ -419,9 +441,10 @@ export class ApiContractLineController {
    */
   setPlanActivation() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'update');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = planActivationSchema.safeParse(data);
@@ -440,9 +463,10 @@ export class ApiContractLineController {
    */
   copyPlan() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'create');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = copyContractLineSchema.safeParse(data);
@@ -464,8 +488,9 @@ export class ApiContractLineController {
    */
   getPlanAnalytics() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
       
       const analytics = await this.contractLineService.getPlanAnalytics(params.id, requestContext);
       
@@ -478,14 +503,19 @@ export class ApiContractLineController {
    */
   getUsageMetrics() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
-      const url = new URL(req.url);
-      
-      const periodStart = new Date(url.searchParams.get('period_start') || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
-      const periodEnd = new Date(url.searchParams.get('period_end') || new Date().toISOString());
+      await this.requireBillingPermission(requestContext, 'read');
+      const params = await context.params;
+      if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
 
-      const metrics = await this.contractLineService.getUsageMetrics(params.id, periodStart, periodEnd, requestContext);
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
+      const validation = usageMetricsQuerySchema.safeParse(query);
+      if (!validation.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', validation.error.issues);
+      }
+
+      const { start, end } = validation.data;
+      const metrics = await this.contractLineService.getUsageMetrics(params.id, start, end, requestContext);
       
       return createApiResponse(metrics);
     };
@@ -496,8 +526,9 @@ export class ApiContractLineController {
    */
   listContracts() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'read');
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       
       // Validate query parameters
       const validation = contractListQuerySchema.safeParse(query);
@@ -549,9 +580,10 @@ export class ApiContractLineController {
    */
   addContractLine() {
     return async (req: NextRequest, context: { params: Promise<{ contractId: string }> }): Promise<NextResponse> => {
+      const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'create');
       const params = await context.params;
       const data = await req.json();
-      const requestContext = requireRequestContext(req);
       
       // Validate request body
       const validation = addContractLineSchema.safeParse(data);
@@ -576,8 +608,9 @@ export class ApiContractLineController {
    */
   removeContractLine() {
     return async (req: NextRequest, context: { params: Promise<{ contractId: string; contractLineId: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'delete');
+      const params = await context.params;
       
       await this.contractLineService.removeContractLine(params.contractId, params.contractLineId, requestContext);
       
@@ -586,7 +619,7 @@ export class ApiContractLineController {
   }
 
   /**
-   * Contract endpoints enforce the same `billing` permission as the UI contract actions.
+   * Every handler enforces the same `billing` permission as the UI contract actions.
    */
   private async requireBillingPermission(
     context: ReturnType<typeof requireRequestContext>,
@@ -832,8 +865,9 @@ export class ApiContractLineController {
    */
   listClientContractLines() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'read');
+      const query = Object.fromEntries(new URL(req.url).searchParams.entries());
       
       // Validate query parameters
       const validation = clientContractLineListQuerySchema.safeParse(query);
@@ -865,8 +899,9 @@ export class ApiContractLineController {
    */
   assignPlanToClient() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const data = await req.json();
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'create');
+      const data = await req.json();
       
       // Validate request body
       const validation = createClientContractLineSchema.safeParse(data);
@@ -885,10 +920,18 @@ export class ApiContractLineController {
    */
   unassignPlanFromClient() {
     return async (req: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> => {
-      const params = await context.params;
       const requestContext = requireRequestContext(req);
-      
-      await this.contractLineService.unassignPlanFromClient(params.id, requestContext);
+      await this.requireBillingPermission(requestContext, 'delete');
+      const params = await context.params;
+      if (!uuidSchema.safeParse(params.id).success) return invalidContractLineId();
+      const query = unassignContractLineQuerySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+      if (!query.success) {
+        return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', query.error.issues);
+      }
+
+      await this.contractLineService.unassignPlanFromClient(params.id, requestContext, {
+        discardUnbilledPeriods: query.data.discard_unbilled_periods,
+      });
       
       return new NextResponse(null, { status: 204 });
     };
@@ -899,8 +942,9 @@ export class ApiContractLineController {
    */
   createTemplate() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const data = await req.json();
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'create');
+      const data = await req.json();
       
       // Validate request body
       const validation = createPlanTemplateSchema.safeParse(data);
@@ -920,6 +964,7 @@ export class ApiContractLineController {
   createFromTemplate() {
     return async (req: NextRequest): Promise<NextResponse> => {
       const requestContext = requireRequestContext(req);
+      await this.requireBillingPermission(requestContext, 'create');
       // The template id comes from the {id} path param (set by the route auth
       // wrapper) and takes precedence over any template_id in the body.
       const templateId = (req as any).params?.id as string | undefined;
@@ -932,11 +977,12 @@ export class ApiContractLineController {
       if (!validation.success) {
         return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', validation.error.issues);
       }
-      if (!validation.data.template_id) {
+      const { template_id } = validation.data;
+      if (!template_id) {
         return createErrorResponse('Template id is required in the path', 400, 'VALIDATION_ERROR');
       }
 
-      const plan = await this.contractLineService.createFromTemplate(validation.data, requestContext);
+      const plan = await this.contractLineService.createFromTemplate({ ...validation.data, template_id }, requestContext);
 
       return createApiResponse({
         ...plan,
@@ -951,6 +997,7 @@ export class ApiContractLineController {
   getBillingOverviewAnalytics() {
     return async (req: NextRequest): Promise<NextResponse> => {
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'read');
       
       const analytics = await this.contractLineService.getBillingOverviewAnalytics(context);
       
@@ -963,8 +1010,9 @@ export class ApiContractLineController {
    */
   bulkCreatePlans() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const data = await req.json();
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'create');
+      const data = await req.json();
       
       // Validate request body
       const validation = bulkCreateContractLinesSchema.safeParse(data);
@@ -983,8 +1031,9 @@ export class ApiContractLineController {
    */
   bulkUpdatePlans() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const data = await req.json();
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'update');
+      const data = await req.json();
       
       // Validate request body
       const validation = bulkUpdateContractLinesSchema.safeParse(data);
@@ -1003,6 +1052,8 @@ export class ApiContractLineController {
    */
   bulkDeletePlans() {
     return async (req: NextRequest): Promise<NextResponse> => {
+      const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'delete');
       const body = await this.readBulkBody(
         req,
         '{ "contract_line_ids": ["<uuid>", ...] } (a DELETE may instead pass ?contract_line_ids=<uuid>,<uuid>)',
@@ -1014,7 +1065,6 @@ export class ApiContractLineController {
       if ('error' in body) {
         return body.error;
       }
-      const context = requireRequestContext(req);
 
       // Validate request body
       const validation = bulkDeleteContractLinesSchema.safeParse(body.data);
@@ -1036,8 +1086,9 @@ export class ApiContractLineController {
    */
   bulkAddServicesToPlan() {
     return async (req: NextRequest): Promise<NextResponse> => {
-      const data = await req.json();
       const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'update');
+      const data = await req.json();
       
       // Validate request body
       const validation = bulkAddServicesToPlanSchema.safeParse(data);
@@ -1064,6 +1115,8 @@ export class ApiContractLineController {
    */
   bulkRemoveServicesFromPlan() {
     return async (req: NextRequest): Promise<NextResponse> => {
+      const context = requireRequestContext(req);
+      await this.requireBillingPermission(context, 'update');
       const body = await this.readBulkBody(
         req,
         '{ "contract_line_id": "<uuid>", "service_ids": ["<uuid>", ...] } (a DELETE may instead pass ?contract_line_id=<uuid>&service_ids=<uuid>,<uuid>)',
@@ -1078,7 +1131,6 @@ export class ApiContractLineController {
       if ('error' in body) {
         return body.error;
       }
-      const context = requireRequestContext(req);
 
       // Validate request body
       const validation = bulkRemoveServicesFromPlanSchema.safeParse(body.data);

@@ -9781,6 +9781,19 @@
           "id"
         ]
       },
+      "RemoveContractLineQuery": {
+        "type": "object",
+        "properties": {
+          "discard_unbilled_periods": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+          }
+        }
+      },
       "ClientListQuery": {
         "type": "object",
         "properties": {
@@ -14159,7 +14172,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "Template UUID from plan_templates.template_id."
+            "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id."
           }
         },
         "required": [
@@ -14294,12 +14307,12 @@
           "period_start": {
             "type": "string",
             "format": "date-time",
-            "description": "Defaults to now minus 30 days when omitted."
+            "description": "Start of the window, inclusive. Defaults to 30 days before period_end."
           },
           "period_end": {
             "type": "string",
             "format": "date-time",
-            "description": "Defaults to now when omitted."
+            "description": "End of the window, exclusive. Defaults to now. Must be after period_start."
           }
         }
       },
@@ -14833,9 +14846,6 @@
             "minLength": 1,
             "maxLength": 255
           },
-          "template_description": {
-            "type": "string"
-          },
           "contract_line_type": {
             "type": "string",
             "enum": [
@@ -14855,6 +14865,11 @@
               "annually"
             ]
           },
+          "base_rate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Recurring rate in minor units (cents). Fixed templates only."
+          },
           "default_services": {
             "type": "array",
             "items": {
@@ -14871,25 +14886,24 @@
                     "Hourly",
                     "Usage",
                     "Bucket"
-                  ]
+                  ],
+                  "description": "Optional; must equal contract_line_type when sent."
                 },
                 "default_rate": {
-                  "type": "number",
-                  "minimum": 0
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Rate in minor units (cents). Required on Hourly templates; otherwise omit it to follow the catalog price."
                 },
                 "quantity": {
-                  "type": "number",
+                  "type": "integer",
                   "minimum": 1
                 }
               },
               "required": [
-                "service_id",
-                "configuration_type"
+                "service_id"
               ]
-            }
-          },
-          "is_public": {
-            "type": "boolean"
+            },
+            "description": "Each service can be listed once."
           }
         },
         "required": [
@@ -14906,10 +14920,16 @@
             "format": "uuid",
             "description": "Optional; the template id is taken from the path {id} and overrides this field when both are present."
           },
+          "contract_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client contract the new line is added to, from contracts.contract_id. Contract templates are refused."
+          },
           "contract_line_name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Defaults to the template name."
           },
           "modify_rates": {
             "type": "object",
@@ -14920,7 +14940,8 @@
               "fixed_adjustment": {
                 "type": "number"
               }
-            }
+            },
+            "description": "Adjusts the base rate and the service rates stored on the template, percentage first. Bucket overage rates and prepaid block prices are copied unchanged, and a rate that follows the catalog keeps following it."
           },
           "override_services": {
             "type": "array",
@@ -14933,21 +14954,31 @@
                 },
                 "custom_rate": {
                   "type": "number",
-                  "minimum": 0
+                  "minimum": 0,
+                  "description": "Used as sent; modify_rates does not apply to it."
                 },
                 "quantity": {
-                  "type": "number",
+                  "type": "integer",
                   "minimum": 1
                 }
               },
               "required": [
                 "service_id"
               ]
-            }
+            },
+            "description": "Services must be on the template; each can be listed once."
+          },
+          "divergent_frequency_resolution": {
+            "type": "string",
+            "enum": [
+              "contract-cadence",
+              "client-period"
+            ],
+            "description": "Required when the template invoices on the client billing schedule at a frequency other than the client billing cycle."
           }
         },
         "required": [
-          "contract_line_name"
+          "contract_id"
         ]
       },
       "ContractLineApiSuccess": {
@@ -14972,6 +15003,221 @@
                   "additionalProperties": {}
                 }
               }
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "timestamp",
+              "version"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "ContractLineUsageMetricsResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "period_start": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "period_end": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "billable_usage": {
+                "type": "number",
+                "description": "Billable minutes of the time entries logged against the line that start in the window."
+              },
+              "usage_by_service": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "billable_usage by service_id."
+              },
+              "usage_by_user": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "billable_usage by user_id."
+              },
+              "bucket_minutes_used": {
+                "type": "number",
+                "description": "Minutes used from the buckets of hours of this line, for usage periods that start in the window. Overlaps billable_usage; do not add the two."
+              },
+              "overage_usage": {
+                "type": "number",
+                "description": "Minutes used beyond the included hours of those buckets."
+              }
+            },
+            "required": [
+              "period_start",
+              "period_end",
+              "billable_usage",
+              "usage_by_service",
+              "usage_by_user",
+              "bucket_minutes_used",
+              "overage_usage"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "timestamp",
+              "version"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "ContractLineTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "template_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "template_name": {
+                "type": "string"
+              },
+              "contract_line_type": {
+                "type": "string",
+                "enum": [
+                  "Fixed",
+                  "Hourly",
+                  "Usage"
+                ]
+              },
+              "billing_frequency": {
+                "type": "string",
+                "enum": [
+                  "weekly",
+                  "bi-weekly",
+                  "monthly",
+                  "quarterly",
+                  "semi-annually",
+                  "annually"
+                ]
+              },
+              "base_rate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "default_services": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "service_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "service_name": {
+                      "type": "string"
+                    },
+                    "configuration_type": {
+                      "type": "string",
+                      "enum": [
+                        "Fixed",
+                        "Hourly",
+                        "Usage",
+                        "Bucket"
+                      ]
+                    },
+                    "default_rate": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "quantity": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "service_id",
+                    "service_name",
+                    "configuration_type",
+                    "default_rate",
+                    "quantity"
+                  ]
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "template_id",
+              "template_name",
+              "contract_line_type",
+              "billing_frequency",
+              "base_rate",
+              "default_services",
+              "created_at",
+              "updated_at",
+              "tenant"
             ]
           },
           "meta": {
@@ -18637,6 +18883,19 @@
         "required": [
           "id"
         ]
+      },
+      "CompanyContractLineRemoveQuery": {
+        "type": "object",
+        "properties": {
+          "discard_unbilled_periods": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+          }
+        }
       },
       "XeroClientExportQuery": {
         "type": "object",
@@ -60494,7 +60753,7 @@
     "/api/v1/client-contract-lines": {
       "get": {
         "summary": "List client contract lines",
-        "description": "Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:read.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -60721,6 +60980,16 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unhandled failure.",
             "content": {
@@ -60735,7 +61004,7 @@
       },
       "post": {
         "summary": "Assign contract line to client",
-        "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -60795,6 +61064,16 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unhandled assignment failure.",
             "content": {
@@ -60811,7 +61090,7 @@
     "/api/v1/client-contract-lines/{id}": {
       "delete": {
         "summary": "Unassign contract line from client",
-        "description": "Deactivates the client-owned contract line for the provided id. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.",
         "tags": [
           "Client Contract Lines"
         ],
@@ -60836,6 +61115,20 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+            },
+            "required": false,
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good.",
+            "name": "discard_unbilled_periods",
+            "in": "query"
           }
         ],
         "responses": {
@@ -60843,7 +61136,7 @@
             "description": "Client contract line unassigned."
           },
           "400": {
-            "description": "Invalid assignment id format.",
+            "description": "Invalid assignment id format or query parameter.",
             "content": {
               "application/json": {
                 "schema": {
@@ -60862,8 +61155,38 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client contract line not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientContactApiError"
+                }
+              }
+            }
+          },
           "500": {
-            "description": "Unassignment failure.",
+            "description": "Unexpected failure.",
             "content": {
               "application/json": {
                 "schema": {
@@ -61700,7 +62023,7 @@
     "/api/v1/contract-lines": {
       "get": {
         "summary": "List contract lines",
-        "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.",
+        "description": "Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -61986,6 +62309,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62000,7 +62354,7 @@
       },
       "post": {
         "summary": "Create contract line",
-        "description": "Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable.",
+        "description": "Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -62062,6 +62416,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62078,7 +62463,7 @@
     "/api/v1/contract-lines/{id}": {
       "get": {
         "summary": "Get contract line",
-        "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+        "description": "Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -62130,6 +62515,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "404": {
             "description": "Contract line not found.",
             "content": {
@@ -62164,7 +62580,7 @@
       },
       "put": {
         "summary": "Update contract line",
-        "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.",
+        "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62236,6 +62652,68 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Target ID belongs to a contract template line, or: The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62250,7 +62728,7 @@
       },
       "delete": {
         "summary": "Delete contract line",
-        "description": "Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach).",
+        "description": "Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach). Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62296,6 +62774,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or delete blocked by dependency rules.",
             "content": {
@@ -62312,7 +62821,7 @@
     "/api/v1/contract-lines/bulk": {
       "post": {
         "summary": "Bulk create contract lines",
-        "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array.",
+        "description": "Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -62371,6 +62880,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62385,7 +62925,7 @@
       },
       "put": {
         "summary": "Bulk update contract lines",
-        "description": "Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id.",
+        "description": "Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id. Changing is_active can be refused (409) as in PUT /api/v1/contract-lines/{id}/activation; rows before the refused one stay updated. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62444,6 +62984,68 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62458,7 +63060,7 @@
       },
       "delete": {
         "summary": "Bulk delete contract lines",
-        "description": "Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter.",
+        "description": "Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter. Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62525,6 +63127,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -62545,7 +63178,7 @@
     "/api/v1/contract-lines/bulk/create": {
       "post": {
         "summary": "Bulk create contract lines (explicit route)",
-        "description": "Same controller behavior as POST /api/v1/contract-lines/bulk.",
+        "description": "Same controller behavior as POST /api/v1/contract-lines/bulk. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -62604,6 +63237,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62620,7 +63284,7 @@
     "/api/v1/contract-lines/bulk/update": {
       "put": {
         "summary": "Bulk update contract lines (explicit route)",
-        "description": "Same controller behavior as PUT /api/v1/contract-lines/bulk.",
+        "description": "Same controller behavior as PUT /api/v1/contract-lines/bulk. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62679,6 +63343,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62695,7 +63390,7 @@
     "/api/v1/contract-lines/bulk/delete": {
       "delete": {
         "summary": "Bulk delete contract lines (explicit route)",
-        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter.",
+        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter. Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62766,6 +63461,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or delete blocked by dependency rules.",
             "content": {
@@ -62780,7 +63506,7 @@
       },
       "post": {
         "summary": "Bulk delete contract lines (POST alias)",
-        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE.",
+        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE. Requires billing:delete.",
         "tags": [
           "Contract Lines"
         ],
@@ -62839,6 +63565,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:delete is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or delete blocked by dependency rules.",
             "content": {
@@ -62855,7 +63612,7 @@
     "/api/v1/contract-lines/bulk/add-services": {
       "post": {
         "summary": "Bulk add services to contract line",
-        "description": "Adds multiple services to one contract_line_id and returns per-service success/failure results.",
+        "description": "Adds multiple services to one contract_line_id and returns per-service success/failure results. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -62915,6 +63672,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -62931,7 +63719,7 @@
     "/api/v1/contract-lines/bulk/remove-services": {
       "delete": {
         "summary": "Bulk remove services from contract line",
-        "description": "Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters.",
+        "description": "Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63014,6 +63802,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -63028,7 +63847,7 @@
       },
       "post": {
         "summary": "Bulk remove services from contract line (POST alias)",
-        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE.",
+        "description": "Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63088,6 +63907,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or unhandled service failure.",
             "content": {
@@ -63104,7 +63954,7 @@
     "/api/v1/contract-lines/{id}/activation": {
       "put": {
         "summary": "Set contract line activation",
-        "description": "Activates or deactivates a contract line. Deactivation can require a reason when plan is in use.",
+        "description": "Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. A line deactivated before this call cancelled periods (changelog entry of 2026-12-24) counts as inactive since the day it was last changed. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63176,6 +64026,68 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or activation business-rule failure.",
             "content": {
@@ -63192,7 +64104,7 @@
     "/api/v1/contract-lines/{id}/analytics": {
       "get": {
         "summary": "Get contract line analytics",
-        "description": "Returns analytics aggregates for one contract line.",
+        "description": "Returns analytics aggregates for one contract line. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63244,6 +64156,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or analytics query failure.",
             "content": {
@@ -63260,7 +64203,7 @@
     "/api/v1/contract-lines/{id}/copy": {
       "post": {
         "summary": "Copy contract line",
-        "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
+        "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -63333,6 +64276,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or copy operation failure.",
             "content": {
@@ -63349,7 +64323,7 @@
     "/api/v1/contract-lines/{id}/fixed-config": {
       "get": {
         "summary": "Get fixed contract line config",
-        "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).",
+        "description": "Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}). Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63401,6 +64375,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "404": {
             "description": "Fixed configuration not found.",
             "content": {
@@ -63425,7 +64430,7 @@
       },
       "put": {
         "summary": "Upsert fixed contract line config",
-        "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.",
+        "description": "Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63497,6 +64502,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service failure.",
             "content": {
@@ -63513,7 +64549,7 @@
     "/api/v1/contract-lines/{id}/services": {
       "get": {
         "summary": "List contract line services",
-        "description": "Returns all service configurations linked to a contract line.",
+        "description": "Returns all service configurations linked to a contract line. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63565,6 +64601,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service failure.",
             "content": {
@@ -63579,7 +64646,7 @@
       },
       "post": {
         "summary": "Add service to contract line",
-        "description": "Adds one service configuration to a contract line; rejects duplicates.",
+        "description": "Adds one service configuration to a contract line; rejects duplicates. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63651,6 +64718,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service-level validation failure.",
             "content": {
@@ -63667,7 +64765,7 @@
     "/api/v1/contract-lines/{id}/services/{serviceId}": {
       "get": {
         "summary": "Get contract line service details",
-        "description": "Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path.",
+        "description": "Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -63731,6 +64829,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service failure.",
             "content": {
@@ -63745,7 +64874,7 @@
       },
       "put": {
         "summary": "Update contract line service",
-        "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).",
+        "description": "Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md). Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63828,6 +64957,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "409": {
             "description": "REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored revision for the first two.",
             "content": {
@@ -63904,7 +65064,7 @@
       },
       "delete": {
         "summary": "Remove service from contract line",
-        "description": "Removes one service configuration from a contract line.",
+        "description": "Removes one service configuration from a contract line. Requires billing:update.",
         "tags": [
           "Contract Lines"
         ],
@@ -63961,6 +65121,37 @@
               }
             }
           },
+          "403": {
+            "description": "Permission denied: billing:update is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
           "500": {
             "description": "Request context missing or service removal failure.",
             "content": {
@@ -63977,7 +65168,7 @@
     "/api/v1/contract-lines/{id}/usage-metrics": {
       "get": {
         "summary": "Get contract line usage metrics",
-        "description": "Returns usage and cost metrics for a contract line over a time window.",
+        "description": "Returns the time logged against a contract line and the minutes used from its buckets of hours in the window [period_start, period_end), the last 30 days by default. All amounts are minutes; no cost is reported. Requires billing:read.",
         "tags": [
           "Contract Lines"
         ],
@@ -64011,10 +65202,10 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Defaults to now minus 30 days when omitted."
+              "description": "Start of the window, inclusive. Defaults to 30 days before period_end."
             },
             "required": false,
-            "description": "Defaults to now minus 30 days when omitted.",
+            "description": "Start of the window, inclusive. Defaults to 30 days before period_end.",
             "name": "period_start",
             "in": "query"
           },
@@ -64022,10 +65213,10 @@
             "schema": {
               "type": "string",
               "format": "date-time",
-              "description": "Defaults to now when omitted."
+              "description": "End of the window, exclusive. Defaults to now. Must be after period_start."
             },
             "required": false,
-            "description": "Defaults to now when omitted.",
+            "description": "End of the window, exclusive. Defaults to now. Must be after period_start.",
             "name": "period_end",
             "in": "query"
           }
@@ -64036,7 +65227,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContractLineApiSuccess"
+                  "$ref": "#/components/schemas/ContractLineUsageMetricsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a UUID, a date is invalid, or period_end is not after period_start.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractLineApiError"
                 }
               }
             }
@@ -64047,6 +65248,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Contract line not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -64067,7 +65330,7 @@
     "/api/v1/contract-line-templates": {
       "post": {
         "summary": "Create contract line template",
-        "description": "Creates a plan template record under plan_templates with optional default services.",
+        "description": "Creates a contract line template with optional default services. The template is a Contract Line Preset, so it also appears in the product under contract line presets. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -64082,7 +65345,7 @@
           "x-request-context-required": true,
           "x-request-context-wiring-gap": true,
           "x-id-provenance": {
-            "template_id": "plan_templates.template_id (uuidv4)"
+            "template_id": "contract_line_presets.preset_id"
           }
         },
         "x-alga-products": [
@@ -64104,13 +65367,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContractLineApiSuccess"
+                  "$ref": "#/components/schemas/ContractLineTemplateResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request payload.",
+            "description": "Invalid request payload, or default_services names a service that does not exist.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64125,6 +65388,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -64145,7 +65439,7 @@
     "/api/v1/contract-line-templates/{id}/create-contract-line": {
       "post": {
         "summary": "Create contract line from template",
-        "description": "Creates a contract line from a template. The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth.",
+        "description": "Creates a contract line on the client contract named by contract_id, copying the services and rates of a template (a Contract Line Preset). The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
         "tags": [
           "Contract Lines"
         ],
@@ -64168,10 +65462,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Template UUID from plan_templates.template_id."
+              "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id."
             },
             "required": true,
-            "description": "Template UUID from plan_templates.template_id.",
+            "description": "Template UUID: a Contract Line Preset, contract_line_presets.preset_id.",
             "name": "id",
             "in": "path"
           }
@@ -64198,7 +65492,7 @@
             }
           },
           "400": {
-            "description": "Invalid request payload.",
+            "description": "Invalid request payload, contract_id names a contract template, override_services names a service that is not on the template, an Hourly service has no rate, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when divergent_frequency_resolution is needed. Nothing is written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -64213,6 +65507,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractLineApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:create is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Template or contract not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
                 }
               }
             }
@@ -66451,7 +67807,7 @@
     "/api/v1/billing-analytics/overview": {
       "get": {
         "summary": "Get billing overview analytics",
-        "description": "Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs).",
+        "description": "Maps to ApiContractLineController.getBillingOverviewAnalytics() and returns tenant billing overview analytics. Authenticated and tenant-scoped via withApiKeyRouteAuth (req.context is populated before the handler runs). Requires billing:read.",
         "tags": [
           "Billing Analytics"
         ],
@@ -66476,6 +67832,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BillingOverviewResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied: billing:read is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInvoiceApiError"
                 }
               }
             }
@@ -76177,7 +77543,7 @@
     "/api/v1/company-contract-lines": {
       "get": {
         "summary": "List company contract lines (deprecated)",
-        "description": "Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Requires billing:read. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -76288,7 +77654,7 @@
       },
       "post": {
         "summary": "Assign contract line to client (deprecated)",
-        "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -76372,7 +77738,7 @@
     "/api/v1/company-contract-lines/{id}": {
       "delete": {
         "summary": "Unassign contract line (deprecated)",
-        "description": "Deactivates a client-owned contract line by id. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+        "description": "A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
         "tags": [
           "Contract Lines"
         ],
@@ -76398,6 +77764,20 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good."
+            },
+            "required": false,
+            "description": "true removes the line without invoicing its finished service periods. Their fees are given up for good.",
+            "name": "discard_unbilled_periods",
+            "in": "query"
           }
         ],
         "responses": {
@@ -76436,6 +77816,16 @@
           },
           "404": {
             "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).",
             "content": {
               "application/json": {
                 "schema": {
@@ -128306,7 +129696,7 @@
     "/api/v1/contracts": {
       "get": {
         "summary": "List contracts",
-        "description": "Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route).",
+        "description": "Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route). Requires billing:read.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -128459,7 +129849,7 @@
       },
       "post": {
         "summary": "Create contract",
-        "description": "Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201.",
+        "description": "Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201. Requires billing:create.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -129890,7 +131280,7 @@
     "/api/v1/contracts/{contractId}/contract-lines": {
       "post": {
         "summary": "Attach contract line",
-        "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).",
+        "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
         "tags": [
           "Quotes & Contracts v1"
         ],
@@ -130049,7 +131439,7 @@
     "/api/v1/contracts/{contractId}/contract-lines/{contractLineId}": {
       "delete": {
         "summary": "Detach contract line",
-        "description": "Detaches contract line from contract via removeContractLine().",
+        "description": "Detaches contract line from contract via removeContractLine(). Requires billing:delete.",
         "tags": [
           "Quotes & Contracts v1"
         ],

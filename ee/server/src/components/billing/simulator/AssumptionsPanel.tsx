@@ -76,6 +76,8 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
   const rows = useMemo<AssumptionRow[]>(() => {
     const derived = new Map<string, AssumptionRow>();
     for (const line of scenario.lines) {
+      // An inactive line is not billed, so its services need no assumption.
+      if (line.is_active === false) continue;
       for (const service of line.services) {
         if (service.item_kind === "product") continue;
         const configurationType = service.configuration.configuration_type;

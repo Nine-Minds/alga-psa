@@ -79,6 +79,8 @@ export type {
 };
 
 export type DetailedContractLine = IContractLineMapping & {
+  /** False once the line was removed from its contract. Template lines carry no such state. */
+  is_active?: boolean;
   contract_line_name?: string;
   contract_line_type?: string;
   description?: string | null;
@@ -236,6 +238,7 @@ export async function fetchDetailedContractLines(
       'cl.billing_cycle_alignment',
       'cl.minimum_billable_time',
       'cl.round_up_to_nearest',
+      'cl.is_active',
     ])
     .orderBy('cl.display_order', 'asc');
 
@@ -246,6 +249,8 @@ export async function fetchDetailedContractLines(
           custom_rate: row.custom_rate ?? null,
         }),
       ),
+      // Only an explicit false is a removal; the column is nullable.
+      is_active: row.is_active !== false,
       contract_line_name: row.contract_line_name,
       contract_line_type: row.contract_line_type,
       description: row.description ?? null,

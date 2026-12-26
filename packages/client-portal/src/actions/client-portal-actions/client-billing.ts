@@ -232,6 +232,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
         .where({
           'cc.client_id': clientId,
           'cc.is_active': true,
+          'cl.is_active': true,
         })
         .select(
           'cl.contract_line_id',
@@ -253,10 +254,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
           // frequency can state the one the customer is charged on.
           'cli.billing_cycle as client_billing_cycle'
         )
-        .orderBy([
-          { column: 'cl.is_active', order: 'desc' },
-          { column: 'cc.start_date', order: 'desc' },
-        ])
+        .orderBy('cc.start_date', 'desc')
         .first();
       scopedDb.tenantJoin(planQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       scopedDb.tenantJoin(planQuery, 'contract_lines as cl', 'c.contract_id', 'cl.contract_id');
@@ -1323,6 +1321,7 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
         .where({
           'cc.client_id': clientId,
           'cc.is_active': true,
+          'cl.is_active': true,
         });
       scopedDb.tenantJoin(servicesQuery, 'contract_line_services', 'service_catalog.service_id', 'contract_line_services.service_id');
       scopedDb.tenantJoin(servicesQuery, 'contract_lines as cl', 'contract_line_services.contract_line_id', 'cl.contract_line_id');

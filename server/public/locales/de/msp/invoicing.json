@@ -345,6 +345,15 @@
       "nextInvoice": "Wird mit der nächsten Rechnung abgerechnet",
       "outsideLookback": "Außerhalb des Rückblickzeitraums — nicht abgerechnet"
     },
+    "inactiveLineWork": {
+      "title": "Nicht abgerechnet: Leistungen auf inaktiven Vertragszeilen",
+      "description": "Diese genehmigten Zeiten und Nutzungsdaten wurden nie in Rechnung gestellt, und ihre Vertragszeile wurde entfernt oder deaktiviert. Solange die Zeile inaktiv ist, werden sie auf keiner Rechnung berücksichtigt.",
+      "columns": {
+        "contractLine": "Vertragszeile",
+        "quantity": "Menge"
+      },
+      "hours": "{{hours}} h"
+    },
     "billingProfile": {
       "label": "Abrechnungsprofil — {{client}}, Rechnung {{index}}",
       "automatic": "Das den ausgewählten Leistungen zugewiesene Profil verwenden"
@@ -768,6 +777,10 @@
       "integrity_repair": "Aus Gründen der Integrität repariert",
       "invoice_linkage_repair": "Nach Korrektur der Rechnungsverknüpfung repariert",
       "admin_correction": "Administrativ korrigiert",
+      "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (stunden- und nutzungsbasierte Zeilen werden im Nachhinein abgerechnet)",
+      "stranded_advance_catch_up": "Nachholung für Zeit, die nach Ausstellung einer Vorausrechnung erfasst wurde",
+      "contract_line_inactive": "Vertragszeile war inaktiv",
+      "contract_line_fee_discarded": "Gebühr beim Entfernen der Vertragszeile verworfen",
       "initial_materialization": "Generiert aus der Quellkadenz",
       "backfill_materialization": "Wird während des Backfills generiert",
       "hourly_usage_arrears_repair": "Auf nachträgliche Abrechnung umgestellt (Stunden- und Nutzungslinien werden nachträglich abgerechnet)",

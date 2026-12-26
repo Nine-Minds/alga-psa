@@ -25,7 +25,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
   const ContractLineTemplateParam = registry.registerSchema(
     'ContractLineTemplateParam',
     zOpenApi.object({
-      id: zOpenApi.string().guid().describe('Template UUID from plan_templates.template_id.'),
+      id: zOpenApi.string().guid().describe('Template UUID: a Contract Line Preset, contract_line_presets.preset_id.'),
     }),
   );
 
@@ -61,8 +61,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
   const UsageMetricsQuery = registry.registerSchema(
     'ContractLineUsageMetricsQuery',
     zOpenApi.object({
-      period_start: zOpenApi.string().datetime().optional().describe('Defaults to now minus 30 days when omitted.'),
-      period_end: zOpenApi.string().datetime().optional().describe('Defaults to now when omitted.'),
+      period_start: zOpenApi.string().datetime().optional().describe('Start of the window, inclusive. Defaults to 30 days before period_end.'),
+      period_end: zOpenApi.string().datetime().optional().describe('End of the window, exclusive. Defaults to now. Must be after period_start.'),
     }),
   );
 
@@ -231,20 +231,20 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     'CreateContractLineTemplateBody',
     zOpenApi.object({
       template_name: zOpenApi.string().min(1).max(255),
-      template_description: zOpenApi.string().optional(),
       contract_line_type: PlanType,
       billing_frequency: BillingFrequency,
+      base_rate: zOpenApi.number().int().min(0).optional().describe('Recurring rate in minor units (cents). Fixed templates only.'),
       default_services: zOpenApi
         .array(
           zOpenApi.object({
             service_id: zOpenApi.string().guid(),
-            configuration_type: ConfigurationType,
-            default_rate: zOpenApi.number().min(0).optional(),
-            quantity: zOpenApi.number().min(1).optional(),
+            configuration_type: ConfigurationType.optional().describe('Optional; must equal contract_line_type when sent.'),
+            default_rate: zOpenApi.number().int().min(0).optional().describe('Rate in minor units (cents). Required on Hourly templates; otherwise omit it to follow the catalog price.'),
+            quantity: zOpenApi.number().int().min(1).optional(),
           }),
         )
-        .optional(),
-      is_public: zOpenApi.boolean().optional(),
+        .optional()
+        .describe('Each service can be listed once.'),
     }),
   );
 
@@ -252,22 +252,29 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     'CreateContractLineFromTemplateBody',
     zOpenApi.object({
       template_id: zOpenApi.string().guid().optional().describe('Optional; the template id is taken from the path {id} and overrides this field when both are present.'),
-      contract_line_name: zOpenApi.string().min(1).max(255),
+      contract_id: zOpenApi.string().guid().describe('Client contract the new line is added to, from contracts.contract_id. Contract templates are refused.'),
+      contract_line_name: zOpenApi.string().min(1).max(255).optional().describe('Defaults to the template name.'),
       modify_rates: zOpenApi
         .object({
           percentage_change: zOpenApi.number().optional(),
           fixed_adjustment: zOpenApi.number().optional(),
         })
-        .optional(),
+        .optional()
+        .describe('Adjusts the base rate and the service rates stored on the template, percentage first. Bucket overage rates and prepaid block prices are copied unchanged, and a rate that follows the catalog keeps following it.'),
       override_services: zOpenApi
         .array(
           zOpenApi.object({
             service_id: zOpenApi.string().guid(),
-            custom_rate: zOpenApi.number().min(0).optional(),
-            quantity: zOpenApi.number().min(1).optional(),
+            custom_rate: zOpenApi.number().min(0).optional().describe('Used as sent; modify_rates does not apply to it.'),
+            quantity: zOpenApi.number().int().min(1).optional(),
           }),
         )
-        .optional(),
+        .optional()
+        .describe('Services must be on the template; each can be listed once.'),
+      divergent_frequency_resolution: zOpenApi
+        .enum(['contract-cadence', 'client-period'])
+        .optional()
+        .describe('Required when the template invoices on the client billing schedule at a frequency other than the client billing cycle.'),
     }),
   );
 
@@ -286,6 +293,55 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
         })
         .passthrough()
         .optional(),
+    }),
+  );
+
+  const responseMeta = zOpenApi
+    .object({ timestamp: zOpenApi.string().datetime(), version: zOpenApi.string() })
+    .passthrough()
+    .optional();
+
+  const UsageMetricsResponse = registry.registerSchema(
+    'ContractLineUsageMetricsResponse',
+    zOpenApi.object({
+      success: zOpenApi.literal(true),
+      data: zOpenApi.object({
+        period_start: zOpenApi.string().datetime(),
+        period_end: zOpenApi.string().datetime(),
+        billable_usage: zOpenApi.number().describe('Billable minutes of the time entries logged against the line that start in the window.'),
+        usage_by_service: zOpenApi.record(zOpenApi.string(), zOpenApi.number()).describe('billable_usage by service_id.'),
+        usage_by_user: zOpenApi.record(zOpenApi.string(), zOpenApi.number()).describe('billable_usage by user_id.'),
+        bucket_minutes_used: zOpenApi.number().describe('Minutes used from the buckets of hours of this line, for usage periods that start in the window. Overlaps billable_usage; do not add the two.'),
+        overage_usage: zOpenApi.number().describe('Minutes used beyond the included hours of those buckets.'),
+      }),
+      meta: responseMeta,
+    }),
+  );
+
+  const TemplateResponse = registry.registerSchema(
+    'ContractLineTemplateResponse',
+    zOpenApi.object({
+      success: zOpenApi.literal(true),
+      data: zOpenApi.object({
+        template_id: zOpenApi.string().guid(),
+        template_name: zOpenApi.string(),
+        contract_line_type: PlanType,
+        billing_frequency: BillingFrequency,
+        base_rate: zOpenApi.number().nullable(),
+        default_services: zOpenApi.array(
+          zOpenApi.object({
+            service_id: zOpenApi.string().guid(),
+            service_name: zOpenApi.string(),
+            configuration_type: ConfigurationType,
+            default_rate: zOpenApi.number().nullable(),
+            quantity: zOpenApi.number().nullable(),
+          }),
+        ),
+        created_at: zOpenApi.string().datetime(),
+        updated_at: zOpenApi.string().datetime(),
+        tenant: zOpenApi.string().guid(),
+      }),
+      meta: responseMeta,
     }),
   );
 
@@ -317,6 +373,9 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     }),
   });
 
+  const DEACTIVATION_CONFLICT =
+    'The contract line cannot be deactivated. error.details.reason is INVOICED_THROUGH, UNBILLED_PERIODS, ACTIVE_BUCKET_USAGE or SHARED_BY_ASSIGNMENTS, as for DELETE /api/v1/client-contract-lines/{id}.';
+
   const commonExtensions = {
     'x-tenant-scoped': true,
     'x-auth-source': 'middleware API-key presence + request context requirement in controller',
@@ -329,7 +388,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines',
     summary: 'List contract lines',
     description:
-      'Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.',
+      'Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context. Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContractLineListQuery },
@@ -337,6 +396,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Contract lines returned.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid query parameters.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -347,7 +407,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines',
     summary: 'Create contract line',
-    description: 'Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable.',
+    description: 'Creates a contract line row in contract_lines. Validation uses createContractLineSchema (including overtime/after-hours constraints). ID is generated by service with uuidv4. Route currently relies on request context presence and can fail when context is unavailable. Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ContractLineBody } },
@@ -355,6 +415,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Contract line created.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -368,13 +429,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}',
     summary: 'Get contract line',
-    description: 'Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.',
+    description: 'Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
     responses: {
       200: { description: 'Contract line returned.', schema: ContractLineApiSuccess },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
       404: { description: 'Contract line not found.', schema: ContractLineApiError },
       409: { description: 'Target ID belongs to a contract template line; use /api/v1/contract-templates/{templateId}/lines/{templateLineId}.', schema: ContractLineApiError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
@@ -394,7 +456,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       + 'than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency '
       + 'is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted '
       + 'and silently ignored by the billing engine. A request that repeats the stored values of an existing '
-      + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched.',
+      + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. '
+      + 'Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: UpdateContractLineBody } },
@@ -410,6 +473,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
         schema: ContractLineApiError,
       },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
+      409: { description: `Target ID belongs to a contract template line, or: ${DEACTIVATION_CONFLICT}`, schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -420,13 +485,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/contract-lines/{id}',
     summary: 'Delete contract line',
-    description: 'Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach).',
+    description: 'Deletes a contract line after dependency checks (in-use checks, service cleanup, contract detach). Requires billing:delete.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
     responses: {
       204: { description: 'Deletion processed.', emptyBody: true },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:delete is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or delete blocked by dependency rules.', schema: ContractLineApiError },
     },
     extensions: {
@@ -440,7 +506,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/bulk',
     summary: 'Bulk create contract lines',
-    description: 'Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array.',
+    description: 'Alias route to bulkCreateContractLines; creates multiple contract lines from `plans` array. Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkCreateContractLinesBody } },
@@ -448,6 +514,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Bulk create completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -458,7 +525,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/bulk',
     summary: 'Bulk update contract lines',
-    description: 'Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id.',
+    description: 'Alias route to bulkUpdateContractLines; updates multiple rows by contract_line_id. Changing is_active can be refused (409) as in PUT /api/v1/contract-lines/{id}/activation; rows before the refused one stay updated. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkUpdateContractLinesBody } },
@@ -466,6 +533,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk update completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
+      409: { description: DEACTIVATION_CONFLICT, schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -476,7 +545,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/contract-lines/bulk',
     summary: 'Bulk delete contract lines',
-    description: 'Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter.',
+    description: 'Alias route to bulkDeleteContractLines; deletes multiple contract lines by ID list. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_ids` query parameter. Requires billing:delete.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: BulkDeleteContractLinesQuery, body: { schema: BulkDeleteContractLinesBody, required: false } },
@@ -484,6 +553,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk delete completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid, unparseable or missing request payload (no body and no `contract_line_ids` query parameter).', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:delete is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or delete blocked by dependency rules.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -494,7 +564,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/bulk/create',
     summary: 'Bulk create contract lines (explicit route)',
-    description: 'Same controller behavior as POST /api/v1/contract-lines/bulk.',
+    description: 'Same controller behavior as POST /api/v1/contract-lines/bulk. Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkCreateContractLinesBody } },
@@ -502,6 +572,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Bulk create completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -512,7 +583,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/bulk/update',
     summary: 'Bulk update contract lines (explicit route)',
-    description: 'Same controller behavior as PUT /api/v1/contract-lines/bulk.',
+    description: 'Same controller behavior as PUT /api/v1/contract-lines/bulk. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkUpdateContractLinesBody } },
@@ -520,6 +591,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk update completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -530,7 +602,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/contract-lines/bulk/delete',
     summary: 'Bulk delete contract lines (explicit route)',
-    description: 'Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter.',
+    description: 'Same controller behavior as DELETE /api/v1/contract-lines/bulk. The ids may come from the request body or from the `contract_line_ids` query parameter. Requires billing:delete.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: BulkDeleteContractLinesQuery, body: { schema: BulkDeleteContractLinesBody, required: false } },
@@ -538,6 +610,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk delete completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid, unparseable or missing request payload (no body and no `contract_line_ids` query parameter).', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:delete is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or delete blocked by dependency rules.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -548,7 +621,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/bulk/delete',
     summary: 'Bulk delete contract lines (POST alias)',
-    description: 'Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE.',
+    description: 'Same controller behavior as DELETE /api/v1/contract-lines/bulk/delete, for clients that cannot send a body on DELETE. Requires billing:delete.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkDeleteContractLinesBody } },
@@ -556,6 +629,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk delete completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid, unparseable or missing request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:delete is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or delete blocked by dependency rules.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -566,7 +640,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/bulk/add-services',
     summary: 'Bulk add services to contract line',
-    description: 'Adds multiple services to one contract_line_id and returns per-service success/failure results.',
+    description: 'Adds multiple services to one contract_line_id and returns per-service success/failure results. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkAddServicesBody } },
@@ -574,6 +648,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk service add completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -587,7 +662,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/contract-lines/bulk/remove-services',
     summary: 'Bulk remove services from contract line',
-    description: 'Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters.',
+    description: 'Removes multiple services from one contract_line_id and returns per-service success/failure results. The ids may come from the request body or, for clients that cannot send a body on DELETE, from the `contract_line_id` + `service_ids` query parameters. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: BulkRemoveServicesQuery, body: { schema: BulkRemoveServicesBody, required: false } },
@@ -595,6 +670,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk service removal completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid, unparseable or missing request payload (no body and no `contract_line_id` + `service_ids` query parameters).', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -608,7 +684,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/bulk/remove-services',
     summary: 'Bulk remove services from contract line (POST alias)',
-    description: 'Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE.',
+    description: 'Same controller behavior as DELETE /api/v1/contract-lines/bulk/remove-services, for clients that cannot send a body on DELETE. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: BulkRemoveServicesBody } },
@@ -616,6 +692,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Bulk service removal completed.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid, unparseable or missing request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -629,7 +706,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/activation',
     summary: 'Set contract line activation',
-    description: 'Activates or deactivates a contract line. Deactivation can require a reason when plan is in use.',
+    description: 'Activates or deactivates a contract line. Deactivating cancels its uninvoiced service periods and its scheduled prepaid block, and is refused (409) for the same reasons as DELETE /api/v1/client-contract-lines/{id}. Activating schedules them again: every period the line was active in for at least a part is invoiced, and the fees of periods that began and ended while it was inactive are not. A line deactivated before this call cancelled periods (changelog entry of 2026-12-24) counts as inactive since the day it was last changed. While the line is inactive, prepaid hours already paid for on it cover work on its services that no active contract line covers. Deactivation can require a reason when plan is in use. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: ActivationBody } },
@@ -637,6 +714,8 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Activation state updated.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
+      409: { description: DEACTIVATION_CONFLICT, schema: ContractLineCodedError },
       500: { description: 'Request context missing or activation business-rule failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -647,13 +726,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}/analytics',
     summary: 'Get contract line analytics',
-    description: 'Returns analytics aggregates for one contract line.',
+    description: 'Returns analytics aggregates for one contract line. Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
     responses: {
       200: { description: 'Analytics payload returned.', schema: ContractLineApiSuccess },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or analytics query failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -665,7 +745,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines/{id}/copy',
     summary: 'Copy contract line',
     description:
-      'Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).',
+      'Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: CopyContractLineBody } },
@@ -679,6 +759,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
         schema: ContractLineApiError,
       },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or copy operation failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -692,13 +773,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}/fixed-config',
     summary: 'Get fixed contract line config',
-    description: 'Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).',
+    description: 'Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}). Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
     responses: {
       200: { description: 'Fixed config returned.', schema: ContractLineApiSuccess },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
       404: { description: 'Fixed configuration not found.', schema: ContractLineApiError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
     },
@@ -710,7 +792,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/fixed-config',
     summary: 'Upsert fixed contract line config',
-    description: 'Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.',
+    description: 'Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: FixedConfigBody } },
@@ -718,6 +800,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Fixed config upserted.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -728,13 +811,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}/services',
     summary: 'List contract line services',
-    description: 'Returns all service configurations linked to a contract line.',
+    description: 'Returns all service configurations linked to a contract line. Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
     responses: {
       200: { description: 'Service configurations returned.', schema: ContractLineApiSuccess },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -745,7 +829,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-lines/{id}/services',
     summary: 'Add service to contract line',
-    description: 'Adds one service configuration to a contract line; rejects duplicates.',
+    description: 'Adds one service configuration to a contract line; rejects duplicates. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: AddServiceBody } },
@@ -753,6 +837,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Service added to contract line.', schema: ContractLineApiSuccess },
       400: { description: 'Invalid request payload.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service-level validation failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -764,13 +849,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines/{id}/services/{serviceId}',
     summary: 'Get contract line service details',
     description:
-      'Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path.',
+      'Route inventory advertises item lookup, but current route handler delegates to getContractLineServices and returns the full service list for `{id}`; `{serviceId}` is effectively ignored in the GET path. Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineServiceParam },
     responses: {
       200: { description: 'Current implementation returns full service list for the contract line.', schema: ContractLineApiSuccess },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -784,7 +870,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/services/{serviceId}',
     summary: 'Update contract line service',
-    description: 'Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md).',
+    description: 'Updates service configuration for one `{id}` + `{serviceId}` pair. With `allow_mid_period: true` it records a dated quantity-only true-up (see docs/api/contract-line-mid-period-true-ups.md). Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineServiceParam, body: { schema: UpdateServiceBody } },
@@ -792,6 +878,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Service configuration updated. Mid-period requests also return `replayed` and `unchanged` flags and the `revision`.', schema: ContractLineApiSuccess },
       400: { description: 'VALIDATION_ERROR: invalid payload, bad date, missing quantity/date with allow_mid_period, or price fields on a mid-period change.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       409: { description: 'REVISION_EXISTS, REVISION_VERSION_CONFLICT or IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored revision for the first two.', schema: ContractLineCodedError },
       422: { description: 'MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or TRUE_UP_NOT_ELIGIBLE.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service failure.', schema: ContractLineApiError },
@@ -804,13 +891,14 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/contract-lines/{id}/services/{serviceId}',
     summary: 'Remove service from contract line',
-    description: 'Removes one service configuration from a contract line.',
+    description: 'Removes one service configuration from a contract line. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineServiceParam },
     responses: {
       204: { description: 'Service removed.', emptyBody: true },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:update is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or service removal failure.', schema: ContractLineApiError },
     },
     extensions: {
@@ -824,13 +912,16 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}/usage-metrics',
     summary: 'Get contract line usage metrics',
-    description: 'Returns usage and cost metrics for a contract line over a time window.',
+    description: 'Returns the time logged against a contract line and the minutes used from its buckets of hours in the window [period_start, period_end), the last 30 days by default. All amounts are minutes; no cost is reported. Requires billing:read.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, query: UsageMetricsQuery },
     responses: {
-      200: { description: 'Usage metrics returned.', schema: ContractLineApiSuccess },
+      200: { description: 'Usage metrics returned.', schema: UsageMetricsResponse },
+      400: { description: 'The id is not a UUID, a date is invalid, or period_end is not after period_start.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ContractLineCodedError },
+      404: { description: 'Contract line not found.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or usage query failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -841,19 +932,20 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contract-line-templates',
     summary: 'Create contract line template',
-    description: 'Creates a plan template record under plan_templates with optional default services.',
+    description: 'Creates a contract line template with optional default services. The template is a Contract Line Preset, so it also appears in the product under contract line presets. Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: CreateTemplateBody } },
     responses: {
-      201: { description: 'Template created.', schema: ContractLineApiSuccess },
-      400: { description: 'Invalid request payload.', schema: ContractLineApiError },
+      201: { description: 'Template created.', schema: TemplateResponse },
+      400: { description: 'Invalid request payload, or default_services names a service that does not exist.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ContractLineCodedError },
       500: { description: 'Request context missing or template creation failure.', schema: ContractLineApiError },
     },
     extensions: {
       ...commonExtensions,
-      'x-id-provenance': { template_id: 'plan_templates.template_id (uuidv4)' },
+      'x-id-provenance': { template_id: 'contract_line_presets.preset_id' },
     },
     edition: 'both',
   });
@@ -863,14 +955,16 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-line-templates/{id}/create-contract-line',
     summary: 'Create contract line from template',
     description:
-      'Creates a contract line from a template. The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+      'Creates a contract line on the client contract named by contract_id, copying the services and rates of a template (a Contract Line Preset). The template id is taken from the path `{id}` (it takes precedence over any template_id in the body), and the rest of the body is validated with createPlanFromTemplateSchema. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineTemplateParam, body: { schema: CreateFromTemplateBody } },
     responses: {
       201: { description: 'Contract line created from template.', schema: ContractLineApiSuccess },
-      400: { description: 'Invalid request payload.', schema: ContractLineApiError },
+      400: { description: 'Invalid request payload, contract_id names a contract template, override_services names a service that is not on the template, an Hourly service has no rate, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when divergent_frequency_resolution is needed. Nothing is written.', schema: ContractLineApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ContractLineApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ContractLineCodedError },
+      404: { description: 'Template or contract not found.', schema: ContractLineCodedError },
       500: { description: 'Template application failure.', schema: ContractLineApiError },
     },
     extensions: {

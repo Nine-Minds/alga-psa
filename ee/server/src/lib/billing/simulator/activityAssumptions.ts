@@ -115,6 +115,8 @@ function activityLine(
   kind: "time" | "usage",
 ): ScenarioLine | null {
   const candidates = scenario.lines.filter((line) => {
+    // Work on a removed line is not billed, so it assumes nothing.
+    if (line.is_active === false) return false;
     if (
       contractLineId &&
       line.key !== contractLineId &&

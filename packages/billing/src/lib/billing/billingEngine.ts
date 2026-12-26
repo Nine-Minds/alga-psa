@@ -1976,7 +1976,8 @@ export class BillingEngine {
     }
 
     // The selected prepaid-block issuances are the client's, not a line's: a
-    // block whose line is no longer active still invoices.
+    // block invoices whether or not its line bills in this window. A block
+    // whose line is no longer active is refused by the issuance loader.
     if (prepaidBlockIssuanceIds.length > 0 && !options.projectTarget) {
       const issuances = await this.resolveLineCharges({
         clientId,
@@ -2028,11 +2029,12 @@ export class BillingEngine {
             timeEntryIds: nonContractSelection?.timeEntryIds,
             usageRecordIds: nonContractSelection?.usageRecordIds,
             invoiceCurrency: billingCurrency,
-            excludeTimeEntryIds: totalCharges
-              .filter(
-                (charge): charge is ITimeBasedCharge => charge.type === "time",
-              )
-              .map((charge) => charge.entryId),
+            // Time a contract line already prices on this invoice.
+            excludeTimeEntryIds: contractObligations.flatMap(({ facts }) =>
+              facts.kind === "hourly"
+                ? facts.activity.map((entry) => entry.sourceId)
+                : [],
+            ),
             // This is the billing path, not the listing path: an ambiguous item
             // must not be billed at catalog rate without an explicit decision.
             requireCatalogPricingDecision: true,
@@ -3712,6 +3714,7 @@ export class BillingEngine {
     );
     const issuances = await query
       .where("cbi.client_id", clientId)
+      .where("cl.is_active", true)
       .whereIn("cbi.issuance_id", issuanceIds)
       .orderBy("cbi.due_date", "asc")
       .orderBy("cbi.issuance_id", "asc")
@@ -3737,7 +3740,7 @@ export class BillingEngine {
     const missing = issuanceIds.filter((id) => !found.has(id));
     if (missing.length > 0) {
       throw new Error(
-        `Prepaid block issuance ${missing.join(", ")} was not found for this client, or its line no longer has a prepaid block configuration.`,
+        `Prepaid block issuance ${missing.join(", ")} was not found for this client, or its line is inactive or no longer has a prepaid block configuration.`,
       );
     }
 
@@ -7421,6 +7424,7 @@ export class BillingEngine {
       .where({
         "cc.tenant": this.tenant,
         "cc.client_id": input.clientId,
+        "cl.is_active": true,
       })
       .whereIn("cls.service_id", input.serviceIds)
       .where("cc.start_date", "<", input.servicePeriodEndExclusive)

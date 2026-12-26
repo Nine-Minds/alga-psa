@@ -534,7 +534,12 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
         'bu.rolled_over_minutes as rolled_over_minutes'
       );
     db.tenantJoin(dataQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
-    db.tenantJoin(dataQuery, 'contract_lines as cl_line', 'c.contract_id', 'cl_line.contract_id', { type: 'left' });
+    db.tenantJoin(dataQuery, 'contract_lines as cl_line', 'c.contract_id', 'cl_line.contract_id', {
+      type: 'left',
+      on: (join) => {
+        join.andOnVal('cl_line.is_active', '=', true);
+      },
+    });
     db.tenantJoin(dataQuery, 'contract_line_buckets as clb', 'cl_line.contract_line_id', 'clb.contract_line_id', { type: 'left' });
     db.tenantJoin(dataQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
     // Current-period ledger row for this pool and this client assignment.

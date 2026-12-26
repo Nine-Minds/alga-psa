@@ -801,6 +801,7 @@
       "subtitleLabel": "Faktuursubtitel"
     },
     "frequencyMismatch": "Ingestel as {{frequency}} — een keer per tydperk ({{cycle}}) gefaktureer",
+    "inactive": "Onaktief",
     "marketplaceBinding": {
       "openPanel": "Markplek-koppeling, prysreëls en impakvoorskou"
     }
@@ -2987,7 +2988,8 @@
       "invalidTemplateCurrency": "“{{currency}}” is nie ’n geldige ISO 4217-geldeenheidkode nie.",
       "templateCurrencyHasPriceSet": "Hierdie sjabloon het reeds ’n prysstel in {{currency}}. Skrap dit voordat u {{currency}} as die basisgeldeenheid instel.",
       "standingTerms": "Hierdie konsep het bestaande afslagvoorwaardes. Gebruik die oortjies “Kontrakreëls” en “Afslag” om die konsep te wysig en die voorwaardes te behou.",
-      "renewalDraftNotResumable": "Hierdie hernuwingskonsep is gekopieer van die kontrak wat dit hernu. Die opstelassistent kan dit dus nie wysig sonder om die reëls opnuut te skep nie. Gaan dit op die kontrakbladsy na en aktiveer dit daar."
+      "renewalDraftNotResumable": "Hierdie hernuwingskonsep is gekopieer van die kontrak wat dit hernu. Die opstelassistent kan dit dus nie wysig sonder om die reëls opnuut te skep nie. Gaan dit op die kontrakbladsy na en aktiveer dit daar.",
+      "templateDraftLineRemoved": "’n Kontrakreël is uit hierdie konsep verwyder. Die opstelassistent herbou die konsep vanaf sy kontraksjabloon en sou daardie reël weer byvoeg. Gaan die konsep op die kontrakbladsy na en aktiveer dit daar."
     },
     "pricingSchedule": {
       "endAfterEffective": "Die einddatum moet ná die ingangsdatum wees.",

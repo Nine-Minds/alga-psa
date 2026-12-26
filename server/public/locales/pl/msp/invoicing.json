@@ -365,6 +365,15 @@
       "nextInvoice": "Zostanie rozliczony na następnej fakturze",
       "outsideLookback": "Poza okresem wstecznym — nie rozliczono"
     },
+    "inactiveLineWork": {
+      "title": "Nierozliczone: praca na nieaktywnych liniach kontraktu",
+      "description": "Ten zatwierdzony czas i zużycie nigdy nie zostały zafakturowane, a ich linia kontraktu została usunięta lub dezaktywowana. Dopóki linia jest nieaktywna, nie obejmie ich żadna faktura.",
+      "columns": {
+        "contractLine": "Linia kontraktu",
+        "quantity": "Ilość"
+      },
+      "hours": "{{hours}} godz."
+    },
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",
       "automatic": "Użyj profilu przypisanego do wybranych prac"
@@ -798,6 +807,10 @@
       "integrity_repair": "Naprawiony pod kątem integralności",
       "invoice_linkage_repair": "Naprawiony po korekcie powiązania faktury",
       "admin_correction": "Poprawione administracyjnie",
+      "hourly_usage_arrears_repair": "Przeniesiono na rozliczanie z dołu (linie godzinowe i oparte na wykorzystaniu są rozliczane z dołu)",
+      "stranded_advance_catch_up": "Wyrównanie za czas zarejestrowany po wystawieniu faktury z góry",
+      "contract_line_inactive": "Linia kontraktu była nieaktywna",
+      "contract_line_fee_discarded": "Opłata anulowana przy usunięciu linii kontraktu",
       "initial_materialization": "Wygenerowano na podstawie rytmu źródłowego",
       "backfill_materialization": "Wygenerowane podczas uzupełniania",
       "hourly_usage_arrears_repair": "Przeniesiono na rozliczanie z dołu (linie godzinowe i oparte na zużyciu są rozliczane z dołu)",

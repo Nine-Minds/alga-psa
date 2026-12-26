@@ -345,6 +345,15 @@
       "nextInvoice": "Word op die volgende faktuur ingesluit",
       "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
     },
+    "inactiveLineWork": {
+      "title": "Nie gefaktureer nie: werk op onaktiewe kontrakreëls",
+      "description": "Hierdie goedgekeurde tyd en verbruik is nooit gefaktureer nie, en die kontrakreël is verwyder of gedeaktiveer. Geen faktuur sal dit insluit terwyl die reël onaktief is nie.",
+      "columns": {
+        "contractLine": "Kontrakreël",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u."
+    },
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
       "automatic": "Gebruik die profiel wat aan die gekose werk toegewys is"
@@ -768,6 +777,10 @@
       "integrity_repair": "Herstel om data-integriteit te verseker",
       "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
       "admin_correction": "Administratief reggestel",
+      "hourly_usage_arrears_repair": "Na fakturering agterna geskuif (reëls wat op ure of verbruik gebaseer is, word agterna gefaktureer)",
+      "stranded_advance_catch_up": "Inhaalperiode vir tyd wat aangeteken is nadat ’n faktuur vooruit uitgereik is",
+      "contract_line_inactive": "Kontrakreël was onaktief",
+      "contract_line_fee_discarded": "Fooi laat vaar toe die kontrakreël verwyder is",
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
       "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
       "hourly_usage_arrears_repair": "Na agterna-fakturering verskuif (uurlikse en verbruiksreëls word agterna gefaktureer)",

@@ -310,6 +310,27 @@ export interface ILateHourlyTimeNotice {
   disposition: 'next_invoice' | 'outside_lookback';
 }
 
+/**
+ * Uninvoiced work assigned to an inactive (removed or deactivated) contract line:
+ * no invoice reads it until the line is active again.
+ */
+export interface IInactiveLineWorkNotice {
+  kind: 'time' | 'usage';
+  recordId: string;
+  clientId: string;
+  clientName: string | null;
+  contractLineId: string;
+  contractLineName: string | null;
+  serviceName: string | null;
+  workItemLabel: string | null;
+  technicianName: string | null;
+  workDate: ISO8601String;
+  /** Billable minutes no prepaid block covers, or usage units. */
+  quantity: number;
+  unitOfMeasure: string | null;
+  disposition: 'line_inactive';
+}
+
 export interface ILateServicePeriodSource {
   /** Inclusive start of the closed service period the evidence is dated in. */
   servicePeriodStart: ISO8601String;

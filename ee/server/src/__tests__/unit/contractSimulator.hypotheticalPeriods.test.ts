@@ -636,6 +636,22 @@ describe('historical activity assumptions', () => {
     expect(assumptions['usage-line:usage-service'].flat).toBe(10);
   });
 
+  it.each(['average', 'replay'] as const)('assumes no activity for a removed line in %s mode', (mode) => {
+    const activity = (is_active: boolean) => Object.keys(aggregateActivityAssumptions({
+      scenario: { ...scenario, lines: scenario.lines.map((line) => ({ ...line, is_active })) },
+      periods,
+      mode,
+      timeRows: [{
+        contract_line_id: 'hourly-origin', service_id: 'shared-service', entry_date: '2026-05-15', billable_duration: 60,
+      }],
+      usageRows: [{
+        contract_line_id: 'usage-origin', service_id: 'usage-service', usage_date: '2026-05-15', quantity: 30,
+      }],
+    }));
+    expect(activity(true)).toEqual(['hourly-line:shared-service', 'usage-line:usage-service']);
+    expect(activity(false)).toEqual([]);
+  });
+
   it('populates replay overrides period by period', () => {
     const assumptions = aggregateActivityAssumptions({
       scenario,
