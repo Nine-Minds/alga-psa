@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Replies, time, and system changes in one place",
-      "fieldCleared": "cleared {{field}}",
+      "fieldCleared": "{{actor}} cleared {{field}}",
       "field": {
         "title": "title",
         "status": "status",
@@ -2461,7 +2461,12 @@
         "response_state": "response state",
         "closed_at": "closed date",
         "closed_by": "closed by",
-        "url": "URL"
+        "url": "URL",
+        "location": "location",
+        "itil_impact": "ITIL impact",
+        "itil_urgency": "ITIL urgency",
+        "description": "description",
+        "master_ticket": "bundle master"
       },
       "event": {
         "created": "created",
@@ -2489,7 +2494,12 @@
         "close_rules_overridden": "close rules overridden",
         "close_rules_bypassed": "close rules bypassed",
         "auto_close_warning_sent": "auto-close warning sent",
-        "bundle_child_added": "bundle child added"
+        "bundle_child_added": "bundle child added",
+        "watcher_added": "watcher added",
+        "watcher_paused": "watcher paused",
+        "watcher_resumed": "watcher resumed",
+        "watcher_removed": "watcher removed",
+        "bundle_membership_changed": "bundle membership changed"
       },
       "filterEverything": "Everything",
       "filterReplies": "Replies",
@@ -2507,7 +2517,7 @@
       "someone": "Someone",
       "ticketUpdated": "Ticket updated",
       "fieldChanged": "{{actor}} changed {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} set to {{to}}",
+      "fieldSet": "{{actor}} set {{field}} to {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} changed the bundle master status (children not updated)",
       "bundleStatusClosed": "{{actor}} closed the bundle master and {{count}} child ticket(s)",
@@ -2536,7 +2546,19 @@
       "showAllActivity": "Show all activity",
       "collapseActivity": "Collapse older activity",
       "replyingToComment": "Replying to {{name}}",
-      "createdFromTemplate": "{{actor}} created this ticket from template \"{{name}}\""
+      "createdFromTemplate": "{{actor}} created this ticket from template \"{{name}}\"",
+      "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
+      "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
+      "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "watcherFallback": "a watcher",
+      "descriptionEdited": "{{actor}} edited the description",
+      "fieldChangedPlain": "{{actor}} changed {{field}}",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket"
     },
     "board": {
       "conversation": "Conversation",
@@ -3442,7 +3464,12 @@
       "closedAt": "closed-at",
       "closedBy": "closed-by",
       "title": "title",
-      "url": "URL"
+      "url": "URL",
+      "location": "location",
+      "itilImpact": "ITIL impact",
+      "itilUrgency": "ITIL urgency",
+      "description": "description",
+      "bundleMaster": "bundle master"
     },
     "externalSystemFallback": "an external system",
     "annotation": {
@@ -3491,7 +3518,18 @@
       "externalLinkAdded": "{{actor}} linked {{reference}}",
       "externalLinkUpdated": "{{actor}} updated the {{reference}} link",
       "externalLinkRemoved": "{{actor}} unlinked {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} edited the description",
+      "watcherFallback": "a watcher",
+      "watcherAdded": "{{actor}} added {{watcher}} to the watch list",
+      "watcherPaused": "{{actor}} paused {{watcher}} on the watch list",
+      "watcherResumed": "{{actor}} resumed {{watcher}} on the watch list",
+      "watcherRemoved": "{{actor}} removed {{watcher}} from the watch list",
+      "bundleJoined": "{{actor}} added this ticket to the bundle under {{master}}",
+      "bundleLeft": "{{actor}} removed this ticket from the bundle (was under {{master}})",
+      "bundlePromoted": "{{actor}} made this ticket the bundle master (was under {{master}})",
+      "bundleMasterChanged": "{{actor}} changed the bundle master from {{from}} to {{to}}",
+      "bundleMasterFallback": "another ticket"
     },
     "comment": {
       "added": "Comment added",
@@ -3526,7 +3564,8 @@
         "duplicatedFrom": "Duplicated from",
         "duplicatedTo": "Duplicated to",
         "bundleReopened": "Bundle reopened",
-        "bundleStatusPropagated": "Bundle status propagated"
+        "bundleStatusPropagated": "Bundle status propagated",
+        "bundleMembershipChanged": "Bundle membership changed"
       },
       "sources": {
         "all": "All sources",
@@ -3576,7 +3615,9 @@
     "boardFieldAdjusted": {
       "none": "none",
       "unknownValue": "a value that no longer exists"
-    }
+    },
+    "fieldCleared": "cleared {{field}}",
+    "fieldChangedPlain": "changed {{field}}"
   },
   "bundle": {
     "toggleChildren": "Toggle bundle children",

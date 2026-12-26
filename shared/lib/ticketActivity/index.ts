@@ -14,6 +14,8 @@ export {
   TICKET_ACTIVITY_ACTOR,
   TICKET_ACTIVITY_SOURCE,
   CURATED_TICKET_FIELDS,
+  TICKET_WATCHER_ACTIVITY_EVENTS,
+  automatedTicketActivitySql,
 } from './types';
 export type {
   TicketActivityEvent,
@@ -29,11 +31,18 @@ export type {
 } from './types';
 
 export { writeTicketActivity } from './writeTicketActivity';
+export { recordTicketUpdateActivity, pickTicketUpdateEventType } from './recordTicketUpdateActivity';
+export type { RecordTicketUpdateActivityInput, StatusClosure, TicketActivityContext } from './recordTicketUpdateActivity';
+export { recordBundleMembershipChanges } from './recordBundleMembership';
+export type { BundleMembershipMove } from './recordBundleMembership';
+export { applyTicketPatch } from './applyTicketPatch';
+export type { ApplyTicketPatchInput, ApplyTicketPatchResult } from './applyTicketPatch';
 
 export {
   buildCuratedTicketDiff,
   buildCuratedTicketDiffWithLabels,
   hasCuratedChanges,
+  changedPatchColumns,
 } from './curatedTicketDiff';
 export type { LabelResolutionMap } from './curatedTicketDiff';
 

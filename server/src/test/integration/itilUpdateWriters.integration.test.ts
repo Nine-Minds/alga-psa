@@ -135,6 +135,8 @@ describe('ITIL update writers (integration)', () => {
   afterEach(async () => {
     if (!fixture) return;
     await tt('ticket_watchers').del();
+    // Updates now leave timeline entries; they reference the tickets the fixture cleanup deletes.
+    await tt('ticket_audit_logs').del();
     await cleanupItilSecondBoardFixture(db, fixture.tenantId);
     fixture = undefined as unknown as ItilSecondBoardFixture;
   }, HOOK_TIMEOUT);
@@ -444,7 +446,7 @@ describe('ITIL update writers (integration)', () => {
   describe('TicketModel.updateTicket — workflow update_fields and the inbound webhook update (F085)', () => {
     async function modelUpdate(ticketId: string, patch: Record<string, unknown>) {
       return db.transaction((trx) =>
-        TicketModel.updateTicket(ticketId, patch as any, fixture.tenantId, trx, {}, undefined, undefined, fixture.userId)
+        TicketModel.updateTicket(ticketId, patch as any, fixture.tenantId, trx, TEST_ACTIVITY, {}, undefined, undefined, fixture.userId)
       );
     }
 
@@ -553,7 +555,7 @@ describe('ITIL update writers (integration)', () => {
           ticketId,
           patch as any,
           fixture.tenantId,
-          trx,
+          trx, TEST_ACTIVITY,
           { boardFieldPolicy: 'fallback' },
           undefined,
           undefined,
@@ -682,3 +684,6 @@ describe('ITIL update writers (integration)', () => {
     }, HOOK_TIMEOUT);
   });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

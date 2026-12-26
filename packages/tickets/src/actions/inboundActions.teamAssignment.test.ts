@@ -62,7 +62,7 @@ describe('inbound team assignment refusals', () => {
     // No publisher: this action never published TICKET_UPDATED, so a delivery
     // repeating stored values cannot mail the client, the resources or the watchers.
     expect(state.update).toHaveBeenCalledExactlyOnceWith(
-      'ticket', { assigned_team_id: 'team' }, 'tenant', expect.anything(), { boardFieldPolicy: 'fallback' },
+      'ticket', { assigned_team_id: 'team' }, 'tenant', expect.anything(), expect.objectContaining({ source: 'api' }), { boardFieldPolicy: 'fallback' },
     );
     expect(state.transitions).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
       publishAssignment: true,
@@ -75,7 +75,7 @@ describe('inbound team assignment refusals', () => {
     const action = ticketInboundActions.find(action => action.name === 'updateTicketByExternalId')!;
     expect(await action.handle(ctx, { external_id: 'external', assigned_to: 'lead' } as any)).toMatchObject({ success: true });
     expect(state.update).toHaveBeenCalledExactlyOnceWith(
-      'ticket', { assigned_to: 'lead' }, 'tenant', expect.anything(), { boardFieldPolicy: 'fallback' },
+      'ticket', { assigned_to: 'lead' }, 'tenant', expect.anything(), expect.objectContaining({ source: 'api' }), { boardFieldPolicy: 'fallback' },
     );
     const [, params] = state.transitions.mock.calls[0];
     expect(params).not.toHaveProperty('publishAssignment');

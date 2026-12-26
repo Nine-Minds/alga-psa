@@ -2795,6 +2795,7 @@ const handleClose = () => {
                         updated_at: new Date().toISOString()
                     }));
                     setUpdatedByUser(localActor);
+                    setActivityLogRefreshKey((value) => value + 1);
                     onSaved?.();
                 }
                 
@@ -2828,7 +2829,7 @@ const handleClose = () => {
                     updated_at: new Date().toISOString()
                 }));
                 setUpdatedByUser(localActor);
-
+                setActivityLogRefreshKey((value) => value + 1);
 
                 toast.success(t('messages.descriptionUpdated'));
                 onSaved?.();
@@ -3006,6 +3007,8 @@ const handleClose = () => {
                 updated_at: new Date().toISOString(),
             }));
             setUpdatedByUser(localActor);
+            // The watcher change wrote a timeline entry; refetch so it shows now.
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             return true;
         } catch (error) {
@@ -3550,6 +3553,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.locationUpdated'));

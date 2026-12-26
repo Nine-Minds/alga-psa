@@ -19,7 +19,6 @@ import type { TenantDb } from '@alga-psa/db';
 import { convertHtmlToBlockNote, convertMarkdownToBlocks } from '../../lib/utils/contentConversion';
 import type { EmbeddedImageUrlMapping } from './processInboundEmailArtifacts';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
-import { ticketUpdateStamp } from '../../lib/tickets/ticketUpdateStamp';
 
 // The string-only rewriting lives in a sibling that carries no BlockNote
 // dependency, so read-time callers (route handlers) can import it directly.
@@ -170,14 +169,16 @@ function ticketDescriptionAccessor(ticketId: string): BodyAccessor {
       const description = parseTicketAttributes(row.attributes).description;
       return typeof description === 'string' ? description : null;
     },
-    write: async (db: TenantDb, content: string, trx: any) => {
+    // Swapping `cid:` links for served URLs is bookkeeping, not an edit: no updated_at/updated_by stamp
+    // and no timeline entry.
+    write: async (db: TenantDb, content: string, _trx: any) => {
       const row = await db.table('tickets').where({ ticket_id: ticketId }).first('attributes');
       if (!row) return;
       const attributes = parseTicketAttributes(row.attributes);
       attributes.description = content;
       await db.table('tickets')
         .where({ ticket_id: ticketId })
-        .update({ attributes: JSON.stringify(attributes), ...ticketUpdateStamp(trx, null) });
+        .update({ attributes: JSON.stringify(attributes) });
     },
   };
 }

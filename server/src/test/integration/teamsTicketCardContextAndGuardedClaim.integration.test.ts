@@ -652,6 +652,17 @@ describe('T009: Teams chat ticket card context loader & guarded claim (integrati
         .orderBy('created_at', 'asc');
       expect(audits).toHaveLength(2);
       expect(audits.every((row: any) => row.result_status === 'success' && row.error_code === null)).toBe(true);
+
+      // Each assignment stamps the ticket, so each leaves exactly one timeline entry naming the actor.
+      const timeline = await scoped
+        .table('ticket_audit_logs')
+        .where({ ticket_id: ticketId })
+        .orderBy('created_at', 'asc');
+      expect(timeline.map((row: any) => row.event_type)).toEqual(['TICKET_ASSIGNED', 'TICKET_ASSIGNED']);
+      expect(timeline.map((row: any) => row.changes.assigned_to.new)).toEqual([techAlphaId, techBravoId]);
+      expect(timeline.every((row: any) => row.actor_user_id === techAlphaId && row.actor_type === 'user')).toBe(true);
+      const stamped = await scoped.table('tickets').where({ ticket_id: ticketId }).first('updated_at');
+      expect(Math.abs(new Date(stamped.updated_at).getTime() - new Date(timeline[1].occurred_at).getTime())).toBeLessThan(5000);
     });
 
     it('claims an unassigned ticket with onlyIfUnassigned: true and refuses to overwrite an already-assigned ticket without mutating data or adding a note', async () => {

@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",
-      "fieldCleared": "{{field}} leeggemaak",
+      "fieldCleared": "{{actor}} het {{field}} leeggemaak",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2461,7 +2461,12 @@
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
         "closed_by": "gesluit deur",
-        "url": "URL"
+        "url": "URL",
+        "location": "ligging",
+        "itil_impact": "ITIL-impak",
+        "itil_urgency": "ITIL-dringendheid",
+        "description": "beskrywing",
+        "master_ticket": "bundel-hoofkaartjie"
       },
       "event": {
         "created": "geskep",
@@ -2489,7 +2494,12 @@
         "close_rules_overridden": "sluitingsreëls tersyde gestel",
         "close_rules_bypassed": "sluitingsreëls omseil",
         "auto_close_warning_sent": "waarskuwing oor outomatiese sluiting gestuur",
-        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg"
+        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg",
+        "watcher_added": "dopgehouer bygevoeg",
+        "watcher_paused": "dopgehouer gestaak",
+        "watcher_resumed": "dopgehouer hervat",
+        "watcher_removed": "dopgehouer verwyder",
+        "bundle_membership_changed": "bundellidmaatskap verander"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antwoorde",
@@ -2507,7 +2517,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ondersteuningskaartjie bygewerk",
       "fieldChanged": "{{actor}} het {{field}} verander: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingestel op {{to}}",
+      "fieldSet": "{{actor}} het {{field}} op {{to}} gestel",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} het die hoofondersteuningskaartjie se status verander (ondergeskikte ondersteuningskaartjies nie bygewerk nie)",
       "bundleStatusClosed": "{{actor}} het die hoofondersteuningskaartjie en die ondergeskikte ondersteuningskaartjies ({{count}}) gesluit.",
@@ -2536,7 +2546,19 @@
       "showAllActivity": "Wys alle aktiwiteit",
       "collapseActivity": "Vou ouer aktiwiteit in",
       "replyingToComment": "Antwoord aan {{name}}",
-      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep."
+      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep.",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "watcherFallback": "'n dopgehouer",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "fieldChangedPlain": "{{actor}} het {{field}} gewysig",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3442,7 +3464,12 @@
       "closedAt": "sluitingstyd",
       "closedBy": "gesluit deur",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "ligging",
+      "itilImpact": "ITIL-impak",
+      "itilUrgency": "ITIL-dringendheid",
+      "description": "beskrywing",
+      "bundleMaster": "bundel-hoofkaartjie"
     },
     "externalSystemFallback": "’n eksterne stelsel",
     "annotation": {
@@ -3491,7 +3518,18 @@
       "externalLinkAdded": "{{actor}} het {{reference}} gekoppel.",
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "watcherFallback": "'n dopgehouer",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "comment": {
       "added": "Opmerking bygevoeg",
@@ -3526,7 +3564,8 @@
         "duplicatedFrom": "Gedupliseer vanaf",
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
-        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas"
+        "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "bundleMembershipChanged": "Bundellidmaatskap verander"
       },
       "sources": {
         "all": "Alle bronne",
@@ -3576,7 +3615,9 @@
     "boardFieldAdjusted": {
       "none": "Geen",
       "unknownValue": "’n waarde wat nie meer bestaan nie"
-    }
+    },
+    "fieldCleared": "het {{field}} uitgevee",
+    "fieldChangedPlain": "het {{field}} gewysig"
   },
   "bundle": {
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",

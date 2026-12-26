@@ -233,6 +233,29 @@ describe('ticket.status_age date trigger integration', () => {
     });
   });
 
+  it('with requireNoActivity, watcher events do not move the clock; a description edit does', async () => {
+    await withScenario(async ({ trx, tenant, board, status, ticket, workflow, scan, runs }) => {
+      const b = await board('Support');
+      const waiting = await status(b, 'Waiting for client');
+      const t = await ticket(b, waiting, '2026-09-01T09:00:00.000Z');
+      const quiet = await workflow({ statusName: 'Waiting for client', days: 7, requireNoActivity: true });
+      for (const eventType of ['TICKET_WATCHER_ADDED', 'TICKET_WATCHER_PAUSED', 'TICKET_WATCHER_RESUMED', 'TICKET_WATCHER_REMOVED']) {
+        await trx('ticket_audit_logs').insert({ tenant, ticket_id: t, event_type: eventType, entity_type: 'ticket', actor_type: 'user', source: 'ui', occurred_at: '2026-09-05T10:00:00Z' });
+      }
+      await scan('2026-09-09T12:00:00Z'); // 09-01 + 7 days would be 09-08: watcher rows must not delay it
+      expect(await runs(quiet)).toHaveLength(1);
+    });
+    await withScenario(async ({ trx, tenant, board, status, ticket, workflow, scan, runs }) => {
+      const b = await board('Support');
+      const waiting = await status(b, 'Waiting for client');
+      const t = await ticket(b, waiting, '2026-09-01T09:00:00.000Z');
+      const quiet = await workflow({ statusName: 'Waiting for client', days: 7, requireNoActivity: true });
+      await trx('ticket_audit_logs').insert({ tenant, ticket_id: t, event_type: 'TICKET_UPDATED', entity_type: 'ticket', actor_type: 'user', source: 'ui', occurred_at: '2026-09-05T10:00:00Z', changes: JSON.stringify({ description: { old: null, new: null, redacted: true } }) });
+      await scan('2026-09-09T12:00:00Z'); // the edit counts: anchor moves to 09-05, due 09-12
+      expect(await runs(quiet)).toHaveLength(0);
+    });
+  });
+
   it('with requireNoActivity, a workflow-authored comment or audit row does not move the clock; a human comment does', async () => {
     await withScenario(async ({ trx, tenant, userId, board, status, ticket, workflow, scan, runs }) => {
       const b = await board('Support');

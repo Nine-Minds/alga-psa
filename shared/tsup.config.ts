@@ -170,6 +170,8 @@ export default defineConfig({
     'lib/ticketActivity/writeTicketActivity': 'lib/ticketActivity/writeTicketActivity.ts',
     'lib/ticketActivity/readTicketActivity': 'lib/ticketActivity/readTicketActivity.ts',
     'lib/ticketActivity/curatedTicketDiff': 'lib/ticketActivity/curatedTicketDiff.ts',
+    'lib/ticketActivity/recordTicketUpdateActivity': 'lib/ticketActivity/recordTicketUpdateActivity.ts',
+    'lib/ticketActivity/applyTicketPatch': 'lib/ticketActivity/applyTicketPatch.ts',
     'lib/ticketChecklists/scope': 'lib/ticketChecklists/scope.ts',
     'lib/businessHours/businessHoursSegmentation': 'lib/businessHours/businessHoursSegmentation.ts',
     'lib/businessHours/businessDayCalendar': 'lib/businessHours/businessDayCalendar.ts',

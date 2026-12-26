@@ -2444,7 +2444,7 @@
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",
-      "fieldCleared": "rimosso {{field}}",
+      "fieldCleared": "{{actor}} ha rimosso {{field}}",
       "field": {
         "title": "titolo",
         "status": "stato",
@@ -2461,7 +2461,12 @@
         "response_state": "stato risposta",
         "closed_at": "data di chiusura",
         "closed_by": "chiuso da",
-        "url": "URL"
+        "url": "URL",
+        "location": "sede",
+        "itil_impact": "impatto ITIL",
+        "itil_urgency": "urgenza ITIL",
+        "description": "descrizione",
+        "master_ticket": "ticket principale del bundle"
       },
       "event": {
         "created": "creato",
@@ -2489,7 +2494,12 @@
         "close_rules_overridden": "regole di chiusura sovrascritte",
         "close_rules_bypassed": "regole di chiusura ignorate",
         "auto_close_warning_sent": "avviso di chiusura automatica inviato",
-        "bundle_child_added": "ticket figlio aggiunto al bundle"
+        "bundle_child_added": "ticket figlio aggiunto al bundle",
+        "watcher_added": "osservatore aggiunto",
+        "watcher_paused": "osservatore in pausa",
+        "watcher_resumed": "osservatore ripreso",
+        "watcher_removed": "osservatore rimosso",
+        "bundle_membership_changed": "appartenenza al bundle modificata"
       },
       "filterEverything": "Tutto",
       "filterReplies": "Risposte",
@@ -2507,7 +2517,7 @@
       "someone": "Qualcuno",
       "ticketUpdated": "Ticket aggiornato",
       "fieldChanged": "{{actor}} ha modificato {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} impostato su {{to}}",
+      "fieldSet": "{{actor}} ha impostato {{field}} su {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} ha modificato lo stato del master del bundle (ticket figli non aggiornati)",
       "bundleStatusClosed": "{{actor}} ha chiuso il master del bundle e {{count}} ticket figli",
@@ -2536,7 +2546,19 @@
       "showAllActivity": "Mostra tutta l'attività",
       "collapseActivity": "Comprimi attività precedente",
       "replyingToComment": "Rispondendo a {{name}}",
-      "createdFromTemplate": "{{actor}} ha creato questo ticket dal modello \"{{name}}\""
+      "createdFromTemplate": "{{actor}} ha creato questo ticket dal modello \"{{name}}\"",
+      "watcherAdded": "{{actor}} ha aggiunto {{watcher}} all'elenco di osservazione",
+      "watcherPaused": "{{actor}} ha messo in pausa {{watcher}} nell'elenco di osservazione",
+      "watcherResumed": "{{actor}} ha ripreso {{watcher}} nell'elenco di osservazione",
+      "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
+      "watcherFallback": "un osservatore",
+      "descriptionEdited": "{{actor}} ha modificato la descrizione",
+      "fieldChangedPlain": "{{actor}} ha modificato {{field}}",
+      "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
+      "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
+      "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",
+      "bundleMasterChanged": "{{actor}} ha cambiato il ticket principale del bundle da {{from}} a {{to}}",
+      "bundleMasterFallback": "un altro ticket"
     },
     "board": {
       "conversation": "Conversazione",
@@ -3442,7 +3464,12 @@
       "closedAt": "data di chiusura",
       "closedBy": "chiuso da",
       "title": "titolo",
-      "url": "URL"
+      "url": "URL",
+      "location": "sede",
+      "itilImpact": "impatto ITIL",
+      "itilUrgency": "urgenza ITIL",
+      "description": "descrizione",
+      "bundleMaster": "ticket principale del bundle"
     },
     "externalSystemFallback": "un sistema esterno",
     "annotation": {
@@ -3491,7 +3518,18 @@
       "externalLinkAdded": "{{actor}} ha collegato {{reference}}",
       "externalLinkUpdated": "{{actor}} ha aggiornato il collegamento a {{reference}}",
       "externalLinkRemoved": "{{actor}} ha rimosso il collegamento a {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} ha modificato la descrizione",
+      "watcherFallback": "un osservatore",
+      "watcherAdded": "{{actor}} ha aggiunto {{watcher}} all'elenco di osservazione",
+      "watcherPaused": "{{actor}} ha messo in pausa {{watcher}} nell'elenco di osservazione",
+      "watcherResumed": "{{actor}} ha ripreso {{watcher}} nell'elenco di osservazione",
+      "watcherRemoved": "{{actor}} ha rimosso {{watcher}} dall'elenco di osservazione",
+      "bundleJoined": "{{actor}} ha aggiunto questo ticket al bundle sotto {{master}}",
+      "bundleLeft": "{{actor}} ha rimosso questo ticket dal bundle (era sotto {{master}})",
+      "bundlePromoted": "{{actor}} ha reso questo ticket il principale del bundle (era sotto {{master}})",
+      "bundleMasterChanged": "{{actor}} ha cambiato il ticket principale del bundle da {{from}} a {{to}}",
+      "bundleMasterFallback": "un altro ticket"
     },
     "comment": {
       "added": "Commento aggiunto",
@@ -3526,7 +3564,8 @@
         "duplicatedFrom": "Duplicato da",
         "duplicatedTo": "Duplicato in",
         "bundleReopened": "Gruppo riaperto",
-        "bundleStatusPropagated": "Stato del gruppo propagato"
+        "bundleStatusPropagated": "Stato del gruppo propagato",
+        "bundleMembershipChanged": "Appartenenza al bundle modificata"
       },
       "sources": {
         "all": "Tutte le origini",
@@ -3576,7 +3615,9 @@
     "boardFieldAdjusted": {
       "none": "nessuno",
       "unknownValue": "un valore che non esiste più"
-    }
+    },
+    "fieldCleared": "ha cancellato {{field}}",
+    "fieldChangedPlain": "ha modificato {{field}}"
   },
   "bundle": {
     "toggleChildren": "Mostra/nascondi i ticket figli del gruppo",

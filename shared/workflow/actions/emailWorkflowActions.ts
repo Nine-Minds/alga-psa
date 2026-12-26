@@ -1362,6 +1362,8 @@ export async function upsertTicketWatchListRecipients(
   params: {
     ticketId: string;
     recipients: TicketWatchListRecipientInput[];
+    /** Who the inbound message came from; makes a real watcher change leave a timeline row. */
+    activity?: import('../../services/tickets/ticketWatcherService').TicketWatcherActivityContext | null;
   },
   tenant: string,
   existingConnection?: Knex.Transaction | Knex
@@ -1374,7 +1376,7 @@ export async function upsertTicketWatchListRecipients(
     // The watcher table is the source of truth; the service also rewrites the
     // attributes.watch_list mirror in this transaction.
     try {
-      const result = await TicketWatcherService.addRecipients(trx, tenant, params.ticketId, params.recipients ?? [], null);
+      const result = await TicketWatcherService.addRecipients(trx, tenant, params.ticketId, params.recipients ?? [], null, params.activity ?? null);
       return {
         updated: result.changed,
         watchList: result.watchers.map((watcher) => ({

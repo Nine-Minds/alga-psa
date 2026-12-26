@@ -117,6 +117,7 @@ import {
   TicketWatcherError,
   TicketWatcherService,
   type TicketWatcher,
+  type TicketWatcherActivityContext,
   type TicketWatcherWriteResult,
 } from '@shared/services/tickets/ticketWatcherService';
 import { resolveAssetTicketContactOptions } from '@alga-psa/shared/models/assetTicketContactModel';
@@ -136,8 +137,8 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
-  buildCuratedTicketDiffWithLabels,
-  hasCuratedChanges,
+  recordTicketUpdateActivity,
+  recordBundleMembershipChanges,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { ServerAnalyticsTracker } from '@alga-psa/analytics';
@@ -1340,7 +1341,7 @@ export class TicketService extends BaseService<ITicket> {
         name: data.name,
         active: data.active,
         source: 'manual',
-      }, context.userId));
+      }, context.userId, this.watcherActivity(context)));
   }
 
   async setWatcherActive(
@@ -1349,7 +1350,7 @@ export class TicketService extends BaseService<ITicket> {
     context: ServiceContext
   ): Promise<TicketWatcher[]> {
     return this.writeWatchers(ticketId, data.silent, context, (trx) =>
-      TicketWatcherService.setActive(trx, context.tenant, ticketId, data.email, data.active, context.userId));
+      TicketWatcherService.setActive(trx, context.tenant, ticketId, data.email, data.active, context.userId, this.watcherActivity(context)));
   }
 
   async removeWatcher(
@@ -1359,7 +1360,19 @@ export class TicketService extends BaseService<ITicket> {
     context: ServiceContext
   ): Promise<TicketWatcher[]> {
     return this.writeWatchers(ticketId, silent, context, (trx) =>
-      TicketWatcherService.remove(trx, context.tenant, ticketId, email, context.userId));
+      TicketWatcherService.remove(trx, context.tenant, ticketId, email, context.userId, this.watcherActivity(context)));
+  }
+
+  /** Who a watcher change is attributed to: the human (with the act-as principal as via), source api. */
+  private watcherActivity(context: ServiceContext): TicketWatcherActivityContext {
+    return {
+      actor: {
+        actorType: TICKET_ACTIVITY_ACTOR.USER,
+        userId: context.userId,
+        viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+      },
+      source: TICKET_ACTIVITY_SOURCE.API,
+    };
   }
 
   /**
@@ -1480,7 +1493,8 @@ export class TicketService extends BaseService<ITicket> {
           context.tenant,
           context.userId,
           ticketId,
-          data.team_id
+          data.team_id,
+          this.watcherActivity(context)
         );
       } catch (error) {
         throw mapTicketTeamAssignmentError(error);
@@ -1519,7 +1533,7 @@ export class TicketService extends BaseService<ITicket> {
 
     return withTransaction(knex, async (trx) => {
       try {
-        await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options);
+        await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options, this.watcherActivity(context));
       } catch (error) {
         throw mapTicketTeamAssignmentError(error);
       }
@@ -2592,8 +2606,14 @@ export class TicketService extends BaseService<ITicket> {
 
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(ticket.assigned_to);
-        // Settle placement after explicit team resolution and resource finalization.
-        await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+        // Settle placement after explicit team resolution and resource finalization. If this release
+        // clears the assignee, the one entry must say so: refresh the final assignment.
+        const lateRelease = await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+        if (lateRelease.assigneeCleared) {
+          Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
+          cleanedData.assigned_team_id = ticket.assigned_team_id;
+          cleanedData.assigned_to = ticket.assigned_to;
+        }
       }
 
       // Evaluate close rules against the final assignment after team resolution and
@@ -2784,42 +2804,19 @@ export class TicketService extends BaseService<ITicket> {
       // Activity-timeline row for REST API updates. Uses curated diff so
       // only user-meaningful field changes produce a timeline entry; no-op
       // updates result in no row.
-      const curated = await buildCuratedTicketDiffWithLabels(
-        trx,
-        context.tenant,
-        currentTicket,
-        cleanedData as Record<string, unknown>,
-      );
-      if (hasCuratedChanges(curated)) {
-        const changedKeys = Object.keys(curated);
-        let activityEventType: string = TICKET_ACTIVITY_EVENT.UPDATED;
-        if (changedKeys.length === 1) {
-          const key = changedKeys[0];
-          if (key === 'status_id') activityEventType = TICKET_ACTIVITY_EVENT.STATUS_CHANGED;
-          else if (key === 'priority_id') activityEventType = TICKET_ACTIVITY_EVENT.PRIORITY_CHANGED;
-          else if (key === 'assigned_to') {
-            activityEventType =
-              (cleanedData as Record<string, unknown>).assigned_to == null
-                ? TICKET_ACTIVITY_EVENT.UNASSIGNED
-                : TICKET_ACTIVITY_EVENT.ASSIGNED;
-          } else if (key === 'board_id') activityEventType = TICKET_ACTIVITY_EVENT.BOARD_MOVED;
-          else if (key === 'response_state') activityEventType = TICKET_ACTIVITY_EVENT.RESPONSE_STATE_CHANGED;
-        }
-
-        await writeTicketActivity(trx, {
-          tenant: context.tenant,
-          ticketId: id,
-          eventType: activityEventType,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          entityId: id,
-          actor: {
-            actorType: TICKET_ACTIVITY_ACTOR.USER,
-            userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null,
-          },
-          source: TICKET_ACTIVITY_SOURCE.API,
-          changes: curated,
-        });
-      }
+      await recordTicketUpdateActivity(trx, {
+        tenant: context.tenant,
+        ticketId: id,
+        before: currentTicket,
+        patch: cleanedData as Record<string, unknown>,
+        actor: {
+          actorType: TICKET_ACTIVITY_ACTOR.USER,
+          userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+        },
+        source: TICKET_ACTIVITY_SOURCE.API,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: ticket.updated_at,
+      });
 
       return this.withDescriptionHtml(ticket as ITicket);
     });
@@ -4336,18 +4333,49 @@ export class TicketService extends BaseService<ITicket> {
           .merge({ mode: settings.mode, reopen_on_child_reply: settings.reopen_on_child_reply });
       }
 
+      const siblingRows = await tenantScopedTable(trx, 'tickets', context.tenant)
+        .where({ master_ticket_id: params.oldMasterTicketId })
+        .andWhereNot({ ticket_id: params.newMasterTicketId })
+        .select('ticket_id');
+
       await tenantScopedTable(trx, 'tickets', context.tenant)
         .where({ master_ticket_id: params.oldMasterTicketId })
         .andWhereNot({ ticket_id: params.newMasterTicketId })
-        .update({ master_ticket_id: params.newMasterTicketId, updated_by: context.userId, updated_at: now });
+        .update({ master_ticket_id: params.newMasterTicketId, updated_by: context.userId, updated_at: now /* timeline: recordBundleMembershipChanges, same stamp */ });
 
       await tenantScopedTable(trx, 'tickets', context.tenant)
         .where({ ticket_id: params.newMasterTicketId })
-        .update({ master_ticket_id: null, updated_by: context.userId, updated_at: now });
+        .update({ master_ticket_id: null, updated_by: context.userId, updated_at: now /* timeline: recordBundleMembershipChanges, same stamp */ });
 
       await tenantScopedTable(trx, 'tickets', context.tenant)
         .where({ ticket_id: params.oldMasterTicketId })
-        .update({ master_ticket_id: params.newMasterTicketId, updated_by: context.userId, updated_at: now });
+        .update({ master_ticket_id: params.newMasterTicketId, updated_by: context.userId, updated_at: now /* timeline: recordBundleMembershipChanges, same stamp */ });
+
+      // One entry per stamped ticket, at the stamp: the siblings change master, the promoted child
+      // becomes the master, the old master becomes a child.
+      const promoteActor = { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null };
+      await recordBundleMembershipChanges(trx, {
+        tenant: context.tenant,
+        moves: siblingRows.map((row: { ticket_id: string }) => ({ ticketId: row.ticket_id, fromMasterId: params.oldMasterTicketId, toMasterId: params.newMasterTicketId })),
+        actor: promoteActor,
+        source: TICKET_ACTIVITY_SOURCE.API,
+        occurredAt: now,
+      });
+      await recordBundleMembershipChanges(trx, {
+        tenant: context.tenant,
+        moves: [{ ticketId: params.newMasterTicketId, fromMasterId: params.oldMasterTicketId, toMasterId: null }],
+        actor: promoteActor,
+        source: TICKET_ACTIVITY_SOURCE.API,
+        occurredAt: now,
+        role: 'promoted',
+      });
+      await recordBundleMembershipChanges(trx, {
+        tenant: context.tenant,
+        moves: [{ ticketId: params.oldMasterTicketId, fromMasterId: null, toMasterId: params.newMasterTicketId }],
+        actor: promoteActor,
+        source: TICKET_ACTIVITY_SOURCE.API,
+        occurredAt: now,
+      });
 
       return { oldMasterTicketId: params.oldMasterTicketId, newMasterTicketId: params.newMasterTicketId };
     });
@@ -4410,9 +4438,17 @@ export class TicketService extends BaseService<ITicket> {
 
       const masterTicketId = child.master_ticket_id;
 
+      const removedAt = new Date().toISOString();
       await tenantScopedTable(trx, 'tickets', context.tenant)
         .where({ ticket_id: params.childTicketId })
-        .update({ master_ticket_id: null, updated_by: context.userId, updated_at: new Date().toISOString() });
+        .update({ master_ticket_id: null, updated_by: context.userId, updated_at: removedAt /* timeline: recordBundleMembershipChanges, same stamp */ });
+      await recordBundleMembershipChanges(trx, {
+        tenant: context.tenant,
+        moves: [{ ticketId: params.childTicketId, fromMasterId: masterTicketId, toMasterId: null }],
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+        source: TICKET_ACTIVITY_SOURCE.API,
+        occurredAt: removedAt,
+      });
 
       await revertBundlePropagationForChild(trx, context.tenant, params.childTicketId, context.userId);
 
@@ -4457,9 +4493,17 @@ export class TicketService extends BaseService<ITicket> {
         .where({ master_ticket_id: params.masterTicketId });
       const childTicketIds = childTicketRows.map((r: any) => r.ticket_id);
 
+      const unbundledAt = new Date().toISOString();
       await tenantScopedTable(trx, 'tickets', context.tenant)
         .where({ master_ticket_id: params.masterTicketId })
-        .update({ master_ticket_id: null, updated_by: context.userId, updated_at: new Date().toISOString() });
+        .update({ master_ticket_id: null, updated_by: context.userId, updated_at: unbundledAt /* timeline: recordBundleMembershipChanges, same stamp */ });
+      await recordBundleMembershipChanges(trx, {
+        tenant: context.tenant,
+        moves: childTicketIds.map((childId: string) => ({ ticketId: childId, fromMasterId: params.masterTicketId, toMasterId: null })),
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+        source: TICKET_ACTIVITY_SOURCE.API,
+        occurredAt: unbundledAt,
+      });
 
       await revertBundlePropagationsForMaster(trx, context.tenant, params.masterTicketId, context.userId);
 

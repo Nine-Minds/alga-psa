@@ -141,7 +141,7 @@ describe('model team column enforcement', () => {
     rows.tickets[0].master_ticket_id = id(30);
     rows.ticket_bundle_settings = [{ master_ticket_id: id(30), mode: 'sync_updates' }];
     const publishTicketUpdated = vi.fn();
-    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, title: 'Changed' }, id(20), trx, {}, { publishTicketUpdated } as any))
+    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, title: 'Changed' }, id(20), trx, TEST_ACTIVITY, {}, { publishTicketUpdated } as any))
       .rejects.toThrow('This ticket is bundled; workflow fields are locked (assigned_to). Update the master ticket instead.');
     expect(rows.tickets[0]).toMatchObject({ title: 'Before', assigned_to: null, assigned_team_id: null });
     expect(writes).toEqual([]);
@@ -154,7 +154,7 @@ describe('model team column enforcement', () => {
     const { trx, rows } = fixture();
     rows.tickets[0].master_ticket_id = id(30);
     rows.ticket_bundle_settings = mode === undefined ? [] : [{ master_ticket_id: id(30), mode }];
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
     expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: lead });
     expect(rows.ticket_resources).toEqual([expect.objectContaining({ additional_user_id: member, role: 'team_member' })]);
     expect(recordTicketAssigneeChange).toHaveBeenCalledTimes(1);
@@ -164,7 +164,7 @@ describe('model team column enforcement', () => {
     const { trx, rows } = fixture();
     Object.assign(rows.tickets[0], { master_ticket_id: id(30), assigned_to: explicit });
     rows.ticket_bundle_settings = [{ master_ticket_id: id(30), mode: 'sync_updates' }];
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
     expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: explicit });
     expect(rows.ticket_resources.map(row => row.additional_user_id)).toEqual([lead, member]);
     expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
@@ -172,9 +172,9 @@ describe('model team column enforcement', () => {
 
   it.each([explicit, member])('re-keys team resources on a later principal-only update (%s)', async nextAssignee => {
     const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
     const publishTicketUpdated = vi.fn();
-    await TicketModel.updateTicket(ticketId, { assigned_to: nextAssignee }, id(20), trx, {}, { publishTicketUpdated } as any);
+    await TicketModel.updateTicket(ticketId, { assigned_to: nextAssignee }, id(20), trx, TEST_ACTIVITY, {}, { publishTicketUpdated } as any);
     expect(rows.tickets[0]).toMatchObject({ assigned_team_id: teamId, assigned_to: nextAssignee });
     expect(rows.ticket_resources).toEqual(nextAssignee === explicit
       ? [expect.objectContaining({ additional_user_id: member, assigned_to: explicit, role: 'team_member' })]
@@ -185,11 +185,11 @@ describe('model team column enforcement', () => {
   });
   it.each([lead, explicit])('drops the team and every resource when clearing %s', async previousPrincipal => {
     const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: previousPrincipal }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: previousPrincipal }, id(20), trx, TEST_ACTIVITY);
     rows.ticket_resources.find(row => row.additional_user_id === member).role = 'support';
     rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: previousPrincipal, additional_user_id: id(40), role: 'support' });
     const publishTicketUpdated = vi.fn();
-    await trx.transaction((conn: any) => TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), conn, {}, { publishTicketUpdated } as any));
+    await trx.transaction((conn: any) => TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), conn, TEST_ACTIVITY, {}, { publishTicketUpdated } as any));
     expect(rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
     expect(rows.ticket_resources).toEqual([]);
     expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -199,9 +199,9 @@ describe('model team column enforcement', () => {
 
   it('clears a leadless team without trying to assign its lead', async () => {
     const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
     rows.teams[0].manager_id = null;
-    await TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_to: null }, id(20), trx, TEST_ACTIVITY);
     expect(rows.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
     expect(rows.ticket_resources).toEqual([]);
   });
@@ -209,15 +209,15 @@ describe('model team column enforcement', () => {
   it('leaves a legacy team-only row alone on an unrelated edit', async () => {
     const { trx, rows } = fixture();
     rows.tickets[0].assigned_team_id = teamId;
-    await TicketModel.updateTicket(ticketId, { title: 'Renamed' }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { title: 'Renamed' }, id(20), trx, TEST_ACTIVITY);
     expect(rows.tickets[0]).toMatchObject({ title: 'Renamed', assigned_to: null, assigned_team_id: teamId });
     expect(rows.ticket_resources).toEqual([]);
   });
 
   it('allows clearing both the team and principal together', async () => {
     const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: null, assigned_to: null }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: null, assigned_to: null }, id(20), trx, TEST_ACTIVITY);
     expect(rows.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: null });
     expect(rows.ticket_resources).toEqual([]);
   });
@@ -228,7 +228,7 @@ describe('model team column enforcement', () => {
       expect(rows.tickets[0].assigned_to).toBe(assignedTo ?? lead);
       expect(rows.ticket_resources.map(row => row.additional_user_id)).toEqual(assignedTo ? [lead, member] : [member]);
     });
-    const result = await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: assignedTo }, id(20), trx, {}, { publishTicketUpdated } as any);
+    const result = await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId, assigned_to: assignedTo }, id(20), trx, TEST_ACTIVITY, {}, { publishTicketUpdated } as any);
     expect(result).toMatchObject({ assigned_team_id: teamId, assigned_to: assignedTo ?? lead });
     expect(writes[0].data).not.toHaveProperty('assigned_team_id');
     expect(publishTicketUpdated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -243,7 +243,7 @@ describe('model team column enforcement', () => {
     const { trx, rows } = fixture();
     rows.teams[0].manager_id = null;
     const publishTicketUpdated = vi.fn();
-    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, {}, { publishTicketUpdated } as any))
+    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY, {}, { publishTicketUpdated } as any))
       .rejects.toMatchObject({ kind: 'team_lead_missing', message: 'Team lead not found' });
     expect(rows.tickets[0].assigned_team_id).toBeNull();
     expect(rows.ticket_resources).toEqual([]);
@@ -254,7 +254,7 @@ describe('model team column enforcement', () => {
     const { trx, rows } = fixture();
     const refusal = new Error('Seat technician cannot work this ticket');
     vi.mocked(assertHumanWorkAssignee).mockRejectedValueOnce(refusal);
-    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx)).rejects.toBe(refusal);
+    await expect(TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY)).rejects.toBe(refusal);
     expect(rows.tickets[0].assigned_team_id).toBeNull();
     expect(rows.ticket_resources).toEqual([]);
   });
@@ -264,10 +264,10 @@ describe('model team column enforcement', () => {
     rows.tickets[0].assigned_to = explicit;
     rows.tickets[0].assigned_team_id = id(9);
     rows.ticket_resources.push({ ticket_id: ticketId, additional_user_id: id(10), assigned_to: explicit });
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
     expect(rows.ticket_resources.map(row => row.additional_user_id)).toEqual([id(10), lead, member]);
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: null }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: null }, id(20), trx, TEST_ACTIVITY);
     expect(rows.tickets[0]).toMatchObject({ assigned_team_id: null, assigned_to: explicit });
     expect(rows.ticket_resources).toHaveLength(3);
   });
@@ -436,13 +436,13 @@ describe('team creation followed by co-managed seat handoff', () => {
     const { trx, rows, request } = await createTeamTicket();
     // Only the explicit principal is a seat technician; the team's members are MSP staff.
     rows.co_managed_seat_assignments = rows.co_managed_seat_assignments.filter(row => row.user_id === explicit);
-    await TicketModel.updateTicket(request.ticketId, { assigned_to: explicit }, request.sponsorTenant, trx);
+    await TicketModel.updateTicket(request.ticketId, { assigned_to: explicit }, request.sponsorTenant, trx, TEST_ACTIVITY);
     vi.mocked(releaseSeatTicketOnMove).mockImplementation(releaseSeatTicketOnMoveCore);
     const publishTicketUpdated = vi.fn();
     const validateStatus = vi.spyOn(TicketModel, 'validateStatusBelongsToBoard').mockResolvedValue({ valid: true });
     try {
       const patch = { updated_by: lead, ...(placement === 'board' ? { board_id: id(50), status_id: id(51) } : { client_id: id(50) }) };
-      await trx.transaction((conn: any) => TicketModel.updateTicket(request.ticketId, patch, request.sponsorTenant, conn, {}, { publishTicketUpdated } as any));
+      await trx.transaction((conn: any) => TicketModel.updateTicket(request.ticketId, patch, request.sponsorTenant, conn, TEST_ACTIVITY, {}, { publishTicketUpdated } as any));
       expect(rows.tickets.find(row => row.ticket_id === request.ticketId)).toMatchObject({ assigned_to: null, assigned_team_id: null });
       expect(rows.ticket_resources).toEqual([]);
       expect(rows.tickets.find(row => row.ticket_id === request.ticketId)?.updated_by).toBe(lead);
@@ -464,7 +464,7 @@ describe('Microsoft Teams ticket reassignment', () => {
   it.each([explicit, member])('re-keys team and support resources when assigning %s', async nextAssignee => {
     const { updateTeamsTicketAssignee } = await import('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData');
     const { trx, rows } = fixture();
-    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx);
+    await TicketModel.updateTicket(ticketId, { assigned_team_id: teamId }, id(20), trx, TEST_ACTIVITY);
     rows.ticket_resources.push({ ticket_id: ticketId, assigned_to: lead, additional_user_id: id(90), role: 'support' });
     const before = structuredClone(rows.ticket_resources);
     vi.mocked(createTenantKnex).mockResolvedValue({ knex: trx } as any);
@@ -480,3 +480,6 @@ describe('Microsoft Teams ticket reassignment', () => {
     expect(prepareTicketAssigneeChange).toHaveBeenCalledExactlyOnceWith(trx, id(20), ticketId);
   });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

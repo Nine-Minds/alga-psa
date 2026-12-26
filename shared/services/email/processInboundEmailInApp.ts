@@ -1555,9 +1555,28 @@ export async function processInboundEmailInApp(
     ] as TicketWatchListRecipientInput[];
   };
 
+  // The sender put these people on the watch list by writing in; the timeline says so. The actor is
+  // the sender as the system knows them: their user when they are staff, their contact otherwise,
+  // and only the name or address when the sender matches neither.
+  const inboundWatcherActivity = (sender?: { contactId?: string | null; userId?: string | null; isInternalUser?: boolean }) => ({
+    actor: sender?.isInternalUser && sender.userId
+      ? {
+          actorType: 'user' as const,
+          userId: sender.userId,
+          displayName: senderName ?? senderEmail ?? null,
+        }
+      : {
+          actorType: 'email_sender' as const,
+          contactId: sender?.contactId ?? null,
+          displayName: senderName ?? senderEmail ?? null,
+        },
+    source: 'inbound_email' as const,
+  });
+
   const upsertWatchListBestEffort = async (
     ticketId: string,
-    recipients: TicketWatchListRecipientInput[] = inboundWatchListRecipients
+    recipients: TicketWatchListRecipientInput[] = inboundWatchListRecipients,
+    sender?: { contactId?: string | null; userId?: string | null; isInternalUser?: boolean }
   ) => {
     if (!recipients.length) {
       return;
@@ -1569,6 +1588,7 @@ export async function processInboundEmailInApp(
           {
             ticketId,
             recipients,
+            activity: inboundWatcherActivity(sender),
           },
           tenantId,
           durableExecution.trx
@@ -1578,6 +1598,7 @@ export async function processInboundEmailInApp(
           {
             ticketId,
             recipients,
+            activity: inboundWatcherActivity(sender),
           },
           tenantId
         );
@@ -2185,7 +2206,13 @@ export async function processInboundEmailInApp(
       });
     }
 
-    if (!isOwnerReply) await upsertWatchListBestEffort(params.ticketId, watchListRecipients);
+    if (!isOwnerReply) {
+      await upsertWatchListBestEffort(params.ticketId, watchListRecipients, {
+        contactId: senderContact?.contact_id ?? null,
+        userId: senderContact?.user_id ?? null,
+        isInternalUser: matchedSenderIsInternalUser,
+      });
+    }
 
     console.info('processInboundEmailInApp: inbound threaded reply decision', {
       tenantId,

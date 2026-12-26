@@ -2454,7 +2454,7 @@
     },
     "timeline": {
       "subtitle": "Odpowiedzi, czas i zmiany systemowe w jednym miejscu",
-      "fieldCleared": "wyczyszczono {{field}}",
+      "fieldCleared": "{{actor}} wyczyścił {{field}}",
       "field": {
         "title": "tytuł",
         "status": "status",
@@ -2471,7 +2471,12 @@
         "response_state": "status odpowiedzi",
         "closed_at": "data zamknięcia",
         "closed_by": "zamknięte przez",
-        "url": "URL"
+        "url": "URL",
+        "location": "lokalizacja",
+        "itil_impact": "wpływ ITIL",
+        "itil_urgency": "pilność ITIL",
+        "description": "opis",
+        "master_ticket": "zgłoszenie główne pakietu"
       },
       "event": {
         "created": "utworzono",
@@ -2499,7 +2504,12 @@
         "close_rules_overridden": "nadpisano reguły zamykania",
         "close_rules_bypassed": "pominięto reguły zamykania",
         "auto_close_warning_sent": "wysłano ostrzeżenie o automatycznym zamknięciu",
-        "bundle_child_added": "dodano zgłoszenie podrzędne do pakietu"
+        "bundle_child_added": "dodano zgłoszenie podrzędne do pakietu",
+        "watcher_added": "dodano obserwującego",
+        "watcher_paused": "wstrzymano obserwującego",
+        "watcher_resumed": "wznowiono obserwującego",
+        "watcher_removed": "usunięto obserwującego",
+        "bundle_membership_changed": "zmieniono przynależność do pakietu"
       },
       "filterEverything": "Wszystko",
       "filterReplies": "Odpowiedzi",
@@ -2517,7 +2527,7 @@
       "someone": "Ktoś",
       "ticketUpdated": "Zaktualizowano zgłoszenie",
       "fieldChanged": "{{actor}} zmienił {{field}}: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ustawiono na {{to}}",
+      "fieldSet": "{{actor}} ustawił {{field}} na {{to}}",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} zmienił status zgłoszenia nadrzędnego w pakiecie (zgłoszenia podrzędne nie zostały zaktualizowane)",
       "bundleStatusClosed": "{{actor}} zamknął zgłoszenie nadrzędne w pakiecie oraz {{count}} zgłoszeń podrzędnych",
@@ -2546,7 +2556,19 @@
       "showAllActivity": "Pokaż całą aktywność",
       "collapseActivity": "Zwiń starszą aktywność",
       "replyingToComment": "Odpowiedź dla {{name}}",
-      "createdFromTemplate": "{{actor}} utworzył(a) to zgłoszenie z szablonu „{{name}}”"
+      "createdFromTemplate": "{{actor}} utworzył(a) to zgłoszenie z szablonu „{{name}}”",
+      "watcherAdded": "{{actor}} dodał(a) {{watcher}} do listy obserwujących",
+      "watcherPaused": "{{actor}} wstrzymał(a) {{watcher}} na liście obserwujących",
+      "watcherResumed": "{{actor}} wznowił(a) {{watcher}} na liście obserwujących",
+      "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących",
+      "watcherFallback": "obserwujący",
+      "descriptionEdited": "{{actor}} edytował(a) opis",
+      "fieldChangedPlain": "{{actor}} zmienił {{field}}",
+      "bundleJoined": "{{actor}} dodał(a) to zgłoszenie do pakietu pod {{master}}",
+      "bundleLeft": "{{actor}} usunął(-ęła) to zgłoszenie z pakietu (było pod {{master}})",
+      "bundlePromoted": "{{actor}} ustawił(a) to zgłoszenie jako główne w pakiecie (było pod {{master}})",
+      "bundleMasterChanged": "{{actor}} zmienił(a) zgłoszenie główne pakietu z {{from}} na {{to}}",
+      "bundleMasterFallback": "inne zgłoszenie"
     },
     "board": {
       "conversation": "Rozmowa",
@@ -3464,7 +3486,12 @@
       "closedAt": "data zamknięcia",
       "closedBy": "osoba zamykająca",
       "title": "tytuł",
-      "url": "URL"
+      "url": "URL",
+      "location": "lokalizacja",
+      "itilImpact": "wpływ ITIL",
+      "itilUrgency": "pilność ITIL",
+      "description": "opis",
+      "bundleMaster": "zgłoszenie główne pakietu"
     },
     "externalSystemFallback": "systemem zewnętrznym",
     "annotation": {
@@ -3513,7 +3540,18 @@
       "externalLinkAdded": "{{actor}}: dodano powiązanie z {{reference}}",
       "externalLinkUpdated": "{{actor}}: zaktualizowano powiązanie z {{reference}}",
       "externalLinkRemoved": "{{actor}}: usunięto powiązanie z {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} edytował(a) opis",
+      "watcherFallback": "obserwujący",
+      "watcherAdded": "{{actor}} dodał(a) {{watcher}} do listy obserwujących",
+      "watcherPaused": "{{actor}} wstrzymał(a) {{watcher}} na liście obserwujących",
+      "watcherResumed": "{{actor}} wznowił(a) {{watcher}} na liście obserwujących",
+      "watcherRemoved": "{{actor}} usunął(-ęła) {{watcher}} z listy obserwujących",
+      "bundleJoined": "{{actor}} dodał(a) to zgłoszenie do pakietu pod {{master}}",
+      "bundleLeft": "{{actor}} usunął(-ęła) to zgłoszenie z pakietu (było pod {{master}})",
+      "bundlePromoted": "{{actor}} ustawił(a) to zgłoszenie jako główne w pakiecie (było pod {{master}})",
+      "bundleMasterChanged": "{{actor}} zmienił(a) zgłoszenie główne pakietu z {{from}} na {{to}}",
+      "bundleMasterFallback": "inne zgłoszenie"
     },
     "comment": {
       "added": "Dodano komentarz",
@@ -3548,7 +3586,8 @@
         "duplicatedFrom": "Utworzono jako duplikat",
         "duplicatedTo": "Zduplikowano zgłoszenie",
         "bundleReopened": "Ponownie otwarto pakiet",
-        "bundleStatusPropagated": "Zastosowano status do zgłoszeń w pakiecie"
+        "bundleStatusPropagated": "Zastosowano status do zgłoszeń w pakiecie",
+        "bundleMembershipChanged": "Zmieniono przynależność do pakietu"
       },
       "sources": {
         "all": "Wszystkie źródła",
@@ -3598,7 +3637,9 @@
     "boardFieldAdjusted": {
       "none": "brak",
       "unknownValue": "wartość, która już nie istnieje"
-    }
+    },
+    "fieldCleared": "wyczyszczono {{field}}",
+    "fieldChangedPlain": "zmieniono {{field}}"
   },
   "bundle": {
     "toggleChildren": "Pokaż lub ukryj zgłoszenia podrzędne pakietu",

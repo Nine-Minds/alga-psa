@@ -8,6 +8,7 @@ import { computeWorkDateFields, resolveUserTimeZone, truncateToMinute } from '@a
 import { Temporal } from '@js-temporal/polyfill';
 import { toISODate } from '@alga-psa/core';
 import { hasPermissionByUserId } from './shared';
+import { recordTicketUpdateActivity, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   findOrCreateCurrentBucketUsageRecord,
   loadAfterHoursRuleForBucket,
@@ -836,7 +837,7 @@ async function applyTicketAssignmentSideEffects(params: {
 
   const ticket = await tenantScopedTable(trx, 'tickets', tenantId)
     .where({ ticket_id: ticketId })
-    .select('assigned_to')
+    .select('assigned_to', 'assigned_team_id')
     .first();
 
   if (!ticket) {
@@ -855,13 +856,25 @@ async function applyTicketAssignmentSideEffects(params: {
   }
 
   if (!ticket.assigned_to) {
+    const stampedAt = new Date();
     await tenantScopedTable(trx, 'tickets', tenantId)
       .where({ ticket_id: ticketId })
       .update({
         assigned_to: entryUserId,
-        updated_at: new Date().toISOString(),
+        updated_at: stampedAt.toISOString(),
         updated_by: actorUserId,
       });
+    // The stamp moves "Last Updated", so the timeline says who was assigned.
+    await recordTicketUpdateActivity(trx, {
+      tenant: tenantId,
+      ticketId,
+      before: ticket,
+      patch: { assigned_to: entryUserId },
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: actorUserId },
+      source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+      occurredAt: stampedAt,
+      details: { trigger: 'time_entry_auto_assign' },
+    });
     // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
     await recordTicketAssigneeChange(trx, tenantId, ticketId);
   }

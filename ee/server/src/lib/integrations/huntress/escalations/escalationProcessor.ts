@@ -9,8 +9,7 @@ import { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { publishRmmTicketCreated } from '@alga-psa/shared/rmm/alerts';
-import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
-import { ticketUpdateStamp } from '@alga-psa/shared/lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import type {
   HuntressAgent,
   HuntressEscalation,
@@ -249,9 +248,15 @@ export async function processEscalation(
             buildEscalationUpdateNote(action.previousStatus, escalation)
           );
           if (action.close && integration.settings.closedStatusId) {
-            await txDb.table('tickets')
-              .where({ ticket_id: existingAlert.ticket_id })
-              .update({ status_id: integration.settings.closedStatusId, ...ticketStatusClockPatch(trx, integration.settings.closedStatusId), ...ticketUpdateStamp(trx, null) });
+            await applyTicketPatch(trx, {
+              tenant: tenantId,
+              ticketId: existingAlert.ticket_id,
+              patch: { status_id: integration.settings.closedStatusId },
+              actor: { actorType: TICKET_ACTIVITY_ACTOR.SYSTEM, userId: null },
+              source: TICKET_ACTIVITY_SOURCE.SYSTEM,
+              stampUserId: null,
+              details: { trigger: 'huntress_closed' },
+            });
           }
           return existingAlert.ticket_id as string;
         }

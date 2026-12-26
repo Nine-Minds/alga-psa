@@ -96,6 +96,7 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { TicketModelEventPublisher } from '@alga-psa/shared/services/tickets/ticketModelEventPublisher';
@@ -1756,8 +1757,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(updatedTicket.assigned_to);
-        // Settle placement after explicit team resolution and resource finalization.
-        await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+        // Settle placement after explicit team resolution and resource finalization. If this release
+        // clears the assignee, the one entry must say so: refresh the final assignment.
+        const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+        if (lateRelease.assigneeCleared) {
+          Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+          updateData.assigned_team_id = updatedTicket.assigned_team_id;
+          updateData.assigned_to = updatedTicket.assigned_to;
+        }
       }
 
       // Evaluate close rules against the final assignment after team resolution and
@@ -1901,21 +1908,16 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         };
       }
 
-      const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>
-        value !== undefined && JSON.stringify(value) !== JSON.stringify(currentTicket[field])
-      );
-      if (hasChangedTicketFields) {
-        await writeTicketActivity(trx, {
-          tenant,
-          ticketId: id,
-          eventType: TICKET_ACTIVITY_EVENT.UPDATED,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
-          source: TICKET_ACTIVITY_SOURCE.UI,
-          occurredAt: occurredAt,
-          changes: structuredChanges,
-        });
-      }
+      await recordTicketUpdateActivity(trx, {
+        tenant,
+        ticketId: id,
+        before: currentTicket,
+        patch: updateData as Record<string, unknown>,
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: updatedTicket.updated_at ?? occurredAt,
+      });
 
       // Keep the ticket row's denormalized close flag aligned with the selected status.
       if (updateData.status_id !== undefined && updateData.status_id !== currentTicket.status_id) {

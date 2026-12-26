@@ -60,12 +60,15 @@ beforeAll(async () => {
     table.uuid('tenant').notNullable();
     table.uuid('team_id').notNullable();
     table.uuid('manager_id');
+    table.text('team_name');
     table.primary(['tenant', 'team_id']);
   });
   await db.schema.createTable('users', table => {
     table.uuid('tenant').notNullable();
     table.uuid('user_id').notNullable();
     table.boolean('is_inactive').notNullable().defaultTo(false);
+    table.text('first_name');
+    table.text('last_name');
     table.primary(['tenant', 'user_id']);
   });
   await db.schema.createTable('team_members', table => {
@@ -84,12 +87,32 @@ beforeAll(async () => {
       .references(['tenant', 'ticket_id', 'assigned_to']).inTable('tickets');
     table.check('assigned_to <> additional_user_id');
   });
+  // The model records one timeline entry for a real assignee change (ticket timeline coverage).
+  await db.schema.createTable('ticket_audit_logs', table => {
+    table.uuid('tenant').notNullable();
+    table.uuid('audit_id').notNullable();
+    table.uuid('ticket_id').notNullable();
+    table.text('entity_type');
+    table.uuid('entity_id');
+    table.text('event_type').notNullable();
+    table.text('actor_type');
+    table.uuid('actor_user_id');
+    table.uuid('actor_contact_id');
+    table.text('actor_display_name');
+    table.text('source');
+    table.jsonb('changes');
+    table.jsonb('details');
+    table.timestamp('occurred_at', { useTz: true });
+    table.timestamp('created_at', { useTz: true });
+    table.primary(['tenant', 'audit_id']);
+  });
   await db('teams').insert({ tenant, team_id: teamId, manager_id: lead });
   await db('users').insert([lead, member].map(user_id => ({ tenant, user_id })));
 });
 
 beforeEach(async () => {
   await db('ticket_resources').delete();
+  await db('ticket_audit_logs').delete();
   await db('tickets').delete();
   await db('team_members').delete();
   await db('tickets').insert({ tenant, ticket_id: ticketId, title: 'Concurrent assignment' });
@@ -122,7 +145,7 @@ describe('concurrent ticket team assignment and unassignment', () => {
     let pending: Promise<unknown> | undefined;
     try {
       await assignTeamToTicketCore(assigning, tenant, actor, ticketId, teamId);
-      pending = TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing,
+      pending = TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing, TEST_ACTIVITY,
         {}, { publishTicketUpdated } as any, undefined, actor);
       // Attach a handler immediately so a failed control run cannot leak a rejection.
       void pending.catch(() => undefined);
@@ -154,7 +177,7 @@ describe('concurrent ticket team assignment and unassignment', () => {
     const { rows: [{ pid }] } = await assigning.raw('SELECT pg_backend_pid() AS pid');
     let pending: Promise<unknown> | undefined;
     try {
-      await TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing);
+      await TicketModel.updateTicket(ticketId, { assigned_to: null }, tenant, clearing, TEST_ACTIVITY);
       pending = assignTeamToTicketCore(assigning, tenant, actor, ticketId, teamId);
       void pending.catch(() => undefined);
       await waitForLock(pid);
@@ -172,3 +195,6 @@ describe('concurrent ticket team assignment and unassignment', () => {
     }
   });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

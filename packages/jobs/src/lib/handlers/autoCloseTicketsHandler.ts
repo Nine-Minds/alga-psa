@@ -12,6 +12,8 @@ import {
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
+  TICKET_WATCHER_ACTIVITY_EVENTS,
+  automatedTicketActivitySql,
 } from '@alga-psa/shared/lib/ticketActivity';
 
 /**
@@ -31,6 +33,13 @@ import {
  *    (TICKET_CLOSED, emails, SLA resolution, surveys, webhooks, search) fires
  *    exactly as a manual close would. Inactivity is revalidated inside the
  *    closing transaction so a reply racing the scan never loses the ticket.
+ *
+ * What counts as activity: comments and timeline entries made by people and
+ * contacts (including people using the REST API or MCP). Automated changes keep
+ * their timeline entries but do not delay a close: system and workflow actors
+ * (and workflow-sourced rows), inbound webhook updates, bundle propagation to
+ * children, and time-entry auto-assign. The rule lives in
+ * automatedTicketActivitySql (shared/lib/ticketActivity/types.ts).
  */
 
 export interface AutoCloseTicketsJobData extends Record<string, unknown> {
@@ -45,6 +54,8 @@ const NON_ACTIVITY_AUDIT_EVENTS = [
   TICKET_ACTIVITY_EVENT.AUTO_CLOSE_WARNING_SENT,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_BYPASSED,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_OVERRIDDEN,
+  // Managing who is copied on a ticket is not work on it.
+  ...TICKET_WATCHER_ACTIVITY_EVENTS,
 ];
 
 /**
@@ -91,6 +102,7 @@ async function computePendingCloses(
     .select('a.tenant', 'a.ticket_id')
     .max('a.occurred_at as last_audit_at')
     .whereNotIn('a.event_type', NON_ACTIVITY_AUDIT_EVENTS)
+    .whereRaw(`NOT ${automatedTicketActivitySql('a')}`)
     .groupBy('a.tenant', 'a.ticket_id')
     .as('audit_activity');
 

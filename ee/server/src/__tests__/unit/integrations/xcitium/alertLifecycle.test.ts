@@ -11,6 +11,7 @@ const h = vi.hoisted(() => {
     alertStatus: 'active',
     afterCommit: [] as Array<{ fn: () => Promise<unknown>; label: string }>,
     updates: [] as Array<{ table: string; patch: Record<string, unknown> }>,
+    inserts: [] as Array<{ table: string; row: Record<string, unknown> }>,
   };
   return { state, publishWorkflowEvent: vi.fn(async (_arg: unknown) => undefined) };
 });
@@ -29,10 +30,17 @@ vi.mock('@alga-psa/db', () => ({
       const qb: any = {
         where: () => qb,
         forUpdate: () => qb,
-        update: async (patch: Record<string, unknown>) => {
+        update: (patch: Record<string, unknown>) => {
           h.state.updates.push({ table: name, patch });
           if (name === 'rmm_alerts' && typeof patch.status === 'string') h.state.alertStatus = patch.status;
-          return 1;
+          // Awaited directly (row count) or chained to `.returning('*')`, as applyTicketPatch does for the ticket row.
+          return {
+            then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(1).then(resolve, reject),
+            returning: async () => [{ ticket_id: TICKET_ID, ...patch }],
+          };
+        },
+        insert: async (row: Record<string, unknown>) => {
+          h.state.inserts.push({ table: name, row });
         },
         first: async () => {
           switch (name) {
@@ -100,6 +108,7 @@ describe('Xcitium explicit resolution through the shared ticket pipeline', () =>
     h.state.alertStatus = 'active';
     h.state.afterCommit = [];
     h.state.updates = [];
+    h.state.inserts = [];
     h.publishWorkflowEvent.mockClear();
   });
 

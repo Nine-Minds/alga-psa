@@ -30,6 +30,7 @@ import {
 // `client_contract_lines` table and caused a prod outage on time-entry save.
 import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { recordTicketUpdateActivity, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import { adjustTimeSpanDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import { isBucketUsageError } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 // Hour-block burn MUST go through the shared canonical service too.
@@ -727,15 +728,27 @@ export async function persistTimeEntry(
               // If ticket has no assignee, update the ticket to set user as assigned_to
               // Note: We do NOT create a ticket_resources record here because that table
               // is only for additional agents, not the primary assignee
+              const stampedAt = new Date();
               await tenantScopedDb.table('tickets')
                 .where({
                   ticket_id: work_item_id,
                 })
                 .update({
                   assigned_to: timeEntryUserId,
-                  updated_at: new Date().toISOString(),
+                  updated_at: stampedAt.toISOString(),
                   updated_by: actorUserId,
                 });
+              // The stamp above moves "Last Updated", so the timeline says who was assigned and by whom.
+              await recordTicketUpdateActivity(trx, {
+                tenant,
+                ticketId: work_item_id,
+                before: ticket,
+                patch: { assigned_to: timeEntryUserId },
+                actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: actorUserId },
+                source: TICKET_ACTIVITY_SOURCE.UI,
+                occurredAt: stampedAt,
+                details: { trigger: 'time_entry_auto_assign' },
+              });
               // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
               await recordTicketAssigneeChange(trx, tenant, work_item_id);
             }

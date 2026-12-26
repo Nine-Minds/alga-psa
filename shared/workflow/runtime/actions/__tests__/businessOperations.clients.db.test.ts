@@ -842,6 +842,16 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(cleared.current_contact_id).toBeNull();
     expect(cleared.current_location_id).toBeNull();
 
+    // One timeline entry per stamping write, from the workflow; the location reads as its name.
+    const auditRows = await db('ticket_audit_logs')
+      .where({ tenant: runtimeState.tenantId, ticket_id: ticketId })
+      .orderBy('created_at', 'asc');
+    expect(auditRows).toHaveLength(2);
+    for (const row of auditRows) expect(row).toMatchObject({ actor_type: 'workflow', source: 'workflow' });
+    expect(Object.keys(auditRows[0].changes)).toEqual(['client_id']);
+    expect(Object.keys(auditRows[1].changes).sort()).toEqual(['contact_name_id', 'location_id']);
+    expect(auditRows[1].changes.location_id.oldLabel).toBe('A-HQ');
+
     const invalidContact = await createContactForClient(db, runtimeState.tenantId, clientA, 'Wrong Contact');
     await expect(
       invokeAction('clients.assign_to_ticket', {

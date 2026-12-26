@@ -12,8 +12,10 @@ import {
   TicketWatcherService,
   type AddTicketWatcherInput,
   type TicketWatcher,
+  type TicketWatcherActivityContext,
   type TicketWatcherWriteResult,
 } from '@alga-psa/shared/services/tickets/ticketWatcherService';
+import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import type { TicketActionError } from './ticketActionErrors';
 import {
   runAuthorizedTicketWatcherWrite,
@@ -28,6 +30,12 @@ import { projectWatchEntriesForCaller } from '../lib/watchListProjection';
  * `tickets.attributes` to change watchers. A real change publishes the same
  * TICKET_UPDATED event the old whole-attributes save produced.
  */
+
+/** A watcher change from the ticket screen is attributed to the signed-in user. */
+const uiActivity = (user: { user_id: string }): TicketWatcherActivityContext => ({
+  actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+  source: TICKET_ACTIVITY_SOURCE.UI,
+});
 
 export type TicketWatchersResult = { watchers: TicketWatcher[] };
 
@@ -96,7 +104,7 @@ export const addTicketWatchers = withAuth(async (
     let last: TicketWatcherWriteResult = { watchers: [], changed: false };
     let changed = false;
     for (const input of inputs) {
-      last = await TicketWatcherService.add(trx, tenant, ticketId, { ...input, source: input.source ?? 'manual' }, user.user_id);
+      last = await TicketWatcherService.add(trx, tenant, ticketId, { ...input, source: input.source ?? 'manual' }, user.user_id, uiActivity(user));
       changed = changed || last.changed;
     }
     return { watchers: last.watchers, changed };
@@ -110,7 +118,7 @@ export const setTicketWatcherActive = withAuth(async (
   active: boolean
 ): Promise<TicketWatchersResult | TicketActionError> =>
   runWatcherWrite(user, tenant, ticketId, (trx) =>
-    TicketWatcherService.setActive(trx, tenant, ticketId, email, active, user.user_id)));
+    TicketWatcherService.setActive(trx, tenant, ticketId, email, active, user.user_id, uiActivity(user))));
 
 export const removeTicketWatcher = withAuth(async (
   user,
@@ -119,4 +127,4 @@ export const removeTicketWatcher = withAuth(async (
   email: string
 ): Promise<TicketWatchersResult | TicketActionError> =>
   runWatcherWrite(user, tenant, ticketId, (trx) =>
-    TicketWatcherService.remove(trx, tenant, ticketId, email, user.user_id)));
+    TicketWatcherService.remove(trx, tenant, ticketId, email, user.user_id, uiActivity(user))));

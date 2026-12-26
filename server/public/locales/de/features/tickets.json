@@ -2306,7 +2306,7 @@
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",
-      "fieldCleared": "{{field}} entfernt",
+      "fieldCleared": "{{actor}} hat {{field}} entfernt",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2323,7 +2323,12 @@
         "response_state": "antwortstatus",
         "closed_at": "abschlussdatum",
         "closed_by": "geschlossen von",
-        "url": "URL"
+        "url": "URL",
+        "location": "Standort",
+        "itil_impact": "ITIL-Auswirkung",
+        "itil_urgency": "ITIL-Dringlichkeit",
+        "description": "Beschreibung",
+        "master_ticket": "bündel-hauptticket"
       },
       "event": {
         "created": "erstellt",
@@ -2351,7 +2356,12 @@
         "close_rules_overridden": "schließregeln außer kraft gesetzt",
         "close_rules_bypassed": "schließregeln umgangen",
         "auto_close_warning_sent": "automatische schließwarnung gesendet",
-        "bundle_child_added": "bündel-unterticket hinzugefügt"
+        "bundle_child_added": "bündel-unterticket hinzugefügt",
+        "watcher_added": "Beobachter hinzugefügt",
+        "watcher_paused": "Beobachter pausiert",
+        "watcher_resumed": "Beobachter fortgesetzt",
+        "watcher_removed": "Beobachter entfernt",
+        "bundle_membership_changed": "bündelzugehörigkeit geändert"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antworten",
@@ -2369,7 +2379,7 @@
       "someone": "Jemand",
       "ticketUpdated": "Ticket aktualisiert",
       "fieldChanged": "{{actor}} hat {{field}} geändert: {{from}} → {{to}}",
-      "fieldSet": "{{field}} auf {{to}} gesetzt",
+      "fieldSet": "{{actor}} hat {{field}} auf {{to}} gesetzt",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} hat den Master-Status des Bundles geändert (untergeordnete Tickets nicht aktualisiert)",
       "bundleStatusClosed": "{{actor}} hat den Bundle-Master und {{count}} untergeordnete Tickets geschlossen",
@@ -2398,7 +2408,19 @@
       "showAllActivity": "Alle Aktivitäten anzeigen",
       "collapseActivity": "Ältere Aktivitäten einklappen",
       "replyingToComment": "Antwort an {{name}}",
-      "createdFromTemplate": "{{actor}} hat dieses Ticket aus der Vorlage „{{name}}“ erstellt"
+      "createdFromTemplate": "{{actor}} hat dieses Ticket aus der Vorlage „{{name}}“ erstellt",
+      "watcherAdded": "{{actor}} hat {{watcher}} zur Beobachterliste hinzugefügt",
+      "watcherPaused": "{{actor}} hat {{watcher}} auf der Beobachterliste pausiert",
+      "watcherResumed": "{{actor}} hat {{watcher}} auf der Beobachterliste fortgesetzt",
+      "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt",
+      "watcherFallback": "ein Beobachter",
+      "descriptionEdited": "{{actor}} hat die Beschreibung bearbeitet",
+      "fieldChangedPlain": "{{actor}} hat {{field}} geändert",
+      "bundleJoined": "{{actor}} hat dieses Ticket dem Bündel unter {{master}} hinzugefügt",
+      "bundleLeft": "{{actor}} hat dieses Ticket aus dem Bündel entfernt (war unter {{master}})",
+      "bundlePromoted": "{{actor}} hat dieses Ticket zum Bündel-Hauptticket gemacht (war unter {{master}})",
+      "bundleMasterChanged": "{{actor}} hat das Bündel-Hauptticket von {{from}} auf {{to}} geändert",
+      "bundleMasterFallback": "ein anderes Ticket"
     },
     "board": {
       "conversation": "Unterhaltung",
@@ -3304,7 +3326,12 @@
       "closedAt": "Geschlossen am",
       "closedBy": "Geschlossen von",
       "title": "Titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "Standort",
+      "itilImpact": "ITIL-Auswirkung",
+      "itilUrgency": "ITIL-Dringlichkeit",
+      "description": "Beschreibung",
+      "bundleMaster": "bündel-hauptticket"
     },
     "externalSystemFallback": "ein externes System",
     "annotation": {
@@ -3353,7 +3380,18 @@
       "externalLinkAdded": "{{actor}} hat {{reference}} verknüpft",
       "externalLinkUpdated": "{{actor}} hat die Verknüpfung zu {{reference}} aktualisiert",
       "externalLinkRemoved": "{{actor}} hat die Verknüpfung zu {{reference}} entfernt",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} hat die Beschreibung bearbeitet",
+      "watcherFallback": "ein Beobachter",
+      "watcherAdded": "{{actor}} hat {{watcher}} zur Beobachterliste hinzugefügt",
+      "watcherPaused": "{{actor}} hat {{watcher}} auf der Beobachterliste pausiert",
+      "watcherResumed": "{{actor}} hat {{watcher}} auf der Beobachterliste fortgesetzt",
+      "watcherRemoved": "{{actor}} hat {{watcher}} von der Beobachterliste entfernt",
+      "bundleJoined": "{{actor}} hat dieses Ticket dem Bündel unter {{master}} hinzugefügt",
+      "bundleLeft": "{{actor}} hat dieses Ticket aus dem Bündel entfernt (war unter {{master}})",
+      "bundlePromoted": "{{actor}} hat dieses Ticket zum Bündel-Hauptticket gemacht (war unter {{master}})",
+      "bundleMasterChanged": "{{actor}} hat das Bündel-Hauptticket von {{from}} auf {{to}} geändert",
+      "bundleMasterFallback": "ein anderes Ticket"
     },
     "comment": {
       "added": "Kommentar hinzugefügt",
@@ -3388,7 +3426,8 @@
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
-        "bundleStatusPropagated": "Bündelstatus übertragen"
+        "bundleStatusPropagated": "Bündelstatus übertragen",
+        "bundleMembershipChanged": "Bündelzugehörigkeit geändert"
       },
       "sources": {
         "all": "Alle Quellen",
@@ -3438,7 +3477,9 @@
     "boardFieldAdjusted": {
       "none": "keiner",
       "unknownValue": "ein Wert, der nicht mehr existiert"
-    }
+    },
+    "fieldCleared": "{{field}} geleert",
+    "fieldChangedPlain": "{{field}} geändert"
   },
   "bundle": {
     "toggleChildren": "Untertickets des Bündels ein-/ausblenden",

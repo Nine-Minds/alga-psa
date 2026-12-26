@@ -197,10 +197,10 @@ describe('T043/T021/T022 human-work guard', () => {
     it('TicketModel.updateTicket rejects assigned_to = service user but allows an internal user', async () => {
       await rolledBack(async (trx) => {
         const ticket = await insertTicket(trx, internalId);
-        await expect(TicketModel.updateTicket(ticket, { assigned_to: serviceId } as any, tenant, trx))
+        await expect(TicketModel.updateTicket(ticket, { assigned_to: serviceId } as any, tenant, trx, TEST_ACTIVITY))
           .rejects.toBeInstanceOf(HumanWorkAssigneeInvalidError);
         const agent = await insertUser(trx);
-        const updated = await TicketModel.updateTicket(ticket, { assigned_to: agent } as any, tenant, trx);
+        const updated = await TicketModel.updateTicket(ticket, { assigned_to: agent } as any, tenant, trx, TEST_ACTIVITY);
         expect(updated.assigned_to).toBe(agent);
       });
     });
@@ -231,15 +231,15 @@ describe('T043/T021/T022 human-work guard', () => {
     it('a ticket whose assigned_to is a service user can still change status; reassigning to it is rejected', async () => {
       await rolledBack(async (trx) => {
         const legacy = await insertTicket(trx, serviceId);
-        const updated = await TicketModel.updateTicket(legacy, { status_id: otherStatusId } as any, tenant, trx);
+        const updated = await TicketModel.updateTicket(legacy, { status_id: otherStatusId } as any, tenant, trx, TEST_ACTIVITY);
         expect(updated.status_id).toBe(otherStatusId);
         expect(updated.assigned_to).toBe(serviceId);
         // Re-sending the unchanged legacy value is not a change.
-        await expect(TicketModel.updateTicket(legacy, { assigned_to: serviceId, title: 'renamed' } as any, tenant, trx))
+        await expect(TicketModel.updateTicket(legacy, { assigned_to: serviceId, title: 'renamed' } as any, tenant, trx, TEST_ACTIVITY))
           .resolves.toBeTruthy();
 
         const fresh = await insertTicket(trx, internalId);
-        await expect(TicketModel.updateTicket(fresh, { assigned_to: serviceId } as any, tenant, trx))
+        await expect(TicketModel.updateTicket(fresh, { assigned_to: serviceId } as any, tenant, trx, TEST_ACTIVITY))
           .rejects.toBeInstanceOf(HumanWorkAssigneeInvalidError);
       });
     });
@@ -379,3 +379,6 @@ describe('T043/T021/T022 human-work guard', () => {
     });
   });
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

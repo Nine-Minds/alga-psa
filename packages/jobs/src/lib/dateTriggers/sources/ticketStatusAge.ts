@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { TICKET_WATCHER_ACTIVITY_EVENTS } from '@alga-psa/shared/lib/ticketActivity/types';
 import { Temporal } from '@js-temporal/polyfill';
 import type { DateOccurrence, DateTriggerScanContext, DateTriggerSource } from '../types';
 
@@ -32,7 +33,8 @@ const LAST_ACTIVITY_SQL = `GREATEST(
   (SELECT MAX(l.occurred_at) FROM ticket_audit_logs l
      WHERE l.tenant = t.tenant AND l.ticket_id = t.ticket_id
        AND l.actor_type NOT IN ('system', 'workflow') AND l.source IS DISTINCT FROM 'workflow'
-       AND l.event_type <> 'TICKET_AUTO_CLOSE_WARNING_SENT')
+       AND l.event_type <> 'TICKET_AUTO_CLOSE_WARNING_SENT'
+       AND l.event_type NOT IN (${TICKET_WATCHER_ACTIVITY_EVENTS.map((event) => `'${event}'`).join(', ')}))
 )`;
 
 /** Whole days between two YYYY-MM-DD dates. */

@@ -60,6 +60,34 @@ export interface LabelResolutionMap {
   category?: Map<string, string>;
   client?: Map<string, string>;
   contact?: Map<string, string>;
+  location?: Map<string, string>;
+  ticket?: Map<string, string>;
+}
+
+function parseAttributes(raw: unknown): Record<string, unknown> | null {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * `description` is `attributes.description`. Only that key is compared: every other key (the
+ * `watch_list` mirror in particular) is bookkeeping and stays out of the timeline.
+ */
+function descriptionChanged(current: TicketLike, update: TicketLike): boolean {
+  if (!Object.prototype.hasOwnProperty.call(update, 'attributes')) return false;
+  const next = parseAttributes(update.attributes);
+  if (!next) return false;
+  const previous = parseAttributes(current.attributes);
+  return !isDeepEqual(previous?.description ?? null, next.description ?? null);
 }
 
 function labelFor(map: Map<string, string> | undefined, id: unknown): string | null {
@@ -88,6 +116,13 @@ export function buildCuratedTicketDiff(
   const changes: TicketActivityChanges = {};
 
   for (const field of CURATED_TICKET_FIELDS) {
+    if (field === 'description') {
+      // Record that it changed, never the text (old or new).
+      if (descriptionChanged(current, update)) {
+        changes.description = { old: null, new: null, redacted: true };
+      }
+      continue;
+    }
     if (!Object.prototype.hasOwnProperty.call(update, field)) continue;
     const oldValueRaw = (current as Record<string, unknown>)[field];
     const newValueRaw = (update as Record<string, unknown>)[field];
@@ -140,6 +175,14 @@ export function buildCuratedTicketDiff(
         entry.oldLabel = labelFor(labels?.contact, oldValue);
         entry.newLabel = labelFor(labels?.contact, newValue);
         break;
+      case 'location_id':
+        entry.oldLabel = labelFor(labels?.location, oldValue);
+        entry.newLabel = labelFor(labels?.location, newValue);
+        break;
+      case 'master_ticket_id':
+        entry.oldLabel = labelFor(labels?.ticket, oldValue);
+        entry.newLabel = labelFor(labels?.ticket, newValue);
+        break;
       default:
         break;
     }
@@ -150,9 +193,82 @@ export function buildCuratedTicketDiff(
   return changes;
 }
 
+/** Order-independent JSON, so two equal jsonb values never read as different. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+function columnValueEqual(a: unknown, b: unknown): boolean {
+  const left = a instanceof Date ? a.toISOString() : a;
+  const right = b instanceof Date ? b.toISOString() : b;
+  if (left == null || right == null) return left == null && right == null;
+  // `attributes` comes back parsed from jsonb but may be written as a string.
+  const parse = (v: unknown) => {
+    if (typeof v !== 'string') return v;
+    const t = v.trim();
+    if (!(t.startsWith('{') || t.startsWith('['))) return v;
+    try { return JSON.parse(t); } catch { return v; }
+  };
+  return stableJson(parse(left)) === stableJson(parse(right));
+}
+
+/**
+ * The columns of `patch` whose value really differs from `before`, using the same equality as the
+ * curated diff (dates compared as ISO instants, null and undefined equal). `updated_at` and
+ * `updated_by` are the stamp, never a change. Used by the small writer to tell a no-op from a write.
+ */
+export function changedPatchColumns(
+  before: TicketLike | null | undefined,
+  patch: TicketLike,
+): string[] {
+  if (!before) return Object.keys(patch);
+  return Object.keys(patch).filter((key) => {
+    if (key === 'updated_at' || key === 'updated_by' || patch[key] === undefined) return false;
+    return !columnValueEqual(before[key], patch[key]);
+  });
+}
+
 export function hasCuratedChanges(changes: TicketActivityChanges | undefined): boolean {
   if (!changes) return false;
   return Object.keys(changes).length > 0;
+}
+
+/** A location reads as its name, or its address when it has none. Never its ID. */
+async function resolveLocationLabels(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  ids: string[],
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (ids.length === 0) return map;
+  try {
+    const rows = await tenantDb(knex, tenant)
+      .table('client_locations')
+      .whereIn('location_id', ids)
+      .select('location_id', 'location_name', 'address_line1', 'city', 'state_province');
+    for (const row of rows as Array<Record<string, unknown>>) {
+      const name = typeof row.location_name === 'string' ? row.location_name.trim() : '';
+      const address = [row.address_line1, row.city, row.state_province]
+        .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+        .map((part) => part.trim())
+        .join(', ');
+      const label = name || address;
+      if (typeof row.location_id === 'string' && label) map.set(row.location_id, label);
+    }
+  } catch (err) {
+    console.warn('[ticketActivity] label resolution failed for client_locations', {
+      tenant,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+  return map;
 }
 
 /**
@@ -209,7 +325,7 @@ export async function buildCuratedTicketDiffWithLabels(
     }
   };
 
-  const [statuses, priorities, users, teams, boards, categories, clients] = await Promise.all([
+  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, tickets] = await Promise.all([
     tryResolve('statuses', 'status_id', 'name', collect('status_id')),
     tryResolve('priorities', 'priority_id', 'priority_name', collect('priority_id')),
     tryResolve('users', 'user_id', 'first_name', [
@@ -223,6 +339,10 @@ export async function buildCuratedTicketDiffWithLabels(
       ...collect('subcategory_id'),
     ]),
     tryResolve('clients', 'client_id', 'client_name', collect('client_id')),
+    tryResolve('contacts', 'contact_name_id', 'full_name', collect('contact_name_id')),
+    resolveLocationLabels(knex, tenant, collect('location_id')),
+    // A bundle master reads as its ticket number, never its ID.
+    tryResolve('tickets', 'ticket_id', 'ticket_number', collect('master_ticket_id')),
   ]);
 
   labels.status = statuses;
@@ -232,6 +352,9 @@ export async function buildCuratedTicketDiffWithLabels(
   labels.board = boards;
   labels.category = categories;
   labels.client = clients;
+  labels.contact = contacts;
+  labels.location = locations;
+  labels.ticket = tickets;
 
   return buildCuratedTicketDiff(current, update, labels);
 }

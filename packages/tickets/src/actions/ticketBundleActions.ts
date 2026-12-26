@@ -17,6 +17,7 @@ import type { ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import {
   TICKET_ACTIVITY_ACTOR,
   TICKET_ACTIVITY_SOURCE,
+  recordBundleMembershipChanges,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 import {
@@ -502,6 +503,11 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
         });
     }
 
+    const siblingRows = await tenantScopedTable(trx, 'tickets', tenant)
+      .where({ master_ticket_id: data.oldMasterTicketId })
+      .andWhereNot({ ticket_id: data.newMasterTicketId })
+      .select('ticket_id');
+
     // Re-point children to new master (including old master)
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ master_ticket_id: data.oldMasterTicketId })
@@ -509,6 +515,7 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
       .update({
         master_ticket_id: data.newMasterTicketId,
         updated_by: user.user_id,
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
         updated_at: now,
       });
 
@@ -518,6 +525,7 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
         updated_at: now,
       });
 
@@ -527,8 +535,35 @@ export const promoteBundleMasterAction = withAuth(async (user, { tenant }, input
       .update({
         master_ticket_id: data.newMasterTicketId,
         updated_by: user.user_id,
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
         updated_at: now,
       });
+
+    // One entry per stamped ticket, at the stamp: the siblings change master, the promoted child
+    // becomes the master, the old master becomes a child.
+    const promoteActor = { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id };
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: siblingRows.map((row: { ticket_id: string }) => ({ ticketId: row.ticket_id, fromMasterId: data.oldMasterTicketId, toMasterId: data.newMasterTicketId })),
+      actor: promoteActor,
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: now,
+    });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: [{ ticketId: data.newMasterTicketId, fromMasterId: data.oldMasterTicketId, toMasterId: null }],
+      actor: promoteActor,
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: now,
+      role: 'promoted',
+    });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: [{ ticketId: data.oldMasterTicketId, fromMasterId: null, toMasterId: data.newMasterTicketId }],
+      actor: promoteActor,
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: now,
+    });
 
     return { oldMasterTicketId: data.oldMasterTicketId, newMasterTicketId: data.newMasterTicketId };
   });
@@ -632,13 +667,22 @@ export const removeChildFromBundleAction = withAuth(async (user, { tenant }, inp
 
     const masterTicketId = child.master_ticket_id;
 
+    const removedAt = nowIso();
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ ticket_id: data.childTicketId })
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
-        updated_at: nowIso(),
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
+        updated_at: removedAt,
       });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: [{ ticketId: data.childTicketId, fromMasterId: masterTicketId, toMasterId: null }],
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: removedAt,
+    });
 
     // A detached child is no longer closed "by" this master: revert its active
     // propagation row so a later master reopen cannot reopen it.
@@ -814,13 +858,22 @@ export const unbundleMasterTicketAction = withAuth(async (user, { tenant }, inpu
       .where({ master_ticket_id: data.masterTicketId });
     const childTicketIds = childTicketRows.map((r: any) => r.ticket_id);
 
+    const unbundledAt = nowIso();
     await tenantScopedTable(trx, 'tickets', tenant)
       .where({ master_ticket_id: data.masterTicketId })
       .update({
         master_ticket_id: null,
         updated_by: user.user_id,
-        updated_at: nowIso(),
+        // Timeline: recordBundleMembershipChanges writes this ticket's entry at this exact stamp.
+        updated_at: unbundledAt,
       });
+    await recordBundleMembershipChanges(trx, {
+      tenant,
+      moves: childTicketIds.map((childId: string) => ({ ticketId: childId, fromMasterId: data.masterTicketId, toMasterId: null })),
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+      source: TICKET_ACTIVITY_SOURCE.UI,
+      occurredAt: unbundledAt,
+    });
 
     // Unbundling detaches every child: revert their active propagation rows so
     // a later reopen of this (now standalone) ticket cannot touch them.

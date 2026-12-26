@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { recordTicketUpdateActivity, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
+import { ticketUpdateStamp } from '@alga-psa/shared/lib/tickets/ticketUpdateStamp';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import {
@@ -195,9 +197,22 @@ export async function reassignCoManagedSeatTicketPrincipal(
   if (nextAssignedTo === ticket.assigned_to) return nextAssignedTo;
   const sponsor = tenantDb(trx, tenant);
   const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, nextAssignedTo);
-  await sponsor.table('tickets').where('ticket_id', ticketId)
-    .update({ assigned_to: nextAssignedTo, updated_by: actorUserId, updated_at: new Date() });
-  await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo);
+  // One stamp (the DB transaction time) for the whole handoff: the team drop below writes none.
+  const [stamped] = await sponsor.table('tickets').where('ticket_id', ticketId)
+    .update({ assigned_to: nextAssignedTo, ...ticketUpdateStamp(trx, actorUserId) })
+    .returning('updated_at');
+  const teamDropped = await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo, false, undefined, false);
+  // One entry for the whole handoff, at that stamp.
+  await recordTicketUpdateActivity(trx, {
+    tenant,
+    ticketId,
+    before: ticket,
+    patch: { assigned_to: nextAssignedTo, ...(teamDropped ? { assigned_team_id: null } : {}) },
+    actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: actorUserId },
+    source: TICKET_ACTIVITY_SOURCE.UI,
+    occurredAt: stamped.updated_at,
+    details: { trigger: 'co_managed_seat_handoff' },
+  });
   await finalizeResources(nextAssignedTo);
   return nextAssignedTo;
 }

@@ -24,9 +24,13 @@ import {
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
   buildUnifiedTicketTimeline,
+  applyTicketPatch,
   readTicketActivity,
+  recordTicketUpdateActivity,
   writeTicketActivity,
 } from '../../../../shared/lib/ticketActivity';
+import { ticketUpdateStamp } from '../../../../shared/lib/tickets/ticketUpdateStamp';
+import { TicketModel } from '../../../../shared/models/ticketModel';
 
 const HOOK_TIMEOUT = 180_000;
 
@@ -50,6 +54,7 @@ async function hasColumn(table: string, column: string): Promise<boolean> {
 
 async function cleanupTenant(tenantId: string): Promise<void> {
   await db('ticket_audit_logs').where({ tenant: tenantId }).del();
+  await db('client_locations').where({ tenant: tenantId }).del();
   await db('comments').where({ tenant: tenantId }).del();
   await db('comment_threads').where({ tenant: tenantId }).del();
   await db('time_entries').where({ tenant: tenantId }).del();
@@ -454,5 +459,257 @@ describe('buildUnifiedTicketTimeline', () => {
 
     // The foreign tenant's identically-shaped entry is not returned.
     expect(timeEntries.some((entry) => entry.timeEntry?.entry_id === otherEntryId)).toBe(false);
+  });
+});
+
+
+const SECRET_DESCRIPTION = 'Dana wrote this private description text';
+
+async function auditRows(fx: Fixture) {
+  return db('ticket_audit_logs').where({ tenant: fx.tenantId, ticket_id: fx.ticketId }).orderBy('created_at');
+}
+
+async function ticketRow(fx: Fixture) {
+  return db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketId }).first();
+}
+
+/** Apply a patch the way the save paths do: stamp the row, then record the entry. */
+async function saveLikeSavePath(
+  fx: Fixture,
+  patch: Record<string, unknown>,
+  actor: { actorType: string; userId?: string },
+  source: string,
+) {
+  return db.transaction(async (trx) => {
+    const before = await trx('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketId }).first();
+    await trx('tickets')
+      .where({ tenant: fx.tenantId, ticket_id: fx.ticketId })
+      .update({
+        ...patch,
+        ...(patch.attributes ? { attributes: JSON.stringify(patch.attributes) } : {}),
+        ...ticketUpdateStamp(trx, fx.userId),
+      });
+    const occurred = (await trx('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketId }).first()).updated_at;
+    return recordTicketUpdateActivity(trx, {
+      tenant: fx.tenantId,
+      ticketId: fx.ticketId,
+      before,
+      patch,
+      actor: actor as any,
+      source,
+      occurredAt: occurred,
+    });
+  });
+}
+
+describe('recordTicketUpdateActivity (UI and REST save shapes)', () => {
+  const channels = [
+    { name: 'UI', actor: (fx: Fixture) => ({ actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId }), source: TICKET_ACTIVITY_SOURCE.UI },
+    { name: 'REST', actor: (fx: Fixture) => ({ actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId }), source: TICKET_ACTIVITY_SOURCE.API },
+  ];
+
+  for (const channel of channels) {
+    it(`${channel.name}: description-only edit leaves one row and no description text anywhere`, async () => {
+      const fx = await createFixture();
+      await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketId })
+        .update({ attributes: JSON.stringify({ description: 'Old private text', watch_list: [] }) });
+      const id = await saveLikeSavePath(
+        fx,
+        { attributes: { description: SECRET_DESCRIPTION, watch_list: [{ email: 'sam@example.com', active: true }] } },
+        channel.actor(fx),
+        channel.source,
+      );
+      expect(id).toBeTruthy();
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].event_type).toBe(TICKET_ACTIVITY_EVENT.UPDATED);
+      expect(rows[0].source).toBe(channel.source);
+      expect(Object.keys(rows[0].changes)).toEqual(['description']);
+      const serialized = JSON.stringify(rows[0]);
+      expect(serialized).not.toContain(SECRET_DESCRIPTION);
+      expect(serialized).not.toContain('Old private text');
+      expect(serialized).not.toContain('sam@example.com');
+      expect(new Date(rows[0].occurred_at).getTime()).toBe(new Date((await ticketRow(fx)).updated_at).getTime());
+    }, HOOK_TIMEOUT);
+
+    it(`${channel.name}: a watch_list-only attributes change leaves no row`, async () => {
+      const fx = await createFixture();
+      await saveLikeSavePath(
+        fx,
+        { attributes: { watch_list: [{ email: 'sam@example.com', active: true }] } },
+        channel.actor(fx),
+        channel.source,
+      );
+      expect(await auditRows(fx)).toHaveLength(0);
+    }, HOOK_TIMEOUT);
+
+    it(`${channel.name}: location-only edit shows the name, or the address when unnamed, never the id`, async () => {
+      const fx = await createFixture();
+      const named = uuidv4();
+      const unnamed = uuidv4();
+      const base = { tenant: fx.tenantId, client_id: fx.clientId, city: 'Springfield', country_code: 'US', country_name: 'United States' };
+      await db('client_locations').insert([
+        { ...base, location_id: named, location_name: 'Main Office', address_line1: '1 Elm St' },
+        { ...base, location_id: unnamed, location_name: null, address_line1: '2 Oak Ave' },
+      ]);
+      try {
+        await saveLikeSavePath(fx, { location_id: named }, channel.actor(fx), channel.source);
+        await saveLikeSavePath(fx, { location_id: unnamed }, channel.actor(fx), channel.source);
+        const rows = await auditRows(fx);
+        expect(rows).toHaveLength(2);
+        expect(rows[0].changes.location_id.newLabel).toBe('Main Office');
+        expect(rows[1].changes.location_id.newLabel).toBe('2 Oak Ave, Springfield');
+        expect(rows[1].changes.location_id.oldLabel).toBe('Main Office');
+      } finally {
+        await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketId }).update({ location_id: null });
+        await db('client_locations').where({ tenant: fx.tenantId }).del();
+      }
+    }, HOOK_TIMEOUT);
+
+    it(`${channel.name}: ITIL urgency-only edit leaves exactly one row`, async () => {
+      const fx = await createFixture();
+      await saveLikeSavePath(fx, { itil_urgency: 2 }, channel.actor(fx), channel.source);
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(Object.keys(rows[0].changes)).toEqual(['itil_urgency']);
+      expect(rows[0].changes.itil_urgency).toMatchObject({ old: null, new: 2 });
+    }, HOOK_TIMEOUT);
+  }
+
+  it('writes nothing for a no-op patch and keeps passed-through details', async () => {
+    const fx = await createFixture();
+    await saveLikeSavePath(fx, { title: 'Activity Test Ticket' }, { actorType: 'user', userId: fx.userId }, 'ui');
+    expect(await auditRows(fx)).toHaveLength(0);
+    await db.transaction((trx) => recordTicketUpdateActivity(trx, {
+      tenant: fx.tenantId, ticketId: fx.ticketId, before: { title: 'a' }, patch: { title: 'b' },
+      actor: { actorType: 'user', userId: fx.userId }, source: 'ui',
+      details: { notification_suppression: { suppress_contact_notifications: true } },
+    }));
+    const rows = await auditRows(fx);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].details).toEqual({ notification_suppression: { suppress_contact_notifications: true } });
+  }, HOOK_TIMEOUT);
+
+  it('picks closed and reopened event types from the status, for any channel', async () => {
+    const fx = await createFixture();
+    const closedStatus = uuidv4();
+    await db('statuses').insert({
+      tenant: fx.tenantId, status_id: closedStatus, board_id: fx.boardId, name: 'Closed', status_type: 'ticket',
+      is_closed: true, is_default: false, order_number: 20, created_by: fx.userId,
+    });
+    await saveLikeSavePath(fx, { status_id: closedStatus }, { actorType: 'user', userId: fx.userId }, 'api');
+    await saveLikeSavePath(fx, { status_id: fx.statusId }, { actorType: 'user', userId: fx.userId }, 'api');
+    const rows = await auditRows(fx);
+    expect(rows.map((r) => r.event_type)).toEqual([TICKET_ACTIVITY_EVENT.CLOSED, TICKET_ACTIVITY_EVENT.REOPENED]);
+  }, HOOK_TIMEOUT);
+
+  it('applyTicketPatch stamps and records in step', async () => {
+    const fx = await createFixture();
+    const result = await db.transaction((trx) => applyTicketPatch(trx, {
+      tenant: fx.tenantId, ticketId: fx.ticketId, patch: { title: 'Renamed by Dana' },
+      actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId }, source: TICKET_ACTIVITY_SOURCE.UI,
+    }));
+    expect(result?.auditId).toBeTruthy();
+    const rows = await auditRows(fx);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].changes.title).toMatchObject({ old: 'Activity Test Ticket', new: 'Renamed by Dana' });
+    expect((await ticketRow(fx)).updated_by).toBe(fx.userId);
+  }, HOOK_TIMEOUT);
+});
+
+describe('TicketModel.updateTicket records its own entry', () => {
+  const contexts = [
+    { name: 'workflow field update', ctx: (fx: Fixture) => ({ actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: fx.userId }, source: TICKET_ACTIVITY_SOURCE.WORKFLOW }) },
+    { name: 'inbound webhook update', ctx: () => ({ actor: { actorType: TICKET_ACTIVITY_ACTOR.API }, source: TICKET_ACTIVITY_SOURCE.API, details: { inbound_webhook_slug: 'crm' } }) },
+    { name: 'asset maintenance assignment', ctx: (fx: Fixture) => ({ actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId }, source: TICKET_ACTIVITY_SOURCE.UI }) },
+  ];
+
+  for (const c of contexts) {
+    it(`${c.name}: one row, matching the stamp`, async () => {
+      const fx = await createFixture();
+      const patch = c.name.startsWith('asset')
+        ? { assigned_to: fx.userId, updated_by: fx.userId }
+        : { title: `Renamed by ${c.name}`, updated_by: fx.userId };
+      await db.transaction((trx) => TicketModel.updateTicket(fx.ticketId, patch as any, fx.tenantId, trx, c.ctx(fx) as any));
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].source).toBe(c.ctx(fx).source);
+      expect(rows[0].event_type).toBe(c.name.startsWith('asset') ? TICKET_ACTIVITY_EVENT.ASSIGNED : TICKET_ACTIVITY_EVENT.UPDATED);
+      if (c.name.includes('webhook')) expect(rows[0].details).toEqual({ inbound_webhook_slug: 'crm' });
+      expect(new Date(rows[0].occurred_at).getTime()).toBeLessThanOrEqual(new Date((await ticketRow(fx)).updated_at).getTime() + 5000);
+      expect((await ticketRow(fx)).updated_at).toBeTruthy();
+    }, HOOK_TIMEOUT);
+  }
+
+  it('rolls the entry back with the transaction', async () => {
+    const fx = await createFixture();
+    const before = await ticketRow(fx);
+    await expect(db.transaction(async (trx) => {
+      await TicketModel.updateTicket(
+        fx.ticketId, { title: 'Will roll back' } as any, fx.tenantId, trx,
+        { actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: fx.userId }, source: TICKET_ACTIVITY_SOURCE.WORKFLOW },
+      );
+      throw new Error('boom');
+    })).rejects.toThrow('boom');
+    expect(await auditRows(fx)).toHaveLength(0);
+    expect((await ticketRow(fx)).title).toBe(before.title);
+  }, HOOK_TIMEOUT);
+
+  it('writes no entry and requires a context when none is given', async () => {
+    const fx = await createFixture();
+    await expect(db.transaction((trx) => TicketModel.updateTicket(fx.ticketId, { title: 'x' } as any, fx.tenantId, trx, undefined as any)))
+      .rejects.toThrow(/activity context/);
+    await db.transaction((trx) => TicketModel.updateTicket(
+      fx.ticketId, { title: 'Activity Test Ticket' } as any, fx.tenantId, trx,
+      { actor: { actorType: 'user', userId: fx.userId }, source: 'ui' },
+    ));
+    expect(await auditRows(fx)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  describe('team assignment core', () => {
+    async function seedTeam(fx: Fixture): Promise<string> {
+      const teamId = uuidv4();
+      await db('teams').insert({ tenant: fx.tenantId, team_id: teamId, team_name: 'Night Desk', manager_id: fx.userId });
+      return teamId;
+    }
+
+    it('assigning a team with an activity context leaves one entry whose time matches the stamp', async () => {
+      const { assignTeamToTicketCore } = await import('../../../../shared/services/tickets/teamAssignmentCore');
+      const fx = await createFixture();
+      const teamId = await seedTeam(fx);
+      await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId, {
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+      }));
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].event_type).toBe('TICKET_UPDATED');
+      expect(Object.keys(rows[0].changes).sort()).toEqual(['assigned_team_id', 'assigned_to']);
+      expect(rows[0].changes.assigned_team_id.newLabel).toBe('Night Desk');
+      expect(new Date(rows[0].occurred_at).getTime()).toBe(new Date((await ticketRow(fx)).updated_at).getTime());
+    });
+
+    it('without a context (the save paths and create-time routing) it adds no entry of its own', async () => {
+      const { assignTeamToTicketCore } = await import('../../../../shared/services/tickets/teamAssignmentCore');
+      const fx = await createFixture();
+      const teamId = await seedTeam(fx);
+      await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId));
+      expect(await auditRows(fx)).toHaveLength(0);
+    });
+
+    it('clearing the team with a context leaves one entry', async () => {
+      const { assignTeamToTicketCore, removeTeamFromTicketCore } = await import('../../../../shared/services/tickets/teamAssignmentCore');
+      const fx = await createFixture();
+      const teamId = await seedTeam(fx);
+      await db.transaction((trx) => assignTeamToTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, teamId));
+      await db.transaction((trx) => removeTeamFromTicketCore(trx, fx.tenantId, fx.userId, fx.ticketId, { mode: 'keep_all' }, {
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: fx.userId },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+      }));
+      const rows = await auditRows(fx);
+      expect(rows).toHaveLength(1);
+      expect(Object.keys(rows[0].changes)).toEqual(['assigned_team_id']);
+      expect(new Date(rows[0].occurred_at).getTime()).toBe(new Date((await ticketRow(fx)).updated_at).getTime());
+    });
   });
 });

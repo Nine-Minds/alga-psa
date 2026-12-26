@@ -39,6 +39,11 @@ export const TICKET_ACTIVITY_EVENT = {
   BUNDLE_REOPENED: 'TICKET_BUNDLE_REOPENED',
   BUNDLE_STATUS_PROPAGATED: 'TICKET_BUNDLE_STATUS_PROPAGATED',
   BUNDLE_CHILD_ADDED: 'TICKET_BUNDLE_CHILD_ADDED',
+  /**
+   * A ticket joined, left or changed master in a bundle (`master_ticket_id` moved). The entry's
+   * `changes.master_ticket_id` carries the old and new master as ticket numbers (labels).
+   */
+  BUNDLE_MEMBERSHIP_CHANGED: 'TICKET_BUNDLE_MEMBERSHIP_CHANGED',
   CHECKLIST_ITEM_COMPLETED: 'TICKET_CHECKLIST_ITEM_COMPLETED',
   CHECKLIST_ITEM_UNCOMPLETED: 'TICKET_CHECKLIST_ITEM_UNCOMPLETED',
   CHECKLIST_TEMPLATE_APPLIED: 'TICKET_CHECKLIST_TEMPLATE_APPLIED',
@@ -60,7 +65,42 @@ export const TICKET_ACTIVITY_EVENT = {
    * configured and what was used.
    */
   BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
+  /** A person was put on, paused on, resumed on or taken off the ticket's watch list. */
+  WATCHER_ADDED: 'TICKET_WATCHER_ADDED',
+  WATCHER_PAUSED: 'TICKET_WATCHER_PAUSED',
+  WATCHER_RESUMED: 'TICKET_WATCHER_RESUMED',
+  WATCHER_REMOVED: 'TICKET_WATCHER_REMOVED',
 } as const;
+
+/**
+ * Watcher timeline events. Managing who is copied on a ticket is not work on it, so these rows
+ * never count as ticket activity for auto-close, "in status for N days" or suggested time
+ * entries. Every reader that needs the list imports it from here.
+ */
+export const TICKET_WATCHER_ACTIVITY_EVENTS: readonly string[] = [
+  TICKET_ACTIVITY_EVENT.WATCHER_ADDED,
+  TICKET_ACTIVITY_EVENT.WATCHER_PAUSED,
+  TICKET_ACTIVITY_EVENT.WATCHER_RESUMED,
+  TICKET_ACTIVITY_EVENT.WATCHER_REMOVED,
+];
+
+/**
+ * SQL predicate (over a `ticket_audit_logs` row aliased `alias`) that is true for automated
+ * changes. Auto-close does not treat these as activity, so busy integrations cannot hold a
+ * ticket open. People and contacts count; the rule is:
+ *  - actor system or workflow, or source workflow (what the "in status for N days" timer drops);
+ *  - inbound webhook updates (`details.inbound_webhook_slug`; REST/MCP edits by people do not carry it);
+ *  - bundle propagation to children (`details.bundle_propagation = true`);
+ *  - time-entry auto-assign (`details.trigger = 'time_entry_auto_assign'`).
+ * Every term is NULL-safe, so `NOT (predicate)` is safe on rows with NULL `details`/`source`.
+ */
+export const automatedTicketActivitySql = (alias = 'a'): string => `(
+  COALESCE(${alias}.actor_type IN ('system', 'workflow'), false)
+  OR ${alias}.source IS NOT DISTINCT FROM 'workflow'
+  OR ${alias}.details->>'inbound_webhook_slug' IS NOT NULL
+  OR ${alias}.details->>'bundle_propagation' IS NOT DISTINCT FROM 'true'
+  OR ${alias}.details->>'trigger' IS NOT DISTINCT FROM 'time_entry_auto_assign'
+)`;
 
 export type TicketActivityEvent =
   (typeof TICKET_ACTIVITY_EVENT)[keyof typeof TICKET_ACTIVITY_EVENT];
@@ -132,6 +172,13 @@ export const CURATED_TICKET_FIELDS = [
   'closed_at',
   'closed_by',
   'url',
+  'location_id',
+  'itil_impact',
+  'itil_urgency',
+  /** The bundle master; labels are ticket numbers. Null means the ticket is not a bundle child. */
+  'master_ticket_id',
+  /** Reads `attributes.description` only; the text itself is never stored (see `redacted`). */
+  'description',
 ] as const;
 
 export type CuratedTicketField = (typeof CURATED_TICKET_FIELDS)[number];
@@ -148,6 +195,8 @@ export interface TicketActivityFieldChange {
   new: unknown;
   oldLabel?: string | null;
   newLabel?: string | null;
+  /** True when the values are deliberately not stored (description): only the fact of the change is. */
+  redacted?: boolean;
 }
 
 export type TicketActivityChanges = Partial<

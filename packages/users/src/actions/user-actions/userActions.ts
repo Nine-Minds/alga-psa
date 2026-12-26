@@ -33,8 +33,8 @@ import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import type { ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { prepareTicketResourceReassignment } from "@alga-psa/db/reassignTicketResources";
+import { applyTicketPatch } from '@alga-psa/shared/lib/ticketActivity/applyTicketPatch';
 import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
-import { ticketStatusClockPatch } from '@alga-psa/shared/lib/ticketStatusClock';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import {
   sanitizeUserForResponse,
@@ -1510,19 +1510,30 @@ export const deactivateUserWithDisposition = withAuth(
               assigned_to: nextAssignee,
             };
             if (disposition.tickets.action === "archive") {
-              // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
               update.status_id = ticketArchiveStatuses.get(ticket.board_id);
-              Object.assign(update, ticketStatusClockPatch(trx, update.status_id as string | undefined));
               update.is_closed = true;
               update.closed_at = new Date();
               update.closed_by = currentUser.user_id;
             }
-            await db
-              .table("tickets")
-              .where({ ticket_id: ticket.ticket_id })
-              .update(update);
+            // LEVERAGE: pattern ticket-status-write — applyTicketPatch spreads the status clock patch into the UPDATE
+            // One stamp and one entry per ticket: the assignee (and status/closed on archive) and the
+            // team dropped on unassignment read as one change at `updated_at`.
+            await applyTicketPatch(trx, {
+              tenant,
+              ticketId: ticket.ticket_id,
+              patch: update,
+              actor: { actorType: "user", userId: currentUser.user_id },
+              source: "ui",
+              details: { trigger: "user_deactivation" },
+              settle: async (settleTrx, after) => {
+                const dropped = await dropTicketTeamOnUnassignment(
+                  settleTrx, tenant, currentUser.user_id, ticket.ticket_id,
+                  userId, nextAssignee, false, undefined, false,
+                );
+                return dropped ? { assigned_team_id: null } : undefined;
+              },
+            });
             await finalizeResources();
-            await dropTicketTeamOnUnassignment(trx, tenant, currentUser.user_id, ticket.ticket_id, userId, nextAssignee);
             // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
             await recordTicketAssigneeChange(trx, tenant, ticket.ticket_id);
           }

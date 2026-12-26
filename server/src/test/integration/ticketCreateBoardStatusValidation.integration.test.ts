@@ -291,6 +291,7 @@ describe('Ticket board/status validation integration', () => {
           { status_id: fixture.boardBStatusId },
           fixture.tenantId,
           trx,
+          TEST_ACTIVITY,
         )
       ).rejects.toThrow('selected status does not belong to the selected board');
     });
@@ -303,3 +304,6 @@ describe('Ticket board/status validation integration', () => {
     expect(persistedTicket?.board_id).toBe(fixture.boardAId);
   }, HOOK_TIMEOUT);
 });
+
+
+const TEST_ACTIVITY = { actor: { actorType: 'system' as const }, source: 'system' as const };

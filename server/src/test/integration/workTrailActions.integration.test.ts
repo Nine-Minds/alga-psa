@@ -149,6 +149,29 @@ describe('work trail actions (real DB)', () => {
     expect(theirs.find((s) => s.ticket_id === t.ticketId)?.event_count).toBe(1);
   });
 
+  it('watcher events are not work to suggest; a description edit is', async () => {
+    const user = await createStopwatchUser(db, tenantId, 'trail-watchers');
+    const t = await createTicket(db, tenantId);
+    for (const eventType of [
+      TICKET_ACTIVITY_EVENT.WATCHER_ADDED,
+      TICKET_ACTIVITY_EVENT.WATCHER_PAUSED,
+      TICKET_ACTIVITY_EVENT.WATCHER_RESUMED,
+      TICKET_ACTIVITY_EVENT.WATCHER_REMOVED,
+    ]) {
+      await touch(t.ticketId, user, `${DAY}T10:00:00Z`, eventType);
+    }
+    expect(((await suggestions(user, user)) as any[]).some((s) => s.ticket_id === t.ticketId)).toBe(false);
+
+    await writeTicketActivity(db, {
+      tenant: tenantId, ticketId: t.ticketId, eventType: TICKET_ACTIVITY_EVENT.UPDATED, entityType: 'ticket',
+      actor: { actorType: 'user', userId: user }, source: 'ui', occurredAt: `${DAY}T11:00:00Z`,
+      changes: { description: { old: null, new: null, redacted: true } },
+    });
+    const mine = ((await suggestions(user, user)) as any[]).filter((s) => s.ticket_id === t.ticketId);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].event_count).toBe(1);
+  });
+
   it('is hidden by a logged time entry for that ticket and day, but not for other days', async () => {
     const t = await createTicket(db, tenantId);
     await touch(t.ticketId, owner, `${DAY}T10:00:00Z`);
