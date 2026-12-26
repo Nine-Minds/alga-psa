@@ -15,6 +15,7 @@ import frenchRequests from '../../../public/locales/fr/client-portal/service-req
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, setBundleRevisionBaseline, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import User from '@alga-psa/db/models/user';
 import { prepareSearchVisibility, registerSearchVisibilityVerifier, resolveSearchAclPrincipal, verifyResultVisibility } from '@alga-psa/search/acl';
 import { getIndexer } from '@alga-psa/search';
@@ -23,6 +24,7 @@ import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { registerServerLocaleResolver } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { contactGroupIds, setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { listMyServiceRequestSubmissionsAction, getMyServiceRequestSubmissionDetailAction } from '../../app/client-portal/request-services/my-requests/actions';
@@ -33,16 +35,19 @@ import MyRequestsPage from '../../app/client-portal/request-services/my-requests
 import MyRequestDetailPage from '../../app/client-portal/request-services/my-requests/[submissionId]/page';
 import { getDashboardMetrics, getRecentActivity, type RecentActivity } from '../../../../packages/client-portal/src/actions/client-portal-actions/dashboard';
 import {
-  assignClientPortalVisibilityGroupToContact,
+  addClientPortalVisibilityGroupMember,
   createClientPortalVisibilityGroup,
   getClientPortalVisibilityGroup,
+  removeClientPortalVisibilityGroupMember,
   updateClientPortalVisibilityGroup,
 } from '../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
 import {
-  createClientPortalVisibilityGroupForContact,
-  getClientPortalVisibilityGroupById,
-  updateClientPortalVisibilityGroupForContact,
-} from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+  createClientContactGroup,
+  deleteClientContactGroup,
+  listClientContactGroups,
+  updateClientContactGroup,
+  type ClientContactGroup,
+} from '../../../../packages/clients/src/actions/contactGroupActions';
 import { DashboardActivityTitle } from '../../../../packages/client-portal/src/components/dashboard/DashboardActivityTitle';
 import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/submissionAudit';
 
@@ -80,6 +85,8 @@ type Marker = typeof markers[number];
 const contactRows: Marker[] = ['viewer', 'direct', 'indirect'];
 const groupRows: Marker[] = [...contactRows, 'same'];
 const companyRows: Marker[] = [...groupRows, 'different', 'unattributed'];
+/** The one statement that reads the members of the viewer's groups. */
+const groupMembersQuery = /^select .* from "client_portal_visibility_group_contacts" as "cvgc" inner join "contacts"/i;
 const policyFieldPaths = (field: string) => [
   field, `fields.${field}`, `values.${field}`, `fields.values.${field}`,
   `service_request_submission.${field}`, `fields.service_request_submission.${field}`,
@@ -122,8 +129,9 @@ async function seed({ submissions = true } = {}) {
     { tenant, group_id: group, client_id: client, name: 'Orchid group', service_request_scope: 'group' },
     { tenant, group_id: differentGroup, client_id: client, name: 'Different group', service_request_scope: 'contact' },
   ]);
-  await table('contacts').whereIn('contact_name_id', [contactIds.viewer, contactIds.same]).update({ portal_visibility_group_id: group });
-  await table('contacts').where({ contact_name_id: contactIds.different }).update({ portal_visibility_group_id: differentGroup });
+  await setContactGroups(trx, tenant, contactIds.viewer, group);
+  await setContactGroups(trx, tenant, contactIds.same, group);
+  await setContactGroups(trx, tenant, contactIds.different, differentGroup);
   await table('contacts').where({ contact_name_id: contactIds.direct }).update({ manager_contact_id: contactIds.viewer });
   await table('contacts').where({ contact_name_id: contactIds.indirect }).update({ manager_contact_id: contactIds.direct });
 
@@ -132,7 +140,7 @@ async function seed({ submissions = true } = {}) {
     await table('roles').insert({ tenant, role_id: roleId, role_name: `Fixture search ${userId}`, client: isClient, msp: !isClient });
     const permissions = [{ resource: 'service_request', action: 'read' }, { resource: 'service_catalog', action: 'read' }];
     if (isClient) permissions.push({ resource: 'ticket', action: 'read' });
-    else permissions.push({ resource: 'contact', action: 'update' });
+    else permissions.push({ resource: 'contact', action: 'read' }, { resource: 'contact', action: 'update' });
     for (const permission of permissions) {
       const flags = { ...permission, client: isClient, msp: !isClient };
       const existing = await table('permissions').where(flags).first('permission_id');
@@ -183,7 +191,7 @@ async function seed({ submissions = true } = {}) {
     }
     await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids[key]))!);
   }
-  return { tenant, table, group, client, otherClient, contactIds, internal, ids, names };
+  return { tenant, table, group, differentGroup, client, otherClient, contactIds, internal, ids, names };
 }
 
 type Fixture = Awaited<ReturnType<typeof seed>>;
@@ -222,6 +230,15 @@ async function search(fixture: Fixture, user = viewer, options: Partial<Paramete
 
 async function typeahead(fixture: Fixture, user = viewer, options: Partial<Parameters<typeof runAppTypeahead>[3]> = {}) {
   return runWithTenant(fixture.tenant, () => runAppTypeahead(trx, fixture.tenant, user, { ...searchInput, ...options }));
+}
+
+/** A portal user for another contact of the fixture, with the viewer's role. */
+async function createPortalUser({ tenant, table, client }: Fixture, contactId: string): Promise<IUserWithRoles> {
+  const userId = await createUser(trx, tenant, { user_type: 'client', contact_id: contactId });
+  const { role_id } = await table('user_roles').where({ user_id: viewer.user_id }).first('role_id');
+  await table('user_roles').insert({ tenant, user_id: userId, role_id });
+  const user = await runWithTenant(tenant, () => User.getUserWithRoles(trx, userId));
+  return { ...user, clientId: client } as IUserWithRoles;
 }
 
 async function expectLiveIds(fixture: Fixture, candidates: string[], expected: string[], user = viewer) {
@@ -417,17 +434,84 @@ describe('service-request visibility across search and portal reads', () => {
     await expectPortalAndSearch(fixture, contactRows);
     await setScope('client');
     await expectPortalAndSearch(fixture, companyRows);
-    await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ portal_visibility_group_id: null });
+    await setContactGroups(trx, fixture.tenant, contactIds.viewer);
     await expectPortalAndSearch(fixture, contactRows);
     await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ is_client_admin: true });
     await expectPortalAndSearch(fixture, companyRows);
   });
 
+  it.each([true, false])('adds groups up on every surface, each granting only what it says (limits the portal: %s)', async (limits) => {
+    const fixture = await seed();
+    const { tenant, table, group, differentGroup, contactIds } = fixture;
+    await table('client_portal_visibility_groups').update({ limits_portal_visibility: limits });
+    await setContactGroups(trx, tenant, contactIds.viewer, group, differentGroup);
+    const setScopes = async (first: string, second: string) => {
+      await table('client_portal_visibility_groups').where({ group_id: group }).update({ service_request_scope: first });
+      await table('client_portal_visibility_groups').where({ group_id: differentGroup }).update({ service_request_scope: second });
+    };
+    for (const [first, second, expected] of [
+      ['contact', 'contact', contactRows],
+      ['group', 'contact', groupRows],
+      ['contact', 'group', [...contactRows, 'different']],
+      ['group', 'group', [...groupRows, 'different']],
+      ['contact', 'client', companyRows],
+      ['client', 'group', companyRows],
+    ] as Array<[string, string, Marker[]]>) {
+      await setScopes(first, second);
+      await expectPortalAndSearch(fixture, expected);
+    }
+    await setScopes('contact', 'contact');
+    await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ is_client_admin: true });
+    await expectPortalAndSearch(fixture, companyRows);
+  });
+
+  it('ignores a group of another client, and a member that belongs to another client', async () => {
+    const fixture = await seed();
+    const { tenant, table, group, otherClient, contactIds } = fixture;
+    const foreignGroup = randomUUID();
+    await table('client_portal_visibility_groups').insert({
+      tenant, group_id: foreignGroup, client_id: otherClient, name: 'Jasmine group', service_request_scope: 'client',
+    });
+    await setContactGroups(trx, tenant, contactIds.other!, foreignGroup, group);
+    await setContactGroups(trx, tenant, contactIds.viewer, foreignGroup);
+    await expectPortalAndSearch(fixture, contactRows);
+    await table('client_portal_visibility_groups').where({ group_id: foreignGroup }).update({ service_request_scope: 'group' });
+    await expectPortalAndSearch(fixture, contactRows);
+    await setContactGroups(trx, tenant, contactIds.viewer, foreignGroup, group);
+    await expectPortalAndSearch(fixture, groupRows);
+  });
+
+  it.each(['leaves the group', 'moves to another client', 'loses the group'])(
+    'hides requests both ways on the next request when a member %s',
+    async (change) => {
+      const fixture = await seed();
+      const { tenant, group, contactIds, internal, otherClient } = fixture;
+      const [firstMember, secondMember] = [viewer, await createPortalUser(fixture, contactIds.same)];
+      const seenBy = async (user: IUserWithRoles, expected: Marker[]) => {
+        viewer = user;
+        await expectPortalAndSearch(fixture, expected);
+      };
+      await seenBy(firstMember, groupRows);
+      await seenBy(secondMember, ['viewer', 'same']);
+
+      viewer = internal;
+      if (change === 'leaves the group') await setContactGroups(trx, tenant, contactIds.same);
+      else if (change === 'loses the group') expect(await deleteClientContactGroup(group, { confirmed: true })).toEqual({ ok: true });
+      else {
+        await ContactModel.updateContact(contactIds.same, { client_id: otherClient }, tenant, trx, { actorUserId: internal.user_id, source: 'ui' });
+        expect(await contactGroupIds(trx, tenant, contactIds.same)).toEqual([]);
+      }
+
+      await seenBy(firstMember, contactRows);
+      // The request stays with the client it was made for, so its moved author no longer reaches it.
+      await seenBy(secondMember, change === 'moves to another client' ? [] : ['same']);
+    });
+
   it('resolves contact and group membership once for mixed ticket and submission searches', async () => {
     const fixture = await seed();
     const membershipQueries: string[] = [];
     const onQuery = ({ sql }: { sql: string }) => {
-      if (/select "contact_name_id" from "contacts".*"portal_visibility_group_id" =/i.test(sql)) membershipQueries.push(sql);
+      if (groupMembersQuery.test(sql)) membershipQueries.push(sql);
     };
     trx.on('query', onQuery);
     try {
@@ -440,10 +524,10 @@ describe('service-request visibility across search and portal reads', () => {
   });
 
   it('resolves group membership once per catalog render and observes membership changes on the next render', async () => {
-    const { ids, table, contactIds, group } = await seed();
+    const { tenant, ids, contactIds, group } = await seed();
     const membershipQueries: string[] = [];
     const onQuery = ({ sql }: { sql: string }) => {
-      if (/select "contact_name_id" from "contacts".*"portal_visibility_group_id" =/i.test(sql)) membershipQueries.push(sql);
+      if (groupMembersQuery.test(sql)) membershipQueries.push(sql);
     };
     const renderCatalog = async (submitted: string) => {
       membershipQueries.length = 0;
@@ -459,7 +543,7 @@ describe('service-request visibility across search and portal reads', () => {
       expect(denied).not.toContain('titletestdifferent');
       expect(await renderCatalog(randomUUID())).not.toContain('Confirmation for');
       expect(await renderCatalog('not-a-uuid')).not.toContain('Confirmation for');
-      await table('contacts').where({ contact_name_id: contactIds.different }).update({ portal_visibility_group_id: group });
+      await setContactGroups(trx, tenant, contactIds.different, group);
       expect(await renderCatalog(ids.different)).toContain('Confirmation for different');
     } finally {
       trx.removeListener('query', onQuery);
@@ -963,7 +1047,7 @@ describe('service-request visibility across search and portal reads', () => {
     const checkDisplay = (html: string, restriction?: typeof field) => {
       const fragment = JSDOM.fragment(html);
       const sections = Array.from(fragment.querySelectorAll('section'));
-      const answers = sections.find(section => section.querySelector('h2')?.textContent === 'Submitted Answers');
+      const answers = sections.find(section => section.querySelector('h2')?.textContent === 'Submitted answers');
       const attachmentsSection = sections.find(section => section.querySelector('h2')?.textContent === 'Attachments');
       const answer = (label: string) => Array.from(answers?.querySelectorAll('dt') ?? [])
         .find(term => term.textContent === label)?.nextElementSibling?.textContent;
@@ -1066,7 +1150,7 @@ describe('service-request visibility across search and portal reads', () => {
     await expectLiveIds(fixture, Object.values(fixture.ids), [fixture.ids.direct], fixture.internal);
   });
 
-  it('matches the policy summary for group contacts and the viewer’s reporting tree in SQL and JS', async () => {
+  it('matches the policy summary for contacts who share a group with the viewer in SQL and JS', async () => {
     const { tenant, table, contactIds, client, ids } = await seed();
     const groupMemberReport = await createContact(trx, tenant, client, { fullName: 'Group member’s report' });
     await table('contacts').where({ contact_name_id: groupMemberReport }).update({ manager_contact_id: contactIds.same });
@@ -1076,7 +1160,7 @@ describe('service-request visibility across search and portal reads', () => {
     });
 
     expect(admin.policyManagement.templateSummaries.sameVisibilityGroup).toBe(
-      'records for contacts in the viewer’s visibility group or reporting tree, including direct and indirect reports'
+      'records for contacts who share a contact group with the viewer'
     );
     const subject = { tenant, userId: viewer.user_id, userType: 'client', clientId: client } as const;
     const context = await getClientContactVisibilityContext(trx, tenant, contactIds.viewer);
@@ -1084,8 +1168,8 @@ describe('service-request visibility across search and portal reads', () => {
       .where('submission.client_id', client)
       .select('submission.submission_id', 'submission.contact_id');
 
-    for (const contactVisibility of [context, { ...context, groupContactIds: undefined }]) {
-      const expected = contactVisibility.groupContactIds ? groupRows.map(key => ids[key]).sort() : [];
+    for (const contactVisibility of [context, { ...context, sameGroupContactIds: undefined }]) {
+      const expected = contactVisibility.sameGroupContactIds ? [ids.viewer, ids.same].sort() : [];
       const query = submissions();
       compileRelationshipTemplateSql(query, 'same_visibility_group', {
         subject, contactVisibility, adapter: createServiceRequestRelationshipSqlAdapter(),
@@ -1104,6 +1188,7 @@ describe('service-request visibility across search and portal reads', () => {
     const { tenant, table, client, otherClient, contactIds, internal, ids } = fixture;
     const groupMemberReport = await createContact(trx, tenant, client, { fullName: 'Group member’s report' });
     await table('contacts').where({ contact_name_id: groupMemberReport }).update({ manager_contact_id: contactIds.same });
+    await setContactGroups(trx, tenant, contactIds.indirect, fixture.group);
     await publishPolicy(fixture, viewer, 'same_visibility_group');
     await publishPolicy(fixture, viewer, 'own', ['request_name', 'execution_status', 'submitted_payload']);
 
@@ -1206,10 +1291,21 @@ describe('service-request visibility across search and portal reads', () => {
     const fixture = await seed();
     await publishPolicy(fixture, viewer, 'same_visibility_group');
     await publishPolicy(fixture, fixture.internal, 'same_visibility_group');
-    await expectPortalAndSearch(fixture, groupRows);
+    const setScope = (service_request_scope: string) =>
+      fixture.table('client_portal_visibility_groups').where({ group_id: fixture.group }).update({ service_request_scope });
+    // The rule means "shares a group with the viewer" whatever the group's setting; the setting still caps it.
+    await expectPortalAndSearch(fixture, ['viewer', 'same']);
+    await setScope('client');
+    await expectPortalAndSearch(fixture, ['viewer', 'same']);
+    await setScope('contact');
+    await expectPortalAndSearch(fixture, ['viewer']);
     expect((await search(fixture, fixture.internal)).totalCount).toBe(0);
     await expectLiveIds(fixture, Object.values(fixture.ids), [], fixture.internal);
-    await fixture.table('contacts').where({ contact_name_id: fixture.contactIds.viewer }).update({ portal_visibility_group_id: null });
+    await fixture.table('contacts').where({ contact_name_id: fixture.contactIds.viewer }).update({ is_client_admin: true });
+    await expectPortalAndSearch(fixture, ['viewer', 'same']);
+    await setContactGroups(trx, fixture.tenant, fixture.contactIds.viewer);
+    await expectPortalAndSearch(fixture, []);
+    await fixture.table('contacts').where({ contact_name_id: fixture.contactIds.viewer }).update({ is_client_admin: false });
     await expectPortalAndSearch(fixture, []);
   });
 
@@ -1238,7 +1334,11 @@ describe('service-request visibility across search and portal reads', () => {
     const internalExpected = [ids.viewer, ids.indirect, ids.different, ids.unattributed, ids.other];
     expect((await search(fixture, internal)).results.map(row => row.id)).toEqual(internalExpected);
     await expectLiveIds(fixture, [...Object.values(ids), missing], internalExpected, internal);
-    await fixture.table('client_portal_visibility_groups').where({ group_id: group }).update({ client_id: fixture.otherClient });
+    // A group that is no longer the client's own grants nothing.
+    await table('client_portal_visibility_groups').where({ group_id: group }).update({ client_id: fixture.otherClient });
+    await expectLiveIds(fixture, [...Object.values(ids), missing], [ids.viewer, ids.indirect]);
+    await table('client_portal_visibility_groups').where({ group_id: group }).update({ client_id: client });
+    await table('contacts').where({ contact_name_id: fixture.contactIds.viewer }).update({ client_id: null });
     expect((await search(fixture)).totalCount).toBe(0);
     expect((await typeahead(fixture)).results).toEqual([]);
     await expectLiveIds(fixture, Object.values(ids), []);
@@ -1271,27 +1371,28 @@ describe('service-request visibility across search and portal reads', () => {
   it('creates, saves and reopens all three service-request scopes from the MSP actions', async () => {
     const fixture = await seed();
     viewer = fixture.internal;
-    const contact = fixture.contactIds.viewer;
-    const payload = { name: 'Independent scopes', boardIds: [], ticketScope: 'contact', assetScope: 'client', projectScope: 'contact' } as const;
-    const saved = await createClientPortalVisibilityGroupForContact(contact, { ...payload, boardIds: [], serviceRequestScope: 'contact' });
-    expect(saved).toHaveProperty('group_id');
-    if (!('group_id' in saved)) throw new Error('Failed to create the fixture visibility group');
-    for (const serviceRequestScope of ['contact', 'group', 'client'] as const) {
-      expect(await updateClientPortalVisibilityGroupForContact(contact, saved.group_id, {
-        name: payload.name, boardIds: [], serviceRequestScope,
-      })).toBeUndefined();
-      expect(await getClientPortalVisibilityGroupById(contact, saved.group_id)).toMatchObject({
+    const payload = {
+      name: 'Independent scopes', limitsPortalVisibility: true, boardIds: [], ticketScope: 'contact', assetScope: 'client', projectScope: 'contact',
+    } as const;
+    const saved = await createClientContactGroup(fixture.client, { ...payload, boardIds: [] });
+    if (!('group_id' in saved)) throw new Error('Failed to create the fixture contact group');
+    const reopen = async () => (await listClientContactGroups(fixture.client) as { groups: ClientContactGroup[] })
+      .groups.find(row => row.group_id === saved.group_id);
+    expect(await reopen()).toMatchObject({ service_request_scope: 'contact' });
+    for (const serviceRequestScope of ['group', 'client', 'contact'] as const) {
+      expect(await updateClientContactGroup(saved.group_id, { name: payload.name, limitsPortalVisibility: true, boardIds: [], serviceRequestScope }))
+        .not.toHaveProperty('actionError');
+      expect(await reopen()).toMatchObject({
         ticket_scope: 'contact', asset_scope: 'client', project_scope: 'contact', service_request_scope: serviceRequestScope,
       });
     }
-    await updateClientPortalVisibilityGroupForContact(contact, saved.group_id, { name: 'Renamed', boardIds: [] });
-    expect(await getClientPortalVisibilityGroupById(contact, saved.group_id)).toMatchObject({
-      name: 'Renamed', ticket_scope: 'contact', asset_scope: 'client', project_scope: 'contact', service_request_scope: 'client',
-    });
+    await updateClientContactGroup(saved.group_id, { name: 'Shares only', limitsPortalVisibility: false, serviceRequestScope: 'group' });
+    await updateClientContactGroup(saved.group_id, { name: 'Renamed', limitsPortalVisibility: false });
+    expect(await reopen()).toMatchObject({ name: 'Renamed', limits_portal_visibility: false, ticket_scope: 'contact', service_request_scope: 'group' });
   });
 
   it('persists the portal editor default, all three scopes, and group assignment removal', async () => {
-    const { table, contactIds } = await seed();
+    const { tenant, table, group, contactIds } = await seed();
     await table('contacts').where({ contact_name_id: contactIds.viewer }).update({ is_client_admin: true });
     const name = 'Portal editor scopes';
     const saved = await createClientPortalVisibilityGroup({ name, ticketScope: 'client', assetScope: 'contact', projectScope: 'contact' });
@@ -1305,13 +1406,14 @@ describe('service-request visibility across search and portal reads', () => {
     }
     await updateClientPortalVisibilityGroup(groupId, { name: 'Renamed in portal' });
     expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ ...otherScopes, name: 'Renamed in portal', service_request_scope: 'group' });
+    await updateClientPortalVisibilityGroup(groupId, { name: 'Unlimited', limitsPortalVisibility: false, serviceRequestScope: 'client' });
+    expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ limits_portal_visibility: false, service_request_scope: 'client' });
     const contactId = contactIds.same;
-    expect(await assignClientPortalVisibilityGroupToContact({ contactId, groupId })).toBeUndefined();
+    expect(await addClientPortalVisibilityGroupMember({ contactId, groupId })).toBeUndefined();
     expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ assigned_contact_count: 1 });
-    expect(await assignClientPortalVisibilityGroupToContact({ contactId, groupId: null })).toBeUndefined();
+    expect(await removeClientPortalVisibilityGroupMember({ contactId, groupId })).toBeUndefined();
     expect(await getClientPortalVisibilityGroup(groupId)).toMatchObject({ assigned_contact_count: 0 });
-    expect(await table('contacts').where({ contact_name_id: contactId }).first('portal_visibility_group_id'))
-      .toEqual({ portal_visibility_group_id: null });
+    expect(await contactGroupIds(trx, tenant, contactId)).toEqual([group]);
   });
 
   it('keeps fallback verification on the projected match set', async () => {
