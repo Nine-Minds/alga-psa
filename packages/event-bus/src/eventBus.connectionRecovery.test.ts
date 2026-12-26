@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { connectionsTo, trackReadiness } from './testing/fakeRedis';
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), getSecret: vi.fn() }));
 
@@ -28,7 +29,7 @@ function fakeClient() {
     expire: vi.fn(async () => 1),
     executeIsolated: async (callback: (reader: any) => Promise<any>) => callback(client),
   });
-  return client;
+  return trackReadiness(client);
 }
 
 describe('EventBus connection attempt recovery', () => {
@@ -52,6 +53,8 @@ describe('EventBus connection attempt recovery', () => {
     const recovered = fakeClient();
     const error = new Error('Max reconnection attempts reached');
     failed.connect.mockRejectedValue(error);
+    const failedConnect = failed.connect;
+    const recoveredConnect = recovered.connect;
     mocks.createClient.mockReturnValueOnce(failed).mockReturnValue(recovered);
     const { getEventBus } = await import('./eventBus');
     const bus = getEventBus();
@@ -60,7 +63,7 @@ describe('EventBus connection attempt recovery', () => {
       { status: 'rejected', reason: error },
       { status: 'rejected', reason: error },
     ]);
-    expect(failed.connect).toHaveBeenCalledOnce();
+    expect(failedConnect).toHaveBeenCalledOnce();
     expect(mocks.createClient).toHaveBeenCalledOnce();
     expect(bus.isConnected()).toBe(false);
 
@@ -68,7 +71,7 @@ describe('EventBus connection attempt recovery', () => {
     await vi.advanceTimersByTimeAsync(2_001);
     await Promise.all([bus.initialize(), bus.initialize()]);
     expect(mocks.createClient).toHaveBeenCalledTimes(2);
-    expect(recovered.connect).toHaveBeenCalledOnce();
+    expect(recoveredConnect).toHaveBeenCalledOnce();
     expect(bus.isConnected()).toBe(true);
     await bus.close();
   });
@@ -76,6 +79,7 @@ describe('EventBus connection attempt recovery', () => {
   it('can retry when connection setup fails before a Redis client exists', async () => {
     mocks.getSecret.mockRejectedValueOnce(new Error('Secret temporarily unavailable'));
     const recovered = fakeClient();
+    const recoveredConnect = recovered.connect;
     mocks.createClient.mockReturnValue(recovered);
     const { getEventBus } = await import('./eventBus');
     const bus = getEventBus();
@@ -84,43 +88,44 @@ describe('EventBus connection attempt recovery', () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2_001);
     await bus.initialize();
-    expect(recovered.connect).toHaveBeenCalledOnce();
+    expect(recoveredConnect).toHaveBeenCalledOnce();
     expect(bus.isConnected()).toBe(true);
     await bus.close();
   });
 
-  it('does not reset a replacement bus when a closed bus connection attempt rejects late', async () => {
+  it('does not let a closed bus disturb the shared connection when its attempt rejects late', async () => {
     const failed = fakeClient();
     let rejectConnection!: (error: Error) => void;
     failed.connect.mockImplementation(() => new Promise<void>((_resolve, reject) => {
       rejectConnection = reject;
     }));
+    const failedConnect = failed.connect;
     const recovered = fakeClient();
+    const recoveredQuit = recovered.quit;
+    const recoveredDisconnect = recovered.disconnect;
     mocks.createClient.mockReturnValueOnce(failed).mockReturnValue(recovered);
     const { getEventBus } = await import('./eventBus');
     const oldBus = getEventBus();
-    const oldAttempt = oldBus.initialize();
+    const rejectedAttempt = expect(oldBus.initialize()).rejects.toThrow('Connection failed after close');
     // Let secret lookup and client construction reach the pending connect.
     for (let i = 0; i < 10; i++) await Promise.resolve();
-    expect(failed.connect).toHaveBeenCalledOnce();
+    expect(failedConnect).toHaveBeenCalledOnce();
     await oldBus.close();
-    const replacement = getEventBus();
-    await replacement.initialize();
-
-    const rejectedAttempt = expect(oldAttempt).rejects.toThrow('Connection failed after close');
     rejectConnection(new Error('Connection failed after close'));
     await rejectedAttempt;
+
+    await vi.advanceTimersByTimeAsync(2_001);
+    const replacement = getEventBus();
+    await replacement.initialize();
     expect(replacement.isConnected()).toBe(true);
-    expect(recovered.quit).not.toHaveBeenCalled();
     await replacement.close();
+    // Closing a bus never closes the process's shared connection.
+    expect(recoveredQuit).not.toHaveBeenCalled();
+    expect(recoveredDisconnect).not.toHaveBeenCalled();
   });
 
   it('delivers a ticket-created event after a lost connection and a failed replacement attempt', async () => {
     const original = fakeClient();
-    original.xReadGroup.mockImplementationOnce(async () => {
-      original.emit('end');
-      throw new Error('Socket closed unexpectedly');
-    });
     const failed = fakeClient();
     failed.connect.mockImplementation(async () => {
       failed.emit('reconnecting');
@@ -133,12 +138,22 @@ describe('EventBus connection attempt recovery', () => {
       timestamp: new Date().toISOString(),
       payload: { tenantId: randomUUID(), ticketId: randomUUID(), userId: randomUUID() },
     };
-    recovered.xReadGroup.mockImplementationOnce(async (_group, _consumer, streams) => [{
-      name: streams[0].key,
-      messages: [{ id: '1-0', message: { event: JSON.stringify(event) } }],
-    }]);
+    // The consumer's own connection: the first read finds Redis gone, taking the
+    // shared connection with it, and a later read returns the event.
+    const read = vi.fn<(...args: any[]) => Promise<any>>(() => new Promise(() => {}))
+      .mockImplementationOnce(async () => {
+        original.emit('end');
+        throw new Error('Socket closed unexpectedly');
+      })
+      .mockImplementationOnce(async (_group, _consumer, streams) => [{
+        name: streams[0].key,
+        messages: [{ id: '1-0', message: { event: JSON.stringify(event) } }],
+      }]);
+    const reader = fakeClient();
+    reader.xReadGroup = read;
     mocks.createClient
       .mockReturnValueOnce(original)
+      .mockReturnValueOnce(reader)
       .mockReturnValueOnce(failed)
       .mockReturnValue(recovered);
     const { getEventBus } = await import('./eventBus');
@@ -149,7 +164,7 @@ describe('EventBus connection attempt recovery', () => {
     // First read at 1s, replacement at 3s, and another attempt at 5s. The
     // consumer's own backoff drives this; no caller reinitializes the bus.
     await vi.advanceTimersByTimeAsync(5_100);
-    expect(mocks.createClient).toHaveBeenCalledTimes(3);
+    expect(mocks.createClient).toHaveBeenCalledTimes(4);
     expect(handler).toHaveBeenCalledExactlyOnceWith({
       ...event,
       payload: expect.objectContaining(event.payload),

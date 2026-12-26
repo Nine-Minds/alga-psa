@@ -123,6 +123,10 @@
       "import": "./dist/lib/events/index.js",
       "types": "./src/lib/events/index.ts"
     },
+    "./redis": {
+      "import": "./dist/lib/redis/index.js",
+      "types": "./src/lib/redis/index.ts"
+    },
     "./rateLimit": {
       "import": "./dist/lib/rateLimit/index.js",
       "types": "./src/lib/rateLimit/index.ts"

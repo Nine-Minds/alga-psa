@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { trackReadiness } from './testing/fakeRedis';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 
@@ -15,6 +16,7 @@ describe('durable comment publication across channels', () => {
       sIsMember: async(key:string,id:string)=>sets.get(key)?.has(id)||false,
       sAdd: async(key:string,id:string)=>{if(!sets.has(key))sets.set(key,new Set());sets.get(key)!.add(id);return 1;}, expire:async()=>1,
     });
+    trackReadiness(redis);
     vi.doMock('redis',()=>({createClient:()=>redis}));
     const {EventBus}=await import('./eventBus');
     const bus=EventBus.getInstance();

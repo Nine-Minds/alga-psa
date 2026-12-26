@@ -343,6 +343,30 @@ export default [
             "no-restricted-imports": ["error", { paths: ALGA_BARREL_RESTRICTED_PATHS }],
         },
     },
+    // Only @alga-psa/core/redis creates Redis connections.
+    {
+        files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
+        ignores: [
+            ...TS_IGNORES,
+            "packages/core/src/lib/redis/**",
+            // A separate process with its own subscribers.
+            "hocuspocus/**",
+            // Manual connectivity script.
+            "services/workflow-worker/test-redis.js",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "e2e-tests/**",
+        ],
+        plugins: {
+            "custom-rules": customRules,
+        },
+        rules: {
+            "custom-rules/no-direct-redis-import": "error",
+        },
+    },
     // Configuration for test files
     {
         files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx", "**/*.playwright.test.ts", "**/__tests__/**/*.ts", "**/__tests__/**/*.tsx"],

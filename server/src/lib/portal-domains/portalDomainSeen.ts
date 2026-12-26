@@ -1,4 +1,4 @@
-import { getRedisClient } from '@/config/redisConfig';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
 
 /**
  * Best-effort "last seen on its Host" tracking for custom portal domains.
@@ -23,18 +23,11 @@ export async function recordPortalDomainSeen(hostname: string | null | undefined
   if (!host) {
     return;
   }
-  let client: Awaited<ReturnType<typeof getRedisClient>> | undefined;
   try {
-    client = await getRedisClient();
+    const client = await getSharedRedisClient();
     await client.setEx(seenKey(host), SEEN_TTL_SECONDS, String(Date.now()));
   } catch {
     // best-effort: diagnostics must never block a request
-  } finally {
-    try {
-      await client?.quit();
-    } catch {
-      /* ignore */
-    }
   }
 }
 
@@ -43,19 +36,12 @@ export async function getPortalDomainLastSeen(hostname: string | null | undefine
   if (!host) {
     return null;
   }
-  let client: Awaited<ReturnType<typeof getRedisClient>> | undefined;
   try {
-    client = await getRedisClient();
+    const client = await getSharedRedisClient();
     const value = await client.get(seenKey(host));
     return value ? Number(value) : null;
   } catch {
     return null;
-  } finally {
-    try {
-      await client?.quit();
-    } catch {
-      /* ignore */
-    }
   }
 }
 
@@ -64,17 +50,10 @@ export async function clearPortalDomainSeen(hostname: string | null | undefined)
   if (!host) {
     return;
   }
-  let client: Awaited<ReturnType<typeof getRedisClient>> | undefined;
   try {
-    client = await getRedisClient();
+    const client = await getSharedRedisClient();
     await client.del(seenKey(host));
   } catch {
     // best-effort
-  } finally {
-    try {
-      await client?.quit();
-    } catch {
-      /* ignore */
-    }
   }
 }

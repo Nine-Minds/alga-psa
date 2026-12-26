@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { connectionsTo, trackReadiness } from './testing/fakeRedis';
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), getSecret: vi.fn() }));
 
@@ -41,7 +42,7 @@ function fakeClient() {
     expire: vi.fn(async () => 1),
     executeIsolated: async (callback: (reader: any) => Promise<any>) => callback(client),
   });
-  return client;
+  return trackReadiness(client);
 }
 
 describe('EventBus connect cool-down', () => {
@@ -65,7 +66,7 @@ describe('EventBus connect cool-down', () => {
     const error = new Error('Max reconnection attempts reached');
     failed.connect.mockRejectedValue(error);
     const recovered = fakeClient();
-    mocks.createClient.mockReturnValueOnce(failed).mockReturnValue(recovered);
+    mocks.createClient.mockReturnValueOnce(failed).mockImplementation(connectionsTo(recovered));
     const { getEventBus } = await import('./eventBus');
     const bus = getEventBus();
 
@@ -87,13 +88,17 @@ describe('EventBus connect cool-down', () => {
   });
 
   it('T316: a publish during the outage returns promptly, and its stream write is not lost twice', async () => {
-    const failed = fakeClient();
     let connectAttempts = 0;
-    failed.connect.mockImplementation(async () => {
-      connectAttempts += 1;
-      throw new Error('ECONNREFUSED');
+    const attempted: ReturnType<typeof fakeClient>[] = [];
+    mocks.createClient.mockImplementation(() => {
+      const failed = fakeClient();
+      failed.connect.mockImplementation(async () => {
+        connectAttempts += 1;
+        throw new Error('ECONNREFUSED');
+      });
+      attempted.push(failed);
+      return failed;
     });
-    mocks.createClient.mockReturnValue(failed);
     const { getEventBus } = await import('./eventBus');
     const bus = getEventBus();
 
@@ -112,7 +117,7 @@ describe('EventBus connect cool-down', () => {
       await bus.publish(event);
     }
     expect(connectAttempts).toBe(1);
-    expect(failed.xAdd).not.toHaveBeenCalled();
+    for (const failed of attempted) expect(failed.xAdd).not.toHaveBeenCalled();
 
     // A strict publish still reports the failure to its caller.
     await expect(bus.publish(event, { strict: true })).rejects.toThrow('ECONNREFUSED');
@@ -127,6 +132,8 @@ describe('EventBus connect cool-down', () => {
   it('T316: a subscriber registered while Redis is down is complete once Redis returns', async () => {
     const failed = fakeClient();
     failed.connect.mockRejectedValue(new Error('ECONNREFUSED'));
+    // connect is disabled on the shared client, so keep the spy.
+    const failedConnect = failed.connect;
     const recovered = fakeClient();
     const event = {
       id: randomUUID(),
@@ -138,7 +145,7 @@ describe('EventBus connect cool-down', () => {
       name: streams[0].key,
       messages: [{ id: '1-0', message: { event: JSON.stringify(event) } }],
     }]);
-    mocks.createClient.mockReturnValueOnce(failed).mockReturnValue(recovered);
+    mocks.createClient.mockReturnValueOnce(failed).mockImplementation(connectionsTo(recovered));
     const { getEventBus } = await import('./eventBus');
     const bus = getEventBus();
 
@@ -149,7 +156,7 @@ describe('EventBus connect cool-down', () => {
     await bus.subscribe('TICKET_CREATED', first, { subscriberId: 'sla' });
     await bus.subscribe('TICKET_CREATED', second, { subscriberId: 'notifications' });
     expect(failed.xGroupCreate).not.toHaveBeenCalled();
-    expect(failed.connect).toHaveBeenCalledOnce();
+    expect(failedConnect).toHaveBeenCalledOnce();
 
     // The consumer loop ensures the stream and group of every active subscription once Redis is
     // back, so both handlers registered during the outage receive the event.

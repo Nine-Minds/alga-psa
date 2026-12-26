@@ -1,4 +1,4 @@
-import { createClient, RedisClientType } from 'redis';
+import { openDedicatedRedisClient, type DedicatedRedisClient } from '@alga-psa/core/redis';
 
 function resolveRedisUrl(): string {
   if (process.env.DEBUG_STREAM_REDIS_URL && process.env.DEBUG_STREAM_REDIS_URL.trim()) {
@@ -18,16 +18,15 @@ function resolveRedisAuth(): { username?: string; password?: string } {
   return { username, password };
 }
 
-export async function createDebugStreamClient(): Promise<RedisClientType> {
-  const url = resolveRedisUrl();
-  const { username, password } = resolveRedisAuth();
-
-  const client = createClient({ url, username, password }) as RedisClientType;
-  client.on('error', (err) => {
-    console.error('[ext-debug] redis error', err);
+/**
+ * Always a dedicated connection: DEBUG_STREAM_REDIS_URL may name another Redis,
+ * and the SSE reader blocks. The caller must close it.
+ */
+export async function createDebugStreamClient(): Promise<DedicatedRedisClient> {
+  return openDedicatedRedisClient('ext-debug-stream', {
+    url: resolveRedisUrl(),
+    ...resolveRedisAuth(),
   });
-  await client.connect();
-  return client;
 }
 
 export function getDebugStreamPrefix(): string {

@@ -1,9 +1,14 @@
-import { createClient } from 'redis';
+import {
+  getSharedRedisClient,
+  isSharedRedisClientReady,
+  openDedicatedRedisClient,
+  type DedicatedRedisClient,
+  type SharedRedisClient,
+} from '@alga-psa/core/redis';
 import { v4 as uuidv4 } from 'uuid';
 import { ZodError } from 'zod';
 import logger from '@alga-psa/core/logger';
 import { getRedisConfig, getEventStream, getConsumerName, DEFAULT_EVENT_CHANNEL } from './config/redisConfig';
-import { getSecret } from '@alga-psa/core/secrets';
 import {
   BaseEvent,
   Event,
@@ -20,183 +25,16 @@ import { enforceWorkflowEventContract } from './workflow/workflowEventContract';
 type EventHandler = (event: Event) => Promise<void>;
 export type EventRequestResult = { success: true } | { success: false; error: string };
 
-// Connection state tracking
-let isConnected = false;
-let isReconnecting = false;
-
-// Redis client configuration
-const createRedisClient = async () => {
-  const config = getRedisConfig();
-  const password = await getSecret('redis_password', 'REDIS_PASSWORD');
-  if (!password) {
-    logger.warn('[EventBus] No Redis password configured - this is not recommended for production');
-  }
-
-  const clientOptions: Parameters<typeof createClient>[0] = {
-    url: config.url,
-    socket: {
-      reconnectStrategy: (retries) => {
-        if (retries > config.eventBus.reconnectStrategy.retries) {
-          logger.error('[EventBus] Max reconnection attempts reached, giving up');
-          return new Error('Max reconnection attempts reached');
-        }
-        // Use exponential backoff with jitter
-        const delay = Math.min(
-          config.eventBus.reconnectStrategy.initialDelay * Math.pow(2, retries),
-          config.eventBus.reconnectStrategy.maxDelay
-        );
-        logger.info(`[EventBus] Reconnecting in ${delay}ms (attempt ${retries + 1}/${config.eventBus.reconnectStrategy.retries})`);
-        return delay;
-      }
-    }
-  };
-
-  // node-redis treats the presence of the password option as a request to
-  // authenticate, even when its value is undefined or empty.
-  if (password) {
-    clientOptions.password = password;
-  }
-
-  const client = createClient(clientOptions);
-
-  client.on('error', (err) => {
-    logger.error('[EventBus] Redis Client Error:', err);
-    isConnected = false;
-  });
-
-  client.on('connect', () => {
-    logger.info('[EventBus] Redis Client Connected');
-    isConnected = true;
-    isReconnecting = false;
-  });
-
-  client.on('reconnecting', () => {
-    logger.info('[EventBus] Redis Client Reconnecting...');
-    isConnected = false;
-    isReconnecting = true;
-  });
-
-  client.on('end', () => {
-    logger.warn('[EventBus] Redis Client Connection Ended');
-    isConnected = false;
-    isReconnecting = false;
-  });
-
-  client.on('ready', () => {
-    logger.info('[EventBus] Redis Client Ready');
-    isConnected = true;
-    isReconnecting = false;
-  });
-
-  return client;
-};
-
-// Singleton Redis client
-let client: Awaited<ReturnType<typeof createRedisClient>> | null = null;
-let clientPromise: Promise<Awaited<ReturnType<typeof createRedisClient>>> | null = null;
 let eventBusDisabled = false;
 let eventBusDisabledReason: string | null = null;
 
-/**
- * Cool-down after a failed connect attempt. A failed attempt no longer poisons every later call,
- * but without a window every caller during an outage starts its own full connect cycle and waits
- * it out: requests that publish hang, and each subscriber registration retries on its own. Inside
- * the window a caller fails at once with the last error; the first caller after it tries again.
- */
-const CONNECT_COOLDOWN_MS = 2_000;
-let lastConnectFailure: { at: number; error: unknown } | null = null;
-
-async function resetClient(reason: string, details?: Record<string, unknown>) {
-  const currentClient = client;
-  client = null;
-  clientPromise = null;
-  isConnected = false;
-  isReconnecting = false;
-
-  try {
-    if (currentClient) {
-      // Prefer a forceful disconnect to avoid hanging on network issues.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (currentClient as any).disconnect?.();
-    }
-  } catch (error) {
-    logger.debug('[EventBus] Error while disconnecting Redis client during reset', {
-      error: error instanceof Error ? error.message : String(error)
-    });
-  }
-
-  logger.warn('[EventBus] Redis client reset', { reason, ...details });
-}
-
-async function getClient() {
+// Publishing and ordinary commands share the process-wide client. The getter
+// waits out a short reconnect and throws if Redis stays unavailable.
+async function getClient(): Promise<SharedRedisClient> {
   if (eventBusDisabled) {
     throw new Error(eventBusDisabledReason ?? 'Event bus is disabled');
   }
-
-  // If client doesn't exist, create it
-  if (!client) {
-    // If another call is already creating the client, wait for it
-    if (!clientPromise) {
-      if (lastConnectFailure && Date.now() - lastConnectFailure.at < CONNECT_COOLDOWN_MS) {
-        // Inside the cool-down: answer with the last error immediately rather than spend another
-        // connect cycle per caller. The window is short, so recovery is still prompt.
-        throw lastConnectFailure.error;
-      }
-      logger.info('[EventBus] Creating new Redis client');
-      const attempt = (async () => {
-        const newClient = await createRedisClient();
-        await newClient.connect();
-        client = newClient;
-        isConnected = true;
-        lastConnectFailure = null;
-        return newClient;
-      })().catch((error) => {
-        // A rejected attempt must not poison every later publish or consumer
-        // retry. Keep sharing the in-flight attempt, but let the next caller
-        // reconnect after setup or Redis's bounded reconnect cycle fails —
-        // once the cool-down above has passed.
-        if (clientPromise === attempt) {
-          clientPromise = null;
-          isConnected = false;
-          isReconnecting = false;
-        }
-        lastConnectFailure = { at: Date.now(), error };
-        throw error;
-      });
-      clientPromise = attempt;
-    }
-    return await clientPromise;
-  }
-
-  // If the client exists but is not connected (and not actively reconnecting), force a fresh connection.
-  // This can happen after an `end` event, or when the underlying socket dies without emitting a reconnect cycle.
-  if (!isConnected && !isReconnecting) {
-    logger.warn('[EventBus] Redis client is not connected, attempting fresh connection');
-    await resetClient('not_connected_no_reconnect_cycle');
-    return getClient();
-  }
-
-  // If client exists but is disconnected/reconnecting, wait for reconnection
-  if (!isConnected && isReconnecting) {
-    logger.debug('[EventBus] Waiting for Redis reconnection...');
-    // Wait up to 5 seconds for reconnection
-    const maxWait = 5000;
-    const checkInterval = 100;
-    let waited = 0;
-    while (!isConnected && waited < maxWait) {
-      await new Promise(resolve => setTimeout(resolve, checkInterval));
-      waited += checkInterval;
-    }
-    if (!isConnected) {
-      logger.warn('[EventBus] Reconnection timeout, attempting fresh connection');
-      // Reset and create new client
-      client = null;
-      clientPromise = null;
-      return getClient();
-    }
-  }
-
-  return client;
+  return getSharedRedisClient();
 }
 
 // Helper to check connection status (for external monitoring)
@@ -238,12 +76,26 @@ export class EventBus {
   private processingEvents: boolean = false;
   private defaultChannel: string;
   private closed = false;
-  private blockingReader: Awaited<ReturnType<typeof createRedisClient>> | null = null;
+  // XREADGROUP blocks, so the consumer loop owns one dedicated connection.
+  private reader: Promise<DedicatedRedisClient> | null = null;
 
-  private async stopBlockingRead(): Promise<void> {
-    const reader = this.blockingReader;
-    this.blockingReader = null;
-    if (reader?.isOpen) await reader.disconnect();
+  private getReader(): Promise<DedicatedRedisClient> {
+    if (!this.reader) {
+      const opening = openDedicatedRedisClient('event-bus-consumer');
+      this.reader = opening;
+      opening.catch(() => {
+        if (this.reader === opening) this.reader = null;
+      });
+    }
+    return this.reader;
+  }
+
+  private async closeReader(): Promise<void> {
+    const opening = this.reader;
+    this.reader = null;
+    if (!opening) return;
+    const reader = await opening.catch(() => null);
+    await reader?.close();
   }
 
   private constructor() {
@@ -260,7 +112,7 @@ export class EventBus {
   }
 
   public isConnected(): boolean {
-    return !this.closed && isConnected && !eventBusDisabled;
+    return !this.closed && isSharedRedisClientReady() && !eventBusDisabled;
   }
 
   private getStreamKey(eventType: EventType, channel: string): string {
@@ -308,10 +160,9 @@ export class EventBus {
   public async waitForRequest(requestId: string, timeoutMs: number): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     const key = `eventbus:request:${requestId}`;
-    const client = await getClient();
     try {
       while (Date.now() < deadline) {
-        const result = await client.get(key);
+        const result = await (await getClient()).get(key);
         if (result && result !== 'pending') {
           const completion = JSON.parse(result) as EventRequestResult;
           if (completion.success === true) return;
@@ -321,7 +172,7 @@ export class EventBus {
       }
       throw new Error(`Timed out waiting for server execution request ${requestId}`);
     } finally {
-      await client.del(key);
+      await (await getClient()).del(key);
     }
   }
 
@@ -500,28 +351,25 @@ export class EventBus {
           await this.ensureStreamAndGroup(stream);
         }
 
+        // close() may have run while we were waiting; do not open a reader after it.
+        if (!this.processingEvents) return;
+
+        // A blocking command on the shared client would queue every write behind
+        // the read timeout, so the read has its own connection.
+        const { client: reader } = await this.getReader();
+        if (!this.processingEvents) return;
+
         // xReadGroup expects flat stream descriptors; reuse the subscriptions list we built above.
         const readStartedAt = Date.now();
-        // A blocking command on the publishing socket queues every write behind
-        // the read timeout. Lease a separate connection and retain it so a stuck
-        // read can be interrupted before resetting or draining the parent pool.
-        const readPromise = client.executeIsolated(async (reader) => {
-          if (!this.processingEvents) return null;
-          this.blockingReader = reader;
-          try {
-            return await reader.xReadGroup(
-                config.eventBus.consumerGroup,
-                this.consumerName,
-                subscriptions.map(({ stream }) => ({ key: stream, id: '>' })),
-                {
-                  COUNT: config.eventBus.batchSize,
-                  BLOCK: config.eventBus.blockingTimeout
-                }
-            );
-          } finally {
-            if (this.blockingReader === reader) this.blockingReader = null;
+        const readPromise = reader.xReadGroup(
+          config.eventBus.consumerGroup,
+          this.consumerName,
+          subscriptions.map(({ stream }) => ({ key: stream, id: '>' })),
+          {
+            COUNT: config.eventBus.batchSize,
+            BLOCK: config.eventBus.blockingTimeout
           }
-        });
+        );
 
         // In practice, a Redis socket drop while a blocking XREADGROUP is in-flight can leave the
         // promise pending indefinitely even after the client reports "ready" again. That stalls
@@ -552,19 +400,15 @@ export class EventBus {
           // Prevent an eventual rejection from becoming unhandled if we timed out first.
           void readPromise.catch(() => undefined);
 
-          logger.warn('[EventBus] xReadGroup exceeded hard timeout; resetting Redis client', {
+          logger.warn('[EventBus] xReadGroup exceeded hard timeout; replacing the consumer connection', {
             hardTimeoutMs,
             blockingTimeoutMs: config.eventBus.blockingTimeout,
             readAgeMs: Date.now() - readStartedAt,
-            isConnected,
-            isReconnecting
+            readerReady: reader.isReady
           });
 
-          await this.stopBlockingRead();
-          await resetClient('xreadgroup_hard_timeout', {
-            hardTimeoutMs,
-            blockingTimeoutMs: config.eventBus.blockingTimeout
-          });
+          // Only the reader is replaced; publishing keeps the shared connection.
+          await this.closeReader();
 
           setTimeout(processEvents, 0);
           return;
@@ -625,13 +469,12 @@ export class EventBus {
                                   errorMessage.includes('ENOTCONN') ||
                                   errorMessage.includes('Socket closed') ||
                                   errorMessage.includes('Connection is closed') ||
-                                  !isConnected;
+                                  errorMessage.includes('offline') ||
+                                  !isSharedRedisClientReady();
 
         if (isConnectionError) {
           logger.warn('[EventBus] Connection error in event processing loop, waiting for reconnection...', {
-            error: errorMessage,
-            isConnected,
-            isReconnecting
+            error: errorMessage
           });
           // Wait longer for connection errors to allow reconnection
           setTimeout(processEvents, 2000);
@@ -646,7 +489,7 @@ export class EventBus {
   }
 
   private async processStreamMessage(
-    client: Awaited<ReturnType<typeof createRedisClient>>,
+    client: SharedRedisClient,
     config: ReturnType<typeof getRedisConfig>,
     stream: string,
     subscription: { channel: string; handlers: Set<EventHandler> },
@@ -837,7 +680,7 @@ export class EventBus {
    * payload for manual inspection/replay.
    */
   private async deadLetterMessage(
-    client: Awaited<ReturnType<typeof createRedisClient>>,
+    client: SharedRedisClient,
     config: ReturnType<typeof getRedisConfig>,
     stream: string,
     message: { id: string; message: Record<string, string> },
@@ -1121,15 +964,10 @@ export class EventBus {
     if (this.closed) return;
     this.closed = true;
     this.processingEvents = false;
-    const currentClient = client;
     try {
-      await this.stopBlockingRead();
-      if (currentClient) await currentClient.quit();
+      // The shared client belongs to the process and is closed at shutdown.
+      await this.closeReader();
     } finally {
-      client = null;
-      clientPromise = null;
-      isConnected = false;
-      isReconnecting = false;
       this.initialized = false;
       this.handlers.clear();
       EventBus.createdConsumerGroups.clear();

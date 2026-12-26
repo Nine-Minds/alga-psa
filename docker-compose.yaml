@@ -196,6 +196,8 @@ services:
       - app-network
     environment:
       <<: *shared-environment
+      # initializeApp owns SIGTERM/SIGINT; without this Next.js exits first.
+      NEXT_MANUAL_SIG_HANDLE: "true"
     volumes:
       - type: bind
         source: ./secrets/db_password_server

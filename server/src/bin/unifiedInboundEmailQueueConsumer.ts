@@ -1,3 +1,4 @@
+import { closeAllRedisClients } from '@alga-psa/core/redis';
 import { UnifiedInboundEmailQueueConsumer } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumer';
 import { UnifiedInboundEmailQueueConsumerV2 } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumerV2';
 import {
@@ -67,6 +68,8 @@ async function main(): Promise<void> {
     consumer.start(),
     durableConsumer ? durableConsumer.start() : Promise.resolve(),
   ]);
+  // The shared client would otherwise keep the stopped process alive.
+  await closeAllRedisClients();
 }
 
 main().catch((error) => {

@@ -1,4 +1,5 @@
-import { getRedisClient, getRedisConfig } from '../../config/redisConfig';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
+import { getRedisConfig } from '../../config/redisConfig';
 import logger from '@alga-psa/core/logger';
 import type { RedisClientType } from 'redis';
 
@@ -116,7 +117,7 @@ export class NotificationAccumulator {
     }
 
     try {
-      this.redis = await getRedisClient() as RedisClientType;
+      this.redis = await getSharedRedisClient() as RedisClientType;
       this.flushCallback = flushCallback;
       this.startFlushLoop();
       this.isInitialized = true;
@@ -478,7 +479,7 @@ export class NotificationAccumulator {
 
     // Close Redis connection
     if (this.redis) {
-      await this.redis.quit();
+      // The client is shared with the rest of the process; only drop the reference.
       this.redis = null;
     }
 

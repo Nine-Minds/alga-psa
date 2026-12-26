@@ -159,10 +159,6 @@ vi.mock('@alga-psa/event-bus', () => ({
   getEventBus: () => ({
     publish: vi.fn(),
   }),
-  getRedisClient: vi.fn(async () => ({
-    publish: publishRedisMock,
-    disconnect: disconnectRedisMock,
-  })),
   getRedisConfig: vi.fn(() => ({ prefix: 'alga-psa:' })),
 }));
 
@@ -286,7 +282,6 @@ vi.mock('./ticketBundleUtils', () => ({
 }));
 
 import {
-  resetTicketUpdatePublisherClientForTests,
   setTicketUpdateEventBusLoaderForTests,
 } from '../lib/liveUpdates';
 
@@ -554,13 +549,12 @@ function buildTrx(params: {
 describe('updateTicketWithCache live updates', () => {
   beforeEach(async () => {
     currentLocale = 'en';
-    await resetTicketUpdatePublisherClientForTests();
     vi.clearAllMocks();
     auditLogInserts.length = 0;
     ticketUpdates.length = 0;
     afterCommitHooksQueue.length = 0;
     setTicketUpdateEventBusLoaderForTests(async () => ({
-      getRedisClient: vi.fn(async () => ({
+      getSharedRedisClient: vi.fn(async () => ({
         publish: publishRedisMock,
         disconnect: disconnectRedisMock,
       })),

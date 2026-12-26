@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import { createClient } from 'redis';
 import logger from '@alga-psa/core/logger';
-import { getSecret } from '@alga-psa/core/secrets';
 
 // Construct Redis URL from environment variables
 function getRedisUrl(): string {
@@ -93,46 +91,4 @@ export function getEventStream(eventType: string, channel: string = DEFAULT_EVEN
 // Helper function to generate consumer name
 export function getConsumerName(processId: string = process.pid.toString()): string {
   return `consumer-${processId}`;
-}
-
-// Create Redis client for general use
-export async function getRedisClient() {
-  const config = getRedisConfig();
-  const password = await getSecret('redis_password', 'REDIS_PASSWORD');
-  
-  if (!password) {
-    logger.warn('[Redis] No Redis password configured - this is not recommended for production');
-  }
-  
-  const clientOptions: Parameters<typeof createClient>[0] = {
-    url: config.url,
-    socket: {
-      reconnectStrategy: (retries) => {
-        if (retries > 20) {
-          return new Error('Max reconnection attempts reached');
-        }
-        return Math.min(500 * Math.pow(2, retries), 5000);
-      }
-    }
-  };
-
-  // Avoid sending AUTH when no password is configured (node-redis will AUTH if `password` is set, even to an empty string).
-  if (password) {
-    (clientOptions as any).password = password;
-  }
-
-  const client = createClient(clientOptions);
-
-  // Prevent "Unhandled 'error' event" crashes and keep diagnostics in logs.
-  client.on('error', (error) => {
-    logger.error('[Redis] Client error', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  });
-  client.on('end', () => {
-    logger.warn('[Redis] Connection ended');
-  });
-
-  await client.connect();
-  return client;
 }

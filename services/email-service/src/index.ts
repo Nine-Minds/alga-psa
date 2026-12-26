@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import logger from '@alga-psa/core/logger';
+import { closeAllRedisClients } from '@alga-psa/core/redis';
 import { EmailService } from './emailService';
 import { UnifiedInboundEmailQueueConsumer } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumer';
 import { processUnifiedInboundEmailQueueJob } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor';
@@ -191,6 +192,7 @@ const shutdown = async () => {
     healthServer.close(() => resolve());
   });
   await service.stop();
+  await closeAllRedisClients();
   process.exit(0);
 };
 

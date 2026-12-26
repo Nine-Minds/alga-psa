@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useIsolatedEventBusModules } from './testing/isolatedEventBusModules';
+import { trackReadiness } from './testing/fakeRedis';
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -48,7 +49,7 @@ describe('EventBus Redis authentication', () => {
         client.emit('end');
       });
       client.xGroupCreate = vi.fn(async () => undefined);
-      return client;
+      return trackReadiness(client);
     });
 
     const { getEventBus } = await import('./eventBus');

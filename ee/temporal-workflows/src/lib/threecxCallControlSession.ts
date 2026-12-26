@@ -1,6 +1,7 @@
 import { ApplicationFailure, Context } from '@temporalio/activity';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { getRedisClient, getRedisConfig } from '@alga-psa/event-bus';
+import { getSharedRedisClient } from '@alga-psa/core/redis';
+import { getRedisConfig } from '@alga-psa/event-bus';
 import {
   backoffDelayMs,
   parseCallControlMessage,
@@ -149,46 +150,41 @@ class MemoryTokenStore implements TokenStore {
   }
 }
 
-type RedisLike = Awaited<ReturnType<typeof getRedisClient>>;
-
 class RedisTokenStore implements TokenStore {
-  constructor(private readonly client: RedisLike) {}
-
   async get(key: string): Promise<string | null> {
-    return this.client.get(key);
+    return (await getSharedRedisClient()).get(key);
   }
 
   async setWithTtl(key: string, value: string, ttlSeconds: number): Promise<void> {
-    await this.client.set(key, value, { EX: Math.max(1, Math.floor(ttlSeconds)) });
+    await (await getSharedRedisClient()).set(key, value, { EX: Math.max(1, Math.floor(ttlSeconds)) });
   }
 
   async del(key: string): Promise<void> {
-    await this.client.del(key);
+    await (await getSharedRedisClient()).del(key);
   }
 
   async acquireLock(key: string, ttlMs: number): Promise<boolean> {
-    return (await this.client.set(`${key}:lock`, '1', { NX: true, PX: ttlMs })) === 'OK';
+    return (await (await getSharedRedisClient()).set(`${key}:lock`, '1', { NX: true, PX: ttlMs })) === 'OK';
   }
 
   async releaseLock(key: string): Promise<void> {
-    await this.client.del(`${key}:lock`);
+    await (await getSharedRedisClient()).del(`${key}:lock`);
   }
 }
 
-let tokenStorePromise: Promise<TokenStore> | null = null;
+const redisTokenStore = new RedisTokenStore();
+let memoryTokenStore: TokenStore | null = null;
 
-function tokenStore(): Promise<TokenStore> {
-  if (!tokenStorePromise) {
-    tokenStorePromise = getRedisClient()
-      .then((client) => new RedisTokenStore(client))
-      .catch((error) => {
-        Context.current().log.warn('[3CX] Redis unavailable; PBX tokens cached in memory for this worker', {
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return new MemoryTokenStore();
-      });
+async function tokenStore(): Promise<TokenStore> {
+  try {
+    await getSharedRedisClient();
+    return redisTokenStore;
+  } catch (error) {
+    Context.current().log.warn('[3CX] Redis unavailable; PBX tokens cached in memory for this worker', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return (memoryTokenStore ??= new MemoryTokenStore());
   }
-  return tokenStorePromise;
 }
 
 function threecxTokenKey(tenantId: string): string {

@@ -4,7 +4,10 @@ import type { ClaimedInboundEmailQueueJobV2 } from '../../../interfaces/inbound-
 function createRedisClientMock() {
   const client: any = {
     on: vi.fn(),
+    isOpen: true,
+    isReady: true,
     connect: vi.fn(async () => undefined),
+    disconnect: vi.fn(async () => undefined),
     rPush: vi.fn(async () => 1),
     eval: vi.fn(async () => JSON.stringify({ status: 'empty' })),
     multi: vi.fn(() => ({ exec: vi.fn(async () => []) })),
@@ -44,6 +47,8 @@ function buildV2Claim(overrides?: Partial<ClaimedInboundEmailQueueJobV2>): Claim
 
 async function loadQueueV2Module() {
   vi.resetModules();
+  // The shared Redis client is process-wide and survives vi.resetModules().
+  delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('alga.core.redis')];
   const { client } = createRedisClientMock();
 
   vi.doMock('redis', () => ({
