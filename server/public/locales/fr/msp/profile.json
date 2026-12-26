@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Paramètres de sécurité",
+    "description": "Gérez les rôles, les autorisations, la connexion et l'accès à l'API pour votre équipe.",
     "tabs": {
       "roles": "Rôles",
       "sessions": "Sessions",

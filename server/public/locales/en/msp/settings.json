@@ -4614,6 +4614,7 @@
   },
   "profile": {
     "pageTitle": "Your profile",
+    "pageDescription": "Manage your personal details, sign-in options and notifications.",
     "tabs": {
       "profile": "Profile",
       "security": "Security",

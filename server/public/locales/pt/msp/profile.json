@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Configurações de segurança",
+    "description": "Gerencie funções, permissões, login e acesso à API da sua equipe.",
     "tabs": {
       "roles": "Funções",
       "sessions": "Sessões",

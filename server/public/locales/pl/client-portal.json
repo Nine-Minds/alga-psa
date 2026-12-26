@@ -787,6 +787,7 @@
   },
   "profile": {
     "title": "Mój profil",
+    "pageDescription": "Zarządzaj danymi osobowymi, hasłem i powiadomieniami.",
     "personalInfo": "Dane osobowe",
     "contactInfo": "Dane kontaktowe",
     "clientInfo": "Informacje o kliencie",

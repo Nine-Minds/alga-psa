@@ -4614,6 +4614,7 @@
   },
   "profile": {
     "pageTitle": "Seu perfil",
+    "pageDescription": "Gerencie seus dados pessoais, opções de login e notificações.",
     "tabs": {
       "profile": "Perfil",
       "security": "Segurança",

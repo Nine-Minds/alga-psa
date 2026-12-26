@@ -4614,6 +4614,7 @@
   },
   "profile": {
     "pageTitle": "Ihr Profil",
+    "pageDescription": "Verwalten Sie Ihre persönlichen Daten, Anmeldeoptionen und Benachrichtigungen.",
     "tabs": {
       "profile": "Profil",
       "security": "Sicherheit",

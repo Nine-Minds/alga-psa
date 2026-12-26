@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Configuración de seguridad",
+    "description": "Administre los roles, los permisos, el inicio de sesión y el acceso a la API de su equipo.",
     "tabs": {
       "roles": "Roles",
       "sessions": "Sesiones",

@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Ustawienia bezpieczeństwa",
+    "description": "Zarządzaj rolami, uprawnieniami, logowaniem i dostępem do API w swoim zespole.",
     "tabs": {
       "roles": "Role",
       "sessions": "Sesje",

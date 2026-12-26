@@ -783,6 +783,7 @@
   },
   "profile": {
     "title": "My profile",
+    "pageDescription": "Manage your personal details, password and notifications.",
     "personalInfo": "Personal information",
     "contactInfo": "Contact information",
     "clientInfo": "Client information",

@@ -132,6 +132,8 @@ subject inside a section, under a line.
 - **Frame.** `SettingsPageFrame` (`@alga-psa/ui/components/SettingsPageFrame`) holds the
   scroll area with the page edge, the page title and the sentence under it. Tabs come next, then
   the sections, directly on the page: never a card around them, and never a second title.
+  `edge="shell"` is for a page of the main menu and the client portal, where the layout already
+  gives the edge and the scroll area (Profile, Security, Account, License).
   `SettingsTab` and `SettingsPage` render it with the `headingKey` and `descriptionKey` of the
   tab in `settingsTabsRegistry.ts`. A screen whose header changes with its view (Users,
   Notifications) renders the frame itself and passes `ownFrame`.

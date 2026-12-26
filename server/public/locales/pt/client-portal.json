@@ -768,6 +768,7 @@
   },
   "profile": {
     "title": "Meu perfil",
+    "pageDescription": "Gerencie seus dados pessoais, senha e notificações.",
     "personalInfo": "Informações pessoais",
     "contactInfo": "Informações de contato",
     "clientInfo": "Informações do cliente",

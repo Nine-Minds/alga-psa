@@ -4614,6 +4614,7 @@
   },
   "profile": {
     "pageTitle": "Din profil",
+    "pageDescription": "Hantera dina personuppgifter, inloggningsalternativ och aviseringar.",
     "tabs": {
       "profile": "Profil",
       "security": "Säkerhet",

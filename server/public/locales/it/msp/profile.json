@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Impostazioni di sicurezza",
+    "description": "Gestisci ruoli, autorizzazioni, accesso e accesso API per il tuo team.",
     "tabs": {
       "roles": "Ruoli",
       "sessions": "Sessioni",

@@ -783,6 +783,7 @@
   },
   "profile": {
     "title": "Min profil",
+    "pageDescription": "Hantera dina personuppgifter, ditt lösenord och dina aviseringar.",
     "personalInfo": "Personuppgifter",
     "contactInfo": "Kontaktuppgifter",
     "clientInfo": "Kunduppgifter",

@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Säkerhetsinställningar",
+    "description": "Hantera roller, behörigheter, inloggning och API-åtkomst för ditt team.",
     "tabs": {
       "roles": "Roller",
       "sessions": "Sessioner",

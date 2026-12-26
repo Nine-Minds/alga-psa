@@ -4614,6 +4614,7 @@
   },
   "profile": {
     "pageTitle": "U profiel",
+    "pageDescription": "Bestuur u persoonlike besonderhede, aanmeldopsies en kennisgewings.",
     "tabs": {
       "profile": "Profiel",
       "security": "Sekuriteit",

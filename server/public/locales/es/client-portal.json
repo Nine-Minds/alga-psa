@@ -783,6 +783,7 @@
   },
   "profile": {
     "title": "Mi perfil",
+    "pageDescription": "Administre sus datos personales, contraseña y notificaciones.",
     "personalInfo": "Información personal",
     "contactInfo": "Información de contacto",
     "clientInfo": "Información de la empresa",

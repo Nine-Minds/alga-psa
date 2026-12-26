@@ -817,7 +817,7 @@ data on a screen. The rules and values are in
 | Settings layout | General, Users, Teams, Language, Appearance, Client portal, Price books, Pricing policies, Time entry, Notifications, Email, Experimental features, and the page frame of every settings tab | Implemented |
 | Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Planned |
 | Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Planned |
-| Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Planned |
+| Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Implemented |
 | Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
 ### Chosen values
@@ -864,13 +864,13 @@ data on a screen. The rules and values are in
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
-| Old section layout | The settings screens of cards A, B and C, counted below. They already have the new page frame, except SLA, Security, License, the profile and account screens and the portal |
+| Old section layout | The settings screens of cards A and B, counted below. They already have the new page frame, except SLA |
 | Own control sizes | Extension iframes |
 
 ### Settings screens and tabs
 
-91 screens and tabs, 29 moved. Security (10 tabs) and License are not in the 91 and
-belong to card C.
+91 screens and tabs, 47 moved. Security (10 tabs) and License moved in card C and are not
+in the 91.
 
 | Area | Screens and tabs | Moved | Card |
 |---|---|---|---|
@@ -884,11 +884,21 @@ belong to card C.
 | Experimental features | 1 | 1 | Settings layout |
 | Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 0 | A |
 | Secrets 1, Imports and exports 2, Integrations 10, Entra 1, Extensions 5, MCP server 1 | 20 | 0 | B |
-| MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 0 | C |
+| MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 18 | C |
 
 The heading stands above the content on Price books, Pricing policies, Email branding and
 the quarantine queue. The lists on Users and Teams stand on the page without a card, because
 the title of their card became the page title.
+
+In card C the heading stands above on Keyboard shortcuts (two panes), the lists in Policies,
+Service principals, the API keys of all users, and User management in the client portal.
+Their tables hide a column at the right in a 1440 px window. Pages of the main menu and of
+the client portal use `SettingsPageFrame edge="shell"`, because the shell already gives the
+page edge. Left out of card C:
+
+- the calendar connections group on the Calendar tab of the profile, which is the Integrations
+  screen of card B
+- the co-managed seat pool tile on Account management, shared with the co-managed screens
 
 Smaller follow-ups:
 

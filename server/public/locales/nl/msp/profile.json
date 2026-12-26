@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Beveiligingsinstellingen",
+    "description": "Beheer rollen, machtigingen, aanmelding en API-toegang voor uw team.",
     "tabs": {
       "roles": "Rollen",
       "sessions": "Sessies",

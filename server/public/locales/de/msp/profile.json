@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Sicherheitseinstellungen",
+    "description": "Verwalten Sie Rollen, Berechtigungen, Anmeldung und API-Zugriff für Ihr Team.",
     "tabs": {
       "roles": "Rollen",
       "sessions": "Sitzungen",

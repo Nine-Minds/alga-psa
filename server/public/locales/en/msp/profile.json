@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Security settings",
+    "description": "Manage roles, permissions, sign-in and API access for your team.",
     "tabs": {
       "roles": "Roles",
       "sessions": "Sessions",

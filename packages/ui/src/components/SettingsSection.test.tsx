@@ -158,6 +158,13 @@ describe('SettingsPageFrame', () => {
     expect(screen.getByText('Groups').parentElement).toBe(frame);
   });
 
+  it('adds no edge and no scroll area where the shell gives them', () => {
+    render(<SettingsPageFrame edge="shell" title="Your profile"><section>Groups</section></SettingsPageFrame>);
+    const frame = screen.getByText('Groups').parentElement!;
+    expect(frame).toContainElement(screen.getByRole('heading', { level: 1, name: 'Your profile' }));
+    expect(frame.className).toBe('');
+  });
+
   it('keeps the title out of the breadcrumb when the menu names the page', () => {
     const { rerender } = render(<><TopBar /><SettingsPageFrame title="Email configuration">…</SettingsPageFrame></>);
     expect(document.querySelector('output')).toHaveTextContent('Email configuration');

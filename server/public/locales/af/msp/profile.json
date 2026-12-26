@@ -85,6 +85,7 @@
   },
   "security": {
     "title": "Sekuriteitsinstellings",
+    "description": "Bestuur rolle, toestemmings, aanmelding en API-toegang vir u span.",
     "tabs": {
       "roles": "Rolle",
       "sessions": "Sessies",

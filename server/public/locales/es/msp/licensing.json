@@ -253,7 +253,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Prueba de Pro",
         "title": "Su prueba de Pro está activa",
         "description_one": "Le queda {{count}} día para usar todas las funciones de Pro.",
         "description_many": "Le quedan {{count}} días para usar todas las funciones de Pro.",
@@ -263,7 +262,6 @@
         "description_few": "Le quedan {{count}} días para usar todas las funciones de Pro."
       },
       "licensed": {
-        "eyebrow": "Licencia de pago",
         "title": "{{tier}} está activo",
         "description": "Su licencia de pago está activa en este dispositivo.",
         "descriptionWithExpiry": "Su licencia está activa hasta el {{date}}.",
@@ -274,31 +272,26 @@
         "descriptionPaymentFailedEnded": "Su suscripción Pro ha finalizado — pago fallido. Pro sigue activo hasta el {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "La licencia requiere atención",
         "title": "Su licencia ha vencido",
         "description": "El dispositivo usa las funciones de Essentials hasta que active una nueva clave de licencia o un código de activación.",
         "badge": "Vencida"
       },
       "licenseWrongTenant": {
-        "eyebrow": "La licencia requiere atención",
         "title": "Esta licencia no es válida aquí",
         "description": "La licencia almacenada se emitió para un inquilino de dispositivo diferente. Active la licencia correcta para desbloquear las funciones de pago.",
         "badge": "Instalación incorrecta"
       },
       "trialExpired": {
-        "eyebrow": "Nivel Essentials",
         "title": "Está usando Essentials",
         "description": "Su prueba de Pro ha finalizado. Essentials sigue activo para el conjunto principal de funciones de PSA.",
         "badge": "Essentials activo"
       },
       "essentials": {
-        "eyebrow": "Nivel Essentials",
         "title": "Está usando Essentials",
         "description": "Essentials está activo en este dispositivo. Siga usando el conjunto principal de funciones o inicie una prueba única de Pro de 15 días.",
         "badge": "Essentials activo"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Suscripción finalizada",
         "title": "Ahora usa la edición gratuita",
         "description": "Su suscripción Pro ha finalizado. Sus datos se conservan y las funciones Pro se reactivan al volver a suscribirse.",
         "badge": "Edición gratuita"

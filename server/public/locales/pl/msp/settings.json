@@ -4628,6 +4628,7 @@
   },
   "profile": {
     "pageTitle": "Twój profil",
+    "pageDescription": "Zarządzaj danymi osobowymi, opcjami logowania i powiadomieniami.",
     "tabs": {
       "profile": "Profil",
       "security": "Bezpieczeństwo",

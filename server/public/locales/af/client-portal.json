@@ -783,6 +783,7 @@
   },
   "profile": {
     "title": "My profiel",
+    "pageDescription": "Bestuur u persoonlike besonderhede, wagwoord en kennisgewings.",
     "personalInfo": "Persoonlike besonderhede",
     "contactInfo": "Kontakbesonderhede",
     "clientInfo": "Kliëntbesonderhede",
