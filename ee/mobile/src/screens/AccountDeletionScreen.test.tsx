@@ -100,10 +100,22 @@ describe("AccountDeletionScreen", () => {
   });
 
   it("shows the failure message when the API rejects the deletion", async () => {
-    mocks.deleteAccount.mockResolvedValue({ ok: false, error: { kind: "http", status: 500 } });
+    mocks.deleteAccount.mockResolvedValue({ ok: false, status: 500, error: { kind: "server", status: 500 } });
     const renderer = await renderScreen();
     await pressAndConfirm(renderer);
     expect(texts(renderer)).toContain("Unable to delete your account. Please try again.");
+    expect(deleteButton(renderer).props.disabled).toBe(false);
+  });
+
+  it("tells the only administrator what to do on a 409 and stays signed in", async () => {
+    mocks.deleteAccount.mockResolvedValue({ ok: false, status: 409, error: { kind: "http", status: 409 } });
+    const renderer = await renderScreen();
+    await pressAndConfirm(renderer);
+    expect(texts(renderer)).toContain(
+      "You are the only administrator. Make another user an administrator, then try again.",
+    );
+    expect(mocks.logout).not.toHaveBeenCalled();
+    expect(mocks.reset).not.toHaveBeenCalled();
     expect(deleteButton(renderer).props.disabled).toBe(false);
   });
 

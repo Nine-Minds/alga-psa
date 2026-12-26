@@ -44,7 +44,14 @@ export function AccountDeletionScreen() {
       });
       const result = await deleteAccount(client);
       if (!result.ok) {
-        setError(t("accountDelete.errors.failed", "Unable to delete your account. Please try again."));
+        setError(
+          result.status === 409
+            ? t(
+                "accountDelete.errors.lastAdmin",
+                "You are the only administrator. Make another user an administrator, then try again.",
+              )
+            : t("accountDelete.errors.failed", "Unable to delete your account. Please try again."),
+        );
         setBusy(false);
         return;
       }
