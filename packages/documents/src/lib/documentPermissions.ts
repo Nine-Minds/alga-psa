@@ -4,16 +4,15 @@ import { checkMultiplePermissions, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { canAccessAttachmentTicket } from '@shared/lib/ticketCommentAttachments';
 import { assertAuthorizedAssociationTarget } from '@shared/lib/documentAssociationTargetAuthorization';
+import { resolveTicketDocumentGrants } from './ticketDocumentGrants';
 
 export { applyDocumentProductReadScope } from '@shared/lib/documentProductReadScope';
 
-async function ticketDocumentGrants(user: IUser, action: 'read' | 'create') {
-  const permissions = await checkMultiplePermissions(user, [
-    { resource: 'document', action },
-    { resource: 'ticket_attachment', action },
-    { resource: 'ticket', action: action === 'read' ? 'read' : 'update' },
-  ]);
-  return { general: permissions[0].granted, scoped: permissions[1].granted && permissions[2].granted };
+function ticketDocumentGrants(user: IUser, action: 'read' | 'create') {
+  return resolveTicketDocumentGrants(
+    async (checks) => (await checkMultiplePermissions(user, checks)).map(({ granted }) => granted),
+    action,
+  );
 }
 
 export async function canReadTicketDocuments(user: IUser, ticketId: string): Promise<boolean> {
